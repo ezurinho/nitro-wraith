@@ -19,11 +19,25 @@ const crypto = require('node:crypto');
 const ROOT = path.resolve(__dirname, '..');
 const ARCHIVE = path.join(ROOT, 'docs', 'ARCHIVE.md');
 const ROW = /^\|\s*\[`?([^`\]]+)`?\]\(([^)]+)\)\s*\|\s*`([0-9a-f]{64})`\s*\|/gm;
+// The list is part of the contract: deleting a row must fail, not silently
+// shrink the archive to the files that happen to remain.
+const REQUIRED = [
+  'docs/PLAN.md',
+  'docs/RESEARCH.md',
+  'docs/NIGHT-LOG.md',
+  'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md',
+];
 
 function check() {
   const text = fs.readFileSync(ARCHIVE, 'utf8');
   const rows = [...text.matchAll(ROW)];
   if (!rows.length) throw new Error('docs/ARCHIVE.md has no hashed files.');
+  const labels = new Set(rows.map(([, label]) => label));
+  for (const required of REQUIRED) {
+    if (!labels.has(required)) {
+      throw new Error(`docs/ARCHIVE.md dropped the frozen record for ${required}.`);
+    }
+  }
 
   for (const [, label, link, expected] of rows) {
     const file = path.resolve(path.dirname(ARCHIVE), link);
