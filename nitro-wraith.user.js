@@ -2129,6 +2129,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // detalle de que paso antes de que algo fallara se perdia en la consola.
   const NOTICE_RING = 16;
   const noticeRing = [];
+  let noticesFrozen = false;
 
   // Grabador de vuelo: un anillo corto de eventos y avisos, persistido entre
   // recargas. No lleva tokens ni HTML: solo hora, tipo y una linea saneada.
@@ -2211,8 +2212,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!text || text.startsWith('WPM ')) return;
 
     lastStatus = text;
-    noticeRing.push({ at: Date.now(), text });
-    if (noticeRing.length > NOTICE_RING) noticeRing.shift();
+    if (!noticesFrozen) {
+      noticeRing.push({ at: Date.now(), text });
+      if (noticeRing.length > NOTICE_RING) noticeRing.shift();
+    }
     noteFlight('log', text);
     if (statusEl) setText(statusEl, text);
   };
@@ -12375,6 +12378,10 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.notices = () => noticeRing.map((item) => item.text);
   // El banco visual siembra un anillo fijo: las pruebas anteriores dejan avisos
   // de otras pestanas que no son parte de la foto que se compara.
+  window.__ntaDebug.freezeNotices = (on) => {
+    noticesFrozen = Boolean(on);
+    return noticesFrozen;
+  };
   window.__ntaDebug.seedNotices = (rows) => {
     noticeRing.length = 0;
     for (const row of Array.isArray(rows) ? rows.slice(-NOTICE_RING) : []) {

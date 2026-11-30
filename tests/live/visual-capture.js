@@ -31,6 +31,7 @@ async function seedLogNotices(cdp) {
     const w = document.querySelector('iframe').contentWindow;
     const d = w && w.__ntaDebug;
     if (!d || typeof d.seedNotices !== 'function') return false;
+    if (d.freezeNotices) d.freezeNotices(true);
     const now = Date.now();
     d.seedNotices([
       { at: now, text: 'Theme: Sunset.' },
@@ -45,8 +46,17 @@ async function seedLogNotices(cdp) {
   if (!seeded) throw new Error('could not seed the visual notices');
 }
 
+async function unfreezeLogNotices(cdp) {
+  await cdp.evaluate(`(() => {
+    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+    if (d && d.freezeNotices) d.freezeNotices(false);
+    return true;
+  })()`);
+}
+
 async function shootViewState(cdp, label, file, width) {
-  if (String(label).startsWith('log/')) await seedLogNotices(cdp);
+  const frozeNotices = String(label).startsWith('log/');
+  if (frozeNotices) await seedLogNotices(cdp);
   const widthPx = Number(width) > 0 ? Math.round(Number(width)) : 0;
   const frameHeight = await cdp.evaluate(`(() => {
     const frame = document.querySelector('iframe');
@@ -97,6 +107,7 @@ async function shootViewState(cdp, label, file, width) {
   })()`);
   if (!clip) throw new Error(`panel clip not found: ${label}`);
   await captureShot(cdp, path.join(SHOT_DIR, file), clip);
+  if (frozeNotices) await unfreezeLogNotices(cdp);
   return frameHeight;
 }
 
