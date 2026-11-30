@@ -1113,8 +1113,9 @@
     const targetAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
     profile.wpm = Array(profile.wpm.length).fill(targetWpm);
     profile.accuracy = Array(profile.accuracy.length).fill(targetAcc);
+    pinRaceTarget(targetWpm, targetAcc);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
-    return { wpm: profile.targetWPM, accuracy: profile.targetAccuracy };
+    return { wpm: raceWpm(), accuracy: raceAccuracyGoal() };
   };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});

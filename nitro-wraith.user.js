@@ -3156,7 +3156,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     return band ? clamp(value, band.min, band.max) : value;
   }
 
+  // Solo lo usa el banco visual: fija la cifra que se pinta sin tocar la
+  // curva horaria ni el desvio de la carrera.
+  let pinnedRaceTarget = null;
+
   function raceWpm() {
+    if (pinnedRaceTarget) return pinnedRaceTarget.wpm;
     // La hora del dia entra aqui y no en el objetivo de la tanda: la tanda se
     // calibra una vez y la curva cambia cada hora, asi que el centro sigue
     // siendo el de la cuenta y lo que se mueve es lo que se teclea ahora.
@@ -3164,8 +3169,17 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function raceAccuracyGoal() {
+    if (pinnedRaceTarget) return pinnedRaceTarget.accuracy;
     const drift = Number(session.raceAccDrift) || 0;
     return clamp(profile.accuracyGoal + drift, CONFIG.accuracy.min, 100);
+  }
+
+  function pinRaceTarget(wpm, accuracy) {
+    const nextWpm = Math.round(Number(wpm));
+    const nextAcc = Math.round(Number(accuracy) * 10) / 10;
+    pinnedRaceTarget = Number.isFinite(nextWpm) && Number.isFinite(nextAcc)
+      ? { wpm: nextWpm, accuracy: nextAcc } : null;
+    return pinnedRaceTarget;
   }
 
   function rollRaceDrift() {
@@ -11805,8 +11819,9 @@ function dayCurveAt(at = Date.now()) {
     const targetAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
     profile.wpm = Array(profile.wpm.length).fill(targetWpm);
     profile.accuracy = Array(profile.accuracy.length).fill(targetAcc);
+    pinRaceTarget(targetWpm, targetAcc);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
-    return { wpm: profile.targetWPM, accuracy: profile.targetAccuracy };
+    return { wpm: raceWpm(), accuracy: raceAccuracyGoal() };
   };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
