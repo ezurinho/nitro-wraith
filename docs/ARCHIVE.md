@@ -14,8 +14,8 @@ of the archived file; changing the file invalidates the record.
 
 Commit identifiers cited inside these records are pre-rewrite identifiers. They
 may not resolve on the rewritten default branch; the same file trees are kept in
-the new history, and the pre-rewrite commits remain reachable from the old
-release tags where they existed.
+the new history. The pre-rewrite commit objects are not part of the published
+history.
 
 The live documentation is in English: [`README.md`](../README.md),
 [`docs/AFK-NIGHT.md`](AFK-NIGHT.md), [`docs/PANEL-MAP.md`](PANEL-MAP.md),
