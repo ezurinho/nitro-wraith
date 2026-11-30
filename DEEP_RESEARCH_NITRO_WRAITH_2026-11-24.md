@@ -1,5 +1,9 @@
 # Deep Research y Auditoría: NITRO WRAITH 8.14.78
 
+> **Archive status (2026-11-30):** this audit covers 8.14.78. It is retained in
+> its original language as a historical record, not as current documentation.
+> Current release: 8.14.89.
+
 > Generado: 2026-11-24 · Profundidad: deep · Fuentes: 33 · Revisión: solo lectura
 >
 > **Addendum de remediación:** R1 quedó corregido en la rama `fix/release-workflow-injection` con validación semver y paso por entorno; R9 quedó corregido en header, README y documentación. R2 y R3 siguen abiertos. La nota se mantiene en **6.6/10** hasta una nueva auditoría de esos dos críticos.

@@ -1,130 +1,131 @@
-# Comparativa verificada · 25 de noviembre de 2026
+# Verified comparison · November 25, 2026
 
-Esta página compara el HEAD de NITRO WRAITH (8.14.84) con los auto-typers y
-herramientas de Nitro Type que se pudieron verificar en fuentes primarias el
-25/11/2026. No es un ranking de "mejor bot": mide lo que se puede comprobar
-(código, pruebas, mantenimiento, interfaz y modelo de ejecución), no la
-intención del autor ni una promesa de indetectabilidad.
+This page compares NITRO WRAITH's HEAD at the time (8.14.84) with the Nitro Type
+auto-typers and tools that could be verified from primary sources on 2026-11-25.
+It is a historical snapshot, not a live ranking: it measures what can be checked
+(source, tests, maintenance, interface and execution model), not the author's
+intent or a promise of undetectability. The current release is 8.14.89.
 
-## Método y límites
+## Method and limits
 
-- Fuente de adopción: la ficha pública de GreasyFork y la API de GitHub, con
-  la fecha de acceso indicada. Las instalaciones de GreasyFork no son usuarios
-  únicos ni equivalen a cuentas activas.
-- Fuente de comportamiento: el userscript servido por el propio canal de
-  actualización, no un resumen de terceros. En NitroTyper el núcleo es un
-  binario cerrado; solo se pudo leer su `race.user.js`.
-- "Sin suite pública" significa que no se encontró una suite en la ficha, el
-  repositorio o el código publicado. No demuestra que no exista una privada.
-- "Input" distingue eventos DOM sintéticos de entrada del sistema. Un
-  userscript despacha `KeyboardEvent` con `isTrusted=false`; una app nativa
-  que teclea en la ventana enfocada puede producir entrada del sistema, pero
-  el vector exacto de NitroTyper no es público.
+- **Adoption source:** the public GreasyFork listing and the GitHub API, with the
+  access date shown. GreasyFork installs are not unique users and do not equal
+  active accounts.
+- **Behaviour source:** the userscript served by the project's own update
+  channel, not a third-party summary. NitroTyper's core is a closed binary; only
+  its `race.user.js` could be read.
+- **"No public suite"** means no suite was found in the listing, repository or
+  published source. It does not prove that a private one does not exist.
+- **"Input"** separates synthetic DOM events from system input. A userscript
+  dispatches `KeyboardEvent` with `isTrusted=false`; a native app typing into the
+  focused window can produce system input, but NitroTyper's exact vector is not
+  public.
 
-## Matriz
+## Matrix
 
-| Proyecto | Modelo | Tracción verificada | Control | Pruebas públicas | Último mantenimiento | Input |
+| Project | Model | Verified traction | Control | Public tests | Last maintenance | Input |
 |---|---|---|---|---|---|---|
-| **NITRO WRAITH 8.14.84** | userscript, MIT, sin runtime deps | 1 estrella, 0 forks, 0 issues en GitHub | panel, garage, TUNE, API de solo lectura | **568 checks** (86 + 418 + 31 + 9 + 24) | HEAD `b201955`, 2026-11-25 | DOM sintético (`isTrusted=false`) |
-| **NitroTyper** | app nativa + `race.user.js`; acceso por Gumroad | no publica instalaciones; repo con 1 estrella y 1 fork | 5 modos, WPM/accuracy, nitro, escudo de DQ | ninguna del núcleo cerrado | repo 2026-05-02; sitio 2026 | nativo sobre ventana enfocada (inferido) |
-| **591238** (PowerScripts) | userscript | 138 instalaciones; 0 ratings | panel, ritmo gaussiano, descansos | ninguna | v2.9.0, 2026-08-14 | DOM sintético |
-| **536103** (Anon2004) | userscript | **5.143** instalaciones; 9 ratings 3/3/3 | constantes editadas a mano; sin UI | ninguna | v1.0.0, 2025-05-15 | DOM sintético |
-| **552185** (David Bett) | userscript | 1.009 instalaciones; 0 ratings | consola: `start()` / `stop()` | ninguna | v1.0, 2025-10-10 | DOM sintético |
-| **571935** (Pot of Greed) | userscript | 636 instalaciones; 0/0/1 ratings | GUI, pero sobrescribe ajustes con sesión | ninguna | v1.0, 2026-03-31 | DOM sintético |
-| **UltraTypeBot** | extensión + userscript | 39 estrellas, 60 forks, 3 issues | overlay y API de add-ons | ninguna | último push 2023-02-12 | eventos del navegador |
-| **Mod Menu 570117** | suite de mods | 530 instalaciones; 1 rating | manifiesto `ntcfg` | no revisado | v4.0.3, 2026-11-16 | no aplica |
+| **NITRO WRAITH 8.14.84** | userscript, MIT, no runtime deps | 1 star, 0 forks, 0 GitHub issues | panel, garage, TUNE, read-only API | **568 checks** (86 + 418 + 31 + 9 + 24) | HEAD `b201955`, 2026-11-25 | synthetic DOM (`isTrusted=false`) |
+| **NitroTyper** | native app + `race.user.js`; Gumroad access | does not publish installs; repo with 1 star and 1 fork | 5 modes, WPM/accuracy, nitro, DQ shield | none for the closed core | repo 2026-05-02; site 2026 | native input into the focused window (inferred) |
+| **591238** (PowerScripts) | userscript | 138 installs; 0 ratings | panel, Gaussian pace, breaks | none | v2.9.0, 2026-08-14 | synthetic DOM |
+| **536103** (Anon2004) | userscript | **5,143** installs; 9 ratings 3/3/3 | constants edited by hand; no UI | none | v1.0.0, 2025-05-15 | synthetic DOM |
+| **552185** (David Bett) | userscript | 1,009 installs; 0 ratings | console: `start()` / `stop()` | none | v1.0, 2025-10-10 | synthetic DOM |
+| **571935** (Pot of Greed) | userscript | 636 installs; 0/0/1 ratings | GUI, but overwrites settings with the session | none | v1.0, 2026-03-31 | synthetic DOM |
+| **UltraTypeBot** | extension + userscript | 39 stars, 60 forks, 3 issues | overlay and add-on API | none | last push 2023-02-12 | browser events |
+| **Mod Menu 570117** | mod suite | 530 installs; 1 rating | `ntcfg` manifest | not reviewed | v4.0.3, 2026-11-16 | not applicable |
 
-## Lo que cambió respecto a la review anterior
+## What changed since the previous review
 
-La review de 8.14.84 decía que NitroTyper estaba "cerrado". Es falso: el sitio
-sigue publicando una app para Windows, macOS y Linux, un `race.user.js` 5.5.1 y
-cinco modos de carrera. Es el competidor de producto más fuerte, no un proyecto
-abandonado. También obliga a matizar la frase "todos empatan en la frontera
-física": todos los *userscripts* empatan, pero una app nativa que teclea en la
-ventana enfocada puede estar en otra frontera. El vector exacto no se pudo
-verificar porque el binario no es público.
+The 8.14.84 review said NitroTyper was "closed". That is false: the site still
+publishes an app for Windows, macOS and Linux, a `race.user.js` 5.5.1 and five
+race modes. It is the strongest product competitor, not an abandoned project. It
+also forces a qualification of the phrase "everyone ties at the physical
+boundary": every *userscript* ties, but a native app typing into the focused
+window may be at a different boundary. The exact vector could not be verified
+because the binary is not public.
 
-## Hallazgos por rival
+## Findings by rival
 
-### NitroTyper — el competidor de producto
+### NitroTyper — the product competitor
 
-- La web describe builds nativos, cinco modos (Test, Single, Multi, Advanced,
-  Pick-up), WPM y accuracy configurables, nitro automático, recuperación de DQ
-  y sesiones largas. Según esa descripción, el `race.user.js` solo lee el texto
-  de la carrera; el tecleo lo hace la app y exige la ventana activa.
-- El userscript 5.5.1 carga jQuery 3.5.1 desde `code.jquery.com`, arranca con
-  `eval(atob(...))` y pide grants amplios de Tampermonkey. Su `@updateURL`
-  apunta a `master` aunque la rama por defecto del repo es `main`; hoy ambas
-  resuelven, pero es una dependencia frágil.
-- No publica suite de pruebas ni el código del núcleo. Es la diferencia
-  principal frente a Wraith: producto más maduro en entrada nativa, mucho menos
-  auditable en cadena de suministro.
+- The site describes native builds, five modes (Test, Single, Multi, Advanced,
+  Pick-up), configurable WPM and accuracy, automatic nitro, DQ recovery and long
+  sessions. According to that description, `race.user.js` only reads the race
+  text; the app does the typing and requires the active window.
+- Userscript 5.5.1 loads jQuery 3.5.1 from `code.jquery.com`, boots with
+  `eval(atob(...))` and asks for broad Tampermonkey grants. Its `@updateURL`
+  points at `master` even though the repository's default branch is `main`; both
+  resolve today, but it is a fragile dependency.
+- It publishes no test suite and no core source. That is the main difference from
+  Wraith: a more mature product in native input, much less auditable in its supply
+  chain.
 
-### 536103 — el líder de adopción
+### 536103 — the adoption leader
 
-- 5.143 instalaciones y 9 valoraciones repartidas 3 buenas / 3 OK / 3 malas.
-  Es el número que Wraith no tiene; no es una medida de calidad.
-- Se configura editando constantes y limpiando `localStorage`; no hay panel,
-  límites de sesión, descansos ni pruebas. Sin cambios desde mayo de 2025.
+- 5,143 installs and 9 ratings split 3 good / 3 OK / 3 bad. It is the number
+  Wraith does not have; it is not a quality measure.
+- It is configured by editing constants and clearing `localStorage`; there is no
+  panel, session limits, breaks or tests. No changes since May 2025.
 
-### 552185 — pequeño y explícito
+### 552185 — small and explicit
 
-- 1.009 instalaciones, 7,09 KB, API de consola `start()` / `stop()`, horario
-  día/noche, pausas y movimiento de ratón simulado.
-- No tiene UI, límites ni pruebas; sigue congelado en octubre de 2025. Su
-  ventaja real es el ratón, no la ingeniería.
+- 1,009 installs, 7.09 KB, a console API `start()` / `stop()`, day/night schedule,
+  pauses and simulated mouse movement.
+- No UI, limits or tests; still frozen in October 2025. Its real advantage is the
+  mouse, not the engineering.
 
-### 571935 — la promesa que el código contradice
+### 571935 — the promise the code contradicts
 
-- La ficha promete "UNDETECTABLE" y controles de velocidad/precisión. El
-  código, cuando existe `player_token`, escribe `WPM_VALUE: 100000` y
-  `ACCURACY_VALUE: 100` en `typingBotConfig`; eso explica el 600+ WPM al 100% y
-  que los controles no cambien nada en una sesión real.
-- 636 instalaciones y una única valoración, mala. No es un rival técnico; es
-  un ejemplo de por qué la ficha no sustituye al código.
+- The listing promises "UNDETECTABLE" and speed/accuracy controls. When
+  `player_token` exists, the code writes `WPM_VALUE: 100000` and
+  `ACCURACY_VALUE: 100` into `typingBotConfig`; that explains the 600+ WPM at
+  100 % and why the controls change nothing in a real session.
+- 636 installs and a single bad rating. It is not a technical rival; it is an
+  example of why the listing cannot replace the code.
 
-### 591238 — el rival de interfaz
+### 591238 — the interface rival
 
-- 138 instalaciones, panel, ritmo gaussiano, presupuesto de errores y descansos
-  cada 6–9 carreras; 0 ratings. Es el competidor más cercano en intención, pero
-  su adopción es 37 veces menor que la de 536103 y no publica pruebas.
+- 138 installs, a panel, Gaussian pace, an error budget and breaks every 6–9
+  races; 0 ratings. It is the closest competitor in intent, but its adoption is
+  37 times smaller than 536103's and it publishes no tests.
 
-### UltraTypeBot — referencia histórica
+### UltraTypeBot — historical reference
 
-- 39 estrellas, 60 forks, 3 issues abiertas y último push el 12/02/2023. No
-  tiene release reciente. Su API de add-ons sigue siendo una buena referencia
-  de diseño, no un competidor mantenido.
+- 39 stars, 60 forks, 3 open issues and last push on 2023-02-12. It has no recent
+  release. Its add-on API remains a good design reference, not a maintained
+  competitor.
 
-### Mod Menu 570117 — el ecosistema, no el bot
+### Mod Menu 570117 — the ecosystem, not the bot
 
-- 530 instalaciones, 4.0.3 del 16/11/2026, 388 KB y licencia personal. Su
-  contrato `ntcfg:manifest:{id}` con secciones, campos tipados y `ntcfg:change`
-  es el estándar de integración que Wraith todavía no publica. No compite en
-  tecleo; compite por ser el centro de la configuración.
+- 530 installs, 4.0.3 from 2026-11-16, 388 KB and a personal license. Its
+  `ntcfg:manifest:{id}` contract with sections, typed fields and `ntcfg:change`
+  is the integration standard Wraith does not publish yet. It does not compete
+  in typing; it competes to be the configuration hub.
 
-## Lectura competitiva
+## Competitive reading
 
-Wraith no gana en adopción: 1 estrella y 0 forks frente a 5.143 instalaciones
-de 536103. Gana en lo que se puede auditar y mantener: 568 checks, cero
-dependencias de ejecución, licencia MIT, releases automáticas, documentación y
-límites explícitos. NitroTyper demuestra que existe un mercado para un producto
-de pago con entrada nativa; Wraith no debe copiar el binario cerrado, pero sí
-puede cerrar la brecha de integración con un manifiesto `ntcfg` de solo lectura
-y seguir midiendo su propia frontera de input sin prometer lo que no puede.
+Wraith does not win on adoption: 1 star and 0 forks against 536103's 5,143
+installs. It wins on what can be audited and maintained: 568 checks, zero runtime
+dependencies, MIT license, automatic releases, documentation and explicit limits.
+NitroTyper shows that a paid product with native input has a market; Wraith
+should not copy the closed binary, but it can close the integration gap with a
+read-only `ntcfg` manifest and keep measuring its own input boundary without
+promising what it cannot deliver.
 
-La nota absoluta no cambia por esta comparación: sigue en **8,5/10 (A−)**. Lo
-que cambia es la afirmación sobre el rival y la frase "todos empatan": ahora
-está dicho con la precisión que el resto del review exige.
+The absolute grade does not change because of this comparison: it remains
+**8.5/10 (A−)**. What changes is the claim about the rival and the phrase
+"everyone ties": it is now stated with the precision the rest of the review
+requires.
 
-## Fuentes
+## Sources
 
-- [GreasyFork 536103](https://greasyfork.org/en/scripts/536103-auto-typer-for-nitro-type-new-2025) (v1.0.0, actualizado 2025-05-15; acceso 2026-11-25).
-- [GreasyFork 552185](https://greasyfork.org/en/scripts/552185-nitro-type-auto-typer) (v1.0, actualizado 2025-10-10; acceso 2026-11-25).
-- [GreasyFork 571935](https://greasyfork.org/en/scripts/571935-auto-type-hack-undetectable) y su [código](https://update.greasyfork.org/scripts/571935/Nitro%20Type%20-%20Auto%20Type%20Hack%20%28UNDETECTABLE%29.user.js) (v1.0, 2026-03-31; acceso 2026-11-25).
-- [GreasyFork 591238](https://greasyfork.org/en/scripts/591238) (v2.9.0, 2026-08-14; acceso 2026-11-25).
-- [GreasyFork 570117 Mod Menu](https://greasyfork.org/en/scripts/570117-mod-menu) (v4.0.3, actualizado 2026-11-16; acceso 2026-11-25).
-- [NitroTyper](https://nitrotyper.org/) y su [race.user.js 5.5.1](https://raw.githubusercontent.com/PrabhakarRai/nitro-type-autotyper-bot/main/race.user.js) (acceso 2026-11-25).
-- [GitHub API: PrabhakarRai/nitro-type-autotyper-bot](https://api.github.com/repos/PrabhakarRai/nitro-type-autotyper-bot) (último push 2026-05-02; acceso 2026-11-25).
-- [GitHub API: wwwg/UltraTypeBot](https://api.github.com/repos/wwwg/UltraTypeBot) (39 estrellas, 60 forks, último push 2023-02-12; acceso 2026-11-25).
-- [GitHub API: ezurinho/nitro-wraith](https://api.github.com/repos/ezurinho/nitro-wraith) (1 estrella, 0 forks, push 2026-11-25; acceso 2026-11-25).
-- [MDN: Event.isTrusted](https://developer.mozilla.org/en-US/docs/Web/API/Event/isTrusted) (consultado 2026-11-25).
+- [GreasyFork 536103](https://greasyfork.org/en/scripts/536103-auto-typer-for-nitro-type-new-2025) (v1.0.0, updated 2025-05-15; accessed 2026-11-25).
+- [GreasyFork 552185](https://greasyfork.org/en/scripts/552185-nitro-type-auto-typer) (v1.0, updated 2025-10-10; accessed 2026-11-25).
+- [GreasyFork 571935](https://greasyfork.org/en/scripts/571935-auto-type-hack-undetectable) and its [code](https://update.greasyfork.org/scripts/571935/Nitro%20Type%20-%20Auto%20Type%20Hack%20%28UNDETECTABLE%29.user.js) (v1.0, 2026-03-31; accessed 2026-11-25).
+- [GreasyFork 591238](https://greasyfork.org/en/scripts/591238) (v2.9.0, 2026-08-14; accessed 2026-11-25).
+- [GreasyFork 570117 Mod Menu](https://greasyfork.org/en/scripts/570117-mod-menu) (v4.0.3, updated 2026-11-16; accessed 2026-11-25).
+- [NitroTyper](https://nitrotyper.org/) and its [race.user.js 5.5.1](https://raw.githubusercontent.com/PrabhakarRai/nitro-type-autotyper-bot/main/race.user.js) (accessed 2026-11-25).
+- [GitHub API: PrabhakarRai/nitro-type-autotyper-bot](https://api.github.com/repos/PrabhakarRai/nitro-type-autotyper-bot) (last push 2026-05-02; accessed 2026-11-25).
+- [GitHub API: wwwg/UltraTypeBot](https://api.github.com/repos/wwwg/UltraTypeBot) (39 stars, 60 forks, last push 2023-02-12; accessed 2026-11-25).
+- [GitHub API: ezurinho/nitro-wraith](https://api.github.com/repos/ezurinho/nitro-wraith) (1 star, 0 forks, push 2026-11-25; accessed 2026-11-25).
+- [MDN: Event.isTrusted](https://developer.mozilla.org/en-US/docs/Web/API/Event/isTrusted) (consulted 2026-11-25).
