@@ -1,73 +1,73 @@
-# Noche AFK
+# AFK night
 
-Una sola pista: el repositorio. Un ciclo cada 10 minutos en este hilo que coge
-el siguiente elemento del backlog, lo implementa, lo verifica, lo commitea, lo
-sube y anota lo que hizo en `docs/NIGHT-LOG.md`.
+One lane only: the repository. One cycle every 10 minutes takes the next item
+from the backlog, implements it, verifies it, commits it, pushes it, and records
+what happened in `docs/NIGHT-LOG.md`.
 
-No hay nada que arrancar a mano y nada que el usuario tenga que dejar abierto
-salvo la app. `tools/afk-night.ps1` existe para lanzar el userscript en un
-navegador de verdad, pero no forma parte de esta noche: aquí solo se trabaja el
-código.
+There is nothing to start by hand and nothing the user has to leave open except
+the app. `tools/afk-night.ps1` exists to launch the userscript in a real
+browser, but it is not part of this night: here we only work on the code.
 
-## El ciclo
+## The cycle
 
-1. Lee este archivo y `docs/NIGHT-LOG.md`. El estado vive en disco, no en el chat.
-2. Coge el siguiente elemento del backlog. Si el anterior quedó a medias, lo
-   termina antes de abrir otro.
-3. Un solo arreglo acotado. Si no cabe en un commit coherente, reduce el alcance.
-4. Verifica: `npm test` en verde siempre; `npm run check` si tocó `src/`;
-   `npm run visual` 15/15 si tocó la UI. El banco corre `--headless=new` con un
-   perfil temporal, así que no abre ventana.
-5. Commit (`Conventional Commits`, inglés, un arreglo por commit) y push a `main`.
-6. Entrada en `docs/NIGHT-LOG.md` con hora, elemento, verificación con números
-   reales, hash y siguiente.
+1. Read this file and `docs/NIGHT-LOG.md`. State lives on disk, not in chat.
+2. Take the next backlog item. If the previous one was left half done, finish it
+   before opening another.
+3. One bounded fix. If it does not fit in one coherent commit, reduce the scope.
+4. Verify: `npm test` always green; `npm run check` if `src/` changed;
+   `npm run visual` if the UI changed. The bench runs `--headless=new` with a
+   temporary profile, so it never opens a window.
+5. Commit (`Conventional Commits`, English, one fix per commit) and push to
+   `main`.
+6. Add an entry to `docs/NIGHT-LOG.md` with the time, item, verification with
+   real numbers, hash, and next item.
 
-Reglas que el ciclo no cruza:
+Rules the cycle never crosses:
 
-- Nunca `--force`, nunca reescribir historia, nunca otros remotos.
-- Nada se commitea con `npm test` en rojo.
-- No se aceptan baselines visuales para poner el gate verde: primero se comprueba
-  que el panel sea correcto, y solo después se regenera con `--only`.
-- Nunca un navegador visible, nunca el userscript en un navegador real, nunca el
-  perfil de Chrome del usuario.
-- Dos fallos seguidos en el mismo elemento: `blocked` en `NIGHT-LOG.md` y a por
-  el siguiente. `git checkout -- .` antes de terminar el ciclo.
-- Si al empezar el árbol tiene cambios sin commitear que no vienen de una entrada
-  de `NIGHT-LOG.md` (un ciclo cortado a mitad por un reinicio de la app), no se
-  commitean a ciegas: `git stash push -m "ciclo cortado HH:MM"`, se anota en el
-  registro y se sigue con el siguiente elemento. Un árbol sucio al arrancar es la
-  forma más fácil de que la noche se descarrile en silencio.
-- Si el `push` lo rechaza el remoto (otra mano publicó una release mientras el
-  ciclo trabajaba): `git fetch origin`, `git rebase origin/main`, `npm test` y
-  `node tools/build.js --check` otra vez —una release del remoto reescribe la
-  versión y el artefacto, así que lo que estaba en verde puede dejar de estarlo—
-  y se empuja de nuevo. Nunca `--force`.
+- Never `--force`, never rewrite history, never touch other remotes.
+- Nothing is committed while `npm test` is red.
+- Visual baselines are not accepted just to turn the gate green: first confirm
+  the panel is correct, then regenerate with `--only`.
+- Never a visible browser, never the userscript in a real browser, never the
+  user's Chrome profile.
+- Two failures in a row on the same item: mark it `blocked` in `NIGHT-LOG.md`
+  and move to the next one. Run `git checkout -- .` before ending the cycle.
+- If the tree has uncommitted changes at the start that do not come from a
+  `NIGHT-LOG.md` entry (a cycle cut short by an app restart), do not commit them
+  blindly: `git stash push -m "cycle cut at HH:MM"`, record it in the log, and
+  continue with the next item. A dirty tree at startup is the easiest way for
+  the night to derail silently.
+- If the remote rejects the `push` (another hand published a release while the
+  cycle was working): `git fetch origin`, `git rebase origin/main`, run
+  `npm test` and `node tools/build.js --check` again —a remote release rewrites
+  the version and the artifact, so what was green can stop being green— and push
+  again. Never `--force`.
 
-## Backlog, en orden
+## Backlog, in order
 
-1. ~~Partir el CSS de `src/80-panel.js`~~ — hecho: `src/79-panel-css.js`, CSS
-   idéntico byte a byte.
-2. Partir `80-panel.js` (~5,2 k líneas) **por funciones, no por títulos**: el
-   grueso es `createPanel` (1210 líneas) y `updatePanel` (665). Ahí dentro viven
-   la plantilla HTML y el cableado de eventos, así que las "vistas" no son
-   fronteras. El mapa está en `docs/PANEL-MAP.md` (`node tools/panel-map.js`).
-3. Partir `src/90-queue.js` (~5 k líneas).
-4. Partir `tests/live/run.js` (~7,9 k líneas).
-5. ESLint (`no-undef`, `no-unused-vars`, `eqeqeq`) sobre `tools/` y `tests/`, con
-   gate en `npm test`.
-6. Job de CI para `npm run visual` en ubuntu, con baselines generadas ahí: hoy
-   esas 15 fotos solo las mira quien las pide a mano.
-7. Deriva de ~300 px entre corridas en las 6 capturas de tema y en `log · idle`:
-   identificar el valor que cambia y congelarlo.
+1. ~~Split the CSS out of `src/80-panel.js`~~ — done: `src/79-panel-css.js`,
+   byte-identical CSS.
+2. Split `80-panel.js` (~5.2k lines) **by functions, not by headings**: most of
+   it is `createPanel` (1210 lines) and `updatePanel` (665). The HTML template
+   and the event wiring live inside them, so "views" are not boundaries. The map
+   is in `docs/PANEL-MAP.md` (`node tools/panel-map.js`).
+3. Split `src/90-queue.js` (~5k lines).
+4. Split `tests/live/run.js` (~7.9k lines).
+5. ESLint (`no-undef`, `no-unused-vars`, `eqeqeq`) over `tools/` and `tests/`,
+   gated by `npm test`.
+6. A CI job for `npm run visual` on Ubuntu, with baselines generated there:
+   today those photos are only seen by whoever asks for them by hand.
+7. Drift of ~300 px between runs in the 6 theme captures and `log · idle`:
+   identify the value that changes and freeze it.
 
-## Mañana
+## Morning
 
-1. `git log --oneline --since="yesterday"` — qué se commiteó.
-2. `docs/NIGHT-LOG.md` — qué se intentó y qué quedó bloqueado.
-3. `npm run check` — build en sync, 77 checks offline, 367 en el banco, 15/15
-   visuales.
+1. `git log --oneline --since="yesterday"` — what was committed.
+2. `docs/NIGHT-LOG.md` — what was tried and what stayed blocked.
+3. `npm run check` — build in sync, the offline checks, the live bench, and the
+   visual gate.
 
-## Apagar
+## Shutdown
 
-Desactivar la tarea `Nitro wraith · ciclo nocturno` en el scheduler de la app. No
-hay comando para borrarla desde el chat.
+Disable the `Nitro wraith · nightly cycle` task in the app scheduler. There is no
+command to delete it from chat.
