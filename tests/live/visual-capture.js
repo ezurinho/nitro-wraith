@@ -139,6 +139,17 @@ async function captureViewStates(cdp) {
     return Boolean(button);
   })()`);
 
+  // La serie de objetivos se sortea al arrancar; la foto fija 120 WPM y 98%
+  // para que el target no cambie entre runners.
+  const pinned = await cdp.evaluate(`(() => {
+    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+    if (!d || typeof d.pinTarget !== 'function') return null;
+    return d.pinTarget(120, 98);
+  })()`);
+  if (!pinned || pinned.wpm !== 120 || Math.round(pinned.accuracy) !== 98) {
+    throw new Error(`could not pin the visual target: ${JSON.stringify(pinned)}`);
+  }
+
   const views = ['tune', 'log'];
   const states = ['idle', 'racing', 'stopped'];
   for (const view of views) {
