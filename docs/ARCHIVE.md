@@ -12,6 +12,11 @@ of the archived file; changing the file invalidates the record.
 | [`docs/NIGHT-LOG.md`](NIGHT-LOG.md) | `a1cad9b7bcd3a25f2fe8e8bd3e423e0160733de23e739727009fa868aa75fcf6` | Chronological working log with commit hashes and verification runs. |
 | [`DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md`](../DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md) | `7b82868525397521497bb0eedd175007a88985df3c3249a5137bda4721aada15` | Historical deep-research report; its own header already marks it as an archive. |
 
+Commit identifiers cited inside these records are pre-rewrite identifiers. They
+may not resolve on the rewritten default branch; the same file trees are kept in
+the new history, and the pre-rewrite commits remain reachable from the old
+release tags where they existed.
+
 The live documentation is in English: [`README.md`](../README.md),
 [`docs/AFK-NIGHT.md`](AFK-NIGHT.md), [`docs/PANEL-MAP.md`](PANEL-MAP.md),
 [`docs/NITROTYPE.md`](NITROTYPE.md) and

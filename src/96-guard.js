@@ -32,6 +32,11 @@
   const TAB_NAME_PREFIX = 'nta-tab:';
   const TYPING_LOCK = 'nta:typing';
   const TAB_ACTION_LOCK = 'nta:tab-action';
+  // A heartbeat can hold the short action lock for a moment. The action waits
+  // up to this budget, in retry steps, instead of dropping a queue action.
+  const TAB_ACTION_LOCK_WAIT_MS = 2000;
+  const TAB_ACTION_LOCK_RETRY_MS = 20;
+  const TAB_ACTION_LOCK_PASSES = Math.ceil(TAB_ACTION_LOCK_WAIT_MS / TAB_ACTION_LOCK_RETRY_MS);
   let tabId = null;            // identidad de ESTE documento/pestaña
   let typingLockHeld = false;  // esta pestaña tiene el Web Lock de tecleo
   let typingLockRelease = null;
@@ -301,7 +306,7 @@
     // contenders on that overlap leaves the queue with no action at all. The
     // window covers a heartbeat that already owned the lock when both tabs
     // arrived; the normal path still returns on the first attempt.
-    for (let pass = 0; pass < 100; pass += 1) {
+    for (let pass = 0; pass < TAB_ACTION_LOCK_PASSES; pass += 1) {
       let result;
       try {
         result = await navigator.locks.request(TAB_ACTION_LOCK, { ifAvailable: true }, async (lock) => {
@@ -317,7 +322,7 @@
                 return false;
               }
             }
-            if (attempt < 2) await sleep(20);
+            if (attempt < 2) await sleep(TAB_ACTION_LOCK_RETRY_MS);
           }
           return false;
         });
@@ -325,7 +330,7 @@
         return false;
       }
       if (result !== null) return result;
-      if (pass < 99) await sleep(20);
+      if (pass < TAB_ACTION_LOCK_PASSES - 1) await sleep(TAB_ACTION_LOCK_RETRY_MS);
     }
     return false;
   }

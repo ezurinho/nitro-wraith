@@ -70,11 +70,11 @@ function scan(file) {
 function table(result, markdown) {
   const out = [];
   if (markdown) {
-    out.push(`### \`${result.name}\` · ${result.total} lineas`, '');
-    out.push('| Linea | Tipo | Nombre | Lineas hasta la siguiente |');
+    out.push(`### \`${result.name}\` · ${result.total} lines`, '');
+    out.push('| Line | Kind | Name | Lines to the next declaration |');
     out.push('| --- | --- | --- | --- |');
   } else {
-    out.push(`${result.name} · ${result.total} lineas · ${result.entries.length} declaraciones`);
+    out.push(`${result.name} · ${result.total} lines · ${result.entries.length} declarations`);
   }
   for (const entry of result.entries) {
     if (markdown) out.push(`| ${entry.line} | ${entry.kind} | \`${entry.name}\` | ${entry.size} |`);
@@ -162,16 +162,16 @@ function nestedTable(result, markdown) {
   const out = [];
   const free = result.rows.filter((row) => !row.closures.length).length;
   if (markdown) {
-    out.push(`### \`${result.name}\` · \`${result.container.name}\` · ${result.total} lineas`, '');
+    out.push(`### \`${result.name}\` · \`${result.container.name}\` · ${result.total} lines`, '');
     out.push(
-      `${result.rows.length} funciones dentro · ${result.bindings.length} nombres en el cuerpo de`,
-      `\`${result.container.name}\` · **${free}** sin cierres (salen tal cual, solo con sus parametros).`,
+      `${result.rows.length} functions inside · ${result.bindings.length} names in the body of`,
+      `\`${result.container.name}\` · **${free}** without closures (they can move as-is, with only their parameters).`,
       '',
-      '| Linea | Lineas | Funcion | Cierres | Cuales |',
+      '| Line | Lines | Function | Closures | Which |',
       '| --- | --- | --- | --- | --- |',
     );
   } else {
-    out.push(`${result.name} · ${result.container.name} · ${result.total} lineas · ${result.rows.length} funciones dentro · ${free} sin cierres`);
+    out.push(`${result.name} · ${result.container.name} · ${result.total} lines · ${result.rows.length} functions inside · ${free} without closures`);
   }
   for (const row of result.rows) {
     const which = row.closures.join(', ');
@@ -195,7 +195,7 @@ function main() {
     console.log(nestedResults.map((result) => nestedTable(result, markdown)).join('\n\n'));
     const rows = nestedResults.reduce((sum, result) => sum + result.rows.length, 0);
     const free = nestedResults.reduce((sum, result) => sum + result.rows.filter((row) => !row.closures.length).length, 0);
-    console.log(`\ntotal: ${nestedResults.length} modulos · ${rows} funciones dentro · ${free} sin cierres`);
+    console.log(`\ntotal: ${nestedResults.length} modules · ${rows} functions inside · ${free} without closures`);
     return;
   }
 
@@ -207,7 +207,7 @@ function main() {
     const fns = results.reduce((sum, r) => sum + r.entries.filter((e) => e.kind === 'fn').length, 0);
     const state = results.reduce((sum, r) => sum + r.entries.filter((e) => e.kind === 'state').length, 0);
     const lines = results.reduce((sum, r) => sum + r.total, 0);
-    console.log(`\ntotal: ${results.length} modulos · ${lines} lineas · ${fns} funciones · ${state} declaraciones de estado`);
+    console.log(`\ntotal: ${results.length} modules · ${lines} lines · ${fns} functions · ${state} state declarations`);
   }
 }
 

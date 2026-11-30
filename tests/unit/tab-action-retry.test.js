@@ -29,6 +29,9 @@ function extractFunction(source, name) {
 function loadRunTabAction(overrides = {}) {
   const sandbox = {
     TAB_ACTION_LOCK: 'nta:tab-action',
+    TAB_ACTION_LOCK_WAIT_MS: 60,
+    TAB_ACTION_LOCK_RETRY_MS: 20,
+    TAB_ACTION_LOCK_PASSES: 3,
     typingLocksAvailable: () => true,
     claimTabLeaseAtomic: async () => true,
     sleep: async () => {},
@@ -91,8 +94,8 @@ async function check(name, fn) {
     });
     const result = await run('queue action', () => { throw new Error('must not run'); });
     assert.equal(result, false);
-    assert.equal(attempts, 100);
-    assert.equal(slept, 99);
+    assert.equal(attempts, 3);
+    assert.equal(slept, 2);
   });
 
   await check('a lease that stays busy drops the action without running it', async () => {

@@ -1111,11 +1111,14 @@
   window.__ntaDebug.pinTarget = (wpm, accuracy) => {
     const targetWpm = clamp(Math.round(Number(wpm) || 0), CONFIG.wpm.min, CONFIG.wpm.max);
     const targetAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
-    profile.wpm = Array(profile.wpm.length).fill(targetWpm);
-    profile.accuracy = Array(profile.accuracy.length).fill(targetAcc);
     pinRaceTarget(targetWpm, targetAcc);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return { wpm: raceWpm(), accuracy: raceAccuracyGoal() };
+  };
+  window.__ntaDebug.clearPinTarget = () => {
+    pinRaceTarget(null, null);
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return true;
   };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});

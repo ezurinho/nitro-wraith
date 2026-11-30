@@ -21,7 +21,9 @@ test('the tab-action lock is short-lived and fails closed', () => {
   assert.match(guard, /if \(!lock\) return false/);
   assert.match(guard, /await claimTabLeaseAtomic\(String\(reason \|\| ''\), false\)/);
   assert.match(guard, /for \(let attempt = 0; attempt < 3; attempt \+= 1\)/);
-  assert.match(guard, /await sleep\(20\)/);
+  assert.match(guard, /await sleep\(TAB_ACTION_LOCK_RETRY_MS\)/);
+  assert.match(guard, /const TAB_ACTION_LOCK_WAIT_MS = 2000/);
+  assert.match(guard, /const TAB_ACTION_LOCK_RETRY_MS = 20/);
 });
 
 test('the tab lease is claimed under a Web Lock and sealed with a token', () => {
