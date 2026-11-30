@@ -3814,6 +3814,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       : `${planWin.startText}–${planWin.endText}`;
     const calSig = [wpmText, accText, accountText, at, accountId, acctState, acctLabel,
       planHours, planRestText, planCurve, localDayKey(at || Date.now()),
+      raceWpm(), raceAccuracyGoal(),
       acctHistory, acctRead, calibrating, calibrationError, calibrationRetryAt,
       Number(accountStats && accountStats.targetWpm) || 0,
       Number(accountStats && accountStats.bestWpm) || 0,
