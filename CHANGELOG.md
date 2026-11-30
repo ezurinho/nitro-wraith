@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.98 — 2026-11-30
+
+- fix: clear the visual pin without pinning a zero target
+- test(visual): accept the 8.14.97 Windows baselines
+
 ## 8.14.97 — 2026-11-30
 
 - test(visual): reset the capture pins and name the lock budget
