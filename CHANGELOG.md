@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.97 — 2026-11-30
+
+- test(visual): reset the capture pins and name the lock budget
+- test(visual): accept the 8.14.96 Windows baselines
+
 ## 8.14.96 — 2026-11-30
 
 - fix(panel): repaint the account card when the race target changes
