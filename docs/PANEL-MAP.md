@@ -7,6 +7,9 @@ headings are not reliable boundaries: the "Panel theme" section dragged in TUNE,
 health and configuration filters, and "Season tracker" dragged in the panel
 refresh loop and the live pace.
 
+`npm test` runs `node tools/panel-map.js --check`, which fails when the total
+line count or any row below stops matching `src/80-panel.js`.
+
 ## `80-panel.js`
 
 The file is **5,677 lines**. The largest declarations are not "views": they are
