@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.92 — 2026-11-30
+
+- fix(guard): wait out the action lock before dropping a queue action
+- fix(guard): handle a missing lease during role refresh
+
 ## 8.14.91 — 2026-11-30
 
 - fix(visual): make captures deterministic and keep tab actions
