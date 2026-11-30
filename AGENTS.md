@@ -10,7 +10,7 @@ fragment list, one generated IIFE, no runtime dependencies. Read
 ```bash
 npm run build       # rebuild the userscript from src/
 npm run check       # build sync, lint, syntax, README/release checks, unit + browser suites
-npm test            # build sync + lint + queue unit tests + CLI checks (no browser)
+npm test            # build sync, lint, map/archive gates, unit checks and CLI checks (no browser)
 npm run lint        # ESLint no-undef everywhere; no-unused-vars on the bundle
 npm run test:live   # 422-check browser harness (needs Chrome)
 npm run test:browsers # Firefox + WebKit smoke (needs `npx playwright install firefox webkit`)
