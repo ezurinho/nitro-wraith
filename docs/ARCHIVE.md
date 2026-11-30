@@ -17,7 +17,11 @@ may not resolve on the rewritten default branch; the same file trees are kept in
 the new history. The pre-rewrite commit objects are not part of the published
 history.
 
+New nightly cycles write to [`CYCLE-LOG.md`](CYCLE-LOG.md), not to the frozen
+`NIGHT-LOG.md`. `node tools/archive.js check` runs from `npm test` and fails if
+any hash above stops matching.
+
 The live documentation is in English: [`README.md`](../README.md),
-[`docs/AFK-NIGHT.md`](AFK-NIGHT.md), [`docs/PANEL-MAP.md`](PANEL-MAP.md),
-[`docs/NITROTYPE.md`](NITROTYPE.md) and
+[`docs/AFK-NIGHT.md`](AFK-NIGHT.md), [`docs/CYCLE-LOG.md`](CYCLE-LOG.md),
+[`docs/PANEL-MAP.md`](PANEL-MAP.md), [`docs/NITROTYPE.md`](NITROTYPE.md) and
 [`docs/COMPARISON-2026-11-25.md`](COMPARISON-2026-11-25.md).

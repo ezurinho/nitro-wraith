@@ -2,7 +2,8 @@
 
 One lane only: the repository. One cycle every 10 minutes takes the next item
 from the backlog, implements it, verifies it, commits it, pushes it, and records
-what happened in `docs/NIGHT-LOG.md`.
+what happened in `docs/CYCLE-LOG.md`. The older `docs/NIGHT-LOG.md` is a frozen
+record pinned in `docs/ARCHIVE.md`; this cycle never edits it.
 
 There is nothing to start by hand and nothing the user has to leave open except
 the app. `tools/afk-night.ps1` exists to launch the userscript in a real
@@ -10,16 +11,18 @@ browser, but it is not part of this night: here we only work on the code.
 
 ## The cycle
 
-1. Read this file and `docs/NIGHT-LOG.md`. State lives on disk, not in chat.
+1. Read this file and `docs/CYCLE-LOG.md`. State lives on disk, not in chat.
 2. Take the next backlog item. If the previous one was left half done, finish it
    before opening another.
 3. One bounded fix. If it does not fit in one coherent commit, reduce the scope.
 4. Verify: `npm test` always green; `npm run check` if `src/` changed;
    `npm run visual` if the UI changed. The bench runs `--headless=new` with a
-   temporary profile, so it never opens a window.
+   temporary profile, so it never opens a window. `npm run check` runs the
+   offline suites and the live bench; the Windows visual gate is the separate
+   `.github/workflows/windows.yml` workflow.
 5. Commit (`Conventional Commits`, English, one fix per commit) and push to
    `main`.
-6. Add an entry to `docs/NIGHT-LOG.md` with the time, item, verification with
+6. Add an entry to `docs/CYCLE-LOG.md` with the time, item, verification with
    real numbers, hash, and next item.
 
 Rules the cycle never crosses:
@@ -32,10 +35,10 @@ Rules the cycle never crosses:
   the panel is correct, then regenerate with `--only`.
 - Never a visible browser, never the userscript in a real browser, never the
   user's Chrome profile.
-- Two failures in a row on the same item: mark it `blocked` in `NIGHT-LOG.md`
+- Two failures in a row on the same item: mark it `blocked` in `CYCLE-LOG.md`
   and move to the next one. Run `git checkout -- .` before ending the cycle.
 - If the tree has uncommitted changes at the start that do not come from a
-  `NIGHT-LOG.md` entry (a cycle cut short by an app restart), do not commit them
+  `CYCLE-LOG.md` entry (a cycle cut short by an app restart), do not commit them
   blindly: `git stash push -m "cycle cut at HH:MM"`, record it in the log, and
   continue with the next item. A dirty tree at startup is the easiest way for
   the night to derail silently.
@@ -49,10 +52,11 @@ Rules the cycle never crosses:
 
 1. ~~Split the CSS out of `src/80-panel.js`~~ — done: `src/79-panel-css.js`,
    byte-identical CSS.
-2. Split `80-panel.js` (~5.2k lines) **by functions, not by headings**: most of
-   it is `createPanel` (1210 lines) and `updatePanel` (665). The HTML template
-   and the event wiring live inside them, so "views" are not boundaries. The map
-   is in `docs/PANEL-MAP.md` (`node tools/panel-map.js`).
+2. Split `80-panel.js` **by functions, not by headings**: most of it is
+   `createPanel` and `updatePanel`. The HTML template and the event wiring live
+   inside them, so "views" are not boundaries. The current line numbers and
+   sizes are in `docs/PANEL-MAP.md`, and `npm test` fails when that map goes
+   stale (`node tools/panel-map.js --check`).
 3. Split `src/90-queue.js` (~5k lines).
 4. Split `tests/live/run.js` (~7.9k lines).
 5. ESLint (`no-undef`, `no-unused-vars`, `eqeqeq`) over `tools/` and `tests/`,
@@ -66,9 +70,10 @@ Rules the cycle never crosses:
 ## Morning
 
 1. `git log --oneline --since="yesterday"` — what was committed.
-2. `docs/NIGHT-LOG.md` — what was tried and what stayed blocked.
-3. `npm run check` — build in sync, the offline checks, the live bench, and the
-   visual gate.
+2. `docs/CYCLE-LOG.md` — what was tried and what stayed blocked.
+3. `npm test`, `npm run readme:check` and `npm run release:check`, plus the
+   latest Windows visual workflow run. The visual gate is not part of
+   `npm run check`.
 
 ## Shutdown
 
