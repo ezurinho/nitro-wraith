@@ -376,7 +376,8 @@ README release notes are generated between the `release:start` and
 ## Docs
 
 - [`docs/NITROTYPE.md`](docs/NITROTYPE.md): game notes and design limits.
-- [`docs/COMPARISON-2026-11-25.md`](docs/COMPARISON-2026-11-25.md): verified comparison with the other Nitro Type bots.
+- [`docs/COMPARISON-2026-11-25.md`](docs/COMPARISON-2026-11-25.md): verified historical comparison with the other Nitro Type bots (8.14.84).
+- Historical working records (`docs/PLAN.md`, `docs/RESEARCH.md`, `docs/PANEL-MAP.md`, `docs/NIGHT-LOG.md`, `docs/AFK-NIGHT.md` and `DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md`) are kept in their original language as an audit trail; they are not current documentation.
 - [`tests/live/`](tests/live/): browser harness, live mode and fixtures.
 - [`SECURITY.md`](SECURITY.md): how to report a session-affecting issue privately.
 - [`CHANGELOG.md`](CHANGELOG.md): changes by version.
