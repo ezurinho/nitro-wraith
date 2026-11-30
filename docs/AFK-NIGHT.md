@@ -16,10 +16,12 @@ browser, but it is not part of this night: here we only work on the code.
    before opening another.
 3. One bounded fix. If it does not fit in one coherent commit, reduce the scope.
 4. Verify: `npm test` always green; `npm run check` if `src/` changed;
-   `npm run visual` if the UI changed. The bench runs `--headless=new` with a
-   temporary profile, so it never opens a window. `npm run check` runs the
-   offline suites and the live bench; the Windows visual gate is the separate
-   `.github/workflows/windows.yml` workflow.
+   `npm run visual` if the UI changed, but only on Windows, where the committed
+   baselines were taken (other platforms are expected to differ). `npm run
+   test:live` needs `CHROME_PATH` pointing at a Chromium binary. The bench runs
+   `--headless=new` with a temporary profile, so it never opens a window. The
+   visual gate itself is the separate `.github/workflows/windows.yml` workflow,
+   not part of `npm run check`.
 5. Commit (`Conventional Commits`, English, one fix per commit) and push to
    `main`.
 6. Add an entry to `docs/CYCLE-LOG.md` with the time, item, verification with
@@ -73,7 +75,7 @@ Rules the cycle never crosses:
 2. `docs/CYCLE-LOG.md` — what was tried and what stayed blocked.
 3. `npm test`, `npm run readme:check` and `npm run release:check`, plus the
    latest Windows visual workflow run. The visual gate is not part of
-   `npm run check`.
+   `npm run check` and only matches on Windows.
 
 ## Shutdown
 
