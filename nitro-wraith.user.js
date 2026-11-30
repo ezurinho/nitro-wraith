@@ -12373,6 +12373,18 @@ function dayCurveAt(at = Date.now()) {
   // teniendo su propio anillo de avisos; el banco lee la fuente real, no solo
   // el DOM del panel de la primera copia.
   window.__ntaDebug.notices = () => noticeRing.map((item) => item.text);
+  // El banco visual siembra un anillo fijo: las pruebas anteriores dejan avisos
+  // de otras pestanas que no son parte de la foto que se compara.
+  window.__ntaDebug.seedNotices = (rows) => {
+    noticeRing.length = 0;
+    for (const row of Array.isArray(rows) ? rows.slice(-NOTICE_RING) : []) {
+      noticeRing.push({ at: Number(row && row.at) || Date.now(), text: String((row && row.text) || '') });
+    }
+    // Misma longitud y misma marca que el anillo anterior: sin invalidar la
+    // firma, paintLogLists se cree al dia y deja el DOM viejo en la foto.
+    if (panel) panel.noticeSig = '';
+    return noticeRing.length;
+  };
   window.__ntaDebug.role = () => {
     const standby = standbyActive();
     let frame = null;
@@ -23030,27 +23042,36 @@ function garagePanelHtml(panelTheme) {
 
   async function runTabAction(reason, action) {
     if (!typingLocksAvailable() || typeof action !== 'function') return false;
-    try {
-      return await navigator.locks.request(TAB_ACTION_LOCK, { ifAvailable: true }, async (lock) => {
-        if (!lock) return false;
-        // The lease heartbeat can hold the short lease lock for a moment. The
-        // action lock is already ours, so retry the claim instead of dropping
-        // a real queue action on that transient contention.
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          if (await claimTabLeaseAtomic(String(reason || ''), false)) {
-            try {
-              return action() === true;
-            } catch {
-              return false;
+    // Another tab can hold the short action lock for a moment while it closes
+    // its own callback. Retry the lock, not just the lease: dropping both
+    // contenders on that overlap leaves the queue with no action at all.
+    for (let pass = 0; pass < 4; pass += 1) {
+      let result;
+      try {
+        result = await navigator.locks.request(TAB_ACTION_LOCK, { ifAvailable: true }, async (lock) => {
+          if (!lock) return null;
+          // The lease heartbeat can hold the short lease lock for a moment. The
+          // action lock is already ours, so retry the claim instead of dropping
+          // a real queue action on that transient contention.
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            if (await claimTabLeaseAtomic(String(reason || ''), false)) {
+              try {
+                return action() === true;
+              } catch {
+                return false;
+              }
             }
+            if (attempt < 2) await sleep(20);
           }
-          if (attempt < 2) await sleep(20);
-        }
+          return false;
+        });
+      } catch {
         return false;
-      });
-    } catch {
-      return false;
+      }
+      if (result !== null) return result;
+      if (pass < 3) await sleep(20);
     }
+    return false;
   }
 
   // El lease nombra una PESTAÑA, no una mitad: la cola de arriba y el tipador
