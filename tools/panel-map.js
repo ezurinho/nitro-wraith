@@ -18,6 +18,7 @@
  *   node tools/panel-map.js 80-panel.js        # una tabla por archivo
  *   node tools/panel-map.js 80-panel.js --md   # la tabla en markdown
  *   node tools/panel-map.js 90-queue.js --nested --md   # lo que hay DENTRO
+ *   node tools/panel-map.js --check                    # valida docs/PANEL-MAP.md
  *
  * No cuenta llaves ni entiende template literals: marca donde empieza cada
  * declaracion y deja que ocupe hasta la siguiente. Es lo que se necesita para
@@ -181,8 +182,51 @@ function nestedTable(result, markdown) {
   return out.join('\n');
 }
 
+/* `--check` compara el resumen publicado en docs/PANEL-MAP.md con el fuente.
+ * Valida el total de lineas de 80-panel.js y cada fila de la tabla de
+ * declaraciones (linea, tipo, nombre y tamano). Falla si el documento quedo
+ * viejo: el mapa es una afirmacion sobre el codigo, no una nota historica. */
+function checkDoc() {
+  const doc = path.join(ROOT, 'docs', 'PANEL-MAP.md');
+  const panel = path.join(SRC, '80-panel.js');
+  if (!fs.existsSync(doc)) throw new Error('docs/PANEL-MAP.md is missing.');
+  if (!fs.existsSync(panel)) throw new Error('src/80-panel.js is missing.');
+
+  const text = fs.readFileSync(doc, 'utf8');
+  const scanResult = scan(panel);
+  const byName = new Map(scanResult.entries.map((entry) => [entry.name, entry]));
+
+  const total = text.match(/The file is \*\*([\d,]+) lines\*\*/);
+  if (!total) throw new Error('docs/PANEL-MAP.md has no "The file is **N lines**" claim.');
+  const claimed = Number(total[1].replace(/,/g, ''));
+  if (claimed !== scanResult.total) {
+    throw new Error(`docs/PANEL-MAP.md says ${claimed} lines, src/80-panel.js has ${scanResult.total}.`);
+  }
+
+  const ROW = /^\|\s*(\d+)\s*\|\s*(fn|state|top)\s*\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*$/gm;
+  const rows = [...text.matchAll(ROW)];
+  if (!rows.length) throw new Error('docs/PANEL-MAP.md has no declaration rows to verify.');
+  for (const row of rows) {
+    const line = Number(row[1]);
+    const kind = row[2];
+    const name = row[3];
+    const size = Number(row[4]);
+    const entry = byName.get(name);
+    if (!entry) throw new Error(`docs/PANEL-MAP.md lists \`${name}\`, which src/80-panel.js no longer has.`);
+    if (entry.line !== line) throw new Error(`docs/PANEL-MAP.md puts \`${name}\` at line ${line}, it is at ${entry.line}.`);
+    if (entry.kind !== kind) throw new Error(`docs/PANEL-MAP.md calls \`${name}\` a ${kind}, it is a ${entry.kind}.`);
+    if (entry.size !== size) throw new Error(`docs/PANEL-MAP.md gives \`${name}\` ${size} lines, it occupies ${entry.size}.`);
+  }
+
+  console.log(`PANEL-MAP.md is current: 80-panel.js ${scanResult.total} lines, ${rows.length} declarations verified.`);
+}
+
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes('--check')) {
+    checkDoc();
+    return;
+  }
   const markdown = args.includes('--md');
   const nest = args.includes('--nested');
   const only = args.filter((arg) => !arg.startsWith('--'));

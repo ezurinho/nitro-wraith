@@ -25,8 +25,8 @@ browser, but it is not part of this night: here we only work on the code.
 Rules the cycle never crosses:
 
 - Never `--force` from this cycle and never touch other remotes. The one-time
-  attribution cleanup of 2026-11-30 is recorded in the repository history; it is
-  not a precedent for the nightly cycle.
+  attribution cleanup of 2026-11-30 was a maintainer action outside the cycle;
+  it is not a precedent for the nightly work.
 - Nothing is committed while `npm test` is red.
 - Visual baselines are not accepted just to turn the gate green: first confirm
   the panel is correct, then regenerate with `--only`.

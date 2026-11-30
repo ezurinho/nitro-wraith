@@ -56,7 +56,14 @@ async function unfreezeLogNotices(cdp) {
 
 async function shootViewState(cdp, label, file, width) {
   const frozeNotices = String(label).startsWith('log/');
-  if (frozeNotices) await seedLogNotices(cdp);
+  if (frozeNotices) {
+    try {
+      await seedLogNotices(cdp);
+    } catch (error) {
+      await unfreezeLogNotices(cdp);
+      throw error;
+    }
+  }
   const widthPx = Number(width) > 0 ? Math.round(Number(width)) : 0;
   const frameHeight = await cdp.evaluate(`(() => {
     const frame = document.querySelector('iframe');

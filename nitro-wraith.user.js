@@ -3175,6 +3175,10 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function pinRaceTarget(wpm, accuracy) {
+    if (wpm === null || wpm === undefined || accuracy === null || accuracy === undefined) {
+      pinnedRaceTarget = null;
+      return null;
+    }
     const nextWpm = Math.round(Number(wpm));
     const nextAcc = Math.round(Number(accuracy) * 10) / 10;
     pinnedRaceTarget = Number.isFinite(nextWpm) && Number.isFinite(nextAcc)
