@@ -196,7 +196,14 @@ function checkDoc() {
   const scanResult = scan(panel);
   const byName = new Map(scanResult.entries.map((entry) => [entry.name, entry]));
 
-  const total = text.match(/The file is \*\*([\d,]+) lines\*\*/);
+  // Only the `80-panel.js` section belongs to this map; a future table for a
+  // different module must not be checked against the panel source.
+  const heading = text.indexOf('## `80-panel.js`');
+  if (heading < 0) throw new Error('docs/PANEL-MAP.md has no `80-panel.js` section.');
+  const nextHeading = text.indexOf('\n## ', heading + 1);
+  const section = text.slice(heading, nextHeading === -1 ? text.length : nextHeading);
+
+  const total = section.match(/The file is \*\*([\d,]+) lines\*\*/);
   if (!total) throw new Error('docs/PANEL-MAP.md has no "The file is **N lines**" claim.');
   const claimed = Number(total[1].replace(/,/g, ''));
   if (claimed !== scanResult.total) {
@@ -204,7 +211,7 @@ function checkDoc() {
   }
 
   const ROW = /^\|\s*(\d+)\s*\|\s*(fn|state|top)\s*\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*$/gm;
-  const rows = [...text.matchAll(ROW)];
+  const rows = [...section.matchAll(ROW)];
   if (!rows.length) throw new Error('docs/PANEL-MAP.md has no declaration rows to verify.');
   for (const row of rows) {
     const line = Number(row[1]);
