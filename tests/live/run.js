@@ -7615,8 +7615,17 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   try {
     // El banco principal ya termino. Su iframe sigue latiendo y renovaria el
     // lease de su pestaña, dejando a las dos nuevas en espera para siempre; se
+    // para primero (un unload lento en CI puede seguir reclamando el lease), se
     // saca de la pagina y se limpia el almacenamiento del origen. Las dos
     // pestañas de prueba empiezan asi con el mismo estado vacio.
+    try {
+      await cdp.evaluate(`(() => {
+        const w = document.querySelector('iframe').contentWindow;
+        if (w && w.__ntaDebug) w.__ntaDebug.patchSession({ stopped: true });
+        return true;
+      })()`);
+    } catch { /* la pagina ya no responde */ }
+    await sleep(100);
     await cdp.send('Page.navigate', { url: 'about:blank' });
     await sleep(300);
     await cdp.send('Storage.clearDataForOrigin', {
@@ -7661,16 +7670,34 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     })()`);
     const actionResults = await Promise.all([tabA, tabB].map((tab) => tab.evaluate(`(async () => {
       const w = document.querySelector('iframe').contentWindow;
-      return w.__ntaDebug.tabAction('two-tab test', () => {
+      const ok = await w.__ntaDebug.tabAction('two-tab test', () => {
         const next = Number(w.localStorage.getItem('nta:testTabAction') || 0) + 1;
         w.localStorage.setItem('nta:testTabAction', String(next));
         return true;
       });
+      const locks = await w.navigator.locks.query();
+      return {
+        ok,
+        lease: w.__ntaDebug.tabLease(),
+        locks: (locks.held || []).filter((lock) => String(lock.name).startsWith('nta:'))
+          .map((lock) => ({ name: lock.name, clientId: lock.clientId })),
+      };
     })()`, true)));
     const actionCount = await tabA.evaluate(`Number(document.querySelector('iframe').contentWindow.localStorage.getItem('nta:testTabAction') || 0)`);
+    const actionDiag = await Promise.all([tabA, tabB].map((tab) => tab.evaluate(`(() => {
+      const w = document.querySelector('iframe').contentWindow;
+      const d = w.__ntaDebug;
+      return {
+        top: w.top.__ntaTabId || null,
+        self: w.__ntaTabId || null,
+        lease: d.tabLease(),
+        role: d.role(),
+        stored: w.localStorage.getItem('nta:tabLease'),
+      };
+    })()`)));
     check('two tabs: only one queue action callback can run',
-      actionResults.filter(Boolean).length === 1 && actionCount === 1,
-      { actionResults, actionCount });
+      actionResults.filter((result) => result && result.ok).length === 1 && actionCount === 1,
+      { actionResults, actionCount, actionDiag });
 
     // El primer latido puede pillar a las dos antes de que la segunda lea el
     // lease; se espera a que la eleccion se asiente en vez de leer el mismo tick.
