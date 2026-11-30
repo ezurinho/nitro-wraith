@@ -301,7 +301,7 @@
     // contenders on that overlap leaves the queue with no action at all. The
     // window covers a heartbeat that already owned the lock when both tabs
     // arrived; the normal path still returns on the first attempt.
-    for (let pass = 0; pass < 25; pass += 1) {
+    for (let pass = 0; pass < 100; pass += 1) {
       let result;
       try {
         result = await navigator.locks.request(TAB_ACTION_LOCK, { ifAvailable: true }, async (lock) => {
@@ -325,7 +325,7 @@
         return false;
       }
       if (result !== null) return result;
-      if (pass < 24) await sleep(20);
+      if (pass < 99) await sleep(20);
     }
     return false;
   }
