@@ -23033,12 +23033,20 @@ function garagePanelHtml(panelTheme) {
     try {
       return await navigator.locks.request(TAB_ACTION_LOCK, { ifAvailable: true }, async (lock) => {
         if (!lock) return false;
-        if (!(await claimTabLeaseAtomic(String(reason || ''), false))) return false;
-        try {
-          return action() === true;
-        } catch {
-          return false;
+        // The lease heartbeat can hold the short lease lock for a moment. The
+        // action lock is already ours, so retry the claim instead of dropping
+        // a real queue action on that transient contention.
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          if (await claimTabLeaseAtomic(String(reason || ''), false)) {
+            try {
+              return action() === true;
+            } catch {
+              return false;
+            }
+          }
+          if (attempt < 2) await sleep(20);
         }
+        return false;
       });
     } catch {
       return false;
