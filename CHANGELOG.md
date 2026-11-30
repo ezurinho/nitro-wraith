@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.95 — 2026-11-30
+
+- test(visual): pin the displayed race target
+
 ## 8.14.94 — 2026-11-30
 
 - test(visual): pin the target series for reproducible screenshots
