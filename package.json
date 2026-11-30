@@ -22,7 +22,7 @@
     "live:test": "node tests/live/live.test.js",
     "visual": "node tools/visual.js run",
     "visual:accept": "node tools/visual.js accept",
-    "test:unit": "node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js"
+    "test:unit": "node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/attribution.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js"
   },
   "engines": {
     "node": ">=22"
