@@ -1,19 +1,21 @@
-# Mapa de los módulos
+# Module map
 
-Generado con `node tools/panel-map.js <archivo> --md`. No editar a mano: se
-regenera.
+Generated with `node tools/panel-map.js <file> --md`. Do not edit by hand:
+regenerate it.
 
-Cada fila es una declaración de primer nivel y las líneas que ocupan hasta la
-siguiente. Sirve para elegir un corte por nombre, porque los títulos de sección
-del código no son fronteras fiables: la sección "Tema del panel" arrastraba
-filtros de TUNE, salud y configuración, y "Season tracker" arrastra el bucle de
-refresco del panel y el pace vivo.
+Each row is a top-level declaration and the lines it occupies up to the next
+one. It exists to choose a split by name, because section headings are not
+reliable boundaries: the "Panel theme" section dragged in TUNE, health and
+configuration filters, and "Season tracker" dragged in the panel refresh loop
+and the live pace.
 
 ## 80-panel.js
 
-Entre `createPanel` y `updatePanel` suman 1875 de las 5187 líneas, y las seis de abajo pasan de la mitad del archivo. No son "vistas": son dos funciones:
+`createPanel` and `updatePanel` together account for 1875 of the 5187 lines,
+and the six below take more than half the file. They are not "views": they are
+two functions:
 
-| Línea | Tipo | Nombre | Líneas |
+| Line | Kind | Name | Lines |
 | --- | --- | --- | --- |
 | 2260 | fn | `createPanel` | 1210 |
 | 4378 | fn | `updatePanel` | 665 |
@@ -22,13 +24,13 @@ Entre `createPanel` y `updatePanel` suman 1875 de las 5187 líneas, y las seis d
 | 1800 | fn | `importConfig` | 126 |
 | 4038 | fn | `paintSeason` | 116 |
 
-Partir "por vistas" (garaje, TUNE, LOG) obliga a entrar dentro de `createPanel`
-y `updatePanel`: la plantilla HTML y el cableado de eventos viven ahí. Un corte
-por títulos movería código ajeno, que es lo que pasó en el primer intento.
+Splitting "by view" (garage, TUNE, LOG) forces you inside `createPanel` and
+`updatePanel`: the HTML template and the event wiring live there. A split by
+headings would move unrelated code, which is what happened on the first try.
 
-### `80-panel.js` · 5187 lineas
+### `80-panel.js` · 5187 lines
 
-| Linea | Tipo | Nombre | Lineas hasta la siguiente |
+| Line | Kind | Name | Lines to the next declaration |
 | --- | --- | --- | --- |
 | 5 | state | `PANEL_ID` | 1 |
 | 6 | state | `panel` | 6 |
