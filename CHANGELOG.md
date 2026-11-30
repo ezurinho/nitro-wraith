@@ -1,5 +1,48 @@
 # Changelog
 
+## 8.14.96 — 2026-11-30
+
+- fix(panel): repaint the account card when the race target changes
+- test(visual): pin the target before the theme gallery
+- test(visual): pin the displayed race target
+- test(visual): pin the target series for reproducible screenshots
+- test(visual): freeze the notice ring during log captures
+- fix(guard): wait out the action lock before dropping a queue action
+- fix(guard): handle a missing lease during role refresh
+- fix(visual): make captures deterministic and keep tab actions
+- fix(guard): retry a transient lease claim before dropping a queue action
+- fix: sync the lockfile version with the 8.14.89 release
+- fix(guard): make the tab lease atomic with a token
+- feat(panel): remember the tab, restore focus and split the garage sheet
+- feat(garage): move the panel with the keyboard and Home
+- fix(stop): keep a manual stop until an explicit resume
+- build(lint): gate the built bundle with no-undef
+- fix(garage): repaint after freeze and AFK changes
+- feat(guard): stop the queue when the site stops crediting races
+- fix(queue): serialize tab actions with a short Web Lock (#27)
+- fix(profile): reject stale account responses in flight (#26)
+- fix(profile): clear race state when the account changes (#25)
+- fix(guard): fail closed when coordination is unavailable (#24)
+- fix(release): validate Gist metadata outside shell (#23)
+- feat(api): expose a read-only integration surface (#22)
+- fix(panel): refresh challenges on race results (#21)
+- test(ui): guard palette parity between both sheets (#20)
+- perf(panel): keep garage heartbeats free of DOM writes (#19)
+- perf(panel): keep idle ticks free of DOM writes (#18)
+- test(browsers): boot the userscript in Firefox and WebKit (#16)
+- feat(panel): clean streak, result flash and install-now (#15)
+- feat(panel): motion levels, ambient loops and auto-install countdown (#14)
+- feat(a11y): audit WCAG contrast and add narrow visual baselines (#13)
+- feat(brand): redraw the wraith mark and refresh the README art (#11)
+- fix(panel): give the garage sheet the same design floor as the race panel (#10)
+- refactor(design): tokenise state inks and close the Hallmark floor (#8)
+- test(live): widen the boot budget for shared CI runners (#7)
+- fix(pace): keep the race drift inside the band the panel shows (#6)
+- fix(update): serve updates from releases and harden the panel (#4)
+- perf(panel): defer panel assets, test the queue policy and bound the repaint (#3)
+- feat(panel): RGB Lab, Race Focus and rhythm chart (#2)
+- feat(panel): add contextual adaptive UI (#1)
+
 ## 8.14.95 — 2026-11-30
 
 - test(visual): pin the displayed race target
