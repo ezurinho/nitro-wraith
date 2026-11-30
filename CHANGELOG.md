@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.90 — 2026-11-30
+
+- fix(guard): retry a transient lease claim before dropping a queue action
+- fix: sync the lockfile version with the 8.14.89 release
+
 ## 8.14.89 — 2026-11-26
 
 - fix(guard): make the tab lease atomic with a token
