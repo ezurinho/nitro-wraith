@@ -20,6 +20,8 @@ test('the tab-action lock is short-lived and fails closed', () => {
   assert.match(guard, /navigator\.locks\.request\(TAB_ACTION_LOCK, \{ ifAvailable: true \}/);
   assert.match(guard, /if \(!lock\) return false/);
   assert.match(guard, /await claimTabLeaseAtomic\(String\(reason \|\| ''\), false\)/);
+  assert.match(guard, /for \(let attempt = 0; attempt < 3; attempt \+= 1\)/);
+  assert.match(guard, /await sleep\(20\)/);
 });
 
 test('the tab lease is claimed under a Web Lock and sealed with a token', () => {
