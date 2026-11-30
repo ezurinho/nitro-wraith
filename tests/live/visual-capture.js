@@ -106,8 +106,11 @@ async function shootViewState(cdp, label, file, width) {
     };
   })()`);
   if (!clip) throw new Error(`panel clip not found: ${label}`);
-  await captureShot(cdp, path.join(SHOT_DIR, file), clip);
-  if (frozeNotices) await unfreezeLogNotices(cdp);
+  try {
+    await captureShot(cdp, path.join(SHOT_DIR, file), clip);
+  } finally {
+    if (frozeNotices) await unfreezeLogNotices(cdp);
+  }
   return frameHeight;
 }
 
@@ -815,6 +818,14 @@ async function capturePanelThemes(cdp, appUrl) {
         }, null, 2)}\n`);
       } catch { /* la captura ya esta hecha */ }
     }
+
+    try {
+      await cdp.evaluate(`(() => {
+        const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+        if (d && d.clearPinTarget) d.clearPinTarget();
+        return true;
+      })()`);
+    } catch { /* la vista ya no esta montada */ }
 
     if (freezeId) {
       try {

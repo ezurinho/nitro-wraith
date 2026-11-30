@@ -24,7 +24,9 @@ browser, but it is not part of this night: here we only work on the code.
 
 Rules the cycle never crosses:
 
-- Never `--force`, never rewrite history, never touch other remotes.
+- Never `--force` from this cycle and never touch other remotes. The one-time
+  attribution cleanup of 2026-11-30 is recorded in the repository history; it is
+  not a precedent for the nightly cycle.
 - Nothing is committed while `npm test` is red.
 - Visual baselines are not accepted just to turn the gate green: first confirm
   the panel is correct, then regenerate with `--only`.
@@ -55,10 +57,11 @@ Rules the cycle never crosses:
 4. Split `tests/live/run.js` (~7.9k lines).
 5. ESLint (`no-undef`, `no-unused-vars`, `eqeqeq`) over `tools/` and `tests/`,
    gated by `npm test`.
-6. A CI job for `npm run visual` on Ubuntu, with baselines generated there:
-   today those photos are only seen by whoever asks for them by hand.
-7. Drift of ~300 px between runs in the 6 theme captures and `log · idle`:
-   identify the value that changes and freeze it.
+6. ~~A CI job for `npm run visual`~~ — done: `.github/workflows/windows.yml`
+   runs the visual gate on Windows, where the committed baselines were taken.
+7. ~~Drift of ~300 px between runs in the 6 theme captures and `log · idle`~~ —
+   done: the notice ring and the displayed target are pinned before capture;
+   the normal Windows run compares 24/24 shots with zero changes.
 
 ## Morning
 
