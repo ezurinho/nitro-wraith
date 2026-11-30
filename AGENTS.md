@@ -26,6 +26,10 @@ npm run visual      # 24-shot visual regression
 - Never type credentials, never solve a CAPTCHA, never write friend/team actions.
   Never add telemetry or send account data to another host.
 - Change versions only through the release workflow (merge to `main` publishes).
+- Commits are authored and committed only by
+  `ezurinho <300234059+ezurinho@users.noreply.github.com>`. Never add AI
+  attribution: no co-author trailers, no generated-with footer and no external
+  agent or team account.
 - Tests come with the change: add or update the live/unit check that proves it,
   then run `npm run check`.
 
