@@ -121,7 +121,7 @@ jobs:
           node --check tools/readme.js
           node tools/readme.js check
           node tools/release.js check
-          git add src nitro-wraith.user.js nitro-wraith.meta.js package.json README.md CHANGELOG.md
+          git add src nitro-wraith.user.js nitro-wraith.meta.js package.json package-lock.json README.md CHANGELOG.md
           git commit -m "release: ${{ steps.prepare.outputs.VERSION }} [skip ci]"
           git push origin HEAD:main
           git fetch origin main

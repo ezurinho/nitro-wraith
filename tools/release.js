@@ -23,6 +23,7 @@ const FILES = {
   script: 'nitro-wraith.user.js',
   meta: 'nitro-wraith.meta.js',
   pkg: 'package.json',
+  lock: 'package-lock.json',
   readme: 'README.md',
   changelog: 'CHANGELOG.md',
   headerSource: 'src/00-header.js',
@@ -60,6 +61,7 @@ function versions() {
   const headerSource = read(FILES.headerSource);
   const configSource = read(FILES.configSource);
   const pkg = JSON.parse(read(FILES.pkg));
+  const lock = JSON.parse(read(FILES.lock));
   const readme = read(FILES.readme);
 
   return {
@@ -69,6 +71,8 @@ function versions() {
     sourceHeader: firstMatch(headerSource, /^\/\/ @version\s+(\S+)/m, 'source header @version'),
     sourceConfig: firstMatch(configSource, /const VERSION = '([^']+)';/, 'source VERSION constant'),
     package: String(pkg.version || ''),
+    lock: String(lock.version || ''),
+    lockRoot: String((lock.packages && lock.packages[''] && lock.packages[''].version) || ''),
     readmeBadge: firstMatch(readme, /version-(\d+\.\d+\.\d+)-/, 'README version badge'),
     readmeRelease: firstMatch(readme, /releases\/tag\/v(\d+\.\d+\.\d+)/, 'README release link'),
   };
@@ -129,7 +133,12 @@ function setVersion(next) {
     .replace(/^\/\/ @version\s+\S+/m, `// @version      ${next}`);
   const config = read(FILES.configSource)
     .replace(/const VERSION = '[^']+';/, `const VERSION = '${next}';`);
+  const previous = JSON.parse(read(FILES.pkg)).version;
   const pkg = read(FILES.pkg).replace(/("version":\s*")[^"]+(")/, `$1${next}$2`);
+  // package-lock.json repeats the project version at the root and under
+  // packages[""]. Rewrite only that exact value, never a dependency version.
+  const lock = read(FILES.lock)
+    .split(`"version": "${previous}"`).join(`"version": "${next}"`);
   const readme = read(FILES.readme)
     .replace(/version-\d+\.\d+\.\d+-/, `version-${next}-`)
     .replace(/releases\/tag\/v\d+\.\d+\.\d+/, `releases/tag/v${next}`);
@@ -137,9 +146,11 @@ function setVersion(next) {
   write(FILES.headerSource, header);
   write(FILES.configSource, config);
   write(FILES.pkg, pkg);
+  write(FILES.lock, lock);
   write(FILES.readme, readme);
-  // No escribir el resumen del build en stdout: el workflow lo vuelca entero
-  // en GITHUB_OUTPUT junto a MODE/VERSION/TAG y una linea extra lo invalida.
+  // Do not print the build summary to stdout: the workflow copies the whole
+  // output into GITHUB_OUTPUT next to MODE/VERSION/TAG, and one extra line
+  // invalidates it.
   execFileSync(process.execPath, [path.join(ROOT, 'tools/build.js')], {
     cwd: ROOT,
     stdio: 'ignore',
