@@ -287,6 +287,7 @@
   // detalle de que paso antes de que algo fallara se perdia en la consola.
   const NOTICE_RING = 16;
   const noticeRing = [];
+  let noticesFrozen = false;
 
   // Grabador de vuelo: un anillo corto de eventos y avisos, persistido entre
   // recargas. No lleva tokens ni HTML: solo hora, tipo y una linea saneada.
@@ -369,8 +370,10 @@
     if (!text || text.startsWith('WPM ')) return;
 
     lastStatus = text;
-    noticeRing.push({ at: Date.now(), text });
-    if (noticeRing.length > NOTICE_RING) noticeRing.shift();
+    if (!noticesFrozen) {
+      noticeRing.push({ at: Date.now(), text });
+      if (noticeRing.length > NOTICE_RING) noticeRing.shift();
+    }
     noteFlight('log', text);
     if (statusEl) setText(statusEl, text);
   };

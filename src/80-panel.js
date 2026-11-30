@@ -1686,6 +1686,10 @@
   window.__ntaDebug.notices = () => noticeRing.map((item) => item.text);
   // El banco visual siembra un anillo fijo: las pruebas anteriores dejan avisos
   // de otras pestanas que no son parte de la foto que se compara.
+  window.__ntaDebug.freezeNotices = (on) => {
+    noticesFrozen = Boolean(on);
+    return noticesFrozen;
+  };
   window.__ntaDebug.seedNotices = (rows) => {
     noticeRing.length = 0;
     for (const row of Array.isArray(rows) ? rows.slice(-NOTICE_RING) : []) {
