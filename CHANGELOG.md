@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.94 — 2026-11-30
+
+- test(visual): pin the target series for reproducible screenshots
+
 ## 8.14.93 — 2026-11-30
 
 - test(visual): freeze the notice ring during log captures
