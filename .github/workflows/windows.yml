@@ -15,6 +15,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      accept:
+        description: Regenerate the Windows visual baselines and upload them
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,7 +55,19 @@ jobs:
       - name: Run the offline checks
         run: npm test
       - name: Compare the panel against the visual baselines
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.accept != true }}
         run: npm run visual
+      - name: Regenerate the Windows visual baselines
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.accept == true }}
+        run: npm run visual:accept
+      - name: Upload the baselines
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.accept == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines
+          path: tests/visual/baselines
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload the captures
         if: always()
         uses: actions/upload-artifact@v4

@@ -33,6 +33,10 @@ async function shootViewState(cdp, label, file, width) {
     ${widthPx ? `frame.style.width = '${widthPx}px';` : ''}
     const panel = frame.contentWindow.document
       .getElementById('nt-autotyper-panel').shadowRoot.querySelector('.panel');
+    // Un clic deja el foco en el boton del rail y el tooltip :focus-visible se
+    // pinta encima de la vista. La foto documenta el layout, no el foco.
+    try { frame.contentWindow.document.activeElement.blur(); } catch { /* sin foco */ }
+    try { document.activeElement.blur(); } catch { /* sin foco */ }
     return panel ? Math.ceil(panel.getBoundingClientRect().height) + 48 : 0;
   })()`);
   if (!frameHeight || frameHeight <= 48) throw new Error(`panel height not found: ${label}`);
@@ -162,6 +166,29 @@ async function captureViewStates(cdp) {
         return true;
       })()`);
       await sleep(120);
+
+      // Las pruebas de dos pestanas dejan avisos "Pen: ..." en el anillo. La
+      // vista LOG los pinta en TODAY, asi que se siembra justo antes de la
+      // foto, despues de cualquier cambio de vista o de tema.
+      if (view === 'log') {
+        const seededNotices = await cdp.evaluate(`(() => {
+          const w = document.querySelector('iframe').contentWindow;
+          const d = w && w.__ntaDebug;
+          if (!d || typeof d.seedNotices !== 'function') return false;
+          const now = Date.now();
+          d.seedNotices([
+            { at: now, text: 'Theme: Sunset.' },
+            { at: now, text: 'Theme: Ice.' },
+            { at: now, text: 'Theme: Violet.' },
+            { at: now, text: 'Theme: RGB.' },
+            { at: now, text: 'Theme: Carbon.' },
+          ]);
+          d.paint(true);
+          return true;
+        })()`);
+        if (!seededNotices) throw new Error('could not seed the visual notices');
+        await sleep(60);
+      }
 
       const defaultHeight = await shootViewState(cdp, `${view}/${state}`, `view-${view}-${state}.png`);
       // Mismo estado con el marco estrecho: el panel limita su ancho a
@@ -684,6 +711,8 @@ async function capturePanelThemes(cdp, appUrl) {
           .getElementById('nt-autotyper-panel').shadowRoot;
         const panel = root.querySelector('.panel');
         if (!panel) return null;
+        try { frame.contentWindow.document.activeElement.blur(); } catch { /* sin foco */ }
+        try { document.activeElement.blur(); } catch { /* sin foco */ }
         // El tema RGB anima el tono por CSS: se pausan TODAS las animaciones en
         // el instante cero para que dos capturas no salgan con otro gradiente.
         if (typeof panel.getAnimations === 'function') {

@@ -688,8 +688,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && Number.isFinite(publicApi.pace.min) && Number.isFinite(publicApi.pace.max)
       && typeof publicApi.prefs.breaks === 'boolean'
       && !/player_token|password|secret/i.test(publicApi.serialized)
-      && publicApi.idleEvents === 1 && publicApi.changedEvents === 2
-      && publicApi.changedTyping === true && publicApi.afterUnsubscribe === 2
+      // A boot or heartbeat event can land while the 12 idle paints run. The
+      // contract is one event per state change, not zero events forever.
+      && publicApi.idleEvents >= 1 && publicApi.idleEvents <= 2
+      && publicApi.changedEvents === publicApi.idleEvents + 1
+      && publicApi.changedTyping === true
+      && publicApi.afterUnsubscribe === publicApi.changedEvents
       && publicApi.domStopped === true,
     publicApi);
 

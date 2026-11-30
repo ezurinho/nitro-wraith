@@ -1684,6 +1684,18 @@
   // teniendo su propio anillo de avisos; el banco lee la fuente real, no solo
   // el DOM del panel de la primera copia.
   window.__ntaDebug.notices = () => noticeRing.map((item) => item.text);
+  // El banco visual siembra un anillo fijo: las pruebas anteriores dejan avisos
+  // de otras pestanas que no son parte de la foto que se compara.
+  window.__ntaDebug.seedNotices = (rows) => {
+    noticeRing.length = 0;
+    for (const row of Array.isArray(rows) ? rows.slice(-NOTICE_RING) : []) {
+      noticeRing.push({ at: Number(row && row.at) || Date.now(), text: String((row && row.text) || '') });
+    }
+    // Misma longitud y misma marca que el anillo anterior: sin invalidar la
+    // firma, paintLogLists se cree al dia y deja el DOM viejo en la foto.
+    if (panel) panel.noticeSig = '';
+    return noticeRing.length;
+  };
   window.__ntaDebug.role = () => {
     const standby = standbyActive();
     let frame = null;
