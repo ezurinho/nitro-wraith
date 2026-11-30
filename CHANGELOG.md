@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.91 — 2026-11-30
+
+- fix(visual): make captures deterministic and keep tab actions
+
 ## 8.14.90 — 2026-11-30
 
 - fix(guard): retry a transient lease claim before dropping a queue action
