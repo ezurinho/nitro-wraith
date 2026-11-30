@@ -213,6 +213,14 @@ function checkDoc() {
   const ROW = /^\|\s*(\d+)\s*\|\s*(fn|state|top)\s*\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*$/gm;
   const rows = [...section.matchAll(ROW)];
   if (!rows.length) throw new Error('docs/PANEL-MAP.md has no declaration rows to verify.');
+  // These two carry the split decision described above the table; a map that
+  // dropped them would pass while no longer documenting the real boundary.
+  const names = new Set(rows.map(([, , , name]) => name));
+  for (const required of ['createPanel', 'updatePanel']) {
+    if (!names.has(required)) {
+      throw new Error(`docs/PANEL-MAP.md dropped the \`${required}\` row.`);
+    }
+  }
   for (const row of rows) {
     const line = Number(row[1]);
     const kind = row[2];
