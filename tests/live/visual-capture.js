@@ -139,17 +139,6 @@ async function captureViewStates(cdp) {
     return Boolean(button);
   })()`);
 
-  // La serie de objetivos se sortea al arrancar; la foto fija 120 WPM y 98%
-  // para que el target no cambie entre runners.
-  const pinned = await cdp.evaluate(`(() => {
-    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
-    if (!d || typeof d.pinTarget !== 'function') return null;
-    return d.pinTarget(120, 98);
-  })()`);
-  if (!pinned || pinned.wpm !== 120 || Math.round(pinned.accuracy) !== 98) {
-    throw new Error(`could not pin the visual target: ${JSON.stringify(pinned)}`);
-  }
-
   const views = ['tune', 'log'];
   const states = ['idle', 'racing', 'stopped'];
   for (const view of views) {
@@ -500,6 +489,7 @@ async function captureGarageStates(cdp, appUrl) {
 // pasa SHOT_DIR; el check normal no escribe archivos ni cambia su resultado.
 async function capturePanelThemes(cdp, appUrl) {
   if (!SHOT_DIR) return;
+  let pinnedTargetLabel = null;
 
   // Reloj congelado solo durante la captura visual: las etiquetas relativas
   // ("just now", "27d", "closed 14:05") dejan de cambiar entre ejecuciones.
@@ -718,6 +708,19 @@ async function capturePanelThemes(cdp, appUrl) {
     await cdp.evaluate('(() => document.querySelector(\'iframe\').contentWindow.__ntaDebug.paint(true))()');
   }
 
+  // La serie de objetivos se sortea al arrancar; la foto fija 120 WPM y 98%
+  // para que el target no cambie entre runners. Se hace antes de la galeria
+  // de temas, que tambien pinta la tarjeta LIVE.
+  const pinned = await cdp.evaluate(`(() => {
+    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+    if (!d || typeof d.pinTarget !== 'function') return null;
+    return d.pinTarget(120, 98);
+  })()`);
+  if (!pinned || pinned.wpm !== 120 || Math.round(pinned.accuracy) !== 98) {
+    throw new Error(`could not pin the visual target: ${JSON.stringify(pinned)}`);
+  }
+  pinnedTargetLabel = `${pinned.wpm} · ${pinned.accuracy.toFixed(1)}%`;
+
   const themes = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   try {
     for (const theme of themes) {
@@ -808,7 +811,7 @@ async function capturePanelThemes(cdp, appUrl) {
           },
           viewport: { width: 520, height: 1200, deviceScaleFactor: 2 },
           narrow: VISUAL_NARROW || null,
-          state: { version: SCRIPT_VERSION, target },
+          state: { version: SCRIPT_VERSION, target: pinnedTargetLabel || target },
         }, null, 2)}\n`);
       } catch { /* la captura ya esta hecha */ }
     }
