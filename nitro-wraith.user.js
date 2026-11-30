@@ -4249,6 +4249,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Sin filas no hay nada que corregir: las aportaciones guardadas ya no
     // pueden casar con una carrera del historial.
     session.sumWpmLedger = [];
+    // Un paquete que llego antes de su fila apunta a una carrera que este
+    // borrado acaba de tirar. Si sobrevive, `recordRace` lo pega a la fila
+    // siguiente: su dinero y su XP cuentan dos veces y en la carrera que no era.
+    pendingResult = null;
+    pendingServerWpm = null;
+    serverWpmKey = '';
     // La calibracion pendiente apunta a una fila que ya no existe.
     session.trimAt = 0;
     try {
@@ -8514,7 +8520,13 @@ function dayCurveAt(at = Date.now()) {
     const addedCash = result.cash && !last.cash ? result.cash : 0;
     const addedXp = result.xp && !last.xp ? result.xp : 0;
 
-    Object.assign(last, result);
+    // Campo a campo, solo el hueco: `Object.assign(last, result)` copiaba
+    // tambien los ceros y el `source` del paquete nuevo, y un segundo aviso sin
+    // premio borraba el dinero que el primero ya habia escrito.
+    if (result.place && !last.place) last.place = result.place;
+    if (result.cash && !last.cash) last.cash = result.cash;
+    if (result.xp && !last.xp) last.xp = result.xp;
+    if (source && !last.source) last.source = source;
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
     } catch { /* almacenamiento bloqueado */ }
@@ -12035,6 +12047,7 @@ function dayCurveAt(at = Date.now()) {
   // eleccion entre copias. Sirven para probar el XP real y el guardia sin
   // teclear una carrera de verdad.
   window.__ntaDebug.recordRace = () => recordRace();
+  window.__ntaDebug.clearHistory = () => { clearHistory(); return true; };
   window.__ntaDebug.countRace = () => countRace();
   window.__ntaDebug.freshTanda = (reason) => startFreshTanda(String(reason || ''));
   window.__ntaDebug.tandaSummary = () => tandaSummary();
