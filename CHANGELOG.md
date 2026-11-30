@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.93 — 2026-11-30
+
+- test(visual): freeze the notice ring during log captures
+
 ## 8.14.92 — 2026-11-30
 
 - fix(guard): wait out the action lock before dropping a queue action
