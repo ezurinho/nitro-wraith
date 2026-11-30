@@ -7,7 +7,7 @@ numbers, the commit hash and the next item.
 The 2026-11-24 working log is [`NIGHT-LOG.md`](NIGHT-LOG.md). It is a frozen
 record pinned in [`ARCHIVE.md`](ARCHIVE.md) and is never edited by this cycle.
 
-## 2026-11-30
+## 2026-11-30 · 15:59
 
 - Item: clear the visual target pin instead of pinning 0 WPM, gate the panel map
   and publish 8.14.98.
