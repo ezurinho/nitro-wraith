@@ -11798,6 +11798,16 @@ function dayCurveAt(at = Date.now()) {
     custom: { wpm: customWpm(), accuracy: customAccuracy() },
   });
   window.__ntaDebug.setCustomWpm = (value) => setCustomWpm(value);
+  // Fija la serie de objetivos para una foto reproducible: sin esto, el target
+  // de cada captura depende de la posicion aleatoria de la serie.
+  window.__ntaDebug.pinTarget = (wpm, accuracy) => {
+    const targetWpm = clamp(Math.round(Number(wpm) || 0), CONFIG.wpm.min, CONFIG.wpm.max);
+    const targetAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
+    profile.wpm = Array(profile.wpm.length).fill(targetWpm);
+    profile.accuracy = Array(profile.accuracy.length).fill(targetAcc);
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return { wpm: profile.targetWPM, accuracy: profile.targetAccuracy };
+  };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
   // El techo puro y el que resulta de un top, para que el harness compruebe la
