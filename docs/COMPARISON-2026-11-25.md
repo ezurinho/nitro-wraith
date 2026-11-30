@@ -4,7 +4,8 @@ This page compares NITRO WRAITH's HEAD at the time (8.14.84) with the Nitro Type
 auto-typers and tools that could be verified from primary sources on 2026-11-25.
 It is a historical snapshot, not a live ranking: it measures what can be checked
 (source, tests, maintenance, interface and execution model), not the author's
-intent or a promise of undetectability. The current release is 8.14.89.
+intent or a promise of undetectability. The release current when this snapshot
+was written was 8.14.89; later releases do not change the measurements below.
 
 ## Method and limits
 
