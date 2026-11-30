@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node tools/build.js",
     "build:check": "node tools/build.js --check",
-    "test": "node tools/build.js --check && npm run lint && node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js && node tests/live/live.test.js",
+    "test": "node tools/build.js --check && npm run lint && node tools/panel-map.js --check && node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js && node tests/live/live.test.js",
     "lint": "eslint nitro-wraith.user.js tools tests",
     "test:live": "node tests/live/run.js",
     "test:browsers": "node tests/browsers/smoke.js",
