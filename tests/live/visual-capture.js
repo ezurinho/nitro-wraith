@@ -60,7 +60,11 @@ async function shootViewState(cdp, label, file, width) {
     try {
       await seedLogNotices(cdp);
     } catch (error) {
-      await unfreezeLogNotices(cdp);
+      try {
+        await unfreezeLogNotices(cdp);
+      } catch {
+        // Keep the seed error: it is the one that explains the failed capture.
+      }
       throw error;
     }
   }
