@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.104-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.105-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,11 +40,15 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.104](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.104)** · 2026-12-01
+**[8.14.105](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.105)** · 2026-12-01
 
-- A session or day row without `dq` or `boxes` used to export `0` through `| 0`,
-  which made "not reported" look like a measured clean result. Both columns now
-  use the missing-aware integer helper.
+- AFK farming needs a near-silent audio context to stop Chrome from freezing
+  the hidden tab, but that was a second switch with its own click. Turning AFK
+  on now turns the keep-alive on in the same gesture, so the hidden tab keeps
+  typing instead of being disqualified for inactivity.
+- The AFK interlock is on by default: a hidden tab with no confirmed running
+  keep-alive is held instead of opening a race that a freeze would end in a DQ.
+  It can be turned off in TUNE if the account is not raced hidden.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -70,7 +74,7 @@ stats, and shows why it is waiting.
 
 - **Live:** WPM, accuracy, a **recent** pace and accuracy for the last six seconds of accepted keys, a **clean** streak (correct keys in a row, reset by a mistake and pulsing every 25), the AUTO pace badge, target range, race count, session average, result and the game HUD. The header carries a dot and a freshness label: the figures are repainted four times per second, and if the race stops accepting keys the label turns amber (`stalled 3s`) and both recent figures blank, instead of pretending the frozen numbers are live. When a race closes and the game publishes its place and prize, the result row flashes once. The **Account** card shows the signed-in account, effective average, target, top, monthly rows/pages, last read and a one-click refresh.
 - **Garage queue:** what the bot is waiting for, the next race, Mystery Box timing, the last stop and a seven-day mix of DQ, limit, manual and ban stops. The same panel has the **AFK off/on** control, the keep-alive state and whether the queue is visible, hidden or blocked by another gate.
-- **Tune:** pace profile, limits, breaks, stickers, sound, desktop alerts, AFK farming (off by default), the optional AFK keep-alive, the **AFK interlock**, the **AFK safety guard**, a live **AFK health** row, a **Health center** that summarizes account, AFK, update and freeze state, and a **Motion** row with calm, standard and full. The filter at the top narrows the cards by setting name, description or section and clears back to all with one click.
+- **Tune:** pace profile, limits, breaks, stickers, sound, desktop alerts, AFK farming (off by default), the AFK keep-alive it starts with, the **AFK interlock** (on by default), the **AFK safety guard**, a live **AFK health** row, a **Health center** that summarizes account, AFK, update and freeze state, and a **Motion** row with calm, standard and full. The filter at the top narrows the cards by setting name, description or section and clears back to all with one click.
 - **Log / Info:** history, season snapshot, diagnostics and the keyboard map.
 
 The update badge only appears when the latest release has a newer version. The script
@@ -137,17 +141,18 @@ active, the `afk` row reads `off`, `on` or `on · hidden`; a sign-in, stop,
 block or active-hours gate still takes priority. Turn it on only if you accept
 that risk.
 
-The optional **AFK keep-alive** is still off by default. When AFK farming is on,
-it plays a near-silent constant signal through a local `AudioContext` so Chrome
-has a reason to treat the tab as active instead of freezing it. No file is
-downloaded and nothing is audible; the switch shows `on`, `ready`, `blocked`,
-`waiting` or `n/a` so a suspended context is not advertised as protection. A
-first click is required because browsers only allow audio after a gesture, and
-muting the tab or the system can still disable it. This is best effort, not a
-guarantee: keep the tab visible for long runs if the race cannot be lost.
+The **AFK keep-alive** starts with AFK farming in the same click: that button
+press is the gesture browsers require for audio, and the near-silent constant
+signal through a local `AudioContext` gives Chrome a reason to treat the tab as
+active instead of freezing it. No file is downloaded and nothing is audible; the
+switch shows `on`, `ready`, `blocked`, `waiting` or `n/a` so a suspended
+context is not advertised as protection. Muting the tab or the system can still
+disable it, so this is best effort, not a guarantee.
 
-**AFK interlock** is opt-in: with it on, a hidden tab cannot open a race until
-the keep-alive reports a running context. **AFK safety guard** is on by default:
+**AFK interlock** is on by default: a hidden tab cannot open a race until the
+keep-alive reports a running context, so a tab that lost its audio waits instead
+of opening a race that a freeze would end in a DQ. It can be turned off in TUNE.
+**AFK safety guard** is on by default:
 if a disqualification arrives within 15 minutes of a recorded freeze while AFK
 is on, AFK is turned off and the reason is kept in the panel and the diagnostic
 report. It cannot undo the disqualification. **Desktop alerts** are opt-in and
