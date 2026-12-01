@@ -171,10 +171,10 @@ expire soon..."), the script presses «Yes, I'm here!» for you. That button cle
 the modal and reloads the app, which is what renews the session; without it the
 session really does expire and the bot ends up half way through a session on
 /login. The warning is looked for in the race and in the top window by a watcher that
-does not depend on the queue, so it is answered even when the queue is stopped,
-between redirects or with the tab hidden; the click happens as soon as it
-appears: if it lands mid-race that race is lost, but waiting would only trade a
-DQ for a sign-out. If the reload leaves the bot on the
+does not depend on the queue, so it is answered even when the queue is stopped
+or between redirects; it runs on the worker clock that also keeps a hidden race
+alive. The click happens as soon as it appears: if it lands mid-race that race
+is lost, but waiting would only trade a DQ for a sign-out. If the reload leaves the bot on the
 garage, "Race Now" is pressed after a human delay and the queue carries on. If
 the session is already gone, the script disarms itself and says so in the
 console.
@@ -5547,6 +5547,34 @@ function dayCurveAt(at = Date.now()) {
     clearSessionKick();
     return window.__ntaDebug.sessionKick();
   };
+
+  // El aviso de sesion no puede depender de la cola ni del panel. La cola de la
+  // ventana de arriba puede estar parada, sin el turno, offline o a mitad de una
+  // redireccion; el panel no existe fuera del marco de la carrera; y con la
+  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
+  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker
+  // (el mismo que mantiene viva una carrera oculta), y solo pulsa el boton del
+  // aviso. El enfriamiento compartido impide que los dos marcos pulsen a la vez.
+  let sessionWatchErrorNoted = false;
+
+  function startSessionWatcher() {
+    const wait = (ms) => (typeof preciseSleep === 'function' ? preciseSleep(ms) : sleep(ms));
+    const beat = () => {
+      wait(1000).then(() => {
+        try {
+          handleSessionWarning();
+        } catch (error) {
+          // Un fallo por segundo inundaria la consola: se cuenta una vez.
+          if (!sessionWatchErrorNoted) {
+            sessionWatchErrorNoted = true;
+            log('Session warning check failed; the watcher keeps running.', error);
+          }
+        }
+        beat();
+      });
+    };
+    beat();
+  }
 
   // The queue (top window) has no panel: it leaves its notices in localStorage and
   // the typer paints them on boot, so an automatic re-login shows up in the race
@@ -23717,28 +23745,6 @@ function garagePanelHtml(panelTheme) {
   /* ==========================================================================
    * 13. BOOT
    * ========================================================================== */
-  // El aviso de sesion no puede depender de la cola. La ventana de arriba la
-  // ejecuta, pero puede estar parada, sin el turno, offline o a mitad de una
-  // redireccion; el panel no existe fuera del marco de la carrera; y con la
-  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
-  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker,
-  // que no pasa por esa cola, y solo pulsa el boton del aviso. El enfriamiento
-  // compartido impide que los dos marcos pulsen a la vez.
-  function startSessionWatcher() {
-    const wait = (ms) => (typeof preciseSleep === 'function' ? preciseSleep(ms) : sleep(ms));
-    const beat = () => {
-      wait(1000).then(() => {
-        try {
-          handleSessionWarning();
-        } catch (error) {
-          log('Session warning check failed; the watcher keeps running.', error);
-        }
-        beat();
-      });
-    };
-    beat();
-  }
-
   function boot() {
     // El registro de instancias se monta antes de repartir el trabajo: las dos
     // mitades del script lo necesitan para saber cuantas copias hay y cual manda.
@@ -23890,11 +23896,6 @@ function garagePanelHtml(panelTheme) {
       heart('challenge', closeChallengePopup);
       heart('calibration', () => maybeCalibrate());
 
-      // El aviso de sesion puede caer en esta ventana o en la de arriba: se
-      // mira en las dos y, si toca, se pulsa (la app se recarga y la sesion se
-      // renueva). Se comprueba aqui, y no en el vigilante de 1 s, porque este
-      // intervalo es el que tiene el panel delante para contarlo.
-      heart('session', handleSessionWarning);
     }, 500);
 
     // Lectura viva a 4 Hz: el marcador, la precision, el progreso y el reloj

@@ -2,28 +2,6 @@
   /* ==========================================================================
    * 13. BOOT
    * ========================================================================== */
-  // El aviso de sesion no puede depender de la cola. La ventana de arriba la
-  // ejecuta, pero puede estar parada, sin el turno, offline o a mitad de una
-  // redireccion; el panel no existe fuera del marco de la carrera; y con la
-  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
-  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker,
-  // que no pasa por esa cola, y solo pulsa el boton del aviso. El enfriamiento
-  // compartido impide que los dos marcos pulsen a la vez.
-  function startSessionWatcher() {
-    const wait = (ms) => (typeof preciseSleep === 'function' ? preciseSleep(ms) : sleep(ms));
-    const beat = () => {
-      wait(1000).then(() => {
-        try {
-          handleSessionWarning();
-        } catch (error) {
-          log('Session warning check failed; the watcher keeps running.', error);
-        }
-        beat();
-      });
-    };
-    beat();
-  }
-
   function boot() {
     // El registro de instancias se monta antes de repartir el trabajo: las dos
     // mitades del script lo necesitan para saber cuantas copias hay y cual manda.
@@ -175,11 +153,6 @@
       heart('challenge', closeChallengePopup);
       heart('calibration', () => maybeCalibrate());
 
-      // El aviso de sesion puede caer en esta ventana o en la de arriba: se
-      // mira en las dos y, si toca, se pulsa (la app se recarga y la sesion se
-      // renueva). Se comprueba aqui, y no en el vigilante de 1 s, porque este
-      // intervalo es el que tiene el panel delante para contarlo.
-      heart('session', handleSessionWarning);
     }, 500);
 
     // Lectura viva a 4 Hz: el marcador, la precision, el progreso y el reloj

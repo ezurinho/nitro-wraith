@@ -171,10 +171,10 @@ expire soon..."), the script presses «Yes, I'm here!» for you. That button cle
 the modal and reloads the app, which is what renews the session; without it the
 session really does expire and the bot ends up half way through a session on
 /login. The warning is looked for in the race and in the top window by a watcher that
-does not depend on the queue, so it is answered even when the queue is stopped,
-between redirects or with the tab hidden; the click happens as soon as it
-appears: if it lands mid-race that race is lost, but waiting would only trade a
-DQ for a sign-out. If the reload leaves the bot on the
+does not depend on the queue, so it is answered even when the queue is stopped
+or between redirects; it runs on the worker clock that also keeps a hidden race
+alive. The click happens as soon as it appears: if it lands mid-race that race
+is lost, but waiting would only trade a DQ for a sign-out. If the reload leaves the bot on the
 garage, "Race Now" is pressed after a human delay and the queue carries on. If
 the session is already gone, the script disarms itself and says so in the
 console.
