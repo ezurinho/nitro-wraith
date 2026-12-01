@@ -9272,7 +9272,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     if (frame) frame.remove();
     try {
       Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
       window.dispatchEvent(new Event('offline'));
+      window.dispatchEvent(new Event('visibilitychange'));
     } catch { /* la cola no corre en modo sonda de todos modos */ }
     window.__ntaDryProbe = true;
     const source = await fetch('/nitro-wraith.user.js').then((response) => response.text());
@@ -9295,10 +9298,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       clicked: window.__topWarningClicked === true,
       removed: !box.isConnected,
       booted: Boolean(window.__ntaDebug),
+      hidden: document.hidden === true,
     };
   })()`, true);
-  check('session warning is answered in the top window with no queue and no race frame',
-    topWarning.clicked && topWarning.removed && topWarning.booted, topWarning);
+  check('session warning is answered in the top window with no queue, no race frame and a hidden document',
+    topWarning.clicked && topWarning.removed && topWarning.booted && topWarning.hidden, topWarning);
 
   return results;
 }
