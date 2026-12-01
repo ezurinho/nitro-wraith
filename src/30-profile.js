@@ -647,7 +647,9 @@
       guard: flag('guard'),
       backgroundFarm: saved.backgroundFarm === true,
       keepAlive: saved.keepAlive === true,
-      afkRequireKeepAlive: saved.afkRequireKeepAlive === true,
+      // Ausente en instalaciones viejas: se estrena activado, porque solo
+      // retiene carreras ocultas cuando el audio no confirma que sigue vivo.
+      afkRequireKeepAlive: saved.afkRequireKeepAlive !== false,
       // Ausente en instalaciones viejas: se estrena activado porque solo actua
       // ante la correlacion freeze -> DQ, no en una carrera normal.
       afkFreezeGuard: saved.afkFreezeGuard !== false,

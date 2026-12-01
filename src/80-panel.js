@@ -568,14 +568,21 @@
 
     CONFIG.queue.backgroundFarm = next;
     if (options.persist !== false) saveBackgroundFarmPref(next);
-    // El keep-alive solo tiene sentido con AFK: se arranca o se para en el
-    // mismo gesto, sin esperar al siguiente latido. Si el AudioContext estaba
-    // cerrado, el clic de AFK tambien sirve para crearlo.
+    // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
+    // carrera por un freeze. El clic de AFK es el gesto que el navegador exige
+    // para el AudioContext, asi que aqui mismo se enciende el keep-alive (si el
+    // usuario no lo habia apagado a proposito) y se prepara. Con el interlock
+    // activo, una pestana oculta sin audio confirmado no abre carrera: se
+    // espera en vez de arriesgar una DQ.
+    if (next && CONFIG.queue.keepAlive !== true) {
+      CONFIG.queue.keepAlive = true;
+      saveKeepAlivePref(true);
+    }
     if (next && CONFIG.queue.keepAlive === true) primeKeepAlive();
     syncKeepAlive();
     paintConfig();
     log(next
-      ? 'AFK farming: on. A hidden tab can be frozen by the browser and that race can end in a DQ.'
+      ? 'AFK farming: on, with the keep-alive in the same click. A hidden tab without confirmed audio is held instead of risking a DQ.'
       : 'AFK farming: off. New races only start while this tab is visible.');
     return true;
   }

@@ -294,4 +294,33 @@ test('reward text formats the three reward shapes', () => {
   assert.equal(helpers.boxRewardText({}), 'reward received');
 });
 
+/* ------------------------------------------------------------------------- */
+/* AFK interlock                                                             */
+/* ------------------------------------------------------------------------- */
+
+// Una pestana oculta sin audio confirmado es la forma mas facil de perder una
+// carrera por freeze. El interlock viene encendido de fabrica: la carrera oculta
+// espera. El keep-alive sigue apagado hasta el clic de AFK, que es el gesto que
+// el navegador exige para el AudioContext.
+test('AFK farming is armed with the keep-alive interlock on', () => {
+  const store = new Map();
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+  };
+  const out = loadFragment('10-config.js', ['CONFIG'], {
+    window: {},
+    document: undefined,
+    localStorage,
+    navigator: { onLine: true },
+    location: { href: '', search: '' },
+    MutationObserver: class {},
+    globalThis: {},
+  });
+  assert.equal(out.CONFIG.queue.afkRequireKeepAlive, true);
+  assert.equal(out.CONFIG.queue.keepAlive, false);
+  assert.equal(out.CONFIG.queue.backgroundFarm, false);
+});
+
 summary('queue policy');

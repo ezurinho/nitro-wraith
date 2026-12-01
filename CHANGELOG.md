@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.14.105 — 2026-12-01
+
+AFK races keep their audio in the same click.
+
+- AFK farming needs a near-silent audio context to stop Chrome from freezing
+  the hidden tab, but that was a second switch with its own click. Turning AFK
+  on now turns the keep-alive on in the same gesture, so the hidden tab keeps
+  typing instead of being disqualified for inactivity.
+- The AFK interlock is on by default: a hidden tab with no confirmed running
+  keep-alive is held instead of opening a race that a freeze would end in a DQ.
+  It can be turned off in TUNE if the account is not raced hidden.
+
 ## 8.14.104 — 2026-12-01
 
 Missing counters no longer pretend to be clean runs.

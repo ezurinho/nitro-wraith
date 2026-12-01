@@ -133,14 +133,17 @@
       // una pestana oculta y una carrera congelada acaba en DQ. Se puede
       // activar en TUNE si aceptas ese riesgo.
       backgroundFarm: false,
-      // Opcional y apagado: una senal de audio casi inaudible mantiene el
-      // documento despierto cuando AFK esta encendido. No sustituye al reloj
-      // Worker ni garantiza que el navegador no congele la pestana.
+      // AFK enciende esto en el mismo clic: una senal de audio casi inaudible
+      // mantiene el documento despierto y el clic es el gesto que el navegador
+      // exige para el audio. No sustituye al reloj Worker ni garantiza que el
+      // navegador no congele la pestana.
       keepAlive: false,
-      // Si se activa, AFK solo abre carreras ocultas cuando el keep-alive esta
-      // realmente en marcha. Es el cinturon de seguridad que evita farmear a
-      // ciegas cuando el audio quedo suspendido o bloqueado.
-      afkRequireKeepAlive: false,
+      // Encendido por defecto: AFK solo abre carreras ocultas cuando el
+      // keep-alive esta realmente en marcha. Es el cinturon de seguridad que
+      // evita abrir carreras a ciegas cuando el audio quedo suspendido o
+      // bloqueado; sin carreras ocultas no hay DQ por freeze. Se puede apagar
+      // en TUNE si se prefiere arriesgar la cuenta.
+      afkRequireKeepAlive: true,
       // Una DQ justo despues de un freeze suele ser una carrera que perdio sus
       // teclas. Con esto activo, esa correlacion apaga AFK en vez de repetir el
       // mismo experimento con la cuenta.
@@ -371,7 +374,7 @@
 
   };
 
-  const VERSION = '8.14.104';
+  const VERSION = '8.14.105';
 
   // Canal de publicacion: el build estable se instala y actualiza desde la
   // ultima release del repositorio (assets adjuntos por el workflow); el Gist
