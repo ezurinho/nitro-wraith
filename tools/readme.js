@@ -36,8 +36,7 @@ function currentVersion() {
   return script[1];
 }
 
-function latestEntry() {
-  const text = read(CHANGELOG);
+function latestEntry(text = read(CHANGELOG)) {
   const heading = text.match(/^## (\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})\s*$/m);
   if (!heading) throw new Error('CHANGELOG.md has no dated release heading.');
 
@@ -140,12 +139,18 @@ function check() {
   console.log(`README.md is in sync for ${version}.`);
 }
 
-try {
-  const command = process.argv[2] || 'check';
-  if (command === 'sync') sync();
-  else if (command === 'check') check();
-  else throw new Error(`Unknown command: ${command}`);
-} catch (error) {
-  console.error(`readme: ${error.message}`);
-  process.exit(1);
+if (require.main === module) {
+  try {
+    const command = process.argv[2] || 'check';
+    if (command === 'sync') sync();
+    else if (command === 'check') check();
+    else throw new Error(`Unknown command: ${command}`);
+  } catch (error) {
+    console.error(`readme: ${error.message}`);
+    process.exit(1);
+  }
 }
+
+// The fold is the part that broke: it is exported so a unit test can drive it
+// with a wrapped bullet instead of trusting the README to contain one.
+module.exports = { latestEntry };
