@@ -48,8 +48,10 @@ jobs:
       - name: Configure git
         if: steps.current.outputs.skip != '1'
         run: |
-          git config user.name "$(git log -1 --format=%an)"
-          git config user.email "$(git log -1 --format=%ae)"
+          # Copying the previous commit's identity would turn a GitHub merge
+          # into an author the attribution guard rejects on the release commit.
+          git config user.name "ezurinho"
+          git config user.email "300234059+ezurinho@users.noreply.github.com"
 
       - name: Verify release helper and versions
         if: steps.current.outputs.skip != '1'
@@ -123,6 +125,7 @@ jobs:
           node tools/release.js check
           git add src nitro-wraith.user.js nitro-wraith.meta.js package.json package-lock.json README.md CHANGELOG.md
           git commit -m "release: ${{ steps.prepare.outputs.VERSION }} [skip ci]"
+          node tests/unit/attribution.test.js
           git push origin HEAD:main
           git fetch origin main
           test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
