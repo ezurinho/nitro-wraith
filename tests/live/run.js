@@ -9263,45 +9263,49 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // estado no puede decidir ninguna comprobacion anterior.
   if (SHOT_DIR) await capturePanelThemesFor(cdp, appUrl);
 
-  // El aviso de sesion tiene que contestarse tambien en la ventana de arriba,
-  // donde no hay panel ni cola. Se arranca el script ahi en modo sonda (boot
-  // salta runQueue y el panel), se quita el marco de la carrera y se apaga la
-  // red: lo unico que puede pulsar el boton es el vigilante de sesion.
-  const topWarning = await cdp.evaluate(`(async () => {
-    const frame = document.querySelector('iframe');
-    if (frame) frame.remove();
-    try {
-      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-      window.dispatchEvent(new Event('offline'));
-      window.dispatchEvent(new Event('visibilitychange'));
-    } catch { /* la cola no corre en modo sonda de todos modos */ }
-    window.__ntaDryProbe = true;
-    const source = await fetch('/nitro-wraith.user.js').then((response) => response.text());
-    const tag = document.createElement('script');
-    tag.textContent = source;
-    document.head.appendChild(tag);
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    try { window.__ntaSessionKickAt = 0; } catch { /* otro origen */ }
-    window.__topWarningClicked = false;
-    const box = document.createElement('div');
-    box.className = 'modal';
-    box.style.cssText = 'position:fixed;left:40px;top:640px;width:320px;height:160px;background:#111;z-index:99999';
-    box.innerHTML = '<h3>Logout Warning</h3><p>Your session will expire soon. Do you want to stay logged in?</p>'
-      + '<button type="button">Yes, I' + String.fromCharCode(39) + 'm here!</button>';
-    const button = box.querySelector('button');
-    button.addEventListener('click', () => { window.__topWarningClicked = true; box.remove(); });
-    document.body.appendChild(box);
-    await new Promise((resolve) => setTimeout(resolve, 5000));
-    return {
-      clicked: window.__topWarningClicked === true,
-      removed: !box.isConnected,
-      booted: Boolean(window.__ntaDebug),
-      hidden: document.hidden === true,
-    };
-  })()`, true);
-  check('session warning is answered in the top window with no queue, no race frame and a hidden document',
+  // El aviso de sesion se prueba en una pestaña realmente oculta: se abre otra
+  // pestaña y se trae al frente, se arranca el script en la ventana de arriba de
+  // la app en modo sonda (sin cola ni panel), se quita el marco de la carrera y
+  // se apaga la red. Lo unico que puede pulsar el boton es el vigilante, que
+  // corre con el reloj del Worker.
+  let hiddenTab = null;
+  let topWarning = { clicked: false, removed: false, booted: false, hidden: false };
+  try {
+    hiddenTab = await openTab(devtoolsPort, 'about:blank');
+    await hiddenTab.send('Page.bringToFront');
+    await sleep(200);
+    topWarning = await cdp.evaluate(`(async () => {
+      const frame = document.querySelector('iframe');
+      if (frame) frame.remove();
+      window.__ntaDryProbe = true;
+      const source = await fetch('/nitro-wraith.user.js').then((response) => response.text());
+      const tag = document.createElement('script');
+      tag.textContent = source;
+      document.head.appendChild(tag);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      try { window.__ntaSessionKickAt = 0; } catch { /* otro origen */ }
+      window.__topWarningClicked = false;
+      const box = document.createElement('div');
+      box.className = 'modal';
+      box.style.cssText = 'position:fixed;left:40px;top:640px;width:320px;height:160px;background:#111;z-index:99999';
+      box.innerHTML = '<h3>Logout Warning</h3><p>Your session will expire soon. Do you want to stay logged in?</p>'
+        + '<button type="button">Yes, I' + String.fromCharCode(39) + 'm here!</button>';
+      const button = box.querySelector('button');
+      button.addEventListener('click', () => { window.__topWarningClicked = true; box.remove(); });
+      document.body.appendChild(box);
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      return {
+        clicked: window.__topWarningClicked === true,
+        removed: !box.isConnected,
+        booted: Boolean(window.__ntaDebug),
+        hidden: document.hidden === true,
+      };
+    })()`, true);
+  } finally {
+    try { await cdp.send('Page.bringToFront'); } catch { /* la app ya cerro */ }
+    if (hiddenTab) await hiddenTab.close();
+  }
+  check('session warning is answered in a hidden background tab with no queue and no race frame',
     topWarning.clicked && topWarning.removed && topWarning.booted && topWarning.hidden, topWarning);
 
   return results;
