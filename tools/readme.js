@@ -47,6 +47,7 @@ function latestEntry() {
   // A wrapped bullet continues on an indented line. Filtering every line for
   // "- " read only the first line and the README release note then stopped at
   // the comma, mid-sentence.
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const bullets = [];
   let current = null;
   for (const line of section.split(/\r?\n/)) {
@@ -54,7 +55,9 @@ function latestEntry() {
       if (current) bullets.push(current);
       current = line;
     } else if (current && /^\s{2,}\S/.test(line)) {
-      current += '\n' + line;
+      // Keep the file's own line ending: a CRLF changelog must not produce a
+      // mixed-EOL README that `check` then renders the same way.
+      current += eol + line;
     } else if (current && line.trim() !== '') {
       bullets.push(current);
       current = null;
