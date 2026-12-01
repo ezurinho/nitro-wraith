@@ -170,9 +170,11 @@ Session warning: when the app paints the "Logout Warning" ("Your session will
 expire soon..."), the script presses «Yes, I'm here!» for you. That button clears
 the modal and reloads the app, which is what renews the session; without it the
 session really does expire and the bot ends up half way through a session on
-/login. The warning is looked for in the race and in the top window, and the
-click happens as soon as it appears: if it lands mid-race that race is lost, but
-waiting would only trade a DQ for a sign-out. If the reload leaves the bot on the
+/login. The warning is looked for in the race and in the top window by a watcher that
+does not depend on the queue, so it is answered even when the queue is stopped,
+between redirects or with the tab hidden; the click happens as soon as it
+appears: if it lands mid-race that race is lost, but waiting would only trade a
+DQ for a sign-out. If the reload leaves the bot on the
 garage, "Race Now" is pressed after a human delay and the queue carries on. If
 the session is already gone, the script disarms itself and says so in the
 console.
@@ -23715,6 +23717,28 @@ function garagePanelHtml(panelTheme) {
   /* ==========================================================================
    * 13. BOOT
    * ========================================================================== */
+  // El aviso de sesion no puede depender de la cola. La ventana de arriba la
+  // ejecuta, pero puede estar parada, sin el turno, offline o a mitad de una
+  // redireccion; el panel no existe fuera del marco de la carrera; y con la
+  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
+  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker,
+  // que no pasa por esa cola, y solo pulsa el boton del aviso. El enfriamiento
+  // compartido impide que los dos marcos pulsen a la vez.
+  function startSessionWatcher() {
+    const wait = (ms) => (typeof preciseSleep === 'function' ? preciseSleep(ms) : sleep(ms));
+    const beat = () => {
+      wait(1000).then(() => {
+        try {
+          handleSessionWarning();
+        } catch (error) {
+          log('Session warning check failed; the watcher keeps running.', error);
+        }
+        beat();
+      });
+    };
+    beat();
+  }
+
   function boot() {
     // El registro de instancias se monta antes de repartir el trabajo: las dos
     // mitades del script lo necesitan para saber cuantas copias hay y cual manda.
@@ -23740,6 +23764,12 @@ function garagePanelHtml(panelTheme) {
     // El turno se renueva tambien por el reloj Worker, no solo por el latido del
     // panel: oculta, la pestaña sigue farmeando y el lease no puede caducar.
     if (!window.__ntaDryProbe) leaseBeat();
+
+    // El aviso de sesion se vigila en la ventana de arriba y en el marco de la
+    // carrera, nunca en los anuncios: ahi no hay sesion que renovar y sus
+    // documentos no son los del juego.
+    const inRaceFrame = /^\/race(\/|$)/.test(location.pathname);
+    if (window.top === window || inRaceFrame) startSessionWatcher();
 
     // Ventana de arriba: solo cola y recuperacion. El tipado vive dentro del
     // iframe de la carrera, asi que aqui no se crea panel ni se toca el teclado.
