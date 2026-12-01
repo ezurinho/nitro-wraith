@@ -76,6 +76,8 @@ test('whitespace samples stay empty and do not create a fake deviation', () => {
   assert.equal(session[4], '110.00', 'the target is still known');
   assert.equal(session[5], '', 'no wpm means no deviation');
   assert.equal(session[6], '', 'missing accuracy is empty');
+  assert.equal(session[7], '', 'missing dq is empty, not a measured zero');
+  assert.equal(session[8], '', 'missing boxes is empty');
   assert.equal(session[9], '', 'missing xp is empty');
   const race = lines[2].split(',');
   assert.equal(race[11], '', 'a zero place is not a placing');
