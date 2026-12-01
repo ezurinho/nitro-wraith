@@ -368,6 +368,34 @@
     return window.__ntaDebug.sessionKick();
   };
 
+  // El aviso de sesion no puede depender de la cola ni del panel. La cola de la
+  // ventana de arriba puede estar parada, sin el turno, offline o a mitad de una
+  // redireccion; el panel no existe fuera del marco de la carrera; y con la
+  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
+  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker
+  // (el mismo que mantiene viva una carrera oculta), y solo pulsa el boton del
+  // aviso. El enfriamiento compartido impide que los dos marcos pulsen a la vez.
+  let sessionWatchErrorNoted = false;
+
+  function startSessionWatcher() {
+    const wait = (ms) => (typeof preciseSleep === 'function' ? preciseSleep(ms) : sleep(ms));
+    const beat = () => {
+      wait(1000).then(() => {
+        try {
+          handleSessionWarning();
+        } catch (error) {
+          // Un fallo por segundo inundaria la consola: se cuenta una vez.
+          if (!sessionWatchErrorNoted) {
+            sessionWatchErrorNoted = true;
+            log('Session warning check failed; the watcher keeps running.', error);
+          }
+        }
+        beat();
+      });
+    };
+    beat();
+  }
+
   // The queue (top window) has no panel: it leaves its notices in localStorage and
   // the typer paints them on boot, so an automatic re-login shows up in the race
   // panel without opening the console.
@@ -381,4 +409,4 @@
       if (notice && notice.text && Date.now() - notice.at < 600000) log(notice.text);
     } catch { /* aviso corrupto: se ignora */ }
   }
-
+
