@@ -2,20 +2,38 @@
 
 ## 8.14.104 — 2026-12-01
 
-- fix(history): leave missing DQ and box counters empty
+Missing counters no longer pretend to be clean runs.
+
+- A session or day row without `dq` or `boxes` used to export `0` through `| 0`,
+  which made "not reported" look like a measured clean result. Both columns now
+  use the missing-aware integer helper.
 
 ## 8.14.103 — 2026-12-01
 
-- fix(history): treat whitespace-only CSV samples as missing
+Whitespace is missing data.
+
+- A stored `' '` passed through `Number()` as `0`, so a missing race could become
+  a real row and a missing WPM with a known target could export a `-100%`
+  deviation. Whitespace now stays empty, and a zero place is not a placing.
 
 ## 8.14.102 — 2026-12-01
 
-- fix(history): keep missing CSV samples empty and export WPM provenance
+The CSV distinguishes unknown from zero.
+
+- Missing `null`, empty and absent samples stay empty instead of becoming fake
+  zeros for accuracy, cash, XP or nitro counts.
+- Each race row also carries model, server and game WPM, so the spreadsheet
+  keeps the provenance the panel shows.
 
 ## 8.14.101 — 2026-12-01
 
-- feat(history): include race rows in the CSV export
-- test(session): answer the warning from a real hidden tab
+One row per race, not just per session.
+
+- The history CSV now includes every measured race with its own WPM, target,
+  deviation, accuracy, place, reward and nitro counters. The race rows use the
+  same 18-column schema as sessions and days.
+- The session warning test answers the prompt from a real hidden tab, covering
+  the browser path the queue actually uses.
 
 ## 8.14.100 — 2026-12-01
 
