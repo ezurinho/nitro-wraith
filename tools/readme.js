@@ -44,10 +44,23 @@ function latestEntry() {
   const body = text.slice(heading.index + heading[0].length);
   const next = body.search(/\r?\n## /);
   const section = next === -1 ? body : body.slice(0, next);
-  const bullets = section
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '));
+  // A wrapped bullet continues on an indented line. Filtering every line for
+  // "- " read only the first line and the README release note then stopped at
+  // the comma, mid-sentence.
+  const bullets = [];
+  let current = null;
+  for (const line of section.split(/\r?\n/)) {
+    if (line.startsWith('- ')) {
+      if (current) bullets.push(current);
+      current = line;
+    } else if (current && /^\s{2,}\S/.test(line)) {
+      current += '\n' + line;
+    } else if (current && line.trim() !== '') {
+      bullets.push(current);
+      current = null;
+    }
+  }
+  if (current) bullets.push(current);
 
   if (!bullets.length) {
     throw new Error(`CHANGELOG.md ${heading[1]} has no bullets.`);

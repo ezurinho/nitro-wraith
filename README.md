@@ -43,6 +43,8 @@ stats, and shows why it is waiting.
 **[8.14.104](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.104)** · 2026-12-01
 
 - A session or day row without `dq` or `boxes` used to export `0` through `| 0`,
+  which made "not reported" look like a measured clean result. Both columns now
+  use the missing-aware integer helper.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
