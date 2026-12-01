@@ -33,7 +33,7 @@ jobs:
         run: npm run test:live
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nitro-wraith-screenshots
           path: screenshots/current
