@@ -42,7 +42,7 @@ stats, and shows why it is waiting.
 
 **[8.14.104](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.104)** · 2026-12-01
 
-- fix(history): leave missing DQ and box counters empty
+- A session or day row without `dq` or `boxes` used to export `0` through `| 0`,
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
