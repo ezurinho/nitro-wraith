@@ -27,9 +27,10 @@ npm run visual      # 24-shot visual regression
   Never add telemetry or send account data to another host.
 - Change versions only through the release workflow (merge to `main` publishes).
 - Commits are authored and committed only by
-  `ezurinho <300234059+ezurinho@users.noreply.github.com>`. Never add AI
-  attribution: no co-author trailers, no generated-with footer and no external
-  agent or team account.
+  `ezurinho <300234059+ezurinho@users.noreply.github.com>`. Never credit another
+  tool, agent or team: no external co-author trailer, no generated-with footer and
+  no team account. The owner's own trailer is legacy (54 commits predate this
+  rule) and is not added to a new commit. The attribution test enforces it.
 - Tests come with the change: add or update the live/unit check that proves it,
   then run `npm run check`.
 

@@ -11,6 +11,13 @@ const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const { latestEntry } = require(path.join(ROOT, 'tools', 'readme.js'));
+const { tidy } = require(path.join(ROOT, 'tools', 'release.js'));
+
+test('a release bullet drops the prefix a commit needs', () => {
+  assert.equal(tidy('fix(history): leave missing DQ empty'), 'Leave missing DQ empty.');
+  assert.equal(tidy('docs: explain it'), 'Explain it.');
+  assert.equal(tidy('Keep the sentence.'), 'Keep the sentence.');
+});
 
 test('a wrapped changelog bullet keeps its continuation line', () => {
   const entry = latestEntry([
