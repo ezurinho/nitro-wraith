@@ -39,11 +39,11 @@ test('the CSV has a header and one row per session, day and race', () => {
   );
 
   const lines = csv.split('\r\n');
-  assert.equal(lines[0], 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars');
+  assert.equal(lines[0], 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars,model_wpm,server_wpm,game_wpm');
   assert.equal(lines.length, 4);
-  assert.equal(lines[1], 'session,2023-11-14T22:13:20.000Z,4,111.00,110.00,0.91,98.50,0,,1240,"manual stop, ""user"" asked",,,,');
-  assert.equal(lines[2], 'day,2026-10-31,6,111.00,110.00,0.91,,2,1,900,,,,,');
-  assert.equal(lines[3], 'race,2023-11-14T22:13:21.000Z,1,113.25,110.00,2.95,99.10,,,320,,2,45,3,22');
+  assert.equal(lines[1], 'session,2023-11-14T22:13:20.000Z,4,111.00,110.00,0.91,98.50,0,,1240,"manual stop, ""user"" asked",,,,,,,');
+  assert.equal(lines[2], 'day,2026-10-31,6,111.00,110.00,0.91,,2,1,900,,,,,,,,');
+  assert.equal(lines[3], 'race,2023-11-14T22:13:21.000Z,1,113.25,110.00,2.95,99.10,,,320,,2,45,3,22,,,');
 });
 
 test('a missing race sample is skipped and a missing field stays empty', () => {
@@ -54,11 +54,8 @@ test('a missing race sample is skipped and a missing field stays empty', () => {
   const lines = csv.split('\r\n');
   assert.equal(lines.length, 2);
   const cells = lines[1].split(',');
-  assert.equal(cells.length, 15);
-  assert.equal(cells[0], 'race');
-  assert.equal(cells[2], '1');
-  assert.equal(cells[3], '100.00');
-  assert.equal(cells[6], '99.00');
+  assert.equal(cells.length, 18);
+  assert.deepEqual(cells, ['race', '', '1', '100.00', '', '', '99.00', '', '', '', '', '', '', '', '', '', '', '']);
   assert.equal(historyCsvCell('a,b'), '"a,b"');
   assert.equal(historyCsvCell('a"b'), '"a""b"');
 });
