@@ -6912,6 +6912,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const before = state();
     btn.click();
     const on = state();
+    const armed = d.keepAlive();
     box.value = '{"backgroundFarm":false}';
     apply.click();
     const imported = state();
@@ -6919,8 +6920,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     copy.click();
     let exported = null;
     try { exported = JSON.parse(box.value).backgroundFarm; } catch { exported = 'bad json'; }
+    d.setKeepAlive(false);
     d.setBackgroundFarm(false);
-    return { has: true, before, on, imported, exported, after: state() };
+    return { has: true, before, on, armed, imported, exported, after: state() };
   })()`);
   check('AFK farming is off by default and round-trips as a visible switch',
     afkSwitch.has && afkSwitch.before.on === false
@@ -6928,6 +6930,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && afkSwitch.before.stored === false
       && afkSwitch.on.on === true && afkSwitch.on.checked === 'true'
       && afkSwitch.on.label === 'on' && afkSwitch.on.stored === true
+      && afkSwitch.armed.enabled === true && afkSwitch.armed.afk === true
       && afkSwitch.imported.on === false && afkSwitch.imported.stored === false
       && afkSwitch.exported === false && afkSwitch.after.on === false,
     afkSwitch);
@@ -6959,8 +6962,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     });
 
     const before = state();
+    // AFK y keep-alive en el mismo clic: el clic de AFK es el gesto del audio.
     d.setBackgroundFarm(true);
-    btn.click();
     const on = state();
     box.value = '{"keepAlive":false}';
     apply.click();

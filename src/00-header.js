@@ -377,12 +377,15 @@ wins. If you turn it on,
 the typing cadence and every scheduled press (the queue's heartbeat, "Race
 Again", "Race Now", the DQ modal, the re-login and the Mystery Box) run on a
 Worker clock so hidden-tab timer clamping does not slow them down, but the
-freeze risk remains. The optional AFK keep-alive (CONFIG.queue.keepAlive, also
-off by default) plays a near-silent constant AudioContext signal while AFK is
-on, which can keep Chrome from freezing the tab; it needs a click to unlock
-audio, reports ready/blocked instead of pretending to run, and is not a
-guarantee. Brave's "always keep this site active" only stops the tab from being
-discarded, not from being frozen.
+freeze risk remains. Turning AFK on here also turns the keep-alive and the
+interlock on in the same click, because that click is the gesture the browser
+requires for audio. The AFK keep-alive (CONFIG.queue.keepAlive) plays a
+near-silent constant AudioContext signal while AFK is on, which can keep Chrome
+from freezing the tab; it reports ready/blocked instead of pretending to run,
+and is not a guarantee. The AFK interlock (CONFIG.queue.afkRequireKeepAlive, on
+in a saved profile) holds a hidden race until that signal reads `on`: a frozen
+tab waits instead of losing the race. Brave's "always keep this site active"
+only stops the tab from being discarded, not from being frozen.
 
 All in one: this file replaces three userscripts that used to fight each other.
 Install it ONCE and uninstall "Auto Redirect Script" and "Auto Stickers".

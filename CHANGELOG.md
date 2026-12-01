@@ -6,11 +6,12 @@ AFK races keep their audio in the same click.
 
 - AFK farming needs a near-silent audio context to stop Chrome from freezing
   the hidden tab, but that was a second switch with its own click. Turning AFK
-  on now turns the keep-alive on in the same gesture, so the hidden tab keeps
-  typing instead of being disqualified for inactivity.
-- The AFK interlock is on by default: a hidden tab with no confirmed running
-  keep-alive is held instead of opening a race that a freeze would end in a DQ.
-  It can be turned off in TUNE if the account is not raced hidden.
+  on now turns the keep-alive and the interlock on in the same gesture, so the
+  hidden tab keeps typing instead of losing the race to a freeze.
+- The AFK interlock is on in a saved profile: a hidden tab with no confirmed
+  running keep-alive is held instead of opening a race that a freeze would end
+  in a disqualification. A legacy schema-1 profile keeps its old behavior until
+  its first save, and the interlock can be turned off in TUNE.
 
 ## 8.14.104 — 2026-12-01
 
