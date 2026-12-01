@@ -59,3 +59,25 @@ test('a missing race sample is skipped and a missing field stays empty', () => {
   assert.equal(historyCsvCell('a,b'), '"a,b"');
   assert.equal(historyCsvCell('a"b'), '"a""b"');
 });
+
+test('whitespace samples stay empty and do not create a fake deviation', () => {
+  const csv = buildHistoryCsv(
+    [{ at: 1700000000000, races: 1, wpm: ' ', target: 110, acc: ' ', xp: ' ' }],
+    [],
+    [
+      { at: 0, wpm: ' ', target: 110 },
+      { at: 0, wpm: 90, target: 110, place: 0 },
+    ]
+  );
+  const lines = csv.split('\r\n');
+  assert.equal(lines.length, 3, 'header, session, and one race; the blank race is skipped');
+  const session = lines[1].split(',');
+  assert.equal(session[3], '', 'missing wpm is empty');
+  assert.equal(session[4], '110.00', 'the target is still known');
+  assert.equal(session[5], '', 'no wpm means no deviation');
+  assert.equal(session[6], '', 'missing accuracy is empty');
+  assert.equal(session[9], '', 'missing xp is empty');
+  const race = lines[2].split(',');
+  assert.equal(race[11], '', 'a zero place is not a placing');
+  assert.equal(race[5], '-18.18');
+});

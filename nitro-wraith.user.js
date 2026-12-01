@@ -4885,26 +4885,33 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
+  // Number(null), Number('') and Number(' ') are all 0. A missing sample must
+  // stay an empty cell, not become a real-looking zero the spreadsheet averages.
+  function historyCsvMissing(value) {
+    return value === null || value === undefined
+      || (typeof value === 'string' && value.trim() === '');
+  }
+
   function historyCsvNumber(value, digits = 2) {
-    // Number(null) and Number('') are both 0. A missing sample must be an
-    // empty cell, not a real-looking zero the spreadsheet will average.
-    if (value === null || value === undefined || value === '') return '';
+    if (historyCsvMissing(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) ? number.toFixed(digits) : '';
   }
 
   function historyCsvInteger(value) {
-    if (value === null || value === undefined || value === '') return '';
+    if (historyCsvMissing(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) ? Math.max(0, Math.round(number)) : '';
   }
 
   function historyCsvPlace(value) {
+    if (historyCsvMissing(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) && number > 0 ? Math.round(number) : '';
   }
 
   function historyCsvDeviation(wpm, target) {
+    if (historyCsvMissing(wpm) || historyCsvMissing(target)) return '';
     const speed = Number(wpm);
     const aim = Number(target);
     if (!Number.isFinite(speed) || !Number.isFinite(aim) || aim <= 0) return '';
@@ -4960,7 +4967,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     for (const race of Array.isArray(races) ? races : []) {
       // Number(null) is 0: a missing WPM must skip the row, not export a race
       // that never happened.
-      if (!race || race.wpm === null || race.wpm === undefined || !Number.isFinite(Number(race.wpm))) continue;
+      if (!race || historyCsvMissing(race.wpm) || !Number.isFinite(Number(race.wpm))) continue;
       rows.push([
         'race',
         historyCsvAt(race.at),
