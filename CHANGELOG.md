@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.104 — 2026-12-01
+
+- fix(history): leave missing DQ and box counters empty
+
 ## 8.14.103 — 2026-12-01
 
 - fix(history): treat whitespace-only CSV samples as missing
