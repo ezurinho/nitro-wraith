@@ -19,8 +19,22 @@
   }
 
   function historyCsvNumber(value, digits = 2) {
+    // Number(null) and Number('') are both 0. A missing sample must be an
+    // empty cell, not a real-looking zero the spreadsheet will average.
+    if (value === null || value === undefined || value === '') return '';
     const number = Number(value);
     return Number.isFinite(number) ? number.toFixed(digits) : '';
+  }
+
+  function historyCsvInteger(value) {
+    if (value === null || value === undefined || value === '') return '';
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.round(number)) : '';
+  }
+
+  function historyCsvPlace(value) {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? Math.round(number) : '';
   }
 
   function historyCsvDeviation(wpm, target) {
@@ -34,6 +48,7 @@
     const header = [
       'kind', 'at', 'races', 'wpm', 'target_wpm', 'deviation_pct', 'accuracy_pct',
       'dq', 'boxes', 'xp', 'reason', 'place', 'cash', 'nitro_words', 'nitro_chars',
+      'model_wpm', 'server_wpm', 'game_wpm',
     ];
     const rows = [header];
 
@@ -48,9 +63,9 @@
         historyCsvNumber(item.acc),
         item.dq | 0,
         '',
-        Number.isFinite(Number(item.xp)) ? Math.max(0, Math.round(Number(item.xp))) : '',
+        historyCsvInteger(item.xp),
         item.reason || '',
-        '', '', '', '',
+        '', '', '', '', '', '', '',
       ]);
     }
 
@@ -67,9 +82,9 @@
         '',
         day.dq | 0,
         day.boxes | 0,
-        Math.max(0, Math.round(day.xp || 0)),
+        historyCsvInteger(day.xp),
         '',
-        '', '', '', '',
+        '', '', '', '', '', '', '',
       ]);
     }
 
@@ -89,12 +104,15 @@
         historyCsvNumber(race.acc),
         '',
         '',
-        Number.isFinite(Number(race.xp)) ? Math.max(0, Math.round(Number(race.xp))) : '',
+        historyCsvInteger(race.xp),
         '',
-        Number.isFinite(Number(race.place)) && Number(race.place) > 0 ? Math.round(Number(race.place)) : '',
+        historyCsvPlace(race.place),
         historyCsvNumber(race.cash, 0),
-        Number.isFinite(Number(race.nitroWords)) ? Math.max(0, Math.round(Number(race.nitroWords))) : '',
-        Number.isFinite(Number(race.nitroChars)) ? Math.max(0, Math.round(Number(race.nitroChars))) : '',
+        historyCsvInteger(race.nitroWords),
+        historyCsvInteger(race.nitroChars),
+        historyCsvNumber(race.modelWpm),
+        historyCsvNumber(race.serverWpm),
+        historyCsvNumber(race.gameWpm),
       ]);
     }
 
