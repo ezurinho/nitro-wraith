@@ -377,12 +377,15 @@ wins. If you turn it on,
 the typing cadence and every scheduled press (the queue's heartbeat, "Race
 Again", "Race Now", the DQ modal, the re-login and the Mystery Box) run on a
 Worker clock so hidden-tab timer clamping does not slow them down, but the
-freeze risk remains. The optional AFK keep-alive (CONFIG.queue.keepAlive, also
-off by default) plays a near-silent constant AudioContext signal while AFK is
-on, which can keep Chrome from freezing the tab; it needs a click to unlock
-audio, reports ready/blocked instead of pretending to run, and is not a
-guarantee. Brave's "always keep this site active" only stops the tab from being
-discarded, not from being frozen.
+freeze risk remains. Turning AFK on here also turns the keep-alive and the
+interlock on in the same click, because that click is the gesture the browser
+requires for audio. The AFK keep-alive (CONFIG.queue.keepAlive) plays a
+near-silent constant AudioContext signal while AFK is on, which can keep Chrome
+from freezing the tab; it reports ready/blocked instead of pretending to run,
+and is not a guarantee. The AFK interlock (CONFIG.queue.afkRequireKeepAlive, on
+in a saved profile) holds a hidden race until that signal reads `on`: a frozen
+tab waits instead of losing the race. Brave's "always keep this site active"
+only stops the tab from being discarded, not from being frozen.
 
 All in one: this file replaces three userscripts that used to fight each other.
 Install it ONCE and uninstall "Auto Redirect Script" and "Auto Stickers".
@@ -2866,17 +2869,21 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!saved || typeof saved !== 'object') saved = {};
 
     const flag = (key) => (typeof saved[key] === 'boolean' ? saved[key] : true);
+    // Una instalacion vieja (schema 1) no tenia el interlock: se lee apagado,
+    // su comportamiento de antes, hasta su primer guardado. Desde schema 2 se
+    // estrena activado, porque solo retiene carreras ocultas sin audio.
+    const schema = Math.max(1, Number(saved.schema) || 1);
     return {
-      schema: Math.max(1, Number(saved.schema) || 1),
+      schema,
       breaks: flag('breaks'),
       mysteryBox: flag('mysteryBox'),
       stickers: flag('stickers'),
       guard: flag('guard'),
       backgroundFarm: saved.backgroundFarm === true,
       keepAlive: saved.keepAlive === true,
-      // Ausente en instalaciones viejas: se estrena activado, porque solo
-      // retiene carreras ocultas cuando el audio no confirma que sigue vivo.
-      afkRequireKeepAlive: saved.afkRequireKeepAlive !== false,
+      afkRequireKeepAlive: schema >= 2
+        ? saved.afkRequireKeepAlive !== false
+        : saved.afkRequireKeepAlive === true,
       // Ausente en instalaciones viejas: se estrena activado porque solo actua
       // ante la correlacion freeze -> DQ, no en una carrera normal.
       afkFreezeGuard: saved.afkFreezeGuard !== false,
@@ -11024,7 +11031,7 @@ function dayCurveAt(at = Date.now()) {
       return {
         enabled: false,
         label: 'off',
-        title: 'AFK keep-alive: off. Optional silent audio that can keep a hidden AFK tab awake. It is off by default and only starts after a click, because browsers require a user gesture for audio.',
+        title: 'AFK keep-alive: off. Optional silent audio that can keep a hidden AFK tab awake. AFK farming arms it in the same click; it can still be turned off in TUNE.',
       };
     }
     if (!backgroundFarm()) {
@@ -11392,20 +11399,25 @@ function dayCurveAt(at = Date.now()) {
     CONFIG.queue.backgroundFarm = next;
     if (options.persist !== false) saveBackgroundFarmPref(next);
     // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
-    // carrera por un freeze. El clic de AFK es el gesto que el navegador exige
-    // para el AudioContext, asi que aqui mismo se enciende el keep-alive (si el
-    // usuario no lo habia apagado a proposito) y se prepara. Con el interlock
-    // activo, una pestana oculta sin audio confirmado no abre carrera: se
-    // espera en vez de arriesgar una DQ.
-    if (next && CONFIG.queue.keepAlive !== true) {
-      CONFIG.queue.keepAlive = true;
-      saveKeepAlivePref(true);
+    // carrera por un freeze. El clic de AFK en este panel es el gesto que el
+    // navegador exige para el AudioContext, asi que enciende el keep-alive y el
+    // interlock en el mismo gesto. Una aplicacion remota (persist:false, otra
+    // pestana) no toca ajustes ajenos ni crea audio sin gesto: solo sincroniza.
+    if (next && options.persist !== false) {
+      if (CONFIG.queue.keepAlive !== true) {
+        CONFIG.queue.keepAlive = true;
+        saveKeepAlivePref(true);
+      }
+      if (CONFIG.queue.afkRequireKeepAlive !== true) {
+        CONFIG.queue.afkRequireKeepAlive = true;
+        savePrefFlag('afkRequireKeepAlive', true);
+      }
+      primeKeepAlive();
     }
-    if (next && CONFIG.queue.keepAlive === true) primeKeepAlive();
     syncKeepAlive();
     paintConfig();
     log(next
-      ? 'AFK farming: on, with the keep-alive in the same click. A hidden tab without confirmed audio is held instead of risking a DQ.'
+      ? 'AFK farming: on, with the keep-alive and the interlock in the same click.'
       : 'AFK farming: off. New races only start while this tab is visible.');
     return true;
   }
