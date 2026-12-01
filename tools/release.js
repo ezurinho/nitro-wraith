@@ -129,7 +129,9 @@ function releaseBullets(tag) {
   const subjects = commitsSince(tag)
     .filter((subject) => !/^release(?:\(|:)/i.test(subject))
     .filter((subject) => !/\[skip ci\]/i.test(subject))
-    .filter((subject) => !/^(ci|docs|chore)(?:\(|:)/i.test(subject));
+    // A docs commit can be the release note itself (the README block), so it is
+    // kept; only CI and chores are noise on the release page.
+    .filter((subject) => !/^(ci|chore)(?:\(|:)/i.test(subject));
   const unique = [...new Set(subjects)];
   return unique.length ? unique.map((subject) => `- ${tidy(subject)}`) : ['- Maintenance release.'];
 }
