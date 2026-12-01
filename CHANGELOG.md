@@ -1,5 +1,16 @@
 # Changelog
 
+## 8.14.99 — 2026-12-01
+
+- fix(session): answer the logout warning without the queue
+- test: restrict the GitHub identity to merge commits
+- test: reject external commit identities
+- test: fail on external attribution trailers
+- test: pin the required archive and panel map rows
+- test(visual): keep the seed error when unfreezing fails
+- test: pin the frozen archive and scope the panel map gate
+- fix(release): bump and check the lockfile version
+
 ## 8.14.98 — 2026-11-30
 
 - fix: clear the visual pin without pinning a zero target
