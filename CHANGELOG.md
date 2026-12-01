@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.103 — 2026-12-01
+
+- fix(history): treat whitespace-only CSV samples as missing
+
 ## 8.14.102 — 2026-12-01
 
 - fix(history): keep missing CSV samples empty and export WPM provenance
