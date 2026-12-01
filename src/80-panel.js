@@ -414,6 +414,26 @@
     return true;
   }
 
+  // Una instalacion que ya hacia AFK sin audio no debe quedarse sin carreras
+  // ocultas al estrenar el interlock: al arrancar se arma la preferencia y se
+  // intenta el audio. Si el navegador lo deja suspendido, el primer clic en la
+  // pagina (el gesto que exige) lo arranca; mientras tanto se espera en vez de
+  // arriesgar la carrera.
+  function armAfkAudioOnGesture() {
+    if (!backgroundFarm()) return false;
+    if (CONFIG.queue.afkRequireKeepAlive !== true) return false;
+    if (CONFIG.queue.keepAlive === true) return false;
+
+    CONFIG.queue.keepAlive = true;
+    saveKeepAlivePref(true);
+    bindKeepAliveGesture();
+    primeKeepAlive();
+    syncKeepAlive();
+    paintConfig();
+    log('AFK interlock needs audio: the keep-alive is armed; the next click in this page starts it.');
+    return true;
+  }
+
   function bindKeepAliveGesture() {
     if (keepAliveGestureBound) return;
     keepAliveGestureBound = true;
@@ -574,15 +594,8 @@
     // interlock en el mismo gesto. Una aplicacion remota (persist:false, otra
     // pestana) no toca ajustes ajenos ni crea audio sin gesto: solo sincroniza.
     if (next && options.persist !== false) {
-      if (CONFIG.queue.keepAlive !== true) {
-        CONFIG.queue.keepAlive = true;
-        saveKeepAlivePref(true);
-      }
-      if (CONFIG.queue.afkRequireKeepAlive !== true) {
-        CONFIG.queue.afkRequireKeepAlive = true;
-        savePrefFlag('afkRequireKeepAlive', true);
-      }
-      primeKeepAlive();
+      if (CONFIG.queue.keepAlive !== true) setKeepAlive(true);
+      if (CONFIG.queue.afkRequireKeepAlive !== true) setAfkRequireKeepAlive(true);
     }
     syncKeepAlive();
     paintConfig();

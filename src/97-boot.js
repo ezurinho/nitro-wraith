@@ -78,6 +78,7 @@
     document.addEventListener('keydown', onKeyDown, true);
 
     createPanel();
+    armAfkAudioOnGesture();
 
     // Al volver de segundo plano se pinta una vez aunque el latido venga
     // frenado; mientras esta oculto updatePanel no toca el DOM.
