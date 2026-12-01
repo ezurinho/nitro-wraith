@@ -8,6 +8,19 @@ const { test, summary } = require('./harness');
 const ROOT = path.join(__dirname, '..', '..');
 const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
 const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
+const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+
+test('the README release notes keep a wrapped changelog bullet whole', () => {
+  const lines = changelog.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^## \d+\.\d+\.\d+ — /.test(line));
+  assert.ok(start >= 0, 'CHANGELOG.md needs a dated release heading');
+  const entry = [];
+  for (let i = start + 1; i < lines.length && !lines[i].startsWith('## '); i += 1) entry.push(lines[i]);
+  for (const line of entry.filter((item) => /^\s{2,}\S/.test(item))) {
+    assert.ok(readme.includes(line), `a wrapped release note is missing from README.md: ${line.trim().slice(0, 60)}`);
+  }
+});
 
 test('release shell never interpolates remote Gist output directly', () => {
   assert.ok(!workflow.includes('${{ steps.gist.outputs.GIST_VERSION }}'),
