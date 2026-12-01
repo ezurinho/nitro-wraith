@@ -2,6 +2,28 @@
   /* ==========================================================================
    * 13. BOOT
    * ========================================================================== */
+  // El aviso de sesion no puede depender de la cola. La ventana de arriba la
+  // ejecuta, pero puede estar parada, sin el turno, offline o a mitad de una
+  // redireccion; el panel no existe fuera del marco de la carrera; y con la
+  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
+  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker,
+  // que no pasa por esa cola, y solo pulsa el boton del aviso. El enfriamiento
+  // compartido impide que los dos marcos pulsen a la vez.
+  function startSessionWatcher() {
+    const wait = (ms) => (typeof preciseSleep === 'function' ? preciseSleep(ms) : sleep(ms));
+    const beat = () => {
+      wait(1000).then(() => {
+        try {
+          handleSessionWarning();
+        } catch (error) {
+          log('Session warning check failed; the watcher keeps running.', error);
+        }
+        beat();
+      });
+    };
+    beat();
+  }
+
   function boot() {
     // El registro de instancias se monta antes de repartir el trabajo: las dos
     // mitades del script lo necesitan para saber cuantas copias hay y cual manda.
@@ -27,6 +49,12 @@
     // El turno se renueva tambien por el reloj Worker, no solo por el latido del
     // panel: oculta, la pestaña sigue farmeando y el lease no puede caducar.
     if (!window.__ntaDryProbe) leaseBeat();
+
+    // El aviso de sesion se vigila en la ventana de arriba y en el marco de la
+    // carrera, nunca en los anuncios: ahi no hay sesion que renovar y sus
+    // documentos no son los del juego.
+    const inRaceFrame = /^\/race(\/|$)/.test(location.pathname);
+    if (window.top === window || inRaceFrame) startSessionWatcher();
 
     // Ventana de arriba: solo cola y recuperacion. El tipado vive dentro del
     // iframe de la carrera, asi que aqui no se crea panel ni se toca el teclado.

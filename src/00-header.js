@@ -170,9 +170,11 @@ Session warning: when the app paints the "Logout Warning" ("Your session will
 expire soon..."), the script presses «Yes, I'm here!» for you. That button clears
 the modal and reloads the app, which is what renews the session; without it the
 session really does expire and the bot ends up half way through a session on
-/login. The warning is looked for in the race and in the top window, and the
-click happens as soon as it appears: if it lands mid-race that race is lost, but
-waiting would only trade a DQ for a sign-out. If the reload leaves the bot on the
+/login. The warning is looked for in the race and in the top window by a watcher that
+does not depend on the queue, so it is answered even when the queue is stopped,
+between redirects or with the tab hidden; the click happens as soon as it
+appears: if it lands mid-race that race is lost, but waiting would only trade a
+DQ for a sign-out. If the reload leaves the bot on the
 garage, "Race Now" is pressed after a human delay and the queue carries on. If
 the session is already gone, the script disarms itself and says so in the
 console.
@@ -474,4 +476,4 @@ All of this only aims at believable statistics. It is your call and your risk.
       return false;
     }
   })();
-
+
