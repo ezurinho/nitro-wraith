@@ -201,7 +201,7 @@
       return {
         enabled: false,
         label: 'off',
-        title: 'AFK keep-alive: off. Optional silent audio that can keep a hidden AFK tab awake. It is off by default and only starts after a click, because browsers require a user gesture for audio.',
+        title: 'AFK keep-alive: off. Optional silent audio that can keep a hidden AFK tab awake. AFK farming arms it in the same click; it can still be turned off in TUNE.',
       };
     }
     if (!backgroundFarm()) {
@@ -569,20 +569,25 @@
     CONFIG.queue.backgroundFarm = next;
     if (options.persist !== false) saveBackgroundFarmPref(next);
     // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
-    // carrera por un freeze. El clic de AFK es el gesto que el navegador exige
-    // para el AudioContext, asi que aqui mismo se enciende el keep-alive (si el
-    // usuario no lo habia apagado a proposito) y se prepara. Con el interlock
-    // activo, una pestana oculta sin audio confirmado no abre carrera: se
-    // espera en vez de arriesgar una DQ.
-    if (next && CONFIG.queue.keepAlive !== true) {
-      CONFIG.queue.keepAlive = true;
-      saveKeepAlivePref(true);
+    // carrera por un freeze. El clic de AFK en este panel es el gesto que el
+    // navegador exige para el AudioContext, asi que enciende el keep-alive y el
+    // interlock en el mismo gesto. Una aplicacion remota (persist:false, otra
+    // pestana) no toca ajustes ajenos ni crea audio sin gesto: solo sincroniza.
+    if (next && options.persist !== false) {
+      if (CONFIG.queue.keepAlive !== true) {
+        CONFIG.queue.keepAlive = true;
+        saveKeepAlivePref(true);
+      }
+      if (CONFIG.queue.afkRequireKeepAlive !== true) {
+        CONFIG.queue.afkRequireKeepAlive = true;
+        savePrefFlag('afkRequireKeepAlive', true);
+      }
+      primeKeepAlive();
     }
-    if (next && CONFIG.queue.keepAlive === true) primeKeepAlive();
     syncKeepAlive();
     paintConfig();
     log(next
-      ? 'AFK farming: on, with the keep-alive in the same click. A hidden tab without confirmed audio is held instead of risking a DQ.'
+      ? 'AFK farming: on, with the keep-alive and the interlock in the same click.'
       : 'AFK farming: off. New races only start while this tab is visible.');
     return true;
   }

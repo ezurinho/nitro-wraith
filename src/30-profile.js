@@ -639,17 +639,21 @@
     if (!saved || typeof saved !== 'object') saved = {};
 
     const flag = (key) => (typeof saved[key] === 'boolean' ? saved[key] : true);
+    // Una instalacion vieja (schema 1) no tenia el interlock: se lee apagado,
+    // su comportamiento de antes, hasta su primer guardado. Desde schema 2 se
+    // estrena activado, porque solo retiene carreras ocultas sin audio.
+    const schema = Math.max(1, Number(saved.schema) || 1);
     return {
-      schema: Math.max(1, Number(saved.schema) || 1),
+      schema,
       breaks: flag('breaks'),
       mysteryBox: flag('mysteryBox'),
       stickers: flag('stickers'),
       guard: flag('guard'),
       backgroundFarm: saved.backgroundFarm === true,
       keepAlive: saved.keepAlive === true,
-      // Ausente en instalaciones viejas: se estrena activado, porque solo
-      // retiene carreras ocultas cuando el audio no confirma que sigue vivo.
-      afkRequireKeepAlive: saved.afkRequireKeepAlive !== false,
+      afkRequireKeepAlive: schema >= 2
+        ? saved.afkRequireKeepAlive !== false
+        : saved.afkRequireKeepAlive === true,
       // Ausente en instalaciones viejas: se estrena activado porque solo actua
       // ante la correlacion freeze -> DQ, no en una carrera normal.
       afkFreezeGuard: saved.afkFreezeGuard !== false,
