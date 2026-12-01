@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.102 — 2026-12-01
+
+- fix(history): keep missing CSV samples empty and export WPM provenance
+
 ## 8.14.101 — 2026-12-01
 
 - feat(history): include race rows in the CSV export
