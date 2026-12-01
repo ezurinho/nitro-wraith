@@ -1,5 +1,19 @@
 # Changelog
 
+## 8.14.106 — 2026-12-01
+
+An AFK profile that never opens TUNE keeps racing.
+
+- A profile upgraded from schema 1 with AFK already on was read with the
+  interlock off (its old behavior), but the first save turned the interlock on
+  while the keep-alive stayed off: after a reload, hidden races were held and
+  the account looked idle. At boot, that state now arms the keep-alive and the
+  next click in the page starts the audio, so hidden races resume instead of
+  waiting forever.
+- The AFK switch now uses the keep-alive and interlock setters, so one owner
+  logs, notes and paints each preference, and the live suite covers the
+  keep-alive switch click again.
+
 ## 8.14.105 — 2026-12-01
 
 AFK races keep their audio in the same click.

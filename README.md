@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.105-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.106-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,16 +40,17 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.105](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.105)** · 2026-12-01
+**[8.14.106](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.106)** · 2026-12-01
 
-- AFK farming needs a near-silent audio context to stop Chrome from freezing
-  the hidden tab, but that was a second switch with its own click. Turning AFK
-  on now turns the keep-alive and the interlock on in the same gesture, so the
-  hidden tab keeps typing instead of losing the race to a freeze.
-- The AFK interlock is on in a saved profile: a hidden tab with no confirmed
-  running keep-alive is held instead of opening a race that a freeze would end
-  in a disqualification. A legacy schema-1 profile keeps its old behavior until
-  its first save, and the interlock can be turned off in TUNE.
+- A profile upgraded from schema 1 with AFK already on was read with the
+  interlock off (its old behavior), but the first save turned the interlock on
+  while the keep-alive stayed off: after a reload, hidden races were held and
+  the account looked idle. At boot, that state now arms the keep-alive and the
+  next click in the page starts the audio, so hidden races resume instead of
+  waiting forever.
+- The AFK switch now uses the keep-alive and interlock setters, so one owner
+  logs, notes and paints each preference, and the live suite covers the
+  keep-alive switch click again.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -152,7 +153,8 @@ disable it, so this is best effort, not a guarantee.
 
 **AFK interlock** is on by default: a hidden tab cannot open a race until the
 keep-alive reports a running context, so a tab that lost its audio waits instead
-of opening a race that a freeze would end in a DQ. It can be turned off in TUNE.
+of opening a race that a freeze would end in a DQ. A profile saved before
+schema 2 reads it off until its first save. It can be turned off in TUNE.
 **AFK safety guard** is on by default:
 if a disqualification arrives within 15 minutes of a recorded freeze while AFK
 is on, AFK is turned off and the reason is kept in the panel and the diagnostic

@@ -6972,9 +6972,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     copy.click();
     let exported = null;
     try { exported = JSON.parse(box.value).keepAlive; } catch { exported = 'bad json'; }
+    btn.click();
+    const clickedOn = state();
+    btn.click();
+    const clickedOff = state();
     d.setKeepAlive(false);
     d.setBackgroundFarm(false);
-    return { has: true, before, on, imported, exported, after: state() };
+    return { has: true, before, on, imported, exported, clickedOn, clickedOff, after: state() };
   })()`, false, true);
   check('the AFK keep-alive is opt-in, silent and round-trips as a switch',
     keepAliveSwitch.has
@@ -6995,6 +6999,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && keepAliveSwitch.imported.enabled === false
       && keepAliveSwitch.imported.stored === false
       && keepAliveSwitch.exported === false
+      && keepAliveSwitch.clickedOn.enabled === true
+      && keepAliveSwitch.clickedOn.stored === true
+      && keepAliveSwitch.clickedOff.enabled === false
+      && keepAliveSwitch.clickedOff.stored === false
       && keepAliveSwitch.after.enabled === false
       && keepAliveSwitch.after.heartbeat === false,
     keepAliveSwitch);
