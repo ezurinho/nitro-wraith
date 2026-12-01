@@ -15,6 +15,7 @@ listed in `tools/build.js`:
 | `20-utils.js` | Small pure helpers, logging, timing |
 | `30-profile.js` | Pace profile, calibration and preferences |
 | `32-history.js` | Race history and tanda log |
+| `33-history-csv.js` | Pure CSV builder for sessions, days and races |
 | `35-calendar.js` | Rest days and the day curve (activity realism) |
 | `36-queue-policy.js` | Pure queue policy: active hours, daily caps, session limits, garage context |
 | `40-dom.js` | React/game DOM discovery |

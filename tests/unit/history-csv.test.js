@@ -1,0 +1,64 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const source = fs.readFileSync(path.join(ROOT, 'src', '33-history-csv.js'), 'utf8');
+const context = vm.createContext({ Date, JSON, Number, String, Math, Array, RegExp });
+vm.runInContext(`${source}\n;globalThis.__csv = { buildHistoryCsv, historyCsvCell };`, context);
+const { buildHistoryCsv, historyCsvCell } = context.__csv;
+
+test('the CSV has a header and one row per session, day and race', () => {
+  const csv = buildHistoryCsv(
+    [{
+      at: 1700000000000,
+      races: 4,
+      wpm: 111,
+      target: 110,
+      acc: 98.5,
+      dq: 0,
+      xp: 1240,
+      reason: 'manual stop, "user" asked',
+    }],
+    [{ date: '2026-10-31', races: 6, sumWpm: 666, sumTarget: 660, dq: 2, boxes: 1, xp: 900 }],
+    [{
+      at: 1700000001000,
+      wpm: 113.25,
+      target: 110,
+      acc: 99.1,
+      place: 2,
+      cash: 45,
+      xp: 320,
+      nitroWords: 3,
+      nitroChars: 22,
+    }]
+  );
+
+  const lines = csv.split('\r\n');
+  assert.equal(lines[0], 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars');
+  assert.equal(lines.length, 4);
+  assert.equal(lines[1], 'session,2023-11-14T22:13:20.000Z,4,111.00,110.00,0.91,98.50,0,,1240,"manual stop, ""user"" asked",,,,');
+  assert.equal(lines[2], 'day,2026-10-31,6,111.00,110.00,0.91,,2,1,900,,,,,');
+  assert.equal(lines[3], 'race,2023-11-14T22:13:21.000Z,1,113.25,110.00,2.95,99.10,,,320,,2,45,3,22');
+});
+
+test('a missing race sample is skipped and a missing field stays empty', () => {
+  const csv = buildHistoryCsv([], [], [
+    { at: 0, wpm: null, acc: 99 },
+    { at: 0, wpm: 100, acc: 99 },
+  ]);
+  const lines = csv.split('\r\n');
+  assert.equal(lines.length, 2);
+  const cells = lines[1].split(',');
+  assert.equal(cells.length, 15);
+  assert.equal(cells[0], 'race');
+  assert.equal(cells[2], '1');
+  assert.equal(cells[3], '100.00');
+  assert.equal(cells[6], '99.00');
+  assert.equal(historyCsvCell('a,b'), '"a,b"');
+  assert.equal(historyCsvCell('a"b'), '"a""b"');
+});
