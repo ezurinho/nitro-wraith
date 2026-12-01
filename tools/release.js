@@ -117,13 +117,21 @@ function commitsSince(tag) {
   return output.split('\n').map((line) => line.trim()).filter(Boolean);
 }
 
+// A commit subject is written for the reviewer, not for the release page: drop
+// the conventional-commit prefix and end it as a sentence.
+function tidy(subject) {
+  const text = subject.replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/i, '');
+  const sentence = text.charAt(0).toUpperCase() + text.slice(1);
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+}
+
 function releaseBullets(tag) {
   const subjects = commitsSince(tag)
     .filter((subject) => !/^release(?:\(|:)/i.test(subject))
     .filter((subject) => !/\[skip ci\]/i.test(subject))
     .filter((subject) => !/^(ci|docs|chore)(?:\(|:)/i.test(subject));
   const unique = [...new Set(subjects)];
-  return unique.length ? unique.map((subject) => `- ${subject}`) : ['- Maintenance release.'];
+  return unique.length ? unique.map((subject) => `- ${tidy(subject)}`) : ['- Maintenance release.'];
 }
 
 function setVersion(next) {
@@ -220,17 +228,21 @@ function prepare() {
   console.log(`PREV_TAG=${previous || ''}`);
 }
 
-try {
-  const command = process.argv[2] || 'check';
-  if (command === 'check') {
-    const version = check();
-    console.log(`version ${version} is consistent`);
-  } else if (command === 'prepare') {
-    prepare();
-  } else {
-    throw new Error(`Unknown command: ${command}`);
+if (require.main === module) {
+  try {
+    const command = process.argv[2] || 'check';
+    if (command === 'check') {
+      const version = check();
+      console.log(`version ${version} is consistent`);
+    } else if (command === 'prepare') {
+      prepare();
+    } else {
+      throw new Error(`Unknown command: ${command}`);
+    }
+  } catch (error) {
+    console.error(`release: ${error.message}`);
+    process.exit(1);
   }
-} catch (error) {
-  console.error(`release: ${error.message}`);
-  process.exit(1);
 }
+
+module.exports = { tidy };
