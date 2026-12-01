@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.101 — 2026-12-01
+
+- feat(history): include race rows in the CSV export
+- test(session): answer the warning from a real hidden tab
+
 ## 8.14.100 — 2026-12-01
 
 - fix(session): keep the warning watcher beside the handler it drives
