@@ -4830,67 +4830,16 @@ All of this only aims at believable statistics. It is your call and your risk.
   // guardados: esto no toca el estado ni abre nada.
   function exportSessionsCsv() {
     const days = dayHistoryRead();
-    if (!tandaLog.length && !days.length) {
-      setConfigNote('Nothing to export yet: no closed sessions and no days recorded.');
+    if (!tandaLog.length && !days.length && !raceHistory.length) {
+      setConfigNote('Nothing to export yet: no closed sessions, days or races recorded.');
       return;
     }
 
-    // Comillas solo cuando hacen falta; las de dentro, dobladas. El motivo de
-    // cierre es texto libre y puede traer comas.
-    const csvCell = (value) => {
-      const text = value === null || value === undefined ? '' : String(value);
-      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
-
-    // Una sola tabla con `kind` delante: primero las sesiones cerradas y debajo
-    // el resumen de cada dia del historico. Comparten las columnas que tienen
-    // sentido en ambos; las que no (precision en un dia, cajas en una sesion)
-    // van vacias en vez de inventar un cero.
-    const rows = [['kind', 'at', 'races', 'wpm', 'target_wpm', 'deviation_pct', 'accuracy_pct', 'dq', 'boxes', 'xp', 'reason']];
-
-    for (const item of tandaLog) {
-      const deviation = Number.isFinite(item.wpm) && Number.isFinite(item.target) && item.target > 0
-        ? (((item.wpm - item.target) / item.target) * 100).toFixed(2)
-        : '';
-
-      rows.push([
-        'session',
-        new Date(item.at).toISOString(),
-        item.races,
-        Number.isFinite(item.wpm) ? item.wpm.toFixed(2) : '',
-        Number.isFinite(item.target) ? item.target.toFixed(2) : '',
-        deviation,
-        Number.isFinite(item.acc) ? item.acc.toFixed(2) : '',
-        item.dq | 0,
-        '',
-        Number.isFinite(item.xp) ? Math.max(0, Math.round(item.xp)) : '',
-        item.reason || '',
-      ]);
-    }
-
-    for (const day of days) {
-      const wpm = day.races > 0 ? day.sumWpm / day.races : null;
-      const target = day.races > 0 ? day.sumTarget / day.races : null;
-      const deviation = wpm !== null && target > 0
-        ? (((wpm - target) / target) * 100).toFixed(2)
-        : '';
-
-      rows.push([
-        'day',
-        day.date,
-        day.races,
-        wpm === null ? '' : wpm.toFixed(2),
-        target === null ? '' : target.toFixed(2),
-        deviation,
-        '',
-        day.dq | 0,
-        day.boxes | 0,
-        Math.max(0, Math.round(day.xp || 0)),
-        '',
-      ]);
-    }
-
-    const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+    // Una sola tabla con `kind` delante: sesiones cerradas, resumen por dia y
+    // una fila por carrera. Las columnas que no aplican a un tipo van vacias
+    // en vez de inventar un cero.
+    const csv = buildHistoryCsv(tandaLog, days, raceHistory);
+    const rowCount = csv.split('\r\n').length - 1;
     const stamp = todayKey().replace(/-/g, '');
 
     try {
@@ -4907,14 +4856,117 @@ All of this only aims at believable statistics. It is your call and your risk.
       const bits = [];
       if (tandaLog.length) bits.push(`${tandaLog.length} closed session${tandaLog.length === 1 ? '' : 's'}`);
       if (days.length) bits.push(`${days.length} day${days.length === 1 ? '' : 's'}`);
+      if (raceHistory.length) bits.push(`${raceHistory.length} race${raceHistory.length === 1 ? '' : 's'}`);
       setConfigNote(`Exported ${bits.join(' + ')}.`);
-      log(`History exported to CSV: ${bits.join(' + ')} in ${rows.length - 1} rows.`);
+      log(`History exported to CSV: ${bits.join(' + ')} in ${rowCount} rows.`);
     } catch (error) {
       setConfigNote('The browser refused the download: the numbers are still in Alt+H.');
       log('CSV export failed:', error);
     }
   }
 
+  /* ==========================================================================
+   * 3c. CSV DEL HISTORICO
+   * ========================================================================== */
+  // Las filas del CSV son datos puros: sesiones cerradas, dias y carreras. La
+  // descarga y el aviso viven en 32-history.js; esto se puede probar solo.
+  function historyCsvCell(value) {
+    const text = value === null || value === undefined ? '' : String(value);
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
+  function historyCsvAt(value) {
+    const at = Number(value);
+    if (!Number.isFinite(at) || at <= 0) return '';
+    try {
+      return new Date(at).toISOString();
+    } catch {
+      return '';
+    }
+  }
+
+  function historyCsvNumber(value, digits = 2) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number.toFixed(digits) : '';
+  }
+
+  function historyCsvDeviation(wpm, target) {
+    const speed = Number(wpm);
+    const aim = Number(target);
+    if (!Number.isFinite(speed) || !Number.isFinite(aim) || aim <= 0) return '';
+    return (((speed - aim) / aim) * 100).toFixed(2);
+  }
+
+  function buildHistoryCsv(sessions, days, races) {
+    const header = [
+      'kind', 'at', 'races', 'wpm', 'target_wpm', 'deviation_pct', 'accuracy_pct',
+      'dq', 'boxes', 'xp', 'reason', 'place', 'cash', 'nitro_words', 'nitro_chars',
+    ];
+    const rows = [header];
+
+    for (const item of Array.isArray(sessions) ? sessions : []) {
+      rows.push([
+        'session',
+        historyCsvAt(item.at),
+        item.races,
+        historyCsvNumber(item.wpm),
+        historyCsvNumber(item.target),
+        historyCsvDeviation(item.wpm, item.target),
+        historyCsvNumber(item.acc),
+        item.dq | 0,
+        '',
+        Number.isFinite(Number(item.xp)) ? Math.max(0, Math.round(Number(item.xp))) : '',
+        item.reason || '',
+        '', '', '', '',
+      ]);
+    }
+
+    for (const day of Array.isArray(days) ? days : []) {
+      const wpm = day.races > 0 ? day.sumWpm / day.races : null;
+      const target = day.races > 0 ? day.sumTarget / day.races : null;
+      rows.push([
+        'day',
+        day.date,
+        day.races,
+        wpm === null ? '' : historyCsvNumber(wpm),
+        target === null ? '' : historyCsvNumber(target),
+        wpm === null ? '' : historyCsvDeviation(wpm, target),
+        '',
+        day.dq | 0,
+        day.boxes | 0,
+        Math.max(0, Math.round(day.xp || 0)),
+        '',
+        '', '', '', '',
+      ]);
+    }
+
+    // Una fila por carrera medida. Es lo que el resumen de sesiones no puede
+    // contar: que paso en la carrera 7 y no solo como cerro la tanda.
+    for (const race of Array.isArray(races) ? races : []) {
+      // Number(null) is 0: a missing WPM must skip the row, not export a race
+      // that never happened.
+      if (!race || race.wpm === null || race.wpm === undefined || !Number.isFinite(Number(race.wpm))) continue;
+      rows.push([
+        'race',
+        historyCsvAt(race.at),
+        1,
+        historyCsvNumber(race.wpm),
+        historyCsvNumber(race.target),
+        historyCsvDeviation(race.wpm, race.target),
+        historyCsvNumber(race.acc),
+        '',
+        '',
+        Number.isFinite(Number(race.xp)) ? Math.max(0, Math.round(Number(race.xp))) : '',
+        '',
+        Number.isFinite(Number(race.place)) && Number(race.place) > 0 ? Math.round(Number(race.place)) : '',
+        historyCsvNumber(race.cash, 0),
+        Number.isFinite(Number(race.nitroWords)) ? Math.max(0, Math.round(Number(race.nitroWords))) : '',
+        Number.isFinite(Number(race.nitroChars)) ? Math.max(0, Math.round(Number(race.nitroChars))) : '',
+      ]);
+    }
+
+    return rows.map((row) => row.map(historyCsvCell).join(',')).join('\r\n');
+  }
 /* =============================================================================
  * 35. CALENDARIO
  *
@@ -17235,7 +17287,7 @@ function dayCurveAt(at = Date.now()) {
                     <button class="act" type="button" data-act="export" title="Copy this configuration (profile, limit, sound, switches) so it can be pasted in another browser or account">copy</button>
                     <button class="act" type="button" data-act="import" title="Apply whatever config is pasted in the box below">apply</button>
                     <button class="act" type="button" data-act="report" title="Copy a diagnostic report (version, profile, counters, last races, recent notices, flight recorder, environment) to paste when something is off">report</button>
-                    <button class="act" type="button" data-act="csv" title="Download the closed sessions as a CSV (date, races, WPM, target, deviation, accuracy, DQ, reason) for a spreadsheet">csv</button>
+                    <button class="act" type="button" data-act="csv" title="Download the history as a CSV: closed sessions, daily totals and one row per race (WPM, target, deviation, accuracy, place, XP, cash, nitro)">csv</button>
                     <button class="act" type="button" data-act="releases" title="Open the GitHub release history to install a previous version if the newest one misbehaves">versions</button>
                     <button class="act" type="button" data-act="channel" title="${CHANNEL === 'canary' ? 'Download the stable release and go back to the normal channel' : 'Install the canary test build; it updates itself from the canary release and never changes the stable one'}">${CHANNEL === 'canary' ? 'stable' : 'canary'}</button>
                   </div>

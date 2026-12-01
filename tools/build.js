@@ -24,6 +24,7 @@ const MODULES = [
   '20-utils.js',
   '30-profile.js',
   '32-history.js',
+  '33-history-csv.js',
   '35-calendar.js',
   '36-queue-policy.js',
   '40-dom.js',

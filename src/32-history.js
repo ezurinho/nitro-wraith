@@ -760,67 +760,16 @@
   // guardados: esto no toca el estado ni abre nada.
   function exportSessionsCsv() {
     const days = dayHistoryRead();
-    if (!tandaLog.length && !days.length) {
-      setConfigNote('Nothing to export yet: no closed sessions and no days recorded.');
+    if (!tandaLog.length && !days.length && !raceHistory.length) {
+      setConfigNote('Nothing to export yet: no closed sessions, days or races recorded.');
       return;
     }
 
-    // Comillas solo cuando hacen falta; las de dentro, dobladas. El motivo de
-    // cierre es texto libre y puede traer comas.
-    const csvCell = (value) => {
-      const text = value === null || value === undefined ? '' : String(value);
-      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
-
-    // Una sola tabla con `kind` delante: primero las sesiones cerradas y debajo
-    // el resumen de cada dia del historico. Comparten las columnas que tienen
-    // sentido en ambos; las que no (precision en un dia, cajas en una sesion)
-    // van vacias en vez de inventar un cero.
-    const rows = [['kind', 'at', 'races', 'wpm', 'target_wpm', 'deviation_pct', 'accuracy_pct', 'dq', 'boxes', 'xp', 'reason']];
-
-    for (const item of tandaLog) {
-      const deviation = Number.isFinite(item.wpm) && Number.isFinite(item.target) && item.target > 0
-        ? (((item.wpm - item.target) / item.target) * 100).toFixed(2)
-        : '';
-
-      rows.push([
-        'session',
-        new Date(item.at).toISOString(),
-        item.races,
-        Number.isFinite(item.wpm) ? item.wpm.toFixed(2) : '',
-        Number.isFinite(item.target) ? item.target.toFixed(2) : '',
-        deviation,
-        Number.isFinite(item.acc) ? item.acc.toFixed(2) : '',
-        item.dq | 0,
-        '',
-        Number.isFinite(item.xp) ? Math.max(0, Math.round(item.xp)) : '',
-        item.reason || '',
-      ]);
-    }
-
-    for (const day of days) {
-      const wpm = day.races > 0 ? day.sumWpm / day.races : null;
-      const target = day.races > 0 ? day.sumTarget / day.races : null;
-      const deviation = wpm !== null && target > 0
-        ? (((wpm - target) / target) * 100).toFixed(2)
-        : '';
-
-      rows.push([
-        'day',
-        day.date,
-        day.races,
-        wpm === null ? '' : wpm.toFixed(2),
-        target === null ? '' : target.toFixed(2),
-        deviation,
-        '',
-        day.dq | 0,
-        day.boxes | 0,
-        Math.max(0, Math.round(day.xp || 0)),
-        '',
-      ]);
-    }
-
-    const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+    // Una sola tabla con `kind` delante: sesiones cerradas, resumen por dia y
+    // una fila por carrera. Las columnas que no aplican a un tipo van vacias
+    // en vez de inventar un cero.
+    const csv = buildHistoryCsv(tandaLog, days, raceHistory);
+    const rowCount = csv.split('\r\n').length - 1;
     const stamp = todayKey().replace(/-/g, '');
 
     try {
@@ -837,8 +786,9 @@
       const bits = [];
       if (tandaLog.length) bits.push(`${tandaLog.length} closed session${tandaLog.length === 1 ? '' : 's'}`);
       if (days.length) bits.push(`${days.length} day${days.length === 1 ? '' : 's'}`);
+      if (raceHistory.length) bits.push(`${raceHistory.length} race${raceHistory.length === 1 ? '' : 's'}`);
       setConfigNote(`Exported ${bits.join(' + ')}.`);
-      log(`History exported to CSV: ${bits.join(' + ')} in ${rows.length - 1} rows.`);
+      log(`History exported to CSV: ${bits.join(' + ')} in ${rowCount} rows.`);
     } catch (error) {
       setConfigNote('The browser refused the download: the numbers are still in Alt+H.');
       log('CSV export failed:', error);
