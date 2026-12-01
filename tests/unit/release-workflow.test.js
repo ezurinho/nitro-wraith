@@ -10,6 +10,23 @@ const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'releas
 const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+const { latestEntry } = require(path.join(ROOT, 'tools', 'readme.js'));
+
+test('a wrapped changelog bullet keeps its continuation line', () => {
+  const entry = latestEntry([
+    '## 9.9.9 — 2026-01-01',
+    '',
+    '- The first line stops,',
+    '  and the second line finishes it.',
+    '',
+    '## 9.9.8 — 2026-01-01',
+    '',
+    '- Older',
+    '',
+  ].join('\n'));
+  assert.equal(entry.bullets.length, 1);
+  assert.equal(entry.bullets[0], '- The first line stops,\n  and the second line finishes it.');
+});
 
 test('the README release notes keep a wrapped changelog bullet whole', () => {
   const lines = changelog.split(/\r?\n/);
