@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.105
+// @version      8.14.106
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.105';
+  const VERSION = '8.14.106';
 
   // Canal de publicacion: el build estable se instala y actualiza desde la
   // ultima release del repositorio (assets adjuntos por el workflow); el Gist
@@ -11244,6 +11244,26 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
+  // Una instalacion que ya hacia AFK sin audio no debe quedarse sin carreras
+  // ocultas al estrenar el interlock: al arrancar se arma la preferencia y se
+  // intenta el audio. Si el navegador lo deja suspendido, el primer clic en la
+  // pagina (el gesto que exige) lo arranca; mientras tanto se espera en vez de
+  // arriesgar la carrera.
+  function armAfkAudioOnGesture() {
+    if (!backgroundFarm()) return false;
+    if (CONFIG.queue.afkRequireKeepAlive !== true) return false;
+    if (CONFIG.queue.keepAlive === true) return false;
+
+    CONFIG.queue.keepAlive = true;
+    saveKeepAlivePref(true);
+    bindKeepAliveGesture();
+    primeKeepAlive();
+    syncKeepAlive();
+    paintConfig();
+    log('AFK interlock needs audio: the keep-alive is armed; the next click in this page starts it.');
+    return true;
+  }
+
   function bindKeepAliveGesture() {
     if (keepAliveGestureBound) return;
     keepAliveGestureBound = true;
@@ -11404,15 +11424,8 @@ function dayCurveAt(at = Date.now()) {
     // interlock en el mismo gesto. Una aplicacion remota (persist:false, otra
     // pestana) no toca ajustes ajenos ni crea audio sin gesto: solo sincroniza.
     if (next && options.persist !== false) {
-      if (CONFIG.queue.keepAlive !== true) {
-        CONFIG.queue.keepAlive = true;
-        saveKeepAlivePref(true);
-      }
-      if (CONFIG.queue.afkRequireKeepAlive !== true) {
-        CONFIG.queue.afkRequireKeepAlive = true;
-        savePrefFlag('afkRequireKeepAlive', true);
-      }
-      primeKeepAlive();
+      if (CONFIG.queue.keepAlive !== true) setKeepAlive(true);
+      if (CONFIG.queue.afkRequireKeepAlive !== true) setAfkRequireKeepAlive(true);
     }
     syncKeepAlive();
     paintConfig();
@@ -23922,6 +23935,7 @@ function garagePanelHtml(panelTheme) {
     document.addEventListener('keydown', onKeyDown, true);
 
     createPanel();
+    armAfkAudioOnGesture();
 
     // Al volver de segundo plano se pinta una vez aunque el latido venga
     // frenado; mientras esta oculto updatePanel no toca el DOM.

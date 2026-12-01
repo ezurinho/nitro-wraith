@@ -68,8 +68,11 @@ does not try to beat the game's limits; it tries to stay inside them.
   browser policies and OS audio suspension can still freeze or discard the tab.
 - `afkRequireKeepAlive` (AFK interlock) is on by default: a hidden tab opens no
   race until the keep-alive reports a running context, so a tab that lost its
-  audio waits instead of opening a race that a freeze would end in a DQ. It can
-  be turned off in TUNE, and then the visible-tab default is the only safe mode.
+  audio waits instead of opening a race that a freeze would end in a DQ. A
+  profile saved before schema 2 reads it off until its first save; when AFK is
+  already on, the next boot arms the keep-alive so the next page click starts
+  the audio. It can be turned off in TUNE, and then the visible-tab default is
+  the only safe mode.
 - The pace ceiling never holds a key more than 5.5 seconds, and a live-race
   watchdog sends one correct key if it sees no accepted key for 7 seconds and
   no key sent for 7 seconds. That stays below the ~12 second DQ window when the
