@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.104
+// @version      8.14.105
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -612,14 +612,17 @@ All of this only aims at believable statistics. It is your call and your risk.
       // una pestana oculta y una carrera congelada acaba en DQ. Se puede
       // activar en TUNE si aceptas ese riesgo.
       backgroundFarm: false,
-      // Opcional y apagado: una senal de audio casi inaudible mantiene el
-      // documento despierto cuando AFK esta encendido. No sustituye al reloj
-      // Worker ni garantiza que el navegador no congele la pestana.
+      // AFK enciende esto en el mismo clic: una senal de audio casi inaudible
+      // mantiene el documento despierto y el clic es el gesto que el navegador
+      // exige para el audio. No sustituye al reloj Worker ni garantiza que el
+      // navegador no congele la pestana.
       keepAlive: false,
-      // Si se activa, AFK solo abre carreras ocultas cuando el keep-alive esta
-      // realmente en marcha. Es el cinturon de seguridad que evita farmear a
-      // ciegas cuando el audio quedo suspendido o bloqueado.
-      afkRequireKeepAlive: false,
+      // Encendido por defecto: AFK solo abre carreras ocultas cuando el
+      // keep-alive esta realmente en marcha. Es el cinturon de seguridad que
+      // evita abrir carreras a ciegas cuando el audio quedo suspendido o
+      // bloqueado; sin carreras ocultas no hay DQ por freeze. Se puede apagar
+      // en TUNE si se prefiere arriesgar la cuenta.
+      afkRequireKeepAlive: true,
       // Una DQ justo despues de un freeze suele ser una carrera que perdio sus
       // teclas. Con esto activo, esa correlacion apaga AFK en vez de repetir el
       // mismo experimento con la cuenta.
@@ -850,7 +853,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.104';
+  const VERSION = '8.14.105';
 
   // Canal de publicacion: el build estable se instala y actualiza desde la
   // ultima release del repositorio (assets adjuntos por el workflow); el Gist
@@ -2871,7 +2874,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       guard: flag('guard'),
       backgroundFarm: saved.backgroundFarm === true,
       keepAlive: saved.keepAlive === true,
-      afkRequireKeepAlive: saved.afkRequireKeepAlive === true,
+      // Ausente en instalaciones viejas: se estrena activado, porque solo
+      // retiene carreras ocultas cuando el audio no confirma que sigue vivo.
+      afkRequireKeepAlive: saved.afkRequireKeepAlive !== false,
       // Ausente en instalaciones viejas: se estrena activado porque solo actua
       // ante la correlacion freeze -> DQ, no en una carrera normal.
       afkFreezeGuard: saved.afkFreezeGuard !== false,
@@ -11386,14 +11391,21 @@ function dayCurveAt(at = Date.now()) {
 
     CONFIG.queue.backgroundFarm = next;
     if (options.persist !== false) saveBackgroundFarmPref(next);
-    // El keep-alive solo tiene sentido con AFK: se arranca o se para en el
-    // mismo gesto, sin esperar al siguiente latido. Si el AudioContext estaba
-    // cerrado, el clic de AFK tambien sirve para crearlo.
+    // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
+    // carrera por un freeze. El clic de AFK es el gesto que el navegador exige
+    // para el AudioContext, asi que aqui mismo se enciende el keep-alive (si el
+    // usuario no lo habia apagado a proposito) y se prepara. Con el interlock
+    // activo, una pestana oculta sin audio confirmado no abre carrera: se
+    // espera en vez de arriesgar una DQ.
+    if (next && CONFIG.queue.keepAlive !== true) {
+      CONFIG.queue.keepAlive = true;
+      saveKeepAlivePref(true);
+    }
     if (next && CONFIG.queue.keepAlive === true) primeKeepAlive();
     syncKeepAlive();
     paintConfig();
     log(next
-      ? 'AFK farming: on. A hidden tab can be frozen by the browser and that race can end in a DQ.'
+      ? 'AFK farming: on, with the keep-alive in the same click. A hidden tab without confirmed audio is held instead of risking a DQ.'
       : 'AFK farming: off. New races only start while this tab is visible.');
     return true;
   }
