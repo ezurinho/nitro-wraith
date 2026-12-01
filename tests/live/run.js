@@ -1641,7 +1641,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
 
   const csvLines = String(csv.text || '').split('\r\n');
-  check('CSV header', csvLines[0] === 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars', csvLines[0]);
+  check('CSV header', csvLines[0] === 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars,model_wpm,server_wpm,game_wpm', csvLines[0]);
   check('CSV has two sessions and two days', csvLines.length === 5, { lines: csvLines.length });
   check('CSV escapes the quoted reason', String(csv.text || '').includes('"manual stop, ""user"" asked"'), csvLines[2]);
   check('CSV carries the 7-day summary', String(csv.text || '').includes('day,2026-10-31,6,111.00,110.00,0.91,,2,0,900,'), csvLines[4]);
