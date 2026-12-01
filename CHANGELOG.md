@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.100 — 2026-12-01
+
+- fix(session): keep the warning watcher beside the handler it drives
+
 ## 8.14.99 — 2026-12-01
 
 - fix(session): answer the logout warning without the queue
