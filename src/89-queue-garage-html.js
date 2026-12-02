@@ -105,7 +105,7 @@ function garagePanelHtml(panelTheme) {
           .t { display: block; font-weight: 800; font-size: 12px; line-height: 1.15;
                letter-spacing: .13em; text-transform: uppercase; color: var(--ink);
                text-shadow: 0 0 14px color-mix(in srgb, var(--acc) 35%, transparent); }
-          .s { display: block; margin-top: 3px; font-weight: 600; font-size: 8px;
+          .s { display: block; margin-top: 3px; font-weight: 600; font-size: 9px;
                line-height: 1; letter-spacing: .13em; text-transform: uppercase;
                color: var(--dim-2); }
 
@@ -169,8 +169,8 @@ function garagePanelHtml(panelTheme) {
           .gc-copy b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                        font: 750 10px/1.25 var(--font-ui); color: var(--ink); }
           .gc-copy > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                           margin-top: 2px; font: 500 8.5px/1.3 var(--font-ui); color: var(--dim); }
-          .garage-context > i { padding: 3px 6px; border-radius: 999px; font: 800 7.5px/1 var(--font-ui);
+                           margin-top: 2px; font: 500 9px/1.3 var(--font-ui); color: var(--dim); }
+          .garage-context > i { padding: 3px 6px; border-radius: 999px; font: 800 9px/1 var(--font-ui);
                                letter-spacing: .1em; text-transform: uppercase; color: var(--ctx);
                                background: color-mix(in srgb, var(--ctx) 10%, transparent);
                                border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent); }
