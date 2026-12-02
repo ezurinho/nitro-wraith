@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.120 — 2026-12-02
+
+- Wrap the six Config actions into two rows at 300 px so the last button is no longer cut off.
+- Regenerate the Windows baselines after the 9 px account labels and the wrapped narrow status line.
+
 ## 8.14.119 — 2026-12-02
 
 - Raise the last 7 px account label to 9 px, wrap the status line at 300 px, and fail the checks on any panel font below 9 px.
