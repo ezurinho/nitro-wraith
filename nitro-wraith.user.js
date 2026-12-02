@@ -11021,9 +11021,15 @@ function dayCurveAt(at = Date.now()) {
            piel que las contiene. */
         .panel {
           width: 330px;
-          background: linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
+          background:
+            radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, .055), transparent 62%),
+            linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
           border-radius: 12px;
-          box-shadow: 0 18px 42px -22px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .65);
+          box-shadow:
+            0 30px 60px -28px rgba(0, 0, 0, .98),
+            0 10px 22px -18px rgba(0, 0, 0, .85),
+            0 0 0 1px rgba(0, 0, 0, .7),
+            inset 0 1px 0 rgba(255, 255, 255, .07);
           font-family: var(--font-ui);
         }
         .head { gap: 7px; padding: 10px 11px 8px; }
@@ -11039,16 +11045,16 @@ function dayCurveAt(at = Date.now()) {
         .rail { padding: 8px 5px; background: transparent; }
         .rail-glide { left: 5px; top: 8px; width: 30px; height: 30px; border-radius: 7px; background: var(--acc-dim); box-shadow: none; }
         .rail-btn { width: 30px; height: 30px; border-radius: 7px; }
-        .views { padding: 10px 11px 11px; }
+        .views { padding: 10px 11px 11px; box-shadow: inset 0 10px 14px -16px rgba(0, 0, 0, .9); }
         .view-head { align-items: center; margin-bottom: 9px; padding-bottom: 7px; border-bottom-color: var(--line); }
         .view-head span { gap: 6px; font-size: 9px; letter-spacing: .13em; color: var(--dim); }
         .view-head span::before { width: 5px; height: 5px; border-radius: 2px; box-shadow: none; }
         .view-head b { font-size: 9px; color: var(--dim-2); }
 
-        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: var(--card); border-color: var(--line); transition: transform .14s ease, border-color .2s ease; }
-        .card:hover { border-color: var(--line); box-shadow: none; }
-        .card > .ghost { display: none; }
-        .card-h { align-items: center; margin-bottom: 7px; }
+        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)); border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 8px 16px -18px rgba(0, 0, 0, .9); transition: transform .14s ease, border-color .2s ease, box-shadow .2s ease; }
+        .card:hover { border-color: var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 24px -20px rgba(0, 0, 0, .95); }
+        .card > .ghost { display: block; opacity: .07; }
+        .card-h { align-items: center; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .04); }
         .card-t { font-size: 9px; letter-spacing: .13em; color: var(--ink-2); }
         .card-s { font-size: 9px; color: var(--dim); }
         .hero { padding: 10px 0 9px; }
@@ -11081,7 +11087,7 @@ function dayCurveAt(at = Date.now()) {
         .account-card .acct-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 10px/1.2 var(--font-mono); color: var(--acc-2); }
         .account-card .acct-refresh { flex: 0 0 auto; padding: 4px 8px; font-size: 9px; }
         .account-card .acct-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; background: var(--line); }
-        .account-card .acct-metrics > div { min-width: 0; padding: 6px 7px; background: rgba(0, 0, 0, .16); }
+        .account-card .acct-metrics > div { min-width: 0; padding: 6px 7px; background: rgba(0, 0, 0, .16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03), inset 0 -8px 14px -14px rgba(0, 0, 0, .9); }
         .account-card .acct-metrics b { display: block; font: 700 15px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
         .account-card .acct-metrics span { display: block; margin-top: 2px; font: 700 9px/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim-2); }
         .account-card .rows { margin-top: 7px; }
@@ -11148,7 +11154,7 @@ function dayCurveAt(at = Date.now()) {
         /* ---------- pantalla ------------------------------------------------- */
         /* Densidad, escala, contraste y foco de carrera son atributos del nodo
            raiz; el modelo vive en visualPrefs y el CSS hace el resto. */
-        .focus-strip { display: none; align-items: center; gap: 7px; margin: 3px 0 7px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: color-mix(in srgb, var(--acc) 8%, transparent); }
+        .focus-strip { display: none; align-items: center; gap: 7px; margin: 3px 0 7px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: color-mix(in srgb, var(--acc) 8%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
         .panel[data-state="running"][data-focus="on"] .focus-strip { display: flex; }
         .panel[data-state="running"][data-focus="on"] .account-card { display: none; }
         .focus-strip b { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 9.5px/1.2 var(--font-ui); color: var(--ink-2); }
@@ -17838,9 +17844,15 @@ function garagePanelHtml(panelTheme) {
             border-radius: 14px;
             overflow: hidden;
             color: var(--ink);
-            background: linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
+            background:
+              radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, .05), transparent 62%),
+              linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
             border: 1px solid var(--line-strong);
-            box-shadow: 0 18px 42px -22px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .65);
+            box-shadow:
+              0 30px 60px -28px rgba(0, 0, 0, .98),
+              0 10px 22px -18px rgba(0, 0, 0, .85),
+              0 0 0 1px rgba(0, 0, 0, .7),
+              inset 0 1px 0 rgba(255, 255, 255, .07);
             font: 12px/1.4 var(--font-ui);
             font-variant-numeric: tabular-nums;
             color-scheme: dark;
