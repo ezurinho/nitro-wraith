@@ -1860,6 +1860,13 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Pide un repintado del panel de garaje desde cualquier mitad del script. En
   // la ventana de arriba se llama al gancho que deja runQueue; en el marco de la
   // carrera se avisa al top por postMessage, porque alli no existe ese scope.
+  // Un valor ausente es el mismo para el panel y para el CSV: null, undefined
+  // o una cadena en blanco. Number('') y Number(' ') son 0, no un dato.
+  function absentValue(value) {
+    return value === null || value === undefined
+      || (typeof value === 'string' && value.trim() === '');
+  }
+
   function requestGaragePaint() {
     try {
       if (window.top && window.top !== window) {
@@ -4896,33 +4903,26 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // Number(null), Number('') and Number(' ') are all 0. A missing sample must
-  // stay an empty cell, not become a real-looking zero the spreadsheet averages.
-  function historyCsvMissing(value) {
-    return value === null || value === undefined
-      || (typeof value === 'string' && value.trim() === '');
-  }
-
   function historyCsvNumber(value, digits = 2) {
-    if (historyCsvMissing(value)) return '';
+    if (absentValue(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) ? number.toFixed(digits) : '';
   }
 
   function historyCsvInteger(value) {
-    if (historyCsvMissing(value)) return '';
+    if (absentValue(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) ? Math.max(0, Math.round(number)) : '';
   }
 
   function historyCsvPlace(value) {
-    if (historyCsvMissing(value)) return '';
+    if (absentValue(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) && number > 0 ? Math.round(number) : '';
   }
 
   function historyCsvDeviation(wpm, target) {
-    if (historyCsvMissing(wpm) || historyCsvMissing(target)) return '';
+    if (absentValue(wpm) || absentValue(target)) return '';
     const speed = Number(wpm);
     const aim = Number(target);
     if (!Number.isFinite(speed) || !Number.isFinite(aim) || aim <= 0) return '';
@@ -4978,7 +4978,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     for (const race of Array.isArray(races) ? races : []) {
       // Number(null) is 0: a missing WPM must skip the row, not export a race
       // that never happened.
-      if (!race || historyCsvMissing(race.wpm) || !Number.isFinite(Number(race.wpm))) continue;
+      if (!race || absentValue(race.wpm) || !Number.isFinite(Number(race.wpm))) continue;
       rows.push([
         'race',
         historyCsvAt(race.at),
@@ -17501,13 +17501,8 @@ function dayCurveAt(at = Date.now()) {
 
   // Un dato ausente o ilegible no puede acabar en la pantalla como «NaN»: un
   // premio sin importe o una espera sin plazo se leen como lo que son. El resto
-  // del script ya deja vacio lo que falta (ver historyCsvMissing); esto es la
-  // misma regla para el texto del panel, en un solo sitio.
-  function absentValue(value) {
-    return value === null || value === undefined
-      || (typeof value === 'string' && value.trim() === '');
-  }
-
+  // del script ya deja vacio lo que falta; esto es la misma regla que usa el
+  // CSV (absentValue en 20-utils), aplicada al texto del panel.
   function readableNumber(value) {
     if (absentValue(value)) return null;
     const number = Number(value);

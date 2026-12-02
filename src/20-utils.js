@@ -18,6 +18,13 @@
   // Pide un repintado del panel de garaje desde cualquier mitad del script. En
   // la ventana de arriba se llama al gancho que deja runQueue; en el marco de la
   // carrera se avisa al top por postMessage, porque alli no existe ese scope.
+  // Un valor ausente es el mismo para el panel y para el CSV: null, undefined
+  // o una cadena en blanco. Number('') y Number(' ') son 0, no un dato.
+  function absentValue(value) {
+    return value === null || value === undefined
+      || (typeof value === 'string' && value.trim() === '');
+  }
+
   function requestGaragePaint() {
     try {
       if (window.top && window.top !== window) {
