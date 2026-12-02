@@ -2,7 +2,7 @@
 
 ## 8.14.125 — 2026-12-02
 
-- Wrap the Config actions in two rows of three at every width, clear the live card's age corner, and keep harness commits out of the public changelog.
+- Wrap the Config actions in two rows of three at every width and keep the live card's age corner clear.
 
 ## 8.14.124 — 2026-12-02
 
