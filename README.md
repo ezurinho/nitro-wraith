@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.120-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.121-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,10 +40,10 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.120](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.120)** · 2026-12-02
+**[8.14.121](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.121)** · 2026-12-02
 
-- Wrap the six Config actions into two rows at 300 px so the last button is no longer cut off.
-- Regenerate the Windows baselines after the 9 px account labels and the wrapped narrow status line.
+- Quiet the panel and garage chrome: neutral hairlines, a softer halo, and an accent edge only on the live card, so the sections read without neon borders.
+- Regenerate the Windows baselines after wrapping the narrow Config actions.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
