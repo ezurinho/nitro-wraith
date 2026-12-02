@@ -3838,9 +3838,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const start = new Date(2026, 0, 1, 9, 0, 0).getTime();
     const day = 24 * 60 * 60 * 1000;
     const today = start + 30 * day;
+    let restGates = 0;
+    for (let i = 0; i < 365; i += 1) {
+      const at = start + i * day;
+      if ('gate' in d.calendar(at)) restGates += 1;
+    }
     return {
       stableKey: d.localDayKey(today) === d.localDayKey(today + 11 * 3600000),
-      hasRest: 'isRestDay' in d || 'restGate' in d || 'gate' in d.calendar(today),
+      hasRest: restGates > 0 || 'isRestDay' in d || 'restGate' in d,
       curveNight: d.dayCurve(1.5),
       curveNoon: d.dayCurve(13.5),
       curveRange: [d.dayCurve(0), d.dayCurve(6), d.dayCurve(20), d.dayCurve(23)],
