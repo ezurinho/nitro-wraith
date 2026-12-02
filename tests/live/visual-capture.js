@@ -193,6 +193,11 @@ async function captureViewStates(cdp) {
             typing: true, stopped: 0, closed: 0, lastAcceptedAt: now - 200,
             raceWpmDrift: 0, raceAccDrift: 0,
           });
+          d.seedLiveRecent(([
+              { at: now - 5400, typed: 502, errors: 7 },
+              { at: now - 2800, typed: 526, errors: 7 },
+              { at: now - 200, typed: 550, errors: 7 },
+            ]));
         } else {
           w.localStorage.removeItem('ntQueue:stoppedAt');
           w.localStorage.removeItem('ntQueue:lastStop');
@@ -752,6 +757,11 @@ async function capturePanelThemes(cdp, appUrl) {
       typing: true, stopped: 0, closed: 0, lastAcceptedAt: now - 200,
       raceWpmDrift: 0, raceAccDrift: 0,
     });
+    d.seedLiveRecent([
+      { at: now - 5400, typed: 502, errors: 7 },
+      { at: now - 2800, typed: 526, errors: 7 },
+      { at: now - 200, typed: 550, errors: 7 },
+    ]);
     d.paint(true);
     return true;
   })()`);
