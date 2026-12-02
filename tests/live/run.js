@@ -587,7 +587,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       ['offline', { offline: true }],
       ['blocked', { blockedUntil: now + 60000 }],
       ['scheduled', { activeGate: { key: 'hours', label: 'hours 08–23', nextText: '08:00' } }],
-      ['rest', { restGate: { key: 'rest', label: 'rest day' } }],
       ['limit', { dailyReached: true }],
       ['waiting', {}],
     ];
@@ -3832,21 +3831,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && raceDrift.state.wpm <= raceDrift.band.max,
     raceDrift);
 
-  // Actividad humana: ni 24/7 ni el mismo ritmo a las 03:00 que a las 13:00.
-  // El descanso sale de la fecha (hash), no de Math.random, asi que el mismo dia
-  // da lo mismo en cualquier pestana y este check es determinista.
+  // Actividad humana: el ritmo sigue la hora local. No hay dias de descanso:
+  // la cola nunca se detiene por calendario.
   const calendar = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     const start = new Date(2026, 0, 1, 9, 0, 0).getTime();
     const day = 24 * 60 * 60 * 1000;
-    let rest = 0;
-    for (let i = 0; i < 365; i++) if (d.isRestDay(start + i * day)) rest++;
     const today = start + 30 * day;
     return {
-      rest,
-      stable: d.isRestDay(today) === d.isRestDay(today + 11 * 3600000)
-        && d.localDayKey(today) === d.localDayKey(today + 11 * 3600000),
-      gate: d.calendar(today).gate,
+      stableKey: d.localDayKey(today) === d.localDayKey(today + 11 * 3600000),
+      hasRest: 'isRestDay' in d || 'restGate' in d || 'gate' in d.calendar(today),
       curveNight: d.dayCurve(1.5),
       curveNoon: d.dayCurve(13.5),
       curveRange: [d.dayCurve(0), d.dayCurve(6), d.dayCurve(20), d.dayCurve(23)],
@@ -3855,10 +3849,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       race: d.raceTarget(),
     };
   })()`);
-  check('a rest day lands one day in seven and does not move during the day',
-    calendar.rest >= 45 && calendar.rest <= 60 && calendar.stable === true
-      && (calendar.gate === null || calendar.gate.left > 0)
-    , calendar);
+  check('the calendar keeps the daily key and has no rest day',
+    calendar.hasRest === false && calendar.stableKey === true, calendar);
   check('the day curve costs five percent at night and nothing at midday',
     calendar.curveNight === 0.95 && calendar.curveNoon === 1
       && calendar.curveRange.every((value) => value >= 0.95 && value <= 1),

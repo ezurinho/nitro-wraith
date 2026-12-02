@@ -1,5 +1,16 @@
 # Changelog
 
+## 8.14.107 — 2026-12-01
+
+No more rest days.
+
+- The account no longer takes a deterministic day off every week: the rest-day
+  hash, its gate, its panel row and its garage reason are gone. The daytime
+  curve (about 5% slower at night) stays, so the pace still follows the clock
+  and the queue never stops for the calendar.
+- A profile that had rest days scheduled simply keeps racing: there is no stored
+  flag to migrate, the gate no longer exists.
+
 ## 8.14.106 — 2026-12-01
 
 An AFK profile that never opens TUNE keeps racing.
