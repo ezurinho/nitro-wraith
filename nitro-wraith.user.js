@@ -17795,6 +17795,20 @@ function dayCurveAt(at = Date.now()) {
     return garage || again;
   }
 
+  function stoppedRecently() {
+    // Un baneo terminal no prescribe: el garaje no puede rearmarse solo al
+    // vencer las 24 h, y el vigilante tampoco debe intentar desatascarlo.
+    if (terminalBanActive()) return true;
+    const saved = stoppedInfo();
+    if (!saved) return false;
+    // Una parada manual no prescribe: solo Resume/Alt+A la borra.
+    if (saved.manual) return true;
+    // Una parada de emergencia (racha de DQ) trae su propia retencion: mas
+    // larga que la de un tope normal, para no reanudar sola en mitad de una
+    // ausencia y regalar la quinta DQ.
+    const hold = Math.min(Number(saved.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
+    return Date.now() - saved.at < hold;
+  }
 // El garaje es un documento HTML/CSS estatico con una sola interpolacion: el
 // tema guardado. Vive en su propio fragmento, como el panel de carrera en
 // 83-panel-html.js, para que runQueue() sea logica de cola y no 400 lineas de
@@ -19934,20 +19948,6 @@ function garagePanelHtml(panelTheme) {
     let garageAutoDone = false;
 
 
-    function stoppedRecently() {
-      // Un baneo terminal no prescribe: el garaje no puede rearmarse solo al
-      // vencer las 24 h, y el vigilante tampoco debe intentar desatascarlo.
-      if (terminalBanActive()) return true;
-      const saved = stoppedInfo();
-      if (!saved) return false;
-      // Una parada manual no prescribe: solo Resume/Alt+A la borra.
-      if (saved.manual) return true;
-      // Una parada de emergencia (racha de DQ) trae su propia retencion: mas
-      // larga que la de un tope normal, para no reanudar sola en mitad de una
-      // ausencia y regalar la quinta DQ.
-      const hold = Math.min(Number(saved.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
-      return Date.now() - saved.at < hold;
-    }
 
 
     function boxStateText() {
