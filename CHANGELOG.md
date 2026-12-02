@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.122 — 2026-12-02
+
+- Give the panel's flat finish a single owner and drop the garage's scanlines and halo, so both surfaces share one clean chrome.
+- Recapture the Windows baselines with the neutral chrome and the live card accent.
+
 ## 8.14.121 — 2026-12-02
 
 - Quiet the panel and garage chrome: neutral hairlines, a softer halo, and an accent edge only on the live card, so the sections read without neon borders.
