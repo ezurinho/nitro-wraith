@@ -25,7 +25,7 @@ const SRC = path.join(__dirname, '..', '..', 'src');
 
 const THEMED = ['aurora', 'sunset', 'ice', 'violet', 'rgb'];
 
-const PANEL_ONLY = ['--card', '--ink-on-acc', '--ink-warn-hi', '--medal-1', '--medal-2', '--medal-3'];
+const PANEL_ONLY = ['--card', '--card-rule', '--ink-on-acc', '--ink-warn-hi', '--medal-1', '--medal-2', '--medal-3'];
 
 function read(name) {
   return fs.readFileSync(path.join(SRC, name), 'utf8').replace(/\r\n?/g, '\n');
