@@ -262,6 +262,10 @@ test('a malformed wait or reward never prints NaN', () => {
   assert.equal(helpers.boxRewardText({ type: 'car' }), 'car reward');
   assert.equal(helpers.boxRewardText({ type: 'car', value: ' ' }), 'car reward');
   assert.equal(helpers.boxRewardText({ type: 'car', value: 42 }), 'car #42');
+  assert.equal(helpers.shortWait(''), 'a moment');
+  assert.equal(helpers.shortWait('60000'), '1 min');
+  assert.equal(helpers.boxRewardText({ type: 'money', value: '1500' }), '$1,500');
+  assert.equal(helpers.boxRewardText({ type: 'nitros', value: '2500' }), '2,500 nitros');
 });
 
 test('reward text formats the three reward shapes', () => {
