@@ -38,6 +38,7 @@ const MODULES = [
   '82-panel-rail.js',
   '83-panel-html.js',
   '85-queue-helpers.js',
+  '86-queue-page.js',
   '89-queue-garage-html.js',
   '90-queue.js',
   '95-stickers.js',
