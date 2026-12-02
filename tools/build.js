@@ -32,6 +32,7 @@ const MODULES = [
   '60-pacing.js',
   '70-session.js',
   '72-results.js',
+  '78-panel-afk.js',
   '79-panel-css.js',
   '80-panel.js',
   '81-panel-theme.js',
