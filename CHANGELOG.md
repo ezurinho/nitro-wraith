@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.119 — 2026-12-02
+
+- Raise the last 7 px account label to 9 px, wrap the status line at 300 px, and fail the checks on any panel font below 9 px.
+- Regenerate the Windows baselines with the 9 px labels; all 24 captures render without clipping.
+
 ## 8.14.118 — 2026-12-02
 
 - Sube a 9 px las etiquetas mas pequenas del panel y recorta el glow del titulo: el texto fino se veia borroso a escala 1x.
