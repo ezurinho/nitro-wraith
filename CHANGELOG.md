@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.14.124 — 2026-12-02
+
+- Add depth to the panel and garage: a top sheen, layered shadows, card header rules, recessed tiles and quiet watermark icons.
+- Show the live race in the panel preview and theme montage.
+- Recapture the Windows baselines with the racing theme gallery.
+- Show the theme gallery in a live race so the README preview has real telemetry instead of dashes.
+- Refresh the panel preview and theme montage from the current captures.
+- Recapture the Windows baselines for 8.14.123.
+
 ## 8.14.123 — 2026-12-02
 
 - Correct the theme contract comment, ease the card hover, and fail the checks when panel and garage hairlines drift.
