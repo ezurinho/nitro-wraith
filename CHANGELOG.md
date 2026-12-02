@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.130 — 2026-12-02
+
+- Give the LIVE card its watermark and count distinct storage keys at startup.
+
 ## 8.14.129 — 2026-12-02
 
 - Polish the depth pass: a garage recess that reads, silent ghosts, restored capture profile.
