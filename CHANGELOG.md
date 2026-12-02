@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.127 — 2026-12-02
+
+- Fill the live card's session and watch rows across the grid.
+
 ## 8.14.126 — 2026-12-02
 
 - Recess the garage's row list under its header so the interior matches the panel's depth.
