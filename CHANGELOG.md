@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.126 — 2026-12-02
+
+- Recess the garage's row list under its header so the interior matches the panel's depth.
+
 ## 8.14.125 — 2026-12-02
 
 - Wrap the Config actions in two rows of three at every width and keep the live card's age corner clear.
