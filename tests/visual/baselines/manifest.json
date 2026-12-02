@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "capturedAt": "2026-12-02T12:11:59.779Z",
+  "capturedAt": "2026-12-02T12:31:58.670Z",
   "engine": {
     "product": "Chrome/158.0.8127.89",
     "browser": "Chrome",
@@ -32,54 +32,54 @@
   },
   "images": {
     "theme-carbon.png": {
-      "sha256": "f5eb23a1f88b398f817a5aad067578b5979248540458049b40103bb37a1c710f",
+      "sha256": "08b8e70197c6d2b5904dd2710687d8c96a88689d565c859de18375509fd6cd9b",
       "width": 732,
-      "height": 2408,
+      "height": 2280,
       "state": {
         "version": "8.14.123",
         "target": "120 · 98.0%"
       }
     },
     "theme-aurora.png": {
-      "sha256": "9dc07ff536c2de58c6728a2ae62008f2e451d85bf406116df1243c706d23411c",
+      "sha256": "05b298c1902b9935582909b36ce25e7315048e68e2bf7ef26c34ce5ee1dd53a8",
       "width": 732,
-      "height": 2408,
+      "height": 2280,
       "state": {
         "version": "8.14.123",
         "target": "120 · 98.0%"
       }
     },
     "theme-sunset.png": {
-      "sha256": "04d640f78b34babfcffdcdbedae7d5f6fbc13db28865e089144673fb78508fb7",
+      "sha256": "235f2ec0f750a550c7574d8ef7bbf7a7cd3dcee7fb6c1dd5e4ab2236515a6b01",
       "width": 732,
-      "height": 2408,
+      "height": 2280,
       "state": {
         "version": "8.14.123",
         "target": "120 · 98.0%"
       }
     },
     "theme-ice.png": {
-      "sha256": "a30a7331bfdd40999b2a25f63f69168a20ba338e4a2a535cf5f026b68bd58f09",
+      "sha256": "7cf291c0a8ac402fe0e4cc82ee7f0a1b5fa072da3c5420350c29aba67e14ed3a",
       "width": 732,
-      "height": 2408,
+      "height": 2280,
       "state": {
         "version": "8.14.123",
         "target": "120 · 98.0%"
       }
     },
     "theme-violet.png": {
-      "sha256": "9298af56d785e66ef3eb59b82c0ec38427916c08c96b67348570f60b01faa607",
+      "sha256": "e726e84e19b5240ff42e94a6c836da8231ac39a81663ec99751d7c18c24bc859",
       "width": 732,
-      "height": 2408,
+      "height": 2280,
       "state": {
         "version": "8.14.123",
         "target": "120 · 98.0%"
       }
     },
     "theme-rgb.png": {
-      "sha256": "b047ff5b539cbf4a39c4fa6da8a7243bdec3ad3a1c67aabf52f033c10e5c4237",
+      "sha256": "59e63ac8520f78afa2d07f93c12b48c5e4260d5b5acd280d37cf6798473a90f2",
       "width": 732,
-      "height": 2408,
+      "height": 2280,
       "state": {
         "version": "8.14.123",
         "target": "120 · 98.0%"
