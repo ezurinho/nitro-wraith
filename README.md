@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.129-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.130-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,9 +40,9 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.129](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.129)** · 2026-12-02
+**[8.14.130](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.130)** · 2026-12-02
 
-- Polish the depth pass: a garage recess that reads, silent ghosts, restored capture profile.
+- Give the LIVE card its watermark and count distinct storage keys at startup.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
