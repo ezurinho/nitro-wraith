@@ -42,7 +42,7 @@ stats, and shows why it is waiting.
 
 **[8.14.125](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.125)** · 2026-12-02
 
-- Wrap the Config actions in two rows of three at every width, clear the live card's age corner, and keep harness commits out of the public changelog.
+- Wrap the Config actions in two rows of three at every width and keep the live card's age corner clear.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
