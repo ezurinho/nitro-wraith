@@ -129,9 +129,11 @@ function releaseBullets(tag) {
   const subjects = commitsSince(tag)
     .filter((subject) => !/^release(?:\(|:)/i.test(subject))
     .filter((subject) => !/\[skip ci\]/i.test(subject))
-    // Tests, docs, CI and chores are harness history, not product changes:
-    // they stay out of the release page and the changelog.
-    .filter((subject) => !/^(ci|chore|test|docs)(?:\(|:)/i.test(subject));
+    // Tests, CI and chores are harness history, not product changes. Docs only
+    // leave the notes when the commit refreshes the README or the changelog: a
+    // hand-written docs note can be the only user-facing text of a release.
+    .filter((subject) => !/^(ci|chore|test)(?:\(|:)/i.test(subject))
+    .filter((subject) => !/^docs\((?:readme|changelog)\):/i.test(subject));
   const unique = [...new Set(subjects)];
   return unique.length ? unique.map((subject) => `- ${tidy(subject)}`) : ['- Maintenance release.'];
 }
