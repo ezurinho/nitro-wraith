@@ -49,23 +49,30 @@
   // Un dato ausente o ilegible no puede acabar en la pantalla como «NaN»: un
   // premio sin importe o una espera sin plazo se leen como lo que son. El resto
   // del script ya deja vacio lo que falta (ver historyCsvMissing); esto es la
-  // misma regla para el texto del panel.
+  // misma regla para el texto del panel, en un solo sitio.
+  function absentValue(value) {
+    return value === null || value === undefined
+      || (typeof value === 'string' && value.trim() === '');
+  }
+
+  function readableNumber(value) {
+    if (absentValue(value)) return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+
   function boxRewardText(reward) {
     if (!reward) return 'reward received';
-    const raw = reward.value;
-    const missing = raw === null || raw === undefined
-      || (typeof raw === 'string' && raw.trim() === '');
-    const value = missing ? NaN : Number(raw);
-    const known = Number.isFinite(value);
-    if (reward.type === 'money') return known ? `$${value.toLocaleString()}` : 'money reward';
-    if (reward.type === 'nitros') return known ? `${value.toLocaleString()} nitros` : 'nitros reward';
-    if (reward.type === 'car') return missing ? 'car reward' : `car #${raw}`;
+    const value = readableNumber(reward.value);
+    if (reward.type === 'money') return value === null ? 'money reward' : `$${value.toLocaleString()}`;
+    if (reward.type === 'nitros') return value === null ? 'nitros reward' : `${value.toLocaleString()} nitros`;
+    if (reward.type === 'car') return absentValue(reward.value) ? 'car reward' : `car #${reward.value}`;
     return String(reward.type || 'reward received');
   }
 
   function shortWait(ms) {
-    const value = Number(ms);
-    if (!Number.isFinite(value)) return 'a moment';
+    const value = readableNumber(ms);
+    if (value === null) return 'a moment';
     const min = Math.max(0, Math.round(value / 60000));
     if (min < 1) return 'less than a minute';
     if (min < 60) return `${min} min`;
