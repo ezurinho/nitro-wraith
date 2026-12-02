@@ -1473,15 +1473,9 @@
   // Ritmo con desvio recortado a la banda calibrada: el harness comprueba el
   // recorte con el suelo y el techo sin depender de la hora real.
   window.__ntaDebug.raceWpmInBand = (planned, drift) => raceWpmInBand(Number(planned), Number(drift) || 0);
-  // Calendario: descanso y curva diurna. `at` explicito para que el harness
-  // pueda preguntar por un dia y una hora sin tocar el reloj de la maquina.
-  window.__ntaDebug.calendar = (at = Date.now()) => ({
-    restDay: isRestDay(at),
-    restPerWeek: restDaysPerWeek(),
-    gate: restGate(at),
-    curve: dayCurveAt(at),
-  });
-  window.__ntaDebug.isRestDay = (at) => isRestDay(at);
+  // Calendario: curva diurna. `at` explicito para que el harness pueda
+  // preguntar por una hora sin tocar el reloj de la maquina.
+  window.__ntaDebug.calendar = (at = Date.now()) => ({ curve: dayCurveAt(at) });
   // Watchdog de acreditacion: veredicto puro y marca en disco, para probarlo
   // sin simular el perfil entero.
   window.__ntaDebug.creditVerdict = (prev, next, minLocal) => creditVerdict(prev, next, minLocal);
@@ -2862,7 +2856,6 @@
       acctHistory: pick('[data-field="acctHistory"]'),
       acctRange: pick('[data-field="acctRange"]'),
       acctHours: pick('[data-field="acctHours"]'),
-      acctRest: pick('[data-field="acctRest"]'),
       acctCurve: pick('[data-field="acctCurve"]'),
       acctRead: pick('[data-field="acctRead"]'),
       acctRefresh: pick('[data-field="acctRefresh"]'),
@@ -4439,9 +4432,6 @@
     if (input.activeGate) {
       return { key: 'scheduled', title: 'Outside active hours', detail: `The queue opens at ${input.activeGate.nextText || 'the next window'}.`, pill: 'SCHEDULED' };
     }
-    if (input.restGate) {
-      return { key: 'rest', title: 'Rest day', detail: 'This account does not race again until tomorrow.', pill: 'REST' };
-    }
     if (input.dailyReached || input.limitReached) {
       return { key: 'limit', title: 'Session complete', detail: input.reason || 'A fresh session is ready when you resume.', pill: 'LIMIT' };
     }
@@ -4461,7 +4451,6 @@
       paused: session.paused,
       typing: session.typing,
       activeGate: activeGate(now),
-      restGate: restGate(now),
       dailyReached: dailyLimitReached(),
       limitReached: limitReached(),
       reason: capReason(),

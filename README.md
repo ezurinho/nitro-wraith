@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.106-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.107-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,17 +40,14 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.106](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.106)** · 2026-12-01
+**[8.14.107](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.107)** · 2026-12-01
 
-- A profile upgraded from schema 1 with AFK already on was read with the
-  interlock off (its old behavior), but the first save turned the interlock on
-  while the keep-alive stayed off: after a reload, hidden races were held and
-  the account looked idle. At boot, that state now arms the keep-alive and the
-  next click in the page starts the audio, so hidden races resume instead of
-  waiting forever.
-- The AFK switch now uses the keep-alive and interlock setters, so one owner
-  logs, notes and paints each preference, and the live suite covers the
-  keep-alive switch click again.
+- The account no longer takes a deterministic day off every week: the rest-day
+  hash, its gate, its panel row and its garage reason are gone. The daytime
+  curve (about 5% slower at night) stays, so the pace still follows the clock
+  and the queue never stops for the calendar.
+- A profile that had rest days scheduled simply keeps racing: there is no stored
+  flag to migrate, the gate no longer exists.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
