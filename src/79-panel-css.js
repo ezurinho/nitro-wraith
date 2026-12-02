@@ -965,7 +965,9 @@
         .v-stats .season-card .rows .row > span { font-size: 9px; letter-spacing: .08em; color: var(--dim-2); }
         .v-stats .live-card .rows .row b,
         .v-stats .season-card .rows .row b { width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: 10.5px; line-height: 1.3; color: var(--ink-2); }
-        .v-stats .live-card .rows .result-row { grid-column: 1 / -1; }
+        .v-stats .live-card .rows .result-row,
+        .v-stats .live-card .rows .tanda-row,
+        .v-stats .live-card .rows .watch-row { grid-column: 1 / -1; }
         .v-stats .season-card .rows .row b { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .v-stats .live-card .rows .row.secondary { display: none; }
 
