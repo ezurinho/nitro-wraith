@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "capturedAt": "2026-12-02T09:49:08.249Z",
+  "capturedAt": "2026-12-02T10:29:32.598Z",
   "engine": {
     "product": "Chrome/158.0.8127.89",
     "browser": "Chrome",
@@ -32,110 +32,110 @@
   },
   "images": {
     "theme-carbon.png": {
-      "sha256": "fac25dadd336500023408cb80610eb6d40f4113638337d02b8b5ddd560114a85",
+      "sha256": "a060be609c53fc9764fefd9cde2721c8256dc74ba9f16c4a098078e7182e9afb",
       "width": 732,
       "height": 2408,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "theme-aurora.png": {
-      "sha256": "def2e5cb05af3922b45b185aa554fe45c9f96b528732fa2f24d023a36743cd7e",
+      "sha256": "19b44d2435efcf00e08488243b60606c6f81ebf1b2cbcfc017c4a27383f7bea0",
       "width": 732,
       "height": 2408,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "theme-sunset.png": {
-      "sha256": "ebee75a68592b67a9f12585b944435637ca34077708e095247a516d4b2f002c5",
+      "sha256": "f33f0cad42f3f41d4e964d6e21fb5b4dbff614d3852a8d5eb7b56a5c1943f914",
       "width": 732,
       "height": 2408,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "theme-ice.png": {
-      "sha256": "1ef66e8f76ccf193aaf6b0aeffa5702f4da4b95ef02f56b4bf08a7a54c956367",
+      "sha256": "2287be4d3e2262d2381da42c5308a63476dcb44367860967e4d0fa3be18ae696",
       "width": 732,
       "height": 2408,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "theme-violet.png": {
-      "sha256": "e75430ac46e8a6961ffd0c64caba2a82848950de1dbbd2ab1944872b8b965cc1",
+      "sha256": "f5655500a95246e52d3dd1704167433fcf4f6485994dbee0800a025c0b82a84d",
       "width": 732,
       "height": 2408,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "theme-rgb.png": {
-      "sha256": "c6087541acdc0d3324993db40caa4450f4bd9467b6af501ba857d94b5a6e7cc1",
+      "sha256": "3a016adeb2e234decdbf5ac76d8971a74c4ff3e57c4bada1e85e28c2c46dbd28",
       "width": 732,
       "height": 2408,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "view-tune-idle.png": {
-      "sha256": "5dcd7b2780d405808f5d359b8cc6c1ec4f86ae17e1ee4bc4a473aabe45819bae",
+      "sha256": "ebb10e7a82274c7187165bc017eba0af3b7d9a17072fcd328b6c31401375b541",
       "width": 732,
       "height": 6048,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "view-tune-racing.png": {
-      "sha256": "e47b0a2c909642b78fa8d85760ae362cce151aa9a13e5a83d4f07b3994e3f893",
+      "sha256": "b2e17fa4c929affef542b8b9cfa934f00c461a1f8a37b548f28dcd094b2352c0",
       "width": 732,
       "height": 6048,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "view-tune-stopped.png": {
-      "sha256": "140f35f833cfca8bcfe78e46653f32a41092c3bae0e34f8b734d322176da9eff",
+      "sha256": "8cb1e38aa04e3667a1de78e5aa1fb56ec054c98dd68f6ed809ac4f057e7f836d",
       "width": 732,
       "height": 6048,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "view-log-idle.png": {
-      "sha256": "ab1b7ae860fc76ae96f7bf44427e7ea92709bd217c8cf8475dcaf127be7fbaae",
+      "sha256": "43049183893f5d6c092ba7c48b10b8de6d1b13f8ba31f0c46e37729019362f6c",
       "width": 732,
       "height": 2598,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "view-log-racing.png": {
-      "sha256": "68f332ec25f4a421b717738163f263817c47715979572718b8e4218efbcb33d9",
+      "sha256": "fa5ac631e7463f04a1ee546fbeb348faf5f9de8fcdd150c9e6186bac0f7499de",
       "width": 732,
       "height": 2598,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "view-log-stopped.png": {
-      "sha256": "0b58bd162f8388600d9d1faec7fea3752e5311ff339dee4c4ae696866150a0b6",
+      "sha256": "7cce5c6180f698b1224aac9206a14fd95a2da2eb6a935b2b5a35a73aebd0f33d",
       "width": 732,
       "height": 2598,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
@@ -144,7 +144,7 @@
       "width": 656,
       "height": 1052,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
@@ -153,7 +153,7 @@
       "width": 656,
       "height": 1152,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
@@ -162,61 +162,61 @@
       "width": 656,
       "height": 1242,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-tune-idle.png": {
-      "sha256": "d93a9a5057813740174a54aea1e5d079a81b3c806e89d5be9785aa2ab543773e",
+      "sha256": "6b1622e8746ff14f1762750fc944d939923621653c42412b0c53062a67ba0036",
       "width": 624,
-      "height": 6344,
+      "height": 6364,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-tune-racing.png": {
-      "sha256": "dae36a0782359f5e7da822bc2c50c8659f4db4726523e22da18dc5e77091829c",
+      "sha256": "5f397d2ed34200bdf1ffd7f425ae80080f79a9b6e09cd33e7d10a8b3a2c3e7c9",
       "width": 624,
-      "height": 6344,
+      "height": 6364,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-tune-stopped.png": {
-      "sha256": "b78aedb29ef045e252c6905db83c9149af8b7e71eacfe7e128602eb973122d70",
+      "sha256": "3b45b4e9d61c66715cb71bf42f7f610f96da2c49a7634d82873432145cc97f44",
       "width": 624,
       "height": 6344,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-log-idle.png": {
-      "sha256": "de88ba410c417bc03d4cfd02579ebbb3181110adbb23b294f08ccf72892af306",
+      "sha256": "7d3666966fb8da6b289fda361c007aa558e85d85c9d955d2c03e9b9864efc71a",
       "width": 624,
-      "height": 2676,
+      "height": 2694,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-log-racing.png": {
-      "sha256": "ddd3f1d96edf676e22e41080626c44a5dcd6942b0f3147b5683b1ec072fade50",
+      "sha256": "721a595db0fd44604302c93ec03db404463591355950a42aa986df2237b6e291",
       "width": 624,
-      "height": 2676,
+      "height": 2694,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-log-stopped.png": {
-      "sha256": "292319380dfd994a26dcc3303964d5fb9cc42d9eeed4f3b86bb16bd1a361fe8f",
+      "sha256": "37112f01cfbfc1a0ce11789b587265784d0987641ad74e141c889705a9f89da1",
       "width": 624,
       "height": 2676,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
@@ -225,16 +225,16 @@
       "width": 608,
       "height": 1052,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-garage-racing.png": {
-      "sha256": "f43384bfaaca25696f390679484cba35f3280dc7934f9ec3b51ae920dc17d7cc",
+      "sha256": "d57143233654dd32ab3e0be82870927d12110f8f4a206723627d2fb28f24e488",
       "width": 608,
       "height": 1152,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     },
@@ -243,7 +243,7 @@
       "width": 608,
       "height": 1242,
       "state": {
-        "version": "8.14.118",
+        "version": "8.14.119",
         "target": "120 · 98.0%"
       }
     }
