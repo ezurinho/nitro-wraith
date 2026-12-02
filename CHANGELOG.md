@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.116 — 2026-12-02
+
+- Mueve stoppedRecently a los ayudantes de cola, donde encaja con la politica y no con los ayudantes de pagina.
+- Regenerate the Windows baselines after the rest day row was removed.
+
 ## 8.14.115 — 2026-12-02
 
 - Mueve stoppedRecently al fragmento de ayudantes de pagina, el ultimo que no leia nada de runQueue.
