@@ -578,9 +578,11 @@
         .card.live-card { border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /* Marca de agua: se ve por detras de las filas de arriba, como el icono
            fantasma del panel de referencia. Muy tenue a proposito. */
+        /* La tarjeta LIVE tambien lleva la marca de agua: queda detras de la
+           cabecera, incluida la esquina de la edad, y el texto se lee por
+           delante. Es la tarjeta que mas se mira, y el detalle no cambia. */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
         .card > .ghost svg { width: 100%; height: 100%; }
-        .card.live-card > .ghost { display: none; }
         /* Lo que se lee siempre por delante del adorno. */
         .card > *:not(.ghost) { position: relative; z-index: 1; }
         /* El titulo manda y el subtitulo va pegado a el; la esquina derecha queda
@@ -942,7 +944,6 @@
 
         .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)); border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 8px 16px -18px rgba(0, 0, 0, .9); transition: border-color .2s ease, box-shadow .2s ease; }
         .card:hover { border-color: var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 24px -20px rgba(0, 0, 0, .95); }
-        .card > .ghost { display: block; }
         .card-h { align-items: center; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--card-rule); }
         .card-t { font-size: 9px; letter-spacing: .13em; color: var(--ink-2); }
         .card-s { font-size: 9px; color: var(--dim); }
@@ -978,7 +979,7 @@
         .account-card .acct-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 10px/1.2 var(--font-mono); color: var(--acc-2); }
         .account-card .acct-refresh { flex: 0 0 auto; padding: 4px 8px; font-size: 9px; }
         .account-card .acct-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; background: var(--line); }
-        .account-card .acct-metrics > div { min-width: 0; padding: 6px 7px; background: rgba(0, 0, 0, .16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03), inset 0 -8px 14px -14px rgba(0, 0, 0, .9); }
+        .account-card .acct-metrics > div { min-width: 0; padding: 6px 7px; background: rgba(0, 0, 0, .16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03); }
         .account-card .acct-metrics b { display: block; font: 700 15px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
         .account-card .acct-metrics span { display: block; margin-top: 2px; font: 700 9px/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim-2); }
         .account-card .rows { margin-top: 7px; }

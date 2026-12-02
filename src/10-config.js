@@ -1076,13 +1076,29 @@
   const perfCounters = {
     hudReads: 0, dayScans: 0, panelPaints: 0, userParses: 0,
     warningScans: 0, challengeScans: 0, captchaScans: 0, captchaUiScans: 0,
-    resultsWatches: 0, storageReads: 0, panelNodes: 0,
+    resultsWatches: 0, storageReads: 0, storageKeys: 0, panelNodes: 0,
     panelCssBuilds: 0, panelHtmlBuilds: 0,
   };
 
-  function noteStorageRead() {
+  // El contador de llamadas depende del reloj (las caches de 500 ms caducan si
+  // la maquina arranca lenta); el de claves DISTINTAS no. El arranque publica
+  // los dos, y la foto usa el segundo para que dos corridas no difieran por la
+  // velocidad del runner.
+  const storageReadKeys = new Set();
+  function noteStorageRead(key) {
     perfCounters.storageReads += 1;
+    const name = key ? String(key) : '';
+    if (!name || storageReadKeys.has(name)) return;
+    storageReadKeys.add(name);
+    perfCounters.storageKeys += 1;
   }
+
+  function resetStorageReads() {
+    storageReadKeys.clear();
+    perfCounters.storageReads = 0;
+    perfCounters.storageKeys = 0;
+  }
+  window.__ntaResetStorage = resetStorageReads;
 
   // El arranque pide las mismas claves varias veces (perfil, calibracion,
   // challenges). Una cache de un segundo, invalidada en cada escritura, evita

@@ -1056,6 +1056,7 @@
       ? panel.host.shadowRoot.querySelectorAll('.view').length
       : 0,
     storageReads: perfCounters.storageReads,
+    storageKeys: perfCounters.storageKeys,
     at: Date.now(),
   });
   window.__ntaDebug.hydrateAllViews = () => {
@@ -1064,6 +1065,7 @@
   };
   window.__ntaDebug.perfReset = () => {
     for (const key of Object.keys(perfCounters)) perfCounters[key] = 0;
+    if (window.__ntaResetStorage) window.__ntaResetStorage();
     return { ...perfCounters };
   };
   window.__ntaDebug.paint = (force = false) => {
