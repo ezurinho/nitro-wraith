@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.114 — 2026-12-02
+
+- Saca de runQueue los once ayudantes que no leen nada de su scope; la funcion de 4.600 lineas deja de anidarlos.
+
 ## 8.14.113 — 2026-12-02
 
 - Deja cada comentario junto a su funcion: el de requestGaragePaint vuelve a su sitio y absentValue conserva el suyo.
