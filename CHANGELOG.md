@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.113 — 2026-12-02
+
+- Deja cada comentario junto a su funcion: el de requestGaragePaint vuelve a su sitio y absentValue conserva el suyo.
+
 ## 8.14.112 — 2026-12-02
 
 - Comparte la regla de dato ausente entre panel y CSV, y trata null o cadena vacia como espera desconocida en vez de cero.
