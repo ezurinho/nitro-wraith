@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.109 — 2026-12-02
+
+- A missing wait or reward never prints NaN.
+
 ## 8.14.108 — 2026-12-02
 
 - Settle queued waits when the worker clock dies.
