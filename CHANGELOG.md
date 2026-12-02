@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.108 — 2026-12-02
+
+- Settle queued waits when the worker clock dies.
+- Prove the account card has no rest row.
+- Ask the calendar for a year instead of for property names.
+- Look for a rest gate across a whole year.
+
 ## 8.14.107 — 2026-12-01
 
 No more rest days.
