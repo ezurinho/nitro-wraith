@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.123 — 2026-12-02
+
+- Correct the theme contract comment, ease the card hover, and fail the checks when panel and garage hairlines drift.
+- Recapture the Windows baselines after the panel cleanup and the flat garage finish.
+
 ## 8.14.122 — 2026-12-02
 
 - Give the panel's flat finish a single owner and drop the garage's scanlines and halo, so both surfaces share one clean chrome.
