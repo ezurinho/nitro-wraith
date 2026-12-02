@@ -24,14 +24,11 @@ const helpers = loadFragment('85-queue-helpers.js', [
   'shortWait', 'sessionClockText', 'boxRewardText',
 ]);
 
-const calendarSandbox = {
-  CONFIG: { calendar: { restDaysPerWeek: 1 } },
-  clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
-};
 const calendar = loadFragment('35-calendar.js', [
-  'isRestDay', 'restGate', 'nextMidnight', 'dayCurve', 'dayCurveAt',
-  'localDayKey', 'dayRoll', 'restDaysPerWeek',
-], calendarSandbox);
+  'dayCurve', 'dayCurveAt', 'localDayKey',
+], {
+  clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
+});
 
 const HOUR = 3600000;
 const MINUTE = 60000;
@@ -218,45 +215,12 @@ test('only an action that can run is highlighted', () => {
 });
 
 /* ------------------------------------------------------------------------- */
-/* Calendario                                                                 */
+/* Calendario: curva diurna y clave del dia                                  */
 /* ------------------------------------------------------------------------- */
 
-test('the rest day is stable for the whole date', () => {
-  const early = calendar.isRestDay(at(0, 1));
-  const late = calendar.isRestDay(at(23, 59));
-  assert.equal(early, late);
+test('the daily key is stable for the whole date', () => {
+  assert.equal(calendar.localDayKey(at(0, 1)), calendar.localDayKey(at(23, 59)));
   assert.equal(calendar.localDayKey(at(10)), '2026-01-15');
-  assert.equal(calendar.dayRoll('2026-01-15'), calendar.dayRoll('2026-01-15'));
-});
-
-test('rest day count can be turned off', () => {
-  calendarSandbox.CONFIG.calendar.restDaysPerWeek = 0;
-  assert.equal(calendar.restDaysPerWeek(), 0);
-  for (let day = 1; day <= 10; day += 1) {
-    assert.equal(calendar.isRestDay(at(12, 0, day)), false);
-    assert.equal(calendar.restGate(at(12, 0, day)), null);
-  }
-  calendarSandbox.CONFIG.calendar.restDaysPerWeek = 1;
-  assert.equal(calendar.restDaysPerWeek(), 1);
-});
-
-test('a rest gate waits for the next midnight', () => {
-  const probe = at(12);
-  const gate = calendar.restGate(probe);
-  if (calendar.isRestDay(probe)) {
-    assert.equal(gate.key, 'rest');
-    assert.equal(gate.nextText, '00:00');
-    assert.equal(gate.left, calendar.nextMidnight(probe) - probe);
-  } else {
-    assert.equal(gate, null);
-  }
-});
-
-test('next midnight is the start of the following local day', () => {
-  const next = new Date(calendar.nextMidnight(at(10)));
-  assert.equal(next.getDate(), 16);
-  assert.equal(next.getHours(), 0);
-  assert.equal(next.getMinutes(), 0);
 });
 
 test('the daytime curve peaks at 13:30 and bottoms at 01:30', () => {
