@@ -979,7 +979,7 @@
         .account-card .acct-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; background: var(--line); }
         .account-card .acct-metrics > div { min-width: 0; padding: 6px 7px; background: rgba(0, 0, 0, .16); }
         .account-card .acct-metrics b { display: block; font: 700 15px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
-        .account-card .acct-metrics span { display: block; margin-top: 2px; font: 700 7px/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim-2); }
+        .account-card .acct-metrics span { display: block; margin-top: 2px; font: 700 9px/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim-2); }
         .account-card .rows { margin-top: 7px; }
         .account-card .acct-state { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
         .account-card .acct-state[data-state="ready"] { color: var(--acc); }
@@ -1101,6 +1101,7 @@
           }
           .views { padding-inline: 9px; }
           .context-banner { margin-inline: 9px; }
+          .context-copy > span { white-space: normal; }
           .who { display: none; }
         }
 

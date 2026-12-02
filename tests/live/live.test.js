@@ -994,6 +994,18 @@ async function runCase(item) {
       && contrast.every((item) => item.dim >= 4.5 && item.dim2 >= 4.5),
     contrast.map((item) => `${item.name} ${item.dim.toFixed(2)}/${item.dim2.toFixed(2)}`).join(' · '));
 
+  // Piso de tipografia: a 1x, por debajo de 9 px el texto fino se ve borroso.
+  // Se miran las dos hojas reales para que una etiqueta nueva no vuelva a
+  // colarse por un barrido manual.
+  const smallType = (css) => [...css.matchAll(/font(?:-size)?:\s*[^;{}]*?(\d+(?:\.\d+)?)px/g)]
+    .map((hit) => Number(hit[1]))
+    .filter((size) => size < 9);
+  const panelSmall = smallType(themeCss);
+  const garageSmall = smallType(garageCss);
+  unit('no panel type below 9 px',
+    panelSmall.length === 0 && garageSmall.length === 0,
+    `panel ${panelSmall.join(',') || 'ok'} · garage ${garageSmall.join(',') || 'ok'}`);
+
   // Canal canary: se ejecuta la herramienta real y se comprueba que el build de
   // prueba queda aislado del estable (version de cuatro partes, URLs propias y
   // vuelta al Gist), sin tocar los artefactos que se publican en main.

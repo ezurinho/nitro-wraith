@@ -356,6 +356,12 @@ function garagePanelHtml(panelTheme) {
           @media (prefers-reduced-motion: reduce) {
             .p, .p *, .p::before, .p::after { animation: none !important; transition: none !important; }
           }
+
+          /* En 300 px la linea de estado ya no cabe: se deja envolver en dos
+             lineas antes que recortar la frase. */
+          @media (max-width: 360px) {
+            .gc-copy > span { white-space: normal; }
+          }
         </style>
         <div class="p" data-mode="auto" data-theme="${panelTheme}">
           <div class="h" tabindex="0" role="group" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home" aria-label="Garage panel header. Drag or use the arrow keys to move it; Home puts it back in the corner." title="Drag to move · arrow keys move · Home resets · double-click to put it back in the corner">
