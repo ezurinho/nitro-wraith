@@ -578,11 +578,12 @@
         .card.live-card { border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /* Marca de agua: se ve por detras de las filas de arriba, como el icono
            fantasma del panel de referencia. Muy tenue a proposito. */
-        /* La tarjeta LIVE tambien lleva la marca de agua: queda detras de la
-           cabecera, incluida la esquina de la edad, y el texto se lee por
-           delante. Es la tarjeta que mas se mira, y el detalle no cambia. */
+        /* La tarjeta LIVE tambien lleva la marca de agua, pero apartada de la
+           edad: en la esquina el trazo fino se perdia debajo del texto. En el
+           hueco de la cabecera se lee como el resto de las tarjetas. */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
         .card > .ghost svg { width: 100%; height: 100%; }
+        .card.live-card > .ghost { right: 56px; }
         /* Lo que se lee siempre por delante del adorno. */
         .card > *:not(.ghost) { position: relative; z-index: 1; }
         /* El titulo manda y el subtitulo va pegado a el; la esquina derecha queda
