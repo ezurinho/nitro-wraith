@@ -10193,18 +10193,8 @@ function dayCurveAt(at = Date.now()) {
           max-width: calc(100vw - 32px);
           max-height: calc(100vh - 32px);
           color: var(--ink);
-          background:
-            repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 3px),
-            radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 6%, transparent), transparent 58%),
-            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 4%, transparent), transparent 62%),
-            linear-gradient(168deg, var(--bg-hi), var(--bg-lo));
           border: 1px solid var(--line-strong);
           border-radius: 13px;
-          box-shadow:
-            0 22px 44px -18px rgba(0, 0, 0, .85),
-            0 0 0 1px rgba(0, 0, 0, .6),
-            0 0 24px -14px color-mix(in srgb, var(--acc) 30%, transparent),
-            inset 0 1px 0 rgba(255, 255, 255, .05);
           font: 12px/1.4 var(--font-mono);
           -webkit-font-smoothing: antialiased;
           user-select: none;
@@ -10698,11 +10688,7 @@ function dayCurveAt(at = Date.now()) {
         /* ---------- tarjetas ------------------------------------------------- */
         .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease, transform .18s ease; }
         .card:last-child { margin-bottom: 2px; }
-        .card:hover { border-color: var(--line-strong); box-shadow: 0 10px 18px -16px rgba(0, 0, 0, .9), 0 0 18px -14px color-mix(in srgb, var(--acc) 40%, transparent); }
-        .card::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 99px; background: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .03)); opacity: 1; transition: opacity .2s ease, background .2s ease; }
         .card.live-card { border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
-        .card.live-card::before, .card:hover::before { background: linear-gradient(180deg, var(--acc), color-mix(in srgb, var(--acc) 12%, transparent)); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent); }
-        .card:hover::before { opacity: 1; }
         /* Marca de agua: se ve por detras de las filas de arriba, como el icono
            fantasma del panel de referencia. Muy tenue a proposito. */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
@@ -11060,7 +11046,7 @@ function dayCurveAt(at = Date.now()) {
 
         .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: var(--card); border-color: var(--line); transition: none; }
         .card:hover { border-color: var(--line); box-shadow: none; }
-        .card::before, .card > .ghost { display: none; }
+        .card > .ghost { display: none; }
         .card-h { align-items: center; margin-bottom: 7px; }
         .card-t { font-size: 9px; letter-spacing: .13em; color: var(--ink-2); }
         .card-s { font-size: 9px; color: var(--dim); }
@@ -17851,17 +17837,9 @@ function garagePanelHtml(panelTheme) {
             border-radius: 14px;
             overflow: hidden;
             color: var(--ink);
-            background:
-              repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 3px),
-              radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 6%, transparent), transparent 58%),
-            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 4%, transparent), transparent 62%),
-              linear-gradient(168deg, var(--bg-hi), var(--bg-lo));
+            background: linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
             border: 1px solid var(--line-strong);
-            box-shadow:
-              0 22px 44px -18px rgba(0, 0, 0, .85),
-              0 0 0 1px rgba(0, 0, 0, .6),
-              0 0 24px -14px color-mix(in srgb, var(--acc) 30%, transparent),
-              inset 0 1px 0 rgba(255, 255, 255, .05);
+            box-shadow: 0 18px 42px -22px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .65);
             font: 12px/1.4 var(--font-ui);
             font-variant-numeric: tabular-nums;
             color-scheme: dark;

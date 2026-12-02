@@ -35,17 +35,9 @@ function garagePanelHtml(panelTheme) {
             border-radius: 14px;
             overflow: hidden;
             color: var(--ink);
-            background:
-              repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 3px),
-              radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 6%, transparent), transparent 58%),
-            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 4%, transparent), transparent 62%),
-              linear-gradient(168deg, var(--bg-hi), var(--bg-lo));
+            background: linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
             border: 1px solid var(--line-strong);
-            box-shadow:
-              0 22px 44px -18px rgba(0, 0, 0, .85),
-              0 0 0 1px rgba(0, 0, 0, .6),
-              0 0 24px -14px color-mix(in srgb, var(--acc) 30%, transparent),
-              inset 0 1px 0 rgba(255, 255, 255, .05);
+            box-shadow: 0 18px 42px -22px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .65);
             font: 12px/1.4 var(--font-ui);
             font-variant-numeric: tabular-nums;
             color-scheme: dark;
