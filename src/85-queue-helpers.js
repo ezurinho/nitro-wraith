@@ -48,13 +48,8 @@
 
   // Un dato ausente o ilegible no puede acabar en la pantalla como «NaN»: un
   // premio sin importe o una espera sin plazo se leen como lo que son. El resto
-  // del script ya deja vacio lo que falta (ver historyCsvMissing); esto es la
-  // misma regla para el texto del panel, en un solo sitio.
-  function absentValue(value) {
-    return value === null || value === undefined
-      || (typeof value === 'string' && value.trim() === '');
-  }
-
+  // del script ya deja vacio lo que falta; esto es la misma regla que usa el
+  // CSV (absentValue en 20-utils), aplicada al texto del panel.
   function readableNumber(value) {
     if (absentValue(value)) return null;
     const number = Number(value);

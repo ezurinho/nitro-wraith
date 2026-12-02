@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const source = fs.readFileSync(path.join(ROOT, 'src', '33-history-csv.js'), 'utf8');
+const source = fs.readFileSync(path.join(ROOT, 'src', '20-utils.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'src', '33-history-csv.js'), 'utf8');
 const context = vm.createContext({ Date, JSON, Number, String, Math, Array, RegExp });
 vm.runInContext(`${source}\n;globalThis.__csv = { buildHistoryCsv, historyCsvCell };`, context);
 const { buildHistoryCsv, historyCsvCell } = context.__csv;
