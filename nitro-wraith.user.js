@@ -10160,8 +10160,8 @@ function dayCurveAt(at = Date.now()) {
           --acc: #35ea86;
           --acc-2: #9bf7c5;
           --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
-          --line: color-mix(in srgb, var(--acc) 12%, transparent);
-          --line-strong: color-mix(in srgb, var(--acc) 26%, transparent);
+          --line: rgba(255, 255, 255, .08);
+          --line-strong: rgba(255, 255, 255, .16);
           --ink: #e9f7ef;
           --ink-2: #cfe9db;
           --dim: #7d9188;
@@ -10195,15 +10195,15 @@ function dayCurveAt(at = Date.now()) {
           color: var(--ink);
           background:
             repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 3px),
-            radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 10%, transparent), transparent 58%),
-            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 8%, transparent), transparent 62%),
+            radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 6%, transparent), transparent 58%),
+            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 4%, transparent), transparent 62%),
             linear-gradient(168deg, var(--bg-hi), var(--bg-lo));
           border: 1px solid var(--line-strong);
           border-radius: 13px;
           box-shadow:
             0 22px 44px -18px rgba(0, 0, 0, .85),
             0 0 0 1px rgba(0, 0, 0, .6),
-            0 0 34px -14px color-mix(in srgb, var(--acc) 50%, transparent),
+            0 0 24px -14px color-mix(in srgb, var(--acc) 30%, transparent),
             inset 0 1px 0 rgba(255, 255, 255, .05);
           font: 12px/1.4 var(--font-mono);
           -webkit-font-smoothing: antialiased;
@@ -10698,8 +10698,10 @@ function dayCurveAt(at = Date.now()) {
         /* ---------- tarjetas ------------------------------------------------- */
         .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease, transform .18s ease; }
         .card:last-child { margin-bottom: 2px; }
-        .card:hover { border-color: var(--line-strong); box-shadow: 0 10px 22px -16px rgba(0, 0, 0, .9), 0 0 22px -14px color-mix(in srgb, var(--acc) 65%, transparent); }
-        .card::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 99px; background: linear-gradient(180deg, var(--acc), color-mix(in srgb, var(--acc) 12%, transparent)); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent); opacity: .85; transition: opacity .2s ease; }
+        .card:hover { border-color: var(--line-strong); box-shadow: 0 10px 18px -16px rgba(0, 0, 0, .9), 0 0 18px -14px color-mix(in srgb, var(--acc) 40%, transparent); }
+        .card::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 99px; background: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .03)); opacity: 1; transition: opacity .2s ease, background .2s ease; }
+        .card.live-card { border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
+        .card.live-card::before, .card:hover::before { background: linear-gradient(180deg, var(--acc), color-mix(in srgb, var(--acc) 12%, transparent)); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent); }
         .card:hover::before { opacity: 1; }
         /* Marca de agua: se ve por detras de las filas de arriba, como el icono
            fantasma del panel de referencia. Muy tenue a proposito. */
@@ -17828,8 +17830,8 @@ function garagePanelHtml(panelTheme) {
             --acc: #35ea86;
             --acc-2: #9bf7c5;
             --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
-            --line: color-mix(in srgb, var(--acc) 12%, transparent);
-            --line-strong: color-mix(in srgb, var(--acc) 26%, transparent);
+            --line: rgba(255, 255, 255, .08);
+            --line-strong: rgba(255, 255, 255, .16);
             --ink: #e9f7ef;
             --ink-2: #cfe9db;
             --dim: #8ea49a;
@@ -17851,14 +17853,14 @@ function garagePanelHtml(panelTheme) {
             color: var(--ink);
             background:
               repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 3px),
-              radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 10%, transparent), transparent 58%),
-            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 8%, transparent), transparent 62%),
+              radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 6%, transparent), transparent 58%),
+            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 4%, transparent), transparent 62%),
               linear-gradient(168deg, var(--bg-hi), var(--bg-lo));
             border: 1px solid var(--line-strong);
             box-shadow:
               0 22px 44px -18px rgba(0, 0, 0, .85),
               0 0 0 1px rgba(0, 0, 0, .6),
-              0 0 34px -14px color-mix(in srgb, var(--acc) 50%, transparent),
+              0 0 24px -14px color-mix(in srgb, var(--acc) 30%, transparent),
               inset 0 1px 0 rgba(255, 255, 255, .05);
             font: 12px/1.4 var(--font-ui);
             font-variant-numeric: tabular-nums;
