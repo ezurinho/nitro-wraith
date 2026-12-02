@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.117-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.118-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,10 +40,9 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.117](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.117)** · 2026-12-02
+**[8.14.118](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.118)** · 2026-12-02
 
-- Saca el keep-alive y el AFK del panel a su propio fragmento: 523 lineas fuera del archivo mas grande, sin cambiar el comportamiento.
-- Describe en el mapa de fragmentos que 85 tambien decide si una parada anterior sigue reteniendo la cola.
+- Sube a 9 px las etiquetas mas pequenas del panel y recorta el glow del titulo: el texto fino se veia borroso a escala 1x.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
