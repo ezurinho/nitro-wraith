@@ -10154,9 +10154,10 @@ function dayCurveAt(at = Date.now()) {
 
         .panel {
           /* Una sola piel se cambia con data-theme: todo lo de abajo es el
-             contrato que comparten los seis temas. El borde, el halo y los
-             rellenos se derivan del acento con color-mix, asi que un tema nuevo
-             solo declara su acento, su segundo color y su fondo. */
+             contrato que comparten los seis temas. El acento tine estados,
+             pastillas y graficos; las lineas son neutras para que la estructura
+             no compita con el texto. Un tema nuevo solo declara su acento, su
+             segundo color y su fondo. */
           --acc: #35ea86;
           --acc-2: #9bf7c5;
           --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
@@ -11044,7 +11045,7 @@ function dayCurveAt(at = Date.now()) {
         .view-head span::before { width: 5px; height: 5px; border-radius: 2px; box-shadow: none; }
         .view-head b { font-size: 9px; color: var(--dim-2); }
 
-        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: var(--card); border-color: var(--line); transition: none; }
+        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: var(--card); border-color: var(--line); transition: transform .14s ease, border-color .2s ease; }
         .card:hover { border-color: var(--line); box-shadow: none; }
         .card > .ghost { display: none; }
         .card-h { align-items: center; margin-bottom: 7px; }
