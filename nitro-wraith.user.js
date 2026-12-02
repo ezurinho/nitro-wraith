@@ -1903,11 +1903,26 @@ All of this only aims at believable statistics. It is your call and your risk.
     // reloj de la pagina; las demas no se resuelven de golpe, para no disparar
     // varios temporizadores de la cola a la vez. El reloj queda marcado como no
     // fiable para que no se abra otra carrera oculta hasta que responda.
+    // Las esperas ya encoladas vuelven al reloj de la pagina con lo que les
+    // falta. Antes se quedaban hasta su tope de gracia: 1,5 s de mas en una
+    // tecla que se nota en el WPM, y hasta el tope de la espera completa en
+    // los temporizadores de la cola (una cadena de 4 s esperaba 5,5 s).
+    const settlePending = () => {
+      const now = Date.now();
+      for (const [id, entry] of pending) {
+        pending.delete(id);
+        clearTimeout(entry.timer);
+        setTimeout(entry.resolve, Math.max(0, entry.delay - (now - entry.startedAt)));
+      }
+      pending.clear();
+    };
+
     const degradeClock = () => {
       const dead = worker;
       worker = null;
       preciseClockKind = 'page';
       try { if (dead) dead.terminate(); } catch { /* ya estaba muerto */ }
+      settlePending();
     };
 
     worker.onmessage = (event) => {
@@ -1929,7 +1944,10 @@ All of this only aims at believable statistics. It is your call and your risk.
 
       const id = nextId++;
       let settled = false;
+      const startedAt = Date.now();
       const entry = {
+        delay,
+        startedAt,
         resolve: () => {
           if (settled) return;
           settled = true;
