@@ -23,6 +23,7 @@ listed in `tools/build.js`:
 | `60-pacing.js` | Typing model, accuracy, nitro and logs |
 | `70-session.js` | Session control and the main race loop |
 | `72-results.js` | Race results, rewards and optional sounds |
+| `78-panel-afk.js` | Audio keep-alive, AFK farming and notification helpers |
 | `79-panel-css.js` | Panel stylesheet, built lazily once per page (`panelCss()`) |
 | `80-panel.js` | Panel, garage, TUNE, AFK controls |
 | `81-panel-theme.js` | Theme paint/set/cycle and the cross-window storage bridges |
