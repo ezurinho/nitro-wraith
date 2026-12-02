@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.128 — 2026-12-02
+
+- Pin the profile goal in visual captures so the LIVE card always shoots in accent.
+
 ## 8.14.127 — 2026-12-02
 
 - Fill the live card's session and watch rows across the grid.
