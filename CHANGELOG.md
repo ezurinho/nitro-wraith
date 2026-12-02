@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.112 — 2026-12-02
+
+- Comparte la regla de dato ausente entre panel y CSV, y trata null o cadena vacia como espera desconocida en vez de cero.
+
 ## 8.14.111 — 2026-12-02
 
 - Lee importes y esperas con una sola regla de dato legible, para que un valor ausente no dependa de que cada rama lo recuerde.
