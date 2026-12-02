@@ -258,6 +258,10 @@ test('a malformed wait or reward never prints NaN', () => {
   assert.equal(helpers.boxRewardText({ type: 'money' }), 'money reward');
   assert.equal(helpers.boxRewardText({ type: 'nitros', value: ' ' }), 'nitros reward');
   assert.equal(helpers.boxRewardText({ type: 'money', value: 1500 }), '$1,500');
+  // The car branch skipped the same rule: a missing id read as "car #undefined".
+  assert.equal(helpers.boxRewardText({ type: 'car' }), 'car reward');
+  assert.equal(helpers.boxRewardText({ type: 'car', value: ' ' }), 'car reward');
+  assert.equal(helpers.boxRewardText({ type: 'car', value: 42 }), 'car #42');
 });
 
 test('reward text formats the three reward shapes', () => {
