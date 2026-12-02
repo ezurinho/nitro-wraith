@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.131 — 2026-12-02
+
+- Move the LIVE watermark clear of the age and keep the boot gate's read bound.
+
 ## 8.14.130 — 2026-12-02
 
 - Give the LIVE card its watermark and count distinct storage keys at startup.
