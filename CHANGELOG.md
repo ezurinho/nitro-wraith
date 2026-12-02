@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.125 — 2026-12-02
+
+- Wrap the Config actions in two rows of three at every width, clear the live card's age corner, and keep harness commits out of the public changelog.
+
 ## 8.14.124 — 2026-12-02
 
 - Add depth to the panel and garage: a top sheen, layered shadows, card header rules, recessed tiles and quiet watermark icons.
