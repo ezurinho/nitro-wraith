@@ -735,6 +735,28 @@ async function capturePanelThemes(cdp, appUrl) {
   }
   pinnedTargetLabel = `${pinned.wpm} · ${pinned.accuracy.toFixed(1)}%`;
 
+  // La galeria de temas tambien ensena la tarjeta LIVE. Se deja una carrera
+  // viva con el mismo fixture que las vistas para que la captura no salga a
+  // guiones y el README pueda mostrar la telemetria real del panel.
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const now = Date.now();
+    w.localStorage.removeItem('ntQueue:stoppedAt');
+    w.localStorage.removeItem('ntQueue:lastStop');
+    d.patchSession({
+      races: 128, raceLimit: 310, xp: 1240,
+      sumRaces: 128, sumWpm: 13696, sumTarget: 13696, sumAcc: 12633.6,
+      chars: 550, correct: 543, errors: 7,
+      startedAt: now - 60000, endedAt: 0, clockDone: true,
+      typing: true, stopped: 0, closed: 0, lastAcceptedAt: now - 200,
+      raceWpmDrift: 0, raceAccDrift: 0,
+    });
+    d.paint(true);
+    return true;
+  })()`);
+  await sleep(120);
+
   const themes = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   try {
     for (const theme of themes) {
