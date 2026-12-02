@@ -17512,7 +17512,7 @@ function dayCurveAt(at = Date.now()) {
     const known = Number.isFinite(value);
     if (reward.type === 'money') return known ? `$${value.toLocaleString()}` : 'money reward';
     if (reward.type === 'nitros') return known ? `${value.toLocaleString()} nitros` : 'nitros reward';
-    if (reward.type === 'car') return `car #${reward.value}`;
+    if (reward.type === 'car') return missing ? 'car reward' : `car #${raw}`;
     return String(reward.type || 'reward received');
   }
 
