@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.121 — 2026-12-02
+
+- Quiet the panel and garage chrome: neutral hairlines, a softer halo, and an accent edge only on the live card, so the sections read without neon borders.
+- Regenerate the Windows baselines after wrapping the narrow Config actions.
+
 ## 8.14.120 — 2026-12-02
 
 - Wrap the six Config actions into two rows at 300 px so the last button is no longer cut off.
