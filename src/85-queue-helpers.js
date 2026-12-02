@@ -46,16 +46,27 @@
     return el ? normalize(el.textContent) : '';
   }
 
+  // Un dato ausente o ilegible no puede acabar en la pantalla como «NaN»: un
+  // premio sin importe o una espera sin plazo se leen como lo que son. El resto
+  // del script ya deja vacio lo que falta (ver historyCsvMissing); esto es la
+  // misma regla para el texto del panel.
   function boxRewardText(reward) {
     if (!reward) return 'reward received';
-    if (reward.type === 'money') return `$${Number(reward.value).toLocaleString()}`;
-    if (reward.type === 'nitros') return `${Number(reward.value).toLocaleString()} nitros`;
+    const raw = reward.value;
+    const missing = raw === null || raw === undefined
+      || (typeof raw === 'string' && raw.trim() === '');
+    const value = missing ? NaN : Number(raw);
+    const known = Number.isFinite(value);
+    if (reward.type === 'money') return known ? `$${value.toLocaleString()}` : 'money reward';
+    if (reward.type === 'nitros') return known ? `${value.toLocaleString()} nitros` : 'nitros reward';
     if (reward.type === 'car') return `car #${reward.value}`;
     return String(reward.type || 'reward received');
   }
 
   function shortWait(ms) {
-    const min = Math.max(0, Math.round(ms / 60000));
+    const value = Number(ms);
+    if (!Number.isFinite(value)) return 'a moment';
+    const min = Math.max(0, Math.round(value / 60000));
     if (min < 1) return 'less than a minute';
     if (min < 60) return `${min} min`;
     return `${Math.round(min / 60)} h`;

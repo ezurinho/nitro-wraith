@@ -4,7 +4,7 @@
  * Pruebas del motor de cola fuera del navegador.
  *
  * Cubren la politica que decide cuando se puede correr y que ensena el garaje:
- * ventana de horas, topes diarios y de sesion, calendario de descanso y la
+ * ventana de horas, topes diarios y de sesion, la curva del dia y la
  * maquina de estado del panel pequeno. Se ejecuta el texto real de los
  * fragmentos en un contexto `vm`, asi que un cambio en `src/` que rompa una
  * decision rompe estas pruebas sin abrir Chrome.
@@ -248,6 +248,16 @@ test('the session clock never shows negative or ragged time', () => {
   assert.equal(helpers.sessionClockText(45000), '45s');
   assert.equal(helpers.sessionClockText(5 * MINUTE + 3000), '5m 03s');
   assert.equal(helpers.sessionClockText(2 * HOUR + 5 * MINUTE), '2h 05m');
+});
+
+
+test('a malformed wait or reward never prints NaN', () => {
+  assert.equal(helpers.shortWait(NaN), 'a moment');
+  assert.equal(helpers.shortWait(Infinity), 'a moment');
+  assert.equal(helpers.shortWait(-Infinity), 'a moment');
+  assert.equal(helpers.boxRewardText({ type: 'money' }), 'money reward');
+  assert.equal(helpers.boxRewardText({ type: 'nitros', value: ' ' }), 'nitros reward');
+  assert.equal(helpers.boxRewardText({ type: 'money', value: 1500 }), '$1,500');
 });
 
 test('reward text formats the three reward shapes', () => {
