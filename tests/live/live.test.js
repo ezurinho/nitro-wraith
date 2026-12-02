@@ -1006,6 +1006,19 @@ async function runCase(item) {
     panelSmall.length === 0 && garageSmall.length === 0,
     `panel ${panelSmall.join(',') || 'ok'} · garage ${garageSmall.join(',') || 'ok'}`);
 
+  // Las dos hojas (panel y garaje) viven en shadow roots distintos y copian
+  // los tokens. Si una cambia el grosor de la linea y la otra no, las dos
+  // superficies dejan de pertenecer al mismo producto sin que nada falle.
+  const token = (css, name) => {
+    const hit = css.match(new RegExp(`--${name}:\\s*([^;]+);`));
+    return hit ? hit[1].trim() : '';
+  };
+  const shared = ['line', 'line-strong'];
+  const drift = shared.filter((name) => !token(themeCss, name) || token(themeCss, name) !== token(garageCss, name));
+  unit('panel and garage share the same hairline tokens',
+    drift.length === 0,
+    drift.map((name) => `${name} panel=${token(themeCss, name)} garage=${token(garageCss, name)}`).join(' · '));
+
   // Canal canary: se ejecuta la herramienta real y se comprueba que el build de
   // prueba queda aislado del estable (version de cuatro partes, URLs propias y
   // vuelta al Gist), sin tocar los artefactos que se publican en main.
