@@ -14,8 +14,8 @@ function garagePanelHtml(panelTheme) {
             --acc: #35ea86;
             --acc-2: #9bf7c5;
             --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
-            --line: color-mix(in srgb, var(--acc) 12%, transparent);
-            --line-strong: color-mix(in srgb, var(--acc) 26%, transparent);
+            --line: rgba(255, 255, 255, .08);
+            --line-strong: rgba(255, 255, 255, .16);
             --ink: #e9f7ef;
             --ink-2: #cfe9db;
             --dim: #8ea49a;
@@ -37,14 +37,14 @@ function garagePanelHtml(panelTheme) {
             color: var(--ink);
             background:
               repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 3px),
-              radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 10%, transparent), transparent 58%),
-            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 8%, transparent), transparent 62%),
+              radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--acc) 6%, transparent), transparent 58%),
+            radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--acc-2) 4%, transparent), transparent 62%),
               linear-gradient(168deg, var(--bg-hi), var(--bg-lo));
             border: 1px solid var(--line-strong);
             box-shadow:
               0 22px 44px -18px rgba(0, 0, 0, .85),
               0 0 0 1px rgba(0, 0, 0, .6),
-              0 0 34px -14px color-mix(in srgb, var(--acc) 50%, transparent),
+              0 0 24px -14px color-mix(in srgb, var(--acc) 30%, transparent),
               inset 0 1px 0 rgba(255, 255, 255, .05);
             font: 12px/1.4 var(--font-ui);
             font-variant-numeric: tabular-nums;
