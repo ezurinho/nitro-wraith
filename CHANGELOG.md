@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.117 — 2026-12-02
+
+- Saca el keep-alive y el AFK del panel a su propio fragmento: 523 lineas fuera del archivo mas grande, sin cambiar el comportamiento.
+- Describe en el mapa de fragmentos que 85 tambien decide si una parada anterior sigue reteniendo la cola.
+
 ## 8.14.116 — 2026-12-02
 
 - Mueve stoppedRecently a los ayudantes de cola, donde encaja con la politica y no con los ayudantes de pagina.
