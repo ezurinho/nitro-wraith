@@ -129,11 +129,12 @@ function releaseBullets(tag) {
   const subjects = commitsSince(tag)
     .filter((subject) => !/^release(?:\(|:)/i.test(subject))
     .filter((subject) => !/\[skip ci\]/i.test(subject))
-    // Tests, CI and chores are harness history, not product changes. Docs only
-    // leave the notes when the commit refreshes the README or the changelog: a
-    // hand-written docs note can be the only user-facing text of a release.
+    // Tests, CI and chores are harness history, not product changes. The
+    // generated README screenshot refresh is harness output too, but a
+    // hand-written docs commit can be the only user-facing text of a release,
+    // so only that exact refresh subject is dropped.
     .filter((subject) => !/^(ci|chore|test)(?:\(|:)/i.test(subject))
-    .filter((subject) => !/^docs\((?:readme|changelog)\):/i.test(subject));
+    .filter((subject) => !/^docs\(readme\): refresh the panel preview and theme montage for /i.test(subject));
   const unique = [...new Set(subjects)];
   return unique.length ? unique.map((subject) => `- ${tidy(subject)}`) : ['- Maintenance release.'];
 }
