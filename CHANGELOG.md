@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.118 — 2026-12-02
+
+- Sube a 9 px las etiquetas mas pequenas del panel y recorta el glow del titulo: el texto fino se veia borroso a escala 1x.
+
 ## 8.14.117 — 2026-12-02
 
 - Saca el keep-alive y el AFK del panel a su propio fragmento: 523 lineas fuera del archivo mas grande, sin cambiar el comportamiento.
