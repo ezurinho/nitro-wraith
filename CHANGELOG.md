@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.115 — 2026-12-02
+
+- Mueve stoppedRecently al fragmento de ayudantes de pagina, el ultimo que no leia nada de runQueue.
+
 ## 8.14.114 — 2026-12-02
 
 - Saca de runQueue los once ayudantes que no leen nada de su scope; la funcion de 4.600 lineas deja de anidarlos.
