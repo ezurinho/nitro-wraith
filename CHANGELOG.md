@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.110 — 2026-12-02
+
+- Un premio de coche sin identificador deja de leerse como «car #undefined», con la misma regla de dato ausente que el resto del panel.
+
 ## 8.14.109 — 2026-12-02
 
 - A missing wait or reward never prints NaN.
