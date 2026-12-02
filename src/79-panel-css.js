@@ -48,6 +48,7 @@
           --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
           --line: rgba(255, 255, 255, .08);
           --line-strong: rgba(255, 255, 255, .16);
+          --card-rule: rgba(255, 255, 255, .04);
           --ink: #e9f7ef;
           --ink-2: #cfe9db;
           --dim: #7d9188;
@@ -579,6 +580,7 @@
            fantasma del panel de referencia. Muy tenue a proposito. */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
         .card > .ghost svg { width: 100%; height: 100%; }
+        .card.live-card > .ghost { display: none; }
         /* Lo que se lee siempre por delante del adorno. */
         .card > *:not(.ghost) { position: relative; z-index: 1; }
         /* El titulo manda y el subtitulo va pegado a el; la esquina derecha queda
@@ -833,6 +835,8 @@
         .sld-ends { display: flex; justify-content: space-between; font: 600 9px/1.2 var(--font-mono); letter-spacing: .08em; color: var(--dim-2); }
 
         .act { all: unset; flex: 1 1 0; padding: 6px 0; text-align: center; border-radius: 8px; cursor: pointer; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); background: rgba(255, 255, 255, .045); border: 1px solid var(--line); transition: color .18s ease, background .18s ease, border-color .18s ease, transform .12s ease; }
+        .cfg-actions { flex-wrap: wrap; }
+        .cfg-actions .act { box-sizing: border-box; flex: 1 1 calc(33.333% - 4px); }
         .act:hover { color: var(--acc); background: var(--acc-dim); border-color: var(--line-strong); }
         .act:active { transform: translateY(1px); }
         .act:disabled { opacity: .38; cursor: not-allowed; color: var(--dim-2); background: transparent; border-color: var(--line); }
@@ -939,7 +943,7 @@
         .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)); border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 8px 16px -18px rgba(0, 0, 0, .9); transition: transform .14s ease, border-color .2s ease, box-shadow .2s ease; }
         .card:hover { border-color: var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 24px -20px rgba(0, 0, 0, .95); }
         .card > .ghost { display: block; opacity: .07; }
-        .card-h { align-items: center; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .04); }
+        .card-h { align-items: center; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--card-rule); }
         .card-t { font-size: 9px; letter-spacing: .13em; color: var(--ink-2); }
         .card-s { font-size: 9px; color: var(--dim); }
         .hero { padding: 10px 0 9px; }
@@ -1072,6 +1076,7 @@
           --dim-2: #b7c6be;
           --line: rgba(255, 255, 255, .22);
           --line-strong: rgba(255, 255, 255, .4);
+          --card-rule: rgba(255, 255, 255, .14);
         }
         .panel[data-contrast="high"] .card-s,
         .panel[data-contrast="high"] .row > span { color: var(--ink-2); }
@@ -1097,8 +1102,6 @@
           .views { padding-inline: 9px; }
           .context-banner { margin-inline: 9px; }
           .context-copy > span { white-space: normal; }
-          .cfg-actions { flex-wrap: wrap; }
-          .cfg-actions .act { flex: 1 1 calc(33.333% - 4px); }
           .who { display: none; }
         }
 

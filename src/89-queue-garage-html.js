@@ -16,6 +16,7 @@ function garagePanelHtml(panelTheme) {
             --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
             --line: rgba(255, 255, 255, .08);
             --line-strong: rgba(255, 255, 255, .16);
+            --card-rule: rgba(255, 255, 255, .04);
             --ink: #e9f7ef;
             --ink-2: #cfe9db;
             --dim: #8ea49a;
