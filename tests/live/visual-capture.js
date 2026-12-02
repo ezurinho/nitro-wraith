@@ -771,9 +771,8 @@ async function capturePanelThemes(cdp, appUrl) {
   // perfil, que se sortea al arrancar y que la calibracion manual vuelve a
   // sortear. Se fija al suelo de su banda y se comprueba en el DOM que la foto
   // sale en acento: sin esto, una corrida guarda la tarjeta LIVE en ambar y la
-  // siguiente compara contra una baseline en acento. El numero medido es el
-  // del fixture (110 WPM / 98.7%), asi que cualquier objetivo de la banda deja
-  // los dos en verde.
+  // siguiente compara contra una baseline en acento. El fixture teclea por
+  // encima de cualquier objetivo de la banda, asi que los dos quedan en verde.
   const goal = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -787,8 +786,6 @@ async function capturePanelThemes(cdp, appUrl) {
       goal: pinnedGoal,
       live: live ? live.dataset.good : null,
       acc: acc ? acc.dataset.good : null,
-      text: live ? live.textContent : null,
-      accText: acc ? acc.textContent : null,
     };
   })()`);
   if (!goal || goal.live !== '1' || goal.acc !== '1') {
@@ -894,6 +891,7 @@ async function capturePanelThemes(cdp, appUrl) {
       await cdp.evaluate(`(() => {
         const d = document.querySelector('iframe').contentWindow.__ntaDebug;
         if (d && d.clearPinTarget) d.clearPinTarget();
+        if (d && d.clearProfileGoal) d.clearProfileGoal();
         return true;
       })()`);
     } catch { /* la vista ya no esta montada */ }

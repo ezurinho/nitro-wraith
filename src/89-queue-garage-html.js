@@ -175,7 +175,7 @@ function garagePanelHtml(panelTheme) {
           .p[data-fold="1"] .garage-context,
           .p[data-social="1"] .garage-context { display: none; }
 
-          .rows { display: grid; padding: 8px 12px 6px; background: linear-gradient(180deg, rgba(0, 0, 0, .18), transparent 16px); box-shadow: inset 0 8px 12px -14px rgba(0, 0, 0, .9); }
+          .rows { display: grid; padding: 8px 12px 6px; background: linear-gradient(180deg, rgba(0, 0, 0, .45), transparent 20px); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .55); }
           .r { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
                padding: 3px 0; font-weight: 500; font-size: 10.5px; line-height: 1.45;
                color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
