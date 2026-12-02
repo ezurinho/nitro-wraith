@@ -17828,7 +17828,6 @@ function garagePanelHtml(panelTheme) {
             --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
             --line: rgba(255, 255, 255, .08);
             --line-strong: rgba(255, 255, 255, .16);
-            --card-rule: rgba(255, 255, 255, .04);
             --ink: #e9f7ef;
             --ink-2: #cfe9db;
             --dim: #8ea49a;
@@ -17988,7 +17987,7 @@ function garagePanelHtml(panelTheme) {
           .p[data-fold="1"] .garage-context,
           .p[data-social="1"] .garage-context { display: none; }
 
-          .rows { display: grid; padding: 8px 12px 6px; }
+          .rows { display: grid; padding: 8px 12px 6px; background: linear-gradient(180deg, rgba(0, 0, 0, .18), transparent 16px); box-shadow: inset 0 8px 12px -14px rgba(0, 0, 0, .9); }
           .r { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
                padding: 3px 0; font-weight: 500; font-size: 10.5px; line-height: 1.45;
                color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
