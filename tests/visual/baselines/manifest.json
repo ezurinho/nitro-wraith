@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "capturedAt": "2026-12-02T13:35:20.878Z",
+  "capturedAt": "2026-12-02T14:01:03.275Z",
   "engine": {
     "product": "Chrome/158.0.8127.89",
     "browser": "Chrome",
@@ -32,218 +32,218 @@
   },
   "images": {
     "theme-carbon.png": {
-      "sha256": "64cff136a067fe6abdc8cfcd397da1acb9bdedcfbaebd2e17b79665bf88830db",
+      "sha256": "6d7d5e9eda58a0021a22405332823d0c32bf8b50bd87c1ed6989d15b892712a5",
       "width": 732,
       "height": 2322,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "theme-aurora.png": {
-      "sha256": "fefd0e12700834d502614b1c3bfd5ff91a280c2b326e00b44dd3bb81f57ba787",
+      "sha256": "f7ce73b7d45d266baa6b06c0e6f950339b2bd1c2ed393f5ac4037562729dd181",
       "width": 732,
       "height": 2322,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "theme-sunset.png": {
-      "sha256": "6b788f756a425e27dd96b3bf64f9dfe5ac1f408b6ec0b767dcca05a1772ffdcf",
+      "sha256": "7d14e3011b46321410dd3b11dc176dffe316abf1ba11c2046e9ed797c24c3588",
       "width": 732,
       "height": 2322,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "theme-ice.png": {
-      "sha256": "6abfc693f8012d9a10332ec53caad2db420d1db94d8a6173580dcd303299ce71",
+      "sha256": "259cba08a02e1c1db3d5b3e1ec6744762ca8c47d8d0d6889c508439be914f053",
       "width": 732,
       "height": 2322,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "theme-violet.png": {
-      "sha256": "248e5c22b53482097c955a4645e2ae16017f281e444b37a69994601afab0c451",
+      "sha256": "ad9501149fa74805d340b3ba49628521b2d132384caf00ac43ae027d50f06ef0",
       "width": 732,
       "height": 2322,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "theme-rgb.png": {
-      "sha256": "4ecaa66ba385d43959103d2f30a95724f8cd47319839ec871606990e62850a80",
+      "sha256": "1ea948f0084ce2c90718726ba99dc0b838efa44f0ee46d8ea973865255dfde7b",
       "width": 732,
       "height": 2322,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-tune-idle.png": {
-      "sha256": "572553cff07f583a7fa68d21c698ad40812fd3ac4fda01cc922403b2b5a182e3",
+      "sha256": "bd1fc06fb09be929b3e173d2385be21c6af084a5548c837458ca6342826725aa",
       "width": 732,
       "height": 6232,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-tune-racing.png": {
-      "sha256": "c08c5a528eb9282cf1f36e2b67b03e7ac6d710d3ff39f5e0735b237ebd1429ca",
+      "sha256": "48d4b227a6790c99cddfee8f23d863508ec8ed1ea9b501e58344b6da2eaed301",
       "width": 732,
       "height": 6232,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-tune-stopped.png": {
-      "sha256": "ca1d19416370def4f5f9472ddcc81cc4ec28ab65379c51de7611c9677b4430e0",
+      "sha256": "5b6e3d52c4acdb9201b5986e9672272fd0d1812c3e21790942d42b5495ea9a70",
       "width": 732,
       "height": 6232,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-log-idle.png": {
-      "sha256": "896fd2af49bfd7fd5d8ce0dc96d5d91aa06eaa5449350746296dc29a2dda9bf1",
+      "sha256": "c8c4b279de01be65dfd9399f47707ae1664f4e46bcd8a87415640f86c1599938",
       "width": 732,
       "height": 2696,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-log-racing.png": {
-      "sha256": "c1e30f9228f17aafb62eb3c6b4127124c0926e210cc6b471406d5b4ac20a53ef",
+      "sha256": "3c2273913bd338f58ea05f923bb1ec8c8de6527ef290c407618e860478c87f3e",
       "width": 732,
       "height": 2696,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-log-stopped.png": {
-      "sha256": "24d0fa6f38904ca13cb714a69c3cbba3084165423e341e0105dac0d0cf5fd578",
+      "sha256": "d533208279fb7b806b3dc4cf2bb5b4c7680225fd27a5195ceee91d6acc77a091",
       "width": 732,
       "height": 2696,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-garage-idle.png": {
-      "sha256": "1dd2520586048f459d971e414287d9e76288b463181f2c42cfeae47b2bccd562",
+      "sha256": "ca182466a2613f6949337d099d75644518bd226946d7ead3f0e406f0df754840",
       "width": 656,
       "height": 1052,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-garage-racing.png": {
-      "sha256": "927e7ccd26c3b500d72b0fe55c8a003b973209a0543ecb5fe234a6c649f1582b",
+      "sha256": "e44291566eda2ad42fc608a061701c502a386372c509aaf52407ae01359abdd2",
       "width": 656,
       "height": 1152,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "view-garage-stopped.png": {
-      "sha256": "a862654cd2762fe8a2d709b35b37c17dd8f44998b4fd93e60b773bfc75f78343",
+      "sha256": "4f2b8279c2906e0fe623542a58bbb79adc363c1413e21f9342f35d91a8826275",
       "width": 656,
       "height": 1242,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-tune-idle.png": {
-      "sha256": "a1c6af990bcdec340a3dd9fcf950c57ba37a15a32f391cc8ab4917116edb1272",
+      "sha256": "e9ad59d3c73bf6ab26174b9fcece9cab107b793057977a4c48f01b32991fd25d",
       "width": 624,
       "height": 6548,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-tune-racing.png": {
-      "sha256": "638c712841222137b5858daadc30cf7fd7f4a67cd0fcc793af2f7f26bfaa9686",
+      "sha256": "0a5c5af34ec42de0847a66320e7d8fb6e756583fa7219764e8e22761c02a03a7",
       "width": 624,
       "height": 6548,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-tune-stopped.png": {
-      "sha256": "89cae8214ede699253891fb8618f5d62a296411e0fef2168025e3fe4e3947e4f",
+      "sha256": "2d74f4aee19b3d3bfd19b5e8f1190f6c058bdf939b3f575786d2102261bb833d",
       "width": 624,
       "height": 6528,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-log-idle.png": {
-      "sha256": "61ac82af7423a291ea85bc89ed8d3684d2181abb00775d549d53eeb91da81156",
+      "sha256": "96390266f85cad4fa6953bf358ede7a2a28217e691a0fc5e2b0b765914be9b2f",
       "width": 624,
       "height": 2792,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-log-racing.png": {
-      "sha256": "99537e09425d6eed41d5b8843257e5ba7451273d145cef6312bbb3f589a9030e",
+      "sha256": "9ea975d5c7fa2a9fda1155d7368bbbe549409eaeca9ad1a818c5cbbb6eece656",
       "width": 624,
       "height": 2792,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-log-stopped.png": {
-      "sha256": "0d9f46204c627c95a5418e5f1b7263800f8fa78af12b2d80847ee46f923ee7e1",
+      "sha256": "f7fb8a147ae49ee00a56cd540e58c52c7ea8d3261ec7c9c4be48b143e28c714b",
       "width": 624,
       "height": 2774,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-garage-idle.png": {
-      "sha256": "0ac83a4c445c13c1d2e1ac8a1f93b938d6e0542faecacac588ed9f6bd13ae416",
+      "sha256": "ba618083dd4ce7b0386d1eb27461e3d2a61d7c83c8aa1fbbf1983c5dac146fb0",
       "width": 608,
       "height": 1052,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-garage-racing.png": {
-      "sha256": "eb13768d2923976ce91ac9d9729c4e6f01d01fd6b14e9fa2694753ec2ec5503e",
+      "sha256": "fab4d4b5a50a87b48d189a4184a414753b67881813d9be0102665450641ea528",
       "width": 608,
       "height": 1152,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     },
     "narrow-view-garage-stopped.png": {
-      "sha256": "d4202e6821c84d96e7b606c2e5a817be4cadd79836ecdfcbd963098870ae2c6c",
+      "sha256": "1540569e0ce485203d70993031763c49f6065de4953114cc962af2d201818bfc",
       "width": 608,
       "height": 1242,
       "state": {
-        "version": "8.14.125",
+        "version": "8.14.126",
         "target": "120 · 98.0%"
       }
     }
