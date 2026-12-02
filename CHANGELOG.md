@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.111 — 2026-12-02
+
+- Lee importes y esperas con una sola regla de dato legible, para que un valor ausente no dependa de que cada rama lo recuerde.
+
 ## 8.14.110 — 2026-12-02
 
 - Un premio de coche sin identificador deja de leerse como «car #undefined», con la misma regla de dato ausente que el resto del panel.
