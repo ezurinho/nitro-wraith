@@ -767,6 +767,34 @@ async function capturePanelThemes(cdp, appUrl) {
   })()`);
   await sleep(120);
 
+  // El acento o el ambar de los dos numeros grandes depende del objetivo del
+  // perfil, que se sortea al arrancar y que la calibracion manual vuelve a
+  // sortear. Se fija al suelo de su banda y se comprueba en el DOM que la foto
+  // sale en acento: sin esto, una corrida guarda la tarjeta LIVE en ambar y la
+  // siguiente compara contra una baseline en acento. El numero medido es el
+  // del fixture (110 WPM / 98.7%), asi que cualquier objetivo de la banda deja
+  // los dos en verde.
+  const goal = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const d = w.__ntaDebug;
+    if (!root || !d || typeof d.pinProfileGoal !== 'function') return null;
+    const pinnedGoal = d.pinProfileGoal(104, 96);
+    d.paint(true);
+    const live = root.querySelector('[data-field="live"]');
+    const acc = root.querySelector('[data-field="acc"]');
+    return {
+      goal: pinnedGoal,
+      live: live ? live.dataset.good : null,
+      acc: acc ? acc.dataset.good : null,
+      text: live ? live.textContent : null,
+      accText: acc ? acc.textContent : null,
+    };
+  })()`);
+  if (!goal || goal.live !== '1' || goal.acc !== '1') {
+    throw new Error(`the live card would be captured off-goal: ${JSON.stringify(goal)}`);
+  }
+
   const themes = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   try {
     for (const theme of themes) {
