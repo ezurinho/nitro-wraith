@@ -11918,6 +11918,17 @@ function dayCurveAt(at = Date.now()) {
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return true;
   };
+  // El color de los dos numeros grandes sale del objetivo del PERFIL, y esa
+  // serie se sortea al crearlo: sin fijarla, la misma foto sale en acento o en
+  // ambar segun el perfil que toco. Solo para fotos: no escribe en disco.
+  window.__ntaDebug.pinProfileGoal = (wpm, accuracy) => {
+    const goalWpm = clamp(Math.round(Number(wpm) || 0), CONFIG.wpm.min, CONFIG.wpm.max);
+    const goalAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
+    profile.wpm = Array(CONFIG.sessions).fill(goalWpm);
+    profile.accuracy = Array(CONFIG.sessions).fill(goalAcc);
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return { wpm: profile.targetWPM, accuracy: profile.accuracyGoal };
+  };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
   // El techo puro y el que resulta de un top, para que el harness compruebe la
