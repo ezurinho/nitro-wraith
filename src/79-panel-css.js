@@ -573,7 +573,7 @@
         .tune-sec-body { display: block; }
 
         /* ---------- tarjetas ------------------------------------------------- */
-        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease, transform .18s ease; }
+        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease; }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /* Marca de agua: se ve por detras de las filas de arriba, como el icono
@@ -934,15 +934,15 @@
         .rail { padding: 8px 5px; background: transparent; }
         .rail-glide { left: 5px; top: 8px; width: 30px; height: 30px; border-radius: 7px; background: var(--acc-dim); box-shadow: none; }
         .rail-btn { width: 30px; height: 30px; border-radius: 7px; }
-        .views { padding: 10px 11px 11px; box-shadow: inset 0 10px 14px -16px rgba(0, 0, 0, .9); }
+        .views { padding: 10px 11px 11px; }
         .view-head { align-items: center; margin-bottom: 9px; padding-bottom: 7px; border-bottom-color: var(--line); }
         .view-head span { gap: 6px; font-size: 9px; letter-spacing: .13em; color: var(--dim); }
         .view-head span::before { width: 5px; height: 5px; border-radius: 2px; box-shadow: none; }
         .view-head b { font-size: 9px; color: var(--dim-2); }
 
-        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)); border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 8px 16px -18px rgba(0, 0, 0, .9); transition: transform .14s ease, border-color .2s ease, box-shadow .2s ease; }
+        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)); border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 8px 16px -18px rgba(0, 0, 0, .9); transition: border-color .2s ease, box-shadow .2s ease; }
         .card:hover { border-color: var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 24px -20px rgba(0, 0, 0, .95); }
-        .card > .ghost { display: block; opacity: .07; }
+        .card > .ghost { display: block; }
         .card-h { align-items: center; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--card-rule); }
         .card-t { font-size: 9px; letter-spacing: .13em; color: var(--ink-2); }
         .card-s { font-size: 9px; color: var(--dim); }

@@ -623,14 +623,25 @@
   };
   // El color de los dos numeros grandes sale del objetivo del PERFIL, y esa
   // serie se sortea al crearlo: sin fijarla, la misma foto sale en acento o en
-  // ambar segun el perfil que toco. Solo para fotos: no escribe en disco.
+  // ambar segun el perfil que toco. Solo para fotos: no escribe en disco y
+  // clearProfileGoal devuelve las series originales cuando la foto termina.
+  let savedProfileGoal = null;
   window.__ntaDebug.pinProfileGoal = (wpm, accuracy) => {
     const goalWpm = clamp(Math.round(Number(wpm) || 0), CONFIG.wpm.min, CONFIG.wpm.max);
     const goalAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
+    if (!savedProfileGoal) savedProfileGoal = { wpm: profile.wpm, accuracy: profile.accuracy };
     profile.wpm = Array(CONFIG.sessions).fill(goalWpm);
     profile.accuracy = Array(CONFIG.sessions).fill(goalAcc);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return { wpm: profile.targetWPM, accuracy: profile.accuracyGoal };
+  };
+  window.__ntaDebug.clearProfileGoal = () => {
+    if (!savedProfileGoal) return false;
+    profile.wpm = savedProfileGoal.wpm;
+    profile.accuracy = savedProfileGoal.accuracy;
+    savedProfileGoal = null;
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return true;
   };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
