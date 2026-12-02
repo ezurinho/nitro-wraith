@@ -3838,14 +3838,21 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const start = new Date(2026, 0, 1, 9, 0, 0).getTime();
     const day = 24 * 60 * 60 * 1000;
     const today = start + 30 * day;
+    // Se pregunta al calendario por los 365 dias: cada dia tiene que devolver
+    // una curva en rango y ningun gate de espera. No se miran nombres de
+    // propiedades, se mira lo que la funcion devuelve para cada dia.
     let restGates = 0;
+    let curveDays = 0;
     for (let i = 0; i < 365; i += 1) {
-      const at = start + i * day;
-      if ('gate' in d.calendar(at)) restGates += 1;
+      const view = d.calendar(start + i * day);
+      if (!view) continue;
+      if (view.gate !== undefined) restGates += 1;
+      if (view.curve >= 0.95 && view.curve <= 1) curveDays += 1;
     }
     return {
       stableKey: d.localDayKey(today) === d.localDayKey(today + 11 * 3600000),
-      hasRest: restGates > 0 || 'isRestDay' in d || 'restGate' in d,
+      hasRest: restGates > 0,
+      curveDays,
       curveNight: d.dayCurve(1.5),
       curveNoon: d.dayCurve(13.5),
       curveRange: [d.dayCurve(0), d.dayCurve(6), d.dayCurve(20), d.dayCurve(23)],
@@ -3855,7 +3862,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
   })()`);
   check('the calendar keeps the daily key and has no rest day',
-    calendar.hasRest === false && calendar.stableKey === true, calendar);
+    calendar.hasRest === false && calendar.curveDays === 365
+      && calendar.stableKey === true, calendar);
   check('the day curve costs five percent at night and nothing at midday',
     calendar.curveNight === 0.95 && calendar.curveNoon === 1
       && calendar.curveRange.every((value) => value >= 0.95 && value <= 1),
