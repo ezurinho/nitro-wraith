@@ -1102,6 +1102,8 @@
           .views { padding-inline: 9px; }
           .context-banner { margin-inline: 9px; }
           .context-copy > span { white-space: normal; }
+          .cfg-actions { flex-wrap: wrap; }
+          .cfg-actions .act { flex: 1 1 calc(33.333% - 4px); }
           .who { display: none; }
         }
 

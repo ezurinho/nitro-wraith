@@ -11217,6 +11217,8 @@ function dayCurveAt(at = Date.now()) {
           .views { padding-inline: 9px; }
           .context-banner { margin-inline: 9px; }
           .context-copy > span { white-space: normal; }
+          .cfg-actions { flex-wrap: wrap; }
+          .cfg-actions .act { flex: 1 1 calc(33.333% - 4px); }
           .who { display: none; }
         }
 
@@ -17274,7 +17276,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="card">
                   <span class="ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 13h5"/></svg></span>
                   <div class="card-h"><span class="card-t">Config</span><span class="card-s">carry it anywhere</span></div>
-                  <div class="rows" style="display:flex; gap:6px; margin:0 0 2px">
+                  <div class="rows cfg-actions" style="display:flex; gap:6px; margin:0 0 2px">
                     <button class="act" type="button" data-act="export" title="Copy this configuration (profile, limit, sound, switches) so it can be pasted in another browser or account">copy</button>
                     <button class="act" type="button" data-act="import" title="Apply whatever config is pasted in the box below">apply</button>
                     <button class="act" type="button" data-act="report" title="Copy a diagnostic report (version, profile, counters, last races, recent notices, flight recorder, environment) to paste when something is off">report</button>
