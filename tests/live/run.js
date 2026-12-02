@@ -8766,6 +8766,45 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && accountIdentity.target.center === 118 && accountIdentity.target.top === 118,
     accountIdentity);
 
+  // 8.14.107 quito los dias de descanso y con ellos la fila de la tarjeta de
+  // cuenta. Se comprueba la tarjeta renderizada: sin fila, sin etiqueta "rest",
+  // y las filas que quedan siguen leyendo la cuenta.
+  const accountCard = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const stats = shadow.querySelector('[data-tab-btn="stats"]');
+    if (stats && stats.getAttribute('aria-selected') !== 'true') stats.click();
+    const card = shadow.querySelector('.card.account-card');
+    if (!card) return { has: false };
+    const field = (name) => card.querySelector('[data-field="' + name + '"]');
+    const text = (name) => {
+      const node = field(name);
+      return node ? (node.textContent || '').trim() : null;
+    };
+    return {
+      has: true,
+      restField: Boolean(field('acctRest')),
+      labels: [...card.querySelectorAll('.rows .row > span:first-child')].map((node) => (node.textContent || '').trim()),
+      id: text('acctId'),
+      avg: text('acctAvg'),
+      hours: text('acctHours'),
+      curve: text('acctCurve'),
+      read: text('acctRead'),
+    };
+  })()`);
+  check('the account card has no rest row and still reads the account',
+    accountCard.has === true
+      && accountCard.restField === false
+      && accountCard.labels.length === 5
+      && !accountCard.labels.includes('rest')
+      && accountCard.labels.includes('hours') && accountCard.labels.includes('curve')
+      && typeof accountCard.id === 'string' && accountCard.id.length > 0
+      && typeof accountCard.avg === 'string' && accountCard.avg.length > 0
+      && typeof accountCard.hours === 'string' && accountCard.hours.length > 0
+      && typeof accountCard.curve === 'string' && accountCard.curve.length > 0
+      && typeof accountCard.read === 'string' && accountCard.read.length > 0,
+    accountCard);
+
   // La lectura viva: la formula del ritmo reciente y el aviso de telemetria
   // congelada. Se restaura la sesion al terminar para no contaminar el resto.
   const liveReadout = await cdp.evaluate(`(() => {
