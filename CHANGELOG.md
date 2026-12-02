@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.129 — 2026-12-02
+
+- Polish the depth pass: a garage recess that reads, silent ghosts, restored capture profile.
+
 ## 8.14.128 — 2026-12-02
 
 - Pin the profile goal in visual captures so the LIVE card always shoots in accent.
