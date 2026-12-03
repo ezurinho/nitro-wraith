@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.144 — 2026-12-03
+
+- Da un solo dueno a la parada vieja y arregla Race Now del garaje.
+
 ## 8.14.143 — 2026-12-03
 
 - Limpia la parada vieja del watchdog y mueve los pines.
