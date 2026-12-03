@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.145 — 2026-12-03
+
+- Borra del historial la parada del watchdog retirado.
+
 ## 8.14.144 — 2026-12-03
 
 - Da un solo dueno a la parada vieja y arregla Race Now del garaje.
