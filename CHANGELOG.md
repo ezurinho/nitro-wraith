@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.142 — 2026-12-03
+
+- Si hace carreras, las hace: fuera el paro por acreditacion.
+
 ## 8.14.141 — 2026-12-03
 
 - Reuses the guarded reward value in the car branch of boxRewardText.
