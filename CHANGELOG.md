@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.134 — 2026-12-03
+
+- Freeze the panel status line while the visual bench seeds it.
+
 ## 8.14.133 — 2026-12-03
 
 - Hide the LIVE watermark in the narrow column and size the age reserve from the text.
