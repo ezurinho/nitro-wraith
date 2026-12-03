@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.139 — 2026-12-03
+
+- Trim the goal range at startup without touching the panel.
+
 ## 8.14.138 — 2026-12-03
 
 - Keep the goal under the account ceiling.
