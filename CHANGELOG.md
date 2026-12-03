@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.132 — 2026-12-03
+
+- Reserve the LIVE age column and cover the Live view at 300 px.
+
 ## 8.14.131 — 2026-12-02
 
 - Move the LIVE watermark clear of the age and keep the boot gate's read bound.
