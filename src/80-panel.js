@@ -427,8 +427,8 @@
         : 'Empty/auto: calibration comes from the account average, lifetime history and the top-based recovery floor.';
       if (el.title !== title) el.title = title;
     };
-    // El campo enseña el override EFECTIVO, no el guardado: si el techo de la
-    // cuenta recorta un 196 a 129, el campo no puede seguir diciendo 196.
+    // The field shows the EFFECTIVE override, not the stored one: if the
+    // account ceiling trims 196 to 129, the field cannot keep saying 196.
     setNumberValue(panel.refs.customWpm, customWpm());
     setNumberValue(panel.refs.customAcc, CONFIG.calibration.customAccuracy);
     // El maximo del campo sigue al techo: con una cuenta de 230 el input no
@@ -602,6 +602,13 @@
     (panel.refs && panel.refs.calDelta ? panel.refs.calDelta.title : null);
   window.__ntaDebug.paceProfile = () => paceProfile;
   window.__ntaDebug.paceSignature = () => disk.get(`${KEYS.wpmSeries}:signature`, '');
+  // The account card target (the row the user reported) is seeded so the
+  // ceiling check sees it drop.
+  window.__ntaDebug.setAccountTarget = (wpm) => {
+    if (!accountStats) return null;
+    accountStats.targetWpm = Math.max(0, wpmInt(Number(wpm)) || 0);
+    return accountStats.targetWpm;
+  };
   window.__ntaDebug.setPaceProfile = (name) => setPaceProfile(String(name || ''), { persist: false });
   window.__ntaDebug.paceRangeFor = (wpm) => wpmRangeFor(wpm);
   window.__ntaDebug.autoPace = () => ({
@@ -3051,6 +3058,8 @@
     const savedTab = disk.get(KEYS.panelTab);
     showTab(TAB_ORDER.includes(savedTab) ? savedTab : 'stats');
 
+    // The panel exists from here on: the state owner may repaint it.
+    panelReady = true;
     paintConfig();
     updatePanel();
   }

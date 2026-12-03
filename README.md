@@ -109,7 +109,11 @@ also asks again.
 Automatic calibration has two rules:
 
 - **It only goes up.** A lower average cannot replace a higher target that is
-  already saved. Only the custom override can bring it down.
+  already saved. The custom override or a lower account top can bring it down.
+- **The top caps the range.** When the account top drops, the saved range is
+  trimmed to the new ceiling (`min(222, round(top × 0.97))`) and the account
+  target is pulled inside the trimmed band. The target row and the TUNE field
+  follow that range, so the goal is a pace the panel can actually type.
 - **The top sets a proportional recovery floor.** If your top is at least 80
   WPM and at least 1.8× your average, the target becomes
   `min(110, round(top × 0.48), round(average × 1.25))`. A 38 WPM average with a
@@ -124,7 +128,8 @@ average, the effective target and the top together, for example
 `38.0 avg · 48 target · 230 top`; the target is the middle of the range being
   typed, never the top and never a fixed 110.
 
-`TUNE` has optional **custom WPM** (15–119) and **custom accuracy** (96–100)
+`TUNE` has optional **custom WPM** (15 up to one below the account ceiling)
+and **custom accuracy** (96–100)
 fields. Leave them empty or at 0 for automatic calibration. The values are saved
 with the rest of the configuration and included in exports. **AFK farming** is
 off by default: with it off, no new race starts while the tab is hidden, which
