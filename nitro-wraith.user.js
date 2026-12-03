@@ -10862,10 +10862,12 @@ function dayCurveAt(at = Date.now()) {
         .hist-row .dev { font-size: 10px; color: var(--dim-2); }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
-        /* WPM oficial del paquete de meta, pegado al del modelo. Solo aparece
-           en las carreras que lo traen; las viejas no inventan el dato. */
-        .hist-row .wpm { white-space: nowrap; }
-        .hist-row .wpm .model { margin-left: 5px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim-2); }
+        /* WPM oficial del paquete de meta, con el del modelo apilado debajo.
+           Solo aparece en las carreras que lo traen; las viejas no inventan el
+           dato. Al lado la etiqueta empujaba la desviacion fuera de la
+           tarjeta, asi que ocupa su propia linea dentro de la celda. */
+        .hist-row .wpm { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+        .hist-row .wpm .model { margin-top: 1px; font: 700 9px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--dim-2); }
         .hist-row:first-child .wpm .model { color: var(--acc-2); }
         .hist-row .nitro-tag { margin-right: 4px; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--acc) 18%, transparent); color: var(--acc); font-style: normal; font-size: 9px; letter-spacing: .06em; vertical-align: 1px; }
         .hist-row .place { color: var(--dim); }
@@ -11251,12 +11253,10 @@ function dayCurveAt(at = Date.now()) {
 
         /* Bajo 330 px la tarjeta de las ultimas carreras se queda corta para
            cinco columnas: el titulo DEV quedaba cortado contra el borde de la
-           tarjeta. La cabecera ya anuncia solo place, xp y wpm, y la etiqueta
-           del modelo tampoco cabe junto al WPM. */
+           tarjeta. La cabecera ya anuncia solo place, xp y wpm. */
         @media (max-width: 330px) {
           .hist-head, .hist-row { grid-template-columns: 34px 34px 46px 1fr; }
           .hist-head > :nth-child(5), .hist-row > .dev { display: none; }
-          .hist-row .wpm .model { display: none; }
         }
 
         /* En pantallas bajas el panel entero hace scroll interno: la cabecera
@@ -16442,12 +16442,10 @@ function dayCurveAt(at = Date.now()) {
         const xp = Number(item.xp);
         const xpText = Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) : '—';
         const cash = Number(item.cash);
-        // WPM oficial del paquete de meta (reloj del servidor). Se pinta junto
-        // al del modelo solo cuando el update lo trajo: si no, la fila queda
-        // como siempre en vez de mostrar un cero o una raya.
-        // `wpm` ya es el oficial cuando el paquete lo trajo; el del modelo se
-        // queda como etiqueta pequena al lado. Las carreras sin paquete no
-        // muestran etiqueta y conservan su unico numero.
+        // WPM oficial del paquete de meta (reloj del servidor). `wpm` ya es el
+        // oficial cuando el paquete lo trajo; el del modelo se apila debajo en
+        // la misma celda: al lado no cabe en la columna y empujaba la
+        // desviacion fuera de la tarjeta.
         const model = Number(item.modelWpm);
         const modelText = Number.isFinite(model) && model > 0 ? 'model ' + model.toFixed(1) : '';
         const server = Number(item.serverWpm);
