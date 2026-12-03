@@ -2787,7 +2787,10 @@
         setTitle(qpanel.renewed, `Last automatic renewal: ${new Date(renewedAt).toLocaleTimeString()} (kept for this tab only).`);
       }
 
-      const raceButton = findButton((label) => label.includes('race now'));
+      // El garaje vive en un shadow root: findButton busca en document y no
+      // lo ve, asi que «Race Now» salia siempre deshabilitado y sin ser la
+      // accion primaria. El boton del panel es el de esta pagina.
+      const raceButton = qpanel.raceBtn || findButton((label) => label.includes('race now'));
       const context = deriveGarageContext({
         social,
         banned: terminalBan,
@@ -2815,14 +2818,18 @@
       setText(qpanel.contextTitle, context.title);
       setText(qpanel.contextDetail, context.detail);
       setText(qpanel.contextPill, context.pill);
-      for (const button of [qpanel.afkBtn, qpanel.boxBtn, qpanel.raceBtn, qpanel.stopBtn, qpanel.resumeBtn, qpanel.retryBtn]) {
-        if (button && button.classList.contains('primary')) button.classList.remove('primary');
-      }
       const primaryButton = primary === 'box' ? qpanel.boxBtn
         : primary === 'resume' ? qpanel.resumeBtn
           : primary === 'retry' ? qpanel.retryBtn
             : primary === 'race' ? qpanel.raceBtn
               : null;
+      // Quitar y volver a poner la clase en el mismo boton era una escritura
+      // de DOM por latido con el panel quieto; solo se toca a quien cambia.
+      for (const button of [qpanel.afkBtn, qpanel.boxBtn, qpanel.raceBtn, qpanel.stopBtn, qpanel.resumeBtn, qpanel.retryBtn]) {
+        if (button && button !== primaryButton && button.classList.contains('primary')) {
+          button.classList.remove('primary');
+        }
+      }
       if (primaryButton && !primaryButton.classList.contains('primary')) {
         primaryButton.classList.add('primary');
       }

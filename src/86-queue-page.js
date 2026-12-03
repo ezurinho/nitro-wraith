@@ -80,7 +80,8 @@
   // La clave es la misma STOP_MARK del tipador (una sola constante).
   // El watchdog de acreditacion se retiro: su parada de 24 h no puede
   // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
-  // existe. Se borra al leer la marca, y tambien el aviso que dejo escrito.
+  // existe. Se borra al leer la marca (aqui y en lastStopInfo, el otro lector),
+  // y tambien el aviso y la clave que dejo escritos.
   function clearRetiredCreditStop() {
     const retired = (value) => /not crediting races/i.test(String(value || ''));
     try {
@@ -92,6 +93,7 @@
       if (notice && /account watchdog/i.test(String(notice.text || ''))) {
         localStorage.removeItem('ntQueue:notice');
       }
+      localStorage.removeItem('autoTyperAccountCredit');
     } catch {
       /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
     }

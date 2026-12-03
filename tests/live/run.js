@@ -5272,10 +5272,31 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     await cdp.evaluate(`
       localStorage.setItem('autoTyperDailyRaceLimit', '100');
       localStorage.setItem('autoTyperDailyXpLimit', '50000');
+      // Una parada de 24 h del watchdog retirado tiene que desaparecer al
+      // arrancar el garaje, no solo en el sandbox de las pruebas unitarias.
+      localStorage.setItem('ntQueue:stoppedAt', JSON.stringify({
+        at: Date.now(), reason: 'account not crediting races (local 6, remote 0)', holdMs: 86400000
+      }));
+      localStorage.setItem('ntQueue:lastStop', JSON.stringify({
+        at: Date.now(), reason: 'account not crediting races (local 6, remote 0)',
+        holdMs: 86400000, clearedAt: 0
+      }));
+      localStorage.setItem('ntQueue:notice', JSON.stringify({
+        text: 'Account watchdog: the site stopped crediting races.', at: Date.now()
+      }));
+      localStorage.setItem('autoTyperAccountCredit', JSON.stringify({ account: 'a', state: 'stale' }));
       true;
     `);
     await cdp.evaluate(fs.readFileSync(SCRIPT, 'utf8'));
     await waitFor(async () => (await cdp.evaluate(`Boolean(document.getElementById('nt-queue-panel'))`)), 8000, 'the garage panel');
+    // La parada sembrada se borra al leerla, pero el garaje solo pinta la
+    // accion primaria en su propio latido: se espera a que vuelva a armar.
+    await waitFor(async () => (await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const primary = root && root.querySelector('.act.primary');
+      return Boolean(primary && primary.dataset.act);
+    })()`)), 15000, 'the garage primary action');
 
     const garageUi = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
@@ -5294,6 +5315,29 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       garageUi.hasPanel && garageUi.hasContext && garageUi.context
         && garageUi.title && garageUi.primary,
       garageUi);
+
+    // El garaje lee su tarjeta de parada con lastStopInfo(), asi que la
+    // limpieza no puede depender del latido de la cola: al arrancar, la fila
+    // ya tiene que estar oculta y las claves del watchdog retirado, fuera.
+    const retired = await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const row = root ? root.querySelector('[data-f="stopRow"]') : null;
+      const notice = localStorage.getItem('ntQueue:notice');
+      return {
+        stop: localStorage.getItem('ntQueue:stoppedAt'),
+        last: localStorage.getItem('ntQueue:lastStop'),
+        orphan: localStorage.getItem('autoTyperAccountCredit'),
+        notice: /account watchdog/i.test(String(notice || '')),
+        rowHidden: row ? Boolean(row.hidden) || getComputedStyle(row).display === 'none' : null,
+        text: row ? (row.querySelector('[data-f="lastStop"]') || {}).textContent : ''
+      };
+    })()`);
+    check('a stop from the retired watchdog does not survive the garage boot',
+      retired.stop === null && retired.last === null && retired.orphan === null
+        && retired.notice === false && retired.rowHidden === true
+        && !/crediting/i.test(String(retired.text || '')),
+      retired);
 
     // La cabecera del garaje es el mismo control que la del panel de carrera:
     // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel

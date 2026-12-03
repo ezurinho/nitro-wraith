@@ -57,11 +57,13 @@ test('a retired credit stop is cleared and a real stop still holds', () => {
   store.set(STOP_MARK, JSON.stringify({ at: now, reason: retired, holdMs: 86400000 }));
   store.set(LAST_STOP, JSON.stringify({ at: now, reason: retired, holdMs: 86400000, clearedAt: 0 }));
   store.set(NOTICE, JSON.stringify({ text: 'Account watchdog: the site stopped crediting races.', at: now }));
+  store.set('autoTyperAccountCredit', JSON.stringify({ account: 'a', state: 'stale' }));
 
   assert.equal(page.stoppedInfo(), null, 'the retired stop does not hold the queue');
   assert.equal(store.has(STOP_MARK), false, 'and the mark is gone');
   assert.equal(store.has(LAST_STOP), false, 'with its last-stop card');
   assert.equal(store.has(NOTICE), false, 'and its stale notice');
+  assert.equal(store.has('autoTyperAccountCredit'), false, 'and its orphan key');
 
   store.set(STOP_MARK, JSON.stringify({ at: now, reason: 'stopped from the garage', holdMs: 600000 }));
   const manual = page.stoppedInfo();
