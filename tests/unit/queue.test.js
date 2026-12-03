@@ -249,6 +249,9 @@ test('the session clock never shows negative or ragged time', () => {
   assert.equal(helpers.sessionClockText(45000), '45s');
   assert.equal(helpers.sessionClockText(5 * MINUTE + 3000), '5m 03s');
   assert.equal(helpers.sessionClockText(2 * HOUR + 5 * MINUTE), '2h 05m');
+  assert.equal(helpers.sessionClockText(NaN), '0s');
+  assert.equal(helpers.sessionClockText(undefined), '0s');
+  assert.equal(helpers.sessionClockText(Infinity), '0s');
 });
 
 
@@ -263,6 +266,7 @@ test('a malformed wait or reward never prints NaN', () => {
   assert.equal(helpers.boxRewardText({ type: 'car' }), 'car reward');
   assert.equal(helpers.boxRewardText({ type: 'car', value: ' ' }), 'car reward');
   assert.equal(helpers.boxRewardText({ type: 'car', value: 42 }), 'car #42');
+  assert.equal(helpers.boxRewardText({ type: 'car', value: NaN }), 'car reward');
   assert.equal(helpers.shortWait(''), 'a moment');
   assert.equal(helpers.shortWait(null), 'a moment');
   assert.equal(helpers.shortWait('60000'), '1 min');
