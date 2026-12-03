@@ -4222,7 +4222,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('mid-session calibration move is announced in LOG',
-    /mid-session \(race 14\)/.test(midSession.notices) && midSession.range === '113-120', midSession);
+    /mid-session \(race 14\)/.test(midSession.notices) && midSession.range === '114-126', midSession);
 
   // Dedupe de model Δ: la misma carrera emite varios `update` (cada llegada y
   // los premios). Se monta un `server` falso con el enganche de React que usa el
@@ -9320,6 +9320,62 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && Boolean(safety.health.update) && Boolean(safety.health.freeze)
       && /Account|Review/.test(safety.health.note || ''),
     safety);
+
+  // El techo es duro y manda sobre el trinquete: cuando el top de la cuenta
+  // baja, la banda calibrada se recorta al techo nuevo. Sin esto el panel
+  // seguia ensenando 190-202 y un objetivo de 196 mientras el gobernador
+  // tecleaba a 130, asi que el objetivo nunca se alcanzaba.
+  const lowerCeiling = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const d = w.__ntaDebug;
+    const read = () => ({
+      range: d.autoPace().calibrated,
+      target: shadow.querySelector('[data-field="target"]').textContent,
+      acctRange: shadow.querySelector('[data-field="acctRange"]').textContent,
+      acctTarget: shadow.querySelector('[data-field="acctTarget"]').textContent,
+      customField: shadow.querySelector('[data-field="customWpm"]').value,
+      customTitle: shadow.querySelector('[data-field="customWpm"]').title,
+    });
+    // La prueba se pone su propio techo: el estado que dejan las pruebas
+    // anteriores no es el de una cuenta de 230.
+    d.applyCeiling(230);
+    d.setCustomWpm(196);
+    await new Promise((r) => setTimeout(r, 200));
+    d.paint(true);
+    await new Promise((r) => setTimeout(r, 120));
+    const before = read();
+    const drop = d.applyCeiling(134);
+    await new Promise((r) => setTimeout(r, 250));
+    d.paint(true);
+    await new Promise((r) => setTimeout(r, 150));
+    const after = read();
+    const noTop = d.applyCeiling(0);
+    const kept = read();
+    // El estado queda como estaba: el techo de la cuenta y el override se
+    // restauran para que la galeria de fotos no herede esta prueba.
+    d.applyCeiling(230);
+    d.setCustomWpm(196);
+    d.setCustomWpm('');
+    await new Promise((r) => setTimeout(r, 150));
+    d.paint(true);
+    const afterRestore = read();
+    return { before, after, kept, drop, noTop, afterRestore };
+  })()`, true);
+  check('a lower account top pulls the calibrated range and the target under the new ceiling',
+    lowerCeiling.before.range.max === 202
+      && lowerCeiling.after.range.max <= lowerCeiling.drop.cap
+      && lowerCeiling.after.range.min < lowerCeiling.after.range.max
+      && (lowerCeiling.after.acctTarget === '\u2014'
+        || Number(lowerCeiling.after.acctTarget) <= lowerCeiling.after.range.max)
+      && lowerCeiling.after.customField === String(lowerCeiling.drop.cap - 1)
+      && /capped to/.test(lowerCeiling.after.customTitle)
+      && Number(lowerCeiling.after.target.split(' ')[0]) <= lowerCeiling.drop.cap,
+    lowerCeiling);
+  check('an account read without a top keeps the ceiling it had',
+    lowerCeiling.noTop.cap === lowerCeiling.drop.cap && lowerCeiling.noTop.changed === false
+      && lowerCeiling.kept.range.max === lowerCeiling.after.range.max,
+    lowerCeiling.noTop);
 
   // La galeria va al final: navega y siembra el panel para las fotos, y ese
   // estado no puede decidir ninguna comprobacion anterior.
