@@ -318,9 +318,9 @@ image pinned to the same version as the dev dependency.
 ### Visual regression
 
 `npm run visual` drives the harness through the same seeded state and captures
-24 shots: fifteen at 520×1200 (2×) — the six Live themes plus Tune, Log and the
-garage panel in three states (waiting, racing and stopped) — and nine narrow
-views that shrink the race frame to 300 px so the panel's `100vw - 32px`
+30 shots: eighteen at 520×1200 (2×) — the six Live themes plus the Live, Tune,
+Log and garage views in three states (waiting, racing and stopped) — and twelve
+narrow views that shrink the race frame to 300 px so the panel's `100vw - 32px`
 clamp and its wrapped column are exercised too. Tune and Log are captured
 with the whole card stack — the visual run expands the panel's internal 62vh
 scroll and lifts the height cap — so a layout change below the fold also

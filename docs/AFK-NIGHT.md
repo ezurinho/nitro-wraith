@@ -67,7 +67,7 @@ Rules the cycle never crosses:
    runs the visual gate on Windows, where the committed baselines were taken.
 7. ~~Drift of ~300 px between runs in the 6 theme captures and `log · idle`~~ —
    done: the notice ring and the displayed target are pinned before capture;
-   the normal Windows run compares 24/24 shots with zero changes.
+   the normal Windows run compares 30/30 shots with zero changes.
 
 ## Morning
 

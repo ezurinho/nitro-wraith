@@ -532,7 +532,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const host = w.document.getElementById('nt-autotyper-panel');
     const root = host && host.shadowRoot;
     const d = w.__ntaDebug;
-    return root && d && d.startup ? d.startup() : { nodes: 0, views: 0, storageReads: 0 };
+    return root && d && d.startup
+      ? d.startup()
+      : { nodes: 0, views: 0, storageReads: 0, storageKeys: 0 };
   })()`);
   check('panel startup mounts only the live view',
     startup.nodes > 0 && startup.nodes < 400 && startup.views === 1
