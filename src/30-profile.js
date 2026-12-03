@@ -290,6 +290,12 @@
 
   // Media de precision leida del API. `null` = nunca se ha leido y manda el
   // 96-98 escrito a mano.
+  // The profile is declared after the ceiling restore: the goal series can
+  // only be reshuffled once it exists.
+  let goalSeriesReady = false;
+  // The panel is mounted after every startup IIFE: the state owner only
+  // repaints it once this is true, so the boot never touches panel bindings.
+  let panelReady = false;
   let accountStats = null;
   // Una cuenta nueva debe leer su historico completo antes de la primera
   // carrera; applyPrefs puede dejar un rango con la media corta de persist:nt,
@@ -459,10 +465,10 @@
   // Aplica el techo y lo guarda con el top del que salio: al recargar se vuelve
   // a derivar del mismo dato en vez de confiar en un numero suelto que pudo
   // dejar otra cuenta.
-  // El techo es duro y manda sobre el trinquete: cuando el top de la cuenta
-  // baja, el rango guardado se recorta al techo nuevo. Sin esto el panel seguia
-  // enseñando 190-202 y un objetivo de 196 mientras el gobernador tecleaba a
-  // 130: el objetivo nunca se alcanzaba.
+  // The ceiling is hard and wins over the ratchet: when the account top drops,
+  // the saved range is trimmed to the new ceiling. Without this the panel kept
+  // advertising 190-202 and a target of 196 while the governor typed ~130, so
+  // the target was never reached.
   function clampCalibratedRangeToCeiling() {
     const cap = wpmInt(CONFIG.wpm.hardCap);
     if (!cap || !calibratedRange || calibratedRange.max <= cap - 1) return null;
@@ -471,24 +477,32 @@
     const previous = calibratedRange;
     calibratedRange = next;
     disk.set(KEYS.calibratedRange, JSON.stringify(next));
-    // La tarjeta de la cuenta es el mismo rango: su target no puede quedarse
-    // fuera de la banda que se teclea.
+    // The account card is the same range: its target cannot sit outside the
+    // band being typed.
     if (accountStats && Number(accountStats.targetWpm) > next.max) {
       accountStats.targetWpm = next.center;
     }
     log(`Pace range: ${previous.min}-${previous.max} -> ${next.min}-${next.max} WPM under the ${cap} WPM ceiling.`);
-    // El campo manual y el rango pintados tienen que seguir al techo ya: sin
-    // esto el TUNE seguia diciendo 196 hasta el siguiente ciclo completo.
-    paintPace();
-    paintConfig();
+    // The series (the dots) is the same range: after a reload it cannot keep
+    // drawing 190-202 while the band already types 123-130.
+    if (goalSeriesReady) {
+      profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
+    }
+    // The painted manual field and range have to follow the ceiling right
+    // away: without this TUNE kept saying 196 until the next full cycle. The
+    // startup path does not paint because the panel does not exist yet.
+    if (panelReady) {
+      paintPace();
+      paintConfig();
+    }
     return { previous, range: next };
   }
 
   function applyCeiling(top) {
     const previous = wpmInt(CONFIG.wpm.hardCap);
     const best = Number(top);
-    // Una lectura sin top (fallo de red, pagina sin highestSpeed) no puede
-    // tirar el techo: se queda el que habia.
+    // A read without a top (network failure, page without highestSpeed)
+    // cannot drop the ceiling: it keeps the one it had.
     if (!Number.isFinite(best) || best <= 0) {
       return { cap: previous, previous, changed: false, trimmed: null };
     }
@@ -855,6 +869,8 @@
       return Math.min(100, this.targetAccuracy + CONFIG.accuracyBuffers[this.bufferSession - 1]);
     },
   };
+
+  goalSeriesReady = true;
 
   // Ritmo y precision de ESTA carrera. La tanda sortea un objetivo y lo comparte
   // con sus diez carreras; una persona no clava el mismo numero dos veces
