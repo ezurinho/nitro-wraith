@@ -61,7 +61,7 @@
     const value = readableNumber(reward.value);
     if (reward.type === 'money') return value === null ? 'money reward' : `$${value.toLocaleString()}`;
     if (reward.type === 'nitros') return value === null ? 'nitros reward' : `${value.toLocaleString()} nitros`;
-    if (reward.type === 'car') return readableNumber(reward.value) === null ? 'car reward' : `car #${reward.value}`;
+    if (reward.type === 'car') return value === null ? 'car reward' : `car #${reward.value}`;
     return String(reward.type || 'reward received');
   }
 
