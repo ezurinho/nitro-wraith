@@ -5108,12 +5108,10 @@
         const xp = Number(item.xp);
         const xpText = Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) : '—';
         const cash = Number(item.cash);
-        // WPM oficial del paquete de meta (reloj del servidor). Se pinta junto
-        // al del modelo solo cuando el update lo trajo: si no, la fila queda
-        // como siempre en vez de mostrar un cero o una raya.
-        // `wpm` ya es el oficial cuando el paquete lo trajo; el del modelo se
-        // queda como etiqueta pequena al lado. Las carreras sin paquete no
-        // muestran etiqueta y conservan su unico numero.
+        // WPM oficial del paquete de meta (reloj del servidor). `wpm` ya es el
+        // oficial cuando el paquete lo trajo; el del modelo se apila debajo en
+        // la misma celda: al lado no cabe en la columna y empujaba la
+        // desviacion fuera de la tarjeta.
         const model = Number(item.modelWpm);
         const modelText = Number.isFinite(model) && model > 0 ? 'model ' + model.toFixed(1) : '';
         const server = Number(item.serverWpm);
