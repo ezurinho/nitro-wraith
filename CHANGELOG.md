@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.143 — 2026-12-03
+
+- Limpia la parada vieja del watchdog y mueve los pines.
+
 ## 8.14.142 — 2026-12-03
 
 - Si hace carreras, las hace: fuera el paro por acreditacion.
