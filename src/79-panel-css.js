@@ -575,7 +575,7 @@
         /* ---------- tarjetas ------------------------------------------------- */
         .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease; }
         .card:last-child { margin-bottom: 2px; }
-        .card.live-card { border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
+        .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /* Marca de agua: se ve por detras de las filas de arriba, como el icono
            fantasma del panel de referencia. Muy tenue a proposito. */
         /* La tarjeta LIVE tambien lleva la marca de agua, pero apartada de la
@@ -583,10 +583,11 @@
            hueco de la cabecera se lee como el resto de las tarjetas. */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
         .card > .ghost svg { width: 100%; height: 100%; }
-        /* La edad de la tarjeta LIVE reserva su columna (60px, el ancho de
-           "stalled 999s") y el hueco de la marca de agua queda a su izquierda:
-           el adorno no depende del texto que haya en cada momento. */
-        .card.live-card > .ghost { right: 78px; }
+        /* La edad de la tarjeta LIVE reserva su columna y el hueco de la marca
+           de agua queda a su izquierda: el adorno no depende del texto que
+           haya en cada momento. 72px cubre "stalled 1234s" (70.2px medido con
+           la mono de 9px); el texto mas largo que eso solo empuja la tinta. */
+        .card.live-card > .ghost { right: calc(10px + var(--live-age-w) + 8px); }
         /* Lo que se lee siempre por delante del adorno. */
         .card > *:not(.ghost) { position: relative; z-index: 1; }
         /* El titulo manda y el subtitulo va pegado a el; la esquina derecha queda
@@ -596,7 +597,7 @@
         .card-s { font: 600 9px/1.2 var(--font-ui); letter-spacing: .05em; color: var(--dim-2); }
         /* Edad del dato vivo: se actualiza cuatro veces por segundo y se pone
            ambar cuando la carrera lleva un rato sin aceptar una tecla. */
-        .card-age { margin-left: auto; min-width: 60px; text-align: right; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
+        .card-age { margin-left: auto; min-width: var(--live-age-w, 0); text-align: right; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
         .card-age[data-good="0"] { color: var(--warn); }
         /* El punto de la etiqueta live dice si la telemetria se esta moviendo. */
         .v-stats .live-card .card-s[data-field="liveTag"] { display: inline-flex; align-items: center; gap: 5px; }
@@ -1110,6 +1111,9 @@
           .context-banner { margin-inline: 9px; }
           .context-copy > span { white-space: normal; }
           .who { display: none; }
+          /* Con la columna estrecha la cabecera de LIVE puede envolver la edad:
+             el adorno se retira antes de quedar suelto encima de los puntos. */
+          .card.live-card > .ghost { display: none; }
         }
 
         /* En pantallas bajas el panel entero hace scroll interno: la cabecera
