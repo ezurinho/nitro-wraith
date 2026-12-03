@@ -29,9 +29,6 @@
       everyRaces: 25,        // ademas, una lectura nueva cada 25 carreras
       halfWidth: 6,          // ancho maximo del rango; con 43 WPM da 37-49
       minWpm: 15,            // cuentas principiantes tambien son validas
-      // Watchdog de acreditacion: con cuantas carreras locales sin mover el
-      // racesPlayed del sitio se da por hecho que la cuenta dejo de acreditar.
-      creditMinRaces: 5,
       timeoutMs: 8000,
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
@@ -112,10 +109,14 @@
     // hands off "Race Again" while the typer is alive.
     breaks: {
       enabled: true,
-      afterRaces: [9, 16],       // cada cuantas carreras toca descanso (se sortea)
-      shortMs: [20000, 90000],   // descanso normal: 20-90 s
-      longMs: [180000, 600000],  // descanso largo: 3-10 min
-      longChance: 0.15,
+      // Mas carreras y descansos mas cortos: la cola encadena tandas largas y
+      // el hueco humano queda en un respiro, no en una pausa de minutos. El
+      // retardo entre carrera y carrera (CONFIG.queue.continueDelayMs) no se
+      // toca: es lo que mantiene el ritmo humano.
+      afterRaces: [14, 22],       // cada cuantas carreras toca descanso (se sortea)
+      shortMs: [10000, 30000],   // descanso normal: 10-30 s
+      longMs: [60000, 150000],   // descanso largo: 1-2.5 min
+      longChance: 0.08,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
@@ -873,7 +874,6 @@
     calibratedRange: 'autoTyperCalibratedRange',
     calibratedAccuracy: 'autoTyperCalibratedAccuracy',
     wpmCeiling: 'autoTyperWpmCeiling',
-    accountCredit: 'autoTyperAccountCredit',
     calibrationAt: 'autoTyperCalibrationAt',
     calibrationVersion: 'autoTyperCalibrationVersion',
     calibrationAccount: 'autoTyperCalibrationAccount',

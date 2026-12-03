@@ -361,8 +361,9 @@ from the history. It can be avoided and never made worse:
     CONFIG.stallGraceMs before giving up: leaving a live race is as sure a DQ as
     not typing at all.
 
-Breaks (CONFIG.breaks, AUTO only): every 9-16 races the bot waits 20-90 s before
-pressing "Race Again", and 15% of the time the break is 3-10 min. The panel shows
+Breaks (CONFIG.breaks, AUTO only): every 14-22 races the bot waits 10-30 s
+before pressing "Race Again", and 8% of the time the break is 1-2.5 min. The
+panel shows
 the countdown. Chaining hundreds of races with no pause is a louder pattern than
 any interval between keys. Turn it off with CONFIG.breaks.enabled = false.
 
@@ -511,9 +512,6 @@ All of this only aims at believable statistics. It is your call and your risk.
       everyRaces: 25,        // ademas, una lectura nueva cada 25 carreras
       halfWidth: 6,          // ancho maximo del rango; con 43 WPM da 37-49
       minWpm: 15,            // cuentas principiantes tambien son validas
-      // Watchdog de acreditacion: con cuantas carreras locales sin mover el
-      // racesPlayed del sitio se da por hecho que la cuenta dejo de acreditar.
-      creditMinRaces: 5,
       timeoutMs: 8000,
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
@@ -594,10 +592,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     // hands off "Race Again" while the typer is alive.
     breaks: {
       enabled: true,
-      afterRaces: [9, 16],       // cada cuantas carreras toca descanso (se sortea)
-      shortMs: [20000, 90000],   // descanso normal: 20-90 s
-      longMs: [180000, 600000],  // descanso largo: 3-10 min
-      longChance: 0.15,
+      // Mas carreras y descansos mas cortos: la cola encadena tandas largas y
+      // el hueco humano queda en un respiro, no en una pausa de minutos. El
+      // retardo entre carrera y carrera (CONFIG.queue.continueDelayMs) no se
+      // toca: es lo que mantiene el ritmo humano.
+      afterRaces: [14, 22],       // cada cuantas carreras toca descanso (se sortea)
+      shortMs: [10000, 30000],   // descanso normal: 10-30 s
+      longMs: [60000, 150000],   // descanso largo: 1-2.5 min
+      longChance: 0.08,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
@@ -1355,7 +1357,6 @@ All of this only aims at believable statistics. It is your call and your risk.
     calibratedRange: 'autoTyperCalibratedRange',
     calibratedAccuracy: 'autoTyperCalibratedAccuracy',
     wpmCeiling: 'autoTyperWpmCeiling',
-    accountCredit: 'autoTyperAccountCredit',
     calibrationAt: 'autoTyperCalibrationAt',
     calibrationVersion: 'autoTyperCalibrationVersion',
     calibrationAccount: 'autoTyperCalibrationAccount',
@@ -3142,84 +3143,6 @@ All of this only aims at believable statistics. It is your call and your risk.
   // seguidas, y una velocidad demasiado plana es justo lo que el anti-cheat del
   // sitio mira (docs/RESEARCH.md, seccion 1). El desvio se sortea por carrera
   // dentro de la banda calibrada, asi que la media de la tanda no se mueve.
-  /* ------------------------------------------------------------------------
-   * Watchdog de acreditacion
-   * ------------------------------------------------------------------------
-   * Una cuenta puede seguir tecleando mientras el sitio deja de apuntar sus
-   * carreras (ghosting): el bot no se entera, pierde la noche y encima sigue
-   * sumando DQ. El unico dato que lo delata es el `racesPlayed` del perfil
-   * contra las carreras que este navegador si cerro. El veredicto es puro para
-   * poder probarlo sin red; el efecto (parar) se aplica al leer el perfil.
-   */
-  function creditVerdict(prev, next, minLocal = CONFIG.calibration.creditMinRaces) {
-    const floor = Math.max(1, Number(minLocal) || 5);
-    if (!prev || !next) return { credited: null, remote: 0, local: 0 };
-    const remote = Number(next.races) - Number(prev.races);
-    const local = Number(next.dayRaces) - Number(prev.dayRaces);
-    if (!Number.isFinite(remote) || !Number.isFinite(local)) {
-      return { credited: null, remote: 0, local: 0 };
-    }
-    // Cualquier carrera nueva acreditada limpia la duda, aunque local y remoto
-    // no cuadren: el perfil no promete ir uno a uno (los eventos no cuentan).
-    if (remote > 0) return { credited: true, remote, local };
-    // Sin acreditar solo cuenta como prueba si el navegador cerro suficientes
-    // carreras: dos carreras perdidas son ruido de cache del perfil.
-    if (local >= floor) return { credited: false, remote, local };
-    return { credited: null, remote, local };
-  }
-
-  function readCreditMark() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(KEYS.accountCredit) || 'null');
-      return raw && typeof raw === 'object' ? raw : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function writeCreditMark(value) {
-    try {
-      localStorage.setItem(KEYS.accountCredit, JSON.stringify(value));
-    } catch {
-      /* almacenamiento bloqueado */
-    }
-  }
-
-  // Se llama en cada lectura del perfil que traiga racesPlayed. Devuelve el
-  // veredicto y, si toca, para la cola: quedarse corriendo sobre una cuenta que
-  // no acredita es la unica forma de perder una noche entera sin saberlo.
-  function noteAccountCredit(races, dayRaces, accountId) {
-    const racesNow = Number(races);
-    if (!Number.isFinite(racesNow) || racesNow <= 0) return null;
-    const localRaces = dayRaces === undefined || dayRaces === null
-      ? Number(todayRead().races) || 0
-      : Number(dayRaces) || 0;
-    const next = {
-      races: racesNow,
-      dayRaces: localRaces,
-      at: Date.now(),
-      account: String(accountId || ''),
-    };
-    const prev = readCreditMark();
-    const sameAccount = Boolean(prev) && String(prev.account || '') === next.account;
-    const verdict = sameAccount
-      ? creditVerdict(prev, next)
-      : { credited: null, remote: 0, local: 0 };
-    writeCreditMark({
-      ...next,
-      state: verdict.credited === false ? 'stale' : verdict.credited ? 'ok' : 'unknown',
-      remote: verdict.remote,
-      local: verdict.local,
-    });
-    if (verdict.credited === false) {
-      const reason = `account not crediting races (local ${verdict.local}, remote 0)`;
-      markStopped(reason, STOP_HOLD_MAX);
-      storeNotice('Account watchdog: the site stopped crediting races. The queue is stopped; check the account before resuming.');
-      log(`WATCHDOG: ${reason}; queue stopped.`);
-    }
-    return verdict;
-  }
-
   function raceWpmAt(base, drift) {
     const value = Number(base);
     if (!Number.isFinite(value)) return 0;
@@ -3641,9 +3564,6 @@ All of this only aims at believable statistics. It is your call and your risk.
           wpm, targetWpm, recovery, currentWpm, lifetimeWpm, lifetime,
           accuracy, bestWpm, races, source: 'api',
         };
-        // Watchdog: el perfil trae racesPlayed, y es el unico dato que dice
-        // si el sitio sigue apuntando lo que este navegador escribe.
-        noteAccountCredit(races, undefined, readAccountIdentity());
         return { ...accountStats, reason: null };
       }
 
@@ -12370,15 +12290,16 @@ function dayCurveAt(at = Date.now()) {
   // Calendario: curva diurna. `at` explicito para que el harness pueda
   // preguntar por una hora sin tocar el reloj de la maquina.
   window.__ntaDebug.calendar = (at = Date.now()) => ({ curve: dayCurveAt(at) });
-  // Watchdog de acreditacion: veredicto puro y marca en disco, para probarlo
-  // sin simular el perfil entero.
-  window.__ntaDebug.creditVerdict = (prev, next, minLocal) => creditVerdict(prev, next, minLocal);
-  window.__ntaDebug.creditMark = () => readCreditMark();
-  window.__ntaDebug.noteAccountCredit = (races, dayRaces, accountId) => {
-    noteAccountCredit(races, dayRaces, accountId);
-    return readCreditMark();
-  };
-  window.__ntaDebug.clearCreditMark = () => writeCreditMark(null);
+  // Ritmo de la cola: cuantas carreras entre descansos, cuanto duran y cuanto
+  // se espera entre carrera y carrera, para que el banco fije la politica.
+  window.__ntaDebug.pacing = () => ({
+    enabled: CONFIG.breaks.enabled !== false,
+    afterRaces: [...CONFIG.breaks.afterRaces],
+    shortMs: [...CONFIG.breaks.shortMs],
+    longMs: [...CONFIG.breaks.longMs],
+    longChance: CONFIG.breaks.longChance,
+    continueDelayMs: [...CONFIG.queue.continueDelayMs],
+  });
   window.__ntaDebug.dayCurve = (hour) => dayCurve(hour);
   window.__ntaDebug.localDayKey = (at) => localDayKey(at);
   window.__ntaDebug.rollRaceDrift = () => rollRaceDrift();
@@ -17297,7 +17218,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="card-h"><span class="card-t">Switches</span><span class="card-s">saved on this browser</span></div>
                   <div class="set-row">
                     <span class="set-lbl">Breaks<i>human pauses between races</i></span>
-                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="breaks" data-on="1" title="Human pauses between races (9-16 races apart, 20-90 s, 15% of them 3-10 min)"></button></span>
+                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="breaks" data-on="1" title="Human pauses between races (14-22 races apart, 10-30 s, 8% of them 1-2.5 min)"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Mystery Box<i>free garage reward, every ~21 h</i></span>
