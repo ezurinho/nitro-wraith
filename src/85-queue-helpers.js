@@ -61,7 +61,7 @@
     const value = readableNumber(reward.value);
     if (reward.type === 'money') return value === null ? 'money reward' : `$${value.toLocaleString()}`;
     if (reward.type === 'nitros') return value === null ? 'nitros reward' : `${value.toLocaleString()} nitros`;
-    if (reward.type === 'car') return absentValue(reward.value) ? 'car reward' : `car #${reward.value}`;
+    if (reward.type === 'car') return readableNumber(reward.value) === null ? 'car reward' : `car #${reward.value}`;
     return String(reward.type || 'reward received');
   }
 
@@ -78,7 +78,10 @@
   // renovacion proactiva, asi que lo que dice el panel y lo que hace la cola
   // no pueden discrepar.
   function sessionClockText(ms) {
-    const total = Math.max(0, Math.round(ms / 1000));
+    // A clock without a readable deadline says "0s", not "NaNs": `Infinity` used
+    // to print "Infinityh NaNm" and a missing value "NaNs" on the panel.
+    const value = readableNumber(ms);
+    const total = value === null ? 0 : Math.max(0, Math.round(value / 1000));
     const hours = Math.floor(total / 3600);
     const minutes = Math.floor((total % 3600) / 60);
     const seconds = total % 60;
