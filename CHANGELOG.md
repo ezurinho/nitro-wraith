@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.141 — 2026-12-03
+
+- Reuses the guarded reward value in the car branch of boxRewardText.
+
 ## 8.14.140 — 2026-12-03
 
 - Keep an unreadable clock and car reward out of the panel text.
