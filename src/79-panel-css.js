@@ -1116,13 +1116,14 @@
           .card.live-card > .ghost { display: none; }
         }
 
-        /* Bajo 330 px la tarjeta de las ultimas carreras ya no da para cinco
-           columnas: la desviacion se retira antes de que el titulo DEV quede
-           cortado contra el borde y las cifras se pierdan. La cabecera de la
-           tarjeta ya anuncia solo place, xp y wpm. */
+        /* Bajo 330 px la tarjeta de las ultimas carreras se queda corta para
+           cinco columnas: el titulo DEV quedaba cortado contra el borde de la
+           tarjeta. La cabecera ya anuncia solo place, xp y wpm, y la etiqueta
+           del modelo tampoco cabe junto al WPM. */
         @media (max-width: 330px) {
           .hist-head, .hist-row { grid-template-columns: 34px 34px 46px 1fr; }
           .hist-head > :nth-child(5), .hist-row > .dev { display: none; }
+          .hist-row .wpm .model { display: none; }
         }
 
         /* En pantallas bajas el panel entero hace scroll interno: la cabecera
