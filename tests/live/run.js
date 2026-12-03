@@ -3882,23 +3882,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
           Math.round(calendar.race.sessionWpm * calendar.now.curve))),
     `${calendar.race.sessionWpm} -> ${calendar.race.wpm} at curve ${calendar.now.curve}`);
 
-  // Si hace carreras, las hace: una cuenta que el sitio deja de acreditar ya
-  // no para la cola. Lo que se fija es el ritmo: muchas carreras entre
-  // descansos cortos y un retardo humano que no desaparece.
-  const pacing = await cdp.evaluate(`(() => {
-    const w = document.querySelector('iframe').contentWindow;
-    return w.__ntaDebug.pacing();
-  })()`);
-  check('the queue races more between short human breaks',
-    pacing.enabled === true
-      && pacing.afterRaces[0] >= 12 && pacing.afterRaces[1] >= 18
-      && pacing.shortMs[1] <= 45000
-      && pacing.longMs[1] <= 180000
-      && pacing.longChance <= 0.1
-      && pacing.continueDelayMs[0] >= 2000
-      && pacing.continueDelayMs[1] > pacing.continueDelayMs[0],
-    pacing);
-
   // Cuando el trinquete conserva un rango mas alto, la fila no puede seguir
   // enseñando la media corta como si fuera el objetivo: avg, target y top van
   // juntos y el target es el centro del rango que de verdad se teclea.

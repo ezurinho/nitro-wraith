@@ -78,7 +78,27 @@
   // El garaje la respeta: abrir una carrera solo para que nadie escriba es una
   // descalificacion por inactividad regalada. Caduca sola y el MODE la borra.
   // La clave es la misma STOP_MARK del tipador (una sola constante).
+  // El watchdog de acreditacion se retiro: su parada de 24 h no puede
+  // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
+  // existe. Se borra al leer la marca, y tambien el aviso que dejo escrito.
+  function clearRetiredCreditStop() {
+    const retired = (value) => /not crediting races/i.test(String(value || ''));
+    try {
+      const stop = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
+      if (stop && retired(stop.reason)) localStorage.removeItem(STOP_MARK);
+      const last = JSON.parse(localStorage.getItem(LAST_STOP) || 'null');
+      if (last && retired(last.reason)) localStorage.removeItem(LAST_STOP);
+      const notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
+      if (notice && /account watchdog/i.test(String(notice.text || ''))) {
+        localStorage.removeItem('ntQueue:notice');
+      }
+    } catch {
+      /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
+    }
+  }
+
   function stoppedInfo() {
+    clearRetiredCreditStop();
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
       if (!saved || !Number.isFinite(saved.at)) return null;

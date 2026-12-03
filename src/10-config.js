@@ -113,10 +113,10 @@
       // el hueco humano queda en un respiro, no en una pausa de minutos. El
       // retardo entre carrera y carrera (CONFIG.queue.continueDelayMs) no se
       // toca: es lo que mantiene el ritmo humano.
-      afterRaces: [14, 22],       // cada cuantas carreras toca descanso (se sortea)
-      shortMs: [10000, 30000],   // descanso normal: 10-30 s
-      longMs: [60000, 150000],   // descanso largo: 1-2.5 min
-      longChance: 0.08,
+      afterRaces: [18, 30],       // cada cuantas carreras toca descanso (se sortea)
+      shortMs: [8000, 24000],    // descanso normal: 8-24 s
+      longMs: [45000, 120000],   // descanso largo: 45-120 s
+      longChance: 0.05,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
