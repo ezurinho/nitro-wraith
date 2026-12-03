@@ -361,8 +361,9 @@ from the history. It can be avoided and never made worse:
     CONFIG.stallGraceMs before giving up: leaving a live race is as sure a DQ as
     not typing at all.
 
-Breaks (CONFIG.breaks, AUTO only): every 9-16 races the bot waits 20-90 s before
-pressing "Race Again", and 15% of the time the break is 3-10 min. The panel shows
+Breaks (CONFIG.breaks, AUTO only): every 14-22 races the bot waits 10-30 s
+before pressing "Race Again", and 8% of the time the break is 1-2.5 min. The
+panel shows
 the countdown. Chaining hundreds of races with no pause is a louder pattern than
 any interval between keys. Turn it off with CONFIG.breaks.enabled = false.
 

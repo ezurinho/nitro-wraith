@@ -309,7 +309,7 @@
                   <div class="card-h"><span class="card-t">Switches</span><span class="card-s">saved on this browser</span></div>
                   <div class="set-row">
                     <span class="set-lbl">Breaks<i>human pauses between races</i></span>
-                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="breaks" data-on="1" title="Human pauses between races (9-16 races apart, 20-90 s, 15% of them 3-10 min)"></button></span>
+                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="breaks" data-on="1" title="Human pauses between races (14-22 races apart, 10-30 s, 8% of them 1-2.5 min)"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Mystery Box<i>free garage reward, every ~21 h</i></span>

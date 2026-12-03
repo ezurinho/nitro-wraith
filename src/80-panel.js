@@ -986,15 +986,16 @@
   // Calendario: curva diurna. `at` explicito para que el harness pueda
   // preguntar por una hora sin tocar el reloj de la maquina.
   window.__ntaDebug.calendar = (at = Date.now()) => ({ curve: dayCurveAt(at) });
-  // Watchdog de acreditacion: veredicto puro y marca en disco, para probarlo
-  // sin simular el perfil entero.
-  window.__ntaDebug.creditVerdict = (prev, next, minLocal) => creditVerdict(prev, next, minLocal);
-  window.__ntaDebug.creditMark = () => readCreditMark();
-  window.__ntaDebug.noteAccountCredit = (races, dayRaces, accountId) => {
-    noteAccountCredit(races, dayRaces, accountId);
-    return readCreditMark();
-  };
-  window.__ntaDebug.clearCreditMark = () => writeCreditMark(null);
+  // Ritmo de la cola: cuantas carreras entre descansos, cuanto duran y cuanto
+  // se espera entre carrera y carrera, para que el banco fije la politica.
+  window.__ntaDebug.pacing = () => ({
+    enabled: CONFIG.breaks.enabled !== false,
+    afterRaces: [...CONFIG.breaks.afterRaces],
+    shortMs: [...CONFIG.breaks.shortMs],
+    longMs: [...CONFIG.breaks.longMs],
+    longChance: CONFIG.breaks.longChance,
+    continueDelayMs: [...CONFIG.queue.continueDelayMs],
+  });
   window.__ntaDebug.dayCurve = (hour) => dayCurve(hour);
   window.__ntaDebug.localDayKey = (at) => localDayKey(at);
   window.__ntaDebug.rollRaceDrift = () => rollRaceDrift();
