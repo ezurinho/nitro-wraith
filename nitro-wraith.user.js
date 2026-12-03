@@ -2724,21 +2724,50 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Aplica el techo y lo guarda con el top del que salio: al recargar se vuelve
   // a derivar del mismo dato en vez de confiar en un numero suelto que pudo
   // dejar otra cuenta.
+  // El techo es duro y manda sobre el trinquete: cuando el top de la cuenta
+  // baja, el rango guardado se recorta al techo nuevo. Sin esto el panel seguia
+  // enseñando 190-202 y un objetivo de 196 mientras el gobernador tecleaba a
+  // 130: el objetivo nunca se alcanzaba.
+  function clampCalibratedRangeToCeiling() {
+    const cap = wpmInt(CONFIG.wpm.hardCap);
+    if (!cap || !calibratedRange || calibratedRange.max <= cap - 1) return null;
+    const next = wpmRangeFor(Math.min(calibratedRange.center || cap, cap - 1));
+    if (!next || (next.min === calibratedRange.min && next.max === calibratedRange.max)) return null;
+    const previous = calibratedRange;
+    calibratedRange = next;
+    disk.set(KEYS.calibratedRange, JSON.stringify(next));
+    // La tarjeta de la cuenta es el mismo rango: su target no puede quedarse
+    // fuera de la banda que se teclea.
+    if (accountStats && Number(accountStats.targetWpm) > next.max) {
+      accountStats.targetWpm = next.center;
+    }
+    log(`Pace range: ${previous.min}-${previous.max} -> ${next.min}-${next.max} WPM under the ${cap} WPM ceiling.`);
+    // El campo manual y el rango pintados tienen que seguir al techo ya: sin
+    // esto el TUNE seguia diciendo 196 hasta el siguiente ciclo completo.
+    paintPace();
+    paintConfig();
+    return { previous, range: next };
+  }
+
   function applyCeiling(top) {
     const previous = wpmInt(CONFIG.wpm.hardCap);
-    const cap = ceilingFor(top);
+    const best = Number(top);
+    // Una lectura sin top (fallo de red, pagina sin highestSpeed) no puede
+    // tirar el techo: se queda el que habia.
+    if (!Number.isFinite(best) || best <= 0) {
+      return { cap: previous, previous, changed: false, trimmed: null };
+    }
+    const cap = ceilingFor(best);
     CONFIG.wpm.hardCap = cap;
     // El guardia compara el HUD del juego con este numero: si el techo sube y el
     // tripwire se queda en 120, la primera carrera rapida aborta sola.
     CONFIG.guard.maxWpmLegit = cap;
-    const best = Number(top);
-    if (Number.isFinite(best) && best > 0) {
-      disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(best), cap, at: Date.now() }));
-    }
+    disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(best), cap, at: Date.now() }));
     if (cap !== previous) {
       log(`Pace ceiling: ${previous} -> ${cap} WPM (account top ${wpmInt(best)}).`);
     }
-    return { cap, previous, changed: cap !== previous };
+    const trimmed = cap < previous ? clampCalibratedRangeToCeiling() : null;
+    return { cap, previous, changed: cap !== previous, trimmed };
   }
 
   // Arranque: el techo guardado se vuelve a derivar de su top. Si el tope cambio
@@ -2750,6 +2779,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       const cap = ceilingFor(raw.top);
       CONFIG.wpm.hardCap = cap;
       CONFIG.guard.maxWpmLegit = cap;
+      clampCalibratedRangeToCeiling();
     } catch { /* sin techo guardado */ }
   })();
 
@@ -3306,6 +3336,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       applyCalibratedRange(next, { allowLower: true });
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
+      const asked = Math.round(raw);
+      if (asked > Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1)) {
+        log(`Custom WPM: ${asked} is above the ${wpmInt(CONFIG.wpm.hardCap)} WPM account ceiling, so the target stays at ${next}.`);
+      }
     } else {
       const source = accountStats || readPersistedUser();
       const center = effectivePaceCenter(source || {}).center;
@@ -11761,14 +11795,19 @@ function dayCurveAt(at = Date.now()) {
         : 'Empty/auto: calibration comes from the account average, lifetime history and the top-based recovery floor.';
       if (el.title !== title) el.title = title;
     };
-    setNumberValue(panel.refs.customWpm, CONFIG.calibration.customWpm);
+    // El campo enseña el override EFECTIVO, no el guardado: si el techo de la
+    // cuenta recorta un 196 a 129, el campo no puede seguir diciendo 196.
+    setNumberValue(panel.refs.customWpm, customWpm());
     setNumberValue(panel.refs.customAcc, CONFIG.calibration.customAccuracy);
     // El maximo del campo sigue al techo: con una cuenta de 230 el input no
     // puede seguir diciendo que el tope manual es 119.
     if (panel.refs.customWpm) {
       const max = String(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
       if (panel.refs.customWpm.max !== max) panel.refs.customWpm.max = max;
-      setTitle(panel.refs.customWpm, `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (${wpmInt(Number(CONFIG.calibration.topShare) * 100)}% of the account top).`);
+      const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
+      setTitle(panel.refs.customWpm, asked > Number(max)
+        ? `The manual ${asked} WPM is capped to ${max} by the ${wpmInt(CONFIG.wpm.hardCap)} WPM account ceiling. Empty or 0 returns to automatic calibration.`
+        : `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (${wpmInt(Number(CONFIG.calibration.topShare) * 100)}% of the account top).`);
     }
 
     if (panel.refs.nitroStrategy) {

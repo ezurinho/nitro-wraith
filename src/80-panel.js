@@ -427,14 +427,19 @@
         : 'Empty/auto: calibration comes from the account average, lifetime history and the top-based recovery floor.';
       if (el.title !== title) el.title = title;
     };
-    setNumberValue(panel.refs.customWpm, CONFIG.calibration.customWpm);
+    // El campo enseña el override EFECTIVO, no el guardado: si el techo de la
+    // cuenta recorta un 196 a 129, el campo no puede seguir diciendo 196.
+    setNumberValue(panel.refs.customWpm, customWpm());
     setNumberValue(panel.refs.customAcc, CONFIG.calibration.customAccuracy);
     // El maximo del campo sigue al techo: con una cuenta de 230 el input no
     // puede seguir diciendo que el tope manual es 119.
     if (panel.refs.customWpm) {
       const max = String(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
       if (panel.refs.customWpm.max !== max) panel.refs.customWpm.max = max;
-      setTitle(panel.refs.customWpm, `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (${wpmInt(Number(CONFIG.calibration.topShare) * 100)}% of the account top).`);
+      const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
+      setTitle(panel.refs.customWpm, asked > Number(max)
+        ? `The manual ${asked} WPM is capped to ${max} by the ${wpmInt(CONFIG.wpm.hardCap)} WPM account ceiling. Empty or 0 returns to automatic calibration.`
+        : `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (${wpmInt(Number(CONFIG.calibration.topShare) * 100)}% of the account top).`);
     }
 
     if (panel.refs.nitroStrategy) {
