@@ -2258,7 +2258,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (noticeRing.length > NOTICE_RING) noticeRing.shift();
     }
     noteFlight('log', text);
-    if (statusEl) setText(statusEl, text);
+    // La foto visual siembra la linea de estado: un aviso de otra pestana que
+    // llegue durante la captura no puede cambiarla a mitad de la foto.
+    if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
 
 
