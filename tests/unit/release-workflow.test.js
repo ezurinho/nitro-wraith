@@ -11,12 +11,22 @@ const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const { latestEntry } = require(path.join(ROOT, 'tools', 'readme.js'));
-const { tidy } = require(path.join(ROOT, 'tools', 'release.js'));
+const { tidy, keepSubject } = require(path.join(ROOT, 'tools', 'release.js'));
 
 test('a release bullet drops the prefix a commit needs', () => {
   assert.equal(tidy('fix(history): leave missing DQ empty'), 'Leave missing DQ empty.');
   assert.equal(tidy('docs: explain it'), 'Explain it.');
   assert.equal(tidy('Keep the sentence.'), 'Keep the sentence.');
+});
+
+test('release notes keep product and hand-written docs subjects', () => {
+  assert.equal(keepSubject('fix(history): leave missing DQ empty'), true);
+  assert.equal(keepSubject('docs(readme): explain the boot budget'), true);
+  assert.equal(keepSubject('docs: trim the 8.14.125 note'), true);
+  assert.equal(keepSubject('docs(readme): refresh the panel preview and theme montage for 8.14.131.'), false);
+  assert.equal(keepSubject('test(visual): recapture the Windows baselines for 8.14.131.'), false);
+  assert.equal(keepSubject('ci: bump the action'), false);
+  assert.equal(keepSubject('chore(tooling): narrow the filter'), false);
 });
 
 test('a wrapped changelog bullet keeps its continuation line', () => {

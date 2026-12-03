@@ -153,7 +153,9 @@ async function captureViewStates(cdp) {
     return Boolean(button);
   })()`);
 
-  const views = ['tune', 'log'];
+  // La vista Live tambien se fotografia fuera del muestrario de temas: sus
+  // estados y el ancho estrecho se ejercen aqui, no solo a 520.
+  const views = ['stats', 'tune', 'log'];
   const states = ['idle', 'racing', 'stopped'];
   for (const view of views) {
     const shown = await cdp.evaluate(`(() => {

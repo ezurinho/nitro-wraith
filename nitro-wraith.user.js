@@ -10714,7 +10714,10 @@ function dayCurveAt(at = Date.now()) {
            hueco de la cabecera se lee como el resto de las tarjetas. */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
         .card > .ghost svg { width: 100%; height: 100%; }
-        .card.live-card > .ghost { right: 56px; }
+        /* La edad de la tarjeta LIVE reserva su columna (60px, el ancho de
+           "stalled 999s") y el hueco de la marca de agua queda a su izquierda:
+           el adorno no depende del texto que haya en cada momento. */
+        .card.live-card > .ghost { right: 78px; }
         /* Lo que se lee siempre por delante del adorno. */
         .card > *:not(.ghost) { position: relative; z-index: 1; }
         /* El titulo manda y el subtitulo va pegado a el; la esquina derecha queda
@@ -10724,7 +10727,7 @@ function dayCurveAt(at = Date.now()) {
         .card-s { font: 600 9px/1.2 var(--font-ui); letter-spacing: .05em; color: var(--dim-2); }
         /* Edad del dato vivo: se actualiza cuatro veces por segundo y se pone
            ambar cuando la carrera lleva un rato sin aceptar una tecla. */
-        .card-age { margin-left: auto; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
+        .card-age { margin-left: auto; min-width: 60px; text-align: right; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
         .card-age[data-good="0"] { color: var(--warn); }
         /* El punto de la etiqueta live dice si la telemetria se esta moviendo. */
         .v-stats .live-card .card-s[data-field="liveTag"] { display: inline-flex; align-items: center; gap: 5px; }

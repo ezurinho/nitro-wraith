@@ -125,16 +125,21 @@ function tidy(subject) {
   return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
+// Tests, CI and chores are harness history, not product changes. The generated
+// README screenshot refresh is harness output too, but a hand-written docs
+// commit can be the only user-facing text of a release, so only that exact
+// refresh subject is dropped.
+function keepSubject(subject) {
+  if (/^(ci|chore|test)(?:\(|:)/i.test(subject)) return false;
+  if (/^docs\(readme\): refresh the panel preview and theme montage for /i.test(subject)) return false;
+  return true;
+}
+
 function releaseBullets(tag) {
   const subjects = commitsSince(tag)
     .filter((subject) => !/^release(?:\(|:)/i.test(subject))
     .filter((subject) => !/\[skip ci\]/i.test(subject))
-    // Tests, CI and chores are harness history, not product changes. The
-    // generated README screenshot refresh is harness output too, but a
-    // hand-written docs commit can be the only user-facing text of a release,
-    // so only that exact refresh subject is dropped.
-    .filter((subject) => !/^(ci|chore|test)(?:\(|:)/i.test(subject))
-    .filter((subject) => !/^docs\(readme\): refresh the panel preview and theme montage for /i.test(subject));
+    .filter(keepSubject);
   const unique = [...new Set(subjects)];
   return unique.length ? unique.map((subject) => `- ${tidy(subject)}`) : ['- Maintenance release.'];
 }
@@ -250,4 +255,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { tidy };
+module.exports = { tidy, keepSubject };
