@@ -4223,6 +4223,34 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('mid-session calibration move is announced in LOG',
     /mid-session \(race 14\)/.test(midSession.notices) && midSession.range === '114-126', midSession);
+  // A reload with a saved ceiling below the saved range: the normal case
+  // after every update, because the ceiling and the range live in
+  // localStorage. The range has to be trimmed at startup, and startup cannot
+  // throw (the panel does not exist yet).
+  const reloadErrorsBefore = cdp.consoleLines.length;
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.setItem('autoTyperWpmCeiling', JSON.stringify({ top: 134, cap: 130, at: Date.now() }));
+    w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 190, max: 202, center: 196 }));
+    // La partida de verdad: el garaje del juego deja el top en persist:nt y
+    // el arranque deriva el techo de ahi antes de que exista el panel.
+    w.localStorage.setItem('persist:nt', JSON.stringify({
+      user: JSON.stringify({ avgSpeed: 50, avgAcc: 97, highestSpeed: 134, racesPlayed: 120 }),
+    }));
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after the ceiling reload');
+  const reloadTrim = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    return { range: w.__ntaDebug.autoPace().calibrated };
+  })()`);
+  const reloadExceptions = cdp.consoleLines.slice(reloadErrorsBefore)
+    .filter((line) => line.startsWith('[exception]'));
+  check('a reload trims a saved range above the ceiling with no exception',
+    reloadTrim.range.max <= 130 && reloadTrim.range.min < reloadTrim.range.max
+      && reloadExceptions.length === 0,
+    { range: reloadTrim.range, exceptions: reloadExceptions });
+
 
   // Dedupe de model Δ: la misma carrera emite varios `update` (cada llegada y
   // los premios). Se monta un `server` falso con el enganche de React que usa el
@@ -9321,10 +9349,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /Account|Review/.test(safety.health.note || ''),
     safety);
 
-  // El techo es duro y manda sobre el trinquete: cuando el top de la cuenta
-  // baja, la banda calibrada se recorta al techo nuevo. Sin esto el panel
-  // seguia ensenando 190-202 y un objetivo de 196 mientras el gobernador
-  // tecleaba a 130, asi que el objetivo nunca se alcanzaba.
+  // The ceiling is hard and wins over the ratchet: when the account top
+  // drops, the calibrated band is trimmed to the new ceiling. Without this the
+  // panel kept advertising 190-202 and a target of 196 while the governor
+  // typed ~130, so the target was never reached.
   const lowerCeiling = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -9336,10 +9364,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       acctTarget: shadow.querySelector('[data-field="acctTarget"]').textContent,
       customField: shadow.querySelector('[data-field="customWpm"]').value,
       customTitle: shadow.querySelector('[data-field="customWpm"]').title,
+      accountTarget: d.autoPace().account ? d.autoPace().account.targetWpm : null,
     });
-    // La prueba se pone su propio techo: el estado que dejan las pruebas
-    // anteriores no es el de una cuenta de 230.
+    // The check sets its own ceiling and its own account target: the state
+    // the earlier checks leave behind is not that of a 230 account.
     d.applyCeiling(230);
+    d.setAccountTarget(200);
     d.setCustomWpm(196);
     await new Promise((r) => setTimeout(r, 200));
     d.paint(true);
@@ -9352,8 +9382,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const after = read();
     const noTop = d.applyCeiling(0);
     const kept = read();
-    // El estado queda como estaba: el techo de la cuenta y el override se
-    // restauran para que la galeria de fotos no herede esta prueba.
+    // The state goes back to what it was: the account ceiling and the
+    // override are restored so the photo gallery does not inherit this check.
     d.applyCeiling(230);
     d.setCustomWpm(196);
     d.setCustomWpm('');
@@ -9366,6 +9396,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     lowerCeiling.before.range.max === 202
       && lowerCeiling.after.range.max <= lowerCeiling.drop.cap
       && lowerCeiling.after.range.min < lowerCeiling.after.range.max
+      && (lowerCeiling.after.acctTarget === '\u2014'
+        || Number(lowerCeiling.after.acctTarget) <= lowerCeiling.after.range.max)
+      && lowerCeiling.before.accountTarget === 200
+      && lowerCeiling.after.accountTarget <= lowerCeiling.after.range.max
       && (lowerCeiling.after.acctTarget === '\u2014'
         || Number(lowerCeiling.after.acctTarget) <= lowerCeiling.after.range.max)
       && lowerCeiling.after.customField === String(lowerCeiling.drop.cap - 1)
