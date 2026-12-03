@@ -7208,6 +7208,28 @@ function dayCurveAt(at = Date.now()) {
     return hold;
   }
 
+  // El watchdog de acreditacion se retiro: si el bot hace carreras, las hace.
+  // Su parada de 24 h no puede sobrevivir a la actualizacion ni retener la cola
+  // por un motivo que ya no existe. Un solo dueno para las dos marcas y para el
+  // aviso que dejo escrito; la clave del watchdog se borra una vez, porque
+  // nadie la lee pero es lo unico que queda de el en disco.
+  function clearRetiredCreditStop() {
+    const retired = (value) => /not crediting races/i.test(String(value || ''));
+    try {
+      const stop = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
+      if (stop && retired(stop.reason)) localStorage.removeItem(STOP_MARK);
+      const last = JSON.parse(localStorage.getItem(LAST_STOP) || 'null');
+      if (last && retired(last.reason)) localStorage.removeItem(LAST_STOP);
+      const notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
+      if (notice && /account watchdog/i.test(String(notice.text || ''))) {
+        localStorage.removeItem('ntQueue:notice');
+      }
+      localStorage.removeItem('autoTyperAccountCredit');
+    } catch {
+      /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
+    }
+  }
+
   function activeStopInfo() {
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
@@ -7292,6 +7314,7 @@ function dayCurveAt(at = Date.now()) {
   }
 
   function lastStopInfo() {
+    clearRetiredCreditStop();
     try {
       const saved = JSON.parse(localStorage.getItem(LAST_STOP) || 'null');
       if (!saved || !Number.isFinite(Number(saved.at))) return null;
@@ -17773,7 +17796,8 @@ function dayCurveAt(at = Date.now()) {
   // La clave es la misma STOP_MARK del tipador (una sola constante).
   // El watchdog de acreditacion se retiro: su parada de 24 h no puede
   // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
-  // existe. Se borra al leer la marca, y tambien el aviso que dejo escrito.
+  // existe. Se borra al leer la marca (aqui y en lastStopInfo, el otro lector),
+  // y tambien el aviso y la clave que dejo escritos.
   function clearRetiredCreditStop() {
     const retired = (value) => /not crediting races/i.test(String(value || ''));
     try {
@@ -17785,6 +17809,7 @@ function dayCurveAt(at = Date.now()) {
       if (notice && /account watchdog/i.test(String(notice.text || ''))) {
         localStorage.removeItem('ntQueue:notice');
       }
+      localStorage.removeItem('autoTyperAccountCredit');
     } catch {
       /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
     }
@@ -21086,7 +21111,10 @@ function garagePanelHtml(panelTheme) {
         setTitle(qpanel.renewed, `Last automatic renewal: ${new Date(renewedAt).toLocaleTimeString()} (kept for this tab only).`);
       }
 
-      const raceButton = findButton((label) => label.includes('race now'));
+      // El garaje vive en un shadow root: findButton busca en document y no
+      // lo ve, asi que «Race Now» salia siempre deshabilitado y sin ser la
+      // accion primaria. El boton del panel es el de esta pagina.
+      const raceButton = qpanel.raceBtn || findButton((label) => label.includes('race now'));
       const context = deriveGarageContext({
         social,
         banned: terminalBan,
@@ -21114,14 +21142,18 @@ function garagePanelHtml(panelTheme) {
       setText(qpanel.contextTitle, context.title);
       setText(qpanel.contextDetail, context.detail);
       setText(qpanel.contextPill, context.pill);
-      for (const button of [qpanel.afkBtn, qpanel.boxBtn, qpanel.raceBtn, qpanel.stopBtn, qpanel.resumeBtn, qpanel.retryBtn]) {
-        if (button && button.classList.contains('primary')) button.classList.remove('primary');
-      }
       const primaryButton = primary === 'box' ? qpanel.boxBtn
         : primary === 'resume' ? qpanel.resumeBtn
           : primary === 'retry' ? qpanel.retryBtn
             : primary === 'race' ? qpanel.raceBtn
               : null;
+      // Quitar y volver a poner la clase en el mismo boton era una escritura
+      // de DOM por latido con el panel quieto; solo se toca a quien cambia.
+      for (const button of [qpanel.afkBtn, qpanel.boxBtn, qpanel.raceBtn, qpanel.stopBtn, qpanel.resumeBtn, qpanel.retryBtn]) {
+        if (button && button !== primaryButton && button.classList.contains('primary')) {
+          button.classList.remove('primary');
+        }
+      }
       if (primaryButton && !primaryButton.classList.contains('primary')) {
         primaryButton.classList.add('primary');
       }
