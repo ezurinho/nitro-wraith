@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.138 — 2026-12-03
+
+- Keep the goal under the account ceiling.
+
 ## 8.14.137 — 2026-12-03
 
 - Stack the model WPM under the official number in the race card.
