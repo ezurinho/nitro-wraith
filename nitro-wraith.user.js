@@ -7208,29 +7208,10 @@ function dayCurveAt(at = Date.now()) {
     return hold;
   }
 
-  // El watchdog de acreditacion se retiro: si el bot hace carreras, las hace.
-  // Su parada de 24 h no puede sobrevivir a la actualizacion ni retener la cola
-  // por un motivo que ya no existe. Un solo dueno para las dos marcas y para el
-  // aviso que dejo escrito; la clave del watchdog se borra una vez, porque
-  // nadie la lee pero es lo unico que queda de el en disco.
-  function clearRetiredCreditStop() {
-    const retired = (value) => /not crediting races/i.test(String(value || ''));
-    try {
-      const stop = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
-      if (stop && retired(stop.reason)) localStorage.removeItem(STOP_MARK);
-      const last = JSON.parse(localStorage.getItem(LAST_STOP) || 'null');
-      if (last && retired(last.reason)) localStorage.removeItem(LAST_STOP);
-      const notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
-      if (notice && /account watchdog/i.test(String(notice.text || ''))) {
-        localStorage.removeItem('ntQueue:notice');
-      }
-      localStorage.removeItem('autoTyperAccountCredit');
-    } catch {
-      /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
-    }
-  }
-
   function activeStopInfo() {
+    // La parada retirada tampoco puede leerse por esta puerta: la limpieza
+    // vive en 86 (86-queue-page.js) y se llama antes de devolver nada.
+    clearRetiredCreditStop();
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
       return saved && Number.isFinite(Number(saved.at)) ? saved : null;
@@ -17797,7 +17778,7 @@ function dayCurveAt(at = Date.now()) {
   // El watchdog de acreditacion se retiro: su parada de 24 h no puede
   // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
   // existe. Se borra al leer la marca (aqui y en lastStopInfo, el otro lector),
-  // y tambien el aviso y la clave que dejo escritos.
+  // su aviso y su clave, y sus paradas del historial de 7 dias.
   function clearRetiredCreditStop() {
     const retired = (value) => /not crediting races/i.test(String(value || ''));
     try {
@@ -17808,6 +17789,14 @@ function dayCurveAt(at = Date.now()) {
       const notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
       if (notice && /account watchdog/i.test(String(notice.text || ''))) {
         localStorage.removeItem('ntQueue:notice');
+      }
+      const history = JSON.parse(localStorage.getItem('ntQueue:stopHistory') || 'null');
+      if (Array.isArray(history)) {
+        const kept = history.filter((entry) => !retired(entry && entry.reason));
+        if (kept.length !== history.length) {
+          if (kept.length) localStorage.setItem('ntQueue:stopHistory', JSON.stringify(kept));
+          else localStorage.removeItem('ntQueue:stopHistory');
+        }
       }
       localStorage.removeItem('autoTyperAccountCredit');
     } catch {
@@ -21133,7 +21122,7 @@ function garagePanelHtml(panelTheme) {
         box: true,
         resume: true,
         retry: hasRetry,
-        race: Boolean(armed && raceButton),
+        race: Boolean(armed && raceButton && !raceButton.disabled),
       });
       if (qpanel.panel.dataset.context !== context.key) qpanel.panel.dataset.context = context.key;
       if (qpanel.context && qpanel.context.dataset.context !== context.key) {

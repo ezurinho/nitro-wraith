@@ -2809,7 +2809,7 @@
         box: true,
         resume: true,
         retry: hasRetry,
-        race: Boolean(armed && raceButton),
+        race: Boolean(armed && raceButton && !raceButton.disabled),
       });
       if (qpanel.panel.dataset.context !== context.key) qpanel.panel.dataset.context = context.key;
       if (qpanel.context && qpanel.context.dataset.context !== context.key) {

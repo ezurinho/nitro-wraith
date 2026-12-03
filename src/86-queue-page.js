@@ -81,7 +81,7 @@
   // El watchdog de acreditacion se retiro: su parada de 24 h no puede
   // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
   // existe. Se borra al leer la marca (aqui y en lastStopInfo, el otro lector),
-  // y tambien el aviso y la clave que dejo escritos.
+  // su aviso y su clave, y sus paradas del historial de 7 dias.
   function clearRetiredCreditStop() {
     const retired = (value) => /not crediting races/i.test(String(value || ''));
     try {
@@ -92,6 +92,14 @@
       const notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
       if (notice && /account watchdog/i.test(String(notice.text || ''))) {
         localStorage.removeItem('ntQueue:notice');
+      }
+      const history = JSON.parse(localStorage.getItem('ntQueue:stopHistory') || 'null');
+      if (Array.isArray(history)) {
+        const kept = history.filter((entry) => !retired(entry && entry.reason));
+        if (kept.length !== history.length) {
+          if (kept.length) localStorage.setItem('ntQueue:stopHistory', JSON.stringify(kept));
+          else localStorage.removeItem('ntQueue:stopHistory');
+        }
       }
       localStorage.removeItem('autoTyperAccountCredit');
     } catch {
