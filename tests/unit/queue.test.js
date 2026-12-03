@@ -13,7 +13,11 @@
  */
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { loadFragment, test, summary } = require('./harness');
+
+const ROOT = path.resolve(__dirname, '..', '..');
 
 const policy = loadFragment('36-queue-policy.js', [
   'activeWindowAt', 'padHour', 'dailyCapsFor', 'sessionLimitReached',
@@ -309,6 +313,17 @@ test('AFK farming is armed with the keep-alive interlock on', () => {
   assert.equal(out.CONFIG.queue.afkRequireKeepAlive, true);
   assert.equal(out.CONFIG.queue.keepAlive, false);
   assert.equal(out.CONFIG.queue.backgroundFarm, false);
+});
+
+// Si hace carreras, las hace: una cuenta que el sitio deja de acreditar ya no
+// para la cola. El watchdog se quito entero, y esto impide que vuelva por la
+// puerta de atras sin que nadie lo note.
+test('a non-crediting account never stops the queue', () => {
+  const profile = fs.readFileSync(path.join(ROOT, 'src', '30-profile.js'), 'utf8');
+  const config = fs.readFileSync(path.join(ROOT, 'src', '10-config.js'), 'utf8');
+  assert.ok(!/creditVerdict|noteAccountCredit/.test(profile), 'the credit watchdog is gone');
+  assert.ok(!/not crediting races/.test(profile), 'and so is its stop reason');
+  assert.ok(!/creditMinRaces|accountCredit/.test(config), 'and its settings');
 });
 
 summary('queue policy');
