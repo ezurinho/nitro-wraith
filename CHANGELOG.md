@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.133 — 2026-12-03
+
+- Hide the LIVE watermark in the narrow column and size the age reserve from the text.
+
 ## 8.14.132 — 2026-12-03
 
 - Reserve the LIVE age column and cover the Live view at 300 px.
