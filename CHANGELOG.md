@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.140 — 2026-12-03
+
+- Keep an unreadable clock and car reward out of the panel text.
+- Pin the reloaded TUNE field and the account target.
+
 ## 8.14.139 — 2026-12-03
 
 - Trim the goal range at startup without touching the panel.
