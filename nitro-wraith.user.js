@@ -11249,6 +11249,15 @@ function dayCurveAt(at = Date.now()) {
           .card.live-card > .ghost { display: none; }
         }
 
+        /* Bajo 330 px la tarjeta de las ultimas carreras ya no da para cinco
+           columnas: la desviacion se retira antes de que el titulo DEV quede
+           cortado contra el borde y las cifras se pierdan. La cabecera de la
+           tarjeta ya anuncia solo place, xp y wpm. */
+        @media (max-width: 330px) {
+          .hist-head, .hist-row { grid-template-columns: 34px 34px 46px 1fr; }
+          .hist-head > :nth-child(5), .hist-row > .dev { display: none; }
+        }
+
         /* En pantallas bajas el panel entero hace scroll interno: la cabecera
            y las acciones nunca quedan fuera del viewport. */
         @media (max-height: 420px) {
