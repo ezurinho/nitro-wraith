@@ -376,6 +376,28 @@
     return hold;
   }
 
+  // El watchdog de acreditacion se retiro: si el bot hace carreras, las hace.
+  // Su parada de 24 h no puede sobrevivir a la actualizacion ni retener la cola
+  // por un motivo que ya no existe. Un solo dueno para las dos marcas y para el
+  // aviso que dejo escrito; la clave del watchdog se borra una vez, porque
+  // nadie la lee pero es lo unico que queda de el en disco.
+  function clearRetiredCreditStop() {
+    const retired = (value) => /not crediting races/i.test(String(value || ''));
+    try {
+      const stop = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
+      if (stop && retired(stop.reason)) localStorage.removeItem(STOP_MARK);
+      const last = JSON.parse(localStorage.getItem(LAST_STOP) || 'null');
+      if (last && retired(last.reason)) localStorage.removeItem(LAST_STOP);
+      const notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
+      if (notice && /account watchdog/i.test(String(notice.text || ''))) {
+        localStorage.removeItem('ntQueue:notice');
+      }
+      localStorage.removeItem('autoTyperAccountCredit');
+    } catch {
+      /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
+    }
+  }
+
   function activeStopInfo() {
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
@@ -460,6 +482,7 @@
   }
 
   function lastStopInfo() {
+    clearRetiredCreditStop();
     try {
       const saved = JSON.parse(localStorage.getItem(LAST_STOP) || 'null');
       if (!saved || !Number.isFinite(Number(saved.at))) return null;
