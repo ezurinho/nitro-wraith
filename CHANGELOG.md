@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.137 — 2026-12-03
+
+- Stack the model WPM under the official number in the race card.
+
 ## 8.14.136 — 2026-12-03
 
 - Keep the model tag out of the narrow race card.
