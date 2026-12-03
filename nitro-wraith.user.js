@@ -361,8 +361,8 @@ from the history. It can be avoided and never made worse:
     CONFIG.stallGraceMs before giving up: leaving a live race is as sure a DQ as
     not typing at all.
 
-Breaks (CONFIG.breaks, AUTO only): every 14-22 races the bot waits 10-30 s
-before pressing "Race Again", and 8% of the time the break is 1-2.5 min. The
+Breaks (CONFIG.breaks, AUTO only): every 18-30 races the bot waits 8-24 s
+before pressing "Race Again", and 5% of the time the break is 45-120 s. The
 panel shows
 the countdown. Chaining hundreds of races with no pause is a louder pattern than
 any interval between keys. Turn it off with CONFIG.breaks.enabled = false.
@@ -596,10 +596,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       // el hueco humano queda en un respiro, no en una pausa de minutos. El
       // retardo entre carrera y carrera (CONFIG.queue.continueDelayMs) no se
       // toca: es lo que mantiene el ritmo humano.
-      afterRaces: [14, 22],       // cada cuantas carreras toca descanso (se sortea)
-      shortMs: [10000, 30000],   // descanso normal: 10-30 s
-      longMs: [60000, 150000],   // descanso largo: 1-2.5 min
-      longChance: 0.08,
+      afterRaces: [18, 30],       // cada cuantas carreras toca descanso (se sortea)
+      shortMs: [8000, 24000],    // descanso normal: 8-24 s
+      longMs: [45000, 120000],   // descanso largo: 45-120 s
+      longChance: 0.05,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
@@ -12290,16 +12290,6 @@ function dayCurveAt(at = Date.now()) {
   // Calendario: curva diurna. `at` explicito para que el harness pueda
   // preguntar por una hora sin tocar el reloj de la maquina.
   window.__ntaDebug.calendar = (at = Date.now()) => ({ curve: dayCurveAt(at) });
-  // Ritmo de la cola: cuantas carreras entre descansos, cuanto duran y cuanto
-  // se espera entre carrera y carrera, para que el banco fije la politica.
-  window.__ntaDebug.pacing = () => ({
-    enabled: CONFIG.breaks.enabled !== false,
-    afterRaces: [...CONFIG.breaks.afterRaces],
-    shortMs: [...CONFIG.breaks.shortMs],
-    longMs: [...CONFIG.breaks.longMs],
-    longChance: CONFIG.breaks.longChance,
-    continueDelayMs: [...CONFIG.queue.continueDelayMs],
-  });
   window.__ntaDebug.dayCurve = (hour) => dayCurve(hour);
   window.__ntaDebug.localDayKey = (at) => localDayKey(at);
   window.__ntaDebug.rollRaceDrift = () => rollRaceDrift();
@@ -17218,7 +17208,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="card-h"><span class="card-t">Switches</span><span class="card-s">saved on this browser</span></div>
                   <div class="set-row">
                     <span class="set-lbl">Breaks<i>human pauses between races</i></span>
-                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="breaks" data-on="1" title="Human pauses between races (14-22 races apart, 10-30 s, 8% of them 1-2.5 min)"></button></span>
+                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="breaks" data-on="1" title="Human pauses between races (18-30 races apart, 8-24 s, 5% of them 45-120 s)"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Mystery Box<i>free garage reward, every ~21 h</i></span>
@@ -17781,7 +17771,27 @@ function dayCurveAt(at = Date.now()) {
   // El garaje la respeta: abrir una carrera solo para que nadie escriba es una
   // descalificacion por inactividad regalada. Caduca sola y el MODE la borra.
   // La clave es la misma STOP_MARK del tipador (una sola constante).
+  // El watchdog de acreditacion se retiro: su parada de 24 h no puede
+  // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
+  // existe. Se borra al leer la marca, y tambien el aviso que dejo escrito.
+  function clearRetiredCreditStop() {
+    const retired = (value) => /not crediting races/i.test(String(value || ''));
+    try {
+      const stop = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
+      if (stop && retired(stop.reason)) localStorage.removeItem(STOP_MARK);
+      const last = JSON.parse(localStorage.getItem(LAST_STOP) || 'null');
+      if (last && retired(last.reason)) localStorage.removeItem(LAST_STOP);
+      const notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
+      if (notice && /account watchdog/i.test(String(notice.text || ''))) {
+        localStorage.removeItem('ntQueue:notice');
+      }
+    } catch {
+      /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
+    }
+  }
+
   function stoppedInfo() {
+    clearRetiredCreditStop();
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
       if (!saved || !Number.isFinite(saved.at)) return null;

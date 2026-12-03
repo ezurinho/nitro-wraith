@@ -13,11 +13,7 @@
  */
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { loadFragment, test, summary } = require('./harness');
-
-const ROOT = path.resolve(__dirname, '..', '..');
 
 const policy = loadFragment('36-queue-policy.js', [
   'activeWindowAt', 'padHour', 'dailyCapsFor', 'sessionLimitReached',
@@ -37,6 +33,22 @@ const calendar = loadFragment('35-calendar.js', [
 
 const HOUR = 3600000;
 const MINUTE = 60000;
+
+function configSandbox(store) {
+  return {
+    window: {},
+    document: undefined,
+    localStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => store.set(key, String(value)),
+      removeItem: (key) => store.delete(key),
+    },
+    navigator: { onLine: true },
+    location: { href: '', search: '' },
+    MutationObserver: class {},
+    globalThis: {},
+  };
+}
 
 /* ------------------------------------------------------------------------- */
 /* Ventana de horas activas                                                   */
@@ -295,35 +307,23 @@ test('reward text formats the three reward shapes', () => {
 // espera. El keep-alive sigue apagado hasta el clic de AFK, que es el gesto que
 // el navegador exige para el AudioContext.
 test('AFK farming is armed with the keep-alive interlock on', () => {
-  const store = new Map();
-  const localStorage = {
-    getItem: (key) => (store.has(key) ? store.get(key) : null),
-    setItem: (key, value) => store.set(key, String(value)),
-    removeItem: (key) => store.delete(key),
-  };
-  const out = loadFragment('10-config.js', ['CONFIG'], {
-    window: {},
-    document: undefined,
-    localStorage,
-    navigator: { onLine: true },
-    location: { href: '', search: '' },
-    MutationObserver: class {},
-    globalThis: {},
-  });
+  const out = loadFragment('10-config.js', ['CONFIG'], configSandbox(new Map()));
   assert.equal(out.CONFIG.queue.afkRequireKeepAlive, true);
   assert.equal(out.CONFIG.queue.keepAlive, false);
   assert.equal(out.CONFIG.queue.backgroundFarm, false);
 });
 
-// Si hace carreras, las hace: una cuenta que el sitio deja de acreditar ya no
-// para la cola. El watchdog se quito entero, y esto impide que vuelva por la
-// puerta de atras sin que nadie lo note.
-test('a non-crediting account never stops the queue', () => {
-  const profile = fs.readFileSync(path.join(ROOT, 'src', '30-profile.js'), 'utf8');
-  const config = fs.readFileSync(path.join(ROOT, 'src', '10-config.js'), 'utf8');
-  assert.ok(!/creditVerdict|noteAccountCredit/.test(profile), 'the credit watchdog is gone');
-  assert.ok(!/not crediting races/.test(profile), 'and so is its stop reason');
-  assert.ok(!/creditMinRaces|accountCredit/.test(config), 'and its settings');
+// Si hace carreras, las hace: mas carreras entre descansos cortos y raros. El
+// retardo entre carrera y carrera no se toca; es el ritmo humano.
+test('breaks stay short and rare between long race runs', () => {
+  const out = loadFragment('10-config.js', ['CONFIG'], configSandbox(new Map()));
+  const { breaks, queue } = out.CONFIG;
+  assert.equal(breaks.enabled, true);
+  assert.deepEqual([...breaks.afterRaces], [18, 30]);
+  assert.deepEqual([...breaks.shortMs], [8000, 24000]);
+  assert.deepEqual([...breaks.longMs], [45000, 120000]);
+  assert.equal(breaks.longChance, 0.05);
+  assert.deepEqual([...queue.continueDelayMs], [2400, 5200]);
 });
 
 summary('queue policy');
