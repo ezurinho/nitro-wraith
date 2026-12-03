@@ -106,7 +106,7 @@ shows the retry and the bot tries again after two minutes, then after fifteen
 minutes while the API stays down; coming back online or returning to the tab
 also asks again.
 
-Automatic calibration has two rules:
+Automatic calibration has three rules:
 
 - **It only goes up.** A lower average cannot replace a higher target that is
   already saved. The custom override or a lower account top can bring it down.

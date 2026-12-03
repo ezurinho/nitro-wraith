@@ -4237,19 +4237,36 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     w.localStorage.setItem('persist:nt', JSON.stringify({
       user: JSON.stringify({ avgSpeed: 50, avgAcc: 97, highestSpeed: 134, racesPlayed: 120 }),
     }));
+    // El TUNE del reporte: el override manual en 196 sobrevive a la recarga.
+    w.localStorage.setItem('autoTyperPrefs', JSON.stringify({ customWpm: 196 }));
   })()`);
   await cdp.send('Page.reload', { ignoreCache: true });
   await waitFor(panelReady, 15000, 'the panel after the ceiling reload');
   const reloadTrim = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
-    return { range: w.__ntaDebug.autoPace().calibrated };
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const field = shadow.querySelector('[data-field="customWpm"]');
+    const acctTarget = shadow.querySelector('[data-field="acctTarget"]');
+    return {
+      range: w.__ntaDebug.autoPace().calibrated,
+      target: shadow.querySelector('[data-field="target"]').textContent,
+      customField: field.value,
+      customTitle: field.title,
+      acctTarget: acctTarget ? acctTarget.textContent : '\u2014',
+    };
   })()`);
   const reloadExceptions = cdp.consoleLines.slice(reloadErrorsBefore)
     .filter((line) => line.startsWith('[exception]'));
   check('a reload trims a saved range above the ceiling with no exception',
     reloadTrim.range.max <= 130 && reloadTrim.range.min < reloadTrim.range.max
       && reloadExceptions.length === 0,
-    { range: reloadTrim.range, exceptions: reloadExceptions });
+    { ...reloadTrim, exceptions: reloadExceptions });
+  check('a reload keeps the manual field under the capped ceiling',
+    reloadTrim.customField === String(reloadTrim.range.max - 1)
+      && Number(reloadTrim.target.split(' ')[0]) <= reloadTrim.range.max
+      && (reloadTrim.acctTarget === '\u2014'
+        || Number(reloadTrim.acctTarget) <= reloadTrim.range.max),
+    reloadTrim);
 
 
   // Dedupe de model Δ: la misma carrera emite varios `update` (cada llegada y
@@ -9396,8 +9413,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     lowerCeiling.before.range.max === 202
       && lowerCeiling.after.range.max <= lowerCeiling.drop.cap
       && lowerCeiling.after.range.min < lowerCeiling.after.range.max
-      && (lowerCeiling.after.acctTarget === '\u2014'
-        || Number(lowerCeiling.after.acctTarget) <= lowerCeiling.after.range.max)
       && lowerCeiling.before.accountTarget === 200
       && lowerCeiling.after.accountTarget <= lowerCeiling.after.range.max
       && (lowerCeiling.after.acctTarget === '\u2014'
