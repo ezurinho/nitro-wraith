@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.135 — 2026-12-03
+
+- Drop the deviation column from the narrow race card.
+
 ## 8.14.134 — 2026-12-03
 
 - Freeze the panel status line while the visual bench seeds it.
