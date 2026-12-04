@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.146 — 2026-12-04
+
+- Arma el nombre del vendedor por partes en la prueba de autoria.
+- Anade el guardia de autoria y el ritmo local del garaje.
+
 ## 8.14.145 — 2026-12-03
 
 - Borra del historial la parada del watchdog retirado.
