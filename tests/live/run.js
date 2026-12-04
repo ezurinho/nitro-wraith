@@ -5422,18 +5422,62 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       window.__ntaDebug.setRaceGoal(0);
       window.__ntaDebug.garagePaint();
       const offGoal = Boolean(row.hidden);
+      const offGoalText = value.textContent;
       if (previous === null) localStorage.removeItem('ntQueue:today');
       else localStorage.setItem('ntQueue:today', previous);
       for (const [key, saved] of parts) localStorage.setItem(key, saved);
       window.__ntaDebug.todayReset();
       window.__ntaDebug.garagePaint();
-      return { shown, offArmed, offGoal };
+      return { shown, offArmed, offGoal, offGoalText };
     })()`, true);
     check('the garage shows the daily race goal',
       goalCheck.shown.text === '12/20 races' && goalCheck.shown.hidden === false,
       goalCheck);
-    check('the daily goal hides when disarmed or off',
-      goalCheck.offArmed === true && goalCheck.offGoal === true, goalCheck);
+    check('the daily goal hides when disarmed and invites a click when off',
+      goalCheck.offArmed === true && goalCheck.offGoal === false
+        && goalCheck.offGoalText === 'off, click to set', goalCheck);
+
+    // La meta se enciende sin consola: su fila es el control y el clic sube al
+    // siguiente escalon, que ademas sobrevive a la recarga.
+    const goalCycle = await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const value = root && root.querySelector('[data-f="goal"]');
+      if (!value) return { missing: true };
+      const previous = localStorage.getItem('ntQueue:today');
+      const previousGoal = localStorage.getItem('ntQueue:raceGoal');
+      const d = new Date();
+      const date = d.getFullYear() + '-'
+        + String(d.getMonth() + 1).padStart(2, '0') + '-'
+        + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('ntQueue:today', JSON.stringify({
+        date, races: 12, sumWpm: 600, sumTarget: 600,
+      }));
+      window.__ntaDebug.setArmed(true);
+      window.__ntaDebug.setRaceGoal(5);
+      window.__ntaDebug.todayReset();
+      window.__ntaDebug.garagePaint();
+      const before = value.textContent;
+      value.click();
+      const after = value.textContent;
+      const stored = localStorage.getItem('ntQueue:raceGoal');
+      window.__ntaDebug.setRaceGoal(0);
+      window.__ntaDebug.garagePaint();
+      const off = value.textContent;
+      if (previousGoal === null) localStorage.removeItem('ntQueue:raceGoal');
+      else localStorage.setItem('ntQueue:raceGoal', previousGoal);
+      if (previous === null) localStorage.removeItem('ntQueue:today');
+      else localStorage.setItem('ntQueue:today', previous);
+      window.__ntaDebug.todayReset();
+      window.__ntaDebug.setRaceGoal(0);
+      window.__ntaDebug.garagePaint();
+      return { before, after, stored, off, tag: value.tagName };
+    })()`, true);
+    check('clicking the daily goal cycles it and keeps the choice',
+      /^\d+\/5 races$/.test(String(goalCycle.before))
+        && /^\d+\/10 races$/.test(String(goalCycle.after))
+        && goalCycle.stored === '10' && goalCycle.off === 'off, click to set'
+        && goalCycle.tag === 'BUTTON', goalCycle);
 
     // La cabecera del garaje es el mismo control que la del panel de carrera:
     // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel

@@ -583,11 +583,10 @@
     }
   };
   window.__ntaDebug.watchRaceResults = () => watchRaceResults();
-  // Meta diaria: se fija desde TUNE o la consola, y el garaje la pinta. No
-  // escribe en disco: el recuento del dia ya es persistente por su cuenta.
+  // Meta diaria: el atajo fija el mismo valor que la fila del garaje (una
+  // sola clave persistente), y el garaje la pinta al momento.
   window.__ntaDebug.setRaceGoal = (value) => {
-    const goal = Math.max(0, Math.floor(Number(value) || 0));
-    try { sessionStorage.setItem('ntQueue:raceGoal', JSON.stringify(goal)); } catch { /* blocked */ }
+    const goal = goalWrite(value);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return goal;
   };

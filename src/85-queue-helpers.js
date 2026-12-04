@@ -20,6 +20,25 @@
       && style.pointerEvents !== 'none';
   }
 
+  // La meta diaria sobrevive a una recarga y a cerrar el panel. Vive aqui y no
+  // dentro de la cola porque el atajo del panel (80) tambien la escribe, y las
+  // dos puertas tienen que ver la misma clave.
+  const GOAL_KEY = 'ntQueue:raceGoal';
+
+  function goalValue() {
+    try {
+      const raw = localStorage.getItem(GOAL_KEY);
+      if (raw !== null) return Math.max(0, Math.floor(Number(raw) || 0));
+    } catch { /* bloqueado */ }
+    return Math.max(0, Math.floor(Number(CONFIG.goals.racesPerDay) || 0));
+  }
+
+  function goalWrite(value) {
+    const goal = Math.max(0, Math.floor(Number(value) || 0));
+    try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* bloqueado */ }
+    return goal;
+  }
+
   function findButton(matches) {
     for (const el of document.querySelectorAll('button, a, [role="button"]')) {
       const label = normalize(el.textContent);
