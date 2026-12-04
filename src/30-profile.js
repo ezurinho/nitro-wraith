@@ -549,8 +549,16 @@
     const headroom = Number(CONFIG.calibration.topHeadroomRatio) || 1.15;
     if (avg > 0 && top < avg * headroom) return 0;
     const share = clamp(Number(CONFIG.calibration.topShare) || 0.85, 0.5, 1);
+    // Un top es una carrera suelta; la media es el ritmo que la cuenta
+    // sostiene. Un objetivo muy por encima de esa media no se alcanza nunca
+    // (196 contra 120-130), asi que el top solo puede estirarla un poco.
+    // La cuenta pura vive en 36-queue-policy.js y se prueba en tests/unit.
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    return clamp(Math.round(top * share), wpmInt(CONFIG.calibration.minWpm) || 15, cap);
+    return reachablePaceTarget(
+      top, avg, share,
+      CONFIG.calibration.topOverAverageMax,
+      CONFIG.calibration.minWpm, cap,
+    );
   }
 
   function recoveryPaceFloor(average, top) {

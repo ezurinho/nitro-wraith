@@ -523,6 +523,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       // con el para que el planificador tenga sitio (sin el, el rango se
       // recortaba a 120 y el top solo servia de adorno).
       topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
+      // Un top es una carrera suelta; la media es lo que la cuenta sostiene.
+      // El objetivo por top nunca pide mas de un 8% sobre esa media: 196
+      // contra 120-130 no se alcanza nunca y el panel lo ensenaba igual.
+      topOverAverageMax: 1.08,
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
       // que recuperar. Es una comparacion de la cuenta consigo misma, no un
@@ -2821,8 +2825,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     const headroom = Number(CONFIG.calibration.topHeadroomRatio) || 1.15;
     if (avg > 0 && top < avg * headroom) return 0;
     const share = clamp(Number(CONFIG.calibration.topShare) || 0.85, 0.5, 1);
+    // Un top es una carrera suelta; la media es el ritmo que la cuenta
+    // sostiene. Un objetivo muy por encima de esa media no se alcanza nunca
+    // (196 contra 120-130), asi que el top solo puede estirarla un poco.
+    // La cuenta pura vive en 36-queue-policy.js y se prueba en tests/unit.
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    return clamp(Math.round(top * share), wpmInt(CONFIG.calibration.minWpm) || 15, cap);
+    return reachablePaceTarget(
+      top, avg, share,
+      CONFIG.calibration.topOverAverageMax,
+      CONFIG.calibration.minWpm, cap,
+    );
   }
 
   function recoveryPaceFloor(average, top) {
@@ -5301,6 +5313,22 @@ function dayCurveAt(at = Date.now()) {
     const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
     for (const step of GOAL_STEPS) if (step > goal) return step;
     return 0;
+  }
+
+  // Un top es una carrera suelta; la media es el ritmo que la cuenta
+  // sostiene. El objetivo por top nunca puede pedir mas de un 8% sobre esa
+  // media (196 contra 120-130 no se alcanza nunca), y sin media leida se
+  // queda en el top de siempre. El override manual no pasa por aqui.
+  function reachablePaceTarget(top, average, share, stretch, min, cap) {
+    const best = Math.max(0, Math.round(Number(top) || 0));
+    const avg = Math.max(0, Math.round(Number(average) || 0));
+    const floor = Math.max(1, Math.round(Number(min) || 15));
+    const ceiling = Math.max(floor, Math.round(Number(cap) || 300));
+    const ratio = Math.min(1, Math.max(0.5, Number(share) || 0.85));
+    const rise = Math.min(1.25, Math.max(1, Number(stretch) || 1.08));
+    const asked = Math.round(best * ratio);
+    const reachable = avg > 0 ? Math.round(avg * rise) : asked;
+    return Math.min(ceiling, Math.max(floor, Math.min(asked, reachable)));
   }
 
   /* ==========================================================================
@@ -10323,6 +10351,22 @@ function dayCurveAt(at = Date.now()) {
         .grip:hover, .grip:focus-visible { opacity: 1; }
         .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
         .panel[data-collapsed="true"] .grip { display: none; }
+
+        /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+        .grip[data-size]::after {
+          content: attr(data-size);
+          position: absolute;
+          right: 14px; bottom: 10px;
+          padding: 2px 6px;
+          border-radius: 6px;
+          border: 1px solid var(--line-strong);
+          background: var(--bg-hi);
+          color: var(--ink);
+          font: 600 10px/1.4 var(--font-mono);
+          letter-spacing: .02em;
+          white-space: nowrap;
+          pointer-events: none;
+        }
 
         /* ---------- temas --------------------------------------------------- */
         /* Carbon es la piel de siempre. Las demas solo mueven el acento y el
@@ -17742,6 +17786,14 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
+  // La etiqueta del tirador es texto ASCII y puro: el arrastre y el teclado
+  // muestran el mismo "340 x 260" sin leer el DOM.
+  function panelSizeLabel(width, height) {
+    const w = Math.max(0, Math.round(Number(width) || 0));
+    const h = Math.max(0, Math.round(Number(height) || 0));
+    return w + ' x ' + h;
+  }
+
   function panelSizeParse(raw) {
     if (!raw) return null;
     try {
@@ -17766,9 +17818,36 @@ function dayCurveAt(at = Date.now()) {
     let startHeight = 0;
     let startX = 0;
     let startY = 0;
+    let hideTimer = 0;
 
-    const apply = (width, height) => options.apply(
-      panelSizeClamp(width, height, window.innerWidth, window.innerHeight));
+    // La medida es un atributo del propio tirador: el CSS la pinta mientras
+    // dura el arrastre y no hay nodos nuevos que puedan romper el panel.
+    const hideSize = (after = 0) => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = 0;
+      const clear = () => {
+        delete grip.dataset.size;
+        hideTimer = 0;
+      };
+      if (after > 0) {
+        hideTimer = setTimeout(clear, after);
+        return;
+      }
+      clear();
+    };
+
+    const showSize = (width, height) => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = 0;
+      grip.dataset.size = panelSizeLabel(width, height);
+    };
+
+    const apply = (width, height) => {
+      const size = panelSizeClamp(width, height, window.innerWidth, window.innerHeight);
+      options.apply(size);
+      showSize(size.width, size.height);
+      return size;
+    };
 
     grip.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
@@ -17796,6 +17875,7 @@ function dayCurveAt(at = Date.now()) {
       if (!resizing) return;
       resizing = false;
       options.save();
+      hideSize();
     };
 
     grip.addEventListener('pointerup', stop);
@@ -17804,11 +17884,13 @@ function dayCurveAt(at = Date.now()) {
       event.preventDefault();
       options.reset();
     });
+    grip.__ntaResizable = true;
     grip.addEventListener('keydown', (event) => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
       event.preventDefault();
       if (event.key === 'Home') {
         options.reset();
+        hideSize();
         return;
       }
       const panel = options.panel();
@@ -17819,6 +17901,7 @@ function dayCurveAt(at = Date.now()) {
       const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
       apply(width, height);
       options.save();
+      hideSize(900);
     });
   }
 
@@ -18263,6 +18346,22 @@ function garagePanelHtml(panelTheme) {
           .grip:hover, .grip:focus-visible { opacity: 1; }
           .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
           .p[data-fold="1"] .grip { display: none; }
+
+          /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+          .grip[data-size]::after {
+            content: attr(data-size);
+            position: absolute;
+            right: 14px; bottom: 10px;
+            padding: 2px 6px;
+            border-radius: 6px;
+            border: 1px solid var(--line-strong);
+            background: var(--bg-hi);
+            color: var(--ink);
+            font: 600 10px/1.4 var(--font-mono);
+            letter-spacing: .02em;
+            white-space: nowrap;
+            pointer-events: none;
+          }
 
           .h { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px 9px;
                cursor: grab; user-select: none; touch-action: none;

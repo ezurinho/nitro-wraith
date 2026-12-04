@@ -3446,11 +3446,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('the lifetime average prevents a low recent profile from dragging the target down',
-    lifetimeCalibration.range === '142-154'
-      && lifetimeCalibration.account === '120 avg · 148 target · 230 top · 98.7%'
-      && lifetimeCalibration.paceSource === 'auto · 148 target · 230 top'
-      && lifetimeCalibration.stored && lifetimeCalibration.stored.min === 142
-      && lifetimeCalibration.stored.max === 154
+    lifetimeCalibration.range === '124-136'
+      && lifetimeCalibration.account === '120 avg · 130 target · 230 top · 98.7%'
+      && lifetimeCalibration.paceSource === 'auto · 130 target · 230 top'
+      && lifetimeCalibration.stored && lifetimeCalibration.stored.min === 124
+      && lifetimeCalibration.stored.max === 136
       && lifetimeCalibration.accountInfo && lifetimeCalibration.accountInfo.lifetime
       && lifetimeCalibration.accountInfo.lifetime.rows === 1
       && lifetimeCalibration.accountInfo.lifetime.pages === 1
@@ -3553,7 +3553,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && customPace.both.stored.customAccuracy === 100,
     customPace.both);
   check('clearing both custom values returns to automatic calibration',
-    customPace.cleared.range === '190-202'
+    customPace.cleared.range === '124-136'
       && customPace.cleared.acc === '98-99%'
       && customPace.cleared.auto.custom.wpm === 0
       && customPace.cleared.auto.custom.accuracy === 0
@@ -3602,8 +3602,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a stale lifetime cache survives a monthly API failure',
-    lifetimeFallback.range === '190-202'
-      && lifetimeFallback.account === '120 avg · 196 target · 230 top · 98.7%'
+    lifetimeFallback.range === '124-136'
+      && lifetimeFallback.account === '120 avg · 130 target · 230 top · 98.7%'
       && lifetimeFallback.accountInfo && lifetimeFallback.accountInfo.lifetime
       && lifetimeFallback.accountInfo.lifetime.stale === true
       && lifetimeFallback.accountInfo.lifetime.rows === 8
@@ -3753,23 +3753,24 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       normal: d.paceCenter({ wpm: 110, bestWpm: 230 }),
     };
   })()`);
-  check('a collapsed short average still aims at 85% of the account top',
-    recoveryPace.collapsed.center === 196 && recoveryPace.collapsed.top === 196
+  check('a collapsed short average is not dragged to the distant account top',
+    recoveryPace.collapsed.center === 48 && recoveryPace.collapsed.top === 41
       && recoveryPace.collapsed.floor === 48,
     recoveryPace.collapsed);
-  check('a 50 WPM account with a 230 WPM top aims at the top, not at the average',
-    recoveryPace.fifty.center === 196 && recoveryPace.fifty.top === 196,
+  check('a 50 WPM account is aimed at its own recovery floor, not at a distant top',
+    recoveryPace.fifty.center === 63 && recoveryPace.fifty.top === 54,
     recoveryPace.fifty);
   check('a 100 WPM account keeps its own floor underneath the top share',
-    recoveryPace.hundred.center === 196 && recoveryPace.hundred.average === 100
-      && recoveryPace.hundred.floor === 110,
+    recoveryPace.hundred.center === 110 && recoveryPace.hundred.average === 100
+      && recoveryPace.hundred.floor === 110 && recoveryPace.hundred.top === 108,
     recoveryPace.hundred);
-  check('a beginner account aims at 85% of its own best, not at someone else number',
-    recoveryPace.beginner.center === 43 && recoveryPace.beginner.floor === 0
-      && recoveryPace.beginner.top === 43,
+  check('a beginner account is stretched only 8% over its own average',
+    recoveryPace.beginner.center === 32 && recoveryPace.beginner.floor === 0
+      && recoveryPace.beginner.top === 32,
     recoveryPace.beginner);
-  check('an average above the recovery floor is still raised to the top share',
-    recoveryPace.normal.center === 196 && recoveryPace.normal.floor === 110,
+  check('an average above the recovery floor is still stretched toward the top share',
+    recoveryPace.normal.center === 119 && recoveryPace.normal.floor === 110
+      && recoveryPace.normal.top === 119,
     recoveryPace.normal);
 
   // El techo sale del mismo top: justo por debajo de la marca de la cuenta, con
@@ -3796,9 +3797,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // El tope del top es una comparacion de la cuenta consigo misma: sin margen
   // sobre SU media no se toca nada, y un top de 20 WPM es una carrera de tres
   // palabras, no una capacidad.
-  check('the top share is 85% of the account top and needs headroom over its own average',
+  check('the top share needs headroom over its own average and stays under 85%',
     ceilingMath.share === 196 && ceilingMath.tinyTop === 0
-      && ceilingMath.noHeadroom === 0 && ceilingMath.headroom === 43,
+      && ceilingMath.noHeadroom === 0 && ceilingMath.headroom === 32,
     ceilingMath);
 
   // Tres cuentas distintas, tres ritmos distintos: nada esta atado a una cuenta
@@ -3818,9 +3819,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('each installed account gets its own pace and its own ceiling',
     perAccount.slow.center === 45 && perAccount.slow.top === 0
-      && perAccount.mid.center === 196 && perAccount.mid.top === 196
-      && perAccount.fast.center === Math.min(255, perAccount.cap - 2)
-      && perAccount.fast.top === perAccount.fast.center
+      && perAccount.mid.center === 104 && perAccount.mid.top === 90
+      && perAccount.fast.center === 194 && perAccount.fast.top === 194
       && perAccount.ceilings[0] === 120 && perAccount.ceilings[1] === 223
       && perAccount.ceilings[2] === 291,
     perAccount);
@@ -3869,7 +3869,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('two races in a row do not share the same pace and accuracy',
     raceDrift.drifts.length >= 3 && raceDrift.accDrifts.length >= 2
-      && raceDrift.samples.join(',') === '194,196,198'
+      && raceDrift.samples.join(',') === '194,196,196'
       && raceDrift.bandFloor === raceDrift.band.min
       && raceDrift.bandCeil === raceDrift.band.max
       && Math.abs(raceDrift.state.wpm
@@ -3963,9 +3963,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a collapsed short average shows avg, target and top together',
-    collapsedAccount.range === '190-202'
-      && collapsedAccount.account === '38 avg · 196 target · 230 top · 98.7%'
-      && collapsedAccount.paceSource === 'auto · 196 target · 230 top',
+    collapsedAccount.range === '124-136'
+      && collapsedAccount.account === '38 avg · 130 target · 230 top · 98.7%'
+      && collapsedAccount.paceSource === 'auto · 130 target · 230 top',
     collapsedAccount);
   check('calibration records the script version that produced the range',
     Boolean(collapsedAccount.calVersion), collapsedAccount);
@@ -4007,8 +4007,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a lower profile average cannot pull an established target down',
-    persisted.range === '190-202' && persisted.acc === '98-99%'
-      && persisted.stored && persisted.stored.min === 190 && persisted.stored.max === 202
+    persisted.range === '124-136' && persisted.acc === '98-99%'
+      && persisted.stored && persisted.stored.min === 124 && persisted.stored.max === 136
       && persisted.storedAcc && persisted.storedAcc.min === 98 && persisted.storedAcc.max === 99,
     persisted);
 
@@ -5638,6 +5638,58 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && gripKeys.resetWidth === gripKeys.startWidth
         && gripKeys.resetStored === null,
       gripKeys);
+
+    // El tamano en vivo se ve mientras se estira y se va al soltar: el usuario
+    // lee "340 x 260" en el panel sin adivinar el resultado del arrastre.
+    const gripLabel = await cdp.evaluate(`(async () => {
+      const frame = document.querySelector('iframe');
+      const win = frame && frame.contentWindow;
+      const host = win && win.document.getElementById('nt-autotyper-panel');
+      const root = host && host.shadowRoot;
+      const panel = root && root.querySelector('.panel');
+      const grip = root && root.querySelector('.grip');
+      if (!panel || !grip) return { missing: true };
+      const key = 'autoTyperPanelSize';
+      win.localStorage.removeItem(key);
+      const rect = panel.getBoundingClientRect();
+      const send = (type, x, y) => grip.dispatchEvent(new win.PointerEvent(type, {
+        bubbles: true, cancelable: true, composed: true, button: 0,
+        pointerId: 9, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
+      }));
+      send('pointerdown', rect.right, rect.bottom);
+      send('pointermove', rect.right + 40, rect.bottom + 30);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const during = {
+        bound: grip.__ntaResizable === true,
+        text: grip.dataset.size,
+        painted: win.getComputedStyle(grip, '::after').content,
+      };
+      const dragged = panel.getBoundingClientRect();
+      // El estilo inline es el tamano APLICADO durante el arrastre: se lee antes
+      // de soltar, porque al soltar el panel se recorta a su caja pintada.
+      const applied = { width: panel.style.width, height: panel.style.height };
+      send('pointerup', rect.right + 40, rect.bottom + 30);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const after = grip.dataset.size;
+      win.localStorage.removeItem(key);
+      panel.style.width = '';
+      panel.style.height = '';
+      return {
+        during, after, applied,
+        width: Math.round(dragged.width), height: Math.round(dragged.height),
+      };
+    })()`, true);
+    // La etiqueta dice el tamano aplicado, no el que el CSS deja pintar: el
+    // alto inline puede ser mayor que la caja final por el max-height del panel.
+    const appliedSize = Math.round(parseFloat(gripLabel.applied.width)) + ' x '
+      + Math.round(parseFloat(gripLabel.applied.height));
+    check('the size readout follows the grip and is gone on release',
+      !gripLabel.missing && gripLabel.during
+        && gripLabel.during.bound === true
+        && gripLabel.during.text === appliedSize
+        && gripLabel.during.painted === '"' + gripLabel.during.text + '"'
+        && gripLabel.after === undefined,
+      gripLabel);
 
     // Un panel de carrera estirado sin moverlo tambien se recorta cuando su
     // marco se achica: antes el reclamp salia temprano sin posicion guardada.
@@ -9213,11 +9265,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`);
   check('the account identity is read from the current profile',
-    // Cambiar de cuenta borra la calibracion Y el techo: el tope vuelve al 120
-    // historico hasta que el perfil nuevo se lea, asi que la parte del top que se
-    // puede planificar en ese instante es cap - 2.
+    // La cuenta de 50 WPM con un top de 230 solo se estira a su suelo de
+    // recuperacion (50 x 1.25 = 63), no al 85% de una carrera suelta.
     accountIdentity.id === '987654'
-      && accountIdentity.target.center === 118 && accountIdentity.target.top === 118,
+      && accountIdentity.target.center === 63 && accountIdentity.target.top === 54,
     accountIdentity);
 
   // 8.14.107 quito los dias de descanso y con ellos la fila de la tarjeta de

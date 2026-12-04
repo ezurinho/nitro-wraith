@@ -14,6 +14,7 @@ const { loadFragment, test, summary } = require('./harness');
 const helpers = loadFragment('85-queue-helpers.js', [
   'panelSizeClamp',
   'panelSizeParse',
+  'panelSizeLabel',
   'PANEL_SIZE_MIN_WIDTH',
   'PANEL_SIZE_MIN_HEIGHT',
 ]);
@@ -32,6 +33,12 @@ test('the same stored size is clamped again on a narrow screen', () => {
   const narrow = helpers.panelSizeClamp(800, 600, 320, 480);
   assert.equal(narrow.width, 304, '320 px minus the two 8 px margins');
   assert.equal(narrow.height, 464);
+});
+
+test('the live size label is plain ASCII and rounds', () => {
+  assert.equal(helpers.panelSizeLabel(340, 260), '340 x 260');
+  assert.equal(helpers.panelSizeLabel(340.4, 260.4), '340 x 260');
+  assert.equal(helpers.panelSizeLabel(NaN, -5), '0 x 0');
 });
 
 test('a stored size is read back and junk is ignored', () => {

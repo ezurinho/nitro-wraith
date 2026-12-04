@@ -70,6 +70,22 @@ function garagePanelHtml(panelTheme) {
           .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
           .p[data-fold="1"] .grip { display: none; }
 
+          /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+          .grip[data-size]::after {
+            content: attr(data-size);
+            position: absolute;
+            right: 14px; bottom: 10px;
+            padding: 2px 6px;
+            border-radius: 6px;
+            border: 1px solid var(--line-strong);
+            background: var(--bg-hi);
+            color: var(--ink);
+            font: 600 10px/1.4 var(--font-mono);
+            letter-spacing: .02em;
+            white-space: nowrap;
+            pointer-events: none;
+          }
+
           .h { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px 9px;
                cursor: grab; user-select: none; touch-action: none;
                background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent);
