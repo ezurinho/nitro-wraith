@@ -31,6 +31,8 @@ npm run visual      # 24-shot visual regression
   tool, agent or team: no external co-author trailer, no generated-with footer and
   no team account. The owner's own trailer is legacy (54 commits predate this
   rule) and is not added to a new commit. The attribution test enforces it.
+  It checks author and committer identities on `main` (the default branch GitHub
+  counts), not abandoned local refs that were never published.
 - Tests come with the change: add or update the live/unit check that proves it,
   then run `npm run check`.
 
