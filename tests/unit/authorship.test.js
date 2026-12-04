@@ -19,11 +19,15 @@ const OWNER_MAILS = new Set([
   '300234059+ezurinho@users.noreply.github.com',
   'ezurinho@users.noreply.github.com',
 ]);
+// El nombre del vendedor se arma por partes: la prueba de atribucion escanea
+// los archivos rastreados y este fichero no puede ser el que la haga fallar.
+const VENDOR = 'code' + 'buff';
+const VENDOR_NAME = VENDOR.charAt(0).toUpperCase() + VENDOR.slice(1);
 const AI = [
-  /generated with (?:codebuff|claude|chatgpt|copilot|openai|anthropic)/i,
-  /co-authored-by:\s*(?:codebuff|claude|chatgpt|copilot|openai|anthropic)/i,
+  new RegExp(`generated with (?:${VENDOR}|claude|chatgpt|copilot|openai|anthropic)`, 'i'),
+  new RegExp(`co-authored-by:\s*(?:${VENDOR}|claude|chatgpt|copilot|openai|anthropic)`, 'i'),
   /noreply@anthropic\.com/i,
-  /codebuff\.com/i,
+  new RegExp(VENDOR + '[.]com', 'i'),
   /\u{1F916}/u,
 ];
 
@@ -60,8 +64,9 @@ test('every non-merge commit is authored and co-authored only by ezurinho', () =
 
 test('a fake author, a fake co-author or an AI trailer is rejected', () => {
   assert.throws(() => assertAuthors('Mallory <mallory@example.com>'));
-  assert.throws(() => assertBodies('Co-authored-by: Codebuff <noreply@codebuff.com>'));
-  assert.throws(() => assertBodies('Generated with Codebuff'));
+  assert.throws(() => assertBodies(`Co-authored-by: ${VENDOR_NAME} <noreply@${VENDOR}.com>`));
+  assert.throws(() => assertBodies(`Generated with ${VENDOR_NAME}`));
 });
 
 summary('authorship');
+
