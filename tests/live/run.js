@@ -5662,6 +5662,90 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       autoFitSet.viewport === '420x320' && autoFit.inline === '404pxx304px',
       { ...autoFitSet, ...autoFit });
 
+    // El tamano guardado tiene que sobrevivir una recarga real. El panel vive
+    // en el iframe `/race/`, que se vuelve a montar: la marca `__ntaFresh`
+    // distingue la ventana nueva de la vieja, y se lee el panel nuevo, no el
+    // que la prueba anterior dejo en la maqueta.
+    const sizeBeforeReload = await cdp.evaluate(`(() => {
+      const win = document.querySelector('iframe').contentWindow;
+      const host = win.document.getElementById('nt-autotyper-panel');
+      const root = host && host.shadowRoot;
+      const panel = root && root.querySelector('.panel');
+      const grip = root && root.querySelector('.grip');
+      if (!grip || !panel) return { missing: true };
+      const rect = panel.getBoundingClientRect();
+      const send = (type, x, y) => grip.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, composed: true, button: 0,
+        pointerId: 12, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
+      }));
+      win.localStorage.removeItem('autoTyperPanelSize');
+      send('pointerdown', rect.right, rect.bottom);
+      send('pointermove', rect.right + 40, rect.bottom + 40);
+      send('pointerup', rect.right + 40, rect.bottom + 40);
+      const drag = panel.getBoundingClientRect();
+      win.__ntaFresh = 1;
+      return {
+        width: drag.width,
+        height: drag.height,
+        stored: JSON.parse(win.localStorage.getItem('autoTyperPanelSize') || 'null'),
+      };
+    })()`);
+    let sizeAfterReload = { missing: true };
+    try {
+      await cdp.send('Page.reload', { ignoreCache: true });
+      await waitFor(async () => (await cdp.evaluate(
+        `location.pathname === '/garage/' && document.readyState === 'complete' && Boolean(document.querySelector('iframe'))`
+      )), 15000, 'the garage page after the size reload');
+      // La maqueta no carga el userscript en la ventana de arriba: se inyecta
+      // otra vez, como en la recarga de la meta, para que el garaje vuelva.
+      await cdp.evaluate(fs.readFileSync(SCRIPT, 'utf8'));
+      await waitFor(async () => (await cdp.evaluate(
+        `Boolean(document.getElementById('nt-queue-panel'))`
+      )), 8000, 'the garage panel after the size reload');
+      await waitFor(async () => (await cdp.evaluate(`(() => {
+        const frame = document.querySelector('iframe');
+        const win = frame && frame.contentWindow;
+        const host = win && win.document.getElementById('nt-autotyper-panel');
+        const root = host && host.shadowRoot;
+        return Boolean(root && root.querySelector('.panel') && !win.__ntaFresh);
+      })()`)) === true, 20000, 'the panel after the size reload');
+      // El panel entra con una animacion de escala: se espera a que el tamano
+      // pintado coincida con el guardado antes de medirlo.
+      await waitFor(async () => (await cdp.evaluate(`(() => {
+        const win = document.querySelector('iframe').contentWindow;
+        const host = win && win.document.getElementById('nt-autotyper-panel');
+        const root = host && host.shadowRoot;
+        const panel = root && root.querySelector('.panel');
+        if (!panel) return false;
+        const stored = JSON.parse(win.localStorage.getItem('autoTyperPanelSize') || 'null');
+        if (!stored) return false;
+        const rect = panel.getBoundingClientRect();
+        return Math.abs(rect.width - stored.width) <= 1
+          && Math.abs(rect.height - stored.height) <= 1;
+      })()`)) === true, 3000, 'the restored panel size to settle');
+      sizeAfterReload = await cdp.evaluate(`(() => {
+        const win = document.querySelector('iframe').contentWindow;
+        const host = win.document.getElementById('nt-autotyper-panel');
+        const root = host && host.shadowRoot;
+        const panel = root && root.querySelector('.panel');
+        if (!panel) return { missing: true };
+        const rect = panel.getBoundingClientRect();
+        const inline = panel.style.width + 'x' + panel.style.height;
+        const stored = JSON.parse(win.localStorage.getItem('autoTyperPanelSize') || 'null');
+        win.localStorage.removeItem('autoTyperPanelSize');
+        panel.style.width = '';
+        panel.style.height = '';
+        return { width: rect.width, height: rect.height, inline, stored };
+      })()`);
+    } catch { /* la comprobacion siguiente lo reporta */ }
+    const sameSize = (a, b) => Boolean(a && b) && Math.abs(a.width - b.width) <= 1
+      && Math.abs(a.height - b.height) <= 1;
+    check('the saved panel size survives a real reload',
+      !sizeBeforeReload.missing && !sizeAfterReload.missing
+        && Boolean(sizeBeforeReload.stored) && sameSize(sizeBeforeReload.stored, sizeAfterReload.stored)
+        && sameSize(sizeAfterReload.stored, sizeAfterReload),
+      { before: sizeBeforeReload, after: sizeAfterReload });
+
     // La cabecera del garaje es el mismo control que la del panel de carrera:
     // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel
     // solo se podia mover con el puntero.
