@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.147 — 2026-12-04
+
+- Limpia el ritmo al cambiar de cuenta y revisa committers.
+
 ## 8.14.146 — 2026-12-04
 
 - Arma el nombre del vendedor por partes en la prueba de autoria.
