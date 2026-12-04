@@ -1,0 +1,791 @@
+# Changelog
+
+## 8.14.149 — 2026-12-04
+
+- La meta diaria se enciende desde su propia fila.
+
+## 8.14.148 — 2026-12-04
+
+- Show a daily race goal in the garage.
+- Deja explicito el alcance del guardia de autoria.
+
+## 8.14.147 — 2026-12-04
+
+- Limpia el ritmo al cambiar de cuenta y revisa committers.
+
+## 8.14.146 — 2026-12-04
+
+- Arma el nombre del vendedor por partes en la prueba de autoria.
+- Anade el guardia de autoria y el ritmo local del garaje.
+
+## 8.14.145 — 2026-12-03
+
+- Borra del historial la parada del watchdog retirado.
+
+## 8.14.144 — 2026-12-03
+
+- Da un solo dueno a la parada vieja y arregla Race Now del garaje.
+
+## 8.14.143 — 2026-12-03
+
+- Limpia la parada vieja del watchdog y mueve los pines.
+
+## 8.14.142 — 2026-12-03
+
+- Si hace carreras, las hace: fuera el paro por acreditacion.
+
+## 8.14.141 — 2026-12-03
+
+- Reuses the guarded reward value in the car branch of boxRewardText.
+
+## 8.14.140 — 2026-12-03
+
+- Keep an unreadable clock and car reward out of the panel text.
+- Pin the reloaded TUNE field and the account target.
+
+## 8.14.139 — 2026-12-03
+
+- Trim the goal range at startup without touching the panel.
+
+## 8.14.138 — 2026-12-03
+
+- Keep the goal under the account ceiling.
+
+## 8.14.137 — 2026-12-03
+
+- Stack the model WPM under the official number in the race card.
+
+## 8.14.136 — 2026-12-03
+
+- Keep the model tag out of the narrow race card.
+
+## 8.14.135 — 2026-12-03
+
+- Drop the deviation column from the narrow race card.
+
+## 8.14.134 — 2026-12-03
+
+- Freeze the panel status line while the visual bench seeds it.
+
+## 8.14.133 — 2026-12-03
+
+- Hide the LIVE watermark in the narrow column and size the age reserve from the text.
+
+## 8.14.132 — 2026-12-03
+
+- Reserve the LIVE age column and cover the Live view at 300 px.
+
+## 8.14.131 — 2026-12-02
+
+- Move the LIVE watermark clear of the age and keep the boot gate's read bound.
+
+## 8.14.130 — 2026-12-02
+
+- Give the LIVE card its watermark and count distinct storage keys at startup.
+
+## 8.14.129 — 2026-12-02
+
+- Polish the depth pass: a garage recess that reads, silent ghosts, restored capture profile.
+
+## 8.14.128 — 2026-12-02
+
+- Pin the profile goal in visual captures so the LIVE card always shoots in accent.
+
+## 8.14.127 — 2026-12-02
+
+- Fill the live card's session and watch rows across the grid.
+
+## 8.14.126 — 2026-12-02
+
+- Recess the garage's row list under its header so the interior matches the panel's depth.
+
+## 8.14.125 — 2026-12-02
+
+- Wrap the Config actions in two rows of three at every width and keep the live card's age corner clear.
+
+## 8.14.124 — 2026-12-02
+
+- Add depth to the panel and garage: a top sheen, layered shadows, card header rules, recessed tiles and quiet watermark icons.
+- Show the live race in the panel preview and theme montage.
+
+## 8.14.123 — 2026-12-02
+
+- Correct the theme contract comment, ease the card hover, and fail the checks when panel and garage hairlines drift.
+- Recapture the Windows baselines after the panel cleanup and the flat garage finish.
+
+## 8.14.122 — 2026-12-02
+
+- Give the panel's flat finish a single owner and drop the garage's scanlines and halo, so both surfaces share one clean chrome.
+- Recapture the Windows baselines with the neutral chrome and the live card accent.
+
+## 8.14.121 — 2026-12-02
+
+- Quiet the panel and garage chrome: neutral hairlines, a softer halo, and an accent edge only on the live card, so the sections read without neon borders.
+- Regenerate the Windows baselines after wrapping the narrow Config actions.
+
+## 8.14.120 — 2026-12-02
+
+- Wrap the six Config actions into two rows at 300 px so the last button is no longer cut off.
+- Regenerate the Windows baselines after the 9 px account labels and the wrapped narrow status line.
+
+## 8.14.119 — 2026-12-02
+
+- Raise the last 7 px account label to 9 px, wrap the status line at 300 px, and fail the checks on any panel font below 9 px.
+- Regenerate the Windows baselines with the 9 px labels; all 24 captures render without clipping.
+
+## 8.14.118 — 2026-12-02
+
+- Sube a 9 px las etiquetas mas pequenas del panel y recorta el glow del titulo: el texto fino se veia borroso a escala 1x.
+
+## 8.14.117 — 2026-12-02
+
+- Saca el keep-alive y el AFK del panel a su propio fragmento: 523 lineas fuera del archivo mas grande, sin cambiar el comportamiento.
+- Describe en el mapa de fragmentos que 85 tambien decide si una parada anterior sigue reteniendo la cola.
+
+## 8.14.116 — 2026-12-02
+
+- Mueve stoppedRecently a los ayudantes de cola, donde encaja con la politica y no con los ayudantes de pagina.
+- Regenerate the Windows baselines after the rest day row was removed.
+
+## 8.14.115 — 2026-12-02
+
+- Mueve stoppedRecently al fragmento de ayudantes de pagina, el ultimo que no leia nada de runQueue.
+
+## 8.14.114 — 2026-12-02
+
+- Saca de runQueue los once ayudantes que no leen nada de su scope; la funcion de 4.600 lineas deja de anidarlos.
+
+## 8.14.113 — 2026-12-02
+
+- Deja cada comentario junto a su funcion: el de requestGaragePaint vuelve a su sitio y absentValue conserva el suyo.
+
+## 8.14.112 — 2026-12-02
+
+- Comparte la regla de dato ausente entre panel y CSV, y trata null o cadena vacia como espera desconocida en vez de cero.
+
+## 8.14.111 — 2026-12-02
+
+- Lee importes y esperas con una sola regla de dato legible, para que un valor ausente no dependa de que cada rama lo recuerde.
+
+## 8.14.110 — 2026-12-02
+
+- Un premio de coche sin identificador deja de leerse como «car #undefined», con la misma regla de dato ausente que el resto del panel.
+
+## 8.14.109 — 2026-12-02
+
+- A missing wait or reward never prints NaN.
+
+## 8.14.108 — 2026-12-02
+
+- Settle queued waits when the worker clock dies.
+- Prove the account card has no rest row.
+- Ask the calendar for a year instead of for property names.
+- Look for a rest gate across a whole year.
+
+## 8.14.107 — 2026-12-01
+
+No more rest days.
+
+- The account no longer takes a deterministic day off every week: the rest-day
+  hash, its gate, its panel row and its garage reason are gone. The daytime
+  curve (about 5% slower at night) stays, so the pace still follows the clock
+  and the queue never stops for the calendar.
+- A profile that had rest days scheduled simply keeps racing: there is no stored
+  flag to migrate, the gate no longer exists.
+
+## 8.14.106 — 2026-12-01
+
+An AFK profile that never opens TUNE keeps racing.
+
+- A profile upgraded from schema 1 with AFK already on was read with the
+  interlock off (its old behavior), but the first save turned the interlock on
+  while the keep-alive stayed off: after a reload, hidden races were held and
+  the account looked idle. At boot, that state now arms the keep-alive and the
+  next click in the page starts the audio, so hidden races resume instead of
+  waiting forever.
+- The AFK switch now uses the keep-alive and interlock setters, so one owner
+  logs, notes and paints each preference, and the live suite covers the
+  keep-alive switch click again.
+
+## 8.14.105 — 2026-12-01
+
+AFK races keep their audio in the same click.
+
+- AFK farming needs a near-silent audio context to stop Chrome from freezing
+  the hidden tab, but that was a second switch with its own click. Turning AFK
+  on now turns the keep-alive and the interlock on in the same gesture, so the
+  hidden tab keeps typing instead of losing the race to a freeze.
+- The AFK interlock is on in a saved profile: a hidden tab with no confirmed
+  running keep-alive is held instead of opening a race that a freeze would end
+  in a disqualification. A legacy schema-1 profile keeps its old behavior until
+  its first save, and the interlock can be turned off in TUNE.
+
+## 8.14.104 — 2026-12-01
+
+Missing counters no longer pretend to be clean runs.
+
+- A session or day row without `dq` or `boxes` used to export `0` through `| 0`,
+  which made "not reported" look like a measured clean result. Both columns now
+  use the missing-aware integer helper.
+
+## 8.14.103 — 2026-12-01
+
+Whitespace is missing data.
+
+- A stored `' '` passed through `Number()` as `0`, so a missing race could become
+  a real row and a missing WPM with a known target could export a `-100%`
+  deviation. Whitespace now stays empty, and a zero place is not a placing.
+
+## 8.14.102 — 2026-12-01
+
+The CSV distinguishes unknown from zero.
+
+- Missing `null`, empty and absent samples stay empty instead of becoming fake
+  zeros for accuracy, cash, XP or nitro counts.
+- Each race row also carries model, server and game WPM, so the spreadsheet
+  keeps the provenance the panel shows.
+
+## 8.14.101 — 2026-12-01
+
+One row per race, not just per session.
+
+- The history CSV now includes every measured race with its own WPM, target,
+  deviation, accuracy, place, reward and nitro counters. The race rows use the
+  same 18-column schema as sessions and days.
+- The session warning test answers the prompt from a real hidden tab, covering
+  the browser path the queue actually uses.
+
+## 8.14.100 — 2026-12-01
+
+- fix(session): keep the warning watcher beside the handler it drives
+
+## 8.14.99 — 2026-12-01
+
+- fix(session): answer the logout warning without the queue
+- test: restrict the GitHub identity to merge commits
+- test: reject external commit identities
+- test: fail on external attribution trailers
+- test: pin the required archive and panel map rows
+- test(visual): keep the seed error when unfreezing fails
+- test: pin the frozen archive and scope the panel map gate
+- fix(release): bump and check the lockfile version
+
+## 8.14.98 — 2026-11-30
+
+- fix: clear the visual pin without pinning a zero target
+- test(visual): accept the 8.14.97 Windows baselines
+
+## 8.14.97 — 2026-11-30
+
+- test(visual): reset the capture pins and name the lock budget
+- test(visual): accept the 8.14.96 Windows baselines
+
+## 8.14.96 — 2026-11-30
+
+- fix(panel): repaint the account card when the race target changes
+- test(visual): pin the target before the theme gallery
+- test(visual): pin the displayed race target
+- test(visual): pin the target series for reproducible screenshots
+- test(visual): freeze the notice ring during log captures
+- fix(guard): wait out the action lock before dropping a queue action
+- fix(guard): handle a missing lease during role refresh
+- fix(visual): make captures deterministic and keep tab actions
+- fix(guard): retry a transient lease claim before dropping a queue action
+- fix: sync the lockfile version with the 8.14.89 release
+- fix(guard): make the tab lease atomic with a token
+- feat(panel): remember the tab, restore focus and split the garage sheet
+- feat(garage): move the panel with the keyboard and Home
+- fix(stop): keep a manual stop until an explicit resume
+- build(lint): gate the built bundle with no-undef
+- fix(garage): repaint after freeze and AFK changes
+- feat(guard): stop the queue when the site stops crediting races
+- fix(queue): serialize tab actions with a short Web Lock (#27)
+- fix(profile): reject stale account responses in flight (#26)
+- fix(profile): clear race state when the account changes (#25)
+- fix(guard): fail closed when coordination is unavailable (#24)
+- fix(release): validate Gist metadata outside shell (#23)
+- feat(api): expose a read-only integration surface (#22)
+- fix(panel): refresh challenges on race results (#21)
+- test(ui): guard palette parity between both sheets (#20)
+- perf(panel): keep garage heartbeats free of DOM writes (#19)
+- perf(panel): keep idle ticks free of DOM writes (#18)
+- test(browsers): boot the userscript in Firefox and WebKit (#16)
+- feat(panel): clean streak, result flash and install-now (#15)
+- feat(panel): motion levels, ambient loops and auto-install countdown (#14)
+- feat(a11y): audit WCAG contrast and add narrow visual baselines (#13)
+- feat(brand): redraw the wraith mark and refresh the README art (#11)
+- fix(panel): give the garage sheet the same design floor as the race panel (#10)
+- refactor(design): tokenise state inks and close the Hallmark floor (#8)
+- test(live): widen the boot budget for shared CI runners (#7)
+- fix(pace): keep the race drift inside the band the panel shows (#6)
+- fix(update): serve updates from releases and harden the panel (#4)
+- perf(panel): defer panel assets, test the queue policy and bound the repaint (#3)
+- feat(panel): RGB Lab, Race Focus and rhythm chart (#2)
+- feat(panel): add contextual adaptive UI (#1)
+
+## 8.14.95 — 2026-11-30
+
+- test(visual): pin the displayed race target
+
+## 8.14.94 — 2026-11-30
+
+- test(visual): pin the target series for reproducible screenshots
+
+## 8.14.93 — 2026-11-30
+
+- test(visual): freeze the notice ring during log captures
+
+## 8.14.92 — 2026-11-30
+
+- fix(guard): wait out the action lock before dropping a queue action
+- fix(guard): handle a missing lease during role refresh
+
+## 8.14.91 — 2026-11-30
+
+- fix(visual): make captures deterministic and keep tab actions
+
+## 8.14.90 — 2026-11-30
+
+- fix(guard): retry a transient lease claim before dropping a queue action
+- fix: sync the lockfile version with the 8.14.89 release
+
+## 8.14.89 — 2026-11-26
+
+- fix(guard): make the tab lease atomic with a token
+
+## 8.14.88 — 2026-11-26
+
+- feat(panel): remember the tab, restore focus and split the garage sheet
+
+## 8.14.87 — 2026-11-26
+
+- feat(garage): move the panel with the keyboard and Home
+
+## 8.14.86 — 2026-11-25
+
+- fix(stop): keep a manual stop until an explicit resume
+
+## 8.14.85 — 2026-11-25
+
+- build(lint): gate the built bundle with no-undef
+- fix(garage): repaint after freeze and AFK changes
+
+## 8.14.84 — 2026-11-25
+
+- feat(guard): stop the queue when the site stops crediting races
+
+## 8.14.83 — 2026-11-24
+
+- fix(queue): serialize tab actions with a short Web Lock (#27)
+
+## 8.14.82 — 2026-11-24
+
+- fix(profile): reject stale account responses in flight (#26)
+
+## 8.14.81 — 2026-11-24
+
+- fix(profile): clear race state when the account changes (#25)
+
+## 8.14.80 — 2026-11-24
+
+- fix(guard): fail closed when coordination is unavailable (#24)
+
+## 8.14.79 — 2026-11-24
+
+- fix(release): validate Gist metadata outside shell (#23)
+
+## 8.14.78 — 2026-11-24
+
+- feat(api): expose a read-only integration surface (#22)
+
+## 8.14.77 — 2026-11-24
+
+- fix(panel): refresh challenges on race results (#21)
+- test(ui): guard palette parity between both sheets (#20)
+
+## 8.14.76 — 2026-11-24
+
+- perf(panel): keep garage heartbeats free of DOM writes (#19)
+
+## 8.14.75 — 2026-11-24
+
+- perf(panel): keep idle ticks free of DOM writes (#18)
+- test(browsers): boot the userscript in Firefox and WebKit (#16)
+
+## 8.14.74 — 2026-11-24
+
+- feat(panel): clean streak, result flash and install-now (#15)
+
+## 8.14.73 — 2026-11-24
+
+- feat(panel): motion levels, ambient loops and auto-install countdown (#14)
+
+## 8.14.72 — 2026-11-24
+
+- feat(a11y): audit WCAG contrast and add narrow visual baselines (#13)
+
+## 8.14.71 — 2026-11-24
+
+- feat(brand): redraw the wraith mark and refresh the README art (#11)
+
+## 8.14.70 — 2026-11-24
+
+- fix(panel): give the garage sheet the same design floor as the race panel (#10)
+
+## 8.14.69 — 2026-11-24
+
+- refactor(design): tokenise state inks and close the Hallmark floor (#8)
+
+## 8.14.68 — 2026-11-24
+
+- test(live): widen the boot budget for shared CI runners (#7)
+- fix(pace): keep the race drift inside the band the panel shows (#6)
+
+## 8.14.67 — 2026-11-24
+
+- fix(update): serve updates from releases and harden the panel (#4)
+
+## 8.14.66 — 2026-11-24
+
+- perf(panel): defer panel assets, test the queue policy and bound the repaint (#3)
+
+## 8.14.65 — 2026-11-24
+
+- feat(panel): RGB Lab, Race Focus and rhythm chart (#2)
+
+## 8.14.64 — 2026-11-23
+
+- feat(panel): add contextual adaptive UI (#1)
+
+## 8.14.63 — 2026-11-23
+
+- feat(panel): the account card says when it will race and when it will rest
+- feat(calendar): give the account rest days and a night curve
+- feat(pace): give every race its own pace and accuracy inside the band
+
+## 8.14.62 — 2026-11-23
+
+- feat(panel): readable labels, reduced motion and a spoken race state
+
+## 8.14.61 — 2026-11-23
+
+- feat(pace): make the top-share rule depend on each account, not on a number
+
+## 8.14.60 — 2026-11-23
+
+- feat(pace): aim at the account's own top speed, not at its average
+
+## 8.14.59 — 2026-11-23
+
+- feat(panel): keep every WPM a whole number
+
+## 8.14.58 — 2026-11-23
+
+- refactor(queue): move the 16 helpers that carry no queue state out of runQueue
+- refactor(tests): move the visual capture out of run.js
+- feat(visual): record the two values that change by themselves
+
+## 8.14.57 — 2026-11-22
+
+- refactor(panel): move the shadow-root markup out of createPanel
+- feat(tools): map a module before splitting it
+
+## 8.14.56 — 2026-11-22
+
+- refactor(panel): move the rail and the slider fills
+
+## 8.14.55 — 2026-11-22
+
+- refactor(panel): move the theme block and the storage bridges
+- test(source): gate loose equality, debugger and focused tests
+- refactor(panel): move the stylesheet into its own module
+- fix(tools): keep the launcher readable in any console
+- feat(tools): add the overnight launcher and the night runbook
+- fix(visual): seed the day on the frozen page and fail when it does not land
+- fix(harness): close the tab instead of leaking it
+- feat(visual): let accept and compare target a subset of shots
+
+## 8.14.54 — 2026-11-22
+
+- fix(guard): keep the elected copy when the registry is trimmed
+- fix(pace): hold the ceiling from the first keystroke and prove it in the harness
+- test: fail when src/ and the build manifest disagree
+- fix(test): make npm test the synced offline gate and keep the harness apart
+- fix(build): stop rewriting the artifacts on line-ending drift
+- test: cover the tune, log and garage views in the visual regression
+
+## 8.14.53 — 2026-11-19
+
+- feat: add a recent accuracy readout
+- test: refresh the visual baselines for 8.14.52
+
+## 8.14.52 — 2026-11-18
+
+- feat: add panel visual regression and a live readout
+- fix: stamp canary builds with the checked-out commit
+
+## 8.14.51 — 2026-11-18
+
+- feat: add a separate canary release channel
+
+## 8.14.50 — 2026-11-18
+
+- fix: only redact real secrets in the flight recorder
+
+## 8.14.49 — 2026-11-18
+
+- feat: add AFK safety interlock, health center and flight recorder
+
+## 8.14.48 — 2026-11-18
+
+- feat: add a GitHub fallback for update checks
+
+## 8.14.47 — 2026-11-18
+
+- feat: keep AFK health fresh and allow freeze reset
+- fix: compare build output without line-ending noise
+
+## 8.14.46 — 2026-11-16
+
+- fix: keep build output out of release metadata
+- feat: split userscript into modules and improve AFK, UI and updates
+
+## 8.14.45 — 2026-11-16
+
+- feat: add optional silent AFK keep-alive
+
+## 8.14.44 — 2026-11-16
+
+- feat: hold races while offline and keep the queue tick alive
+
+## 8.14.43 — 2026-11-16
+
+- feat: sync AFK farming between the race panel and garage
+
+## 8.14.42 — 2026-11-16
+
+- feat: refresh account calibration by races and retry monthly pages
+
+## 8.14.41 — 2026-11-16
+
+- feat: add instant settings filter to TUNE
+
+## 8.14.40 — 2026-11-16
+
+- feat: show account health and retry failed stats reads
+
+## 8.14.39 — 2026-11-16
+
+- fix: read the full account before the first race after a switch
+
+## 8.14.38 — 2026-11-16
+
+- feat: calibrate each account and send stickers every race
+
+## 8.14.37 — 2026-11-16
+
+- fix: prevent inactivity DQs and surface updates and real targets
+
+## 8.14.36 — 2026-11-16
+
+- fix: stop automatic pace from lowering the target
+
+## 8.14.35 — 2026-11-15
+
+- feat: keep the garage update reachable when folded
+
+## 8.14.34 — 2026-11-15
+
+- feat: audit lifetime calibration and keep the last complete snapshot
+- test: bring the lease owner forward before checking the typing lock
+
+## 8.14.33 — 2026-11-15
+
+- feat: give the garage update button a download icon
+
+## 8.14.32 — 2026-11-15
+
+- feat: show the new version in the garage update button
+
+## 8.14.31 — 2026-11-15
+
+- feat: show the update control in the garage panel
+
+## 8.14.30 — 2026-11-15
+
+- fix: anchor pace calibration to the lifetime average
+- test: give the Web Lock handoff more time
+
+## 8.14.29 — 2026-11-15
+
+- fix: identify a tab by document/window.name instead of cloned sessionStorage
+- fix: elect the typing tab with the Web Locks API and release the lock on standby
+- fix: discard partial races when the app disappears or refuses keys
+- fix: keep the pause guard armed during the countdown and on the worker clock
+- fix: hold the Web Lock across breaks to opt out of Energy Saver freeze, and release it on freeze/resume
+- fix: make liveSituation a pure read so panel paints do not change roles
+- feat: disqualification modal always exits through Garage, never Try Again
+- test: require the primary tab to hold the Web Lock and follow the lease handoff
+
+## 8.14.28 — 2026-11-15
+
+- feat: live race watchdog with real phase, lease owner and accepted-key age
+- fix: standby copies now see the active copy's progress before rescuing the turn
+- fix: the watchdog stays out of results and only rescues inside a live race loop
+
+## 8.14.27 — 2026-11-15
+
+- fix: recover a live race when the standby tab stops typing
+- fix: expose the tab lease in the diagnostic report
+
+## 8.14.26 — 2026-11-15
+
+- fix: keep a terminal account ban stopped until it is cleared
+- fix: keep the queue paused until Resume after a ban is cleared
+- fix: keep login recovery from rearming a terminal stop
+- fix: keep a live race tab ahead of the garage tab
+- fix: stop a live race from abandoning itself after 6 s
+- fix: fall back to the timer when the worker clock does not answer
+- test: cover a terminal ban after 24 h
+
+## 8.14.25 — 2026-11-14
+
+- test: measure the folded panel by DOM work
+- feat: separate permanent bans from manual stops
+
+## 8.14.24 — 2026-11-14
+
+- feat: stop automation on a terminal account ban
+
+## 8.14.23 — 2026-11-14
+
+- feat: summarize recent stops by reason in the garage
+
+## 8.14.22 — 2026-11-14
+
+- fix: carry the stop reason into the race panel
+
+## 8.14.21 — 2026-11-14
+
+- test: allow background storage reads during panel startup
+- test: make panel performance checks robust at sub-ms resolution
+- fix: show why the garage is stopped and for how long
+
+## 8.14.20 — 2026-11-14
+
+- fix: keep the garage stop available while a race is live
+
+## 8.14.19 — 2026-11-14
+
+- fix: add a real stop control to the garage
+
+## 8.14.18 — 2026-11-14
+
+- fix: keep a single update control in the header
+
+## 8.14.17 — 2026-11-14
+
+- fix: wait out the site block before opening another race
+
+## 8.14.16 — 2026-11-14
+
+- feat: add an always-visible GitHub Update link and a simpler, flatter panel layout
+
+## 8.14.15 — 2026-11-14
+
+- feat: give the panel and garage the Nitro Wraith mark
+- privacy: replace the third-party userscript icon and omit the referrer on update checks
+
+## 8.14.14 — 2026-11-14
+
+- perf: lazy-mount panel views and trim startup reads
+
+## 8.14.13 — 2026-11-14
+
+- fix: paint a completed challenge without waiting for idle cadence
+- perf: halve panel paints while the bot is waiting
+
+## 8.14.12 — 2026-11-14
+
+- perf: cut redundant panel work and social refreshes
+
+## 8.14.11 — 2026-11-14
+
+- feat: keep pace always synced to account stats
+
+## 8.14.10 — 2026-11-14
+
+- feat: calibrate pace to the account's own WPM
+- test: seed today's summary for the panel screenshot
+- test: size the screenshot viewport for the full live panel
+
+## 8.14.9 — 2026-11-14
+
+- test: force only the screenshot paint, not every debug patch
+- test: force the panel repaint when seeding screenshot state
+- test: log the seeded panel state for screenshot debugging
+
+## 8.14.8 — 2026-11-14
+
+- test: stop the boot loop before seeding panel screenshots
+- fix: repaint the week card when completed challenges change
+
+## 8.14.7 — 2026-11-14
+
+- test: seed a live panel for the theme captures
+- test: capture the panel themes from the browser harness
+
+## 8.14.6 — 2026-11-13
+
+- feat: refresh the project page and trim background scans
+
+## 8.14.5 — 2026-11-13
+
+- perf: paint the idle panel once per second
+
+## 8.14.4 — 2026-11-13
+
+- perf: throttle optional DOM scans while racing
+- test: count panel DOM mutations while folded and hidden
+- test: compare panel performance while folded and hidden
+
+## 8.14.3 — 2026-11-13
+
+- feat: group the TUNE view into rhythm, limits and automation
+
+## 8.14.2 — 2026-11-13
+
+- Paint the live panel at the game HUD rate (1 Hz) and skip the full DOM paint
+  while the panel is folded or the tab is in the background.
+- Cache the day summary and 7-day history, invalidate them immediately on
+  storage changes, and reuse one modal read per queue tick.
+- Remove paint-heavy panel effects (boot blur, sparkline drop shadow, animated
+  RGB swatch) and pause RGB while racing or folded.
+- Add view headers, rail tooltips, ARIA tabs with keyboard navigation, a global
+  race progress line, a stable footer, and guarded DOM writes.
+- Fix the season card so it repaints after the panel is rebuilt.
+
+## 8.14.1 — 2026-11-13
+
+- Refresh the read-only Friends/Team panel on focus, visibility, and route changes.
+- Add a 12-second timeout to the three social GET requests.
+- Show a visible `updated` row with `refreshing…`, age, or `retry`.
+- Scope the social cache to the active account and ignore late responses after an account switch.
+- Stop background polling while the tab is hidden.
+- Only rewrite `aria-live` values when the count changes.
+- Accept `totalFriends`, `teamTag`, and `teamRoleName` as profile fallbacks.
+- Publish `nitro-wraith.*` in the Gist at revision
+  `e3704655653c71fe3ff0427c7f86fc5707168316`; the old
+  `nitrotype-autotyper.*` files remain for compatibility.
+
+## 8.14.0 — 2026-11-12
+
+- Add the read-only Friends/Team panel.
+- Show friends, online friends, pending requests, and team tag/role.
+- Use only three GET requests; never accept, deny, invite, apply, or send.
+- Keep the race queue disarmed on `/friends` and `/team`.
+
+## 8.13.0 — 2026-11-12
+
+- Import the userscript, browser harness, documentation, and export tool.
+- Exclude browser sessions, local exports, and generated account histories.

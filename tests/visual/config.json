@@ -1,0 +1,17 @@
+{
+  "themes": ["carbon", "aurora", "sunset", "ice", "violet", "rgb"],
+  "views": ["stats", "tune", "log", "garage"],
+  "states": ["idle", "racing", "stopped"],
+  "maxDiffRatio": 0.0025,
+  "channelTolerance": 12,
+  "viewport": {
+    "width": 520,
+    "height": 1200,
+    "deviceScaleFactor": 2
+  },
+  "narrow": {
+    "width": 300,
+    "height": 1200,
+    "deviceScaleFactor": 2
+  }
+}
