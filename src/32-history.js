@@ -109,13 +109,24 @@
   // el banco necesita para probar el tope sin teclear una carrera entera.
   // El ritmo local guarda el final y la duracion de cada carrera medida: es la
   // materia prima de las carreras/hora y de los minutos quietos del garaje. Se
-  // conservan 24 h con un tope, y nada sale de este navegador.
+  // conservan 24 h con un tope, y nada sale de este navegador. El ritmo es de
+  // una cuenta: al cambiar de cuenta el de la anterior no puede pintarse.
   const RACE_PACE_KEY = 'ntQueue:raceLog';
+  const RACE_PACE_ACCOUNT = 'ntQueue:raceLogAccount';
   const RACE_PACE_MAX = 240;
   const RACE_PACE_KEEP_MS = 24 * 60 * 60 * 1000;
 
   function racePaceLog() {
     try {
+      const account = readAccountIdentity() || 'guest';
+      const stored = localStorage.getItem(RACE_PACE_ACCOUNT) || '';
+      if (stored !== account) {
+        // Cambio de cuenta (o invitado): se borra el ritmo ajeno en vez de
+        // enseñar el de la sesion anterior.
+        localStorage.removeItem(RACE_PACE_KEY);
+        localStorage.removeItem(RACE_PACE_ACCOUNT);
+        return [];
+      }
       const list = JSON.parse(localStorage.getItem(RACE_PACE_KEY) || '[]');
       return Array.isArray(list) ? list : [];
     } catch {
@@ -130,12 +141,15 @@
     // ritmo: apuntarla falsearia la media y el tiempo quieto.
     if (start <= 0 || end <= start || end - start > 30 * 60000) return;
     try {
+      const account = readAccountIdentity() || 'guest';
       const now = Date.now();
+      const stored = localStorage.getItem(RACE_PACE_ACCOUNT) || '';
       const list = racePaceLog()
         .filter((entry) => entry && Number(entry.at) >= now - RACE_PACE_KEEP_MS)
         .slice(-RACE_PACE_MAX + 1);
       list.push({ at: end, ms: end - start });
       localStorage.setItem(RACE_PACE_KEY, JSON.stringify(list));
+      if (stored !== account) localStorage.setItem(RACE_PACE_ACCOUNT, account);
     } catch {
       /* almacenamiento bloqueado: el ritmo queda sin muestra */
     }
