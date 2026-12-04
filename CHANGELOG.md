@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.149 — 2026-12-04
+
+- La meta diaria se enciende desde su propia fila.
+
 ## 8.14.148 — 2026-12-04
 
 - Show a daily race goal in the garage.
