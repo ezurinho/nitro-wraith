@@ -54,6 +54,14 @@
     };
   }
 
+  // La etiqueta del tirador es texto ASCII y puro: el arrastre y el teclado
+  // muestran el mismo "340 x 260" sin leer el DOM.
+  function panelSizeLabel(width, height) {
+    const w = Math.max(0, Math.round(Number(width) || 0));
+    const h = Math.max(0, Math.round(Number(height) || 0));
+    return w + ' x ' + h;
+  }
+
   function panelSizeParse(raw) {
     if (!raw) return null;
     try {
@@ -78,9 +86,36 @@
     let startHeight = 0;
     let startX = 0;
     let startY = 0;
+    let hideTimer = 0;
 
-    const apply = (width, height) => options.apply(
-      panelSizeClamp(width, height, window.innerWidth, window.innerHeight));
+    // La medida es un atributo del propio tirador: el CSS la pinta mientras
+    // dura el arrastre y no hay nodos nuevos que puedan romper el panel.
+    const hideSize = (after = 0) => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = 0;
+      const clear = () => {
+        delete grip.dataset.size;
+        hideTimer = 0;
+      };
+      if (after > 0) {
+        hideTimer = setTimeout(clear, after);
+        return;
+      }
+      clear();
+    };
+
+    const showSize = (width, height) => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = 0;
+      grip.dataset.size = panelSizeLabel(width, height);
+    };
+
+    const apply = (width, height) => {
+      const size = panelSizeClamp(width, height, window.innerWidth, window.innerHeight);
+      options.apply(size);
+      showSize(size.width, size.height);
+      return size;
+    };
 
     grip.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
@@ -108,6 +143,7 @@
       if (!resizing) return;
       resizing = false;
       options.save();
+      hideSize();
     };
 
     grip.addEventListener('pointerup', stop);
@@ -116,11 +152,13 @@
       event.preventDefault();
       options.reset();
     });
+    grip.__ntaResizable = true;
     grip.addEventListener('keydown', (event) => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
       event.preventDefault();
       if (event.key === 'Home') {
         options.reset();
+        hideSize();
         return;
       }
       const panel = options.panel();
@@ -131,6 +169,7 @@
       const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
       apply(width, height);
       options.save();
+      hideSize(900);
     });
   }
 

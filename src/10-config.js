@@ -40,6 +40,10 @@
       // con el para que el planificador tenga sitio (sin el, el rango se
       // recortaba a 120 y el top solo servia de adorno).
       topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
+      // Un top es una carrera suelta; la media es lo que la cuenta sostiene.
+      // El objetivo por top nunca pide mas de un 8% sobre esa media: 196
+      // contra 120-130 no se alcanza nunca y el panel lo ensenaba igual.
+      topOverAverageMax: 1.08,
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
       // que recuperar. Es una comparacion de la cuenta consigo misma, no un

@@ -108,6 +108,22 @@
         .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
         .panel[data-collapsed="true"] .grip { display: none; }
 
+        /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+        .grip[data-size]::after {
+          content: attr(data-size);
+          position: absolute;
+          right: 14px; bottom: 10px;
+          padding: 2px 6px;
+          border-radius: 6px;
+          border: 1px solid var(--line-strong);
+          background: var(--bg-hi);
+          color: var(--ink);
+          font: 600 10px/1.4 var(--font-mono);
+          letter-spacing: .02em;
+          white-space: nowrap;
+          pointer-events: none;
+        }
+
         /* ---------- temas --------------------------------------------------- */
         /* Carbon es la piel de siempre. Las demas solo mueven el acento y el
            fondo: bordes, halos, rellenos y barras salen de --acc con color-mix,
