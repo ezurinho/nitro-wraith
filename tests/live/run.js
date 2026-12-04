@@ -5322,6 +5322,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     await cdp.evaluate(`(() => {
       const now = Date.now();
       sessionStorage.setItem('ntQueue:armedAt', String(now - 8 * 60000));
+      const account = (window.__ntaDebug && window.__ntaDebug.accountIdentity()) || 'guest';
+      localStorage.setItem('ntQueue:raceLogAccount', account);
       localStorage.setItem('ntQueue:raceLog', JSON.stringify([
         { at: now - 1 * 60000, ms: 30000 },
         { at: now - 2 * 60000, ms: 30000 },
@@ -5355,6 +5357,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       paceUi);
     await cdp.evaluate(`(() => {
       localStorage.removeItem('ntQueue:raceLog');
+      localStorage.removeItem('ntQueue:raceLogAccount');
       sessionStorage.setItem('ntQueue:armedAt', String(Date.now()));
       return true;
     })()`);

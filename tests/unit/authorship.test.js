@@ -35,12 +35,12 @@ function git(args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 }
 
-function assertAuthors(text) {
+function assertIdentities(text) {
   for (const line of String(text || '').split('\n').filter(Boolean)) {
     const match = /^(.*?)\s*<([^>]+)>$/.exec(line.trim());
-    assert.ok(match, `unreadable author line: ${line}`);
-    assert.equal(match[1].trim(), OWNER, `another author: ${line.trim()}`);
-    assert.ok(OWNER_MAILS.has(match[2].trim()), `another author email: ${line.trim()}`);
+    assert.ok(match, `unreadable identity line: ${line}`);
+    assert.equal(match[1].trim(), OWNER, `another author or committer: ${line.trim()}`);
+    assert.ok(OWNER_MAILS.has(match[2].trim()), `another identity email: ${line.trim()}`);
   }
 }
 
@@ -57,15 +57,22 @@ function assertBodies(text) {
   }
 }
 
-test('every non-merge commit is authored and co-authored only by ezurinho', () => {
-  assertAuthors(git(['log', '--no-merges', '--format=%an <%ae>']));
-  assertBodies(git(['log', '--no-merges', '--format=%B']));
+// La pagina de contribuidores de GitHub cuenta la rama por defecto, no las
+// ramas viejas abandonadas: mirar esas refs pediria reescribir historia que
+// nadie pidio. Se miran autores, committers y fusiones de main.
+test('every commit on the default branch is authored and committed only by ezurinho', () => {
+  assertIdentities(git(['log', 'main', '--format=%an <%ae>%n%cn <%ce>']));
+  assertBodies(git(['log', 'main', '--format=%B']));
 });
 
-test('a fake author, a fake co-author or an AI trailer is rejected', () => {
-  assert.throws(() => assertAuthors('Mallory <mallory@example.com>'));
+test('a fake author, committer, co-author or AI trailer is rejected', () => {
+  assert.throws(() => assertIdentities('Mallory <mallory@example.com>'));
+  assert.throws(() => assertIdentities(
+    `${OWNER} <300234059+ezurinho@users.noreply.github.com>\nMallory <mallory@example.com>`
+  ));
   assert.throws(() => assertBodies(`Co-authored-by: ${VENDOR_NAME} <noreply@${VENDOR}.com>`));
   assert.throws(() => assertBodies(`Generated with ${VENDOR_NAME}`));
+  assert.throws(() => assertBodies(`Merge pull request #1\n\nGenerated with ${VENDOR_NAME}`));
 });
 
 summary('authorship');
