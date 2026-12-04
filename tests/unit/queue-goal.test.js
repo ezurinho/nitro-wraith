@@ -12,7 +12,7 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const { goalProgressFor } = loadFragment('36-queue-policy.js', ['goalProgressFor']);
+const { goalProgressFor, goalNext } = loadFragment('36-queue-policy.js', ['goalProgressFor', 'goalNext']);
 
 function configSandbox(store) {
   return {
@@ -69,6 +69,17 @@ test('the day count rolls over at local midnight', () => {
   const goal = goalProgressFor(out.todayRead(), 20);
   assert.equal(goal.races, 0, 'yesterday does not count against today');
   assert.equal(goal.text, '0/20 races');
+});
+
+test('a click cycles off, 5, 10, 15, 20, 25 and back to off', () => {
+  assert.equal(goalNext(0), 5);
+  assert.equal(goalNext(5), 10);
+  assert.equal(goalNext(10), 15);
+  assert.equal(goalNext(15), 20);
+  assert.equal(goalNext(20), 25);
+  assert.equal(goalNext(25), 0, 'the last step turns the goal off');
+  assert.equal(goalNext(12), 15, 'a value between steps jumps forward');
+  assert.equal(goalNext(-4), 5, 'junk starts from off');
 });
 
 summary('queue goal');

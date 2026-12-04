@@ -1997,7 +1997,19 @@
         openUpdateDownload();
       });
 
-      refs.diagBtn.addEventListener('click', async (event) => {
+    // La meta diaria es su propia fila: un clic sube al siguiente escalon
+    // (off, 5, 10, 15, 20, 25, off) y lo guarda, asi se enciende sin
+    // abrir la consola.
+    refs.goal.addEventListener('click', (event) => {
+      event.preventDefault();
+      const next = goalWrite(goalNext(goalValue()));
+      queueWhy(next > 0
+        ? `Daily goal: ${next} races today (click the row to change it).`
+        : 'Daily goal off (click the row to set one).');
+      paintGaragePanel();
+    });
+
+    refs.diagBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         const report = queueDiagnostic();
         console.log(`%c[NTAuto · queue] diagnostic\n${report}`, 'color:#4ea1ff;font-weight:bold');
@@ -2674,14 +2686,16 @@
 
       // Meta diaria: una fila sola, solo con la meta encendida y la cola
       // armada; apagada no ocupa sitio en el garaje.
-      const goalNow = goalProgressFor(day, store.get('raceGoal', CONFIG.goals.racesPerDay));
+      const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
-      setHidden(qpanel.goalRow, !(goalNow.on && goalArmed));
-      if (goalNow.on && goalArmed) {
-        setText(qpanel.goal, goalNow.text);
-        setTitle(qpanel.goalRow, goalNow.done
-          ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races.`
-          : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go.`);
+      setHidden(qpanel.goalRow, !goalArmed);
+      if (goalArmed) {
+        setText(qpanel.goal, goalNow.on ? goalNow.text : 'off, click to set');
+        setTitle(qpanel.goalRow, goalNow.on
+          ? (goalNow.done
+            ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races. Click to cycle: off, 5, 10, 15, 20, 25.`
+            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go. Click to cycle: off, 5, 10, 15, 20, 25.`)
+          : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25.');
       }
 
       // Presupuesto diario restante, tambien en el garaje: desde aqui se abre
