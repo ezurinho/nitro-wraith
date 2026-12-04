@@ -107,6 +107,40 @@
   // Una carrera medida: se apunta en el historial y, solo si de verdad conto,
   // suma a la tanda. Vive aqui y no en finishRace porque es la misma cuenta que
   // el banco necesita para probar el tope sin teclear una carrera entera.
+  // El ritmo local guarda el final y la duracion de cada carrera medida: es la
+  // materia prima de las carreras/hora y de los minutos quietos del garaje. Se
+  // conservan 24 h con un tope, y nada sale de este navegador.
+  const RACE_PACE_KEY = 'ntQueue:raceLog';
+  const RACE_PACE_MAX = 240;
+  const RACE_PACE_KEEP_MS = 24 * 60 * 60 * 1000;
+
+  function racePaceLog() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RACE_PACE_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function noteRacePace(startAt, endAt) {
+    const start = Number(startAt) || 0;
+    const end = Number(endAt) || 0;
+    // Una carrera de mas de 30 min o con relojes rotos no es una muestra de
+    // ritmo: apuntarla falsearia la media y el tiempo quieto.
+    if (start <= 0 || end <= start || end - start > 30 * 60000) return;
+    try {
+      const now = Date.now();
+      const list = racePaceLog()
+        .filter((entry) => entry && Number(entry.at) >= now - RACE_PACE_KEEP_MS)
+        .slice(-RACE_PACE_MAX + 1);
+      list.push({ at: end, ms: end - start });
+      localStorage.setItem(RACE_PACE_KEY, JSON.stringify(list));
+    } catch {
+      /* almacenamiento bloqueado: el ritmo queda sin muestra */
+    }
+  }
+
   function countRace() {
     const counted = recordRace();
     if (counted) {

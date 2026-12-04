@@ -5316,6 +5316,49 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageUi.title && garageUi.primary,
       garageUi);
 
+    // Ritmo local: una hora de carreras medidas y la cola armada desde antes.
+    // El panel tiene que enseñar la media y los minutos quietos de esa hora,
+    // calculados con el mismo registro que escribe finishRace.
+    await cdp.evaluate(`(() => {
+      const now = Date.now();
+      sessionStorage.setItem('ntQueue:armedAt', String(now - 8 * 60000));
+      localStorage.setItem('ntQueue:raceLog', JSON.stringify([
+        { at: now - 1 * 60000, ms: 30000 },
+        { at: now - 2 * 60000, ms: 30000 },
+        { at: now - 3 * 60000, ms: 30000 },
+        { at: now - 4 * 60000, ms: 30000 }
+      ]));
+      return true;
+    })()`);
+    await waitFor(async () => (await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const row = root && root.querySelector('[data-f="paceRow"]');
+      const value = root && root.querySelector('[data-f="pace"]');
+      return Boolean(row && !row.hidden && value && /^[0-9]+[.][0-9][/]h · 6 idle min$/u.test(value.textContent));
+    })()`)), 8000, 'the garage pace row');
+    const paceUi = await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const row = root.querySelector('[data-f="paceRow"]');
+      const value = root.querySelector('[data-f="pace"]');
+      return {
+        text: value ? value.textContent : '',
+        label: row ? row.querySelector('span').textContent : '',
+        title: row ? row.title : ''
+      };
+    })()`);
+    const paceRate = Number((paceUi.text.match(/^([0-9]+[.][0-9])[/]h/) || [])[1]);
+    check('the garage shows races per hour and idle minutes from local events',
+      paceRate >= 28 && paceRate <= 32 && paceUi.label === 'pace'
+        && /last 60 minutes/i.test(paceUi.title) && /breaks/i.test(paceUi.title),
+      paceUi);
+    await cdp.evaluate(`(() => {
+      localStorage.removeItem('ntQueue:raceLog');
+      sessionStorage.setItem('ntQueue:armedAt', String(Date.now()));
+      return true;
+    })()`);
+
     // El garaje lee su tarjeta de parada con lastStopInfo(), asi que la
     // limpieza no puede depender del latido de la cola: al arrancar, la fila
     // ya tiene que estar oculta y las claves del watchdog retirado, fuera.
