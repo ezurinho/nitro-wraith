@@ -5583,6 +5583,85 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     check('both panels resize from their corner grip and double-click resets them',
       grew(gripResize.garage, 292) && grew(gripResize.race, 322), gripResize);
 
+    // El tirador tambien es de teclado: flechas 8 px, Shift 24 y Home vuelve
+    // al tamano automatico, igual que el puntero.
+    const gripKeys = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const host = frame && frame.contentWindow
+        && frame.contentWindow.document.getElementById('nt-autotyper-panel');
+      const root = host && host.shadowRoot;
+      const grip = root && root.querySelector('.grip');
+      const panel = root && root.querySelector('.panel');
+      if (!grip || !panel) return { missing: true };
+      localStorage.removeItem('autoTyperPanelSize');
+      const start = panel.getBoundingClientRect();
+      grip.focus();
+      const fire = (key, extra = {}) => grip.dispatchEvent(new KeyboardEvent('keydown', {
+        key, bubbles: true, cancelable: true, ...extra,
+      }));
+      fire('ArrowRight');
+      const wide = panel.getBoundingClientRect();
+      fire('ArrowUp', { shiftKey: true });
+      const tall = panel.getBoundingClientRect();
+      const stored = JSON.parse(localStorage.getItem('autoTyperPanelSize') || 'null');
+      fire('Home');
+      const reset = panel.getBoundingClientRect();
+      return {
+        startWidth: start.width, startHeight: start.height,
+        wide: wide.width, tall: tall.height, stored,
+        resetWidth: reset.width, resetStored: localStorage.getItem('autoTyperPanelSize'),
+        tabIndex: grip.tabIndex,
+      };
+    })()`);
+    check('the grip resizes 8 px with arrows, 24 px with Shift and Home resets it',
+      !gripKeys.missing && gripKeys.tabIndex === 0
+        && gripKeys.wide === gripKeys.startWidth + 8
+        && gripKeys.tall === gripKeys.startHeight - 24
+        && gripKeys.stored && gripKeys.stored.width === gripKeys.wide
+        && gripKeys.resetWidth === gripKeys.startWidth
+        && gripKeys.resetStored === null,
+      gripKeys);
+
+    // Un panel de carrera estirado sin moverlo tambien se recorta cuando su
+    // marco se achica: antes el reclamp salia temprano sin posicion guardada.
+    const autoFitSet = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      if (!frame) return { missing: true };
+      frame.style.width = '420px';
+      frame.style.height = '320px';
+      const win = frame.contentWindow;
+      const host = win && win.document.getElementById('nt-autotyper-panel');
+      const root = host && host.shadowRoot;
+      const panel = root && root.querySelector('.panel');
+      if (!panel) return { missing: true };
+      win.localStorage.removeItem('autoTyperPanelPosition');
+      win.localStorage.setItem('autoTyperPanelSize', JSON.stringify({ width: 900, height: 700 }));
+      panel.style.width = '900px';
+      panel.style.height = '700px';
+      win.dispatchEvent(new Event('resize'));
+      return { viewport: win.innerWidth + 'x' + win.innerHeight };
+    })()`);
+    await sleep(300);
+    const autoFit = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const win = frame && frame.contentWindow;
+      const host = win && win.document.getElementById('nt-autotyper-panel');
+      const root = host && host.shadowRoot;
+      const panel = root && root.querySelector('.panel');
+      if (!panel) return { missing: true };
+      const inline = panel.style.width + 'x' + panel.style.height;
+      win.localStorage.removeItem('autoTyperPanelSize');
+      panel.style.width = '';
+      panel.style.height = '';
+      frame.style.width = '';
+      frame.style.height = '';
+      win.dispatchEvent(new Event('resize'));
+      return { inline };
+    })()`);
+    check('a resized panel is re-clamped when its frame shrinks without a saved position',
+      autoFitSet.viewport === '420x320' && autoFit.inline === '404pxx304px',
+      { ...autoFitSet, ...autoFit });
+
     // La cabecera del garaje es el mismo control que la del panel de carrera:
     // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel
     // solo se podia mover con el puntero.

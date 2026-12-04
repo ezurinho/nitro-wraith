@@ -1850,68 +1850,12 @@
     }
 
     function dragQPanelResize(grip) {
-      let resizing = false;
-      let startWidth = 0;
-      let startHeight = 0;
-      let startX = 0;
-      let startY = 0;
-
-      const apply = (width, height) => {
-        applyQPanelSize(panelSizeClamp(width, height, innerWidth, innerHeight));
-      };
-
-      grip.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0) return;
-        const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
-          && qpanel.host.shadowRoot.querySelector('.p'));
-        if (!panel) return;
-        const rect = panel.getBoundingClientRect();
-        resizing = true;
-        startWidth = rect.width;
-        startHeight = rect.height;
-        startX = event.clientX;
-        startY = event.clientY;
-        apply(startWidth, startHeight);
-        try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
-        event.preventDefault();
-        event.stopPropagation();
-      });
-
-      grip.addEventListener('pointermove', (event) => {
-        if (!resizing) return;
-        apply(startWidth + event.clientX - startX, startHeight + event.clientY - startY);
-        event.preventDefault();
-      });
-
-      const stop = () => {
-        if (!resizing) return;
-        resizing = false;
-        saveQPanelSize();
-      };
-
-      grip.addEventListener('pointerup', stop);
-      grip.addEventListener('pointercancel', stop);
-      grip.addEventListener('dblclick', (event) => {
-        event.preventDefault();
-        resetQPanelSize();
-      });
-
-      grip.addEventListener('keydown', (event) => {
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
-        event.preventDefault();
-        if (event.key === 'Home') {
-          resetQPanelSize();
-          return;
-        }
-        const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
-          && qpanel.host.shadowRoot.querySelector('.p'));
-        if (!panel) return;
-        const rect = panel.getBoundingClientRect();
-        const step = event.shiftKey ? 24 : 8;
-        const width = rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
-        const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
-        apply(width, height);
-        saveQPanelSize();
+      bindPanelResize(grip, {
+        panel: () => qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
+          && qpanel.host.shadowRoot.querySelector('.p')),
+        apply: applyQPanelSize,
+        save: saveQPanelSize,
+        reset: resetQPanelSize,
       });
     }
 
