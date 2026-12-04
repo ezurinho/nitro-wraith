@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.151 — 2026-12-04
+
+- Un solo tirador para los dos paneles y recorte sin mover.
+
 ## 8.14.150 — 2026-12-04
 
 - Estira los paneles como una ventana y los ajusta a la pantalla.
