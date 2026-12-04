@@ -5479,6 +5479,68 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && goalCycle.stored === '10' && goalCycle.off === 'off, click to set'
         && goalCycle.tag === 'BUTTON', goalCycle);
 
+    // La meta guardada tiene que volver sola: una recarga real (Page.reload)
+    // arranca el garaje de nuevo y el userscript se inyecta como al principio.
+    // Sin la carga de goalValue la fila saldria apagada.
+    await cdp.evaluate(`(() => {
+      localStorage.setItem('ntQueue:raceGoal', '20');
+      return true;
+    })()`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    await waitFor(async () => (await cdp.evaluate(
+      `location.pathname === '/garage/' && document.readyState === 'complete' && Boolean(document.querySelector('iframe'))`
+    )), 15000, 'the garage page after the goal reload');
+    await cdp.evaluate(fs.readFileSync(SCRIPT, 'utf8'));
+    await cdp.evaluate(`(() => {
+      if (!window.__ntaDebug) return false;
+      window.__ntaDebug.setArmed(true);
+      window.__ntaDebug.garagePaint();
+      return true;
+    })()`);
+    await sleep(1500);
+    const goalBoot = await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const row = root && root.querySelector('[data-f="goalRow"]');
+      const value = root && root.querySelector('[data-f="goal"]');
+      return {
+        debug: Boolean(window.__ntaDebug),
+        panel: Boolean(host),
+        row: Boolean(row),
+        hidden: row ? Boolean(row.hidden) : null,
+        text: value ? value.textContent : '',
+        goal: localStorage.getItem('ntQueue:raceGoal'),
+        today: localStorage.getItem('ntQueue:today'),
+        armedAt: sessionStorage.getItem('ntQueue:armedAt'),
+      };
+    })()`);
+    await waitFor(async () => (await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const row = root && root.querySelector('[data-f="goalRow"]');
+      const value = root && root.querySelector('[data-f="goal"]');
+      return Boolean(row && !row.hidden && value);
+    })()`)) === true, 8000, 'the goal row after the reload');
+    const goalReload = await cdp.evaluate(`(() => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const row = root && root.querySelector('[data-f="goalRow"]');
+      const value = root && root.querySelector('[data-f="goal"]');
+      const text = value ? value.textContent : '';
+      const hidden = row ? Boolean(row.hidden) : true;
+      const stored = localStorage.getItem('ntQueue:raceGoal');
+      localStorage.removeItem('ntQueue:raceGoal');
+      localStorage.removeItem('ntQueue:today');
+      window.__ntaDebug.setArmed(true);
+      window.__ntaDebug.todayReset();
+      window.__ntaDebug.garagePaint();
+      return { text, hidden, stored, off: value ? value.textContent : '' };
+    })()`);
+    check('a saved daily goal survives a real reload',
+      goalReload.stored === '20' && /^\d+\/20 races$/.test(String(goalReload.text))
+        && goalReload.hidden === false && goalReload.off === 'off, click to set',
+      goalReload);
+
     // La cabecera del garaje es el mismo control que la del panel de carrera:
     // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel
     // solo se podia mover con el puntero.
