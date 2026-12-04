@@ -378,6 +378,9 @@
         const measured = wpmNow();
         const measuredAcc = accuracyNow();
         const at = Date.now();
+        // Ritmo local: solo una carrera medida alimenta carreras/hora y minutos
+        // quietos; una DQ o una carrera cortada no es tiempo de carrera.
+        noteRacePace(session.startedAt, session.endedAt);
         // Incrementos, no valores absolutos: cada ventana suma en su propia clave
         // y todayRead las fusiona (dos pestanas ya no se pisan el resumen).
         todayBump({

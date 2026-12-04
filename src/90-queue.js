@@ -1931,6 +1931,8 @@
         afk: root.querySelector('[data-f="afk"]'),
         keepAliveRow: root.querySelector('[data-f="keepAliveRow"]'),
         keepAlive: root.querySelector('[data-f="keepAlive"]'),
+        paceRow: root.querySelector('[data-f="paceRow"]'),
+        pace: root.querySelector('[data-f="pace"]'),
         retryRow: root.querySelector('[data-f="retryRow"]'),
         loginRetry: root.querySelector('[data-f="loginRetry"]'),
         login: root.querySelector('[data-f="login"]'),
@@ -2633,6 +2635,19 @@
       setHidden(qpanel.dayRow, !hasDay);
       setHidden(qpanel.boxesRow, !hasDay);
       setHidden(qpanel.alertsRow, !(hasDay || stuckFresh));
+
+      // Ritmo de la ultima hora: carreras por hora y minutos sin carrera con
+      // la cola armada. La fila solo sale cuando hay una hora medida con al
+      // menos una carrera: sin datos, no hay numero que enseñar.
+      const paceNow = racePaceFor(racePaceLog(), {
+        armedAt: armed ? Number(store.get('armedAt')) || Date.now() : 0,
+        at: Date.now(),
+      });
+      setHidden(qpanel.paceRow, !armed || !paceNow.ready || paceNow.races === 0);
+      if (paceNow.ready && paceNow.races > 0) {
+        setText(qpanel.pace, `${paceNow.racesPerHour.toFixed(1)}/h · ${Math.round(paceNow.idleMinutes)} idle min`);
+        setTitle(qpanel.paceRow, `Last 60 minutes: ${paceNow.races} measured race${paceNow.races === 1 ? '' : 's'} and ${Math.round(paceNow.idleMinutes)} minutes not racing while the queue was armed. Breaks and waiting count as idle; local only.`);
+      }
 
       if (hasDay) {
         const avg = day.races > 0 ? day.sumWpm / day.races : 0;

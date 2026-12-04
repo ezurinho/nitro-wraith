@@ -167,3 +167,28 @@
     if (context.key === 'ready' && available.race) return 'race';
     return '';
   }
+
+  // Ritmo local de la cola: carreras por hora y minutos sin carrera en la
+  // ultima hora. Se mide con lo que ya existe (cuando se armo la cola y cuando
+  // termino cada carrera medida); no sale del navegador ni inventa nada. Los
+  // descansos cuentan como quietos: es justo lo que se quiere recortar.
+  function racePaceFor(log, input = {}) {
+    const windowMs = Math.max(60000, Number(input.windowMs) || 3600000);
+    const at = Number(input.at) || Date.now();
+    const armedAt = Number(input.armedAt) || 0;
+    const from = Math.max(at - windowMs, armedAt > 0 ? armedAt : at - windowMs);
+    const spanMs = Math.max(0, at - from);
+    const races = (Array.isArray(log) ? log : [])
+      .filter((entry) => entry && Number(entry.at) >= from && Number(entry.at) <= at)
+      .map((entry) => Math.max(0, Math.min(Number(entry.ms) || 0, windowMs)));
+    const racedMs = Math.min(spanMs, races.reduce((sum, ms) => sum + ms, 0));
+    const spanMinutes = spanMs / 60000;
+    const ready = spanMinutes >= 5;
+    return {
+      races: races.length,
+      spanMinutes,
+      idleMinutes: Math.max(0, spanMs - racedMs) / 60000,
+      ready,
+      racesPerHour: ready ? races.length / (Math.max(5, spanMinutes) / 60) : null,
+    };
+  }

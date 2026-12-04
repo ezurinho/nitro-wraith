@@ -393,6 +393,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r"><span>state</span><b data-f="state">—</b></div>
             <div class="r" data-f="afkRow"><span>afk</span><b data-f="afk">—</b></div>
             <div class="r" data-f="keepAliveRow"><span>keep-alive</span><b data-f="keepAlive">—</b></div>
+            <div class="r" data-f="paceRow" hidden><span>pace</span><b data-f="pace">—</b></div>
             <div class="r" data-f="retryRow" hidden><span>login retry</span><b data-f="loginRetry">—</b></div>
             <div class="r"><span>login</span><b data-f="login">—</b></div>
             <div class="r"><span>mystery box</span><b data-f="box">—</b></div>
