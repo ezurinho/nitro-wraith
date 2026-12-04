@@ -90,6 +90,11 @@
       fallbackCycleMs: 48000,  // sin ciclos medidos: carrera media a este ritmo + el respiro
     },
     sessionResumeMs: 1800000,  // si el iframe se recarga, la tanda sigue viva 30 min
+    // Meta diaria de carreras (0 = apagada): las carreras medidas del dia
+    // contra el objetivo. Una DQ no cuenta y el dia se reinicia a medianoche.
+    goals: {
+      racesPerDay: 0,
+    },
     raceLimit: 0,              // tope de carreras por tanda (0 = libre; se cambia desde el panel)
     timeLimit: 0,              // tope de minutos por tanda (0 = libre; 15/30/60/120 desde el panel)
     xpLimit: 0,                // tope de XP por tanda (0 = libre; 5k/10k/25k/50k desde el panel)

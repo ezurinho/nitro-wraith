@@ -192,3 +192,19 @@
       racesPerHour: ready ? races.length / (Math.max(5, spanMinutes) / 60) : null,
     };
   }
+
+  // Meta diaria: lo que todayRead ya cuenta (una DQ no llega a `races`) contra
+  // el objetivo. Apagada no pinta nada; alcanzada deja de pedir carreras.
+  function goalProgressFor(day, goalRaces) {
+    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
+    const races = Math.max(0, Math.floor(Number(day && day.races) || 0));
+    const on = goal > 0;
+    return {
+      on,
+      goal,
+      races,
+      left: Math.max(0, goal - races),
+      done: on && races >= goal,
+      text: on ? `${races}/${goal} races` : '',
+    };
+  }

@@ -573,6 +573,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       fallbackCycleMs: 48000,  // sin ciclos medidos: carrera media a este ritmo + el respiro
     },
     sessionResumeMs: 1800000,  // si el iframe se recarga, la tanda sigue viva 30 min
+    // Meta diaria de carreras (0 = apagada): las carreras medidas del dia
+    // contra el objetivo. Una DQ no cuenta y el dia se reinicia a medianoche.
+    goals: {
+      racesPerDay: 0,
+    },
     raceLimit: 0,              // tope de carreras por tanda (0 = libre; se cambia desde el panel)
     timeLimit: 0,              // tope de minutos por tanda (0 = libre; 15/30/60/120 desde el panel)
     xpLimit: 0,                // tope de XP por tanda (0 = libre; 5k/10k/25k/50k desde el panel)
@@ -5267,6 +5272,22 @@ function dayCurveAt(at = Date.now()) {
       idleMinutes: Math.max(0, spanMs - racedMs) / 60000,
       ready,
       racesPerHour: ready ? races.length / (Math.max(5, spanMinutes) / 60) : null,
+    };
+  }
+
+  // Meta diaria: lo que todayRead ya cuenta (una DQ no llega a `races`) contra
+  // el objetivo. Apagada no pinta nada; alcanzada deja de pedir carreras.
+  function goalProgressFor(day, goalRaces) {
+    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
+    const races = Math.max(0, Math.floor(Number(day && day.races) || 0));
+    const on = goal > 0;
+    return {
+      on,
+      goal,
+      races,
+      left: Math.max(0, goal - races),
+      done: on && races >= goal,
+      text: on ? `${races}/${goal} races` : '',
     };
   }
 
@@ -11967,6 +11988,24 @@ function dayCurveAt(at = Date.now()) {
     }
   };
   window.__ntaDebug.watchRaceResults = () => watchRaceResults();
+  // Meta diaria: se fija desde TUNE o la consola, y el garaje la pinta. No
+  // escribe en disco: el recuento del dia ya es persistente por su cuenta.
+  window.__ntaDebug.setRaceGoal = (value) => {
+    const goal = Math.max(0, Math.floor(Number(value) || 0));
+    try { sessionStorage.setItem('ntQueue:raceGoal', JSON.stringify(goal)); } catch { /* blocked */ }
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return goal;
+  };
+  // Para la prueba del garaje: arma o desarma la cola y repinta, igual que
+  // Alt+A, sin depender de una carrera viva. isArmed() lee armedAt.
+  window.__ntaDebug.setArmed = (on) => {
+    try {
+      sessionStorage.setItem('ntQueue:armedAt', on ? JSON.stringify(Date.now()) : '0');
+    } catch { /* blocked */ }
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return Boolean(on);
+  };
+  window.__ntaDebug.todayReset = () => { todayCache = null; return true; };
   window.__ntaDebug.versionNewer = (candidate, current) => versionNewer(candidate, current || VERSION);
   window.__ntaDebug.readCount = (key) => {
     const name = String(key || '');
@@ -18368,6 +18407,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="stopHistoryRow" hidden><span>recent stops</span><b data-f="stopHistory">—</b></div>
             <div class="r" data-f="raceRow"><span>next race</span><b class="race" data-f="race" title="Automatic start: click the value to cancel it (the bot stays armed and offers it again a little later)">—</b></div>
             <div class="r" data-f="dayRow" hidden><span>races</span><b data-f="dayRaces">—</b></div>
+            <div class="r" data-f="goalRow" hidden><span>today</span><b data-f="goal">—</b></div>
             <div class="r" data-f="budgetRow" hidden><span>day left</span><b data-f="dayBudget">—</b></div>
             <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="alertsRow" hidden><span>alerts</span><b data-f="dayAlerts">—</b></div>
@@ -20347,6 +20387,8 @@ function garagePanelHtml(panelTheme) {
         race: root.querySelector('[data-f="race"]'),
         dayRow: root.querySelector('[data-f="dayRow"]'),
         dayRaces: root.querySelector('[data-f="dayRaces"]'),
+        goalRow: root.querySelector('[data-f="goalRow"]'),
+        goal: root.querySelector('[data-f="goal"]'),
         budgetRow: root.querySelector('[data-f="budgetRow"]'),
         dayBudget: root.querySelector('[data-f="dayBudget"]'),
         boxesRow: root.querySelector('[data-f="boxesRow"]'),
@@ -21058,6 +21100,18 @@ function garagePanelHtml(panelTheme) {
         setTitle(qpanel.boxesRow, day.boxes > 0
           ? `${day.boxes} Mystery Box${day.boxes === 1 ? '' : 'es'} claimed since midnight.`
           : 'No Mystery Box claimed since midnight.');
+      }
+
+      // Meta diaria: una fila sola, solo con la meta encendida y la cola
+      // armada; apagada no ocupa sitio en el garaje.
+      const goalNow = goalProgressFor(day, store.get('raceGoal', CONFIG.goals.racesPerDay));
+      const goalArmed = isArmed();
+      setHidden(qpanel.goalRow, !(goalNow.on && goalArmed));
+      if (goalNow.on && goalArmed) {
+        setText(qpanel.goal, goalNow.text);
+        setTitle(qpanel.goalRow, goalNow.done
+          ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races.`
+          : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go.`);
       }
 
       // Presupuesto diario restante, tambien en el garaje: desde aqui se abre
