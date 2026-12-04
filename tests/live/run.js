@@ -61,6 +61,48 @@ const TYPES = {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Arrastra el tirador de un panel con eventos de puntero reales y devuelve el
+// tamano arrastrado y lo guardado; con `reset` un doble clic vuelve al tamano
+// automatico (sin clave). El garaje vive en la ventana de arriba y la carrera
+// en el iframe, asi que el mismo tirador cambia de raiz, no de logica.
+async function dragGrip(cdp, options = {}) {
+  const { frame = false, key, dx = 40, dy = 30, reset = false } = options;
+  const hostId = frame ? 'nt-autotyper-panel' : 'nt-queue-panel';
+  const panelSelector = frame ? '.panel' : '.p';
+  const gripSelector = frame ? '.grip' : '[data-f="grip"]';
+  return cdp.evaluate(`(() => {
+    const frameEl = document.querySelector('iframe');
+    const win = ${frame ? 'frameEl && frameEl.contentWindow' : 'window'};
+    if (!win) return { missing: true };
+    const host = win.document.getElementById('${hostId}');
+    const root = host && host.shadowRoot;
+    const panel = root && root.querySelector('${panelSelector}');
+    const grip = root && root.querySelector('${gripSelector}');
+    if (!panel || !grip) return { missing: true };
+    // pointerId 9 es el que usa la captura del tirador en la suite: con otro id
+    // el arrastre sintetico no engancha y una comprobacion posterior pierde
+    // el estado armado del garaje.
+    const send = (type, x, y) => grip.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, composed: true, button: 0,
+      pointerId: 9, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
+    }));
+    const rect = panel.getBoundingClientRect();
+    win.localStorage.removeItem('${key}');
+    send('pointerdown', rect.right, rect.bottom);
+    send('pointermove', rect.right + ${dx}, rect.bottom + ${dy});
+    send('pointerup', rect.right + ${dx}, rect.bottom + ${dy});
+    const dragged = panel.getBoundingClientRect();
+    const stored = JSON.parse(win.localStorage.getItem('${key}') || 'null');
+    ${reset ? "send('dblclick', rect.right, rect.bottom);" : ''}
+    const resetRect = ${reset ? 'panel.getBoundingClientRect()' : 'null'};
+    return {
+      width: dragged.width, height: dragged.height, stored,
+      resetWidth: resetRect ? resetRect.width : null,
+      resetStored: ${reset ? `win.localStorage.getItem('${key}')` : 'null'},
+    };
+  })()`);
+}
+
 function bail(message) {
   console.error(`\nharness: ${message}\n`);
   process.exit(2);
@@ -5544,39 +5586,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // Los dos paneles se estiran desde su tirador como una ventana: 40 px de
     // arrastre cambian el tamano, se guarda, y el doble clic vuelve al tamano
     // automatico (sin clave).
-    const gripResize = await cdp.evaluate(`(() => {
-      const send = (node, type, x, y) => node.dispatchEvent(new PointerEvent(type, {
-        bubbles: true, cancelable: true, composed: true, button: 0,
-        pointerId: 9, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
-      }));
-      const drag = (grip, panel, key) => {
-        if (!grip || !panel) return null;
-        const rect = panel.getBoundingClientRect();
-        localStorage.removeItem(key);
-        send(grip, 'pointerdown', rect.right, rect.bottom);
-        send(grip, 'pointermove', rect.right + 40, rect.bottom + 30);
-        send(grip, 'pointerup', rect.right + 40, rect.bottom + 30);
-        const dragged = panel.getBoundingClientRect();
-        const stored = JSON.parse(localStorage.getItem(key) || 'null');
-        send(grip, 'dblclick', rect.right, rect.bottom);
-        const reset = panel.getBoundingClientRect();
-        return {
-          width: dragged.width, height: dragged.height, stored,
-          resetWidth: reset.width, resetStored: localStorage.getItem(key),
-        };
-      };
-      const host = document.getElementById('nt-queue-panel');
-      const root = host && host.shadowRoot;
-      const garage = drag(root && root.querySelector('[data-f="grip"]'),
-        root && root.querySelector('.p'), 'ntQueue:garagePanelSize');
-      const frame = document.querySelector('iframe');
-      const raceRoot = frame && frame.contentWindow
-        && frame.contentWindow.document.getElementById('nt-autotyper-panel');
-      const raceShadow = raceRoot && raceRoot.shadowRoot;
-      const race = drag(raceShadow && raceShadow.querySelector('.grip'),
-        raceShadow && raceShadow.querySelector('.panel'), 'autoTyperPanelSize');
-      return { garage, race };
-    })()`);
+    const gripResize = {
+      garage: await dragGrip(cdp, {
+        key: 'ntQueue:garagePanelSize', dx: 40, dy: 30, reset: true,
+      }),
+      race: await dragGrip(cdp, {
+        frame: true, key: 'autoTyperPanelSize', dx: 40, dy: 30, reset: true,
+      }),
+    };
     const grew = (out, base) => Boolean(out) && out.width > base - 1
       && out.height > 179 && out.stored && out.resetWidth < out.width
       && out.resetStored === null;
@@ -5666,29 +5683,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // en el iframe `/race/`, que se vuelve a montar: la marca `__ntaFresh`
     // distingue la ventana nueva de la vieja, y se lee el panel nuevo, no el
     // que la prueba anterior dejo en la maqueta.
-    const sizeBeforeReload = await cdp.evaluate(`(() => {
-      const win = document.querySelector('iframe').contentWindow;
-      const host = win.document.getElementById('nt-autotyper-panel');
-      const root = host && host.shadowRoot;
-      const panel = root && root.querySelector('.panel');
-      const grip = root && root.querySelector('.grip');
-      if (!grip || !panel) return { missing: true };
-      const rect = panel.getBoundingClientRect();
-      const send = (type, x, y) => grip.dispatchEvent(new PointerEvent(type, {
-        bubbles: true, cancelable: true, composed: true, button: 0,
-        pointerId: 12, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
-      }));
-      win.localStorage.removeItem('autoTyperPanelSize');
-      send('pointerdown', rect.right, rect.bottom);
-      send('pointermove', rect.right + 40, rect.bottom + 40);
-      send('pointerup', rect.right + 40, rect.bottom + 40);
-      const drag = panel.getBoundingClientRect();
-      win.__ntaFresh = 1;
-      return {
-        width: drag.width,
-        height: drag.height,
-        stored: JSON.parse(win.localStorage.getItem('autoTyperPanelSize') || 'null'),
-      };
+    const sizeBeforeReload = await dragGrip(cdp, {
+      frame: true, key: 'autoTyperPanelSize', dx: 40, dy: 40,
+    });
+    await cdp.evaluate(`(() => {
+      document.querySelector('iframe').contentWindow.__ntaFresh = 1;
+      return true;
     })()`);
     let sizeAfterReload = { missing: true };
     try {
