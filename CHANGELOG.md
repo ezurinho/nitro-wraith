@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.152 — 2026-12-04
+
+- Mide el objetivo del top contra la media que la cuenta sostiene.
+- Un solo tirador para las dos comprobaciones de arrastre.
+- Prueba que el tamano del panel sobrevive una recarga real.
+
 ## 8.14.151 — 2026-12-04
 
 - Un solo tirador para los dos paneles y recorte sin mover.
