@@ -208,3 +208,14 @@
       text: on ? `${races}/${goal} races` : '',
     };
   }
+
+  // La meta se cambia desde su propia fila: un clic sube al siguiente escalon
+  // (off, 5, 10, 15, 20, 25, off). Un valor raro salta al escalon que le
+  // sigue; el fin de la lista apaga la meta.
+  const GOAL_STEPS = [0, 5, 10, 15, 20, 25];
+
+  function goalNext(goalRaces) {
+    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
+    for (const step of GOAL_STEPS) if (step > goal) return step;
+    return 0;
+  }

@@ -5291,6 +5291,17 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
+  // La meta se cambia desde su propia fila: un clic sube al siguiente escalon
+  // (off, 5, 10, 15, 20, 25, off). Un valor raro salta al escalon que le
+  // sigue; el fin de la lista apaga la meta.
+  const GOAL_STEPS = [0, 5, 10, 15, 20, 25];
+
+  function goalNext(goalRaces) {
+    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
+    for (const step of GOAL_STEPS) if (step > goal) return step;
+    return 0;
+  }
+
   /* ==========================================================================
    * 4. FINDING THE TYPING COMPONENT (REACT)
    * ========================================================================== */
@@ -11988,11 +11999,10 @@ function dayCurveAt(at = Date.now()) {
     }
   };
   window.__ntaDebug.watchRaceResults = () => watchRaceResults();
-  // Meta diaria: se fija desde TUNE o la consola, y el garaje la pinta. No
-  // escribe en disco: el recuento del dia ya es persistente por su cuenta.
+  // Meta diaria: el atajo fija el mismo valor que la fila del garaje (una
+  // sola clave persistente), y el garaje la pinta al momento.
   window.__ntaDebug.setRaceGoal = (value) => {
-    const goal = Math.max(0, Math.floor(Number(value) || 0));
-    try { sessionStorage.setItem('ntQueue:raceGoal', JSON.stringify(goal)); } catch { /* blocked */ }
+    const goal = goalWrite(value);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return goal;
   };
@@ -17628,6 +17638,25 @@ function dayCurveAt(at = Date.now()) {
       && style.pointerEvents !== 'none';
   }
 
+  // La meta diaria sobrevive a una recarga y a cerrar el panel. Vive aqui y no
+  // dentro de la cola porque el atajo del panel (80) tambien la escribe, y las
+  // dos puertas tienen que ver la misma clave.
+  const GOAL_KEY = 'ntQueue:raceGoal';
+
+  function goalValue() {
+    try {
+      const raw = localStorage.getItem(GOAL_KEY);
+      if (raw !== null) return Math.max(0, Math.floor(Number(raw) || 0));
+    } catch { /* bloqueado */ }
+    return Math.max(0, Math.floor(Number(CONFIG.goals.racesPerDay) || 0));
+  }
+
+  function goalWrite(value) {
+    const goal = Math.max(0, Math.floor(Number(value) || 0));
+    try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* bloqueado */ }
+    return goal;
+  }
+
   function findButton(matches) {
     for (const el of document.querySelectorAll('button, a, [role="button"]')) {
       const label = normalize(el.textContent);
@@ -18407,7 +18436,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="stopHistoryRow" hidden><span>recent stops</span><b data-f="stopHistory">—</b></div>
             <div class="r" data-f="raceRow"><span>next race</span><b class="race" data-f="race" title="Automatic start: click the value to cancel it (the bot stays armed and offers it again a little later)">—</b></div>
             <div class="r" data-f="dayRow" hidden><span>races</span><b data-f="dayRaces">—</b></div>
-            <div class="r" data-f="goalRow" hidden><span>today</span><b data-f="goal">—</b></div>
+            <div class="r" data-f="goalRow" hidden><span>today</span><button class="theme" type="button" data-f="goal" aria-live="polite" aria-label="Daily race goal. Activate to cycle: off, 5, 10, 15, 20, 25.">—</button></div>
             <div class="r" data-f="budgetRow" hidden><span>day left</span><b data-f="dayBudget">—</b></div>
             <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="alertsRow" hidden><span>alerts</span><b data-f="dayAlerts">—</b></div>
@@ -20427,7 +20456,19 @@ function garagePanelHtml(panelTheme) {
         openUpdateDownload();
       });
 
-      refs.diagBtn.addEventListener('click', async (event) => {
+    // La meta diaria es su propia fila: un clic sube al siguiente escalon
+    // (off, 5, 10, 15, 20, 25, off) y lo guarda, asi se enciende sin
+    // abrir la consola.
+    refs.goal.addEventListener('click', (event) => {
+      event.preventDefault();
+      const next = goalWrite(goalNext(goalValue()));
+      queueWhy(next > 0
+        ? `Daily goal: ${next} races today (click the row to change it).`
+        : 'Daily goal off (click the row to set one).');
+      paintGaragePanel();
+    });
+
+    refs.diagBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         const report = queueDiagnostic();
         console.log(`%c[NTAuto · queue] diagnostic\n${report}`, 'color:#4ea1ff;font-weight:bold');
@@ -21104,14 +21145,16 @@ function garagePanelHtml(panelTheme) {
 
       // Meta diaria: una fila sola, solo con la meta encendida y la cola
       // armada; apagada no ocupa sitio en el garaje.
-      const goalNow = goalProgressFor(day, store.get('raceGoal', CONFIG.goals.racesPerDay));
+      const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
-      setHidden(qpanel.goalRow, !(goalNow.on && goalArmed));
-      if (goalNow.on && goalArmed) {
-        setText(qpanel.goal, goalNow.text);
-        setTitle(qpanel.goalRow, goalNow.done
-          ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races.`
-          : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go.`);
+      setHidden(qpanel.goalRow, !goalArmed);
+      if (goalArmed) {
+        setText(qpanel.goal, goalNow.on ? goalNow.text : 'off, click to set');
+        setTitle(qpanel.goalRow, goalNow.on
+          ? (goalNow.done
+            ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races. Click to cycle: off, 5, 10, 15, 20, 25.`
+            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go. Click to cycle: off, 5, 10, 15, 20, 25.`)
+          : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25.');
       }
 
       // Presupuesto diario restante, tambien en el garaje: desde aqui se abre
