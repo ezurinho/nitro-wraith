@@ -4183,6 +4183,40 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Una carrera medida: se apunta en el historial y, solo si de verdad conto,
   // suma a la tanda. Vive aqui y no en finishRace porque es la misma cuenta que
   // el banco necesita para probar el tope sin teclear una carrera entera.
+  // El ritmo local guarda el final y la duracion de cada carrera medida: es la
+  // materia prima de las carreras/hora y de los minutos quietos del garaje. Se
+  // conservan 24 h con un tope, y nada sale de este navegador.
+  const RACE_PACE_KEY = 'ntQueue:raceLog';
+  const RACE_PACE_MAX = 240;
+  const RACE_PACE_KEEP_MS = 24 * 60 * 60 * 1000;
+
+  function racePaceLog() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RACE_PACE_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function noteRacePace(startAt, endAt) {
+    const start = Number(startAt) || 0;
+    const end = Number(endAt) || 0;
+    // Una carrera de mas de 30 min o con relojes rotos no es una muestra de
+    // ritmo: apuntarla falsearia la media y el tiempo quieto.
+    if (start <= 0 || end <= start || end - start > 30 * 60000) return;
+    try {
+      const now = Date.now();
+      const list = racePaceLog()
+        .filter((entry) => entry && Number(entry.at) >= now - RACE_PACE_KEEP_MS)
+        .slice(-RACE_PACE_MAX + 1);
+      list.push({ at: end, ms: end - start });
+      localStorage.setItem(RACE_PACE_KEY, JSON.stringify(list));
+    } catch {
+      /* almacenamiento bloqueado: el ritmo queda sin muestra */
+    }
+  }
+
   function countRace() {
     const counted = recordRace();
     if (counted) {
@@ -5195,6 +5229,31 @@ function dayCurveAt(at = Date.now()) {
     if (context.key === 'retry' && available.retry) return 'retry';
     if (context.key === 'ready' && available.race) return 'race';
     return '';
+  }
+
+  // Ritmo local de la cola: carreras por hora y minutos sin carrera en la
+  // ultima hora. Se mide con lo que ya existe (cuando se armo la cola y cuando
+  // termino cada carrera medida); no sale del navegador ni inventa nada. Los
+  // descansos cuentan como quietos: es justo lo que se quiere recortar.
+  function racePaceFor(log, input = {}) {
+    const windowMs = Math.max(60000, Number(input.windowMs) || 3600000);
+    const at = Number(input.at) || Date.now();
+    const armedAt = Number(input.armedAt) || 0;
+    const from = Math.max(at - windowMs, armedAt > 0 ? armedAt : at - windowMs);
+    const spanMs = Math.max(0, at - from);
+    const races = (Array.isArray(log) ? log : [])
+      .filter((entry) => entry && Number(entry.at) >= from && Number(entry.at) <= at)
+      .map((entry) => Math.max(0, Math.min(Number(entry.ms) || 0, windowMs)));
+    const racedMs = Math.min(spanMs, races.reduce((sum, ms) => sum + ms, 0));
+    const spanMinutes = spanMs / 60000;
+    const ready = spanMinutes >= 5;
+    return {
+      races: races.length,
+      spanMinutes,
+      idleMinutes: Math.max(0, spanMs - racedMs) / 60000,
+      ready,
+      racesPerHour: ready ? races.length / (Math.max(5, spanMinutes) / 60) : null,
+    };
   }
 
   /* ==========================================================================
@@ -8862,6 +8921,9 @@ function dayCurveAt(at = Date.now()) {
         const measured = wpmNow();
         const measuredAcc = accuracyNow();
         const at = Date.now();
+        // Ritmo local: solo una carrera medida alimenta carreras/hora y minutos
+        // quietos; una DQ o una carrera cortada no es tiempo de carrera.
+        noteRacePace(session.startedAt, session.endedAt);
         // Incrementos, no valores absolutos: cada ventana suma en su propia clave
         // y todayRead las fusiona (dos pestanas ya no se pisan el resumen).
         todayBump({
@@ -18278,6 +18340,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r"><span>state</span><b data-f="state">—</b></div>
             <div class="r" data-f="afkRow"><span>afk</span><b data-f="afk">—</b></div>
             <div class="r" data-f="keepAliveRow"><span>keep-alive</span><b data-f="keepAlive">—</b></div>
+            <div class="r" data-f="paceRow" hidden><span>pace</span><b data-f="pace">—</b></div>
             <div class="r" data-f="retryRow" hidden><span>login retry</span><b data-f="loginRetry">—</b></div>
             <div class="r"><span>login</span><b data-f="login">—</b></div>
             <div class="r"><span>mystery box</span><b data-f="box">—</b></div>
@@ -20244,6 +20307,8 @@ function garagePanelHtml(panelTheme) {
         afk: root.querySelector('[data-f="afk"]'),
         keepAliveRow: root.querySelector('[data-f="keepAliveRow"]'),
         keepAlive: root.querySelector('[data-f="keepAlive"]'),
+        paceRow: root.querySelector('[data-f="paceRow"]'),
+        pace: root.querySelector('[data-f="pace"]'),
         retryRow: root.querySelector('[data-f="retryRow"]'),
         loginRetry: root.querySelector('[data-f="loginRetry"]'),
         login: root.querySelector('[data-f="login"]'),
@@ -20946,6 +21011,19 @@ function garagePanelHtml(panelTheme) {
       setHidden(qpanel.dayRow, !hasDay);
       setHidden(qpanel.boxesRow, !hasDay);
       setHidden(qpanel.alertsRow, !(hasDay || stuckFresh));
+
+      // Ritmo de la ultima hora: carreras por hora y minutos sin carrera con
+      // la cola armada. La fila solo sale cuando hay una hora medida con al
+      // menos una carrera: sin datos, no hay numero que enseñar.
+      const paceNow = racePaceFor(racePaceLog(), {
+        armedAt: armed ? Number(store.get('armedAt')) || Date.now() : 0,
+        at: Date.now(),
+      });
+      setHidden(qpanel.paceRow, !armed || !paceNow.ready || paceNow.races === 0);
+      if (paceNow.ready && paceNow.races > 0) {
+        setText(qpanel.pace, `${paceNow.racesPerHour.toFixed(1)}/h · ${Math.round(paceNow.idleMinutes)} idle min`);
+        setTitle(qpanel.paceRow, `Last 60 minutes: ${paceNow.races} measured race${paceNow.races === 1 ? '' : 's'} and ${Math.round(paceNow.idleMinutes)} minutes not racing while the queue was armed. Breaks and waiting count as idle; local only.`);
+      }
 
       if (hasDay) {
         const avg = day.races > 0 ? day.sumWpm / day.races : 0;
