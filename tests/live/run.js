@@ -5385,6 +5385,56 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && !/crediting/i.test(String(retired.text || '')),
       retired);
 
+    // Meta diaria: la fila sale con 12/20 cuando hay meta y la cola armada,
+    // y se esconde si la cola se desarma o la meta se apaga. El resumen del
+    // dia se siembra y se devuelve a su valor para no ensuciar el resto.
+    const goalCheck = await cdp.evaluate(`(async () => {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const row = root && root.querySelector('[data-f="goalRow"]');
+      const value = root && root.querySelector('[data-f="goal"]');
+      if (!row || !value) return { missing: true };
+      const previous = localStorage.getItem('ntQueue:today');
+      const parts = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('ntQueue:todayPart:') === 0) {
+          parts.push([key, localStorage.getItem(key)]);
+        }
+      }
+      for (const [key] of parts) localStorage.removeItem(key);
+      const d = new Date();
+      const date = d.getFullYear() + '-'
+        + String(d.getMonth() + 1).padStart(2, '0') + '-'
+        + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('ntQueue:today', JSON.stringify({
+        date, races: 12, sumWpm: 600, sumTarget: 600,
+      }));
+      window.__ntaDebug.setRaceGoal(20);
+      window.__ntaDebug.setArmed(true);
+      window.__ntaDebug.todayReset();
+      window.__ntaDebug.garagePaint();
+      const shown = { text: value.textContent, hidden: Boolean(row.hidden) };
+      window.__ntaDebug.setArmed(false);
+      window.__ntaDebug.garagePaint();
+      const offArmed = Boolean(row.hidden);
+      window.__ntaDebug.setArmed(true);
+      window.__ntaDebug.setRaceGoal(0);
+      window.__ntaDebug.garagePaint();
+      const offGoal = Boolean(row.hidden);
+      if (previous === null) localStorage.removeItem('ntQueue:today');
+      else localStorage.setItem('ntQueue:today', previous);
+      for (const [key, saved] of parts) localStorage.setItem(key, saved);
+      window.__ntaDebug.todayReset();
+      window.__ntaDebug.garagePaint();
+      return { shown, offArmed, offGoal };
+    })()`, true);
+    check('the garage shows the daily race goal',
+      goalCheck.shown.text === '12/20 races' && goalCheck.shown.hidden === false,
+      goalCheck);
+    check('the daily goal hides when disarmed or off',
+      goalCheck.offArmed === true && goalCheck.offGoal === true, goalCheck);
+
     // La cabecera del garaje es el mismo control que la del panel de carrera:
     // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel
     // solo se podia mover con el puntero.

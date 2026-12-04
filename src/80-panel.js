@@ -583,6 +583,24 @@
     }
   };
   window.__ntaDebug.watchRaceResults = () => watchRaceResults();
+  // Meta diaria: se fija desde TUNE o la consola, y el garaje la pinta. No
+  // escribe en disco: el recuento del dia ya es persistente por su cuenta.
+  window.__ntaDebug.setRaceGoal = (value) => {
+    const goal = Math.max(0, Math.floor(Number(value) || 0));
+    try { sessionStorage.setItem('ntQueue:raceGoal', JSON.stringify(goal)); } catch { /* blocked */ }
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return goal;
+  };
+  // Para la prueba del garaje: arma o desarma la cola y repinta, igual que
+  // Alt+A, sin depender de una carrera viva. isArmed() lee armedAt.
+  window.__ntaDebug.setArmed = (on) => {
+    try {
+      sessionStorage.setItem('ntQueue:armedAt', on ? JSON.stringify(Date.now()) : '0');
+    } catch { /* blocked */ }
+    if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
+    return Boolean(on);
+  };
+  window.__ntaDebug.todayReset = () => { todayCache = null; return true; };
   window.__ntaDebug.versionNewer = (candidate, current) => versionNewer(candidate, current || VERSION);
   window.__ntaDebug.readCount = (key) => {
     const name = String(key || '');

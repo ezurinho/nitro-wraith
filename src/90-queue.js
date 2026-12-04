@@ -1957,6 +1957,8 @@
         race: root.querySelector('[data-f="race"]'),
         dayRow: root.querySelector('[data-f="dayRow"]'),
         dayRaces: root.querySelector('[data-f="dayRaces"]'),
+        goalRow: root.querySelector('[data-f="goalRow"]'),
+        goal: root.querySelector('[data-f="goal"]'),
         budgetRow: root.querySelector('[data-f="budgetRow"]'),
         dayBudget: root.querySelector('[data-f="dayBudget"]'),
         boxesRow: root.querySelector('[data-f="boxesRow"]'),
@@ -2668,6 +2670,18 @@
         setTitle(qpanel.boxesRow, day.boxes > 0
           ? `${day.boxes} Mystery Box${day.boxes === 1 ? '' : 'es'} claimed since midnight.`
           : 'No Mystery Box claimed since midnight.');
+      }
+
+      // Meta diaria: una fila sola, solo con la meta encendida y la cola
+      // armada; apagada no ocupa sitio en el garaje.
+      const goalNow = goalProgressFor(day, store.get('raceGoal', CONFIG.goals.racesPerDay));
+      const goalArmed = isArmed();
+      setHidden(qpanel.goalRow, !(goalNow.on && goalArmed));
+      if (goalNow.on && goalArmed) {
+        setText(qpanel.goal, goalNow.text);
+        setTitle(qpanel.goalRow, goalNow.done
+          ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races.`
+          : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go.`);
       }
 
       // Presupuesto diario restante, tambien en el garaje: desde aqui se abre
