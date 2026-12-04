@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.150 — 2026-12-04
+
+- Estira los paneles como una ventana y los ajusta a la pantalla.
+- Carga la meta guardada tras una recarga real.
+
 ## 8.14.149 — 2026-12-04
 
 - La meta diaria se enciende desde su propia fila.
