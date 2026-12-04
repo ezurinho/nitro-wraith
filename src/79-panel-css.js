@@ -92,6 +92,22 @@
           to   { opacity: 1; transform: none; }
         }
 
+        /* Tirador de esquina: agranda y achica el panel como una ventana. */
+        .grip {
+          position: absolute;
+          right: 2px; bottom: 2px;
+          width: 16px; height: 16px;
+          cursor: nwse-resize;
+          touch-action: none;
+          border-radius: 0 0 12px 0;
+          opacity: .7;
+          background:
+            linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--dim) 55%, transparent) 45% 55%, transparent 55% 70%, color-mix(in srgb, var(--dim) 55%, transparent) 70% 80%, transparent 80%);
+        }
+        .grip:hover, .grip:focus-visible { opacity: 1; }
+        .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
+        .panel[data-collapsed="true"] .grip { display: none; }
+
         /* ---------- temas --------------------------------------------------- */
         /* Carbon es la piel de siempre. Las demas solo mueven el acento y el
            fondo: bordes, halos, rellenos y barras salen de --acc con color-mix,

@@ -1340,6 +1340,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     accSeries: 'dynamicAccuracies',
     panelCollapsed: 'autoTyperPanelCollapsed',
     panelPosition: 'autoTyperPanelPosition',
+    panelSize: 'autoTyperPanelSize',
     panelTab: 'autoTyperPanelTab',
     panelTheme: 'autoTyperPanelTheme',
     visuals: 'autoTyperVisuals',
@@ -10307,6 +10308,22 @@ function dayCurveAt(at = Date.now()) {
           to   { opacity: 1; transform: none; }
         }
 
+        /* Tirador de esquina: agranda y achica el panel como una ventana. */
+        .grip {
+          position: absolute;
+          right: 2px; bottom: 2px;
+          width: 16px; height: 16px;
+          cursor: nwse-resize;
+          touch-action: none;
+          border-radius: 0 0 12px 0;
+          opacity: .7;
+          background:
+            linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--dim) 55%, transparent) 45% 55%, transparent 55% 70%, color-mix(in srgb, var(--dim) 55%, transparent) 70% 80%, transparent 80%);
+        }
+        .grip:hover, .grip:focus-visible { opacity: 1; }
+        .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
+        .panel[data-collapsed="true"] .grip { display: none; }
+
         /* ---------- temas --------------------------------------------------- */
         /* Carbon es la piel de siempre. Las demas solo mueven el acento y el
            fondo: bordes, halos, rellenos y barras salen de --acc con color-mix,
@@ -13523,6 +13540,37 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
+  // Tamano del panel: se guarda por panel, se recorta al viewport y el doble
+  // clic en el tirador vuelve al tamano automatico (sin ancho ni alto fijos).
+  function applyPanelSize(size) {
+    if (!panel.root) return;
+    panel.root.style.width = size ? `${size.width}px` : '';
+    panel.root.style.height = size ? `${size.height}px` : '';
+  }
+
+  function savedPanelSize() {
+    const saved = panelSizeParse(disk.get(KEYS.panelSize));
+    return saved ? panelSizeClamp(saved.width, saved.height, window.innerWidth, window.innerHeight) : null;
+  }
+
+  function restorePanelSize() {
+    applyPanelSize(savedPanelSize());
+  }
+
+  function savePanelSize() {
+    if (!panel.root) return;
+    const rect = panel.root.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const size = panelSizeClamp(rect.width, rect.height, window.innerWidth, window.innerHeight);
+    applyPanelSize(size);
+    disk.set(KEYS.panelSize, JSON.stringify(size));
+  }
+
+  function resetPanelSize() {
+    disk.remove(KEYS.panelSize);
+    applyPanelSize(null);
+  }
+
   let panelReclampTimer = 0;
   let panelResizeBound = false;
   let updateTickerBound = false;
@@ -13536,8 +13584,10 @@ function dayCurveAt(at = Date.now()) {
       panelReclampTimer = 0;
       if (!panel.host) return;
       if (!disk.get(KEYS.panelPosition)) return;
+      restorePanelSize();
       restorePosition();
       savePosition();
+      if (disk.get(KEYS.panelSize)) savePanelSize();
     }, 60);
   }
 
@@ -13607,6 +13657,73 @@ function dayCurveAt(at = Date.now()) {
       panel.host.style.top = `${clamp(top, 0, maxTop)}px`;
       panel.host.style.bottom = 'auto';
       savePosition();
+    });
+  }
+
+  // El tirador es el puntero y el teclado a la vez: arrastrarlo cambia ancho
+  // y alto, las flechas 8 px (Shift 24), Home y el doble clic vuelven al
+  // tamano automatico. Todo pasa por panelSizeClamp, asi que no hay dos
+  // tamanos que se puedan salir del viewport.
+  function makeResizable(shadow) {
+    const grip = shadow.querySelector('.grip');
+    if (!grip) return;
+
+    let resizing = false;
+    let startWidth = 0;
+    let startHeight = 0;
+    let startX = 0;
+    let startY = 0;
+
+    const apply = (width, height) => {
+      applyPanelSize(panelSizeClamp(width, height, window.innerWidth, window.innerHeight));
+    };
+
+    grip.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const rect = panel.root.getBoundingClientRect();
+      resizing = true;
+      startWidth = rect.width;
+      startHeight = rect.height;
+      startX = event.clientX;
+      startY = event.clientY;
+      apply(startWidth, startHeight);
+      try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+
+    grip.addEventListener('pointermove', (event) => {
+      if (!resizing) return;
+      apply(startWidth + event.clientX - startX, startHeight + event.clientY - startY);
+      event.preventDefault();
+    });
+
+    const stop = () => {
+      if (!resizing) return;
+      resizing = false;
+      savePanelSize();
+    };
+
+    grip.addEventListener('pointerup', stop);
+    grip.addEventListener('pointercancel', stop);
+    grip.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      resetPanelSize();
+    });
+
+    grip.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === 'Home') {
+        resetPanelSize();
+        return;
+      }
+      const rect = panel.root.getBoundingClientRect();
+      const step = event.shiftKey ? 24 : 8;
+      const width = rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
+      const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
+      apply(width, height);
+      savePanelSize();
     });
   }
 
@@ -14258,8 +14375,10 @@ function dayCurveAt(at = Date.now()) {
 
     applyCollapsed(disk.get(KEYS.panelCollapsed) === '1');
     applyFootMode();
+    restorePanelSize();
     restorePosition();
     makeDraggable(shadow);
+    makeResizable(shadow);
     // Una sola escucha por ventana aunque el panel se reconstruya: cada
     // montaje traia la suya y el latido puede remontar el panel tras navegar.
     if (!panelResizeBound) {
@@ -17611,6 +17730,7 @@ function dayCurveAt(at = Date.now()) {
           </button>
           <button class="stop" type="button" title="Stop after the current race · Alt+S">Stop</button>
         </div>
+        <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
       </div>
     `;
     perfCounters.panelHtmlBuilds += 1;
@@ -17655,6 +17775,35 @@ function dayCurveAt(at = Date.now()) {
     const goal = Math.max(0, Math.floor(Number(value) || 0));
     try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* bloqueado */ }
     return goal;
+  }
+
+  // El panel se estira como una ventana: el tirador mueve ancho y alto y el
+  // tamano se guarda. El clamp vive aqui, puro, para que tests/unit lo pruebe
+  // sin DOM y el panel de carrera y el garaje compartan los mismos limites.
+  const PANEL_SIZE_MIN_WIDTH = 260;
+  const PANEL_SIZE_MIN_HEIGHT = 180;
+
+  function panelSizeClamp(width, height, innerWidth, innerHeight) {
+    const maxWidth = Math.max(PANEL_SIZE_MIN_WIDTH, Math.floor(Number(innerWidth) || 0) - 16);
+    const maxHeight = Math.max(PANEL_SIZE_MIN_HEIGHT, Math.floor(Number(innerHeight) || 0) - 16);
+    return {
+      width: Math.round(Math.min(maxWidth, Math.max(PANEL_SIZE_MIN_WIDTH, Number(width) || 0))),
+      height: Math.round(Math.min(maxHeight, Math.max(PANEL_SIZE_MIN_HEIGHT, Number(height) || 0))),
+    };
+  }
+
+  function panelSizeParse(raw) {
+    if (!raw) return null;
+    try {
+      const saved = JSON.parse(raw);
+      const width = Number(saved && saved.width);
+      const height = Number(saved && saved.height);
+      return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+        ? { width, height }
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   function findButton(matches) {
@@ -18083,6 +18232,22 @@ function garagePanelHtml(panelTheme) {
             to   { opacity: 1; transform: none; }
           }
 
+          /* Tirador de esquina: agranda y achica el garaje como una ventana. */
+          .grip {
+            position: absolute;
+            right: 2px; bottom: 2px;
+            width: 16px; height: 16px;
+            cursor: nwse-resize;
+            touch-action: none;
+            border-radius: 0 0 13px 0;
+            opacity: .7;
+            background:
+              linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--dim) 55%, transparent) 45% 55%, transparent 55% 70%, color-mix(in srgb, var(--dim) 55%, transparent) 70% 80%, transparent 80%);
+          }
+          .grip:hover, .grip:focus-visible { opacity: 1; }
+          .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
+          .p[data-fold="1"] .grip { display: none; }
+
           .h { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px 9px;
                cursor: grab; user-select: none; touch-action: none;
                background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent);
@@ -18455,6 +18620,7 @@ function garagePanelHtml(panelTheme) {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
           </div>
+          <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize garage panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
         </div>`;
 }
 
@@ -20232,10 +20398,13 @@ function garagePanelHtml(panelTheme) {
     // Se puede arrastrar (y doble clic la devuelve a su esquina): el garaje tiene
     // su propio chat y su publicidad abajo a la derecha.
     const QPANEL_POS = 'ntQueue:garagePanelPos';
+    const QPANEL_SIZE = 'ntQueue:garagePanelSize';
 
     function placeQPanel(left, top) {
-      const maxLeft = Math.max(8, innerWidth - 288);
-      const maxTop = Math.max(8, innerHeight - 70);
+      const width = qpanel.host.offsetWidth || 292;
+      const height = qpanel.host.offsetHeight || 70;
+      const maxLeft = Math.max(8, innerWidth - width - 8);
+      const maxTop = Math.max(8, innerHeight - height - 8);
       qpanel.host.style.left = `${clamp(left, 8, maxLeft)}px`;
       qpanel.host.style.top = `${clamp(top, 8, maxTop)}px`;
       qpanel.host.style.right = 'auto';
@@ -20265,6 +20434,118 @@ function garagePanelHtml(panelTheme) {
       qpanel.host.style.top = 'auto';
       qpanel.host.style.right = '16px';
       qpanel.host.style.bottom = '16px';
+    }
+
+    // Tamano del garaje: se guarda, se recorta al viewport y el doble clic en
+    // el tirador vuelve al tamano automatico. El clamp es el mismo del panel
+    // de carrera (panelSizeClamp en 85).
+    function applyQPanelSize(size) {
+      const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
+        && qpanel.host.shadowRoot.querySelector('.p'));
+      if (!panel) return;
+      panel.style.width = size ? `${size.width}px` : '';
+      panel.style.height = size ? `${size.height}px` : '';
+    }
+
+    function savedQPanelSize() {
+      let raw = null;
+      try { raw = localStorage.getItem(QPANEL_SIZE); } catch { raw = null; }
+      const saved = panelSizeParse(raw);
+      return saved ? panelSizeClamp(saved.width, saved.height, innerWidth, innerHeight) : null;
+    }
+
+    function restoreQPanelSize() {
+      applyQPanelSize(savedQPanelSize());
+    }
+
+    function saveQPanelSize() {
+      const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
+        && qpanel.host.shadowRoot.querySelector('.p'));
+      if (!panel) return;
+      const rect = panel.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const size = panelSizeClamp(rect.width, rect.height, innerWidth, innerHeight);
+      applyQPanelSize(size);
+      try { localStorage.setItem(QPANEL_SIZE, JSON.stringify(size)); } catch { /* bloqueado */ }
+    }
+
+    function resetQPanelSize() {
+      try { localStorage.removeItem(QPANEL_SIZE); } catch { /* bloqueado */ }
+      applyQPanelSize(null);
+    }
+
+    function dragQPanelResize(grip) {
+      let resizing = false;
+      let startWidth = 0;
+      let startHeight = 0;
+      let startX = 0;
+      let startY = 0;
+
+      const apply = (width, height) => {
+        applyQPanelSize(panelSizeClamp(width, height, innerWidth, innerHeight));
+      };
+
+      grip.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
+          && qpanel.host.shadowRoot.querySelector('.p'));
+        if (!panel) return;
+        const rect = panel.getBoundingClientRect();
+        resizing = true;
+        startWidth = rect.width;
+        startHeight = rect.height;
+        startX = event.clientX;
+        startY = event.clientY;
+        apply(startWidth, startHeight);
+        try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+        event.preventDefault();
+        event.stopPropagation();
+      });
+
+      grip.addEventListener('pointermove', (event) => {
+        if (!resizing) return;
+        apply(startWidth + event.clientX - startX, startHeight + event.clientY - startY);
+        event.preventDefault();
+      });
+
+      const stop = () => {
+        if (!resizing) return;
+        resizing = false;
+        saveQPanelSize();
+      };
+
+      grip.addEventListener('pointerup', stop);
+      grip.addEventListener('pointercancel', stop);
+      grip.addEventListener('dblclick', (event) => {
+        event.preventDefault();
+        resetQPanelSize();
+      });
+
+      grip.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === 'Home') {
+          resetQPanelSize();
+          return;
+        }
+        const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
+          && qpanel.host.shadowRoot.querySelector('.p'));
+        if (!panel) return;
+        const rect = panel.getBoundingClientRect();
+        const step = event.shiftKey ? 24 : 8;
+        const width = rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
+        const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
+        apply(width, height);
+        saveQPanelSize();
+      });
+    }
+
+    let qpanelReclampBound = false;
+
+    function scheduleQPanelReclamp() {
+      if (!qpanel.host) return;
+      restoreQPanelSize();
+      restoreQPanel();
     }
 
     function dragQPanel(handle) {
@@ -20368,6 +20649,7 @@ function garagePanelHtml(panelTheme) {
       const refs = {
         host,
         head: root.querySelector('.h'),
+        grip: root.querySelector('[data-f="grip"]'),
         panel: root.querySelector('.p'),
         context: root.querySelector('.garage-context'),
         contextTitle: root.querySelector('[data-f="contextTitle"]'),
@@ -20680,7 +20962,13 @@ function garagePanelHtml(panelTheme) {
         refs.fold.blur();
       });
       restoreQPanel();
+      restoreQPanelSize();
       dragQPanel(refs.head);
+      if (refs.grip) dragQPanelResize(refs.grip);
+      if (!qpanelReclampBound) {
+        qpanelReclampBound = true;
+        window.addEventListener('resize', scheduleQPanelReclamp);
+      }
 
       // El garaje es donde suele estar el usuario cuando espera una version
       // nueva. La comprobacion es la misma que usa el panel de carrera y el

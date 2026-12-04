@@ -5541,6 +5541,48 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && goalReload.hidden === false && goalReload.off === 'off, click to set',
       goalReload);
 
+    // Los dos paneles se estiran desde su tirador como una ventana: 40 px de
+    // arrastre cambian el tamano, se guarda, y el doble clic vuelve al tamano
+    // automatico (sin clave).
+    const gripResize = await cdp.evaluate(`(() => {
+      const send = (node, type, x, y) => node.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, composed: true, button: 0,
+        pointerId: 9, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
+      }));
+      const drag = (grip, panel, key) => {
+        if (!grip || !panel) return null;
+        const rect = panel.getBoundingClientRect();
+        localStorage.removeItem(key);
+        send(grip, 'pointerdown', rect.right, rect.bottom);
+        send(grip, 'pointermove', rect.right + 40, rect.bottom + 30);
+        send(grip, 'pointerup', rect.right + 40, rect.bottom + 30);
+        const dragged = panel.getBoundingClientRect();
+        const stored = JSON.parse(localStorage.getItem(key) || 'null');
+        send(grip, 'dblclick', rect.right, rect.bottom);
+        const reset = panel.getBoundingClientRect();
+        return {
+          width: dragged.width, height: dragged.height, stored,
+          resetWidth: reset.width, resetStored: localStorage.getItem(key),
+        };
+      };
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      const garage = drag(root && root.querySelector('[data-f="grip"]'),
+        root && root.querySelector('.p'), 'ntQueue:garagePanelSize');
+      const frame = document.querySelector('iframe');
+      const raceRoot = frame && frame.contentWindow
+        && frame.contentWindow.document.getElementById('nt-autotyper-panel');
+      const raceShadow = raceRoot && raceRoot.shadowRoot;
+      const race = drag(raceShadow && raceShadow.querySelector('.grip'),
+        raceShadow && raceShadow.querySelector('.panel'), 'autoTyperPanelSize');
+      return { garage, race };
+    })()`);
+    const grew = (out, base) => Boolean(out) && out.width > base - 1
+      && out.height > 179 && out.stored && out.resetWidth < out.width
+      && out.resetStored === null;
+    check('both panels resize from their corner grip and double-click resets them',
+      grew(gripResize.garage, 292) && grew(gripResize.race, 322), gripResize);
+
     // La cabecera del garaje es el mismo control que la del panel de carrera:
     // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel
     // solo se podia mover con el puntero.

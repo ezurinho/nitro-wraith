@@ -39,6 +39,35 @@
     return goal;
   }
 
+  // El panel se estira como una ventana: el tirador mueve ancho y alto y el
+  // tamano se guarda. El clamp vive aqui, puro, para que tests/unit lo pruebe
+  // sin DOM y el panel de carrera y el garaje compartan los mismos limites.
+  const PANEL_SIZE_MIN_WIDTH = 260;
+  const PANEL_SIZE_MIN_HEIGHT = 180;
+
+  function panelSizeClamp(width, height, innerWidth, innerHeight) {
+    const maxWidth = Math.max(PANEL_SIZE_MIN_WIDTH, Math.floor(Number(innerWidth) || 0) - 16);
+    const maxHeight = Math.max(PANEL_SIZE_MIN_HEIGHT, Math.floor(Number(innerHeight) || 0) - 16);
+    return {
+      width: Math.round(Math.min(maxWidth, Math.max(PANEL_SIZE_MIN_WIDTH, Number(width) || 0))),
+      height: Math.round(Math.min(maxHeight, Math.max(PANEL_SIZE_MIN_HEIGHT, Number(height) || 0))),
+    };
+  }
+
+  function panelSizeParse(raw) {
+    if (!raw) return null;
+    try {
+      const saved = JSON.parse(raw);
+      const width = Number(saved && saved.width);
+      const height = Number(saved && saved.height);
+      return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+        ? { width, height }
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
   function findButton(matches) {
     for (const el of document.querySelectorAll('button, a, [role="button"]')) {
       const label = normalize(el.textContent);

@@ -2107,6 +2107,37 @@
     }
   }
 
+  // Tamano del panel: se guarda por panel, se recorta al viewport y el doble
+  // clic en el tirador vuelve al tamano automatico (sin ancho ni alto fijos).
+  function applyPanelSize(size) {
+    if (!panel.root) return;
+    panel.root.style.width = size ? `${size.width}px` : '';
+    panel.root.style.height = size ? `${size.height}px` : '';
+  }
+
+  function savedPanelSize() {
+    const saved = panelSizeParse(disk.get(KEYS.panelSize));
+    return saved ? panelSizeClamp(saved.width, saved.height, window.innerWidth, window.innerHeight) : null;
+  }
+
+  function restorePanelSize() {
+    applyPanelSize(savedPanelSize());
+  }
+
+  function savePanelSize() {
+    if (!panel.root) return;
+    const rect = panel.root.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const size = panelSizeClamp(rect.width, rect.height, window.innerWidth, window.innerHeight);
+    applyPanelSize(size);
+    disk.set(KEYS.panelSize, JSON.stringify(size));
+  }
+
+  function resetPanelSize() {
+    disk.remove(KEYS.panelSize);
+    applyPanelSize(null);
+  }
+
   let panelReclampTimer = 0;
   let panelResizeBound = false;
   let updateTickerBound = false;
@@ -2120,8 +2151,10 @@
       panelReclampTimer = 0;
       if (!panel.host) return;
       if (!disk.get(KEYS.panelPosition)) return;
+      restorePanelSize();
       restorePosition();
       savePosition();
+      if (disk.get(KEYS.panelSize)) savePanelSize();
     }, 60);
   }
 
@@ -2191,6 +2224,73 @@
       panel.host.style.top = `${clamp(top, 0, maxTop)}px`;
       panel.host.style.bottom = 'auto';
       savePosition();
+    });
+  }
+
+  // El tirador es el puntero y el teclado a la vez: arrastrarlo cambia ancho
+  // y alto, las flechas 8 px (Shift 24), Home y el doble clic vuelven al
+  // tamano automatico. Todo pasa por panelSizeClamp, asi que no hay dos
+  // tamanos que se puedan salir del viewport.
+  function makeResizable(shadow) {
+    const grip = shadow.querySelector('.grip');
+    if (!grip) return;
+
+    let resizing = false;
+    let startWidth = 0;
+    let startHeight = 0;
+    let startX = 0;
+    let startY = 0;
+
+    const apply = (width, height) => {
+      applyPanelSize(panelSizeClamp(width, height, window.innerWidth, window.innerHeight));
+    };
+
+    grip.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const rect = panel.root.getBoundingClientRect();
+      resizing = true;
+      startWidth = rect.width;
+      startHeight = rect.height;
+      startX = event.clientX;
+      startY = event.clientY;
+      apply(startWidth, startHeight);
+      try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+
+    grip.addEventListener('pointermove', (event) => {
+      if (!resizing) return;
+      apply(startWidth + event.clientX - startX, startHeight + event.clientY - startY);
+      event.preventDefault();
+    });
+
+    const stop = () => {
+      if (!resizing) return;
+      resizing = false;
+      savePanelSize();
+    };
+
+    grip.addEventListener('pointerup', stop);
+    grip.addEventListener('pointercancel', stop);
+    grip.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      resetPanelSize();
+    });
+
+    grip.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === 'Home') {
+        resetPanelSize();
+        return;
+      }
+      const rect = panel.root.getBoundingClientRect();
+      const step = event.shiftKey ? 24 : 8;
+      const width = rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
+      const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
+      apply(width, height);
+      savePanelSize();
     });
   }
 
@@ -2842,8 +2942,10 @@
 
     applyCollapsed(disk.get(KEYS.panelCollapsed) === '1');
     applyFootMode();
+    restorePanelSize();
     restorePosition();
     makeDraggable(shadow);
+    makeResizable(shadow);
     // Una sola escucha por ventana aunque el panel se reconstruya: cada
     // montaje traia la suya y el latido puede remontar el panel tras navegar.
     if (!panelResizeBound) {

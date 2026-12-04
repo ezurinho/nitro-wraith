@@ -54,6 +54,22 @@ function garagePanelHtml(panelTheme) {
             to   { opacity: 1; transform: none; }
           }
 
+          /* Tirador de esquina: agranda y achica el garaje como una ventana. */
+          .grip {
+            position: absolute;
+            right: 2px; bottom: 2px;
+            width: 16px; height: 16px;
+            cursor: nwse-resize;
+            touch-action: none;
+            border-radius: 0 0 13px 0;
+            opacity: .7;
+            background:
+              linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--dim) 55%, transparent) 45% 55%, transparent 55% 70%, color-mix(in srgb, var(--dim) 55%, transparent) 70% 80%, transparent 80%);
+          }
+          .grip:hover, .grip:focus-visible { opacity: 1; }
+          .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
+          .p[data-fold="1"] .grip { display: none; }
+
           .h { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px 9px;
                cursor: grab; user-select: none; touch-action: none;
                background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent);
@@ -426,5 +442,6 @@ function garagePanelHtml(panelTheme) {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
           </div>
+          <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize garage panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
         </div>`;
 }

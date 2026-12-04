@@ -857,6 +857,7 @@
     accSeries: 'dynamicAccuracies',
     panelCollapsed: 'autoTyperPanelCollapsed',
     panelPosition: 'autoTyperPanelPosition',
+    panelSize: 'autoTyperPanelSize',
     panelTab: 'autoTyperPanelTab',
     panelTheme: 'autoTyperPanelTheme',
     visuals: 'autoTyperVisuals',

@@ -583,6 +583,7 @@
           </button>
           <button class="stop" type="button" title="Stop after the current race · Alt+S">Stop</button>
         </div>
+        <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
       </div>
     `;
     perfCounters.panelHtmlBuilds += 1;
