@@ -68,6 +68,72 @@
     }
   }
 
+  // Un solo tirador para los dos paneles: el puntero y el teclado pasan por el
+  // mismo clamp. Cada panel solo dice que elemento mueve y como guarda, asi no
+  // hay dos copias que se puedan separar.
+  function bindPanelResize(grip, options) {
+    if (!grip || !options || typeof options.panel !== 'function') return;
+    let resizing = false;
+    let startWidth = 0;
+    let startHeight = 0;
+    let startX = 0;
+    let startY = 0;
+
+    const apply = (width, height) => options.apply(
+      panelSizeClamp(width, height, window.innerWidth, window.innerHeight));
+
+    grip.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const panel = options.panel();
+      if (!panel) return;
+      const rect = panel.getBoundingClientRect();
+      resizing = true;
+      startWidth = rect.width;
+      startHeight = rect.height;
+      startX = event.clientX;
+      startY = event.clientY;
+      apply(startWidth, startHeight);
+      try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+
+    grip.addEventListener('pointermove', (event) => {
+      if (!resizing) return;
+      apply(startWidth + event.clientX - startX, startHeight + event.clientY - startY);
+      event.preventDefault();
+    });
+
+    const stop = () => {
+      if (!resizing) return;
+      resizing = false;
+      options.save();
+    };
+
+    grip.addEventListener('pointerup', stop);
+    grip.addEventListener('pointercancel', stop);
+    grip.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      options.reset();
+    });
+    grip.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === 'Home') {
+        options.reset();
+        return;
+      }
+      const panel = options.panel();
+      if (!panel) return;
+      const rect = panel.getBoundingClientRect();
+      const step = event.shiftKey ? 24 : 8;
+      const width = rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
+      const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
+      apply(width, height);
+      options.save();
+    });
+  }
+
   function findButton(matches) {
     for (const el of document.querySelectorAll('button, a, [role="button"]')) {
       const label = normalize(el.textContent);

@@ -2150,8 +2150,10 @@
     panelReclampTimer = setTimeout(() => {
       panelReclampTimer = 0;
       if (!panel.host) return;
-      if (!disk.get(KEYS.panelPosition)) return;
+      // El tamano se recorta siempre, aunque el panel no se haya movido; la
+      // posicion solo cuando hay una guardada.
       restorePanelSize();
+      if (!disk.get(KEYS.panelPosition)) return;
       restorePosition();
       savePosition();
       if (disk.get(KEYS.panelSize)) savePanelSize();
@@ -2234,63 +2236,11 @@
   function makeResizable(shadow) {
     const grip = shadow.querySelector('.grip');
     if (!grip) return;
-
-    let resizing = false;
-    let startWidth = 0;
-    let startHeight = 0;
-    let startX = 0;
-    let startY = 0;
-
-    const apply = (width, height) => {
-      applyPanelSize(panelSizeClamp(width, height, window.innerWidth, window.innerHeight));
-    };
-
-    grip.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      const rect = panel.root.getBoundingClientRect();
-      resizing = true;
-      startWidth = rect.width;
-      startHeight = rect.height;
-      startX = event.clientX;
-      startY = event.clientY;
-      apply(startWidth, startHeight);
-      try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
-      event.preventDefault();
-      event.stopPropagation();
-    });
-
-    grip.addEventListener('pointermove', (event) => {
-      if (!resizing) return;
-      apply(startWidth + event.clientX - startX, startHeight + event.clientY - startY);
-      event.preventDefault();
-    });
-
-    const stop = () => {
-      if (!resizing) return;
-      resizing = false;
-      savePanelSize();
-    };
-
-    grip.addEventListener('pointerup', stop);
-    grip.addEventListener('pointercancel', stop);
-    grip.addEventListener('dblclick', (event) => {
-      event.preventDefault();
-      resetPanelSize();
-    });
-
-    grip.addEventListener('keydown', (event) => {
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
-      event.preventDefault();
-      if (event.key === 'Home') {
-        resetPanelSize();
-        return;
-      }
-      const rect = panel.root.getBoundingClientRect();
-      const step = event.shiftKey ? 24 : 8;
-      const width = rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
-      const height = rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
-      apply(width, height);
-      savePanelSize();
+    bindPanelResize(grip, {
+      panel: () => panel.root,
+      apply: applyPanelSize,
+      save: savePanelSize,
+      reset: resetPanelSize,
     });
   }
 
