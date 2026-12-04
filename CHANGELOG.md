@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.148 — 2026-12-04
+
+- Show a daily race goal in the garage.
+- Deja explicito el alcance del guardia de autoria.
+
 ## 8.14.147 — 2026-12-04
 
 - Limpia el ritmo al cambiar de cuenta y revisa committers.
