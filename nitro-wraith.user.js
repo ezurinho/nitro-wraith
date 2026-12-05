@@ -2877,7 +2877,13 @@ All of this only aims at believable statistics. It is your call and your risk.
     const previous = calibratedRange && Number.isFinite(calibratedRange.center)
       ? calibratedRange.center : null;
     if (options.allowLower !== true && previous !== null && range.center < previous - 0.5) {
-      return { applied: false, range: calibratedRange, blocked: true };
+      // Bajar un rango guardado solo es valido cuando el objetivo cae en el
+      // alcanzable que la cuenta demuestra (190-202 -> 130). Nunca se baja a
+      // un valor suelto como un 54 viejo: tiene que caer en el alcanzable.
+      const reachable = Number(options.reachable) || 0;
+      if (!(reachable > 0 && Math.abs(range.center - reachable) <= 1)) {
+        return { applied: false, range: calibratedRange, blocked: true };
+      }
     }
     // Subida por pasos: pasar de 104 a 196 en una carrera pone en el historial
     // de la cuenta un salto que ninguna persona hace. Cada calibracion (cada 30
@@ -3636,6 +3642,11 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Coloca el centro del rango balanced en la media real de la cuenta. El
   // ancho lo decide wpmRangeFor; el techo duro se aplica alli. La calibracion
   // automatica solo sube: una media corta no puede borrar un objetivo alto.
+  // Solo la primera calibracion de la pagina (al arrancar o tras una recarga)
+  // puede re-basar un rango guardado. Una actualizacion a mitad de sesion es
+  // una lectura con media corta y no puede bajar el objetivo establecido.
+  let calibrationsApplied = 0;
+
   function applyCalibration(stats) {
     // Una lectura completa borra el error anterior y el backoff de reintento.
     calibrationError = '';
@@ -3662,17 +3673,23 @@ All of this only aims at believable statistics. It is your call and your risk.
       // alcanzable. Sin top demostrado no se baja nada (un 54 viejo no puede
       // tirar un 129 recibido).
       const bestWpm = Number(stats && stats.bestWpm) || 0;
-      const demonstrated = pace.average > 0 && bestWpm >= pace.average * 1.8;
-      const applied = applyCalibratedRange(target, {
-        allowLower: manualWpm > 0,
-        reachable: demonstrated
-          ? reachablePaceTarget(
-            bestWpm, pace.average,
-            CONFIG.calibration.topShare, CONFIG.calibration.topOverAverageMax,
-            CONFIG.calibration.minWpm, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2),
-          )
-          : 0,
-      });
+      // Un top por encima del centro guardado demuestra que ese centro no es
+      // lo que la cuenta sostiene; con media y top basta, sin exigir 1.8x.
+      const savedCenter = calibratedRange && Number.isFinite(calibratedRange.center)
+        ? calibratedRange.center : 0;
+      const demonstrated = pace.average > 0 && bestWpm > savedCenter
+        && calibrationsApplied === 0;
+      const reachable = demonstrated
+        ? reachablePaceTarget(
+          bestWpm, pace.average,
+          CONFIG.calibration.topShare, CONFIG.calibration.topOverAverageMax,
+          CONFIG.calibration.minWpm, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2),
+        )
+        : 0;
+      const applied = applyCalibratedRange(
+        demonstrated && target > reachable ? reachable : target,
+        { allowLower: manualWpm > 0, reachable },
+      );
       if (applied.range) {
         const range = applied.range;
         // El trinquete de subida puede dejar el centro por debajo del que se
@@ -3715,6 +3732,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
       accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
     }
+    calibrationsApplied += 1;
 
     if (manualAcc) {
       const applied = applyCalibratedAccuracy(manualAcc, { allowLower: true });

@@ -4059,13 +4059,65 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.fetch = realFetch;
     }
   })()`, true);
+  const upgradeBand = (() => {
+    const parts = String(upgradePath.range).split('-').map((value) => parseInt(value, 10));
+    return { min: parts[0], max: parts[1] };
+  })();
   check('an install saved above the reachable target is re-based by a reload',
-    parseInt(upgradePath.range, 10) < 196
-      && parseInt(upgradePath.range, 10) >= 110
-      && parseInt(upgradePath.account, 10) >= 110
-      && parseInt(upgradePath.account, 10) <= 140
-      && upgradePath.planned <= upgradePath.band.max,
+    /130 target/.test(upgradePath.account)
+      && upgradeBand.min >= 120
+      && upgradeBand.max <= 140
+      && upgradePath.planned <= upgradePath.band.max
+      && upgradePath.planned >= upgradePath.band.min,
     upgradePath);
+
+  // La otra mitad del reporte: media 130 y top 230 con el rango guardado en
+  // 196. El alcanzable es 140, no 130, asi que el re-base tiene que llegar
+  // igual (antes la regla 1.8x lo rechazaba para una media de 130).
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 190, max: 202, center: 196 }));
+    w.localStorage.removeItem('autoTyperLifetimeWpm');
+    w.localStorage.removeItem('persist:nt');
+    w.localStorage.removeItem('autoTyperPrefs');
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after the high-average reload');
+  const highAverage = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const realFetch = w.fetch;
+    w.fetch = (url, options) => {
+      if (String(url).includes('/api/v2/stats/summary')) {
+        return Promise.resolve(new w.Response(
+          JSON.stringify({ success: true, data: { stats: {
+            wpm: 130, accuracy: 98.9, highestSpeed: 230, racesPlayed: 49226,
+          } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ));
+      }
+      if (String(url).includes('/api/v2/stats/data/bymonth')) {
+        return Promise.resolve(new w.Response('', { status: 503 }));
+      }
+      return realFetch(url, options);
+    };
+    try {
+      const row = shadow.querySelector('[data-field="calRow"]');
+      row.click();
+      row.click();
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+      return {
+        range: shadow.querySelector('[data-field="calWpm"]').textContent,
+        account: shadow.querySelector('[data-field="calAccount"]').textContent,
+      };
+    } finally {
+      w.fetch = realFetch;
+    }
+  })()`, true);
+  check('a 130 average with a 230 top also re-bases a saved 196 range',
+    /140 target/.test(highAverage.account)
+      && parseInt(String(highAverage.range).split('-')[1], 10) <= 150,
+    highAverage);
 
   const accuracy = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
