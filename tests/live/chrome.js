@@ -17,7 +17,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const PROFILE = path.resolve(process.env.LIVE_PROFILE || path.join(ROOT, '.live-profile'));
@@ -147,6 +147,66 @@ async function main() {
   return 0;
 }
 
+// The harness launches its own Chrome: headless, a throwaway profile, and the
+// port Chrome writes into DevToolsActivePort. A loaded runner can start it
+// slower than the wait, so the launch is repeated with a fresh profile before
+// the suite is called broken.
+function harnessArgs(profileDir) {
+  return [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profileDir}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-gpu',
+    '--window-size=520,980',
+    'about:blank',
+  ];
+}
+
+async function launchChrome(chromePath, profileDir, { retries = 2, spawnImpl = spawn } = {}) {
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    const child = spawnImpl(chromePath, harnessArgs(profileDir), {
+      stdio: 'ignore',
+      detached: process.platform !== 'win32',
+    });
+    const devtoolsFile = path.join(profileDir, 'DevToolsActivePort');
+    const until = Date.now() + READY_MS;
+    let port = 0;
+    while (Date.now() < until) {
+      try {
+        const value = Number(fs.readFileSync(devtoolsFile, 'utf8').split('\n')[0]);
+        if (Number.isFinite(value) && value > 0) { port = value; break; }
+      } catch {
+        // Chrome has not written the file yet.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    if (port) return { child, port };
+    killTree(child);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* still held */ }
+    if (attempt === retries) {
+      throw new Error(`Chrome did not open DevTools in ${READY_MS / 1000} s`);
+    }
+    console.log('\nChrome did not open DevTools: retrying with a fresh profile...');
+  }
+}
+
+// Chrome starts renderers under the wrapper: the group takes them all, not just
+// the process the harness spawned.
+function killTree(child) {
+  if (!child || child.killed) return;
+  try { child.kill(); } catch { /* already dead */ }
+  if (process.platform === 'win32' && child.pid) {
+    try {
+      spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { stdio: 'ignore' });
+    } catch { /* no taskkill: the kill above stands */ }
+  } else if (child.pid) {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* not a group leader */ }
+  }
+}
+
 if (require.main === module) {
   main().then((code) => { process.exitCode = code; }).catch((error) => {
     console.error(`live:chrome: ${error.message || error}`);
@@ -154,4 +214,6 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildArgs, findChrome, portInfo, PROFILE, PORT };
+module.exports = {
+  buildArgs, findChrome, killTree, launchChrome, portInfo, PROFILE, PORT,
+};
