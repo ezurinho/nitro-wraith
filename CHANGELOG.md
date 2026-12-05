@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.157 — 2026-12-05
+
+- Sugiere recargar cuando el re-base queda bloqueado.
+- Espera el estado real del garaje al limpiar un ban.
+- Corrige la entrada 8.14.154 del changelog.
+
 ## 8.14.156 — 2026-12-05
 
 - Deja que el override manual gane al re-basar.
