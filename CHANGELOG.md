@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.162 — 2026-12-05
+
+- Read the account after every race.
+- Let the pure pace rules live where they can be tested.
+- Say how far one calibration read can climb.
+- Retry a release the tag push outran.
+
 ## 8.14.161 — 2026-12-05
 
 - Let the pace target follow the account top again.
