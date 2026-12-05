@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.154 — 2026-12-05
+
+- Baja el rango guardado al objetivo alcanzable tras recargar.
+- Sincroniza el bloque de release del README al preparar la version.
+
 ## 8.14.153 — 2026-12-05
 
 - Mide el objetivo del top contra la media y recorta el suelo de recuperacion.
