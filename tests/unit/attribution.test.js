@@ -20,55 +20,41 @@ const GITHUB_MERGE = 'github <noreply@github.com>';
 const VENDOR = new RegExp('code' + 'buff', 'i');
 const TEXT_FILE = /\.(js|md|json|ya?ml|html|txt|svg|sh)$/;
 
-// The repository page shows the base branch of a pull request, not the
-// proposal: a dependency bot's commit must not fail a gate over history the
-// page never lists. GitHub sets GITHUB_BASE_REF for a pull_request, and every
-// workflow checks out with fetch-depth 0, so `origin/<base>` is here.
-function historyRef(root = ROOT) {
-  const base = String(process.env.GITHUB_BASE_REF || '').trim();
-  if (!base) return [];
-  const remote = `origin/${base}`;
-  try {
-    execFileSync('git', ['rev-parse', '--verify', '--quiet', remote],
-      { cwd: root, stdio: 'ignore' });
-  } catch {
-    return [];
-  }
-  return [remote];
+// The dependency bots: GitHub signs their pull-request commits with a `[bot]`
+// account and its noreply address.
+const AUTOMATION = new Set([
+  'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>',
+  'renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>',
+  'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>',
+]);
+
+// GitHub sets GITHUB_BASE_REF on a pull request: a dependency bot may open
+// one, a person still may not. The default branch keeps the strict rule.
+function isProposal() {
+  return Boolean(String(process.env.GITHUB_BASE_REF || '').trim());
 }
 
-test('a proposal branch is not the shipped history', () => {
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'attribution-'));
-  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
-  const commit = (message, name, email) => execFileSync('git', ['-C', repo,
-    '-c', `user.name=${name}`, '-c', `user.email=${email}`,
-    'commit', '-q', '--allow-empty', '-m', message]);
+test('a dependency bot may open a pull request, a person may not', () => {
+  const bot = 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>';
+  assert.ok(AUTOMATION.has(bot), 'the bot is a known automation identity');
+  assert.ok(!isProposal(), 'a local run is not a proposal');
+  assert.ok(!AUTOMATION.has('Someone <someone@example.com>'));
+  process.env.GITHUB_BASE_REF = 'main';
   try {
-    git('init', '-q');
-    commit('first', 'ezurinho', '300234059+ezurinho@users.noreply.github.com');
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    commit('second', 'dependabot[bot]',
-      '49699333+dependabot[bot]@users.noreply.github.com');
-    assert.deepEqual(historyRef(repo), [], 'a proposal branch is not the history');
-    process.env.GITHUB_BASE_REF = 'main';
-    try {
-      assert.deepEqual(historyRef(repo), ['origin/main']);
-    } finally {
-      delete process.env.GITHUB_BASE_REF;
-    }
+    assert.ok(isProposal(), 'a pull request is a proposal');
   } finally {
-    fs.rmSync(repo, { recursive: true, force: true });
+    delete process.env.GITHUB_BASE_REF;
   }
 });
 
 test('commit messages carry no external attribution', () => {
-  const log = execFileSync('git', ['log', ...historyRef(), '--format=%B%x00'], {
+  const log = execFileSync('git', ['log', '--format=%B%x00'], {
     cwd: ROOT,
     encoding: 'utf8',
   });
   const records = execFileSync(
     'git',
-    ['log', ...historyRef(), '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
+    ['log', '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
     { cwd: ROOT, encoding: 'utf8' },
   );
   for (const record of records.split('\0')) {
@@ -80,7 +66,8 @@ test('commit messages carry no external attribution', () => {
       // GitHub is a legitimate committer for web commits, and the author of a
       // synthetic pull-request merge only.
       if (text === GITHUB_MERGE && (!isAuthor || isMerge)) continue;
-      if (!IDENTITIES.has(text)) {
+      const bot = isProposal() && AUTOMATION.has(text);
+      if (!IDENTITIES.has(text) && !bot) {
         assert.fail(`unexpected commit identity: ${identity.trim()}`);
       }
     }
