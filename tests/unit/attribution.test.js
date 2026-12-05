@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { test, summary } = require('./harness');
@@ -19,14 +20,55 @@ const GITHUB_MERGE = 'github <noreply@github.com>';
 const VENDOR = new RegExp('code' + 'buff', 'i');
 const TEXT_FILE = /\.(js|md|json|ya?ml|html|txt|svg|sh)$/;
 
+// The repository page shows the base branch of a pull request, not the
+// proposal: a dependency bot's commit must not fail a gate over history the
+// page never lists. GitHub sets GITHUB_BASE_REF for a pull_request, and every
+// workflow checks out with fetch-depth 0, so `origin/<base>` is here.
+function historyRef(root = ROOT) {
+  const base = String(process.env.GITHUB_BASE_REF || '').trim();
+  if (!base) return [];
+  const remote = `origin/${base}`;
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', remote],
+      { cwd: root, stdio: 'ignore' });
+  } catch {
+    return [];
+  }
+  return [remote];
+}
+
+test('a proposal branch is not the shipped history', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'attribution-'));
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
+  const commit = (message, name, email) => execFileSync('git', ['-C', repo,
+    '-c', `user.name=${name}`, '-c', `user.email=${email}`,
+    'commit', '-q', '--allow-empty', '-m', message]);
+  try {
+    git('init', '-q');
+    commit('first', 'ezurinho', '300234059+ezurinho@users.noreply.github.com');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    commit('second', 'dependabot[bot]',
+      '49699333+dependabot[bot]@users.noreply.github.com');
+    assert.deepEqual(historyRef(repo), [], 'a proposal branch is not the history');
+    process.env.GITHUB_BASE_REF = 'main';
+    try {
+      assert.deepEqual(historyRef(repo), ['origin/main']);
+    } finally {
+      delete process.env.GITHUB_BASE_REF;
+    }
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('commit messages carry no external attribution', () => {
-  const log = execFileSync('git', ['log', '--format=%B%x00'], {
+  const log = execFileSync('git', ['log', ...historyRef(), '--format=%B%x00'], {
     cwd: ROOT,
     encoding: 'utf8',
   });
   const records = execFileSync(
     'git',
-    ['log', '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
+    ['log', ...historyRef(), '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
     { cwd: ROOT, encoding: 'utf8' },
   );
   for (const record of records.split('\0')) {
