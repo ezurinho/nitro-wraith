@@ -532,15 +532,14 @@
     } catch { /* sin techo guardado */ }
   })();
 
-  // Objetivo por top: una fraccion del mejor WPM de la cuenta. El top es el
-  // unico dato que dice de lo que una cuenta es capaz cuando su media se ha
-  // quedado corta, y es lo que hace que una cuenta de 230 no escriba a 104 y que
-  // una de 300 no escriba a 104 tampoco.
+  // Objetivo por top: una fraccion del mejor WPM de la cuenta, PERO nunca mas
+  // de un 8% sobre la media que la cuenta sostiene. El top es una carrera
+  // suelta; una cuenta de 120-130 de media con un top de 230 no llega nunca a
+  // 196 y el panel lo ensenaba igual, asi que el top solo estira un poco.
   //
   // Todo se compara contra la propia cuenta, no contra un numero fijo: el top
-  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`). Una
-  // cuenta que ya escribe a su mejor marca no tiene nada que recuperar, y subirle
-  // el objetivo solo la pondria por encima de lo que nunca ha hecho.
+  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`), y el
+  // techo duro sigue saliendo del top.
   function topPaceTarget(best, average = 0) {
     const top = Number(best);
     const avg = Number(average) > 0 ? Number(average) : 0;
@@ -586,8 +585,13 @@
     ].map(Number).filter((value) => Number.isFinite(value) && value > 0);
     const average = values.length ? Math.max(...values) : 0;
     const top = stats && stats.bestWpm;
-    const floor = recoveryPaceFloor(average, top);
-    const share = topPaceTarget(top, average);
+    const reachable = topPaceTarget(top, average);
+    // Un solo limite: el suelo de recuperacion no puede pedir mas de lo que la
+    // media sostiene (38 con top 230 llega a 41, no a 48).
+    const floor = reachable > 0
+      ? Math.min(recoveryPaceFloor(average, top), reachable)
+      : recoveryPaceFloor(average, top);
+    const share = reachable;
     return { average, center: Math.round(Math.max(average, floor, share)), floor, top: share };
   }
 
@@ -808,9 +812,11 @@
       if (manual) {
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
-        const center = effectivePaceCenter(persisted).center;
-        if (center) applyCalibratedRange(center);
-        if (!accountStats) accountStats = { ...persisted, targetWpm: center || persisted.wpm };
+        const pace = effectivePaceCenter(persisted);
+        // Sin media leida no hay objetivo que ensenar: el panel no inventa un
+        // target detras del que no hay ritmo.
+        if (pace.center) applyCalibratedRange(pace.center);
+        if (!accountStats) accountStats = { ...persisted, targetWpm: pace.center || persisted.wpm };
         // La misma coherencia al recargar: el target que se enseña es el del
         // rango calibrado, no un centro que el trinquete pudo bloquear.
         if (accountStats && calibratedRange
@@ -1369,7 +1375,11 @@
     const manualWpm = customWpm();
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
-    const target = manualWpm || Number(stats && stats.targetWpm) || pace.center;
+    // El target guardado solo manda cuando la lectura nueva trae media: sin
+    // media es una lectura vieja (un 54 suelto bajaba un 129 recibido).
+    const saved = Number(stats && stats.targetWpm) || 0;
+    const target = manualWpm
+      || (pace.average > 0 && saved ? saved : pace.center);
 
     if (target) {
       const applied = applyCalibratedRange(target, { allowLower: manualWpm > 0 });

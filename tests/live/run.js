@@ -3754,15 +3754,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
   })()`);
   check('a collapsed short average is not dragged to the distant account top',
-    recoveryPace.collapsed.center === 48 && recoveryPace.collapsed.top === 41
-      && recoveryPace.collapsed.floor === 48,
+    recoveryPace.collapsed.center === 41 && recoveryPace.collapsed.top === 41
+      && recoveryPace.collapsed.floor === 41,
     recoveryPace.collapsed);
   check('a 50 WPM account is aimed at its own recovery floor, not at a distant top',
-    recoveryPace.fifty.center === 63 && recoveryPace.fifty.top === 54,
+    recoveryPace.fifty.center === 54 && recoveryPace.fifty.top === 54
+      && recoveryPace.fifty.floor === 54,
     recoveryPace.fifty);
-  check('a 100 WPM account keeps its own floor underneath the top share',
-    recoveryPace.hundred.center === 110 && recoveryPace.hundred.average === 100
-      && recoveryPace.hundred.floor === 110 && recoveryPace.hundred.top === 108,
+  check('a 100 WPM account keeps its own floor underneath the reachable top share',
+    recoveryPace.hundred.center === 108 && recoveryPace.hundred.average === 100
+      && recoveryPace.hundred.floor === 108 && recoveryPace.hundred.top === 108,
     recoveryPace.hundred);
   check('a beginner account is stretched only 8% over its own average',
     recoveryPace.beginner.center === 32 && recoveryPace.beginner.floor === 0
@@ -3819,7 +3820,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('each installed account gets its own pace and its own ceiling',
     perAccount.slow.center === 45 && perAccount.slow.top === 0
-      && perAccount.mid.center === 104 && perAccount.mid.top === 90
+      && perAccount.mid.center === 90 && perAccount.mid.top === 90
       && perAccount.fast.center === 194 && perAccount.fast.top === 194
       && perAccount.ceilings[0] === 120 && perAccount.ceilings[1] === 223
       && perAccount.ceilings[2] === 291,
@@ -4260,7 +4261,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (reloadTrim.acctTarget === '\u2014'
         || Number(reloadTrim.acctTarget) <= reloadTrim.range.max),
     reloadTrim);
-
 
   // Dedupe de model Δ: la misma carrera emite varios `update` (cada llegada y
   // los premios). Se monta un `server` falso con el enganche de React que usa el
@@ -9268,7 +9268,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // La cuenta de 50 WPM con un top de 230 solo se estira a su suelo de
     // recuperacion (50 x 1.25 = 63), no al 85% de una carrera suelta.
     accountIdentity.id === '987654'
-      && accountIdentity.target.center === 63 && accountIdentity.target.top === 54,
+      && accountIdentity.target.center === 54 && accountIdentity.target.top === 54,
     accountIdentity);
 
   // 8.14.107 quito los dias de descanso y con ellos la fila de la tarjeta de

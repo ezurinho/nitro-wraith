@@ -516,16 +516,14 @@ All of this only aims at believable statistics. It is your call and your risk.
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
       customAccuracy: 0,
-      // El objetivo NO se queda en la media de la cuenta: una cuenta de 83 de
-      // media con un top de 230 ya demostro que puede escribir mucho mas, y
-      // dejar el bot a 104 es escribir la mitad de lo que la cuenta hace. El
-      // centro del rango se apunta a una fraccion del TOP, y el techo duro sube
-      // con el para que el planificador tenga sitio (sin el, el rango se
-      // recortaba a 120 y el top solo servia de adorno).
+      // El objetivo se apunta a una fraccion del TOP, pero nunca por encima de
+      // un 8% sobre la media sostenida: 196 contra 120-130 no se alcanza nunca
+      // (reporte de la cuenta) y el panel lo ensenaba igual. El techo duro si
+      // sigue saliendo del top, para que el planificador tenga sitio.
       topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
       // Un top es una carrera suelta; la media es lo que la cuenta sostiene.
-      // El objetivo por top nunca pide mas de un 8% sobre esa media: 196
-      // contra 120-130 no se alcanza nunca y el panel lo ensenaba igual.
+      // El objetivo por top nunca pide mas de un 8% sobre esa media, y el
+      // tramo es el unico limite: el suelo de recuperacion tambien se recorta.
       topOverAverageMax: 1.08,
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
@@ -2808,15 +2806,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     } catch { /* sin techo guardado */ }
   })();
 
-  // Objetivo por top: una fraccion del mejor WPM de la cuenta. El top es el
-  // unico dato que dice de lo que una cuenta es capaz cuando su media se ha
-  // quedado corta, y es lo que hace que una cuenta de 230 no escriba a 104 y que
-  // una de 300 no escriba a 104 tampoco.
+  // Objetivo por top: una fraccion del mejor WPM de la cuenta, PERO nunca mas
+  // de un 8% sobre la media que la cuenta sostiene. El top es una carrera
+  // suelta; una cuenta de 120-130 de media con un top de 230 no llega nunca a
+  // 196 y el panel lo ensenaba igual, asi que el top solo estira un poco.
   //
   // Todo se compara contra la propia cuenta, no contra un numero fijo: el top
-  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`). Una
-  // cuenta que ya escribe a su mejor marca no tiene nada que recuperar, y subirle
-  // el objetivo solo la pondria por encima de lo que nunca ha hecho.
+  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`), y el
+  // techo duro sigue saliendo del top.
   function topPaceTarget(best, average = 0) {
     const top = Number(best);
     const avg = Number(average) > 0 ? Number(average) : 0;
@@ -2862,8 +2859,13 @@ All of this only aims at believable statistics. It is your call and your risk.
     ].map(Number).filter((value) => Number.isFinite(value) && value > 0);
     const average = values.length ? Math.max(...values) : 0;
     const top = stats && stats.bestWpm;
-    const floor = recoveryPaceFloor(average, top);
-    const share = topPaceTarget(top, average);
+    const reachable = topPaceTarget(top, average);
+    // Un solo limite: el suelo de recuperacion no puede pedir mas de lo que la
+    // media sostiene (38 con top 230 llega a 41, no a 48).
+    const floor = reachable > 0
+      ? Math.min(recoveryPaceFloor(average, top), reachable)
+      : recoveryPaceFloor(average, top);
+    const share = reachable;
     return { average, center: Math.round(Math.max(average, floor, share)), floor, top: share };
   }
 
@@ -3084,9 +3086,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (manual) {
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
-        const center = effectivePaceCenter(persisted).center;
-        if (center) applyCalibratedRange(center);
-        if (!accountStats) accountStats = { ...persisted, targetWpm: center || persisted.wpm };
+        const pace = effectivePaceCenter(persisted);
+        // Sin media leida no hay objetivo que ensenar: el panel no inventa un
+        // target detras del que no hay ritmo.
+        if (pace.center) applyCalibratedRange(pace.center);
+        if (!accountStats) accountStats = { ...persisted, targetWpm: pace.center || persisted.wpm };
         // La misma coherencia al recargar: el target que se enseña es el del
         // rango calibrado, no un centro que el trinquete pudo bloquear.
         if (accountStats && calibratedRange
@@ -3645,7 +3649,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     const manualWpm = customWpm();
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
-    const target = manualWpm || Number(stats && stats.targetWpm) || pace.center;
+    // El target guardado solo manda cuando la lectura nueva trae media: sin
+    // media es una lectura vieja (un 54 suelto bajaba un 129 recibido).
+    const saved = Number(stats && stats.targetWpm) || 0;
+    const target = manualWpm
+      || (pace.average > 0 && saved ? saved : pace.center);
 
     if (target) {
       const applied = applyCalibratedRange(target, { allowLower: manualWpm > 0 });
@@ -11901,7 +11909,7 @@ function dayCurveAt(at = Date.now()) {
       if (el.value !== next) el.value = next;
       const title = next
         ? `Manual override active: ${next}. Empty or 0 returns to automatic calibration.`
-        : 'Empty/auto: calibration comes from the account average, lifetime history and the top-based recovery floor.';
+        : 'Empty/auto: calibration follows the account average, with the top stretching it at most 8% and only bounding the hard ceiling.';
       if (el.title !== title) el.title = title;
     };
     // The field shows the EFFECTIVE override, not the stored one: if the
@@ -11916,7 +11924,7 @@ function dayCurveAt(at = Date.now()) {
       const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
       setTitle(panel.refs.customWpm, asked > Number(max)
         ? `The manual ${asked} WPM is capped to ${max} by the ${wpmInt(CONFIG.wpm.hardCap)} WPM account ceiling. Empty or 0 returns to automatic calibration.`
-        : `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (${wpmInt(Number(CONFIG.calibration.topShare) * 100)}% of the account top).`);
+        : `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (the account average stretched by at most 8% and bounded by its top).`);
     }
 
     if (panel.refs.nitroStrategy) {

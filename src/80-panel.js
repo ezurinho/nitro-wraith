@@ -424,7 +424,7 @@
       if (el.value !== next) el.value = next;
       const title = next
         ? `Manual override active: ${next}. Empty or 0 returns to automatic calibration.`
-        : 'Empty/auto: calibration comes from the account average, lifetime history and the top-based recovery floor.';
+        : 'Empty/auto: calibration follows the account average, with the top stretching it at most 8% and only bounding the hard ceiling.';
       if (el.title !== title) el.title = title;
     };
     // The field shows the EFFECTIVE override, not the stored one: if the
@@ -439,7 +439,7 @@
       const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
       setTitle(panel.refs.customWpm, asked > Number(max)
         ? `The manual ${asked} WPM is capped to ${max} by the ${wpmInt(CONFIG.wpm.hardCap)} WPM account ceiling. Empty or 0 returns to automatic calibration.`
-        : `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (${wpmInt(Number(CONFIG.calibration.topShare) * 100)}% of the account top).`);
+        : `Manual WPM target, 15-${max}. Empty or 0 returns to automatic calibration (the account average stretched by at most 8% and bounded by its top).`);
     }
 
     if (panel.refs.nitroStrategy) {
