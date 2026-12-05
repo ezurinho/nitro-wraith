@@ -3019,6 +3019,19 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('time-left row still visible after reload', reloaded.timeLeftShown === 'flex', reloaded.timeLeftShown);
   check('xp limit survives a reload', reloaded.xpLimit === '50k', reloaded.xpLimit);
 
+  // Un 0 guardado es «sin tope», no un dato ausente: el cargador no puede
+  // devolverlo al default al recargar.
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.setItem('autoTyperTimeLimit', '0');
+    w.localStorage.setItem('autoTyperXpLimit', '0');
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after a saved-zero reload');
+  const zero = await cdp.evaluate(READ);
+  check('a saved zero time limit survives a reload', zero.timeLimit === 'free', zero.timeLimit);
+  check('a saved zero xp limit survives a reload', zero.xpLimit === 'free', zero.xpLimit);
+
   const s1 = await cdp.evaluate(READ);
   check('bot idle before pagehide', s1.foot === 'idle', s1.foot);
 

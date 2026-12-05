@@ -2,7 +2,9 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { test, summary } = require('./harness');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -77,6 +79,101 @@ test('the release bump owns every version marker, including the lockfile', () =>
     'the lockfile rewrite must target the previous project version, not every dependency');
   assert.match(workflow, /git add [^\n]*package-lock\.json/,
     'the release commit must stage the lockfile');
+});
+
+// `prepare` must refuse a dirty tree and a stale build. The fixture is a real
+// git repo whose tools/release.js is the real file, and its build check is a
+// stub so the test exercises the guard, not the whole build.
+const IDENTITY = [
+  '-c', 'user.name=ezurinho',
+  '-c', 'user.email=300234059+ezurinho@users.noreply.github.com',
+  '-c', 'commit.gpgsign=false',
+  '-c', 'tag.gpgsign=false',
+];
+const GIT_ENV = { ...process.env };
+for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY']) {
+  delete GIT_ENV[key];
+}
+
+function releaseFixture(options = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nitro-release-'));
+  const version = '1.0.0';
+  const write = (relative, text) => {
+    const target = path.join(root, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, text);
+  };
+  const git = (...args) => execFileSync('git', [...IDENTITY, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    env: GIT_ENV,
+  });
+  write('tools/release.js', fs.readFileSync(path.join(ROOT, 'tools', 'release.js')));
+  write('tools/readme.js', '#!/usr/bin/env node\n');
+  write('tools/build.js', options.staleBuild ? 'process.exit(1)\n' : '#!/usr/bin/env node\n');
+  write('nitro-wraith.user.js', `// ==UserScript==\n// @version      ${version}\n// ==/UserScript==\nconst VERSION = '${version}';\n`);
+  write('nitro-wraith.meta.js', `// ==/UserScript==\n// @version      ${version}\n// ==/UserScript==\n`);
+  write('src/00-header.js', `// @version      ${version}\n`);
+  write('src/10-config.js', `const VERSION = '${version}';\n`);
+  write('package.json', JSON.stringify({ name: 'nitro-wraith', version }, null, 2));
+  write('package-lock.json', JSON.stringify({
+    name: 'nitro-wraith', version, lockfileVersion: 3,
+    packages: { '': { name: 'nitro-wraith', version } },
+  }, null, 2));
+  write('README.md', `[![version](https://img.shields.io/badge/version-${version}-green.svg)]` +
+    `(https://github.com/ezurinho/nitro-wraith/releases/tag/v${version})\n`);
+  write('CHANGELOG.md', `# Changelog\n\n## ${version} - 2026-01-01\n\n- First release.\n`);
+  write('.gitignore', '.release-notes.md\n');
+  write('.release-notes.md', `# NITRO WRAITH ${version}\n`);
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'release: ' + version);
+  git('tag', '-a', 'v' + version, '-m', 'NITRO WRAITH ' + version);
+  return { root, write, git };
+}
+
+function prepareFixture(fixture) {
+  return spawnSync(process.execPath, [path.join(fixture.root, 'tools', 'release.js'), 'prepare'], {
+    cwd: fixture.root,
+    encoding: 'utf8',
+    env: GIT_ENV,
+  });
+}
+
+test('prepare refuses a dirty tree before it reads the tag', () => {
+  const fixture = releaseFixture();
+  try {
+    fixture.write('src/10-config.js', `const VERSION = '1.0.0'; // sin commitear\n`);
+    const run = prepareFixture(fixture);
+    assert.notEqual(run.status, 0, 'prepare must refuse a dirty tree');
+    assert.match(run.stderr, /commit or stash/);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('prepare refuses a published file that does not match src', () => {
+  const fixture = releaseFixture({ staleBuild: true });
+  try {
+    fixture.write('nitro-wraith.user.js', `// ==UserScript==\n// @version      1.0.0\n// ==/UserScript==\n// stale\n`);
+    fixture.git('add', '-A');
+    fixture.git('commit', '-q', '-m', 'fix: a change that was not rebuilt');
+    const run = prepareFixture(fixture);
+    assert.notEqual(run.status, 0, 'prepare must refuse a stale artifact');
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('prepare still skips a clean tree with no script change', () => {
+  const fixture = releaseFixture();
+  try {
+    const run = prepareFixture(fixture);
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    assert.match(run.stdout, /^MODE=skip$/m);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
 });
 
 summary('release workflow safety');
