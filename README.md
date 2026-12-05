@@ -108,27 +108,33 @@ shows the retry and the bot tries again after two minutes, then after fifteen
 minutes while the API stays down; coming back online or returning to the tab
 also asks again.
 
-Automatic calibration has three rules:
+Automatic calibration has four rules:
 
+- **It follows the top.** The account top is the best pace the account has
+  demonstrated, so the target aims at 85% of it: a 230 WPM top with a 112
+  average targets 196, not 111. The average, the recent pace and the lifetime
+  average only act as floors, so the bot never aims below what the account has
+  already typed and a slow streak cannot pull the target down.
 - **It only goes up.** A lower average cannot replace a higher target that is
   already saved. The custom override or a lower account top can bring it down.
 - **The top caps the range.** When the account top drops, the saved range is
   trimmed to the new ceiling (`min(222, round(top × 0.97))`) and the account
   target is pulled inside the trimmed band. The target row and the TUNE field
   follow that range, so the goal is a pace the panel can actually type.
-- **The top sets a proportional recovery floor.** If your top is at least 80
-  WPM and at least 1.8× your average, the target becomes
-  `min(110, round(top × 0.48), round(average × 1.25))`. A 38 WPM average with a
-  230 top recovers to 48 WPM (range 41–55); a 50 WPM account reaches 63, not
-  110. A 100 WPM account can still reach the 110 cap. A beginner with a 50 top
-  stays where they are.
+- **The average has its own recovery floor.** If your top is at least 80 WPM and
+  at least 1.8× your average, the average is read as
+  `min(110, round(top × 0.48), round(average × 1.25))` so a collapsed recent
+  profile is not taken as a collapse of the account. A 38 WPM average with a 230
+  top reads 48; a 50 WPM account reads 63; a beginner with a 50 top stays
+  where they are. The target still follows the top.
 
-When the API exposes monthly totals, the target also anchors to the higher
-lifetime average. The report shows how many rows and pages were used; if a page
-fails, the last complete snapshot is kept. The account row shows the short
-average, the effective target and the top together, for example
-`38.0 avg · 48 target · 230 top`; the target is the middle of the range being
-  typed, never the top and never a fixed 110.
+When the API exposes monthly totals, the target follows the higher of the top
+share and the lifetime average, so an account with a small top and a big
+lifetime average is not calibrated under its own history. The report shows how
+many rows and pages were used; if a page fails, the last complete snapshot is
+kept. The account row shows the short average, the effective target and the top
+together, for example `38.0 avg · 196 target · 230 top`; the target is 85% of
+the top, never a fixed 110.
 
 `TUNE` has optional **custom WPM** (15 up to one below the account ceiling)
 and **custom accuracy** (96–100)
