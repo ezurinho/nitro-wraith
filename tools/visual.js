@@ -425,6 +425,10 @@ function compare() {
           bbox: compared.bbox,
           width: compared.width,
           height: compared.height,
+          // A size mismatch has no pixel count: the row carries the two sizes
+          // so the line says them instead of "null px".
+          baselineSize: compared.baseline || null,
+          currentSize: compared.current || null,
         });
         // La version y el objetivo de ritmo se ven en la foto y cambian solos:
         // una release sube el numero de version, y el objetivo. Cuando la
@@ -472,10 +476,16 @@ function compare() {
       console.log(`visual: ${row.label.padEnd(18)} FAIL  ${row.error}`);
       continue;
     }
-    const pct = `${(row.ratio * 100).toFixed(3)}%`;
     const state = row.ok ? 'ok  ' : 'FAIL';
-    const extra = row.ok ? '' : `  bbox ${row.bbox ? `${row.bbox.width}x${row.bbox.height}@${row.bbox.x},${row.bbox.y}` : 'n/a'}`;
     const note = row.stateNote ? `  [${row.stateNote}]` : '';
+    if (row.reason === 'size' && row.baselineSize && row.currentSize) {
+      const was = `${row.baselineSize.width}x${row.baselineSize.height}`;
+      const now = `${row.currentSize.width}x${row.currentSize.height}`;
+      console.log(`visual: ${row.label.padEnd(18)} ${state} size ${was} -> ${now}${note}`);
+      continue;
+    }
+    const pct = `${(row.ratio * 100).toFixed(3)}%`;
+    const extra = row.ok ? '' : `  bbox ${row.bbox ? `${row.bbox.width}x${row.bbox.height}@${row.bbox.x},${row.bbox.y}` : 'n/a'}`;
     console.log(`visual: ${row.label.padEnd(18)} ${state} ${pct.padStart(8)} of ${row.pixels} px (${row.changed} changed)${extra}${note}`);
   }
   console.log(`visual: threshold ${(cfg.maxDiffRatio * 100).toFixed(2)}% · channel tolerance ${cfg.channelTolerance}/255`);
