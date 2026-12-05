@@ -9728,6 +9728,54 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /^retry /.test(calibrationRetry.label),
     calibrationRetry);
 
+  // La prueba de arriba dejo un backoff vivo: el cierre de una carrera no
+  // puede lanzar un fetch que se quedaria ocho segundos esperando, y el
+  // refresco manual del dueno si lo salta. Sin esta prueba, borrar la guarda
+  // del backoff volvia a dejar un timeout por carrera con la API caida.
+  const backoffReads = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const realFetch = w.fetch;
+    let summaryCalls = 0;
+    w.fetch = (url, options) => {
+      if (String(url).includes('/api/v2/stats/summary')) {
+        summaryCalls += 1;
+        return Promise.resolve(new w.Response(
+          JSON.stringify({ success: true, data: { stats: {
+            wpm: 100, accuracy: 98, highestSpeed: 200, racesPlayed: 5000,
+          } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ));
+      }
+      if (String(url).includes('/api/v2/stats/data/bymonth')) {
+        return Promise.resolve(new w.Response(JSON.stringify({ success: true, data: [] }),
+          { status: 200, headers: { 'content-type': 'application/json' } }));
+      }
+      return realFetch(url, options);
+    };
+    try {
+      const retryIn = d.calibrationHealth().retryIn;
+      d.patchSession({ races: d.session().races, typing: false });
+      d.seedRaceCounters({
+        chars: 200, errors: 0, correct: 200, nitroChars: 0, startedAt: Date.now() - 15000,
+      });
+      d.countRace();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const afterRace = summaryCalls;
+      d.refreshCalibration();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return { retryIn, afterRace, afterManual: summaryCalls };
+    } finally {
+      w.fetch = realFetch;
+      d.clearCalibrationBackoff();
+    }
+  })()`, true);
+  check('a failed read backs off the race read and only the owner refresh bypasses it',
+    backoffReads.retryIn > 0
+      && backoffReads.afterRace === 0
+      && backoffReads.afterManual === 1,
+    backoffReads);
+
   // La foto tambien se refresca por uso, no solo por reloj: al cerrar cada
   // carrera se pide la cuenta otra vez aunque la ultima lectura sea reciente.
   // La prueba anterior dejo un backoff vivo tras el fallo simulado, y el
