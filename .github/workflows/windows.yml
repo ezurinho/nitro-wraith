@@ -34,6 +34,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The authorship guard reads the default branch, not the checked-out
+          # ref: a shallow checkout has no `origin/main` and the guard fails.
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
