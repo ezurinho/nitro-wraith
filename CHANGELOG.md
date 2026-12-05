@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.161 — 2026-12-05
+
+- Let the pace target follow the account top again.
+- Refresh the Windows visual baselines for 8.14.160.
+- Normalize the attribute files themselves to LF.
+- Make the export test read an immutable copy.
+
 ## 8.14.160 — 2026-12-05
 
 - Move the limit text into the tested utilities.
