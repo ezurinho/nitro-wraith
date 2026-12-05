@@ -2932,10 +2932,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       return { applied: false, range: calibratedRange, blocked: true };
     }
     // Subida por pasos: pasar de 104 a 196 en una carrera pone en el historial
-    // de la cuenta un salto que ninguna persona hace. Cada calibracion (cada 30
-    // min o 25 carreras) puede subir hasta un 25% (`climbedCenter`), asi que
-    // la cuenta llega al objetivo del top en tres lecturas. El override manual
-    // va exacto: si el dueno lo escribe, es su decision.
+    // de la cuenta un salto que ninguna persona hace. Cada calibracion (al
+    // cerrar una carrera o cada 5 min) puede subir hasta un 25%
+    // (`climbedCenter`), asi que la cuenta llega al objetivo del top en tres
+    // lecturas. El override manual va exacto: si el dueno lo escribe, es su
+    // decision.
     if (options.allowLower !== true && previous !== null) {
       const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
       if (capped !== range.center) range = wpmRangeFor(capped) || range;
@@ -3804,7 +3805,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (session && session.typing) return;
 
     // El latido llama aqui cada 500 ms; leer `calibrationAt` dos veces por
-    // segundo para descubrir que aun faltan 30 min es trabajo inutil. Esta
+    // segundo para descubrir que aun faltan 5 min es trabajo inutil. Esta
     // sonda en memoria deja pasar una comprobacion por minuto como maximo.
     const now = Date.now();
     if (!force && now - calibrationProbeAt < 60000) return;
@@ -3813,11 +3814,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Al cambiar de version se vuelve a leer aunque la foto anterior sea
     // reciente: asi una release nueva no sigue usando un rango viejo durante
     // media hora. Tras un fallo, el reintento corto salta antes del refresco
-    // normal; solo se espera la ventana de 30 min cuando la lectura fue bien.
+    // normal; solo se espera la ventana de 5 min cuando la lectura fue bien.
+    // El cierre de una carrera pasa `force`, pero el backoff tambien manda
+    // ahi: con la API caida no puede salir un fetch por carrera. Solo el
+    // refresco manual del dueno lo salta.
     const versionChanged = disk.get(KEYS.calibrationVersion, '') !== VERSION;
     const retryDue = calibrationRetryAt > 0 && now >= calibrationRetryAt;
     const last = calibrationStamp();
     if (!force && !versionChanged && !retryDue && now - last < CONFIG.calibration.refreshMs) return;
+    if (!force && !versionChanged && calibrationRetryAt > now) return;
     if (retryDue) calibrationRetryAt = 0;
 
     calibrating = true;
@@ -3839,7 +3844,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       const retryMs = calibrationFailures >= 3 ? 15 * 60 * 1000 : 2 * 60 * 1000;
       calibrationRetryAt = Date.now() + retryMs;
       disk.set(KEYS.calibrationAt, String(Date.now()));
-      if (force || calibrationFailures === 1) {
+      // Un aviso por fallo, no uno por carrera: la primera vez y cuando el
+      // backoff se relaja a 15 min. El refresco manual ya registra su linea.
+      if (calibrationFailures === 1 || retryMs >= 15 * 60 * 1000) {
         log(`Pace calibration: ${reason}; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Retrying in ${Math.round(retryMs / 60000)} min.`);
       }
     } finally {
@@ -4322,13 +4329,17 @@ All of this only aims at believable statistics. It is your call and your risk.
       saveCounters();
       updatePanel();   // la fila de carreras no espera al siguiente latido
 
-      // El reloj de 30 minutos no siempre basta: en una tanda rapida la cuenta
-      // puede cambiar antes de la siguiente foto. Cada bloque de carreras pide
-      // una lectura nueva, asi el objetivo sigue a la cuenta sin tocar el raton.
-      const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 25);
+      // La cuenta puede cambiar con cada carrera, asi que su cierre pide una
+      // lectura nueva sin esperar al reloj. Con un paso de una carrera la
+      // lectura es silenciosa: el panel ya ensena el resultado y un aviso por
+      // carrera pisaba el estado y el anillo de avisos (un DQ duraba dos
+      // carreras). El aviso solo queda para un paso mayor.
+      const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 1);
       if (session.races - calibrationRaceMark >= step) {
         calibrationRaceMark = session.races;
-        log(`Account refresh: ${step} races since the last calibration; reading the account again.`);
+        if (step > 1) {
+          log(`Account refresh: ${step} races since the last calibration; reading the account again.`);
+        }
         maybeCalibrate(true);
       }
     }
