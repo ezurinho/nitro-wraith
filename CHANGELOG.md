@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.153 — 2026-12-05
+
+- Mide el objetivo del top contra la media y recorta el suelo de recuperacion.
+
 ## 8.14.152 — 2026-12-04
 
 - Mide el objetivo del top contra la media que la cuenta sostiene.
