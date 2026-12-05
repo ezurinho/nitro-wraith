@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.159 — 2026-12-05
+
+- Give the session limit loader one tested owner.
+
 ## 8.14.158 — 2026-12-05
 
 - Un tope guardado en 0 sobrevive a la recarga: `parseInt(raw) || default` lo
