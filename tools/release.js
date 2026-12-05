@@ -209,6 +209,17 @@ function writeNotes(version, bullets) {
 }
 
 function prepare() {
+  // Un release nace de un arbol limpio: si el fix esta sin commitear, el diff
+  // contra el tag no lo ve, `prepare` salta el bump y el tag publica la version
+  // anterior (paso con 8.14.158).
+  if (git(['status', '--porcelain'])) {
+    throw new Error('release: commit or stash the working tree before prepare');
+  }
+  // El archivo publicado tiene que ser el build exacto de src/.
+  execFileSync(process.execPath, [path.join(ROOT, 'tools', 'build.js'), '--check'], {
+    cwd: ROOT,
+    stdio: 'pipe',
+  });
   const current = check();
   const currentTag = `v${current}`;
   const tagged = tagExists(currentTag);
