@@ -14,11 +14,14 @@ const path = require('node:path');
 const { test, summary } = require('./harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const { IDENTITIES } = require('../../tools/authorship');
+
 const OWNER = 'ezurinho';
-const OWNER_MAILS = new Set([
-  '300234059+ezurinho@users.noreply.github.com',
-  'ezurinho@users.noreply.github.com',
-]);
+// Los correos salen del modulo del guardia: un cambio de cuenta se arregla en
+// un solo sitio, no en dos.
+const OWNER_MAILS = new Set(
+  [...IDENTITIES].map((who) => who.slice(who.indexOf('<') + 1, -1)),
+);
 // El nombre del vendedor se arma por partes: la prueba de atribucion escanea
 // los archivos rastreados y este fichero no puede ser el que la haga fallar.
 const VENDOR = 'code' + 'buff';
@@ -78,9 +81,9 @@ function defaultBranchRef() {
 // nadie pidio. Se miran autores, committers y fusiones de la rama.
 test('every commit on the default branch is authored and committed only by ezurinho', () => {
   const ref = defaultBranchRef();
-  // Sin la rama por defecto el checkout es una propuesta: la vigila
-  // `attribution.test.js` sobre la rama que se esta probando.
-  if (!ref) return;
+  // Un checkout sin la rama por defecto es un fetch-depth mas corto, no una
+  // propuesta: sin este fallo la guardia se volvia un no-op silencioso.
+  assert.ok(ref, 'the default branch is not in this checkout: fetch it with depth 0');
   assertIdentities(git(['log', ref, '--format=%an <%ae>%n%cn <%ce>']));
   assertBodies(git(['log', ref, '--format=%B']));
 });
