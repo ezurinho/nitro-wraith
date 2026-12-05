@@ -166,13 +166,6 @@ function setVersion(next) {
   write(FILES.pkg, pkg);
   write(FILES.lock, lock);
   write(FILES.readme, readme);
-  // El bloque generado (`<!-- release:start -->`) vive en tools/readme.js y
-  // no se actualiza solo: si el preparador no lo sincroniza, queda viejo hasta
-  // que alguien corra `npm run readme:sync` a mano.
-  execFileSync(process.execPath, [path.join(ROOT, 'tools/readme.js'), 'sync'], {
-    cwd: ROOT,
-    stdio: 'ignore',
-  });
   // Do not print the build summary to stdout: the workflow copies the whole
   // output into GITHUB_OUTPUT next to MODE/VERSION/TAG, and one extra line
   // invalidates it.
@@ -238,6 +231,13 @@ function prepare() {
   }
 
   writeNotes(next, bullets);
+  // El bloque generado (`<!-- release:start -->`) vive en tools/readme.js y
+  // no se actualiza solo: si el preparador no lo sincroniza, queda viejo hasta
+  // que alguien corra `npm run readme:sync` a mano.
+  execFileSync(process.execPath, [path.join(ROOT, 'tools/readme.js'), 'sync'], {
+    cwd: ROOT,
+    stdio: 'ignore',
+  });
 
   console.log(`MODE=${mode}`);
   console.log(`VERSION=${next}`);

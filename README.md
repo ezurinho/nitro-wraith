@@ -40,9 +40,10 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.153](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.154)** · 2026-12-05
+**[8.14.154](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.154)** · 2026-12-05
 
-- Mide el objetivo del top contra la media y recorta el suelo de recuperacion.
+- Baja el rango guardado al objetivo alcanzable tras recargar.
+- Sincroniza el bloque de release del README al preparar la version.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
