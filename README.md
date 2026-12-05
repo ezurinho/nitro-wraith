@@ -42,7 +42,8 @@ stats, and shows why it is waiting.
 
 **[8.14.159](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.159)** · 2026-12-05
 
-- Give the session limit loader one tested owner.
+- Give the session limit loader one tested owner: `sessionLimitsFrom` reads,
+  clamps and migrates every session limit.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
