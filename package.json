@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node tools/build.js",
     "build:check": "node tools/build.js --check",
-    "test": "node tools/build.js --check && npm run lint && node tools/panel-map.js --check && node tools/archive.js check && node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/attribution.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js && node tests/unit/account-credit.test.js && node tests/unit/authorship.test.js && node tests/unit/queue-pace.test.js && node tests/unit/queue-goal.test.js && node tests/unit/panel-size.test.js && node tests/unit/history-csv.test.js && node tests/unit/precise-sleep.test.js && node tests/live/live.test.js",
+    "test": "node tools/build.js --check && npm run lint && node tools/panel-map.js --check && node tools/archive.js check && node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/attribution.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js && node tests/unit/account-credit.test.js && node tests/unit/authorship.test.js && node tests/unit/queue-pace.test.js && node tests/unit/queue-goal.test.js && node tests/unit/panel-size.test.js && node tests/unit/history-csv.test.js && node tests/unit/precise-sleep.test.js && node tests/unit/calibration-pace.test.js && node tests/live/live.test.js",
     "lint": "eslint nitro-wraith.user.js tools tests",
     "test:live": "node tests/live/run.js",
     "test:browsers": "node tests/browsers/smoke.js",
@@ -22,7 +22,7 @@
     "live:test": "node tests/live/live.test.js",
     "visual": "node tools/visual.js run",
     "visual:accept": "node tools/visual.js accept",
-    "test:unit": "node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/attribution.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js && node tests/unit/account-credit.test.js && node tests/unit/authorship.test.js && node tests/unit/queue-pace.test.js && node tests/unit/queue-goal.test.js && node tests/unit/panel-size.test.js && node tests/unit/history-csv.test.js && node tests/unit/precise-sleep.test.js"
+    "test:unit": "node tests/unit/palette.test.js && node tests/unit/release-workflow.test.js && node tests/unit/workflow-deps.test.js && node tests/unit/tab-action.test.js && node tests/unit/attribution.test.js && node tests/unit/tab-action-retry.test.js && node tests/unit/tab-lease.test.js && node tests/unit/queue.test.js && node tests/unit/account-credit.test.js && node tests/unit/authorship.test.js && node tests/unit/queue-pace.test.js && node tests/unit/queue-goal.test.js && node tests/unit/panel-size.test.js && node tests/unit/history-csv.test.js && node tests/unit/precise-sleep.test.js && node tests/unit/calibration-pace.test.js"
   },
   "engines": {
     "node": ">=22"
