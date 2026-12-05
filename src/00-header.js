@@ -419,9 +419,10 @@ Ritmo (dentro de AUTO): SOLO LEGIT.
              reference text, so the structure does not move the measured WPM;
              errors come from a fixed per-race budget (the ones that fit the
              target accuracy) and the pace auto-calibrates itself (+-10%).
-             Target: the account's own recent average (profile balanced), with a
-             proportional range (a 30 WPM account races around 30, a 110 WPM
-             account around 110). On top of that, an account-derived ceiling is
+             Target: 85% of the account top (a 230 WPM top with a 90 average
+             targets 196), with the short average, the recent pace and the
+             lifetime average as floors underneath. On top of that, an
+             account-derived ceiling is
              enforced at three levels: 120 WPM until the account is read, then a
              ceiling derived from its top speed up to the configured 300 maximum.
              The planner never plans above it, a live governor holds the race
