@@ -20,7 +20,7 @@ const policy = loadFragment('36-queue-policy.js', [
   'timeLimitLeftFor', 'deriveGarageContext', 'garagePrimaryFor',
 ]);
 
-const utils = loadFragment('20-utils.js', ['absentValue', 'numberOr']);
+const utils = loadFragment('20-utils.js', ['absentValue', 'numberOr', 'sessionLimitsFrom']);
 const helpers = loadFragment('85-queue-helpers.js', [
   'shortWait', 'sessionClockText', 'boxRewardText',
 ], { absentValue: utils.absentValue });
@@ -29,6 +29,34 @@ const calendar = loadFragment('35-calendar.js', [
   'dayCurve', 'dayCurveAt', 'localDayKey',
 ], {
   clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
+});
+
+test('session limits read a saved zero and migrate a legacy race cap', () => {
+  const config = { raceLimit: 25, timeLimit: 30, xpLimit: 5000 };
+  const keys = {
+    raceLimit: 'r', timeLimit: 't', xpLimit: 'x',
+    dailyRaceLimit: 'dr', dailyXpLimit: 'dx',
+  };
+  const saved = new Map();
+  const disk = {
+    get: (key) => (saved.has(key) ? saved.get(key) : null),
+    set: (key, value) => saved.set(key, value),
+  };
+  const limits = utils.sessionLimitsFrom(disk, config, keys);
+  assert.equal(limits.raceLimit, 25, 'sin datos cargan el default');
+  assert.equal(limits.timeLimit, 30);
+  assert.equal(limits.xpLimit, 5000);
+  assert.equal(limits.dailyRaceLimit, 0);
+  assert.equal(limits.dailyXpLimit, 0);
+  saved.set('r', '0');
+  saved.set('t', '0');
+  saved.set('x', '0');
+  assert.equal(utils.sessionLimitsFrom(disk, config, keys).raceLimit, 0, 'un 0 guardado es sin tope');
+  assert.equal(utils.sessionLimitsFrom(disk, config, keys).timeLimit, 0);
+  saved.set('r', '10');
+  const migrated = utils.sessionLimitsFrom(disk, config, keys);
+  assert.equal(migrated.raceLimit, 25, 'la preferencia vieja 10 sube a 25');
+  assert.equal(saved.get('r'), '25', 'la migracion se guarda de una vez');
 });
 
 test('a saved zero limit survives a reload, an empty value does not', () => {
