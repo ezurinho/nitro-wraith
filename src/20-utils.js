@@ -22,6 +22,14 @@
       || (typeof value === 'string' && value.trim() === '');
   }
 
+  // Un 0 guardado es un valor, no un dato ausente: `parseInt(raw) || default`
+  // convertia «sin tope» en el default al recargar la pagina.
+  function numberOr(raw, fallback) {
+    if (absentValue(raw)) return fallback;
+    const parsed = parseInt(String(raw), 10);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
   // Pide un repintado del panel de garaje desde cualquier mitad del script. En
   // la ventana de arriba se llama al gancho que deja runQueue; en el marco de la
   // carrera se avisa al top por postMessage, porque alli no existe ese scope.
