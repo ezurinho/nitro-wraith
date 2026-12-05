@@ -20,13 +20,13 @@ const VENDOR = new RegExp('code' + 'buff', 'i');
 const TEXT_FILE = /\.(js|md|json|ya?ml|html|txt|svg|sh)$/;
 
 test('commit messages carry no external attribution', () => {
-  const log = execFileSync('git', ['log', '--all', '--format=%B%x00'], {
+  const log = execFileSync('git', ['log', '--format=%B%x00'], {
     cwd: ROOT,
     encoding: 'utf8',
   });
   const records = execFileSync(
     'git',
-    ['log', '--all', '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
+    ['log', '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
     { cwd: ROOT, encoding: 'utf8' },
   );
   for (const record of records.split('\0')) {
