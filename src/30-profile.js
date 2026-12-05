@@ -1404,14 +1404,14 @@
     // reciente: asi una release nueva no sigue usando un rango viejo durante
     // media hora. Tras un fallo, el reintento corto salta antes del refresco
     // normal; solo se espera la ventana de 5 min cuando la lectura fue bien.
-    // El cierre de una carrera pasa `force`, pero el backoff tambien manda
-    // ahi: con la API caida no puede salir un fetch por carrera. Solo el
-    // refresco manual del dueno lo salta.
+    // El cierre de una carrera pasa `force`, pero el backoff manda para
+    // todos: con la API caida no puede salir un fetch por carrera. El unico
+    // que lo salta es el refresco manual, que limpia la espera antes.
     const versionChanged = disk.get(KEYS.calibrationVersion, '') !== VERSION;
     const retryDue = calibrationRetryAt > 0 && now >= calibrationRetryAt;
     const last = calibrationStamp();
     if (!force && !versionChanged && !retryDue && now - last < CONFIG.calibration.refreshMs) return;
-    if (!force && !versionChanged && calibrationRetryAt > now) return;
+    if (!versionChanged && calibrationRetryAt > now) return;
     if (retryDue) calibrationRetryAt = 0;
 
     calibrating = true;
@@ -1449,6 +1449,10 @@
   // lectura. No existe un estado "off" que pueda dejar el ritmo congelado.
   function refreshCalibration() {
     clearPersistRaw();
+    // El gesto del dueno es el unico que salta el backoff de un fallo: si
+    // pide el refresco, se intenta ya en vez de esperar los 2 o 15 minutos.
+    calibrationRetryAt = 0;
+    calibrationFailures = 0;
     log('Pace auto-calibration: refreshing from the account stats.');
     maybeCalibrate(true);
     paintCalibration();
