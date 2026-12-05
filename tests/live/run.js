@@ -9753,7 +9753,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
     try {
       const before = d.calibrationHealth().raceMark;
-      d.patchSession({ races: before + 24, typing: false });
+      d.patchSession({ races: before, typing: false });
       d.seedRaceCounters({
         chars: 200, errors: 0, correct: 200, nitroChars: 0, startedAt: Date.now() - 15000,
       });
@@ -9770,9 +9770,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.fetch = realFetch;
     }
   })()`, true);
-  check('closing 25 races automatically asks for a fresh account read',
+  check('closing a race automatically asks for a fresh account read',
     raceCalibration.recorded === true
-      && raceCalibration.after === raceCalibration.before + 25
+      && raceCalibration.after === raceCalibration.before + 1
       && raceCalibration.races === raceCalibration.after
       && raceCalibration.summaryCalls >= 1,
     raceCalibration);
