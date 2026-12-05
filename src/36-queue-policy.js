@@ -219,19 +219,3 @@
     for (const step of GOAL_STEPS) if (step > goal) return step;
     return 0;
   }
-
-  // Un top es una carrera suelta; la media es el ritmo que la cuenta
-  // sostiene. El objetivo por top nunca puede pedir mas de un 8% sobre esa
-  // media (196 contra 120-130 no se alcanza nunca), y sin media leida se
-  // queda en el top de siempre. El override manual no pasa por aqui.
-  function reachablePaceTarget(top, average, share, stretch, min, cap) {
-    const best = Math.max(0, Math.round(Number(top) || 0));
-    const avg = Math.max(0, Math.round(Number(average) || 0));
-    const floor = Math.max(1, Math.round(Number(min) || 15));
-    const ceiling = Math.max(floor, Math.round(Number(cap) || 300));
-    const ratio = Math.min(1, Math.max(0.5, Number(share) || 0.85));
-    const rise = Math.min(1.25, Math.max(1, Number(stretch) || 1.08));
-    const asked = Math.round(best * ratio);
-    const reachable = avg > 0 ? Math.round(avg * rise) : asked;
-    return Math.min(ceiling, Math.max(floor, Math.min(asked, reachable)));
-  }

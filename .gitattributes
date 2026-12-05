@@ -9,6 +9,10 @@
 # git's binary heuristic (non-printable bytes * 128 > size) flags the Spanish
 # comments in src/*.js as binary, and `text=auto` silently skips those files.
 * text=auto eol=lf
+.gitattributes text eol=lf
+*.txt  text eol=lf
+*.ps1  text eol=lf
+*.mjs  text eol=lf
 
 *.js   text eol=lf
 *.json text eol=lf

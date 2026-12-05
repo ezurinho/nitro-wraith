@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.159
+// @version      8.14.164
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -419,9 +419,10 @@ Ritmo (dentro de AUTO): SOLO LEGIT.
              reference text, so the structure does not move the measured WPM;
              errors come from a fixed per-race budget (the ones that fit the
              target accuracy) and the pace auto-calibrates itself (+-10%).
-             Target: the account's own recent average (profile balanced), with a
-             proportional range (a 30 WPM account races around 30, a 110 WPM
-             account around 110). On top of that, an account-derived ceiling is
+             Target: 85% of the account top (a 230 WPM top with a 90 average
+             targets 196), with the short average, the recent pace and the
+             lifetime average as floors underneath. On top of that, an
+             account-derived ceiling is
              enforced at three levels: 120 WPM until the account is read, then a
              ceiling derived from its top speed up to the configured 300 maximum.
              The planner never plans above it, a live governor holds the race

@@ -21,27 +21,24 @@
     // Auto-calibracion del perfil balanced contra la media real de la cuenta
     // (GET /api/v2/stats/summary + persist:nt desde el primer arranque). No es
     // un modo nuevo: mueve el centro y el ancho del rango para que una cuenta
-    // de 30 WPM no empiece a 104. El mejor WPM de la cuenta se lee y se pinta
-    // como referencia, pero no se usa como objetivo: el objetivo es su media.
+    // de 30 WPM no empiece a 104. El objetivo sale del mejor WPM de la
+    // cuenta (85%); su media solo actua de suelo.
     calibration: {
       auto: true,
-      refreshMs: 1800000,    // 30 min: el ritmo sigue la media mas reciente
-      everyRaces: 25,        // ademas, una lectura nueva cada 25 carreras
+      refreshMs: 300000,     // 5 min: respaldo para una sesion sin carreras
+      everyRaces: 1,         // ademas, una lectura nueva al cerrar cada carrera
       halfWidth: 6,          // ancho maximo del rango; con 43 WPM da 37-49
       minWpm: 15,            // cuentas principiantes tambien son validas
       timeoutMs: 8000,
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
       customAccuracy: 0,
-      // El objetivo se apunta a una fraccion del TOP, pero nunca por encima de
-      // un 8% sobre la media sostenida: 196 contra 120-130 no se alcanza nunca
-      // (reporte de la cuenta) y el panel lo ensenaba igual. El techo duro si
-      // sigue saliendo del top, para que el planificador tenga sitio.
+      // El objetivo se apunta a una fraccion del TOP. La media de la cuenta
+      // NO lo recorta: el bot arrastra esa media hacia abajo con sus propias
+      // carreras (230 top, 90 de media y 111 de objetivo) y un objetivo atado
+      // a ella se retroalimenta hacia abajo. El techo duro sigue saliendo del
+      // top, para que el planificador tenga sitio.
       topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
-      // Un top es una carrera suelta; la media es lo que la cuenta sostiene.
-      // El objetivo por top nunca pide mas de un 8% sobre esa media, y el
-      // tramo es el unico limite: el suelo de recuperacion tambien se recorta.
-      topOverAverageMax: 1.08,
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
       // que recuperar. Es una comparacion de la cuenta consigo misma, no un
@@ -56,7 +53,7 @@
       ceilingMin: 120,
       ceilingMax: 300,
       // Una calibracion no puede mas que doblar el ritmo de golpe: subir un
-      // 25% por lectura (cada 30 min o 25 carreras) hace que la cuenta pase de
+      // 25% por lectura (al cerrar una carrera o cada 5 min) hace que la cuenta pase de
       // 104 a 196 en tres lecturas en vez de en una carrera de 230.
       maxStepRatio: 1.25,
       // Si la media se hundio pero el top sigue alto, el objetivo no se queda
@@ -374,7 +371,7 @@
 
   };
 
-  const VERSION = '8.14.159';
+  const VERSION = '8.14.164';
 
   // Canal de publicacion: el build estable se instala y actualiza desde la
   // ultima release del repositorio (assets adjuntos por el workflow); el Gist

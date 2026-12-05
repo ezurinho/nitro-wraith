@@ -1,40 +1,92 @@
 'use strict';
 
 /*
- * Objetivo de ritmo alcanzable: el top de una cuenta solo puede estirar su
- * media un 8%. La prueba usa 38/230 y 130/230, que son las dos formas del
- * mismo fallo: 196 contra una media corta no se alcanza nunca.
- *
- *   npm run test:unit
+ * Las reglas de calibracion son puras y viven en `src/24-pace.js`: este banco
+ * las prueba sin navegador, con lo que se publica. Si una vuelve a atar el
+ * objetivo a la media (el 1.08x de 8.14.152) o pierde el paso del 25%, la
+ * suite falla aqui en un segundo en vez de esperar a la suite del navegador.
  */
 
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const { reachablePaceTarget } = loadFragment('36-queue-policy.js', [
-  'reachablePaceTarget',
-]);
+function build(overrides = {}) {
+  const CONFIG = {
+    wpm: { hardCap: 300, ...(overrides.wpm || {}) },
+    calibration: {
+      minWpm: 15,
+      halfWidth: 6,
+      topFloorWpm: 30,
+      topHeadroomRatio: 1.15,
+      topShare: 0.85,
+      maxStepRatio: 1.25,
+      recoveryTopMin: 80,
+      recoveryTopRatio: 0.48,
+      recoveryTopCap: 110,
+      recoveryTopJumpRatio: 1.25,
+      ...(overrides.calibration || {}),
+    },
+  };
+  const utils = loadFragment('20-utils.js', ['clamp', 'wpmInt']);
+  return loadFragment('24-pace.js', [
+    'wpmRangeFor',
+    'topPaceTarget',
+    'recoveryPaceFloor',
+    'effectivePaceCenter',
+    'climbedCenter',
+  ], { CONFIG, ...utils });
+}
 
-test('the top share cannot ask for more than 8% over the sustained average', () => {
-  assert.equal(reachablePaceTarget(230, 130, 0.85, 1.08, 15, 300), 140);
-  assert.equal(reachablePaceTarget(230, 38, 0.85, 1.08, 15, 300), 41);
+test('the target follows the account top, not its short average', () => {
+  const d = build();
+  assert.equal(d.topPaceTarget(230, 90), 196);
+  const center = d.effectivePaceCenter({ wpm: 90, currentWpm: 90, bestWpm: 230 });
+  assert.equal(center.average, 90);
+  assert.equal(center.center, 196);
+  assert.equal(center.floor, 110);
+  assert.equal(center.top, 196);
 });
 
-test('an account without a short average keeps the top share', () => {
-  assert.equal(reachablePaceTarget(230, 0, 0.85, 1.08, 15, 300), 196);
+test('before an account read the 120 fallback ceiling still holds', () => {
+  const d = build({ wpm: { hardCap: 120 } });
+  assert.equal(d.topPaceTarget(230, 90), 118);
 });
 
-test('the reachable target never drops below the minimum', () => {
-  assert.equal(reachablePaceTarget(30, 10, 0.85, 1.08, 15, 300), 15);
+test('the average recovery floor only lifts the average', () => {
+  const d = build();
+  assert.equal(d.recoveryPaceFloor(38, 230), 48);
+  assert.equal(d.recoveryPaceFloor(50, 230), 63);
+  assert.equal(d.recoveryPaceFloor(100, 230), 110);
+  assert.equal(d.recoveryPaceFloor(38, 50), 0);
+  assert.equal(d.effectivePaceCenter({ wpm: 38, bestWpm: 230 }).center, 196);
 });
 
-test('the ceiling still wins over both the share and the stretch', () => {
-  assert.equal(reachablePaceTarget(230, 200, 0.85, 1.08, 15, 120), 120);
+test('a beginner account stays around its own top', () => {
+  const d = build();
+  assert.equal(d.topPaceTarget(50, 43), 43);
+  assert.equal(d.effectivePaceCenter({ wpm: 43, bestWpm: 50 }).center, 43);
 });
 
-test('a smaller top keeps its own share when the average is close', () => {
-  assert.equal(reachablePaceTarget(50, 46, 0.85, 1.08, 15, 300), 43);
+test('a low top with no headroom does not set the target', () => {
+  const d = build();
+  assert.equal(d.topPaceTarget(230, 220), 0);
+  assert.equal(d.effectivePaceCenter({ wpm: 220, bestWpm: 230 }).center, 220);
 });
 
-console.log('calibration pace: 5/5 checks passed');
-summary('calibration-pace');
+test('one read cannot climb past 25% of the saved center', () => {
+  const d = build();
+  assert.equal(d.climbedCenter(94, 196, 1.25), 118);
+  assert.equal(d.climbedCenter(196, 196, 1.25), 196);
+  assert.equal(d.climbedCenter(null, 196, 1.25), 196);
+  assert.equal(d.climbedCenter(94, 196, 0), 196);
+});
+
+test('a 196 target is stored as a 190-202 range', () => {
+  const d = build();
+  const range = d.wpmRangeFor(196);
+  assert.equal(range.min, 190);
+  assert.equal(range.max, 202);
+  assert.equal(range.center, 196);
+});
+
+summary('calibration pace');

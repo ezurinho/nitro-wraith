@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.159-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.164-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,10 +40,9 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.159](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.159)** · 2026-12-05
+**[8.14.164](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.164)** · 2026-12-05
 
-- Give the session limit loader one tested owner: `sessionLimitsFrom` reads,
-  clamps and migrates every session limit.
+- Honour the failure backoff on race reads too.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -53,7 +52,7 @@ stats, and shows why it is waiting.
 | Area | Behaviour |
 | --- | --- |
 | **Race loop** | Opens the next race after a short human delay. After a DQ it returns to the garage instead of pressing Try Again. |
-| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). A slow streak cannot lower the target, and a high top can recover it by at most 25% above the real average. The panel shows `avg · target · top` together. Accuracy stays at 96% or above. |
+| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). A slow streak cannot lower the target: it follows 85% of the account top (a 230 top with a 90 average targets 196), the average only acts as a floor, and one read climbs at most 25%. The panel shows `avg · target · top` together. Accuracy stays at 96% or above. |
 | **Rewards** | Claims the Mystery Box, closes daily challenges and sends one sticker in every race when stickers are on. |
 | **Session care** | Renews the session when needed. Passwords and CAPTCHAs stay manual. |
 | **Limits** | Session races, time, XP, active hours and daily race/XP budgets. |
@@ -91,9 +90,9 @@ stable one; the diagnostic report now includes the recent flight recorder
 ## Pace
 
 The first load reads your average, top WPM and full monthly history from the
-account that is signed in. The stats API refreshes them every 30 minutes, and
-another read is triggered automatically every 25 completed races so a long
-session follows the account without waiting for the clock. Clicking `auto` or
+account that is signed in. The stats API refreshes them after every completed race, and a 5-minute clock
+covers a session that is not racing, so the target follows the account's real
+numbers without waiting. Clicking `auto` or
 the **refresh** button on the Live Account card forces a fresh read, and a new
 script version triggers one immediately after the update. A transient monthly
 page failure is retried once before the last complete snapshot is used.
@@ -107,27 +106,35 @@ shows the retry and the bot tries again after two minutes, then after fifteen
 minutes while the API stays down; coming back online or returning to the tab
 also asks again.
 
-Automatic calibration has three rules:
+Automatic calibration has four rules:
 
+- **It follows the top.** The account top is the best pace the account has
+  demonstrated, so the target aims at 85% of it: a 230 WPM top with a 112
+  average targets 196, not 111. The average, the recent pace and the lifetime
+  average only act as floors, so the bot never aims below what the account has
+  already typed and a slow streak cannot pull the target down.
 - **It only goes up.** A lower average cannot replace a higher target that is
-  already saved. The custom override or a lower account top can bring it down.
+  already saved, and one read climbs at most 25% above the previous target
+  (a 94 target moves to at most 118), so the account reaches its top in a few
+  reads. The custom override or a lower account top can bring it down.
 - **The top caps the range.** When the account top drops, the saved range is
-  trimmed to the new ceiling (`min(222, round(top × 0.97))`) and the account
+  trimmed to the new ceiling (`clamp(round(top × 0.97), 120, 300))`) and the account
   target is pulled inside the trimmed band. The target row and the TUNE field
   follow that range, so the goal is a pace the panel can actually type.
-- **The top sets a proportional recovery floor.** If your top is at least 80
-  WPM and at least 1.8× your average, the target becomes
-  `min(110, round(top × 0.48), round(average × 1.25))`. A 38 WPM average with a
-  230 top recovers to 48 WPM (range 41–55); a 50 WPM account reaches 63, not
-  110. A 100 WPM account can still reach the 110 cap. A beginner with a 50 top
-  stays where they are.
+- **The average has its own recovery floor.** If your top is at least 80 WPM and
+  at least 1.8× your average, the average is read as
+  `min(110, round(top × 0.48), round(average × 1.25))` so a collapsed recent
+  profile is not taken as a collapse of the account. A 38 WPM average with a 230
+  top reads 48; a 50 WPM account reads 63; a beginner with a 50 top stays
+  where they are. The target still follows the top.
 
-When the API exposes monthly totals, the target also anchors to the higher
-lifetime average. The report shows how many rows and pages were used; if a page
-fails, the last complete snapshot is kept. The account row shows the short
-average, the effective target and the top together, for example
-`38.0 avg · 48 target · 230 top`; the target is the middle of the range being
-  typed, never the top and never a fixed 110.
+When the API exposes monthly totals, the target follows the higher of the top
+share and the lifetime average, so an account with a small top and a big
+lifetime average is not calibrated under its own history. The report shows how
+many rows and pages were used; if a page fails, the last complete snapshot is
+kept. The account row shows the short average, the effective target and the top
+together, for example `38.0 avg · 196 target · 230 top`; the target is 85% of
+the top, never a fixed 110.
 
 `TUNE` has optional **custom WPM** (15 up to one below the account ceiling)
 and **custom accuracy** (96–100)

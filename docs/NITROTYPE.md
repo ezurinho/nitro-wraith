@@ -8,18 +8,27 @@ does not try to beat the game's limits; it tries to stay inside them.
 - WPM is `(characters / 5) / minutes`; a "word" is five characters including spaces.
 - The profile's short WPM average is a rolling recent window, not the average of
   every race on the account.
-- The stats API's monthly totals cover a much longer history. The script uses the
-  higher lifetime average as an anchor when those totals are available; this
-  keeps its own low races from dragging the target downward.
+- The target is 85% of the account top: a 230 WPM top with a 90 average
+  targets 196. The short average, the recent pace and the lifetime average only
+  act as floors, so the target never aims below what the account has typed and a
+  low race cannot drag it downward.
+- The stats API's monthly totals cover a much longer history. When those totals
+  are available the target follows the higher of the top share and the lifetime
+  average, so an account with a small top and a big lifetime history is not
+  calibrated under it.
 - Automatic calibration is a ratchet: a new average can raise the target but can
-  never lower one that is already saved. Only the custom WPM override may lower
-  it. This prevents a slow streak from becoming a permanent slow profile.
-- When the short average collapses relative to the account top, the recovery
-  floor is `min(110, round(top × 0.48), round(average × 1.25))`, provided the
+  never lower one that is already saved, and a single read climbs at most 25%
+  above the previous target, so the account reaches its top in a few reads.
+  Only the custom WPM override or a lower account top may lower it. This
+  prevents a slow streak from becoming a permanent slow profile without
+  putting a 104-to-196 jump in the account history.
+- When the short average collapses relative to the account top, the average is
+  read as `min(110, round(top × 0.48), round(average × 1.25))`, provided the
   top is at least 80 WPM and at least 1.8× the average. A 38 WPM / 230 top
-  account recovers to about 48 WPM, not 110; a 50 WPM account reaches 63. The
-  floor can never jump more than 25% above the account average. Beginner
-  accounts with a low top do not trigger it.
+  account reads about 48 WPM, not 110; a 50 WPM account reads 63. It can never
+  jump more than 25% above the account average, and it never pulls the target,
+  which still follows the top. Beginner accounts with a low top do not trigger
+  it.
 - Calibration is stored per account ID. Switching accounts clears the previous
   range, lifetime cache and calibration timestamp, then reads the signed-in
   account before applying a target. A 50 WPM account cannot inherit the 110 WPM
@@ -29,21 +38,22 @@ does not try to beat the game's limits; it tries to stay inside them.
   keeps the last usable range, retries after two minutes, then relaxes to
   fifteen minutes while the API stays down. Coming online or returning to the
   tab also triggers a read.
-- `TUNE` exposes custom WPM (15–119) and custom accuracy (96–100). Empty means
+- `TUNE` exposes custom WPM (15 up to one below the account ceiling) and custom
+  accuracy (96–100). Empty means
   automatic; a value overrides auto calibration and is persisted with the
   exported configuration.
 - A monthly snapshot is cached for 24 hours. A transient page failure is
   retried once; if it still fails, the last complete snapshot is reused and
   marked as stale. A partial page is never used to lower the target.
-- Besides the 30-minute clock, a new account read is requested every 25
-  completed races. The target is still a ratchet, so this can raise a stale
-  objective during a long session but cannot lower it.
+- A new account read is requested after every completed race, with a 5-minute
+  clock as the fallback. The target is still a ratchet, so a read can raise a
+  stale objective during a long session but cannot lower it.
 - The calibration diagnostic reports the recent average, the lifetime average,
   the number of monthly rows and API pages, and whether the snapshot is cached
   or stale.
 - The script keeps its own target below an account-derived ceiling (120 WPM
-  fallback, up to the configured 300 maximum) and never raises
-  the target to chase a fast result.
+  fallback, up to the configured 300 maximum): the ceiling caps the target,
+  while the target itself follows the account top.
 - Accuracy below 96% loses the accuracy bonus, so the floor is 96%.
 
 ## Race loop

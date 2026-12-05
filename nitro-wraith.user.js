@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.159
+// @version      8.14.164
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -419,9 +419,10 @@ Ritmo (dentro de AUTO): SOLO LEGIT.
              reference text, so the structure does not move the measured WPM;
              errors come from a fixed per-race budget (the ones that fit the
              target accuracy) and the pace auto-calibrates itself (+-10%).
-             Target: the account's own recent average (profile balanced), with a
-             proportional range (a 30 WPM account races around 30, a 110 WPM
-             account around 110). On top of that, an account-derived ceiling is
+             Target: 85% of the account top (a 230 WPM top with a 90 average
+             targets 196), with the short average, the recent pace and the
+             lifetime average as floors underneath. On top of that, an
+             account-derived ceiling is
              enforced at three levels: 120 WPM until the account is read, then a
              ceiling derived from its top speed up to the configured 300 maximum.
              The planner never plans above it, a live governor holds the race
@@ -504,27 +505,24 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Auto-calibracion del perfil balanced contra la media real de la cuenta
     // (GET /api/v2/stats/summary + persist:nt desde el primer arranque). No es
     // un modo nuevo: mueve el centro y el ancho del rango para que una cuenta
-    // de 30 WPM no empiece a 104. El mejor WPM de la cuenta se lee y se pinta
-    // como referencia, pero no se usa como objetivo: el objetivo es su media.
+    // de 30 WPM no empiece a 104. El objetivo sale del mejor WPM de la
+    // cuenta (85%); su media solo actua de suelo.
     calibration: {
       auto: true,
-      refreshMs: 1800000,    // 30 min: el ritmo sigue la media mas reciente
-      everyRaces: 25,        // ademas, una lectura nueva cada 25 carreras
+      refreshMs: 300000,     // 5 min: respaldo para una sesion sin carreras
+      everyRaces: 1,         // ademas, una lectura nueva al cerrar cada carrera
       halfWidth: 6,          // ancho maximo del rango; con 43 WPM da 37-49
       minWpm: 15,            // cuentas principiantes tambien son validas
       timeoutMs: 8000,
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
       customAccuracy: 0,
-      // El objetivo se apunta a una fraccion del TOP, pero nunca por encima de
-      // un 8% sobre la media sostenida: 196 contra 120-130 no se alcanza nunca
-      // (reporte de la cuenta) y el panel lo ensenaba igual. El techo duro si
-      // sigue saliendo del top, para que el planificador tenga sitio.
+      // El objetivo se apunta a una fraccion del TOP. La media de la cuenta
+      // NO lo recorta: el bot arrastra esa media hacia abajo con sus propias
+      // carreras (230 top, 90 de media y 111 de objetivo) y un objetivo atado
+      // a ella se retroalimenta hacia abajo. El techo duro sigue saliendo del
+      // top, para que el planificador tenga sitio.
       topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
-      // Un top es una carrera suelta; la media es lo que la cuenta sostiene.
-      // El objetivo por top nunca pide mas de un 8% sobre esa media, y el
-      // tramo es el unico limite: el suelo de recuperacion tambien se recorta.
-      topOverAverageMax: 1.08,
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
       // que recuperar. Es una comparacion de la cuenta consigo misma, no un
@@ -539,7 +537,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       ceilingMin: 120,
       ceilingMax: 300,
       // Una calibracion no puede mas que doblar el ritmo de golpe: subir un
-      // 25% por lectura (cada 30 min o 25 carreras) hace que la cuenta pase de
+      // 25% por lectura (al cerrar una carrera o cada 5 min) hace que la cuenta pase de
       // 104 a 196 en tres lecturas en vez de en una carrera de 230.
       maxStepRatio: 1.25,
       // Si la media se hundio pero el top sigue alto, el objetivo no se queda
@@ -857,7 +855,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.159';
+  const VERSION = '8.14.164';
 
   // Canal de publicacion: el build estable se instala y actualiza desde la
   // ultima release del repositorio (assets adjuntos por el workflow); el Gist
@@ -1897,6 +1895,22 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  // El texto de los topes es formato puro: un 0 es «free», no un dato ausente.
+  function limitMinutesText(minutes) {
+    const value = Math.max(0, Math.round(Number(minutes) || 0));
+    if (!value) return 'free';
+    if (value < 60) return `${value}m`;
+    return value % 60 === 0 ? `${value / 60}h` : `${Math.floor(value / 60)}h ${value % 60}m`;
+  }
+
+  function limitXpText(value) {
+    const xp = Math.max(0, Math.round(Number(value) || 0));
+    if (!xp) return 'free';
+    if (xp < 1000) return String(xp);
+    return `${(xp / 1000).toFixed(xp % 1000 === 0 ? 0 : 1)}k`;
+  }
+
+
   // Limites de sesion desde el disco en un solo duenyo: 50-state.js los
   // cargaba dentro del literal de `session`, donde no se pueden probar.
   // 10/20 son preferencias viejas: suben a 25 y se guardan de una vez.
@@ -2299,6 +2313,101 @@ All of this only aims at believable statistics. It is your call and your risk.
     // llegue durante la captura no puede cambiarla a mitad de la foto.
     if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
+
+  /* ==========================================================================
+   * 2b. PACE RULES
+   * ========================================================================== */
+
+  // Un rango simetrico alrededor de la media real. La mitad crece con el ritmo
+  // (2 WPM en una cuenta de 15, 6 a partir de 86) para que la media de los
+  // objetivos sea la media de la persona, sin convertir cada carrera en una
+  // copia exacta. El techo duro sigue mandando.
+  function wpmRangeFor(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number <= 0) return null;
+
+    const cap = Number.isFinite(CONFIG.wpm.hardCap) ? CONFIG.wpm.hardCap : 120;
+    const floor = Math.max(1, Number(CONFIG.calibration.minWpm) || 15);
+    const center = clamp(Math.round(number), floor, cap - 1);
+    const half = clamp(Math.round(center * 0.14), 2, Math.max(2, CONFIG.calibration.halfWidth | 0));
+    let min = clamp(center - half, floor, cap);
+    let max = clamp(center + half, floor, cap);
+    if (max - min < 6) {
+      const middle = (min + max) / 2;
+      min = clamp(Math.floor(middle - 3), floor, cap);
+      max = clamp(min + 6, floor, cap);
+    }
+    return { min, max, center };
+  }
+
+  // Objetivo por top: una fraccion del mejor WPM de la cuenta. El top es el
+  // unico dato que dice de lo que una cuenta es capaz cuando su media se ha
+  // quedado corta, y es lo que hace que una cuenta de 230 no escriba a 104.
+  //
+  // La media NO recorta el objetivo. Es el numero que las carreras lentas del
+  // propio bot arrastran hacia abajo, asi que atar el objetivo a ella lo
+  // retroalimenta: cada carrera lenta baja la media, la media baja el
+  // objetivo, y una cuenta de 230 se quedaba con un objetivo de 111 mientras
+  // su media seguia cayendo. El tope de la media solo vale como suelo
+  // (`recoveryPaceFloor`), nunca como techo.
+  //
+  // Todo se compara contra la propia cuenta, no contra un numero fijo: el top
+  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`), y el
+  // techo duro sigue saliendo del top.
+  function topPaceTarget(best, average = 0) {
+    const top = Number(best);
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    const floorTop = wpmInt(CONFIG.calibration.topFloorWpm) || 30;
+    if (!Number.isFinite(top) || top < floorTop) return 0;
+    const headroom = Number(CONFIG.calibration.topHeadroomRatio) || 1.15;
+    if (avg > 0 && top < avg * headroom) return 0;
+    const share = clamp(Number(CONFIG.calibration.topShare) || 0.85, 0.5, 1);
+    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    return clamp(Math.round(top * share), wpmInt(CONFIG.calibration.minWpm) || 15, cap);
+  }
+
+  function recoveryPaceFloor(average, top) {
+    const avg = Number(average);
+    const best = Number(top);
+    const minTop = Number(CONFIG.calibration.recoveryTopMin) || 80;
+    if (!Number.isFinite(avg) || avg <= 0 || !Number.isFinite(best) || best < minTop) return 0;
+    if (best < avg * 1.8) return 0;
+    const ratio = Number(CONFIG.calibration.recoveryTopRatio) || 0.48;
+    const cap = Number(CONFIG.calibration.recoveryTopCap) || 110;
+    const jump = Number(CONFIG.calibration.recoveryTopJumpRatio) || 1.25;
+    // El top solo puede recuperar un salto moderado sobre la media; si no,
+    // una cuenta de 50 WPM heredaria el 110 de otra cuenta con top alto.
+    return Math.min(cap, Math.round(best * ratio), Math.round(avg * jump));
+  }
+
+  // La media que de verdad puede sostener el bot: reciente e historica, con el
+  // objetivo por top como centro. No incluye el override manual; ese se aplica
+  // antes y no se mezcla con la calibracion automatica.
+  function effectivePaceCenter(stats) {
+    const values = [
+      stats && stats.wpm,
+      stats && stats.currentWpm,
+      stats && stats.lifetimeWpm,
+    ].map(Number).filter((value) => Number.isFinite(value) && value > 0);
+    const average = values.length ? Math.max(...values) : 0;
+    const top = stats && stats.bestWpm;
+    const floor = recoveryPaceFloor(average, top);
+    const share = topPaceTarget(top, average);
+    return { average, center: Math.round(Math.max(average, floor, share)), floor, top: share };
+  }
+
+  // El paso de una lectura: el centro nuevo no puede quedar por encima de
+  // `ratio` veces el centro guardado (25% con `maxStepRatio` 1.25). El
+  // override manual se salta este limite. Vive aqui, con el resto de las
+  // reglas, para que se pruebe sin navegador.
+  function climbedCenter(previous, center, ratio) {
+    const step = Number(ratio);
+    const before = Number(previous);
+    const next = Number(center);
+    if (!Number.isFinite(step) || step <= 1) return next;
+    if (!Number.isFinite(before) || before <= 0) return next;
+    return Math.min(next, Math.round(before * step));
+  }
 
 
   /* ==========================================================================
@@ -2723,28 +2832,6 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (id) disk.set(KEYS.calibrationAccount, id);
   }
 
-  // Un rango simetrico alrededor de la media real. La mitad crece con el ritmo
-  // (2 WPM en una cuenta de 15, 6 a partir de 86) para que la media de los
-  // objetivos sea la media de la persona, sin convertir cada carrera en una
-  // copia exacta. El techo duro sigue mandando.
-  function wpmRangeFor(value) {
-    const number = Number(value);
-    if (!Number.isFinite(number) || number <= 0) return null;
-
-    const cap = Number.isFinite(CONFIG.wpm.hardCap) ? CONFIG.wpm.hardCap : 120;
-    const floor = Math.max(1, Number(CONFIG.calibration.minWpm) || 15);
-    const center = clamp(Math.round(number), floor, cap - 1);
-    const half = clamp(Math.round(center * 0.14), 2, Math.max(2, CONFIG.calibration.halfWidth | 0));
-    let min = clamp(center - half, floor, cap);
-    let max = clamp(center + half, floor, cap);
-    if (max - min < 6) {
-      const middle = (min + max) / 2;
-      min = clamp(Math.floor(middle - 3), floor, cap);
-      max = clamp(min + 6, floor, cap);
-    }
-    return { min, max, center };
-  }
-
   // El `avgSpeed` del perfil es una ventana corta. Cuando el bot ha corrido
   // por debajo, esa ventana se queda en 30-40 aunque el top siga en 230. Un
   // objetivo que solo mire esa media se retroalimenta: cada carrera baja la
@@ -2834,69 +2921,6 @@ All of this only aims at believable statistics. It is your call and your risk.
     } catch { /* sin techo guardado */ }
   })();
 
-  // Objetivo por top: una fraccion del mejor WPM de la cuenta, PERO nunca mas
-  // de un 8% sobre la media que la cuenta sostiene. El top es una carrera
-  // suelta; una cuenta de 120-130 de media con un top de 230 no llega nunca a
-  // 196 y el panel lo ensenaba igual, asi que el top solo estira un poco.
-  //
-  // Todo se compara contra la propia cuenta, no contra un numero fijo: el top
-  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`), y el
-  // techo duro sigue saliendo del top.
-  function topPaceTarget(best, average = 0) {
-    const top = Number(best);
-    const avg = Number(average) > 0 ? Number(average) : 0;
-    const floorTop = wpmInt(CONFIG.calibration.topFloorWpm) || 30;
-    if (!Number.isFinite(top) || top < floorTop) return 0;
-    const headroom = Number(CONFIG.calibration.topHeadroomRatio) || 1.15;
-    if (avg > 0 && top < avg * headroom) return 0;
-    const share = clamp(Number(CONFIG.calibration.topShare) || 0.85, 0.5, 1);
-    // Un top es una carrera suelta; la media es el ritmo que la cuenta
-    // sostiene. Un objetivo muy por encima de esa media no se alcanza nunca
-    // (196 contra 120-130), asi que el top solo puede estirarla un poco.
-    // La cuenta pura vive en 36-queue-policy.js y se prueba en tests/unit.
-    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    return reachablePaceTarget(
-      top, avg, share,
-      CONFIG.calibration.topOverAverageMax,
-      CONFIG.calibration.minWpm, cap,
-    );
-  }
-
-  function recoveryPaceFloor(average, top) {
-    const avg = Number(average);
-    const best = Number(top);
-    const minTop = Number(CONFIG.calibration.recoveryTopMin) || 80;
-    if (!Number.isFinite(avg) || avg <= 0 || !Number.isFinite(best) || best < minTop) return 0;
-    if (best < avg * 1.8) return 0;
-    const ratio = Number(CONFIG.calibration.recoveryTopRatio) || 0.48;
-    const cap = Number(CONFIG.calibration.recoveryTopCap) || 110;
-    const jump = Number(CONFIG.calibration.recoveryTopJumpRatio) || 1.25;
-    // El top solo puede recuperar un salto moderado sobre la media; si no,
-    // una cuenta de 50 WPM heredaria el 110 de otra cuenta con top alto.
-    return Math.min(cap, Math.round(best * ratio), Math.round(avg * jump));
-  }
-
-  // La media que de verdad puede sostener el bot: reciente e historica, con el
-  // objetivo por top como centro. No incluye el override manual; ese se aplica
-  // antes y no se mezcla con la calibracion automatica.
-  function effectivePaceCenter(stats) {
-    const values = [
-      stats && stats.wpm,
-      stats && stats.currentWpm,
-      stats && stats.lifetimeWpm,
-    ].map(Number).filter((value) => Number.isFinite(value) && value > 0);
-    const average = values.length ? Math.max(...values) : 0;
-    const top = stats && stats.bestWpm;
-    const reachable = topPaceTarget(top, average);
-    // Un solo limite: el suelo de recuperacion no puede pedir mas de lo que la
-    // media sostiene (38 con top 230 llega a 41, no a 48).
-    const floor = reachable > 0
-      ? Math.min(recoveryPaceFloor(average, top), reachable)
-      : recoveryPaceFloor(average, top);
-    const share = reachable;
-    return { average, center: Math.round(Math.max(average, floor, share)), floor, top: share };
-  }
-
   // El suelo del top solo puede subir el objetivo. Para bajarlo esta el custom
   // o el reset explicito: asi una media corta nunca arrastra la calibracion.
   function applyCalibratedRange(value, options = {}) {
@@ -2905,23 +2929,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     const previous = calibratedRange && Number.isFinite(calibratedRange.center)
       ? calibratedRange.center : null;
     if (options.allowLower !== true && previous !== null && range.center < previous - 0.5) {
-      // Bajar un rango guardado solo es valido cuando el objetivo cae en el
-      // alcanzable que la cuenta demuestra (190-202 -> 130). Nunca se baja a
-      // un valor suelto como un 54 viejo: tiene que caer en el alcanzable.
-      const reachable = Number(options.reachable) || 0;
-      if (!(reachable > 0 && Math.abs(range.center - reachable) <= 1)) {
-        return { applied: false, range: calibratedRange, blocked: true };
-      }
+      return { applied: false, range: calibratedRange, blocked: true };
     }
     // Subida por pasos: pasar de 104 a 196 en una carrera pone en el historial
-    // de la cuenta un salto que ninguna persona hace. Cada calibracion (cada 30
-    // min o 25 carreras) puede subir hasta un 25%, asi que la cuenta llega al
-    // objetivo del top en tres lecturas. El override manual va exacto: si el
-    // dueno lo escribe, es su decision.
-    const maxStep = Number(CONFIG.calibration.maxStepRatio);
-    if (options.allowLower !== true && previous !== null
-      && Number.isFinite(maxStep) && maxStep > 1 && range.center > previous * maxStep) {
-      range = wpmRangeFor(Math.round(previous * maxStep)) || range;
+    // de la cuenta un salto que ninguna persona hace. Cada calibracion (al
+    // cerrar una carrera o cada 5 min) puede subir hasta un 25%
+    // (`climbedCenter`), asi que la cuenta llega al objetivo del top en tres
+    // lecturas. El override manual va exacto: si el dueno lo escribe, es su
+    // decision.
+    if (options.allowLower !== true && previous !== null) {
+      const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
+      if (capped !== range.center) range = wpmRangeFor(capped) || range;
     }
     calibratedRange = range;
     disk.set(KEYS.calibratedRange, JSON.stringify(range));
@@ -3670,12 +3688,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Coloca el centro del rango balanced en la media real de la cuenta. El
   // ancho lo decide wpmRangeFor; el techo duro se aplica alli. La calibracion
   // automatica solo sube: una media corta no puede borrar un objetivo alto.
-  // Solo la primera calibracion de la pagina (al arrancar o tras una recarga)
-  // puede re-basar un rango guardado. Una actualizacion a mitad de sesion es
-  // una lectura con media corta y no puede bajar el objetivo establecido.
-  let calibrationsApplied = 0;
 
-  function applyCalibration(stats) {
+  function applyCalibration(stats, options = {}) {
     // Una lectura completa borra el error anterior y el backoff de reintento.
     calibrationError = '';
     calibrationFailures = 0;
@@ -3688,37 +3702,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     const manualWpm = customWpm();
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
-    // El target guardado solo manda cuando la lectura nueva trae media: sin
-    // media es una lectura vieja (un 54 suelto bajaba un 129 recibido).
-    const saved = Number(stats && stats.targetWpm) || 0;
-    const target = manualWpm
-      || (pace.average > 0 && saved ? saved : pace.center);
+    // El objetivo es el de la cuenta AHORA, no el numero guardado: quedarse
+    // con el guardado (111 con un top de 230) hacia que la cuenta no llegara
+    // nunca al 85% de su top. El override manual si manda.
+    const target = manualWpm || pace.center;
 
     if (target) {
-      // Una instalacion que ya guardo 190-202 con una media de 120-130 nunca
-      // llega al 196: si la lectura nueva trae un top que demuestra que ese
-      // rango no se sostiene, la calibracion puede BAJAR hasta el objetivo
-      // alcanzable. Sin top demostrado no se baja nada (un 54 viejo no puede
-      // tirar un 129 recibido).
-      const bestWpm = Number(stats && stats.bestWpm) || 0;
-      // Un top por encima del centro guardado demuestra que ese centro no es
-      // lo que la cuenta sostiene; con media y top basta, sin exigir 1.8x.
-      const savedCenter = calibratedRange && Number.isFinite(calibratedRange.center)
-        ? calibratedRange.center : 0;
-      const demonstrated = pace.average > 0 && bestWpm > savedCenter
-        && calibrationsApplied === 0;
-      const reachable = demonstrated
-        ? reachablePaceTarget(
-          bestWpm, pace.average,
-          CONFIG.calibration.topShare, CONFIG.calibration.topOverAverageMax,
-          CONFIG.calibration.minWpm, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2),
-        )
-        : 0;
-      // El override manual del dueno es exacto: no se recorta al alcanzable.
-      const aimed = manualWpm > 0
-        ? manualWpm
-        : demonstrated && target > reachable ? reachable : target;
-      const applied = applyCalibratedRange(aimed, { allowLower: manualWpm > 0, reachable });
+      // Una version nueva cambia la formula de calibracion: el rango guardado
+      // que dejo la formula vieja se re-basa entero en la primera lectura,
+      // sin esperar los pasos de subida. Con la misma version, el trinquete
+      // sigue igual: una media corta no baja un objetivo establecido.
+      const applied = applyCalibratedRange(target, {
+        allowLower: manualWpm > 0 || options.reBase === true,
+      });
       if (applied.range) {
         const range = applied.range;
         // El trinquete de subida puede dejar el centro por debajo del que se
@@ -3761,7 +3757,6 @@ All of this only aims at believable statistics. It is your call and your risk.
       && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
       accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
     }
-    calibrationsApplied += 1;
 
     if (manualAcc) {
       const applied = applyCalibratedAccuracy(manualAcc, { allowLower: true });
@@ -3810,7 +3805,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (session && session.typing) return;
 
     // El latido llama aqui cada 500 ms; leer `calibrationAt` dos veces por
-    // segundo para descubrir que aun faltan 30 min es trabajo inutil. Esta
+    // segundo para descubrir que aun faltan 5 min es trabajo inutil. Esta
     // sonda en memoria deja pasar una comprobacion por minuto como maximo.
     const now = Date.now();
     if (!force && now - calibrationProbeAt < 60000) return;
@@ -3819,11 +3814,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Al cambiar de version se vuelve a leer aunque la foto anterior sea
     // reciente: asi una release nueva no sigue usando un rango viejo durante
     // media hora. Tras un fallo, el reintento corto salta antes del refresco
-    // normal; solo se espera la ventana de 30 min cuando la lectura fue bien.
+    // normal; solo se espera la ventana de 5 min cuando la lectura fue bien.
+    // El cierre de una carrera pasa `force`, pero el backoff manda para
+    // todos: con la API caida no puede salir un fetch por carrera. El unico
+    // que lo salta es el refresco manual, que limpia la espera antes.
     const versionChanged = disk.get(KEYS.calibrationVersion, '') !== VERSION;
     const retryDue = calibrationRetryAt > 0 && now >= calibrationRetryAt;
     const last = calibrationStamp();
     if (!force && !versionChanged && !retryDue && now - last < CONFIG.calibration.refreshMs) return;
+    if (!versionChanged && calibrationRetryAt > now) return;
     if (retryDue) calibrationRetryAt = 0;
 
     calibrating = true;
@@ -3833,7 +3832,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       const result = await fetchAccountStats(accountId);
       if (readAccountIdentity() !== accountId) return;
       if (result.wpm || result.accuracy) {
-        applyCalibration(result);
+        applyCalibration(result, { reBase: versionChanged });
         return;
       }
       // Un fallo tambien marca la hora: si no, el latido reintentaria cada
@@ -3845,7 +3844,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       const retryMs = calibrationFailures >= 3 ? 15 * 60 * 1000 : 2 * 60 * 1000;
       calibrationRetryAt = Date.now() + retryMs;
       disk.set(KEYS.calibrationAt, String(Date.now()));
-      if (force || calibrationFailures === 1) {
+      // Un aviso por fallo, no uno por carrera: la primera vez y cuando el
+      // backoff se relaja a 15 min. El refresco manual ya registra su linea.
+      if (calibrationFailures === 1 || retryMs >= 15 * 60 * 1000) {
         log(`Pace calibration: ${reason}; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Retrying in ${Math.round(retryMs / 60000)} min.`);
       }
     } finally {
@@ -3859,6 +3860,10 @@ All of this only aims at believable statistics. It is your call and your risk.
   // lectura. No existe un estado "off" que pueda dejar el ritmo congelado.
   function refreshCalibration() {
     clearPersistRaw();
+    // El gesto del dueno es el unico que salta el backoff de un fallo: si
+    // pide el refresco, se intenta ya en vez de esperar los 2 o 15 minutos.
+    calibrationRetryAt = 0;
+    calibrationFailures = 0;
     log('Pace auto-calibration: refreshing from the account stats.');
     maybeCalibrate(true);
     paintCalibration();
@@ -4328,13 +4333,17 @@ All of this only aims at believable statistics. It is your call and your risk.
       saveCounters();
       updatePanel();   // la fila de carreras no espera al siguiente latido
 
-      // El reloj de 30 minutos no siempre basta: en una tanda rapida la cuenta
-      // puede cambiar antes de la siguiente foto. Cada bloque de carreras pide
-      // una lectura nueva, asi el objetivo sigue a la cuenta sin tocar el raton.
-      const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 25);
+      // La cuenta puede cambiar con cada carrera, asi que su cierre pide una
+      // lectura nueva sin esperar al reloj. Con un paso de una carrera la
+      // lectura es silenciosa: el panel ya ensena el resultado y un aviso por
+      // carrera pisaba el estado y el anillo de avisos (un DQ duraba dos
+      // carreras). El aviso solo queda para un paso mayor.
+      const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 1);
       if (session.races - calibrationRaceMark >= step) {
         calibrationRaceMark = session.races;
-        log(`Account refresh: ${step} races since the last calibration; reading the account again.`);
+        if (step > 1) {
+          log(`Account refresh: ${step} races since the last calibration; reading the account again.`);
+        }
         maybeCalibrate(true);
       }
     }
@@ -5386,22 +5395,6 @@ function dayCurveAt(at = Date.now()) {
     return 0;
   }
 
-  // Un top es una carrera suelta; la media es el ritmo que la cuenta
-  // sostiene. El objetivo por top nunca puede pedir mas de un 8% sobre esa
-  // media (196 contra 120-130 no se alcanza nunca), y sin media leida se
-  // queda en el top de siempre. El override manual no pasa por aqui.
-  function reachablePaceTarget(top, average, share, stretch, min, cap) {
-    const best = Math.max(0, Math.round(Number(top) || 0));
-    const avg = Math.max(0, Math.round(Number(average) || 0));
-    const floor = Math.max(1, Math.round(Number(min) || 15));
-    const ceiling = Math.max(floor, Math.round(Number(cap) || 300));
-    const ratio = Math.min(1, Math.max(0.5, Number(share) || 0.85));
-    const rise = Math.min(1.25, Math.max(1, Number(stretch) || 1.08));
-    const asked = Math.round(best * ratio);
-    const reachable = avg > 0 ? Math.round(avg * rise) : asked;
-    return Math.min(ceiling, Math.max(floor, Math.min(asked, reachable)));
-  }
-
   /* ==========================================================================
    * 4. FINDING THE TYPING COMPONENT (REACT)
    * ========================================================================== */
@@ -6094,13 +6087,6 @@ function dayCurveAt(at = Date.now()) {
   }, dailyCaps());
 
   // Texto corto para el tope por tiempo: "45m", "2h", "1h 30m".
-  function limitMinutesText(minutes) {
-    const value = Math.max(0, Math.round(Number(minutes) || 0));
-    if (!value) return 'free';
-    if (value < 60) return `${value}m`;
-    return value % 60 === 0 ? `${value / 60}h` : `${Math.floor(value / 60)}h ${value % 60}m`;
-  }
-
   // "38s", "12m", "1h 05m": lo que queda de reloj, sin decimales.
   function clockSpan(ms) {
     const seconds = Math.max(0, Math.round((Number(ms) || 0) / 1000));
@@ -6111,13 +6097,6 @@ function dayCurveAt(at = Date.now()) {
   }
 
   // "5k", "50k": el tope de XP, corto para la fila.
-  function limitXpText(value) {
-    const xp = Math.max(0, Math.round(Number(value) || 0));
-    if (!xp) return 'free';
-    if (xp < 1000) return String(xp);
-    return `${(xp / 1000).toFixed(xp % 1000 === 0 ? 0 : 1)}k`;
-  }
-
   // Averages of the running session, or null when no race has been measured yet.
   // Used by the closing summary and by the panel's session row.
   function tandaAverages() {
@@ -12288,6 +12267,14 @@ function dayCurveAt(at = Date.now()) {
     return accountReloadMutedUntil;
   };
   window.__ntaDebug.refreshCalibration = () => refreshCalibration();
+  // El banco prueba el refresco por uso justo despues de la prueba de un
+  // fallo; el backoff vive solo en memoria, asi que el banco lo limpia en vez
+  // de esperar los 2 o 15 minutos.
+  window.__ntaDebug.clearCalibrationBackoff = () => {
+    calibrationRetryAt = 0;
+    calibrationFailures = 0;
+    return true;
+  };
 
   // El banco detiene esta copia sin tocar el teclado: el guardia debe soltar el
   // registro en el siguiente latido para que la otra copia tome el relevo.

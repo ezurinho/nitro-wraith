@@ -13,6 +13,7 @@ listed in `tools/build.js`:
 | `00-header.js` | Userscript metadata, quick configuration, IIFE opening |
 | `10-config.js` | CONFIG, update constants, storage keys |
 | `20-utils.js` | Small pure helpers, logging, timing |
+| `24-pace.js` | Pure pace rules: the target from the account top, the recovery floor, the step and the stored range |
 | `30-profile.js` | Pace profile, calibration and preferences |
 | `32-history.js` | Race history and tanda log |
 | `33-history-csv.js` | Pure CSV builder for sessions, days and races |

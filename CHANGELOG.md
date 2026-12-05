@@ -1,5 +1,34 @@
 # Changelog
 
+## 8.14.164 — 2026-12-05
+
+- Honour the failure backoff on race reads too.
+
+## 8.14.163 — 2026-12-05
+
+- Keep the per-race refresh quiet.
+- Keep the visual capture inside the refresh window.
+
+## 8.14.162 — 2026-12-05
+
+- Read the account after every race.
+- Let the pure pace rules live where they can be tested.
+- Say how far one calibration read can climb.
+- Retry a release the tag push outran.
+
+## 8.14.161 — 2026-12-05
+
+- Let the pace target follow the account top again.
+- Refresh the Windows visual baselines for 8.14.160.
+- Normalize the attribute files themselves to LF.
+- Make the export test read an immutable copy.
+
+## 8.14.160 — 2026-12-05
+
+- Move the limit text into the tested utilities.
+- Audit the shipped dependencies in CI.
+- Refuse a dirty release tree and test a saved zero.
+
 ## 8.14.159 — 2026-12-05
 
 - Give the session limit loader one tested owner: `sessionLimitsFrom` reads,

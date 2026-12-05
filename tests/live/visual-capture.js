@@ -275,7 +275,10 @@ async function captureGarageStates(cdp, appUrl) {
     localStorage.setItem('autoTyperPanelTheme', 'carbon');
     localStorage.setItem('autoTyperCalibrationAccount', '7');
     localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 103, max: 117 }));
-    localStorage.setItem('autoTyperCalibrationAt', String(now - 600000));
+    // La captura fija la foto de la demo, no una lectura: la marca queda
+    // dentro de la ventana de refresco (5 min) para que el arranque no pida
+    // una lectura que la captura no puede contestar.
+    localStorage.setItem('autoTyperCalibrationAt', String(now - 60000));
     localStorage.setItem('autoTyperCalibrationVersion', version);
     localStorage.setItem('persist:nt', JSON.stringify({
       user: JSON.stringify({
@@ -585,7 +588,10 @@ async function capturePanelThemes(cdp, appUrl) {
           localStorage.removeItem(key);
         }
       }
-      localStorage.setItem('autoTyperCalibrationAt', String(now - 600000));
+      // La captura fija la foto de la demo, no una lectura: la marca queda
+    // dentro de la ventana de refresco (5 min) para que el arranque no pida
+    // una lectura que la captura no puede contestar.
+    localStorage.setItem('autoTyperCalibrationAt', String(now - 60000));
       localStorage.setItem('autoTyperCalibrationVersion', version);
       localStorage.setItem('nta:update', JSON.stringify({
         at: now - 60000, status: 200, latest: version, via: 'gist',

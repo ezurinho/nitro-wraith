@@ -163,13 +163,17 @@
       saveCounters();
       updatePanel();   // la fila de carreras no espera al siguiente latido
 
-      // El reloj de 30 minutos no siempre basta: en una tanda rapida la cuenta
-      // puede cambiar antes de la siguiente foto. Cada bloque de carreras pide
-      // una lectura nueva, asi el objetivo sigue a la cuenta sin tocar el raton.
-      const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 25);
+      // La cuenta puede cambiar con cada carrera, asi que su cierre pide una
+      // lectura nueva sin esperar al reloj. Con un paso de una carrera la
+      // lectura es silenciosa: el panel ya ensena el resultado y un aviso por
+      // carrera pisaba el estado y el anillo de avisos (un DQ duraba dos
+      // carreras). El aviso solo queda para un paso mayor.
+      const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 1);
       if (session.races - calibrationRaceMark >= step) {
         calibrationRaceMark = session.races;
-        log(`Account refresh: ${step} races since the last calibration; reading the account again.`);
+        if (step > 1) {
+          log(`Account refresh: ${step} races since the last calibration; reading the account again.`);
+        }
         maybeCalibrate(true);
       }
     }

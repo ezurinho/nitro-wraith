@@ -67,7 +67,15 @@ jobs:
         id: prepare
         if: steps.current.outputs.skip != '1'
         run: |
+          # tee creates release.env before prepare runs, and prepare refuses a
+          # dirty tree: an untracked file there skips the tag and the release
+          # while the Gist still receives the new script. The empty outputs
+          # also have to fail the step instead of passing as a successful skip.
+          set -o pipefail
           node tools/release.js prepare | tee release.env
+          grep -q '^MODE=' release.env
+          grep -q '^VERSION=' release.env
+          grep -q '^TAG=' release.env
           cat release.env >> "$GITHUB_OUTPUT"
 
       - name: Check Gist access
@@ -183,8 +191,23 @@ jobs:
               --title "NITRO WRAITH — $version" \
               --notes-file .release-notes.md
           else
-            gh release create "$tag" --verify-tag \
+            # El tag se acaba de empujar y `--verify-tag` puede no verlo en el
+            # primer intento: reintentar en vez de perder la publicacion (paso
+            # con v8.14.161). Subir y editar despues es idempotente, asi que
+            # completa un release que la primera llamada dejo a medias.
+            for attempt in 1 2 3 4; do
+              gh release create "$tag" --verify-tag \
+                --title "NITRO WRAITH — $version" \
+                --notes-file .release-notes.md \
+                nitro-wraith.user.js nitro-wraith.meta.js && break
+              sleep $((attempt * 10))
+            done
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              echo "::error::The release was rejected after four attempts."
+              exit 1
+            fi
+            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js --clobber
+            gh release edit "$tag" \
               --title "NITRO WRAITH — $version" \
-              --notes-file .release-notes.md \
-              nitro-wraith.user.js nitro-wraith.meta.js
+              --notes-file .release-notes.md
           fi
