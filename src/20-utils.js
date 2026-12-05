@@ -30,6 +30,22 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  // El texto de los topes es formato puro: un 0 es «free», no un dato ausente.
+  function limitMinutesText(minutes) {
+    const value = Math.max(0, Math.round(Number(minutes) || 0));
+    if (!value) return 'free';
+    if (value < 60) return `${value}m`;
+    return value % 60 === 0 ? `${value / 60}h` : `${Math.floor(value / 60)}h ${value % 60}m`;
+  }
+
+  function limitXpText(value) {
+    const xp = Math.max(0, Math.round(Number(value) || 0));
+    if (!xp) return 'free';
+    if (xp < 1000) return String(xp);
+    return `${(xp / 1000).toFixed(xp % 1000 === 0 ? 0 : 1)}k`;
+  }
+
+
   // Limites de sesion desde el disco en un solo duenyo: 50-state.js los
   // cargaba dentro del literal de `session`, donde no se pueden probar.
   // 10/20 son preferencias viejas: suben a 25 y se guardan de una vez.
