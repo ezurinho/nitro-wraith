@@ -228,16 +228,16 @@ function prepare() {
   if (mode === 'bump') {
     setVersion(next);
     addChangelog(next, bullets);
+    // El bloque generado (`<!-- release:start -->`) vive en tools/readme.js y
+    // solo se puede sincronizar cuando el changelog ya tiene la entrada nueva;
+    // en `skip`/`publish` la version no cambio y el README ya esta al dia.
+    execFileSync(process.execPath, [path.join(ROOT, 'tools/readme.js'), 'sync'], {
+      cwd: ROOT,
+      stdio: 'ignore',
+    });
   }
 
   writeNotes(next, bullets);
-  // El bloque generado (`<!-- release:start -->`) vive en tools/readme.js y
-  // no se actualiza solo: si el preparador no lo sincroniza, queda viejo hasta
-  // que alguien corra `npm run readme:sync` a mano.
-  execFileSync(process.execPath, [path.join(ROOT, 'tools/readme.js'), 'sync'], {
-    cwd: ROOT,
-    stdio: 'ignore',
-  });
 
   console.log(`MODE=${mode}`);
   console.log(`VERSION=${next}`);
