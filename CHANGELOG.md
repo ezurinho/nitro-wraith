@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.155 — 2026-12-05
+
+- Lee el objetivo alcanzable al re-basar el rango guardado.
+- Sincroniza el bloque de release del README en 8.14.154.
+
 ## 8.14.154 — 2026-12-05
 
 - Baja el rango guardado al objetivo alcanzable tras recargar.
