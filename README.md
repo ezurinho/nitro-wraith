@@ -117,7 +117,9 @@ Automatic calibration has four rules:
   average only act as floors, so the bot never aims below what the account has
   already typed and a slow streak cannot pull the target down.
 - **It only goes up.** A lower average cannot replace a higher target that is
-  already saved. The custom override or a lower account top can bring it down.
+  already saved, and one read climbs at most 25% above the previous target
+  (a 94 target moves to at most 118), so the account reaches its top in a few
+  reads. The custom override or a lower account top can bring it down.
 - **The top caps the range.** When the account top drops, the saved range is
   trimmed to the new ceiling (`min(222, round(top × 0.97))`) and the account
   target is pulled inside the trimmed band. The target row and the TUNE field

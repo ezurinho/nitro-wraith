@@ -17,8 +17,11 @@ does not try to beat the game's limits; it tries to stay inside them.
   average, so an account with a small top and a big lifetime history is not
   calibrated under it.
 - Automatic calibration is a ratchet: a new average can raise the target but can
-  never lower one that is already saved. Only the custom WPM override may lower
-  it. This prevents a slow streak from becoming a permanent slow profile.
+  never lower one that is already saved, and a single read climbs at most 25%
+  above the previous target, so the account reaches its top in a few reads.
+  Only the custom WPM override or a lower account top may lower it. This
+  prevents a slow streak from becoming a permanent slow profile without
+  putting a 104-to-196 jump in the account history.
 - When the short average collapses relative to the account top, the average is
   read as `min(110, round(top × 0.48), round(average × 1.25))`, provided the
   top is at least 80 WPM and at least 1.8× the average. A 38 WPM / 230 top

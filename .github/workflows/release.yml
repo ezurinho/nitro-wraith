@@ -193,25 +193,21 @@ jobs:
           else
             # El tag se acaba de empujar y `--verify-tag` puede no verlo en el
             # primer intento: reintentar en vez de perder la publicacion (paso
-            # con v8.14.161). Si la primera llamada creo el release pero fallo
-            # al subir los archivos, completarlo en vez de volver a crearlo.
-            attempt=0
-            until gh release create "$tag" --verify-tag \
+            # con v8.14.161). Subir y editar despues es idempotente, asi que
+            # completa un release que la primera llamada dejo a medias.
+            for attempt in 1 2 3 4; do
+              gh release create "$tag" --verify-tag \
                 --title "NITRO WRAITH — $version" \
                 --notes-file .release-notes.md \
-                nitro-wraith.user.js nitro-wraith.meta.js; do
-              attempt=$((attempt + 1))
-              if gh release view "$tag" >/dev/null 2>&1; then
-                gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js --clobber
-                gh release edit "$tag" \
-                  --title "NITRO WRAITH — $version" \
-                  --notes-file .release-notes.md
-                break
-              fi
-              if [ "$attempt" -ge 4 ]; then
-                echo "::error::The release was rejected after four attempts."
-                exit 1
-              fi
+                nitro-wraith.user.js nitro-wraith.meta.js && break
               sleep $((attempt * 10))
             done
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              echo "::error::The release was rejected after four attempts."
+              exit 1
+            fi
+            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js --clobber
+            gh release edit "$tag" \
+              --title "NITRO WRAITH — $version" \
+              --notes-file .release-notes.md
           fi
