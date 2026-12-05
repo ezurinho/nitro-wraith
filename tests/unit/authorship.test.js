@@ -14,50 +14,19 @@ const path = require('node:path');
 const { test, summary } = require('./harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const { IDENTITIES } = require('../../tools/authorship');
-
-const OWNER = 'ezurinho';
-// Los correos salen del modulo del guardia: un cambio de cuenta se arregla en
-// un solo sitio, no en dos.
-const OWNER_MAILS = new Set(
-  [...IDENTITIES].map((who) => who.slice(who.indexOf('<') + 1, -1)),
-);
+const {
+  OWNER_MAILS, identityProblem, messageProblem,
+} = require('../../tools/authorship');
 // El nombre del vendedor se arma por partes: la prueba de atribucion escanea
 // los archivos rastreados y este fichero no puede ser el que la haga fallar.
 const VENDOR = 'code' + 'buff';
 const VENDOR_NAME = VENDOR.charAt(0).toUpperCase() + VENDOR.slice(1);
-const AI = [
-  new RegExp(`generated with (?:${VENDOR}|claude|chatgpt|copilot|openai|anthropic)`, 'i'),
-  new RegExp(`co-authored-by:\s*(?:${VENDOR}|claude|chatgpt|copilot|openai|anthropic)`, 'i'),
-  /noreply@anthropic\.com/i,
-  new RegExp(VENDOR + '[.]com', 'i'),
-  /\u{1F916}/u,
-];
+const OWNER = 'ezurinho <300234059+ezurinho@users.noreply.github.com>';
+const record = (author, committer) =>
+  `abcdef0\x01${author}\x01${committer}\x01\x00`;
 
 function git(args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-}
-
-function assertIdentities(text) {
-  for (const line of String(text || '').split('\n').filter(Boolean)) {
-    const match = /^(.*?)\s*<([^>]+)>$/.exec(line.trim());
-    assert.ok(match, `unreadable identity line: ${line}`);
-    assert.equal(match[1].trim(), OWNER, `another author or committer: ${line.trim()}`);
-    assert.ok(OWNER_MAILS.has(match[2].trim()), `another identity email: ${line.trim()}`);
-  }
-}
-
-function assertBodies(text) {
-  for (const line of String(text || '').split('\n')) {
-    const trailer = /^\s*co-authored-by:\s*(.*?)\s*<([^>]+)>\s*$/i.exec(line);
-    if (trailer) {
-      assert.equal(trailer[1].trim(), OWNER, `another co-author: ${line.trim()}`);
-      assert.ok(OWNER_MAILS.has(trailer[2].trim()), `another co-author email: ${line.trim()}`);
-    }
-    for (const pattern of AI) {
-      assert.ok(!pattern.test(line), `AI attribution found: ${line.trim()}`);
-    }
-  }
 }
 
 // La rama por defecto se resuelve, no se asume: en el checkout de un pull
@@ -84,19 +53,30 @@ test('every commit on the default branch is authored and committed only by ezuri
   // Un checkout sin la rama por defecto es un fetch-depth mas corto, no una
   // propuesta: sin este fallo la guardia se volvia un no-op silencioso.
   assert.ok(ref, 'the default branch is not in this checkout: fetch it with depth 0');
-  assertIdentities(git(['log', ref, '--format=%an <%ae>%n%cn <%ce>']));
-  assertBodies(git(['log', ref, '--format=%B']));
+  const real = process.env.GITHUB_BASE_REF;
+  // Un PR de dependencia fusionado deja su firma en la historia: se audita
+  // con la misma excepcion que la propuesta, y ninguna otra.
+  process.env.GITHUB_BASE_REF = 'main';
+  try {
+    assert.equal(identityProblem(git(['log', ref, '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'])),
+      '', 'a foreign identity on the default branch');
+  } finally {
+    if (real === undefined) delete process.env.GITHUB_BASE_REF;
+    else process.env.GITHUB_BASE_REF = real;
+  }
+  assert.equal(messageProblem(git(['log', ref, '--format=%B%x00'])),
+    '', 'attribution on the default branch');
 });
 
 test('a fake author, committer, co-author or AI trailer is rejected', () => {
-  assert.throws(() => assertIdentities('Mallory <mallory@example.com>'));
-  assert.throws(() => assertIdentities(
-    `${OWNER} <300234059+ezurinho@users.noreply.github.com>\nMallory <mallory@example.com>`
-  ));
-  assert.throws(() => assertBodies(`Co-authored-by: ${VENDOR_NAME} <noreply@${VENDOR}.com>`));
-  assert.throws(() => assertBodies(`Generated with ${VENDOR_NAME}`));
-  assert.throws(() => assertBodies(`Merge pull request #1\n\nGenerated with ${VENDOR_NAME}`));
+  assert.match(identityProblem(record('Mallory <mallory@example.com>', OWNER)), /identity/);
+  assert.match(identityProblem(record(OWNER, 'Mallory <mallory@example.com>')), /identity/);
+  assert.equal(identityProblem(record(OWNER, OWNER)), '');
+  assert.ok(OWNER_MAILS.size >= 1);
+  assert.match(messageProblem('Co-authored-by: Mallory <mallory@example.com>'), /co-author/);
+  assert.match(messageProblem(`Generated with ${VENDOR_NAME}`), /attribution/);
+  assert.match(messageProblem(`Merge pull request #1\n\nGenerated with ${VENDOR_NAME}`), /attribution/);
+  assert.equal(messageProblem('Co-authored-by: ezurinho <300234059+ezurinho@users.noreply.github.com>'), '');
 });
 
 summary('authorship');
-

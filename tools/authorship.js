@@ -19,6 +19,10 @@ const IDENTITIES = new Set([
 ]);
 // The dependency bots: GitHub signs their pull-request commits with a `[bot]`
 // account and its noreply address.
+// The account addresses of the history, shared with the tests.
+const OWNER_MAILS = new Set(
+  [...IDENTITIES].map((who) => who.slice(who.indexOf('<') + 1, -1)),
+);
 const AUTOMATION = new Set([
   'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>',
   'renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>',
@@ -53,4 +57,34 @@ function identityProblem(records) {
   return '';
 }
 
-module.exports = { GITHUB_MERGE, IDENTITIES, AUTOMATION, isProposal, identityProblem };
+// The co-author and footer rule of a commit message: an empty string when the
+// message may be there, the offending line otherwise. The vendor name is built
+// from parts so this file does not match its own scan.
+const VENDOR = 'code' + 'buff';
+const AI = [
+  new RegExp(`generated with (?:${VENDOR}|claude|chatgpt|copilot|openai|anthropic)`, 'i'),
+  new RegExp(`co-authored-by:[^\n]*(?:${VENDOR}|claude|chatgpt|copilot|openai|anthropic)`, 'i'),
+  /noreply@anthropic\.com/i,
+  new RegExp(VENDOR + '[.]com', 'i'),
+  /\u{1F916}/u,
+];
+
+function messageProblem(body) {
+  for (const line of String(body || '').split('\n')) {
+    const trailer = /^\s*co-authored-by:\s*(.*?)\s*<([^>]+)>\s*$/i.exec(line);
+    if (trailer) {
+      if (trailer[1].trim().toLowerCase() !== 'ezurinho' ||
+          !OWNER_MAILS.has(trailer[2].trim().toLowerCase())) {
+        return `unexpected co-author: ${line.trim()}`;
+      }
+    }
+    for (const pattern of AI) {
+      if (pattern.test(line)) return `AI attribution found: ${line.trim()}`;
+    }
+  }
+  return '';
+}
+
+module.exports = {
+  GITHUB_MERGE, IDENTITIES, AUTOMATION, OWNER_MAILS, isProposal, identityProblem, messageProblem,
+};
