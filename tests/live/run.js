@@ -9728,11 +9728,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /^retry /.test(calibrationRetry.label),
     calibrationRetry);
 
-  // La foto tambien se refresca por uso, no solo por reloj: al cerrar 25
-  // carreras se pide la cuenta otra vez aunque la ultima lectura sea reciente.
+  // La foto tambien se refresca por uso, no solo por reloj: al cerrar cada
+  // carrera se pide la cuenta otra vez aunque la ultima lectura sea reciente.
+  // La prueba anterior dejo un backoff vivo tras el fallo simulado, y el
+  // backoff tambien frena la lectura que pide una carrera: el banco limpia la
+  // espera en memoria (el perfil guardado no se toca) antes de esta prueba.
   const raceCalibration = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
+    d.clearCalibrationBackoff();
     const realFetch = w.fetch;
     let summaryCalls = 0;
     w.fetch = (url, options) => {
