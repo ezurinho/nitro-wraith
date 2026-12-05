@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.164 — 2026-12-05
+
+- Honour the failure backoff on race reads too.
+
 ## 8.14.163 — 2026-12-05
 
 - Keep the per-race refresh quiet.
