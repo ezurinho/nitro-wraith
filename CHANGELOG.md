@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.156 — 2026-12-05
+
+- Deja que el override manual gane al re-basar.
+
 ## 8.14.155 — 2026-12-05
 
 - Lee el objetivo alcanzable al re-basar el rango guardado.
