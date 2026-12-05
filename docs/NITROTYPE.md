@@ -8,18 +8,24 @@ does not try to beat the game's limits; it tries to stay inside them.
 - WPM is `(characters / 5) / minutes`; a "word" is five characters including spaces.
 - The profile's short WPM average is a rolling recent window, not the average of
   every race on the account.
-- The stats API's monthly totals cover a much longer history. The script uses the
-  higher lifetime average as an anchor when those totals are available; this
-  keeps its own low races from dragging the target downward.
+- The target is 85% of the account top: a 230 WPM top with a 90 average
+  targets 196. The short average, the recent pace and the lifetime average only
+  act as floors, so the target never aims below what the account has typed and a
+  low race cannot drag it downward.
+- The stats API's monthly totals cover a much longer history. When those totals
+  are available the target follows the higher of the top share and the lifetime
+  average, so an account with a small top and a big lifetime history is not
+  calibrated under it.
 - Automatic calibration is a ratchet: a new average can raise the target but can
   never lower one that is already saved. Only the custom WPM override may lower
   it. This prevents a slow streak from becoming a permanent slow profile.
-- When the short average collapses relative to the account top, the recovery
-  floor is `min(110, round(top × 0.48), round(average × 1.25))`, provided the
+- When the short average collapses relative to the account top, the average is
+  read as `min(110, round(top × 0.48), round(average × 1.25))`, provided the
   top is at least 80 WPM and at least 1.8× the average. A 38 WPM / 230 top
-  account recovers to about 48 WPM, not 110; a 50 WPM account reaches 63. The
-  floor can never jump more than 25% above the account average. Beginner
-  accounts with a low top do not trigger it.
+  account reads about 48 WPM, not 110; a 50 WPM account reads 63. It can never
+  jump more than 25% above the account average, and it never pulls the target,
+  which still follows the top. Beginner accounts with a low top do not trigger
+  it.
 - Calibration is stored per account ID. Switching accounts clears the previous
   range, lifetime cache and calibration timestamp, then reads the signed-in
   account before applying a target. A 50 WPM account cannot inherit the 110 WPM
@@ -29,7 +35,8 @@ does not try to beat the game's limits; it tries to stay inside them.
   keeps the last usable range, retries after two minutes, then relaxes to
   fifteen minutes while the API stays down. Coming online or returning to the
   tab also triggers a read.
-- `TUNE` exposes custom WPM (15–119) and custom accuracy (96–100). Empty means
+- `TUNE` exposes custom WPM (15 up to one below the account ceiling) and custom
+  accuracy (96–100). Empty means
   automatic; a value overrides auto calibration and is persisted with the
   exported configuration.
 - A monthly snapshot is cached for 24 hours. A transient page failure is

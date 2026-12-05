@@ -8,6 +8,9 @@ node_modules/
 
 # Generated release notes and canary artifacts
 .release-notes.md
+# The release job pipes the helper's output into this file; `prepare` refuses a
+# dirty tree, so it must stay untracked.
+release.env
 dist/
 
 # Local exports, logs and screenshots
