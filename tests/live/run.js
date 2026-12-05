@@ -22,6 +22,7 @@ const path = require('path');
 
 // La captura visual vive aparte; se arma una sola vez con sus dependencias.
 const createCapture = require('./visual-capture');
+const { killTree, launchChrome } = require('./chrome');
 const { spawn, spawnSync } = require('child_process');
 const { PANEL_READ } = require('./panel-read');
 
@@ -399,18 +400,7 @@ async function armRefreshBadge(tab, probe) {
   return armed;
 }
 
-function killTree(child) {
-  if (!child || child.killed) return;
-  try { child.kill(); } catch { /* already dead */ }
-  if (process.platform === 'win32' && child.pid) {
-    try {
-      spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { stdio: 'ignore' });
-    } catch { /* no taskkill: the kill above stands */ }
-  } else if (child.pid) {
-    // Chrome starts renderers under the wrapper: the group takes them all.
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* not a group leader */ }
-  }
-}
+
 
 const READ = `(() => {
   const w = document.querySelector('iframe').contentWindow;
@@ -10218,43 +10208,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   return results;
 }
 
-// A loaded runner can start Chrome slower than the 20 s wait: the launch is
-// repeated with a fresh profile before the suite is called broken.
-async function startChrome(profileDir) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    const child = spawn(chromePath, [
-      '--headless=new',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profileDir}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-gpu',
-      '--window-size=520,980',
-      'about:blank',
-    ], { stdio: 'ignore', detached: process.platform !== 'win32' });
-
-    // Chrome writes the port in DevToolsActivePort: nothing is guessed.
-    const devtoolsFile = path.join(profileDir, 'DevToolsActivePort');
-    let port = 0;
-    try {
-      await waitFor(() => {
-        if (!fs.existsSync(devtoolsFile)) return false;
-        const value = Number(fs.readFileSync(devtoolsFile, 'utf8').split('\n')[0]);
-        if (!Number.isFinite(value) || value <= 0) return false;
-        port = value;
-        return true;
-      }, 20000, 'Chrome DevTools');
-      return { child, port };
-    } catch (error) {
-      killTree(child);
-      await sleep(400);
-      try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* still held */ }
-      if (attempt === 2) throw error;
-      console.log('\nChrome did not open DevTools: retrying with a fresh profile...');
-    }
-  }
-}
-
 (async () => {
   let server = null;
   let chrome = null;
@@ -10265,7 +10218,7 @@ async function startChrome(profileDir) {
     server = await serve();
     const appUrl = `http://127.0.0.1:${server.address().port}/index.html`;
 
-    const started = await startChrome(profile);
+    const started = await launchChrome(chromePath, profile);
     chrome = started.child;
     const devtoolsPort = started.port;
 

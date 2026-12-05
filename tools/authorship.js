@@ -17,12 +17,12 @@ const IDENTITIES = new Set([
   'ezur <300234059+ezurinho@users.noreply.github.com>',
   'ezur <olaesteban9@gmail.com>'
 ]);
-// The dependency bots: GitHub signs their pull-request commits with a `[bot]`
-// account and its noreply address.
 // The account addresses of the history, shared with the tests.
 const OWNER_MAILS = new Set(
   [...IDENTITIES].map((who) => who.slice(who.indexOf('<') + 1, -1)),
 );
+// The dependency bots: GitHub signs their pull-request commits with a `[bot]`
+// account and its noreply address.
 const AUTOMATION = new Set([
   'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>',
   'renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>',
