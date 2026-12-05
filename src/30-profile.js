@@ -521,10 +521,11 @@
       return { applied: false, range: calibratedRange, blocked: true };
     }
     // Subida por pasos: pasar de 104 a 196 en una carrera pone en el historial
-    // de la cuenta un salto que ninguna persona hace. Cada calibracion (cada 30
-    // min o 25 carreras) puede subir hasta un 25% (`climbedCenter`), asi que
-    // la cuenta llega al objetivo del top en tres lecturas. El override manual
-    // va exacto: si el dueno lo escribe, es su decision.
+    // de la cuenta un salto que ninguna persona hace. Cada calibracion (al
+    // cerrar una carrera o cada 5 min) puede subir hasta un 25%
+    // (`climbedCenter`), asi que la cuenta llega al objetivo del top en tres
+    // lecturas. El override manual va exacto: si el dueno lo escribe, es su
+    // decision.
     if (options.allowLower !== true && previous !== null) {
       const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
       if (capped !== range.center) range = wpmRangeFor(capped) || range;
@@ -1393,7 +1394,7 @@
     if (session && session.typing) return;
 
     // El latido llama aqui cada 500 ms; leer `calibrationAt` dos veces por
-    // segundo para descubrir que aun faltan 30 min es trabajo inutil. Esta
+    // segundo para descubrir que aun faltan 5 min es trabajo inutil. Esta
     // sonda en memoria deja pasar una comprobacion por minuto como maximo.
     const now = Date.now();
     if (!force && now - calibrationProbeAt < 60000) return;
@@ -1402,11 +1403,15 @@
     // Al cambiar de version se vuelve a leer aunque la foto anterior sea
     // reciente: asi una release nueva no sigue usando un rango viejo durante
     // media hora. Tras un fallo, el reintento corto salta antes del refresco
-    // normal; solo se espera la ventana de 30 min cuando la lectura fue bien.
+    // normal; solo se espera la ventana de 5 min cuando la lectura fue bien.
+    // El cierre de una carrera pasa `force`, pero el backoff tambien manda
+    // ahi: con la API caida no puede salir un fetch por carrera. Solo el
+    // refresco manual del dueno lo salta.
     const versionChanged = disk.get(KEYS.calibrationVersion, '') !== VERSION;
     const retryDue = calibrationRetryAt > 0 && now >= calibrationRetryAt;
     const last = calibrationStamp();
     if (!force && !versionChanged && !retryDue && now - last < CONFIG.calibration.refreshMs) return;
+    if (!force && !versionChanged && calibrationRetryAt > now) return;
     if (retryDue) calibrationRetryAt = 0;
 
     calibrating = true;
@@ -1428,7 +1433,9 @@
       const retryMs = calibrationFailures >= 3 ? 15 * 60 * 1000 : 2 * 60 * 1000;
       calibrationRetryAt = Date.now() + retryMs;
       disk.set(KEYS.calibrationAt, String(Date.now()));
-      if (force || calibrationFailures === 1) {
+      // Un aviso por fallo, no uno por carrera: la primera vez y cuando el
+      // backoff se relaja a 15 min. El refresco manual ya registra su linea.
+      if (calibrationFailures === 1 || retryMs >= 15 * 60 * 1000) {
         log(`Pace calibration: ${reason}; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Retrying in ${Math.round(retryMs / 60000)} min.`);
       }
     } finally {
