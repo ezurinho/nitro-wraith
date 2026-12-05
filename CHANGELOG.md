@@ -11,8 +11,8 @@
 
 ## 8.14.154 — 2026-12-05
 
-- Baja el rango guardado al objetivo alcanzable tras recargar.
-- Sincroniza el bloque de release del README al preparar la version.
+- Herramientas: el preparador de release intenta sincronizar el bloque del README (activo en 8.14.156).
+- Pruebas: comprobacion del re-base del rango guardado al recargar (el codigo llega en 8.14.155).
 
 ## 8.14.153 — 2026-12-05
 
