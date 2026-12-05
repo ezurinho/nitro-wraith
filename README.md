@@ -42,7 +42,8 @@ stats, and shows why it is waiting.
 
 **[8.14.158](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.158)** · 2026-12-05
 
-- Maintenance release.
+- Un tope guardado en 0 sobrevive a la recarga: `parseInt(raw) || default` lo
+  devolvia al default al leerlo.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

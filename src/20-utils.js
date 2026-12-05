@@ -30,6 +30,26 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  // Limites de sesion desde el disco en un solo duenyo: 50-state.js los
+  // cargaba dentro del literal de `session`, donde no se pueden probar.
+  // 10/20 son preferencias viejas: suben a 25 y se guardan de una vez.
+  function sessionLimitsFrom(disk, config, keys) {
+    const limits = {
+      raceLimit: clamp(numberOr(disk.get(keys.raceLimit), config.raceLimit), 0, 500),
+      timeLimit: clamp(numberOr(disk.get(keys.timeLimit), config.timeLimit), 0, 1440),
+      xpLimit: clamp(numberOr(disk.get(keys.xpLimit), config.xpLimit), 0, 1000000),
+      // Presupuesto del dia: se apoya en el resumen real de hoy, no en la tanda.
+      dailyRaceLimit: clamp(numberOr(disk.get(keys.dailyRaceLimit), 0), 0, 2000),
+      dailyXpLimit: clamp(numberOr(disk.get(keys.dailyXpLimit), 0), 0, 10000000),
+    };
+    if (limits.raceLimit === 10 || limits.raceLimit === 20) {
+      limits.raceLimit = 25;
+      disk.set(keys.raceLimit, '25');
+    }
+    return limits;
+  }
+
+
   // Pide un repintado del panel de garaje desde cualquier mitad del script. En
   // la ventana de arriba se llama al gancho que deja runQueue; en el marco de la
   // carrera se avisa al top por postMessage, porque alli no existe ese scope.

@@ -49,23 +49,9 @@
     nitroCharsTotal: 0,  // caracteres regalados por el nitro en toda la tanda
     nitroSpread: 0,      // ms extra por tecla para pagar esos caracteres sin frenar de golpe
     races: 0,            // carreras cerradas desde que se cargo la pagina
-    // 10 cortaba justo antes del bonus de sesion y 20 dejaba la tanda a cinco
-    // carreras del techo (250 XP en la 25): las dos preferencias viejas suben
-    // a 25, que es el primer tope que cobra el bonus entero.
-    raceLimit: (() => {
-      const raw = clamp(numberOr(disk.get(KEYS.raceLimit), CONFIG.raceLimit), 0, 500);
-      if (raw === 10 || raw === 20) {
-        disk.set(KEYS.raceLimit, '25');
-        return 25;
-      }
-      return raw;
-    })(),
-    timeLimit: clamp(numberOr(disk.get(KEYS.timeLimit), CONFIG.timeLimit), 0, 1440),
-    xpLimit: clamp(numberOr(disk.get(KEYS.xpLimit), CONFIG.xpLimit), 0, 1000000),
-    // Presupuesto del dia: no reinicia con la tanda, se apoya en el resumen
-    // real de hoy (todayRead), que cambia solo al cambiar la fecha.
-    dailyRaceLimit: clamp(numberOr(disk.get(KEYS.dailyRaceLimit), 0), 0, 2000),
-    dailyXpLimit: clamp(numberOr(disk.get(KEYS.dailyXpLimit), 0), 0, 10000000),
+    // Limites de sesion: los carga `sessionLimitsFrom` (20-utils.js), que
+    // tiene su propia prueba.
+    ...sessionLimitsFrom(disk, CONFIG, KEYS),
     // Ventana de horas activas. Apagada de fabrica: el bot sigue como siempre
     // hasta que la enciendas. `start === end` significa todo el dia.
     activeOn: disk.get(KEYS.activeOn) === '1',
