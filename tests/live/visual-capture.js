@@ -69,17 +69,26 @@ async function shootViewState(cdp, label, file, width) {
     }
   }
   const widthPx = Number(width) > 0 ? Math.round(Number(width)) : 0;
-  const frameHeight = await cdp.evaluate(`(() => {
+  const heightOfPanel = `(() => {
     const frame = document.querySelector('iframe');
     ${widthPx ? `frame.style.width = '${widthPx}px';` : ''}
     const panel = frame.contentWindow.document
       .getElementById('nt-autotyper-panel').shadowRoot.querySelector('.panel');
-    // Un clic deja el foco en el boton del rail y el tooltip :focus-visible se
-    // pinta encima de la vista. La foto documenta el layout, no el foco.
-    try { frame.contentWindow.document.activeElement.blur(); } catch { /* sin foco */ }
-    try { document.activeElement.blur(); } catch { /* sin foco */ }
+    // A click leaves the focus on the rail button and the :focus-visible tooltip
+    // paints over the view. The shot documents the layout, not the focus.
+    try { frame.contentWindow.document.activeElement.blur(); } catch { /* no focus */ }
+    try { document.activeElement.blur(); } catch { /* no focus */ }
     return panel ? Math.ceil(panel.getBoundingClientRect().height) + 48 : 0;
-  })()`);
+  })()`;
+  // A loaded runner measures the panel mid-paint: two reads that agree before
+  // clipping keep a shot from changing size alone.
+  let frameHeight = 0;
+  let previous = -1;
+  for (let attempt = 0; attempt < 6 && frameHeight !== previous; attempt += 1) {
+    previous = frameHeight;
+    if (attempt) await sleep(150);
+    frameHeight = await cdp.evaluate(heightOfPanel);
+  }
   if (!frameHeight || frameHeight <= 48) throw new Error(`panel height not found: ${label}`);
   await cdp.evaluate(`(() => {
     const frame = document.querySelector('iframe');

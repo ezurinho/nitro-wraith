@@ -401,11 +401,14 @@ async function armRefreshBadge(tab, probe) {
 
 function killTree(child) {
   if (!child || child.killed) return;
-  try { child.kill(); } catch { /* ya estaba muerto */ }
+  try { child.kill(); } catch { /* already dead */ }
   if (process.platform === 'win32' && child.pid) {
     try {
       spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { stdio: 'ignore' });
-    } catch { /* sin taskkill: queda el kill de arriba */ }
+    } catch { /* no taskkill: the kill above stands */ }
+  } else if (child.pid) {
+    // Chrome starts renderers under the wrapper: the group takes them all.
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* not a group leader */ }
   }
 }
 
@@ -10215,8 +10218,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   return results;
 }
 
-// Chrome en un runner cargado puede tardar mas que la espera de 20 s: se
-// lanza otra vez con un perfil limpio antes de dar la suite por rota.
+// A loaded runner can start Chrome slower than the 20 s wait: the launch is
+// repeated with a fresh profile before the suite is called broken.
 async function startChrome(profileDir) {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const child = spawn(chromePath, [
@@ -10228,9 +10231,9 @@ async function startChrome(profileDir) {
       '--disable-gpu',
       '--window-size=520,980',
       'about:blank',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', detached: process.platform !== 'win32' });
 
-    // Chrome escribe el puerto en DevToolsActivePort: no hay que adivinar.
+    // Chrome writes the port in DevToolsActivePort: nothing is guessed.
     const devtoolsFile = path.join(profileDir, 'DevToolsActivePort');
     let port = 0;
     try {
@@ -10245,12 +10248,11 @@ async function startChrome(profileDir) {
     } catch (error) {
       killTree(child);
       await sleep(400);
-      try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* sigue tomado */ }
+      try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* still held */ }
       if (attempt === 2) throw error;
       console.log('\nChrome did not open DevTools: retrying with a fresh profile...');
     }
   }
-  return { child: null, port: 0 };
 }
 
 (async () => {
