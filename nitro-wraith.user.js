@@ -3656,7 +3656,23 @@ All of this only aims at believable statistics. It is your call and your risk.
       || (pace.average > 0 && saved ? saved : pace.center);
 
     if (target) {
-      const applied = applyCalibratedRange(target, { allowLower: manualWpm > 0 });
+      // Una instalacion que ya guardo 190-202 con una media de 120-130 nunca
+      // llega al 196: si la lectura nueva trae un top que demuestra que ese
+      // rango no se sostiene, la calibracion puede BAJAR hasta el objetivo
+      // alcanzable. Sin top demostrado no se baja nada (un 54 viejo no puede
+      // tirar un 129 recibido).
+      const bestWpm = Number(stats && stats.bestWpm) || 0;
+      const demonstrated = pace.average > 0 && bestWpm >= pace.average * 1.8;
+      const applied = applyCalibratedRange(target, {
+        allowLower: manualWpm > 0,
+        reachable: demonstrated
+          ? reachablePaceTarget(
+            bestWpm, pace.average,
+            CONFIG.calibration.topShare, CONFIG.calibration.topOverAverageMax,
+            CONFIG.calibration.minWpm, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2),
+          )
+          : 0,
+      });
       if (applied.range) {
         const range = applied.range;
         // El trinquete de subida puede dejar el centro por debajo del que se
