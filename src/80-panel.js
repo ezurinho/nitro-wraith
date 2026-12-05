@@ -754,6 +754,14 @@
     return accountReloadMutedUntil;
   };
   window.__ntaDebug.refreshCalibration = () => refreshCalibration();
+  // El banco prueba el refresco por uso justo despues de la prueba de un
+  // fallo; el backoff vive solo en memoria, asi que el banco lo limpia en vez
+  // de esperar los 2 o 15 minutos.
+  window.__ntaDebug.clearCalibrationBackoff = () => {
+    calibrationRetryAt = 0;
+    calibrationFailures = 0;
+    return true;
+  };
 
   // El banco detiene esta copia sin tocar el teclado: el guardia debe soltar el
   // registro en el siguiente latido para que la otra copia tome el relevo.
