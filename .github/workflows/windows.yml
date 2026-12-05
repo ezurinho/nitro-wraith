@@ -62,7 +62,7 @@ jobs:
         run: npm run visual:accept
       - name: Upload the baselines
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.accept == true }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: visual-baselines
           path: tests/visual/baselines
@@ -70,7 +70,7 @@ jobs:
           retention-days: 7
       - name: Upload the captures
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: visual-current
           path: tests/visual/current
