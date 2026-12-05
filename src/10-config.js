@@ -33,15 +33,12 @@
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
       customAccuracy: 0,
-      // El objetivo se apunta a una fraccion del TOP, pero nunca por encima de
-      // un 8% sobre la media sostenida: 196 contra 120-130 no se alcanza nunca
-      // (reporte de la cuenta) y el panel lo ensenaba igual. El techo duro si
-      // sigue saliendo del top, para que el planificador tenga sitio.
+      // El objetivo se apunta a una fraccion del TOP. La media de la cuenta
+      // NO lo recorta: el bot arrastra esa media hacia abajo con sus propias
+      // carreras (230 top, 90 de media y 111 de objetivo) y un objetivo atado
+      // a ella se retroalimenta hacia abajo. El techo duro sigue saliendo del
+      // top, para que el planificador tenga sitio.
       topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
-      // Un top es una carrera suelta; la media es lo que la cuenta sostiene.
-      // El objetivo por top nunca pide mas de un 8% sobre esa media, y el
-      // tramo es el unico limite: el suelo de recuperacion tambien se recorta.
-      topOverAverageMax: 1.08,
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
       // que recuperar. Es una comparacion de la cuenta consigo misma, no un
