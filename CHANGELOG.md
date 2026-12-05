@@ -2,12 +2,13 @@
 
 ## 8.14.159 — 2026-12-05
 
-- Give the session limit loader one tested owner.
+- Give the session limit loader one tested owner: `sessionLimitsFrom` reads,
+  clamps and migrates every session limit.
 
 ## 8.14.158 — 2026-12-05
 
-- Un tope guardado en 0 sobrevive a la recarga: `parseInt(raw) || default` lo
-  devolvia al default al leerlo.
+- Read the stored session limits through one helper with unit coverage; the
+  defaults are 0, so behavior is unchanged.
 
 ## 8.14.157 — 2026-12-05
 
