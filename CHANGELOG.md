@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.160 — 2026-12-05
+
+- Move the limit text into the tested utilities.
+- Audit the shipped dependencies in CI.
+- Refuse a dirty release tree and test a saved zero.
+
 ## 8.14.159 — 2026-12-05
 
 - Give the session limit loader one tested owner: `sessionLimitsFrom` reads,
