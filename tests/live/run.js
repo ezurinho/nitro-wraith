@@ -4132,6 +4132,60 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && parseInt(String(highAverage.range).split('-')[1], 10) <= 210,
     highAverage);
 
+  // Una instalacion de una version vieja guardo el rango recortado (112-124)
+  // con una media de 90 y un top de 230. El primer leido despues de la
+  // actualizacion tiene que re-basear el objetivo al 85% del top (196), no
+  // quedarse en 111 para siempre.
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 112, max: 124, center: 118 }));
+    w.localStorage.setItem('autoTyperCalibrationVersion', '8.14.157');
+    w.localStorage.removeItem('autoTyperLifetimeWpm');
+    w.localStorage.removeItem('persist:nt');
+    w.localStorage.removeItem('autoTyperPrefs');
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after the old-install reload');
+  const oldInstall = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const realFetch = w.fetch;
+    w.fetch = (url, options) => {
+      if (String(url).includes('/api/v2/stats/summary')) {
+        return Promise.resolve(new w.Response(
+          JSON.stringify({ success: true, data: { stats: {
+            wpm: 90, accuracy: 98.9, highestSpeed: 230, racesPlayed: 49226,
+          } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ));
+      }
+      if (String(url).includes('/api/v2/stats/data/bymonth')) {
+        return Promise.resolve(new w.Response('', { status: 503 }));
+      }
+      return realFetch(url, options);
+    };
+    try {
+      const row = shadow.querySelector('[data-field="calRow"]');
+      // Dos lecturas seguidas: la segunda tiene que subir el objetivo, pero
+      // nunca por encima del 85% del top.
+      row.click();
+      row.click();
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+      return {
+        range: shadow.querySelector('[data-field="calWpm"]').textContent,
+        account: shadow.querySelector('[data-field="calAccount"]').textContent,
+      };
+    } finally {
+      w.fetch = realFetch;
+      w.localStorage.removeItem('autoTyperCalibrationVersion');
+    }
+  })()`, true);
+  check('an old install stuck below the account top re-bases on the first read',
+    oldInstall.range === '190-202'
+      && /90 avg/.test(oldInstall.account)
+      && /196 target/.test(oldInstall.account),
+    oldInstall);
+
   // El override manual del dueno es exacto: 196 escrito a mano con un top de
   // 230 y una media de 120 tiene que seguir en 196 al recargar, no bajar a 130.
   await cdp.evaluate(`(() => {
