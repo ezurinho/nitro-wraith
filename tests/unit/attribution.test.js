@@ -35,28 +35,32 @@ function isProposal() {
 }
 
 test('a dependency bot may open a pull request, a person may not', () => {
-  const bot = 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>';
-  assert.ok(AUTOMATION.has(bot), 'the bot is a known automation identity');
-  assert.ok(!isProposal(), 'a local run is not a proposal');
-  assert.ok(!AUTOMATION.has('Someone <someone@example.com>'));
-  process.env.GITHUB_BASE_REF = 'main';
+  const record = (author, committer) => `abcdef0\x01${author}\x01${committer}\x01\x00`;
+  const bot = record('dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>',
+    'GitHub <noreply@github.com>');
+  const person = record('Someone <someone@example.com>', 'GitHub <noreply@github.com>');
+  // The suite also runs on a pull request, where GitHub already sets the ref.
+  const real = process.env.GITHUB_BASE_REF;
+  delete process.env.GITHUB_BASE_REF;
   try {
-    assert.ok(isProposal(), 'a pull request is a proposal');
+    assert.match(identityProblem(bot), /identity/, 'the default branch stays strict');
+    process.env.GITHUB_BASE_REF = 'main';
+    try {
+      assert.equal(identityProblem(bot), '', 'a bot may open a pull request');
+      assert.match(identityProblem(person), /identity/, 'a person still may not');
+    } finally {
+      if (real === undefined) delete process.env.GITHUB_BASE_REF;
+      else process.env.GITHUB_BASE_REF = real;
+    }
   } finally {
-    delete process.env.GITHUB_BASE_REF;
+    if (real === undefined) delete process.env.GITHUB_BASE_REF;
+    else process.env.GITHUB_BASE_REF = real;
   }
 });
 
-test('commit messages carry no external attribution', () => {
-  const log = execFileSync('git', ['log', '--format=%B%x00'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  });
-  const records = execFileSync(
-    'git',
-    ['log', '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
+// The identity rule of one `git log` of records: an empty string when every
+// author and committer may be there, the first one that may not otherwise.
+function identityProblem(records) {
   for (const record of records.split('\0')) {
     if (!record.trim()) continue;
     const [, author, committer, parents] = record.split('\x01');
@@ -68,10 +72,25 @@ test('commit messages carry no external attribution', () => {
       if (text === GITHUB_MERGE && (!isAuthor || isMerge)) continue;
       const bot = isProposal() && AUTOMATION.has(text);
       if (!IDENTITIES.has(text) && !bot) {
-        assert.fail(`unexpected commit identity: ${identity.trim()}`);
+        return `unexpected commit identity: ${identity.trim()}`;
       }
     }
   }
+  return '';
+}
+
+test('commit messages carry no external attribution', () => {
+  const log = execFileSync('git', ['log', '--format=%B%x00'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  const records = execFileSync(
+    'git',
+    ['log', '--format=%H%x01%an <%ae>%x01%cn <%ce>%x01%P%x00'],
+    { cwd: ROOT, encoding: 'utf8' },
+  );
+  const problem = identityProblem(records);
+  if (problem) assert.fail(problem);
 
   for (const message of log.split('\0')) {
     if (VENDOR.test(message)) assert.fail('a vendor credit is in a commit message');
