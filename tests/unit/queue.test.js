@@ -20,7 +20,7 @@ const policy = loadFragment('36-queue-policy.js', [
   'timeLimitLeftFor', 'deriveGarageContext', 'garagePrimaryFor',
 ]);
 
-const utils = loadFragment('20-utils.js', ['absentValue']);
+const utils = loadFragment('20-utils.js', ['absentValue', 'numberOr']);
 const helpers = loadFragment('85-queue-helpers.js', [
   'shortWait', 'sessionClockText', 'boxRewardText',
 ], { absentValue: utils.absentValue });
@@ -30,6 +30,17 @@ const calendar = loadFragment('35-calendar.js', [
 ], {
   clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
 });
+
+test('a saved zero limit survives a reload, an empty value does not', () => {
+  assert.equal(utils.numberOr('0', 25), 0, 'sin tope guardado no vuelve al default');
+  assert.equal(utils.numberOr(0, 25), 0);
+  assert.equal(utils.numberOr('', 25), 25);
+  assert.equal(utils.numberOr(null, 25), 25);
+  assert.equal(utils.numberOr(undefined, 25), 25);
+  assert.equal(utils.numberOr('nope', 25), 25);
+  assert.equal(utils.numberOr('120', 25), 120);
+});
+
 
 const HOUR = 3600000;
 const MINUTE = 60000;

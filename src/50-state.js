@@ -53,19 +53,19 @@
     // carreras del techo (250 XP en la 25): las dos preferencias viejas suben
     // a 25, que es el primer tope que cobra el bonus entero.
     raceLimit: (() => {
-      const raw = clamp(parseInt(disk.get(KEYS.raceLimit), 10) || CONFIG.raceLimit, 0, 500);
+      const raw = clamp(numberOr(disk.get(KEYS.raceLimit), CONFIG.raceLimit), 0, 500);
       if (raw === 10 || raw === 20) {
         disk.set(KEYS.raceLimit, '25');
         return 25;
       }
       return raw;
     })(),
-    timeLimit: clamp(parseInt(disk.get(KEYS.timeLimit), 10) || CONFIG.timeLimit, 0, 1440),
-    xpLimit: clamp(parseInt(disk.get(KEYS.xpLimit), 10) || CONFIG.xpLimit, 0, 1000000),
+    timeLimit: clamp(numberOr(disk.get(KEYS.timeLimit), CONFIG.timeLimit), 0, 1440),
+    xpLimit: clamp(numberOr(disk.get(KEYS.xpLimit), CONFIG.xpLimit), 0, 1000000),
     // Presupuesto del dia: no reinicia con la tanda, se apoya en el resumen
     // real de hoy (todayRead), que cambia solo al cambiar la fecha.
-    dailyRaceLimit: clamp(parseInt(disk.get(KEYS.dailyRaceLimit), 10) || 0, 0, 2000),
-    dailyXpLimit: clamp(parseInt(disk.get(KEYS.dailyXpLimit), 10) || 0, 0, 10000000),
+    dailyRaceLimit: clamp(numberOr(disk.get(KEYS.dailyRaceLimit), 0), 0, 2000),
+    dailyXpLimit: clamp(numberOr(disk.get(KEYS.dailyXpLimit), 0), 0, 10000000),
     // Ventana de horas activas. Apagada de fabrica: el bot sigue como siempre
     // hasta que la enciendas. `start === end` significa todo el dia.
     activeOn: disk.get(KEYS.activeOn) === '1',
