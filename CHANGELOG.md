@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.158 — 2026-12-05
+
+- Un tope guardado en 0 sobrevive a la recarga: `parseInt(raw) || default` lo
+  devolvia al default al leerlo.
+
 ## 8.14.157 — 2026-12-05
 
 - Sugiere recargar cuando el re-base queda bloqueado.
