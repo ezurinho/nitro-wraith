@@ -4119,6 +4119,54 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && parseInt(String(highAverage.range).split('-')[1], 10) <= 150,
     highAverage);
 
+  // El override manual del dueno es exacto: 196 escrito a mano con un top de
+  // 230 y una media de 120 tiene que seguir en 196 al recargar, no bajar a 130.
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 190, max: 202, center: 196 }));
+    w.localStorage.setItem('autoTyperPrefs', JSON.stringify({ customWpm: 196 }));
+    w.localStorage.removeItem('autoTyperLifetimeWpm');
+    w.localStorage.removeItem('persist:nt');
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after the manual reload');
+  const manualKept = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const realFetch = w.fetch;
+    w.fetch = (url, options) => {
+      if (String(url).includes('/api/v2/stats/summary')) {
+        return Promise.resolve(new w.Response(
+          JSON.stringify({ success: true, data: { stats: {
+            wpm: 120, accuracy: 98.7, highestSpeed: 230, racesPlayed: 49226,
+          } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ));
+      }
+      if (String(url).includes('/api/v2/stats/data/bymonth')) {
+        return Promise.resolve(new w.Response('', { status: 503 }));
+      }
+      return realFetch(url, options);
+    };
+    try {
+      const row = shadow.querySelector('[data-field="calRow"]');
+      row.click();
+      row.click();
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+      return {
+        range: shadow.querySelector('[data-field="calWpm"]').textContent,
+        account: shadow.querySelector('[data-field="calAccount"]').textContent,
+      };
+    } finally {
+      w.fetch = realFetch;
+      w.localStorage.removeItem('autoTyperPrefs');
+    }
+  })()`, true);
+  check('a manual 196 overrides the re-base after a reload',
+    /196 target/.test(manualKept.account)
+      && parseInt(String(manualKept.range).split('-')[1], 10) >= 196,
+    manualKept);
+
   const accuracy = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const series = JSON.parse(w.localStorage.getItem('dynamicAccuracies') || '[]');

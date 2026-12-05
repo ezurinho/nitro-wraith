@@ -1412,10 +1412,11 @@
           CONFIG.calibration.minWpm, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2),
         )
         : 0;
-      const applied = applyCalibratedRange(
-        demonstrated && target > reachable ? reachable : target,
-        { allowLower: manualWpm > 0, reachable },
-      );
+      // El override manual del dueno es exacto: no se recorta al alcanzable.
+      const aimed = manualWpm > 0
+        ? manualWpm
+        : demonstrated && target > reachable ? reachable : target;
+      const applied = applyCalibratedRange(aimed, { allowLower: manualWpm > 0, reachable });
       if (applied.range) {
         const range = applied.range;
         // El trinquete de subida puede dejar el centro por debajo del que se
