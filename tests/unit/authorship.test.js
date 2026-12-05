@@ -14,11 +14,14 @@ const path = require('node:path');
 const { test, summary } = require('./harness');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const { IDENTITIES } = require('../../tools/authorship');
+
 const OWNER = 'ezurinho';
-const OWNER_MAILS = new Set([
-  '300234059+ezurinho@users.noreply.github.com',
-  'ezurinho@users.noreply.github.com',
-]);
+// Los correos salen del modulo del guardia: un cambio de cuenta se arregla en
+// un solo sitio, no en dos.
+const OWNER_MAILS = new Set(
+  [...IDENTITIES].map((who) => who.slice(who.indexOf('<') + 1, -1)),
+);
 // El nombre del vendedor se arma por partes: la prueba de atribucion escanea
 // los archivos rastreados y este fichero no puede ser el que la haga fallar.
 const VENDOR = 'code' + 'buff';
@@ -57,12 +60,32 @@ function assertBodies(text) {
   }
 }
 
+// La rama por defecto se resuelve, no se asume: en el checkout de un pull
+// request no hay `main` local, solo `origin/main`, y `git log main` fallaba con
+// «ambiguous argument 'main'» antes de mirar nada.
+function defaultBranchRef() {
+  for (const ref of ['origin/main', 'main', 'origin/master', 'master']) {
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', ref],
+        { cwd: ROOT, stdio: 'ignore' });
+      return ref;
+    } catch {
+      // La ref no esta en este checkout: se prueba la siguiente.
+    }
+  }
+  return '';
+}
+
 // La pagina de contribuidores de GitHub cuenta la rama por defecto, no las
 // ramas viejas abandonadas: mirar esas refs pediria reescribir historia que
-// nadie pidio. Se miran autores, committers y fusiones de main.
+// nadie pidio. Se miran autores, committers y fusiones de la rama.
 test('every commit on the default branch is authored and committed only by ezurinho', () => {
-  assertIdentities(git(['log', 'main', '--format=%an <%ae>%n%cn <%ce>']));
-  assertBodies(git(['log', 'main', '--format=%B']));
+  const ref = defaultBranchRef();
+  // Un checkout sin la rama por defecto es un fetch-depth mas corto, no una
+  // propuesta: sin este fallo la guardia se volvia un no-op silencioso.
+  assert.ok(ref, 'the default branch is not in this checkout: fetch it with depth 0');
+  assertIdentities(git(['log', ref, '--format=%an <%ae>%n%cn <%ce>']));
+  assertBodies(git(['log', ref, '--format=%B']));
 });
 
 test('a fake author, committer, co-author or AI trailer is rejected', () => {
