@@ -45,9 +45,9 @@ does not try to beat the game's limits; it tries to stay inside them.
 - A monthly snapshot is cached for 24 hours. A transient page failure is
   retried once; if it still fails, the last complete snapshot is reused and
   marked as stale. A partial page is never used to lower the target.
-- Besides the 30-minute clock, a new account read is requested every 25
-  completed races. The target is still a ratchet, so this can raise a stale
-  objective during a long session but cannot lower it.
+- A new account read is requested after every completed race, with a 5-minute
+  clock as the fallback. The target is still a ratchet, so a read can raise a
+  stale objective during a long session but cannot lower it.
 - The calibration diagnostic reports the recent average, the lifetime average,
   the number of monthly rows and API pages, and whether the snapshot is cached
   or stale.

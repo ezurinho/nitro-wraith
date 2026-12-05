@@ -93,9 +93,9 @@ stable one; the diagnostic report now includes the recent flight recorder
 ## Pace
 
 The first load reads your average, top WPM and full monthly history from the
-account that is signed in. The stats API refreshes them every 30 minutes, and
-another read is triggered automatically every 25 completed races so a long
-session follows the account without waiting for the clock. Clicking `auto` or
+account that is signed in. The stats API refreshes them after every completed race, and a 5-minute clock
+covers a session that is not racing, so the target follows the account's real
+numbers without waiting. Clicking `auto` or
 the **refresh** button on the Live Account card forces a fresh read, and a new
 script version triggers one immediately after the update. A transient monthly
 page failure is retried once before the last complete snapshot is used.
