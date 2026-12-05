@@ -164,14 +164,14 @@ function harnessArgs(profileDir) {
   ];
 }
 
-async function launchChrome(chromePath, profileDir, { retries = 2, spawnImpl = spawn } = {}) {
+async function launchChrome(chromePath, profileDir, { retries = 2, spawnImpl = spawn, readyMs = READY_MS } = {}) {
   for (let attempt = 1; attempt <= retries; attempt += 1) {
     const child = spawnImpl(chromePath, harnessArgs(profileDir), {
       stdio: 'ignore',
       detached: process.platform !== 'win32',
     });
     const devtoolsFile = path.join(profileDir, 'DevToolsActivePort');
-    const until = Date.now() + READY_MS;
+    const until = Date.now() + readyMs;
     let port = 0;
     while (Date.now() < until) {
       try {
@@ -187,7 +187,7 @@ async function launchChrome(chromePath, profileDir, { retries = 2, spawnImpl = s
     await new Promise((resolve) => setTimeout(resolve, 400));
     try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* still held */ }
     if (attempt === retries) {
-      throw new Error(`Chrome did not open DevTools in ${READY_MS / 1000} s`);
+      throw new Error(`Chrome did not open DevTools in ${readyMs / 1000} s`);
     }
     console.log('\nChrome did not open DevTools: retrying with a fresh profile...');
   }
