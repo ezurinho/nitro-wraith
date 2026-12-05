@@ -25,7 +25,9 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'nitro-wraith.user.js');
+// A test can point at an immutable copy so a concurrent build cannot change
+// the bytes between reading and exporting them.
+const SCRIPT = path.resolve(process.env.EXPORT_SCRIPT || path.join(ROOT, 'nitro-wraith.user.js'));
 const DOWNLOAD_NAME = 'NITRO WRAITH';
 const CHAT_NAME = 'Nitro Type userscript';
 
