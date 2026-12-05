@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.163 — 2026-12-05
+
+- Keep the per-race refresh quiet.
+- Keep the visual capture inside the refresh window.
+
 ## 8.14.162 — 2026-12-05
 
 - Read the account after every race.
