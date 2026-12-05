@@ -10215,6 +10215,44 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   return results;
 }
 
+// Chrome en un runner cargado puede tardar mas que la espera de 20 s: se
+// lanza otra vez con un perfil limpio antes de dar la suite por rota.
+async function startChrome(profileDir) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const child = spawn(chromePath, [
+      '--headless=new',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profileDir}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-gpu',
+      '--window-size=520,980',
+      'about:blank',
+    ], { stdio: 'ignore' });
+
+    // Chrome escribe el puerto en DevToolsActivePort: no hay que adivinar.
+    const devtoolsFile = path.join(profileDir, 'DevToolsActivePort');
+    let port = 0;
+    try {
+      await waitFor(() => {
+        if (!fs.existsSync(devtoolsFile)) return false;
+        const value = Number(fs.readFileSync(devtoolsFile, 'utf8').split('\n')[0]);
+        if (!Number.isFinite(value) || value <= 0) return false;
+        port = value;
+        return true;
+      }, 20000, 'Chrome DevTools');
+      return { child, port };
+    } catch (error) {
+      killTree(child);
+      await sleep(400);
+      try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* sigue tomado */ }
+      if (attempt === 2) throw error;
+      console.log('\nChrome did not open DevTools: retrying with a fresh profile...');
+    }
+  }
+  return { child: null, port: 0 };
+}
+
 (async () => {
   let server = null;
   let chrome = null;
@@ -10225,27 +10263,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     server = await serve();
     const appUrl = `http://127.0.0.1:${server.address().port}/index.html`;
 
-    chrome = spawn(chromePath, [
-      '--headless=new',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profile}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-gpu',
-      '--window-size=520,980',
-      'about:blank',
-    ], { stdio: 'ignore' });
-
-    // Chrome escribe el puerto en DevToolsActivePort: no hay que adivinar.
-    const devtoolsFile = path.join(profile, 'DevToolsActivePort');
-    let devtoolsPort = 0;
-    await waitFor(() => {
-      if (!fs.existsSync(devtoolsFile)) return false;
-      const port = Number(fs.readFileSync(devtoolsFile, 'utf8').split('\n')[0]);
-      if (!Number.isFinite(port) || port <= 0) return false;
-      devtoolsPort = port;
-      return true;
-    }, 20000, 'Chrome DevTools');
+    const started = await startChrome(profile);
+    chrome = started.child;
+    const devtoolsPort = started.port;
 
     let target = null;
     await waitFor(async () => {
