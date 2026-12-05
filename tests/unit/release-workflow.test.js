@@ -9,11 +9,17 @@ const { test, summary } = require('./harness');
 
 const ROOT = path.join(__dirname, '..', '..');
 const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+const checkWorkflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'check.yml'), 'utf8');
 const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const { latestEntry } = require(path.join(ROOT, 'tools', 'readme.js'));
 const { tidy, keepSubject } = require(path.join(ROOT, 'tools', 'release.js'));
+
+test('CI audits the shipped dependencies', () => {
+  assert.match(checkWorkflow, /npm audit --omit=dev --audit-level=high/);
+});
+
 
 test('a release bullet drops the prefix a commit needs', () => {
   assert.equal(tidy('fix(history): leave missing DQ empty'), 'Leave missing DQ empty.');

@@ -20,7 +20,7 @@ const policy = loadFragment('36-queue-policy.js', [
   'timeLimitLeftFor', 'deriveGarageContext', 'garagePrimaryFor',
 ]);
 
-const utils = loadFragment('20-utils.js', ['absentValue', 'numberOr', 'sessionLimitsFrom']);
+const utils = loadFragment('20-utils.js', ['absentValue', 'numberOr', 'sessionLimitsFrom', 'limitMinutesText', 'limitXpText']);
 const helpers = loadFragment('85-queue-helpers.js', [
   'shortWait', 'sessionClockText', 'boxRewardText',
 ], { absentValue: utils.absentValue });
@@ -67,6 +67,17 @@ test('a saved zero limit survives a reload, an empty value does not', () => {
   assert.equal(utils.numberOr(undefined, 25), 25);
   assert.equal(utils.numberOr('nope', 25), 25);
   assert.equal(utils.numberOr('120', 25), 120);
+});
+
+
+test('limit text says free for a saved zero and formats the rest', () => {
+  assert.equal(utils.limitMinutesText(0), 'free');
+  assert.equal(utils.limitMinutesText(30), '30m');
+  assert.equal(utils.limitMinutesText(120), '2h');
+  assert.equal(utils.limitMinutesText(90), '1h 30m');
+  assert.equal(utils.limitXpText(0), 'free');
+  assert.equal(utils.limitXpText(500), '500');
+  assert.equal(utils.limitXpText(5000), '5k');
 });
 
 
