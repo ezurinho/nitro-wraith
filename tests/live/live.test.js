@@ -796,9 +796,14 @@ async function runCase(item) {
   // nunca contra el Downloads ni la carpeta del chat de la persona.
   const exportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-export-'));
   const localDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-export-chat-'));
-  const exportEnv = { EXPORT_DIR: exportDir, EXPORT_LOCAL_DIR: localDir };
+  const scriptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-export-src-'));
+  const scriptCopy = path.join(scriptDir, 'nitro-wraith.user.js');
+  const exportEnv = { EXPORT_DIR: exportDir, EXPORT_LOCAL_DIR: localDir, EXPORT_SCRIPT: scriptCopy };
   try {
     const scriptText = fs.readFileSync(SCRIPT_PATH, 'utf8');
+    // The exporter reads this copy: a concurrent build cannot swap the source
+    // between the reads and the writes under test.
+    fs.writeFileSync(scriptCopy, scriptText, 'utf8');
     const scriptVersion = (scriptText.match(/@version\s+(\S+)/) || [])[1];
     const downloadFile = 'NITRO WRAITH.txt';
     const chatFile = 'Nitro Type userscript.txt';
@@ -855,6 +860,7 @@ async function runCase(item) {
   } finally {
     fs.rmSync(exportDir, { recursive: true, force: true });
     fs.rmSync(localDir, { recursive: true, force: true });
+    fs.rmSync(scriptDir, { recursive: true, force: true });
   }
 
   // Tema del panel: las seis paletas viven en el CSS, la rejilla de TUNE las
