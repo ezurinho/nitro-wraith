@@ -6621,14 +6621,20 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       }));
       paint();
       const banned = { context: panel.dataset.context, label: resume.textContent.trim() };
+      // El garaje responde en un tick de la cola: esperar el estado, no un
+      // setTimeout(0), que bajo carga leia el estado anterior y ponia roja la
+      // comprobacion sin que el boton fallara.
+      const waitForState = async (check, limit) => {
+        for (let i = 0; i < limit && !check(); i++) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+      };
       resume.click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await waitForState(() => panel.dataset.context === 'cleared', 100);
       paint();
       const cleared = { context: panel.dataset.context, label: resume.textContent.trim(), armed: panel.dataset.armed };
       resume.click();
-      for (let i = 0; i < 25 && panel.dataset.armed !== '1'; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
+      await waitForState(() => panel.dataset.armed === '1', 150);
       paint();
       const resumed = { context: panel.dataset.context, armed: panel.dataset.armed };
       if (previous === null) localStorage.removeItem('ntQueue:lastStop');
