@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.160-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.161-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,11 +40,12 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.160](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.160)** · 2026-12-05
+**[8.14.161](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.161)** · 2026-12-05
 
-- Move the limit text into the tested utilities.
-- Audit the shipped dependencies in CI.
-- Refuse a dirty release tree and test a saved zero.
+- Let the pace target follow the account top again.
+- Refresh the Windows visual baselines for 8.14.160.
+- Normalize the attribute files themselves to LF.
+- Make the export test read an immutable copy.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
