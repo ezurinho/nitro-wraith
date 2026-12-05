@@ -33,7 +33,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # The authorship guard reads the default branch, not the checked-out
           # ref: a shallow checkout has no `origin/main` and the guard fails.
