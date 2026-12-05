@@ -52,8 +52,8 @@ does not try to beat the game's limits; it tries to stay inside them.
   the number of monthly rows and API pages, and whether the snapshot is cached
   or stale.
 - The script keeps its own target below an account-derived ceiling (120 WPM
-  fallback, up to the configured 300 maximum) and never raises
-  the target to chase a fast result.
+  fallback, up to the configured 300 maximum): the ceiling caps the target,
+  while the target itself follows the account top.
 - Accuracy below 96% loses the accuracy bonus, so the floor is 96%.
 
 ## Race loop

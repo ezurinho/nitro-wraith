@@ -55,7 +55,7 @@ stats, and shows why it is waiting.
 | Area | Behaviour |
 | --- | --- |
 | **Race loop** | Opens the next race after a short human delay. After a DQ it returns to the garage instead of pressing Try Again. |
-| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). A slow streak cannot lower the target, and a high top can recover it by at most 25% above the real average. The panel shows `avg · target · top` together. Accuracy stays at 96% or above. |
+| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). A slow streak cannot lower the target: it follows 85% of the account top (a 230 top with a 90 average targets 196), the average only acts as a floor, and one read climbs at most 25%. The panel shows `avg · target · top` together. Accuracy stays at 96% or above. |
 | **Rewards** | Claims the Mystery Box, closes daily challenges and sends one sticker in every race when stickers are on. |
 | **Session care** | Renews the session when needed. Passwords and CAPTCHAs stay manual. |
 | **Limits** | Session races, time, XP, active hours and daily race/XP budgets. |
@@ -121,7 +121,7 @@ Automatic calibration has four rules:
   (a 94 target moves to at most 118), so the account reaches its top in a few
   reads. The custom override or a lower account top can bring it down.
 - **The top caps the range.** When the account top drops, the saved range is
-  trimmed to the new ceiling (`min(222, round(top × 0.97))`) and the account
+  trimmed to the new ceiling (`clamp(round(top × 0.97), 120, 300))`) and the account
   target is pulled inside the trimmed band. The target row and the TUNE field
   follow that range, so the goal is a pace the panel can actually type.
 - **The average has its own recovery floor.** If your top is at least 80 WPM and
