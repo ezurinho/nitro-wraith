@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.168 — 2026-12-06
+
+- Fail the pin gate when a tag cannot be verified.
+- Give the pending packet one owner.
+
 ## 8.14.167 — 2026-12-06
 
 - Drop the pending reward when the history is cleared.
