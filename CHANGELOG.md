@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.172 — 2026-12-06
+
+- Assert the new empty-state copy in the live harness.
+- Make the empty history state read as a sentence.
+
 ## 8.14.171 — 2026-12-06
 
 - Export a boolean sample as empty, not as one.
