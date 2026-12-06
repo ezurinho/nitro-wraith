@@ -86,7 +86,13 @@
     const addedCash = result.cash && !last.cash ? result.cash : 0;
     const addedXp = result.xp && !last.xp ? result.xp : 0;
 
-    Object.assign(last, result);
+    // Campo a campo, solo el hueco: `Object.assign(last, result)` copiaba
+    // tambien los ceros y el `source` del paquete nuevo, y un segundo aviso sin
+    // premio borraba el dinero que el primero ya habia escrito.
+    if (result.place && !last.place) last.place = result.place;
+    if (result.cash && !last.cash) last.cash = result.cash;
+    if (result.xp && !last.xp) last.xp = result.xp;
+    if (source && !last.source) last.source = source;
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
     } catch { /* almacenamiento bloqueado */ }

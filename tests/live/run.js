@@ -4382,6 +4382,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && challengeResultRefresh.cached === 40 && challengeResultRefresh.after === 41
       && /41\/100/.test(challengeResultRefresh.text), challengeResultRefresh);
 
+
   // Aviso de calibracion a mitad de sesion: se restaura una tanda de 14
   // carreras y se fuerza una calibracion que mueve el rango (120 -> 113-120).
   // El aviso tiene que quedar en el anillo de LOG, que es donde se ve. Se parte
@@ -10155,6 +10156,57 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     lowerCeiling.noTop.cap === lowerCeiling.drop.cap && lowerCeiling.noTop.changed === false
       && lowerCeiling.kept.range.max === lowerCeiling.after.range.max,
     lowerCeiling.noTop);
+
+  // Un paquete que llega antes que su fila espera en `pendingResult`. Alt+R
+  // borra el historial: ese paquete apunta a una carrera que ya no existe y no
+  // puede pegarse a la siguiente (su dinero y su XP contarian dos veces, en la
+  // carrera equivocada). El aviso posterior de la misma carrera rellena huecos;
+  // no puede borrar con un cero el premio que el primero ya escribio.
+  const staleResult = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    if (!d || !d.clearHistory || !d.recordRace || !d.applyRaceResult || !d.seedHistory) {
+      return { has: false };
+    }
+    const key = 'autoTyperRaceHistory';
+    const readLast = () => {
+      const rows = JSON.parse(w.localStorage.getItem(key) || '[]');
+      return rows[rows.length - 1] || {};
+    };
+    const seed = () => {
+      d.seedRaceCounters({ chars: 320, errors: 0, correct: 320, nitroChars: 0,
+        startedAt: Date.now() - 60000 });
+      d.recordRace();
+    };
+
+    d.seedHistory([]);
+    d.clearHistory();
+    d.applyRaceResult({ place: 3, cash: 999, xp: 1111 });
+    d.clearHistory();
+    seed();
+    const afterClear = readLast();
+
+    d.clearHistory();
+    seed();
+    d.applyRaceResult({ cash: 500, xp: 700 });
+    d.applyRaceResult({ place: 2, cash: 0 });
+    const filled = readLast();
+
+    try { w.localStorage.removeItem('ntQueue:todayPart:harness'); } catch { /* sin parte */ }
+    d.patchSession({ xp: 0, races: 0, raceLimit: 0, xpLimit: 0, timeLimit: 0, tandaStartedAt: 0 });
+
+    return {
+      has: true,
+      cleared: { cash: afterClear.cash ?? null, xp: afterClear.xp ?? null },
+      filled: { cash: filled.cash ?? null, xp: filled.xp ?? null, place: filled.place ?? null },
+    };
+  })()`, true);
+  check('clearing the history drops a reward packet that arrived before its row',
+    staleResult.has && staleResult.cleared.cash === null && staleResult.cleared.xp === null,
+    staleResult);
+  check('a later packet fills the gaps and never zeroes a reward already written',
+    staleResult.has && staleResult.filled.cash === 500 && staleResult.filled.xp === 700
+      && staleResult.filled.place === 2, staleResult);
 
   // La galeria va al final: navega y siembra el panel para las fotos, y ese
   // estado no puede decidir ninguna comprobacion anterior.

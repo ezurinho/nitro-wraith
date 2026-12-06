@@ -894,6 +894,7 @@
   // eleccion entre copias. Sirven para probar el XP real y el guardia sin
   // teclear una carrera de verdad.
   window.__ntaDebug.recordRace = () => recordRace();
+  window.__ntaDebug.clearHistory = () => { clearHistory(); return true; };
   window.__ntaDebug.countRace = () => countRace();
   window.__ntaDebug.freshTanda = (reason) => startFreshTanda(String(reason || ''));
   window.__ntaDebug.tandaSummary = () => tandaSummary();
