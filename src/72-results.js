@@ -53,8 +53,12 @@
 
     // `bonuses` es el nombre viejo del mapa de dinero; si estan los dos manda
     // el nuevo. Las lineas de XP van siempre en su propio mapa.
-    const cash = bonusTotal(rewards.cashBonuses || rewards.bonuses, 'cash');
-    const xp = bonusTotal(rewards.xpBonuses, 'experience');
+    // El tope es el mismo que `loadHistory` aplica al leer: un paquete roto no
+    // puede dejar en la fila y en el resumen del dia un premio que la proxima
+    // carga borraria de la fila. Si se escribe sin tope, los dos numeros del
+    // panel dejan de contar la misma carrera.
+    const cash = Math.min(MAX_RACE_CASH, bonusTotal(rewards.cashBonuses || rewards.bonuses, 'cash'));
+    const xp = Math.min(MAX_RACE_XP, bonusTotal(rewards.xpBonuses, 'experience'));
     return { cash, xp };
   }
 

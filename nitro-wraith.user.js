@@ -8708,8 +8708,12 @@ function dayCurveAt(at = Date.now()) {
 
     // `bonuses` es el nombre viejo del mapa de dinero; si estan los dos manda
     // el nuevo. Las lineas de XP van siempre en su propio mapa.
-    const cash = bonusTotal(rewards.cashBonuses || rewards.bonuses, 'cash');
-    const xp = bonusTotal(rewards.xpBonuses, 'experience');
+    // El tope es el mismo que `loadHistory` aplica al leer: un paquete roto no
+    // puede dejar en la fila y en el resumen del dia un premio que la proxima
+    // carga borraria de la fila. Si se escribe sin tope, los dos numeros del
+    // panel dejan de contar la misma carrera.
+    const cash = Math.min(MAX_RACE_CASH, bonusTotal(rewards.cashBonuses || rewards.bonuses, 'cash'));
+    const xp = Math.min(MAX_RACE_XP, bonusTotal(rewards.xpBonuses, 'experience'));
     return { cash, xp };
   }
 
@@ -15130,10 +15134,14 @@ function dayCurveAt(at = Date.now()) {
       if (typeof value !== 'object' || seen.has(value)) continue;
       seen.add(value);
 
-      if (Number.isFinite(Number(value.experience))
-        && value.experience !== null && value.experience !== '') {
-        return Math.max(0, Math.round(Number(value.experience)));
-      }
+      // Solo un numero o una cadena numerica. Un booleano, una lista o un
+      // objeto vacio convierten a 0 con `Number` y pararian la busqueda en el
+      // primer nodo que los tenga, dejando la temporada en 0 XP con el dato
+      // real mas abajo.
+      const experience = value.experience;
+      const xp = typeof experience === 'number' ? experience
+        : (typeof experience === 'string' && experience.trim() !== '' ? Number(experience) : NaN);
+      if (Number.isFinite(xp)) return Math.max(0, Math.round(xp));
       for (const child of Object.values(value)) {
         if (child && typeof child === 'object') queue.push(child);
         else if (typeof child === 'string' && /^[\[{]/.test(child.trim())) queue.push(child);
