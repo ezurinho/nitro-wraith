@@ -371,7 +371,7 @@
 
   };
 
-  const VERSION = '8.14.168';
+  const VERSION = '8.14.169';
 
   // Canal de publicacion: el build estable se instala y actualiza desde la
   // ultima release del repositorio (assets adjuntos por el workflow); el Gist

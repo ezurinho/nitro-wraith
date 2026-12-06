@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.169 — 2026-12-06
+
+- Consume the pending packet in one step.
+- Retry a tag lookup once before failing.
+
 ## 8.14.168 — 2026-12-06
 
 - Fail the pin gate when a tag cannot be verified.
