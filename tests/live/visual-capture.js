@@ -34,10 +34,11 @@ async function pinVisibleVersion(cdp) {
     const root = document.querySelector('iframe').contentWindow.document
       .getElementById('nt-autotyper-panel').shadowRoot;
     if (!root) return false;
-    for (const field of ['ver', 'aboutVer']) {
-      const node = root.querySelector('[data-field="' + field + '"]');
-      if (node) node.textContent = 'v8.14.0';
-    }
+    const header = root.querySelector('[data-field="ver"]');
+    if (!header || !String(header.textContent || '').trim()) return false;
+    header.textContent = 'v8.14.0';
+    const about = root.querySelector('[data-field="aboutVer"]');
+    if (about) about.textContent = 'v8.14.0';
     return true;
   })()`);
   if (!pinned) throw new Error('could not pin the visual version');
