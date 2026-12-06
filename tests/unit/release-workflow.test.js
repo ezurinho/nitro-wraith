@@ -20,6 +20,12 @@ test('CI audits the shipped dependencies', () => {
   assert.match(checkWorkflow, /npm audit --omit=dev --audit-level=high/);
 });
 
+test('CI keeps the live Chrome harness', () => {
+  // A coverage run uses the fake CDP fixture; only this step opens the real
+  // browser. Removing it leaves every unit test green and the live path dark.
+  assert.match(checkWorkflow, /run: npm run test:live/);
+});
+
 
 test('a release bullet drops the prefix a commit needs', () => {
   assert.equal(tidy('fix(history): leave missing DQ empty'), 'Leave missing DQ empty.');
