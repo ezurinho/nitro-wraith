@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.173 — 2026-12-06
+
+- Warn when settings cannot be saved.
+- Name the update buttons and reflow the paragraph.
+
 ## 8.14.172 — 2026-12-06
 
 - Assert the new empty-state copy in the live harness.
