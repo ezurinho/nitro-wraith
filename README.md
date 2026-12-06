@@ -389,6 +389,7 @@ README release notes are generated between the `release:start` and
 
 ## Docs
 
+- [`docs/SUITES.md`](docs/SUITES.md): which suite runs where, and what `npm test` does not cover.
 - [`docs/NITROTYPE.md`](docs/NITROTYPE.md): game notes and design limits.
 - [`docs/COMPARISON-2026-11-25.md`](docs/COMPARISON-2026-11-25.md): verified historical comparison with the other Nitro Type bots (8.14.84).
 - [`docs/AFK-NIGHT.md`](docs/AFK-NIGHT.md): the AFK operating runbook.
