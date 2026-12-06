@@ -42,6 +42,10 @@ jobs:
       - name: Run the coverage floor
         # This runs the suite once, under the stricter local floors.
         run: npm run test:coverage
+      - name: Run the live Chrome harness
+        # `npm test` loads the live fixture with a fake CDP; only this
+        # drives the real Chrome found above against the live page.
+        run: npm run test:live
 
   # The CDP harness only drives Chrome. This job boots the same userscript and
   # fixtures in Firefox and WebKit so an engine-specific regression (shadow DOM,
