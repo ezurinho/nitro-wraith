@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.14.170 — 2026-12-06
+
+- Cap a race reward and stop reading a boolean as XP.
+- Make the hygiene check read code, not comments.
+- Pin the linter and check the hygiene rules.
+- Put the shellcheck directive on the command it covers.
+- Put the shellcheck directive first in each script.
+- Tell shellcheck the single quotes are on purpose.
+- Let actionlint read the workflows too.
+- Read each action reference once.
+- Bound every job and stop leaving the token in the checkout.
+
 ## 8.14.169 — 2026-12-06
 
 - Consume the pending packet in one step.
