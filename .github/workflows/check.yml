@@ -35,10 +35,10 @@ jobs:
           echo "CHROME_PATH=$CHROME" >> "$GITHUB_ENV"
           "$CHROME" --version
       - name: Run the static checks
-        # `test:coverage` already runs the suite; running `npm run check`
-        # first would execute the same tests twice. These are the checks
-        # that do not run the suite.
-        run: npm run build:check && npm run lint && node tools/readme.js check && node tools/release.js check
+        # `test:coverage` runs `npm test`, which already covers the build
+        # check, lint, panel map, archive and the suite. Only the README
+        # and release consistency checks are missing from it.
+        run: node tools/readme.js check && node tools/release.js check
       - name: Run the coverage floor
         # This runs the suite once, under the stricter local floors.
         run: npm run test:coverage
