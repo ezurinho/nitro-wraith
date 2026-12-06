@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # The authorship guard reads the default branch, not the checked-out
           # ref: a shallow checkout has no `origin/main` and the guard fails.
           fetch-depth: 0
