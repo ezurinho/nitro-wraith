@@ -65,9 +65,17 @@
   // desde aqui: son estado de este modulo, y dejarlos vivos pega su premio a la
   // fila siguiente.
   function dropPendingResult() {
+    takePendingResult();
+    serverWpmKey = '';
+  }
+
+  // Lo contrario: entregar a la fila que ya existe lo que llego antes que ella.
+  // El historial recibe las dos piezas juntas y no toca el estado del modulo.
+  function takePendingResult() {
+    const packet = { result: pendingResult, wpm: pendingServerWpm };
     pendingResult = null;
     pendingServerWpm = null;
-    serverWpmKey = '';
+    return packet;
   }
 
   function applyRaceResult(result, source) {
