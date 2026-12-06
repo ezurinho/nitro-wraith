@@ -119,7 +119,7 @@
       return {
         enabled: true,
         label: 'ready',
-        title: 'AFK keep-alive: ready. Click anywhere once to unlock audio. It only runs while AFK farming is on and is near-silent by design.',
+        title: 'AFK keep-alive: ready. Click anywhere once to unlock audio. It only runs while AFK farming is on and is near-silent.',
       };
     }
     const state = keepAliveCtx.state;

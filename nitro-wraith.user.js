@@ -4776,7 +4776,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'log-empty';
-      empty.textContent = 'load the csv or the json to compare passes';
+      empty.textContent = 'Load a CSV or JSON file to compare passes.';
       panel.refs.liveList.appendChild(empty);
       setText(panel.refs.liveCount, 'none');
       if (panel.refs.liveDriftRow) panel.refs.liveDriftRow.style.display = 'none';
@@ -9915,7 +9915,7 @@ function dayCurveAt(at = Date.now()) {
       return {
         enabled: true,
         label: 'ready',
-        title: 'AFK keep-alive: ready. Click anywhere once to unlock audio. It only runs while AFK farming is on and is near-silent by design.',
+        title: 'AFK keep-alive: ready. Click anywhere once to unlock audio. It only runs while AFK farming is on and is near-silent.',
       };
     }
     const state = keepAliveCtx.state;
