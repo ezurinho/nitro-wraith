@@ -2416,6 +2416,13 @@ All of this only aims at believable statistics. It is your call and your risk.
   // localStorage puede estar bloqueado (modo privado, politicas del sitio).
   // Un getItem que lanza no puede tumbar el script entero: se degrada a
   // memoria y todo lo que dependa de el se comporta como recien instalado.
+  let storageWriteWarned = false;
+  function warnStorageWriteFailure() {
+    if (storageWriteWarned) return;
+    storageWriteWarned = true;
+    log('Settings could not be saved: browser storage is blocked or full. Allow site data, then reload; changes last only until then.');
+  }
+
   const disk = {
     get(key, fallback = null) {
       noteStorageRead(key);
@@ -2434,6 +2441,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         if (key === 'persist:nt') clearPersistRaw();
         return true;
       } catch {
+        warnStorageWriteFailure();
         return false;
       }
     },
