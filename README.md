@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.169-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.170-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,10 +40,17 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.169](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.169)** · 2026-12-06
+**[8.14.170](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.170)** · 2026-12-06
 
-- Consume the pending packet in one step.
-- Retry a tag lookup once before failing.
+- Cap a race reward and stop reading a boolean as XP.
+- Make the hygiene check read code, not comments.
+- Pin the linter and check the hygiene rules.
+- Put the shellcheck directive on the command it covers.
+- Put the shellcheck directive first in each script.
+- Tell shellcheck the single quotes are on purpose.
+- Let actionlint read the workflows too.
+- Read each action reference once.
+- Bound every job and stop leaving the token in the checkout.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
