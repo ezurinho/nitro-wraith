@@ -2496,7 +2496,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
   check('live passes card clears the loaded history',
     liveClear.rows === 1
-      && /load the csv/.test(liveClear.text)
+      && /Load a CSV or JSON file/.test(liveClear.text)
       && liveClear.count === 'none'
       && liveClear.drift === 'none'
       && liveClear.pick === 'none'
