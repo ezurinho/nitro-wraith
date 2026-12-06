@@ -80,8 +80,7 @@ can click to **install now** (Escape cancels), that only runs while no race is
 typing and the tab is
 visible (otherwise it waits for a pause and retries). Cancelling keeps the
 badge for 30 minutes, and the **Auto-update** switch in the same card turns the
-countdown off entirely. Tampermonkey still asks before replacing the script.
-If you do not see the badge, your copy is current. **versions** in TUNE opens
+countdown off entirely. Tampermonkey still asks before replacing the script. **versions** in TUNE opens
 the GitHub release history and **canary**
 installs the test channel (in a canary build that button reads **stable** and
 goes back), so a release that misbehaves can be replaced without touching the

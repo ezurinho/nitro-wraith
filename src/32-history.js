@@ -606,7 +606,7 @@
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'log-empty';
-      empty.textContent = 'load the csv or the json to compare passes';
+      empty.textContent = 'Load a CSV or JSON file to compare passes.';
       panel.refs.liveList.appendChild(empty);
       setText(panel.refs.liveCount, 'none');
       if (panel.refs.liveDriftRow) panel.refs.liveDriftRow.style.display = 'none';
