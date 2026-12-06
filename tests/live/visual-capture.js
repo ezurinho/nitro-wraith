@@ -192,7 +192,7 @@ async function captureViewStates(cdp) {
             chars: 550, correct: 543, errors: 7,
             startedAt: now - 60000, endedAt: now - 3000, clockDone: true,
             typing: false, stopped: 1, closed: 1, lastAcceptedAt: now - 3000,
-            breakUntil: 0,
+            breakUntil: 0, carefulRaces: 0,
           });
         } else if ('${state}' === 'racing') {
           w.localStorage.removeItem('ntQueue:stoppedAt');
@@ -203,7 +203,7 @@ async function captureViewStates(cdp) {
             chars: 550, correct: 543, errors: 7,
             startedAt: now - 60000, endedAt: 0, clockDone: true,
             typing: true, stopped: 0, closed: 0, lastAcceptedAt: now - 200,
-            raceWpmDrift: 0, raceAccDrift: 0, breakUntil: 0,
+            raceWpmDrift: 0, raceAccDrift: 0, breakUntil: 0, carefulRaces: 0,
           });
           d.seedLiveRecent(([
               { at: now - 5400, typed: 502, errors: 7 },
@@ -219,7 +219,7 @@ async function captureViewStates(cdp) {
             chars: 0, correct: 0, errors: 0,
             startedAt: 0, endedAt: 0, clockDone: false,
             typing: false, stopped: 0, closed: 0, lastAcceptedAt: 0,
-            breakUntil: 0,
+            breakUntil: 0, carefulRaces: 0,
           });
         }
         const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -774,7 +774,7 @@ async function capturePanelThemes(cdp, appUrl) {
       chars: 550, correct: 543, errors: 7,
       startedAt: now - 60000, endedAt: 0, clockDone: true,
       typing: true, stopped: 0, closed: 0, lastAcceptedAt: now - 200,
-      raceWpmDrift: 0, raceAccDrift: 0, breakUntil: 0,
+      raceWpmDrift: 0, raceAccDrift: 0, breakUntil: 0, carefulRaces: 0,
     });
     d.seedLiveRecent([
       { at: now - 5400, typed: 502, errors: 7 },
