@@ -860,6 +860,12 @@
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
     if (patch.clockDone !== undefined) session.clockDone = Boolean(patch.clockDone);
+    // El descanso forma parte del contexto que fotografia el harness: sin
+    // poder limpiarlo, una comprobacion anterior dejaba la siguiente captura
+    // con la cabecera de descanso y una baseline distinta por runner.
+    if (patch.breakUntil !== undefined) {
+      session.breakUntil = Math.max(0, Number(patch.breakUntil) || 0);
+    }
     // El harness tambien puede fotografiar el panel en estado de carrera sin
     // teclear de verdad; no toca ninguna otra parte del flujo.
     if (patch.typing !== undefined) session.typing = Boolean(patch.typing);
