@@ -57,8 +57,8 @@ jobs:
         env:
           CANARY_SOURCE_REF: ${{ inputs.ref || github.ref }}
         run: |
+          # El JS usa ${...}: las comillas simples son a proposito.
           # shellcheck disable=SC2016
-          # El JS de abajo usa ${...}: las comillas simples son a proposito.
           SOURCE_SHA="$(git rev-parse HEAD)" node -e '
             const fs = require("node:fs");
             const file = "dist/canary/build.json";
@@ -93,8 +93,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # shellcheck disable=SC2016
-          # El JS de abajo usa ${...}: las comillas simples son a proposito.
           version="$(node -p "require('./dist/canary/build.json').version")"
           tag="canary-${version}"
           sha="$(git rev-parse HEAD)"
@@ -126,6 +124,8 @@ jobs:
           fi
 
           # El resultado del plan se publica dentro del propio manifiesto.
+          # El JS usa ${...}: las comillas simples son a proposito.
+          # shellcheck disable=SC2016
           TAG_PUSHED="$push" TAG_REASON="$reason" node -e '
             const fs = require("node:fs");
             const file = "dist/canary/build.json";
@@ -190,8 +190,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # shellcheck disable=SC2016
-          # El JS de abajo usa ${...}: las comillas simples son a proposito.
           version="$(node -p "require('./dist/canary/build.json').version")"
           tag="canary-${version}"
           sha="$(git rev-parse HEAD)"
@@ -199,6 +197,8 @@ jobs:
           reason="${{ steps.publish.outputs.reason }}"
           mkdir -p "$RUNNER_TEMP/verify"
 
+          # El JS usa ${...}: las comillas simples son a proposito.
+          # shellcheck disable=SC2016
           VERSION="$version" TAG="$tag" SHA="$sha" PUSH="$push" REASON="$reason" node -e '
             const manifest = require("./dist/canary/build.json");
             const expected = {
@@ -219,6 +219,8 @@ jobs:
           '
 
           gh release download canary --pattern build.json --dir "$RUNNER_TEMP/verify" --clobber
+          # El JS usa ${...}: las comillas simples son a proposito.
+          # shellcheck disable=SC2016
           node -e '
             const local = require("./dist/canary/build.json");
             const remote = require(process.argv[1]);
