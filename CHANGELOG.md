@@ -1,5 +1,35 @@
 # Changelog
 
+## 8.14.165 — 2026-12-06
+
+- Let the visual fixture clear an inherited break.
+- Clear the break before the visual capture.
+- Reject missing local actions in the pin gate.
+- Validate the pin policy with fixtures.
+- Require full-SHA action references.
+- Pin every action and check the pins.
+- Protect the live Chrome CI gate with a test.
+- Keep the live Chrome gate in CI.
+- Keep only checks outside the suite in CI.
+- Run the suite once in CI.
+- Run the coverage floor in CI.
+- Scope the coverage gate to the suite.
+- Gate the suite on coverage floors.
+- Document which suite runs where.
+- Cover the Chrome launch retry with a fake spawn.
+- Keep the Chrome launch in one module.
+- Say why a shot differs and measure it twice.
+- Retry the live Chrome launch once.
+- Refresh the Windows baselines and route the history check.
+- Fetch the default branch before the windows gate.
+- Fail loudly when the default branch is missing.
+- Resolve the default branch instead of assuming main.
+- Keep the guard where it can run, and the predicate pure.
+- Keep the new guard tests green on a pull request.
+- Allow only a dependency bot to open a pull request.
+- Audit the history the page shows, not a proposal branch.
+- Prove the backoff stops a race read.
+
 ## 8.14.164 — 2026-12-05
 
 - Honour the failure backoff on race reads too.
