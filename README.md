@@ -20,7 +20,7 @@
   <a href="https://github.com/ezurinho/nitro-wraith/releases/latest"><img src="https://img.shields.io/github/v/release/ezurinho/nitro-wraith?style=flat-square&label=release&labelColor=0B1711&color=62E2D0" alt="Latest release"></a>
   <a href="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml"><img src="https://github.com/ezurinho/nitro-wraith/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFC66D?style=flat-square&labelColor=0B1711" alt="MIT license"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.165-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-8.14.166-5CF2A0?style=flat-square&labelColor=0B1711" alt="version"></a>
 </p>
 
 <p align="center">
@@ -40,35 +40,9 @@ stats, and shows why it is waiting.
 <!-- release:start -->
 ## Current release
 
-**[8.14.165](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.165)** · 2026-12-06
+**[8.14.166](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.166)** · 2026-12-06
 
-- Let the visual fixture clear an inherited break.
-- Clear the break before the visual capture.
-- Reject missing local actions in the pin gate.
-- Validate the pin policy with fixtures.
-- Require full-SHA action references.
-- Pin every action and check the pins.
-- Protect the live Chrome CI gate with a test.
-- Keep the live Chrome gate in CI.
-- Keep only checks outside the suite in CI.
-- Run the suite once in CI.
-- Run the coverage floor in CI.
-- Scope the coverage gate to the suite.
-- Gate the suite on coverage floors.
-- Document which suite runs where.
-- Cover the Chrome launch retry with a fake spawn.
-- Keep the Chrome launch in one module.
-- Say why a shot differs and measure it twice.
-- Retry the live Chrome launch once.
-- Refresh the Windows baselines and route the history check.
-- Fetch the default branch before the windows gate.
-- Fail loudly when the default branch is missing.
-- Resolve the default branch instead of assuming main.
-- Keep the guard where it can run, and the predicate pure.
-- Keep the new guard tests green on a pull request.
-- Allow only a dependency bot to open a pull request.
-- Audit the history the page shows, not a proposal branch.
-- Prove the backoff stops a race read.
+- Reset the visual guard counter with the break.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

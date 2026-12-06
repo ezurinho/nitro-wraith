@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.166 — 2026-12-06
+
+- Reset the visual guard counter with the break.
+
 ## 8.14.165 — 2026-12-06
 
 - Let the visual fixture clear an inherited break.
