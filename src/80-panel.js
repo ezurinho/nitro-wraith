@@ -3592,10 +3592,14 @@
       if (typeof value !== 'object' || seen.has(value)) continue;
       seen.add(value);
 
-      if (Number.isFinite(Number(value.experience))
-        && value.experience !== null && value.experience !== '') {
-        return Math.max(0, Math.round(Number(value.experience)));
-      }
+      // Solo un numero o una cadena numerica. Un booleano, una lista o un
+      // objeto vacio convierten a 0 con `Number` y pararian la busqueda en el
+      // primer nodo que los tenga, dejando la temporada en 0 XP con el dato
+      // real mas abajo.
+      const experience = value.experience;
+      const xp = typeof experience === 'number' ? experience
+        : (typeof experience === 'string' && experience.trim() !== '' ? Number(experience) : NaN);
+      if (Number.isFinite(xp)) return Math.max(0, Math.round(xp));
       for (const child of Object.values(value)) {
         if (child && typeof child === 'object') queue.push(child);
         else if (typeof child === 'string' && /^[\[{]/.test(child.trim())) queue.push(child);
