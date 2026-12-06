@@ -36,6 +36,10 @@ jobs:
           "$CHROME" --version
       - name: Run checks
         run: npm run check
+      - name: Run the coverage floor
+        # `npm run check` proves the behavior; this proves the suite still
+        # covers the modules it exercises at the stricter local floors.
+        run: npm run test:coverage
 
   # The CDP harness only drives Chrome. This job boots the same userscript and
   # fixtures in Firefox and WebKit so an engine-specific regression (shadow DOM,
