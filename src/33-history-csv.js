@@ -8,7 +8,17 @@
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
+  // Un booleano o una lista no son una muestra: `Number(true)` es 1, y el CSV
+  // exportaba una carrera de 1 WPM con fecha de 1970 que el panel ya trataba
+  // como ausente.
+  function csvUsable(value) {
+    if (value === null || value === undefined) return false;
+    if (typeof value === 'boolean' || typeof value === 'object') return false;
+    return String(value).trim() !== '';
+  }
+
   function historyCsvAt(value) {
+    if (!csvUsable(value)) return '';
     const at = Number(value);
     if (!Number.isFinite(at) || at <= 0) return '';
     try {
@@ -19,25 +29,25 @@
   }
 
   function historyCsvNumber(value, digits = 2) {
-    if (absentValue(value)) return '';
+    if (!csvUsable(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) ? number.toFixed(digits) : '';
   }
 
   function historyCsvInteger(value) {
-    if (absentValue(value)) return '';
+    if (!csvUsable(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) ? Math.max(0, Math.round(number)) : '';
   }
 
   function historyCsvPlace(value) {
-    if (absentValue(value)) return '';
+    if (!csvUsable(value)) return '';
     const number = Number(value);
     return Number.isFinite(number) && number > 0 ? Math.round(number) : '';
   }
 
   function historyCsvDeviation(wpm, target) {
-    if (absentValue(wpm) || absentValue(target)) return '';
+    if (!csvUsable(wpm) || !csvUsable(target)) return '';
     const speed = Number(wpm);
     const aim = Number(target);
     if (!Number.isFinite(speed) || !Number.isFinite(aim) || aim <= 0) return '';
@@ -92,8 +102,8 @@
     // contar: que paso en la carrera 7 y no solo como cerro la tanda.
     for (const race of Array.isArray(races) ? races : []) {
       // Number(null) is 0: a missing WPM must skip the row, not export a race
-      // that never happened.
-      if (!race || absentValue(race.wpm) || !Number.isFinite(Number(race.wpm))) continue;
+      // that never happened. A boolean is not a sample either.
+      if (!race || !csvUsable(race.wpm) || !Number.isFinite(Number(race.wpm))) continue;
       rows.push([
         'race',
         historyCsvAt(race.at),
