@@ -239,10 +239,8 @@
     session.sumWpmLedger = [];
     // Un paquete que llego antes de su fila apunta a una carrera que este
     // borrado acaba de tirar. Si sobrevive, `recordRace` lo pega a la fila
-    // siguiente: su dinero y su XP cuentan dos veces y en la carrera que no era.
-    pendingResult = null;
-    pendingServerWpm = null;
-    serverWpmKey = '';
+    // siguiente: su dinero y su XP aterrizan en la carrera que no era.
+    dropPendingResult();
     // La calibracion pendiente apunta a una fila que ya no existe.
     session.trimAt = 0;
     try {

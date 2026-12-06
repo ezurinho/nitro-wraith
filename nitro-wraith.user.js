@@ -4409,10 +4409,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     session.sumWpmLedger = [];
     // Un paquete que llego antes de su fila apunta a una carrera que este
     // borrado acaba de tirar. Si sobrevive, `recordRace` lo pega a la fila
-    // siguiente: su dinero y su XP cuentan dos veces y en la carrera que no era.
-    pendingResult = null;
-    pendingServerWpm = null;
-    serverWpmKey = '';
+    // siguiente: su dinero y su XP aterrizan en la carrera que no era.
+    dropPendingResult();
     // La calibracion pendiente apunta a una fila que ya no existe.
     session.trimAt = 0;
     try {
@@ -8720,6 +8718,16 @@ function dayCurveAt(at = Date.now()) {
 
   // Se guarda en la ultima carrera del historial (y de ahi al resumen del dia).
   // Si el aviso llega antes de que recordRace la apunte, queda pendiente.
+  // El paquete que llego antes de su fila y la clave del WPM del servidor
+  // apuntan a una carrera concreta. Quien borre esa carrera tiene que soltarlos
+  // desde aqui: son estado de este modulo, y dejarlos vivos pega su premio a la
+  // fila siguiente.
+  function dropPendingResult() {
+    pendingResult = null;
+    pendingServerWpm = null;
+    serverWpmKey = '';
+  }
+
   function applyRaceResult(result, source) {
     if (!result || (!result.place && !result.cash && !result.xp)) return;
 
