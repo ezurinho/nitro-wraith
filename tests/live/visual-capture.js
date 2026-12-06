@@ -26,6 +26,23 @@ module.exports = function createCapture(deps) {
 // saldria fuera de la foto. Con `width` se estrecha el marco ANTES de medir:
 // el panel recorta su ancho a `100vw - 32px` y ese es el layout que se
 // documenta; el alto se vuelve a medir porque la columna crece al envolver.
+// La version cambia con cada release y no describe el layout: se fija una
+// etiqueta estable para que una subida de version no obligue a regenerar las
+// 30 baselines. El resto de la cabecera se sigue leyendo de la UI real.
+async function pinVisibleVersion(cdp) {
+  const pinned = await cdp.evaluate(`(() => {
+    const root = document.querySelector('iframe').contentWindow.document
+      .getElementById('nt-autotyper-panel').shadowRoot;
+    if (!root) return false;
+    for (const field of ['ver', 'aboutVer']) {
+      const node = root.querySelector('[data-field="' + field + '"]');
+      if (node) node.textContent = 'v8.14.0';
+    }
+    return true;
+  })()`);
+  if (!pinned) throw new Error('could not pin the visual version');
+}
+
 async function seedLogNotices(cdp) {
   const seeded = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
@@ -810,6 +827,8 @@ async function capturePanelThemes(cdp, appUrl) {
   if (!goal || goal.live !== '1' || goal.acc !== '1') {
     throw new Error(`the live card would be captured off-goal: ${JSON.stringify(goal)}`);
   }
+
+  await pinVisibleVersion(cdp);
 
   const themes = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   try {
