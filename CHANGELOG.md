@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.171 — 2026-12-06
+
+- Export a boolean sample as empty, not as one.
+- Handle dependency updates by hand.
+
 ## 8.14.170 — 2026-12-06
 
 - Cap a race reward and stop reading a boolean as XP.
