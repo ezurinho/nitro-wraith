@@ -83,3 +83,22 @@ test('whitespace samples stay empty and do not create a fake deviation', () => {
   assert.equal(race[11], '', 'a zero place is not a placing');
   assert.equal(race[5], '-18.18');
 });
+
+test('a boolean is not a sample: it stays empty and does not create a race', () => {
+  // `Number(true)` is 1: before this, a corrupt boolean was exported as a
+  // 1 WPM race dated 1970, while the panel already showed it as missing.
+  const csv = buildHistoryCsv(
+    [{ at: true, races: 1, wpm: true, target: 110, acc: true, dq: true, xp: true, reason: 'x' }],
+    [],
+    [{ at: true, wpm: true, acc: 99, xp: true }]
+  );
+  const lines = csv.split('\r\n');
+  assert.equal(lines.length, 2, 'header and session only: the boolean race is skipped');
+  const session = lines[1].split(',');
+  assert.equal(session[1], '', 'a boolean timestamp is not a date');
+  assert.equal(session[3], '', 'a boolean wpm is not a number');
+  assert.equal(session[5], '', 'and it creates no deviation');
+  assert.equal(session[6], '', 'a boolean accuracy is not a number');
+  assert.equal(session[7], '', 'a boolean dq is not a measured zero');
+  assert.equal(session[9], '', 'a boolean xp is not a number');
+});
