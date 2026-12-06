@@ -1,6 +1,6 @@
 {
   "name": "nitro-wraith",
-  "version": "8.14.166",
+  "version": "8.14.167",
   "private": true,
   "description": "NITRO WRAITH \u2014 human-paced Nitro Type userscript and browser harness",
   "scripts": {
