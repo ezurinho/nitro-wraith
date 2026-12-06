@@ -143,8 +143,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GIST_TOKEN }}
         run: |
-          # El JS de abajo usa ${...}: las comillas simples son a proposito.
           # shellcheck disable=SC2016
+          # El JS de abajo usa ${...}: las comillas simples son a proposito.
           version="${{ steps.prepare.outputs.VERSION }}"
           # Un solo PATCH para los dos archivos: dos `gh gist edit` seguidos
           # chocan con el bloqueo de escritura del gist (HTTP 409) y lo dejan
