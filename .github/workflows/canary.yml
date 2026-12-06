@@ -124,7 +124,6 @@ jobs:
           fi
 
           # El resultado del plan se publica dentro del propio manifiesto.
-          # El JS usa ${...}: las comillas simples son a proposito.
           # shellcheck disable=SC2016
           TAG_PUSHED="$push" TAG_REASON="$reason" node -e '
             const fs = require("node:fs");
@@ -197,7 +196,6 @@ jobs:
           reason="${{ steps.publish.outputs.reason }}"
           mkdir -p "$RUNNER_TEMP/verify"
 
-          # El JS usa ${...}: las comillas simples son a proposito.
           # shellcheck disable=SC2016
           VERSION="$version" TAG="$tag" SHA="$sha" PUSH="$push" REASON="$reason" node -e '
             const manifest = require("./dist/canary/build.json");
@@ -219,7 +217,6 @@ jobs:
           '
 
           gh release download canary --pattern build.json --dir "$RUNNER_TEMP/verify" --clobber
-          # El JS usa ${...}: las comillas simples son a proposito.
           # shellcheck disable=SC2016
           node -e '
             const local = require("./dist/canary/build.json");
