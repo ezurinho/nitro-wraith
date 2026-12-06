@@ -72,20 +72,19 @@ stats, and shows why it is waiting.
 - **Tune:** pace profile, limits, breaks, stickers, sound, desktop alerts, AFK farming (off by default), the AFK keep-alive it starts with, the **AFK interlock** (on by default), the **AFK safety guard**, a live **AFK health** row, a **Health center** that summarizes account, AFK, update and freeze state, and a **Motion** row with calm, standard and full. The filter at the top narrows the cards by setting name, description or section and clears back to all with one click.
 - **Log / Info:** history, season snapshot, diagnostics and the keyboard map.
 
-The update badge only appears when the latest release has a newer version. The script
-checks every 5 minutes and again whenever you return to the tab, so a new
+The update badge only appears when the latest release has a newer version. The
+script checks every 5 minutes and again whenever you return to the tab, so a new
 release shows up without waiting an hour. When one does, the **Updates** card
 chains into the installer by itself: a 12-second countdown, shown on a row you
 can click to **install now** (Escape cancels), that only runs while no race is
-typing and the tab is
-visible (otherwise it waits for a pause and retries). Cancelling keeps the
-badge for 30 minutes, and the **Auto-update** switch in the same card turns the
-countdown off entirely. Tampermonkey still asks before replacing the script. **versions** in TUNE opens
-the GitHub release history and **canary**
-installs the test channel (in a canary build that button reads **stable** and
-goes back), so a release that misbehaves can be replaced without touching the
-stable one; the diagnostic report now includes the recent flight recorder
-(sanitized events across reloads).
+typing and the tab is visible (otherwise it waits for a pause and retries).
+Cancelling keeps the badge for 30 minutes, and the **Auto-update** switch in the
+same card turns the countdown off entirely. Tampermonkey still asks before
+replacing the script. The **versions** button in TUNE opens the GitHub release
+history and **canary** installs the test channel (in a canary build that button
+reads **stable** and goes back), so a release that misbehaves can be replaced
+without touching the stable one; the diagnostic report includes the recent
+flight recorder (sanitized events across reloads).
 
 ## Pace
 
