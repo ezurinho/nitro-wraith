@@ -4217,11 +4217,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       at: Date.now(),
     });
 
-    // El resultado de la carrera puede llegar antes que la propia carrera: se
-    // engancha aqui, cuando ya existe la fila que lo recibe.
-    if (pendingResult) {
-      const result = pendingResult;
-      pendingResult = null;
+    // El resultado de la carrera y el WPM oficial pueden llegar antes que la
+    // propia carrera: se enganchan aqui, cuando ya existe la fila que los
+    // recibe. Los dos salen del modulo que los guarda, en un solo paso.
+    const pending = takePendingResult();
+    if (pending.result) {
+      const result = pending.result;
       Object.assign(raceHistory[raceHistory.length - 1], result);
       if (result.cash) todayBump({ cash: result.cash });
       if (result.xp) {
@@ -4230,12 +4231,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     }
 
-    // El WPM oficial pudo llegar antes de que la carrera existiera en la fila:
-    // se engancha ahora, igual que el premio.
-    if (pendingServerWpm !== null) {
-      const value = pendingServerWpm;
-      pendingServerWpm = null;
-      stampServerWpm(raceHistory[raceHistory.length - 1], value);
+    if (pending.wpm !== null) {
+      stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm);
     }
 
     // Acumulado de la tanda (no del historial, que solo guarda las ultimas).
@@ -8723,9 +8720,17 @@ function dayCurveAt(at = Date.now()) {
   // desde aqui: son estado de este modulo, y dejarlos vivos pega su premio a la
   // fila siguiente.
   function dropPendingResult() {
+    takePendingResult();
+    serverWpmKey = '';
+  }
+
+  // Lo contrario: entregar a la fila que ya existe lo que llego antes que ella.
+  // El historial recibe las dos piezas juntas y no toca el estado del modulo.
+  function takePendingResult() {
+    const packet = { result: pendingResult, wpm: pendingServerWpm };
     pendingResult = null;
     pendingServerWpm = null;
-    serverWpmKey = '';
+    return packet;
   }
 
   function applyRaceResult(result, source) {

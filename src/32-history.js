@@ -47,11 +47,12 @@
       at: Date.now(),
     });
 
-    // El resultado de la carrera puede llegar antes que la propia carrera: se
-    // engancha aqui, cuando ya existe la fila que lo recibe.
-    if (pendingResult) {
-      const result = pendingResult;
-      pendingResult = null;
+    // El resultado de la carrera y el WPM oficial pueden llegar antes que la
+    // propia carrera: se enganchan aqui, cuando ya existe la fila que los
+    // recibe. Los dos salen del modulo que los guarda, en un solo paso.
+    const pending = takePendingResult();
+    if (pending.result) {
+      const result = pending.result;
       Object.assign(raceHistory[raceHistory.length - 1], result);
       if (result.cash) todayBump({ cash: result.cash });
       if (result.xp) {
@@ -60,12 +61,8 @@
       }
     }
 
-    // El WPM oficial pudo llegar antes de que la carrera existiera en la fila:
-    // se engancha ahora, igual que el premio.
-    if (pendingServerWpm !== null) {
-      const value = pendingServerWpm;
-      pendingServerWpm = null;
-      stampServerWpm(raceHistory[raceHistory.length - 1], value);
+    if (pending.wpm !== null) {
+      stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm);
     }
 
     // Acumulado de la tanda (no del historial, que solo guarda las ultimas).
