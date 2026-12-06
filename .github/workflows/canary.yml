@@ -57,6 +57,8 @@ jobs:
         env:
           CANARY_SOURCE_REF: ${{ inputs.ref || github.ref }}
         run: |
+          # El JS de abajo usa ${...}: las comillas simples son a proposito.
+          # shellcheck disable=SC2016
           SOURCE_SHA="$(git rev-parse HEAD)" node -e '
             const fs = require("node:fs");
             const file = "dist/canary/build.json";
@@ -91,6 +93,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # El JS de abajo usa ${...}: las comillas simples son a proposito.
+          # shellcheck disable=SC2016
           version="$(node -p "require('./dist/canary/build.json').version")"
           tag="canary-${version}"
           sha="$(git rev-parse HEAD)"
@@ -186,6 +190,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # El JS de abajo usa ${...}: las comillas simples son a proposito.
+          # shellcheck disable=SC2016
           version="$(node -p "require('./dist/canary/build.json').version")"
           tag="canary-${version}"
           sha="$(git rev-parse HEAD)"
