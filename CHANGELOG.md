@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.14.167 — 2026-12-06
+
+- Drop the pending reward when the history is cleared.
+- Check the label against the commit it names.
+- Drop the unused import from the label check.
+- Run the label check from the pin job.
+- Check that a pinned action carries one release label.
+- Take the eslint and globals patch bumps.
+- Bump playwright from 1.65.1 to 1.65.2 (#35).
+- Bump c8 from 10.1.3 to 12.0.0 (#36).
+- Bump the actions group with 3 updates (#37).
+- Require the version field before pinning it.
+- Refresh the visual baselines with the pinned version.
+- Pin the panel version in visual captures.
+- Refresh the Windows baselines after the state fixture.
+
 ## 8.14.166 — 2026-12-06
 
 - Reset the visual guard counter with the break.
