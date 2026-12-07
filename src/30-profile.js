@@ -659,7 +659,9 @@
   function applyPersistedToggle(label, previous, next, assign, save, repaint) {
     if (previous === next) return false;
     assign(next);
-    if (!save || save()) return true;
+    // Only an explicit false means the write failed: some save wrappers report
+    // success by returning nothing, and those must not roll the switch back.
+    if (!save || save() !== false) return true;
     assign(previous);
     repaint();
     log(`${label} was not saved and has been reverted. Allow site data, then try again.`);
@@ -708,11 +710,11 @@
   const savePrefFlag = saveQueuePref;
 
   function saveBackgroundFarmPref(next) {
-    saveQueuePref('backgroundFarm', next);
+    return saveQueuePref('backgroundFarm', next);
   }
 
   function saveKeepAlivePref(next) {
-    saveQueuePref('keepAlive', next);
+    return saveQueuePref('keepAlive', next);
   }
 
   // Se aplica ANTES de que se sortee la serie de WPM: el rango del perfil entra
