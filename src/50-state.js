@@ -240,10 +240,11 @@
 
   function setActiveOn(on, quiet = false) {
     const next = on === true;
-    if (next === session.activeOn) return;
+    if (next === session.activeOn) return false;
 
-    session.activeOn = next;
-    disk.set(KEYS.activeOn, next ? '1' : '0');
+    if (!applyPersistedToggle('Active hours', session.activeOn, next,
+      (value) => { session.activeOn = value; },
+      () => disk.set(KEYS.activeOn, next ? '1' : '0'), updatePanel)) return false;
     if (!next && activeResumeTimer) {
       clearLater(activeResumeTimer);
       activeResumeTimer = 0;
@@ -255,18 +256,21 @@
     }
     updatePanel();
     if (next) scheduleActiveResume();
+    return true;
   }
 
   function setActiveHour(which, hour, quiet = false) {
     const next = clamp(hour | 0, 0, 23);
     const field = which === 'start' ? 'activeStart' : 'activeEnd';
-    if (session[field] === next) return;
+    if (session[field] === next) return false;
 
-    session[field] = next;
-    disk.set(which === 'start' ? KEYS.activeStart : KEYS.activeEnd, String(next));
+    if (!applyPersistedToggle('Active hours', session[field], next,
+      (value) => { session[field] = value; },
+      () => disk.set(which === 'start' ? KEYS.activeStart : KEYS.activeEnd, String(next)), updatePanel)) return false;
     if (!quiet) log(`Active hours: ${padHour(session.activeStart)}–${padHour(session.activeEnd)}.`);
     updatePanel();
     if (session.activeOn) scheduleActiveResume();
+    return true;
   }
 
   const limitReached = () => sessionLimitReached({
