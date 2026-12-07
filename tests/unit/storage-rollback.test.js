@@ -90,6 +90,18 @@ test('a successful save keeps the new value and stays quiet', () => {
   assert.equal(helper.notices.length, 0);
 });
 
+test('a save wrapper that returns nothing still keeps the new value', () => {
+  const helper = loadHelper({ saved: true });
+  let value = false;
+  const changed = helper.applyPersistedToggle(
+    'AFK farming', value, true, (next) => { value = next; }, () => undefined, helper.repaint,
+  );
+  assert.equal(changed, true);
+  assert.equal(value, true, 'the switch stays where the user put it');
+  assert.equal(helper.paints(), 0);
+  assert.equal(helper.notices.length, 0);
+});
+
 test('the Auto nitro setter restores CONFIG when its save fails', () => {
   const config = { useNitro: false, nitroStrategy: 'balanced' };
   const notices = [];
