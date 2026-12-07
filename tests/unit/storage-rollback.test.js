@@ -26,6 +26,11 @@ const setterEnd = panelSource.indexOf('  function setNitroStrategy', setterStart
 assert.ok(setterStart > 0 && setterEnd > setterStart, 'the Auto nitro setter is where the test expects it');
 const setterBlock = panelSource.slice(setterStart, setterEnd);
 
+const visualStart = source.indexOf('  function setVisualPref');
+const visualEnd = source.indexOf('  function registerThemeProperties', visualStart);
+assert.ok(visualStart > 0 && visualEnd > visualStart, 'the visual-preference setter is where the test expects it');
+const visualBlock = source.slice(visualStart, visualEnd);
+
 const stateSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', '50-state.js'), 'utf8');
 const activeStart = stateSource.indexOf('  function setActiveOn');
 const activeEnd = stateSource.indexOf('  function setActiveHour', activeStart);
@@ -107,6 +112,27 @@ test('the Auto nitro setter restores CONFIG when its save fails', () => {
   assert.equal(notices.length, 1);
   assert.match(notices[0], /Auto nitro was not saved and has been reverted/);
   assert.doesNotMatch(notices.join('\n'), /Auto nitro: on/);
+});
+
+test('the display switch restores its previous visual preferences when the save fails', () => {
+  const sandbox = {
+    visualPrefs: { highContrast: false, raceFocus: true, motion: 'full' },
+    normalizeVisualPrefs: (prefs) => ({ ...prefs }),
+    saveVisualPrefs: () => false,
+    paintTheme: () => {},
+    paintVisualControls: () => {},
+    schedulePanelReclamp: () => {},
+    log: () => {},
+  };
+  const { setVisualPref } = vm.runInNewContext(
+    `${helperBlock}\n${visualBlock}\n;({ setVisualPref });`,
+    sandbox,
+    { filename: 'nitro-visuals.js' },
+  );
+
+  assert.equal(setVisualPref('highContrast', true), false);
+  assert.equal(sandbox.visualPrefs.highContrast, false, 'contrast is back at normal');
+  assert.equal(sandbox.visualPrefs.motion, 'full', 'the rest of the preferences did not move');
 });
 
 test('the active-hours switch restores its previous state when the save fails', () => {
