@@ -4,6 +4,7 @@
 .cloud-attachments/
 .env
 .env.*
+!.env.example
 node_modules/
 
 # Generated release notes and canary artifacts
@@ -17,6 +18,12 @@ dist/
 Nitro Type userscript.txt
 NITRO WRAITH*.txt
 *.log
+logs/
+
+# Local data
+*.db
+*.sqlite
+*.sqlite3
 
 # Every PNG is a local capture unless a rule below says otherwise. The `**`
 # patterns are what make the exceptions recursive: a plain `!dir/` does not
@@ -43,4 +50,5 @@ coverage/
 
 # Launcher build inputs and output
 launcher/assets/userscript.js
+launcher/build/
 dist/
