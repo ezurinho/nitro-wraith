@@ -173,6 +173,12 @@ blocks and the AFK guard.
 
 <p align="center"><sub><strong>Carbon</strong>, <strong>Aurora</strong>, <strong>Sunset</strong>, <strong>Ice</strong>, <strong>Violet</strong> and <strong>RGB</strong>. Press <kbd>Alt</kbd> + <kbd>T</kbd> to switch.</sub></p>
 
+## Windows
+
+There is no `.exe`. NITRO WRAITH is a Tampermonkey userscript: it runs inside
+the browser tab and installs from `nitro-wraith.user.js`, so a separate Windows
+binary would only be a second, stale copy of the same script.
+
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
