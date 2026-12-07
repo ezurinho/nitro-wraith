@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.175 — 2026-12-07
+
+- Require an explicit save result before keeping a switch.
+
 ## 8.14.174 — 2026-12-07
 
 - Keep AFK switches on when their save wrapper returns nothing.
