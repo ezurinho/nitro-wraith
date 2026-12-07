@@ -393,10 +393,15 @@
       log('Race lost before the finish line; it is not counted.');
     } else {
       counted = countRace();
-      log(`Race finished · WPM ${wpmInt(wpmNow())}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
+      // The row keeps the target this race was typed against. The session
+      // counter has already advanced, so raceWpm() now points at the next ramp
+      // step and cannot be used for this race's log, calibration or day total.
+      const finishedRow = counted ? raceHistory[raceHistory.length - 1] : null;
+      const finishedTarget = raceTargetFromRow(finishedRow, raceWpm());
+      log(`Race finished · WPM ${wpmInt(wpmNow())}/${finishedTarget} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
       // La fila recien apuntada, para que la calibracion sepa a que carrera
       // pertenece y pueda rehacerse cuando llegue su WPM oficial.
-      autocalibrate(counted ? raceHistory[raceHistory.length - 1] : null);
+      autocalibrate(finishedRow);
 
       // El resumen del dia solo cuenta carreras medidas: una DQ no es una carrera
       // jugada (y se apunta aparte), y una carrera cortada tampoco. Ademas de la
@@ -414,7 +419,7 @@
         todayBump({
           races: 1,
           sumWpm: measured,
-          sumTarget: raceWpm(),
+          sumTarget: finishedTarget,
           best: measured,
           bestAcc: measuredAcc,
           clean: 1,

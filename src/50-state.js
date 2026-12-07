@@ -82,8 +82,17 @@
     // read and saved with the session snapshot. The race drift and accuracy
     // phase are drawn at each race start.
     paceStartWpm: Number(accountPaceAverage) || 0,
-    paceTargetWpm: Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
-    paceAccuracy: Number(profile && profile.accuracyGoal) || 0,
+    paceTargetWpm: sessionTargetFor(
+      profile && profile.targetWPM,
+      accountPaceAverage,
+      accountStats && accountStats.bestWpm,
+      calibratedRange && calibratedRange.center
+    ) || Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
+    paceAccuracy: clamp(
+      Number(profile && profile.accuracyGoal) || 0,
+      CONFIG.accuracy.min,
+      CONFIG.accuracy.max
+    ),
     raceWpmDrift: 0,
     raceAccDrift: 0,
     raceAccPhase: 0,
@@ -105,6 +114,7 @@
     cycleCount: 0,       // cuantos ciclos entran en esa media
     breaksTaken: 0,      // descansos tomados en la tanda (para estimar los que faltan)
   };
+  sessionReady = true;
 
   // AFK observability: a freeze is the event the keep-alive is trying to avoid,
   // so keep a small browser-level count. It survives reloads and is shown in

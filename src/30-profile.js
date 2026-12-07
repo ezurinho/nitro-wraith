@@ -307,6 +307,11 @@
   // The profile is declared after the ceiling restore: the goal series can
   // only be reshuffled once it exists.
   let goalSeriesReady = false;
+  // Set by the state module once `session` exists. Account clearing runs at boot
+  // before that, when touching the session would hit its temporal dead zone.
+  let sessionReady = false;
+  // Same guard for the history module, which loads after this one.
+  let historyReady = false;
   // The panel is mounted after every startup IIFE: the state owner only
   // repaints it once this is true, so the boot never touches panel bindings.
   let panelReady = false;
@@ -374,6 +379,22 @@
     // The previous account's accuracy band cannot survive the switch either.
     CONFIG.accuracy.min = 96;
     CONFIG.accuracy.max = 98;
+    CONFIG.wpm.min = PACE_PROFILES.balanced.min;
+    CONFIG.wpm.max = PACE_PROFILES.balanced.max;
+    if (goalSeriesReady) {
+      profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
+      profile.accuracy = accuracySeriesForProfile();
+    }
+    if (sessionReady) {
+      session.paceStartWpm = 0;
+      session.paceTargetWpm = 0;
+      session.paceAccuracy = 0;
+    }
+    if (historyReady) {
+      raceHistory = [];
+      tandaLog = [];
+      livePasses = [];
+    }
     // Manual WPM/accuracy are account-specific too: a 196 typed for account A
     // cannot become the plan for account B.
     CONFIG.calibration.customWpm = 0;
@@ -406,7 +427,8 @@
   function clearAccountRuntimeStorage() {
     const keys = [
       KEYS.history, KEYS.session, KEYS.tandaLog, KEYS.wpmSeries, KEYS.accSeries,
-      KEYS.wpmCount, KEYS.accCount, KEYS.trim, KEYS.season,
+      KEYS.wpmCount, KEYS.accCount, KEYS.trim, KEYS.season, KEYS.paused,
+      'autoTyperAccountCredit', 'ntQueue:raceGoal',
       // Account-specific runtime state that lives outside the session snapshot.
       'ntQueue:raceLog', 'ntQueue:raceLogAccount', 'nta:afkFreeze', 'nta:keepAliveState',
       'nta:flight',
@@ -1451,15 +1473,6 @@
         // pidio: la fila tiene que enseñar el target del rango que de verdad se
         // teclea, no el que se calculo antes del paso.
         if (accountStats) accountStats.targetWpm = range.center;
-        // A new session starts at the account average, not at the target. While
-        // the ramp is still running the target may follow a fresh account read;
-        // once the session is holding, the plan stays put until the next one.
-        if (session && session.races < Math.max(1, CONFIG.calibration.rampRaces)) {
-          if (session.races === 0) session.paceStartWpm = pace.average || target;
-          session.paceTargetWpm = Math.max(Math.round(pace.average || 0), range.center);
-          session.paceAccuracy = profile.accuracyGoal;
-          if (typeof saveCounters === 'function') saveCounters();
-        }
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
           const recent = Number(stats.currentWpm) || 0;
@@ -1513,6 +1526,13 @@
         const applied = applyCalibratedAccuracy(stats.accuracy, { maxCenter: 99 });
         if (applied.applied) {
           profile.accuracy = accuracySeriesForProfile();
+          if (session) {
+            session.paceAccuracy = clamp(
+              session.paceAccuracy || profile.accuracyGoal,
+              CONFIG.accuracy.min,
+              CONFIG.accuracy.max
+            );
+          }
           log(`Accuracy auto-calibrated: account average ${stats.accuracy.toFixed(1)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% for this account's last races; this session aims at ${sessionTargetAccuracy().toFixed(1)}%.`);
         } else if (applied.blocked) {
           log(`Accuracy kept at ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}: the latest average would lower it.`);
@@ -1526,11 +1546,32 @@
       log(`Calibration changed the target mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The rest of this session uses the new range.`);
     }
 
-    if (session && session.races < Math.max(1, CONFIG.calibration.rampRaces)) {
-      if (calibratedRange) {
-        session.paceTargetWpm = Math.max(Math.round(accountPaceAverage || 0), calibratedRange.center);
+    // The session target is chosen once per session. A fresh account read may
+    // clamp it to the account's bounds or pick it if the session has not
+    // started yet, but it never replaces the session's variation with the
+    // calibration center. The accuracy goal is clamped to the final band for
+    // the same reason: the panel and the log must agree with the band.
+    if (session) {
+      if (session.races === 0) {
+        const average = pace.average || accountPaceAverage;
+        if (average > 0) session.paceStartWpm = average;
+        const chosen = manualWpm || sessionTargetFor(
+          profile.targetWPM,
+          average,
+          stats && stats.bestWpm,
+          calibratedRange && calibratedRange.center
+        );
+        if (chosen) session.paceTargetWpm = chosen;
+      } else {
+        const bounded = clampSessionTarget(session.paceTargetWpm, accountPaceAverage, stats && stats.bestWpm);
+        if (bounded) session.paceTargetWpm = bounded;
       }
-      session.paceAccuracy = profile.accuracyGoal;
+      session.paceAccuracy = clamp(
+        session.paceAccuracy || profile.accuracyGoal,
+        CONFIG.accuracy.min,
+        CONFIG.accuracy.max
+      );
+      if (typeof saveCounters === 'function') saveCounters();
     }
     disk.set(KEYS.calibrationAt, String(Date.now()));
     calibrationNeedsAccountRead = false;

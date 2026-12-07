@@ -547,6 +547,7 @@
       return Array.isArray(raw) ? raw.filter((item) => item && item.at).slice(-10) : [];
     } catch { return []; }
   })();
+  historyReady = true;
 
   // CSV con comillas (el usuario puede llevar coma) y CRLF. Devuelve solo las
   // filas que entiende; un archivo que no es el historico se ignora.

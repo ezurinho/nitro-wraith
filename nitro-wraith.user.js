@@ -2375,6 +2375,52 @@ All of this only aims at believable statistics. It is your call and your risk.
     return clamp(requested, floor, Math.max(floor, ceiling));
   }
 
+  // The session target must stay inside the account: above its average and
+  // under its top minus the same safety margin used by the plan. Without this
+  // a 45/62 account could draw 63 from its display band and plan a race at the
+  // account's best mark.
+  function sessionTargetBounds(average, top) {
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
+    const floor = Math.max(
+      wpmInt(CONFIG.calibration.minWpm) || 15,
+      avg > 0 ? Math.ceil(avg) + 1 : 0
+    );
+    const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
+    return { floor, ceiling: Math.max(floor, ceiling) };
+  }
+
+  function clampSessionTarget(value, average, top) {
+    const target = Number(value);
+    if (!Number.isFinite(target) || target <= 0) return 0;
+    const bounds = sessionTargetBounds(average, top);
+    return clamp(Math.round(target), bounds.floor, bounds.ceiling);
+  }
+
+  // One session target: the account formula decides the target, the saved
+  // series only supplies a small deterministic offset (at most 3 WPM) so two
+  // sessions do not aim at the same integer without leaving the account bounds.
+  function sessionTargetFor(seriesTarget, average, top, reference = 0) {
+    const bounds = sessionTargetBounds(average, top);
+    const base = topPaceTarget(top, average);
+    const anchor = Number(reference) > 0 ? Number(reference) : (base || 0);
+    const series = Number(seriesTarget) > 0 ? Math.round(Number(seriesTarget)) : 0;
+    const offset = series && anchor ? clamp(series - Math.round(anchor), -3, 3) : 0;
+    const preferred = (base || anchor || series) + (series ? offset : 0);
+    return clamp(Math.round(preferred), bounds.floor, bounds.ceiling);
+  }
+
+  // The race row is written before `session.races` advances. Once the counter
+  // moves, `raceWpm()` points at the next ramp step, so the finish path must
+  // calibrate against the target saved on that row.
+  function raceTargetFromRow(row, fallback) {
+    const saved = Number(row && row.target);
+    if (Number.isFinite(saved) && saved > 0) return Math.round(saved);
+    return Math.round(Number(fallback) || 0);
+  }
+
   function recoveryPaceFloor(average, top) {
     const avg = Number(average);
     const best = Number(top);
@@ -2848,6 +2894,11 @@ All of this only aims at believable statistics. It is your call and your risk.
   // The profile is declared after the ceiling restore: the goal series can
   // only be reshuffled once it exists.
   let goalSeriesReady = false;
+  // Set by the state module once `session` exists. Account clearing runs at boot
+  // before that, when touching the session would hit its temporal dead zone.
+  let sessionReady = false;
+  // Same guard for the history module, which loads after this one.
+  let historyReady = false;
   // The panel is mounted after every startup IIFE: the state owner only
   // repaints it once this is true, so the boot never touches panel bindings.
   let panelReady = false;
@@ -2915,6 +2966,22 @@ All of this only aims at believable statistics. It is your call and your risk.
     // The previous account's accuracy band cannot survive the switch either.
     CONFIG.accuracy.min = 96;
     CONFIG.accuracy.max = 98;
+    CONFIG.wpm.min = PACE_PROFILES.balanced.min;
+    CONFIG.wpm.max = PACE_PROFILES.balanced.max;
+    if (goalSeriesReady) {
+      profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
+      profile.accuracy = accuracySeriesForProfile();
+    }
+    if (sessionReady) {
+      session.paceStartWpm = 0;
+      session.paceTargetWpm = 0;
+      session.paceAccuracy = 0;
+    }
+    if (historyReady) {
+      raceHistory = [];
+      tandaLog = [];
+      livePasses = [];
+    }
     // Manual WPM/accuracy are account-specific too: a 196 typed for account A
     // cannot become the plan for account B.
     CONFIG.calibration.customWpm = 0;
@@ -2947,7 +3014,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   function clearAccountRuntimeStorage() {
     const keys = [
       KEYS.history, KEYS.session, KEYS.tandaLog, KEYS.wpmSeries, KEYS.accSeries,
-      KEYS.wpmCount, KEYS.accCount, KEYS.trim, KEYS.season,
+      KEYS.wpmCount, KEYS.accCount, KEYS.trim, KEYS.season, KEYS.paused,
+      'autoTyperAccountCredit', 'ntQueue:raceGoal',
       // Account-specific runtime state that lives outside the session snapshot.
       'ntQueue:raceLog', 'ntQueue:raceLogAccount', 'nta:afkFreeze', 'nta:keepAliveState',
       'nta:flight',
@@ -3992,15 +4060,6 @@ All of this only aims at believable statistics. It is your call and your risk.
         // pidio: la fila tiene que enseñar el target del rango que de verdad se
         // teclea, no el que se calculo antes del paso.
         if (accountStats) accountStats.targetWpm = range.center;
-        // A new session starts at the account average, not at the target. While
-        // the ramp is still running the target may follow a fresh account read;
-        // once the session is holding, the plan stays put until the next one.
-        if (session && session.races < Math.max(1, CONFIG.calibration.rampRaces)) {
-          if (session.races === 0) session.paceStartWpm = pace.average || target;
-          session.paceTargetWpm = Math.max(Math.round(pace.average || 0), range.center);
-          session.paceAccuracy = profile.accuracyGoal;
-          if (typeof saveCounters === 'function') saveCounters();
-        }
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
           const recent = Number(stats.currentWpm) || 0;
@@ -4054,6 +4113,13 @@ All of this only aims at believable statistics. It is your call and your risk.
         const applied = applyCalibratedAccuracy(stats.accuracy, { maxCenter: 99 });
         if (applied.applied) {
           profile.accuracy = accuracySeriesForProfile();
+          if (session) {
+            session.paceAccuracy = clamp(
+              session.paceAccuracy || profile.accuracyGoal,
+              CONFIG.accuracy.min,
+              CONFIG.accuracy.max
+            );
+          }
           log(`Accuracy auto-calibrated: account average ${stats.accuracy.toFixed(1)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% for this account's last races; this session aims at ${sessionTargetAccuracy().toFixed(1)}%.`);
         } else if (applied.blocked) {
           log(`Accuracy kept at ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}: the latest average would lower it.`);
@@ -4067,11 +4133,32 @@ All of this only aims at believable statistics. It is your call and your risk.
       log(`Calibration changed the target mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The rest of this session uses the new range.`);
     }
 
-    if (session && session.races < Math.max(1, CONFIG.calibration.rampRaces)) {
-      if (calibratedRange) {
-        session.paceTargetWpm = Math.max(Math.round(accountPaceAverage || 0), calibratedRange.center);
+    // The session target is chosen once per session. A fresh account read may
+    // clamp it to the account's bounds or pick it if the session has not
+    // started yet, but it never replaces the session's variation with the
+    // calibration center. The accuracy goal is clamped to the final band for
+    // the same reason: the panel and the log must agree with the band.
+    if (session) {
+      if (session.races === 0) {
+        const average = pace.average || accountPaceAverage;
+        if (average > 0) session.paceStartWpm = average;
+        const chosen = manualWpm || sessionTargetFor(
+          profile.targetWPM,
+          average,
+          stats && stats.bestWpm,
+          calibratedRange && calibratedRange.center
+        );
+        if (chosen) session.paceTargetWpm = chosen;
+      } else {
+        const bounded = clampSessionTarget(session.paceTargetWpm, accountPaceAverage, stats && stats.bestWpm);
+        if (bounded) session.paceTargetWpm = bounded;
       }
-      session.paceAccuracy = profile.accuracyGoal;
+      session.paceAccuracy = clamp(
+        session.paceAccuracy || profile.accuracyGoal,
+        CONFIG.accuracy.min,
+        CONFIG.accuracy.max
+      );
+      if (typeof saveCounters === 'function') saveCounters();
     }
     disk.set(KEYS.calibrationAt, String(Date.now()));
     calibrationNeedsAccountRead = false;
@@ -5003,6 +5090,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       return Array.isArray(raw) ? raw.filter((item) => item && item.at).slice(-10) : [];
     } catch { return []; }
   })();
+  historyReady = true;
 
   // CSV con comillas (el usuario puede llevar coma) y CRLF. Devuelve solo las
   // filas que entiende; un archivo que no es el historico se ignora.
@@ -6187,8 +6275,17 @@ function dayCurveAt(at = Date.now()) {
     // read and saved with the session snapshot. The race drift and accuracy
     // phase are drawn at each race start.
     paceStartWpm: Number(accountPaceAverage) || 0,
-    paceTargetWpm: Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
-    paceAccuracy: Number(profile && profile.accuracyGoal) || 0,
+    paceTargetWpm: sessionTargetFor(
+      profile && profile.targetWPM,
+      accountPaceAverage,
+      accountStats && accountStats.bestWpm,
+      calibratedRange && calibratedRange.center
+    ) || Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
+    paceAccuracy: clamp(
+      Number(profile && profile.accuracyGoal) || 0,
+      CONFIG.accuracy.min,
+      CONFIG.accuracy.max
+    ),
     raceWpmDrift: 0,
     raceAccDrift: 0,
     raceAccPhase: 0,
@@ -6210,6 +6307,7 @@ function dayCurveAt(at = Date.now()) {
     cycleCount: 0,       // cuantos ciclos entran en esa media
     breaksTaken: 0,      // descansos tomados en la tanda (para estimar los que faltan)
   };
+  sessionReady = true;
 
   // AFK observability: a freeze is the event the keep-alive is trying to avoid,
   // so keep a small browser-level count. It survives reloads and is shown in
@@ -7179,9 +7277,15 @@ function dayCurveAt(at = Date.now()) {
     const chars = content ? content.length : 0;
     if (!chars) return false;
 
+    // The race goal moves with the accuracy wave. Recomputing the budget from
+    // the current goal keeps the mistakes tracking that wave instead of
+    // freezing one count at the first key and calling the result varied.
+    const desired = Math.max(1, Math.round((1 - raceAccuracyGoal() / 100) * chars));
     if (!session.errorBudget) {
-      session.errorBudget = Math.max(1, Math.round((1 - raceAccuracyGoal() / 100) * chars));
+      session.errorBudget = desired;
       session.errors = 0;
+    } else if (desired !== session.errorBudget) {
+      session.errorBudget = Math.max(session.errors, desired);
     }
     if (session.errors >= session.errorBudget) return false;
 
@@ -7475,10 +7579,19 @@ function dayCurveAt(at = Date.now()) {
     session.nitroRaces = 0;       // y la contabilidad del nitro de la tanda
     session.nitroCharsTotal = 0;
     // Every new session climbs from the account's current average again and
-    // picks its own target from the series.
-    session.paceStartWpm = accountPaceAverage || profile.targetWPM;
-    session.paceTargetWpm = Math.max(session.paceStartWpm, profile.targetWPM);
-    session.paceAccuracy = profile.accuracyGoal;
+    // picks its own target from the series, bounded by the account average and
+    // the top minus its safety margin.
+    const average = Number(accountPaceAverage) || 0;
+    const top = accountStats && accountStats.bestWpm;
+    const target = sessionTargetFor(
+      profile.targetWPM,
+      average,
+      top,
+      calibratedRange && calibratedRange.center
+    );
+    session.paceStartWpm = average || target || profile.targetWPM;
+    session.paceTargetWpm = target || Math.max(session.paceStartWpm, profile.targetWPM);
+    session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
     fatigueAt = Date.now();   // la fatiga cuenta desde el arranque de la tanda
     saveCounters();
     log(reason || 'New session: race counter back to zero.');
@@ -8900,10 +9013,10 @@ function dayCurveAt(at = Date.now()) {
     const sample = Number.isFinite(official) && official > 0 ? official : achieved;
 
     const base = session.trim;
-    // El objetivo contra el que se corrige es el de ESTA carrera, no el de la
-    // tanda: si la carrera salio con +2 de desvio, comparar contra el centro
-    // convertiria esa variacion en un error del modelo.
-    const target = raceWpm();
+    // The race row is written before the session counter moves, so its target
+    // is the one this race was typed against. Reading raceWpm() here would
+    // correct the trim against the next ramp step.
+    const target = raceTargetFromRow(row, raceWpm());
     const next = trimFor(sample, base, target);
     if (Math.abs(next - base) >= 0.002) {
       session.trim = next;
@@ -9395,10 +9508,15 @@ function dayCurveAt(at = Date.now()) {
       log('Race lost before the finish line; it is not counted.');
     } else {
       counted = countRace();
-      log(`Race finished · WPM ${wpmInt(wpmNow())}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
+      // The row keeps the target this race was typed against. The session
+      // counter has already advanced, so raceWpm() now points at the next ramp
+      // step and cannot be used for this race's log, calibration or day total.
+      const finishedRow = counted ? raceHistory[raceHistory.length - 1] : null;
+      const finishedTarget = raceTargetFromRow(finishedRow, raceWpm());
+      log(`Race finished · WPM ${wpmInt(wpmNow())}/${finishedTarget} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
       // La fila recien apuntada, para que la calibracion sepa a que carrera
       // pertenece y pueda rehacerse cuando llegue su WPM oficial.
-      autocalibrate(counted ? raceHistory[raceHistory.length - 1] : null);
+      autocalibrate(finishedRow);
 
       // El resumen del dia solo cuenta carreras medidas: una DQ no es una carrera
       // jugada (y se apunta aparte), y una carrera cortada tampoco. Ademas de la
@@ -9416,7 +9534,7 @@ function dayCurveAt(at = Date.now()) {
         todayBump({
           races: 1,
           sumWpm: measured,
-          sumTarget: raceWpm(),
+          sumTarget: finishedTarget,
           best: measured,
           bestAcc: measuredAcc,
           clean: 1,
