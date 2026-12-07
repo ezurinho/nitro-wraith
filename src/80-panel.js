@@ -660,11 +660,25 @@
   // clearProfileGoal devuelve las series originales cuando la foto termina.
   let savedProfileGoal = null;
   window.__ntaDebug.pinProfileGoal = (wpm, accuracy) => {
-    const goalWpm = clamp(Math.round(Number(wpm) || 0), CONFIG.wpm.min, CONFIG.wpm.max);
-    const goalAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
-    if (!savedProfileGoal) savedProfileGoal = { wpm: profile.wpm, accuracy: profile.accuracy };
+    // A screenshot fixture, not a calibrated plan: pin the exact values the
+    // baseline was captured with, whatever the account range is today.
+    const goalWpm = clamp(Math.round(Number(wpm) || 0), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
+    const goalAcc = clamp(Math.round(Number(accuracy) || 0), 96, 100);
+    if (!savedProfileGoal) {
+      // The LIVE card compares against the session snapshot, so a screenshot
+      // needs both pinned: the series the panel reads and the target the race
+      // was opened with.
+      savedProfileGoal = {
+        wpm: profile.wpm,
+        accuracy: profile.accuracy,
+        sessionWpm: session.paceTargetWpm,
+        sessionAccuracy: session.paceAccuracy,
+      };
+    }
     profile.wpm = Array(CONFIG.sessions).fill(goalWpm);
     profile.accuracy = Array(CONFIG.sessions).fill(goalAcc);
+    session.paceTargetWpm = goalWpm;
+    session.paceAccuracy = goalAcc;
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return { wpm: profile.targetWPM, accuracy: profile.accuracyGoal };
   };
@@ -672,6 +686,8 @@
     if (!savedProfileGoal) return false;
     profile.wpm = savedProfileGoal.wpm;
     profile.accuracy = savedProfileGoal.accuracy;
+    session.paceTargetWpm = savedProfileGoal.sessionWpm;
+    session.paceAccuracy = savedProfileGoal.sessionAccuracy;
     savedProfileGoal = null;
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return true;
