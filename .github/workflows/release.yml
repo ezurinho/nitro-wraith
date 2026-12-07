@@ -182,13 +182,15 @@ jobs:
           tag="${{ steps.prepare.outputs.TAG }}"
           version="${{ steps.prepare.outputs.VERSION }}"
 
+          sha256sum nitro-wraith.user.js nitro-wraith.meta.js > SHA256SUMS.txt
+
           if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             git tag -a "$tag" -m "NITRO WRAITH $version"
             git push origin "$tag"
           fi
 
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js --clobber
+            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt --clobber
             gh release edit "$tag" \
               --title "NITRO WRAITH — $version" \
               --notes-file .release-notes.md
@@ -201,14 +203,14 @@ jobs:
               gh release create "$tag" --verify-tag \
                 --title "NITRO WRAITH — $version" \
                 --notes-file .release-notes.md \
-                nitro-wraith.user.js nitro-wraith.meta.js && break
+                nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt && break
               sleep $((attempt * 10))
             done
             if ! gh release view "$tag" >/dev/null 2>&1; then
               echo "::error::The release was rejected after four attempts."
               exit 1
             fi
-            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js --clobber
+            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt --clobber
             gh release edit "$tag" \
               --title "NITRO WRAITH — $version" \
               --notes-file .release-notes.md
