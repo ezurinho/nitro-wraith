@@ -3,18 +3,17 @@
    * 1. CONFIGURATION
    * ========================================================================== */
   const CONFIG = {
-    // Este es solo el rango de respaldo cuando el sitio todavia no ha dejado
-    // ninguna media en disco. En una instalacion normal manda el perfil de la
-    // cuenta: `persist:nt` trae avgSpeed/highestSpeed desde el primer arranque y
-    // el API de stats lo refresca despues. Los objetivos se sortean alrededor de
-    // ESA media, no de un 104-117 fijo que haria cantar a una cuenta de 30 WPM.
+    // Fallback only. A normal install reads the account from `persist:nt` and
+    // the stats API before the first race: average, top, race count and the
+    // last races this browser recorded. Targets come from that account, never
+    // from a fixed 104-117 range that would expose a 30 WPM account.
     //
     // hardCap is a ceiling for the whole script, not a suggestion: the planner
     // never plans above it, the live governor slows a race down if its running
     // average reaches it, and the guard aborts if the game's own HUD goes past it.
     wpm: { min: 104, max: 117, hardCap: 120 },
-    // Suelo en 96: por debajo el juego paga $0 de bonus de precision (0-95%
-    // vale cero). El techo sigue en 98 para no rozar el 100% en cada carrera.
+    // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
+    // band itself is derived from the account average and its last races.
     accuracy: { min: 96, max: 98 },
     sessions: 10,
 
@@ -33,12 +32,12 @@
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
       customAccuracy: 0,
-      // El objetivo se apunta a una fraccion del TOP. La media de la cuenta
-      // NO lo recorta: el bot arrastra esa media hacia abajo con sus propias
-      // carreras (230 top, 90 de media y 111 de objetivo) y un objetivo atado
-      // a ella se retroalimenta hacia abajo. El techo duro sigue saliendo del
-      // top, para que el planificador tenga sitio.
-      topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
+      // The target is a point between the account average and top, not the
+      // average itself. `topShare` is the fast-account anchor and `gapShare`
+      // keeps low-headroom accounts from being aimed too close to their own
+      // average. 130/230 -> 196; 45/62 -> 57.
+      topShare: 0.85,          // 85% of the account's best WPM
+      gapShare: 0.65,          // or 65% of the gap from average to top, whichever is higher
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
       // que recuperar. Es una comparacion de la cuenta consigo misma, no un
@@ -52,10 +51,15 @@
       ceilingTopShare: 0.97,
       ceilingMin: 120,
       ceilingMax: 300,
-      // Una calibracion no puede mas que doblar el ritmo de golpe: subir un
-      // 25% por lectura (al cerrar una carrera o cada 5 min) hace que la cuenta pase de
-      // 104 a 196 en tres lecturas en vez de en una carrera de 230.
+      // One calibration cannot more than double the saved center: a 25% step
+      // per read (race close or the 5-minute fallback) took an account from 104
+      // to 196 in three reads instead of one 230 WPM race. The race ramp below
+      // is what keeps the actual typing smooth while the target is established.
       maxStepRatio: 1.25,
+      // The first races of a session climb from the account average to the
+      // target. Five races is long enough to avoid a step and short enough that
+      // a normal session spends most of its races at the target.
+      rampRaces: 5,
       // Si la media se hundio pero el top sigue alto, el objetivo no se queda
       // en la media hundida: se usa un suelo de recuperacion proporcional al
       // top. Nunca puede saltar mas de un 25% sobre la media actual: una
@@ -76,7 +80,6 @@
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
     },
-    accuracyBuffers: [0.7, 0.7, 0.7, 0.7, 0.7, 0, 0, 0, 0, 0],
     historySize: 10,           // carreras que guarda el historial del panel
     tandaLogSize: 12,          // tandas cerradas que guarda el registro (Alt+H)
 
@@ -851,7 +854,6 @@
   const KEYS = {
     wpmCount: 'typingWpmSessionCount',
     accCount: 'typingAccuracySessionCount',
-    bufferCount: 'typingAccuracyBufferCount',
     wpmSeries: 'dynamicWpmValues',
     accSeries: 'dynamicAccuracies',
     panelCollapsed: 'autoTyperPanelCollapsed',

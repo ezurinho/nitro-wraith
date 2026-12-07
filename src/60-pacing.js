@@ -28,7 +28,7 @@
     // multiplica el retardo, el valor que puede pasarse del techo es el BAJO
     // (escribir mas rapido), no el alto. Un trim viejo y pequeno se sube hasta
     // el suelo en vez de dejarlo planificar por encima del techo.
-    const trim = Math.max(session.trim, Math.max(0.9, profile.targetWPM / paceCap()));
+    const trim = Math.max(session.trim, Math.max(0.9, sessionTargetWpm() / paceCap()));
     const motor = ((correctMs - p * correction) / (1 + p)) * trim;
     // Tras un susto (una DQ o un hueco del guardia) las siguientes carreras se
     // escriben un poco mas despacio: es lo que hace una persona a la que acaban
@@ -336,7 +336,7 @@
 
     const left = content.length - (index + length);
     const perCharMs = 60000 / ((CONFIG.wpm.hardCap - 1) * 5);
-    const planMs = 60000 / (profile.targetWPM * 5);
+    const planMs = 60000 / (sessionTargetWpm() * 5);
     // El precio del nitro es el tiempo que regala, a precio de techo
     // (length * perCharMs), y se reparte entre las teclas que quedan. Si el
     // ritmo planificado ya deja ese hueco de sobra (slack por encima del techo),
@@ -403,8 +403,8 @@
    * 9. LOGS
    * ========================================================================== */
   function logStart() {
-    log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${profile.targetWPM} WPM`);
-    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${profile.accuracyGoal.toFixed(1)}%`);
+    log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
+    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${sessionTargetAccuracy().toFixed(1)}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
     log(`LEGIT pace · ${baseDelay().toFixed(1)} ms/char base · trim x${session.trim.toFixed(2)} · mode AUTO`);
   }
 
@@ -415,6 +415,6 @@
 
     const wpm = wpmNow();
     if (!wpm) return;
-    log(`WPM ${wpmInt(wpm)}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}%/${raceAccuracyGoal().toFixed(1)}% · ${session.chars} keys`);
+    log(`WPM ${wpmInt(wpm)}/${raceWpm()} (session ${sessionTargetWpm()}, ramp ${Math.min(session.races + 1, CONFIG.calibration.rampRaces)}/${CONFIG.calibration.rampRaces}) · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%) · ${session.chars} keys`);
   }
 

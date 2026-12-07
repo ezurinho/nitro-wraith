@@ -43,7 +43,7 @@
       // contador vivo se reinicia al empezar la siguiente.
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
-      target: profile.targetWPM,   // para poder mostrar el desvio de cada carrera
+      target: raceWpm(),   // the race target this row was typed against
       at: Date.now(),
     });
 
@@ -78,7 +78,7 @@
     // paquete oficial llegue despues (otra carrera registrada, una recarga).
     session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm });
     if (session.sumWpmLedger.length > 8) session.sumWpmLedger.shift();
-    session.sumTarget += profile.targetWPM;
+    session.sumTarget += raceWpm();
     session.sumAcc += acc;
     // Contabilidad del nitro de la tanda: una carrera con nitro suma una
     // unidad y los caracteres que el juego escribio por esta copia.

@@ -19,6 +19,8 @@ function build(overrides = {}) {
       topFloorWpm: 30,
       topHeadroomRatio: 1.15,
       topShare: 0.85,
+      gapShare: 0.65,
+      rampRaces: 5,
       maxStepRatio: 1.25,
       recoveryTopMin: 80,
       recoveryTopRatio: 0.48,
@@ -34,6 +36,13 @@ function build(overrides = {}) {
     'recoveryPaceFloor',
     'effectivePaceCenter',
     'climbedCenter',
+    'paceRampTarget',
+    'paceDriftFor',
+    'accuracyBandFor',
+    'accuracySeriesFor',
+    'accuracySessionGoal',
+    'accuracyGoalAt',
+    'countersBelongToAccount',
   ], { CONFIG, ...utils });
 }
 
@@ -61,10 +70,10 @@ test('the average recovery floor only lifts the average', () => {
   assert.equal(d.effectivePaceCenter({ wpm: 38, bestWpm: 230 }).center, 196);
 });
 
-test('a beginner account stays around its own top', () => {
+test('a beginner account is aimed between its average and top', () => {
   const d = build();
-  assert.equal(d.topPaceTarget(50, 43), 43);
-  assert.equal(d.effectivePaceCenter({ wpm: 43, bestWpm: 50 }).center, 43);
+  assert.equal(d.topPaceTarget(50, 43), 48);
+  assert.equal(d.effectivePaceCenter({ wpm: 43, bestWpm: 50 }).center, 48);
 });
 
 test('a low top with no headroom does not set the target', () => {
@@ -79,6 +88,101 @@ test('one read cannot climb past 25% of the saved center', () => {
   assert.equal(d.climbedCenter(196, 196, 1.25), 196);
   assert.equal(d.climbedCenter(null, 196, 1.25), 196);
   assert.equal(d.climbedCenter(94, 196, 0), 196);
+});
+
+test('a low-headroom account is aimed at 57, not at 53 or 45', () => {
+  const d = build();
+  assert.equal(d.topPaceTarget(62, 45), 57);
+  const center = d.effectivePaceCenter({ wpm: 45, bestWpm: 62 });
+  assert.equal(center.center, 57);
+  assert.ok(center.center > 45 && center.center < 62);
+});
+
+const PROFILES = [
+  { average: 30, top: 50, expected: 43 },
+  { average: 45, top: 62, expected: 57 },
+  { average: 130, top: 230, expected: 196 },
+  { average: 180, top: 300, expected: 258 },
+  { average: 90, top: 230, expected: 196 },
+];
+
+test('every profile target is strictly between its average and top', () => {
+  const d = build();
+  for (const profile of PROFILES) {
+    const target = d.topPaceTarget(profile.top, profile.average);
+    assert.equal(target, profile.expected, `${profile.average}/${profile.top}`);
+    assert.ok(target > profile.average, `${target} must be above ${profile.average}`);
+    assert.ok(target <= profile.top - 2, `${target} must keep a safety margin under ${profile.top}`);
+  }
+});
+
+test('the session ramp starts at the average, rises smoothly and lands on target', () => {
+  const d = build();
+  const goals = [1, 2, 3, 4, 5].map((race) => d.paceRampTarget(130, 196, race, 5));
+  assert.equal(goals[0], 130);
+  assert.equal(goals[4], 196);
+  assert.deepEqual(goals, [...goals].sort((a, b) => a - b), 'never goes backwards');
+  assert.ok(Math.max(...goals.slice(1).map((value, i) => value - goals[i])) <= 30,
+    `one step was too large: ${goals.join(',')}`);
+  assert.equal(d.paceRampTarget(130, 196, 9, 5), 196, 'holds after the ramp');
+});
+
+function seeded(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+test('a simulated session reaches the target and holds it', () => {
+  const d = build();
+  const random = seeded(20261207);
+  const goals = [];
+  for (let race = 1; race <= 40; race++) {
+    const base = d.paceRampTarget(130, 196, race, 5);
+    goals.push(base + d.paceDriftFor(base, random));
+  }
+  const held = goals.slice(10);
+  const average = held.reduce((sum, value) => sum + value, 0) / held.length;
+  assert.ok(goals[0] <= 132, `first race started at ${goals[0]}`);
+  assert.ok(Math.abs(average - 196) / 196 < 0.03,
+    `held average ${average.toFixed(1)} is not within 3% of 196`);
+  assert.ok(goals.some((value) => value < 180), 'the session includes a slower race');
+  assert.ok(new Set(goals.slice(10)).size >= 3, 'the held pace is not one constant number');
+});
+
+test('race drift has normal, dip and slow-race bands proportional to speed', () => {
+  const d = build();
+  assert.equal(d.paceDriftFor(196, () => 0.5), 0);
+  assert.ok(d.paceDriftFor(196, () => 0.10) <= -6, 'a dip should be a few WPM');
+  assert.ok(d.paceDriftFor(196, () => 0.01) < -18, 'a slow race should be clearly slower');
+  assert.ok(d.paceDriftFor(57, () => 0.10) > -6, 'a 57 WPM account does not lose 18 WPM');
+});
+
+test('accuracy comes from the account history, not a fixed 97', () => {
+  const d = build();
+  const steady = d.accuracyBandFor(98.7, [{ acc: 98.6 }, { acc: 98.8 }, { acc: 98.7 }]);
+  const variable = d.accuracyBandFor(96.4, [{ acc: 95.8 }, { acc: 97.0 }, { acc: 96.2 }]);
+  assert.ok(steady && steady.min >= 96 && steady.max <= 99, JSON.stringify(steady));
+  assert.notEqual(steady.center, variable.center);
+  assert.ok(variable.max - variable.min >= steady.max - steady.min, 'a noisy history gets a wider band');
+
+  const first = d.accuracySeriesFor(steady, 10, 7);
+  const second = d.accuracySeriesFor(steady, 10, 19);
+  assert.notDeepEqual(first, second, 'two sessions cannot share one constant accuracy');
+  assert.ok(first.every((value) => value >= steady.min && value <= steady.max));
+  assert.ok(new Set(first).size >= 5, 'the series varies inside the band');
+  assert.ok(d.accuracyGoalAt(steady, first[0], 0.5, 0.4, 0.2) <= steady.max);
+});
+
+test('saved session counters are rejected for another account', () => {
+  const d = build();
+  assert.equal(d.countersBelongToAccount({ account: 'alice' }, 'alice'), true);
+  assert.equal(d.countersBelongToAccount({ account: 'alice' }, 'bob'), false);
+  assert.equal(d.countersBelongToAccount({ account: 'alice' }, ''), false);
+  assert.equal(d.countersBelongToAccount({}, ''), true);
+  assert.equal(d.countersBelongToAccount(null, 'alice'), false);
 });
 
 test('a 196 target is stored as a 190-202 range', () => {

@@ -487,18 +487,17 @@ All of this only aims at believable statistics. It is your call and your risk.
    * 1. CONFIGURATION
    * ========================================================================== */
   const CONFIG = {
-    // Este es solo el rango de respaldo cuando el sitio todavia no ha dejado
-    // ninguna media en disco. En una instalacion normal manda el perfil de la
-    // cuenta: `persist:nt` trae avgSpeed/highestSpeed desde el primer arranque y
-    // el API de stats lo refresca despues. Los objetivos se sortean alrededor de
-    // ESA media, no de un 104-117 fijo que haria cantar a una cuenta de 30 WPM.
+    // Fallback only. A normal install reads the account from `persist:nt` and
+    // the stats API before the first race: average, top, race count and the
+    // last races this browser recorded. Targets come from that account, never
+    // from a fixed 104-117 range that would expose a 30 WPM account.
     //
     // hardCap is a ceiling for the whole script, not a suggestion: the planner
     // never plans above it, the live governor slows a race down if its running
     // average reaches it, and the guard aborts if the game's own HUD goes past it.
     wpm: { min: 104, max: 117, hardCap: 120 },
-    // Suelo en 96: por debajo el juego paga $0 de bonus de precision (0-95%
-    // vale cero). El techo sigue en 98 para no rozar el 100% en cada carrera.
+    // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
+    // band itself is derived from the account average and its last races.
     accuracy: { min: 96, max: 98 },
     sessions: 10,
 
@@ -517,12 +516,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       // Un override manual manda sobre la media. 0 = automatico.
       customWpm: 0,
       customAccuracy: 0,
-      // El objetivo se apunta a una fraccion del TOP. La media de la cuenta
-      // NO lo recorta: el bot arrastra esa media hacia abajo con sus propias
-      // carreras (230 top, 90 de media y 111 de objetivo) y un objetivo atado
-      // a ella se retroalimenta hacia abajo. El techo duro sigue saliendo del
-      // top, para que el planificador tenga sitio.
-      topShare: 0.85,          // objetivo = 85% del mejor WPM de la cuenta
+      // The target is a point between the account average and top, not the
+      // average itself. `topShare` is the fast-account anchor and `gapShare`
+      // keeps low-headroom accounts from being aimed too close to their own
+      // average. 130/230 -> 196; 45/62 -> 57.
+      topShare: 0.85,          // 85% of the account's best WPM
+      gapShare: 0.65,          // or 65% of the gap from average to top, whichever is higher
       // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
       // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
       // que recuperar. Es una comparacion de la cuenta consigo misma, no un
@@ -536,10 +535,15 @@ All of this only aims at believable statistics. It is your call and your risk.
       ceilingTopShare: 0.97,
       ceilingMin: 120,
       ceilingMax: 300,
-      // Una calibracion no puede mas que doblar el ritmo de golpe: subir un
-      // 25% por lectura (al cerrar una carrera o cada 5 min) hace que la cuenta pase de
-      // 104 a 196 en tres lecturas en vez de en una carrera de 230.
+      // One calibration cannot more than double the saved center: a 25% step
+      // per read (race close or the 5-minute fallback) took an account from 104
+      // to 196 in three reads instead of one 230 WPM race. The race ramp below
+      // is what keeps the actual typing smooth while the target is established.
       maxStepRatio: 1.25,
+      // The first races of a session climb from the account average to the
+      // target. Five races is long enough to avoid a step and short enough that
+      // a normal session spends most of its races at the target.
+      rampRaces: 5,
       // Si la media se hundio pero el top sigue alto, el objetivo no se queda
       // en la media hundida: se usa un suelo de recuperacion proporcional al
       // top. Nunca puede saltar mas de un 25% sobre la media actual: una
@@ -560,7 +564,6 @@ All of this only aims at believable statistics. It is your call and your risk.
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
     },
-    accuracyBuffers: [0.7, 0.7, 0.7, 0.7, 0.7, 0, 0, 0, 0, 0],
     historySize: 10,           // carreras que guarda el historial del panel
     tandaLogSize: 12,          // tandas cerradas que guarda el registro (Alt+H)
 
@@ -1335,7 +1338,6 @@ All of this only aims at believable statistics. It is your call and your risk.
   const KEYS = {
     wpmCount: 'typingWpmSessionCount',
     accCount: 'typingAccuracySessionCount',
-    bufferCount: 'typingAccuracyBufferCount',
     wpmSeries: 'dynamicWpmValues',
     accSeries: 'dynamicAccuracies',
     panelCollapsed: 'autoTyperPanelCollapsed',
@@ -2318,10 +2320,10 @@ All of this only aims at believable statistics. It is your call and your risk.
    * 2b. PACE RULES
    * ========================================================================== */
 
-  // Un rango simetrico alrededor de la media real. La mitad crece con el ritmo
-  // (2 WPM en una cuenta de 15, 6 a partir de 86) para que la media de los
-  // objetivos sea la media de la persona, sin convertir cada carrera en una
-  // copia exacta. El techo duro sigue mandando.
+  // A symmetric band around the value being typed. The half-width grows with
+  // speed (2 WPM at 15, 6 from 86 upward) so the session average stays near the
+  // person's own speed without making every race an identical copy. The hard
+  // ceiling always wins.
   function wpmRangeFor(value) {
     const number = Number(value);
     if (!Number.isFinite(number) || number <= 0) return null;
@@ -2340,20 +2342,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { min, max, center };
   }
 
-  // Objetivo por top: una fraccion del mejor WPM de la cuenta. El top es el
-  // unico dato que dice de lo que una cuenta es capaz cuando su media se ha
-  // quedado corta, y es lo que hace que una cuenta de 230 no escriba a 104.
+  // Session target: a point between the account's own average and top. The top
+  // share is the fast-account anchor (85% of 230 is 196), while the gap share
+  // keeps a beginner account from being aimed too close to its average (65% of
+  // the gap from 45 to 62 is 57). Whatever the formula asks for is clamped
+  // above the average and below the top minus a safety margin.
   //
-  // La media NO recorta el objetivo. Es el numero que las carreras lentas del
-  // propio bot arrastran hacia abajo, asi que atar el objetivo a ella lo
-  // retroalimenta: cada carrera lenta baja la media, la media baja el
-  // objetivo, y una cuenta de 230 se quedaba con un objetivo de 111 mientras
-  // su media seguia cayendo. El tope de la media solo vale como suelo
-  // (`recoveryPaceFloor`), nunca como techo.
-  //
-  // Todo se compara contra la propia cuenta, no contra un numero fijo: el top
-  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`), y el
-  // techo duro sigue saliendo del top.
+  // The average is not a ceiling. The bot's own slow races drag that average
+  // down, so tying the target to it feeds back into itself: each slow race
+  // lowers the average, the average lowers the target, and a 230 WPM account
+  // ends up racing at 111. The average is only a floor; the top is the proof of
+  // what the account can do.
   function topPaceTarget(best, average = 0) {
     const top = Number(best);
     const avg = Number(average) > 0 ? Number(average) : 0;
@@ -2361,9 +2360,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!Number.isFinite(top) || top < floorTop) return 0;
     const headroom = Number(CONFIG.calibration.topHeadroomRatio) || 1.15;
     if (avg > 0 && top < avg * headroom) return 0;
+
     const share = clamp(Number(CONFIG.calibration.topShare) || 0.85, 0.5, 1);
+    const gapShare = clamp(Number(CONFIG.calibration.gapShare) || 0.65, 0, 1);
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    return clamp(Math.round(top * share), wpmInt(CONFIG.calibration.minWpm) || 15, cap);
+    const fromTop = Math.round(top * share);
+    const fromGap = avg > 0 ? Math.ceil(avg + (top - avg) * gapShare) : 0;
+    const requested = Math.max(fromTop, fromGap);
+    // Never plan a race on the account's best mark: a 3% margin (at least two
+    // WPM) leaves room for the HUD and the game's own rounding.
+    const margin = Math.max(2, Math.round(top * 0.03));
+    const ceiling = Math.min(cap, top - margin);
+    const floor = Math.max(wpmInt(CONFIG.calibration.minWpm) || 15, Math.round(avg));
+    return clamp(requested, floor, Math.max(floor, ceiling));
   }
 
   function recoveryPaceFloor(average, top) {
@@ -2375,14 +2384,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     const ratio = Number(CONFIG.calibration.recoveryTopRatio) || 0.48;
     const cap = Number(CONFIG.calibration.recoveryTopCap) || 110;
     const jump = Number(CONFIG.calibration.recoveryTopJumpRatio) || 1.25;
-    // El top solo puede recuperar un salto moderado sobre la media; si no,
-    // una cuenta de 50 WPM heredaria el 110 de otra cuenta con top alto.
+    // The top can recover only a moderate jump above the average. Without this
+    // restraint a 50 WPM account would inherit the 110 WPM floor of an account
+    // with a much higher top.
     return Math.min(cap, Math.round(best * ratio), Math.round(avg * jump));
   }
 
-  // La media que de verdad puede sostener el bot: reciente e historica, con el
-  // objetivo por top como centro. No incluye el override manual; ese se aplica
-  // antes y no se mezcla con la calibracion automatica.
+  // The average the bot can actually sustain: recent and lifetime, with the
+  // top-based target as the center. The manual override is applied before this
+  // and is never mixed with automatic calibration.
   function effectivePaceCenter(stats) {
     const values = [
       stats && stats.wpm,
@@ -2396,10 +2406,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { average, center: Math.round(Math.max(average, floor, share)), floor, top: share };
   }
 
-  // El paso de una lectura: el centro nuevo no puede quedar por encima de
-  // `ratio` veces el centro guardado (25% con `maxStepRatio` 1.25). El
-  // override manual se salta este limite. Vive aqui, con el resto de las
-  // reglas, para que se pruebe sin navegador.
+  // One calibration step: the new center cannot exceed `ratio` times the saved
+  // center (25% with `maxStepRatio` 1.25). The manual override skips this cap;
+  // it lives here with the rest of the rules so it can be tested without a
+  // browser.
   function climbedCenter(previous, center, ratio) {
     const step = Number(ratio);
     const before = Number(previous);
@@ -2409,6 +2419,126 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Math.min(next, Math.round(before * step));
   }
 
+  // What race `raceNumber` should aim at while the session climbs from the
+  // account's average to the target. The curve is smoothstep, so the first
+  // races start near the average, the middle races move fastest, and the last
+  // ramp race lands exactly on the target. After that the controller holds.
+  function paceRampTarget(start, target, raceNumber, rampRaces) {
+    const from = Number(start);
+    const to = Number(target);
+    if (!Number.isFinite(from) || from <= 0 || !Number.isFinite(to) || to <= 0) return 0;
+    if (to <= from) return Math.round(to);
+
+    const races = clamp(Math.round(Number(rampRaces) || 1), 1, 20);
+    const race = clamp(Math.round(Number(raceNumber) || 1), 1, races);
+    const t = races === 1 ? 1 : (race - 1) / (races - 1);
+    const eased = t * t * (3 - 2 * t);
+    return clamp(Math.round(from + (to - from) * eased), Math.round(from), Math.round(to));
+  }
+
+  // Per-race drift around the ramp point. Most races stay within ±2 WPM; a
+  // short dip is common and an occasional slower race is what a real session
+  // looks like. Dips scale with speed so a 57 WPM account does not lose 18 WPM
+  // to the same rule that gives a 196 WPM account a bad race.
+  function paceDriftFor(base, random = Math.random) {
+    const value = Number(base);
+    const roll = Number(random());
+    const pick = Number(random());
+    if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(roll) || !Number.isFinite(pick)) return 0;
+    if (roll < 0.03) return -Math.max(3, Math.round(value * (0.10 + pick * 0.06)));
+    if (roll < 0.15) return -Math.max(2, Math.round(value * (0.03 + pick * 0.03)));
+    return Math.round(pick * 4 - 2);
+  }
+
+  // Accuracy band for this account. The center comes from the account's own
+  // average plus the last races this browser recorded for it; the spread comes
+  // from how much those races disagree. A steady account gets a narrow band, a
+  // variable one gets a wider band. The game pays no accuracy bonus below 96%,
+  // so that stays the floor unless a custom value says otherwise.
+  function accuracyBandFor(value, history = [], options = {}) {
+    const floor = clamp(Number(options.floor) || 96, 0, 100);
+    const ceiling = clamp(Number(options.ceiling) || 99, floor + 1, 100);
+    const samples = (Array.isArray(history) ? history : [])
+      .map((item) => Number(item && typeof item === 'object' ? item.acc : item))
+      .filter((number) => Number.isFinite(number) && number >= 50 && number <= 100)
+      .slice(-10);
+    const account = Number(value);
+    const hasAccount = Number.isFinite(account) && account >= floor && account <= ceiling;
+    if (!samples.length && !hasAccount) return null;
+
+    const recent = samples.length ? samples.reduce((sum, number) => sum + number, 0) / samples.length : null;
+    let center = hasAccount ? account : recent;
+    if (hasAccount && recent !== null && samples.length >= 3) center = account * 0.6 + recent * 0.4;
+    center = clamp(center, floor, ceiling);
+
+    const variance = samples.length
+      ? samples.reduce((sum, number) => sum + (number - recent) ** 2, 0) / samples.length
+      : 0;
+    const spread = clamp(Math.max(0.7, Math.sqrt(variance) * 1.5), 0.7, 2.2);
+    let min = clamp(Math.floor(center - spread), floor, ceiling - 1);
+    let max = clamp(Math.ceil(center + spread), min + 1, ceiling);
+    if (max - min < 2) {
+      if (min > floor) min -= 1;
+      else if (max < ceiling) max += 1;
+    }
+    return {
+      min,
+      max,
+      center: Math.round(clamp(center, min, max) * 10) / 10,
+      spread: Math.round(spread * 10) / 10,
+    };
+  }
+
+  // Ten session values inside the band. The pattern is fixed and rotated by a
+  // hash of the account ID, so a session is reproducible but two sessions and
+  // two accounts do not share one constant accuracy.
+  function accuracySeriesFor(band, count, seed = 0) {
+    const values = [];
+    const steps = clamp(Math.round(Number(count) || 10), 1, 50);
+    if (!band || !Number.isFinite(band.min) || !Number.isFinite(band.max)) return values;
+    const pattern = [0.15, 0.55, 0.35, 0.8, 0.45, 0.7, 0.25, 0.6, 0.5, 0.05];
+    const shift = Math.abs(Math.round(Number(seed) || 0)) % pattern.length;
+    for (let index = 0; index < steps; index++) {
+      const fraction = pattern[(index + shift) % pattern.length];
+      const target = band.min + (band.max - band.min) * fraction;
+      values.push(Math.round(clamp(target, band.min, band.max) * 10) / 10);
+    }
+    return values;
+  }
+
+  function accuracySessionGoal(band, index, seed = 0) {
+    const values = accuracySeriesFor(band, 10, seed);
+    if (!values.length) return 0;
+    const position = clamp(Math.round(Number(index) || 1) - 1, 0, values.length - 1);
+    return values[position];
+  }
+
+  // Small within-race movement: accuracy is not a flat line even when the
+  // target for the race is one number. The wave stays inside the session band.
+  function accuracyWave(progress, phase, amplitude = 0.25) {
+    const p = clamp(Number(progress) || 0, 0, 1);
+    const ph = Number(phase) || 0;
+    const amp = clamp(Number(amplitude) || 0, 0, 0.6);
+    return Math.round(Math.sin((p * 1.5 + ph) * Math.PI * 2) * amp * 10) / 10;
+  }
+
+  function accuracyGoalAt(band, sessionGoal, drift, progress, phase) {
+    const goal = Number(sessionGoal);
+    if (!band || !Number.isFinite(goal)) return 0;
+    const value = goal + (Number(drift) || 0) + accuracyWave(progress, phase);
+    return Math.round(clamp(value, band.min, band.max) * 10) / 10;
+  }
+
+  // State saved by the race frame only belongs to the account that wrote it.
+  // Without this check a session snapshot from account A could restore A's
+  // pace, streak and counters after account B has already signed in.
+  function countersBelongToAccount(record, account) {
+    if (!record || typeof record !== 'object') return false;
+    const saved = String(record.account || '').trim().toLowerCase();
+    const current = String(account || '').trim().toLowerCase();
+    if (!current) return !saved;
+    return Boolean(saved) && saved === current;
+  }
 
   /* ==========================================================================
    * 3. PROFILE: WPM AND ACCURACY PER SESSION
@@ -2722,6 +2852,10 @@ All of this only aims at believable statistics. It is your call and your risk.
   // repaints it once this is true, so the boot never touches panel bindings.
   let panelReady = false;
   let accountStats = null;
+  // Average the session ramp starts from. It is updated from the account read
+  // and reset when the account changes; the race frame reads it through the
+  // session snapshot, never from a constant.
+  let accountPaceAverage = 0;
   // Una cuenta nueva debe leer su historico completo antes de la primera
   // carrera; applyPrefs puede dejar un rango con la media corta de persist:nt,
   // pero el mensual es el que demuestra si la cuenta es de 100 o de 50.
@@ -2746,7 +2880,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         return {
           min,
           max,
-          center: Number.isFinite(center) ? Math.round(center) : Math.round((min + max) / 2),
+          center: Number.isFinite(center) ? Math.round(center * 10) / 10 : Math.round((min + max) / 2 * 10) / 10,
         };
       }
     } catch { /* preferencia corrupta: se ignora */ }
@@ -2778,11 +2912,30 @@ All of this only aims at believable statistics. It is your call and your risk.
     ]) disk.remove(key);
     calibratedRange = null;
     calibratedAccuracy = null;
+    // The previous account's accuracy band cannot survive the switch either.
+    CONFIG.accuracy.min = 96;
+    CONFIG.accuracy.max = 98;
+    // Manual WPM/accuracy are account-specific too: a 196 typed for account A
+    // cannot become the plan for account B.
+    CONFIG.calibration.customWpm = 0;
+    CONFIG.calibration.customAccuracy = 0;
+    try {
+      const raw = JSON.parse(disk.get(KEYS.prefs, 'null'));
+      if (raw && typeof raw === 'object' && (raw.customWpm || raw.customAccuracy)) {
+        raw.customWpm = 0;
+        raw.customAccuracy = 0;
+        disk.set(KEYS.prefs, JSON.stringify(raw));
+        log('Cleared the previous account\'s manual WPM/accuracy override.');
+      }
+    } catch {
+      /* corrupt preferences: the automatic path below still applies */
+    }
     // El techo vuelve al historico: el de la cuenta anterior no puede seguir
     // mandando sobre esta.
     CONFIG.wpm.hardCap = Number(CONFIG.calibration.ceilingMin) || 120;
     CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
     accountStats = null;
+    accountPaceAverage = 0;
     calibrationError = '';
     calibrationFailures = 0;
     calibrationRetryAt = 0;
@@ -2794,7 +2947,10 @@ All of this only aims at believable statistics. It is your call and your risk.
   function clearAccountRuntimeStorage() {
     const keys = [
       KEYS.history, KEYS.session, KEYS.tandaLog, KEYS.wpmSeries, KEYS.accSeries,
-      KEYS.wpmCount, KEYS.accCount, KEYS.bufferCount, KEYS.trim, KEYS.season,
+      KEYS.wpmCount, KEYS.accCount, KEYS.trim, KEYS.season,
+      // Account-specific runtime state that lives outside the session snapshot.
+      'ntQueue:raceLog', 'ntQueue:raceLogAccount', 'nta:afkFreeze', 'nta:keepAliveState',
+      'nta:flight',
       DAY_STATE, STUCK_STATE, DQ_BLOCK_STAGE, DQ_BLOCK_UNTIL, DQ_BLOCK_CHECKED_AT,
       BOX_STATE_NEXT, BOX_STATE_LAST, BOX_STATE_READY, BOX_STATE_LOG, BOX_STATE_DIAG,
       BOX_VISIT, BOX_FORCE, 'ntQueue:boxTriedAt', 'ntQueue:boxFailAt', 'ntQueue:lastFail',
@@ -2809,7 +2965,19 @@ All of this only aims at believable statistics. It is your call and your risk.
         if (key && prefixes.some((prefix) => key.startsWith(prefix))) localStorage.removeItem(key);
       }
     } catch {
-      /* almacenamiento bloqueado: el resto del estado ya no se puede leer */
+      /* storage blocked: the rest of the state cannot be read either */
+    }
+    // The garage queue keeps its own working state in sessionStorage. It is
+    // still the previous account's state until this clears it.
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        for (let i = sessionStorage.length - 1; i >= 0; i--) {
+          const key = sessionStorage.key(i);
+          if (key && key.startsWith('ntQueue:')) sessionStorage.removeItem(key);
+        }
+      }
+    } catch {
+      /* session storage blocked: the queue will rebuild its state */
     }
     countReadCache.clear();
     clearPersistRaw();
@@ -2960,12 +3128,18 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { applied: true, range, blocked: false };
   }
 
+  function recentAccuracyHistory() {
+    try {
+      const raw = JSON.parse(disk.get(KEYS.history, '[]'));
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  }
+
   function accuracyRangeFor(value, maxCenter = 100) {
-    const raw = Number(value);
-    if (!Number.isFinite(raw) || raw < 96) return null;
-    const top = clamp(Math.round(maxCenter), 96, 100);
-    const center = clamp(Math.round(raw), 96, top);
-    return { min: Math.max(96, center - 1), max: Math.min(top, center + 1), center };
+    const top = clamp(Math.round(Number(maxCenter) || 100), 97, 100);
+    return accuracyBandFor(value, recentAccuracyHistory(), { floor: 96, ceiling: top });
   }
 
   function applyCalibratedAccuracy(value, options = {}) {
@@ -3155,8 +3329,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     // highestSpeed en persist:nt. El override manual manda; si no hay, la
     // media corta solo puede subir el rango, nunca pisar uno mas alto. Antes
     // esta linea sobreescribia 110-116 con un avgSpeed de 38 en cada recarga.
+    const persisted = readPersistedUser();
     if (CONFIG.calibration.auto) {
-      const persisted = readPersistedUser();
       // El techo va ANTES del rango: con el techo viejo (120) el centro que sale
       // del top se recortaba y la cuenta volvia a escribir a 119 al recargar.
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
@@ -3165,6 +3339,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
         const pace = effectivePaceCenter(persisted);
+        accountPaceAverage = pace.average || persisted.wpm || 0;
         // Sin media leida no hay objetivo que ensenar: el panel no inventa un
         // target detras del que no hay ritmo.
         if (pace.center) applyCalibratedRange(pace.center);
@@ -3176,6 +3351,9 @@ All of this only aims at believable statistics. It is your call and your risk.
           accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
         }
       }
+    }
+    if (persisted && persisted.accuracy) {
+      applyCalibratedAccuracy(persisted.accuracy, { maxCenter: 99 });
     }
     const manualAccuracy = customAccuracy();
     if (manualAccuracy) applyCalibratedAccuracy(manualAccuracy, { allowLower: true });
@@ -3210,18 +3388,47 @@ All of this only aims at believable statistics. It is your call and your risk.
     return next;
   }
 
+  function accountSeed() {
+    const text = readAccountIdentity() || 'guest';
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) | 0;
+    return Math.abs(hash);
+  }
+
+  function generatedSeries(key, values, signature) {
+    let stored = null;
+    try {
+      stored = JSON.parse(disk.get(key, 'null'));
+    } catch {
+      stored = null;
+    }
+    const valid = disk.get(`${key}:signature`) === signature
+      && Array.isArray(stored)
+      && stored.length === values.length
+      && stored.every((value) => Number.isFinite(value));
+    if (valid) return stored;
+    disk.set(key, JSON.stringify(values));
+    disk.set(`${key}:signature`, signature);
+    return values;
+  }
+
+  function accuracySeriesForProfile() {
+    const band = { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max };
+    const seed = accountSeed();
+    const values = Array.from({ length: CONFIG.sessions }, (_, index) =>
+      accuracySessionGoal(band, index + 1, seed));
+    return generatedSeries(KEYS.accSeries, values, `acc:${band.min}:${band.max}:${seed}`);
+  }
+
   const profile = {
     wpm: series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile),
-    accuracy: series(KEYS.accSeries, CONFIG.sessions, CONFIG.accuracy.min, CONFIG.accuracy.max),
+    accuracy: accuracySeriesForProfile(),
 
     get wpmSession() {
       return clamp(readCount(KEYS.wpmCount), 1, this.wpm.length);
     },
     get accSession() {
       return clamp(readCount(KEYS.accCount), 1, this.accuracy.length);
-    },
-    get bufferSession() {
-      return clamp(readCount(KEYS.bufferCount), 1, CONFIG.accuracyBuffers.length);
     },
     get targetWPM() {
       return this.wpm[this.wpmSession - 1];
@@ -3230,66 +3437,95 @@ All of this only aims at believable statistics. It is your call and your risk.
       return this.accuracy[this.accSession - 1];
     },
     get accuracyGoal() {
-      // Un custom de 100% no puede terminar en 100.7 por el buffer: el juego no
-      // permite pasar de 100 y el objetivo quedaria inalcanzable.
-      return Math.min(100, this.targetAccuracy + CONFIG.accuracyBuffers[this.bufferSession - 1]);
+      return this.targetAccuracy;
     },
   };
 
   goalSeriesReady = true;
 
-  // Ritmo y precision de ESTA carrera. La tanda sortea un objetivo y lo comparte
-  // con sus diez carreras; una persona no clava el mismo numero dos veces
-  // seguidas, y una velocidad demasiado plana es justo lo que el anti-cheat del
-  // sitio mira (docs/RESEARCH.md, seccion 1). El desvio se sortea por carrera
-  // dentro de la banda calibrada, asi que la media de la tanda no se mueve.
+  // The first race starts at the account average and the next few climb to the
+  // session target on a smoothstep curve. The ramp key is the number of races
+  // already counted, so a lost race does not skip a step.
+  function sessionPaceStart() {
+    const saved = Number(session && session.paceStartWpm);
+    if (Number.isFinite(saved) && saved > 0) return saved;
+    if (Number.isFinite(accountPaceAverage) && accountPaceAverage > 0) return accountPaceAverage;
+    return sessionTargetWpm();
+  }
+
+  // The target is chosen once per session. `advanceSessions` moves the series
+  // forward after every counted race, so reading `profile.targetWPM` directly
+  // during a race would move the plan under the ramp. The session snapshot is
+  // the value the panel, the log and the engine all use until the next session.
+  function sessionTargetWpm() {
+    const saved = Number(session && session.paceTargetWpm);
+    if (Number.isFinite(saved) && saved > 0) return saved;
+    return profile.targetWPM;
+  }
+
+  function sessionTargetAccuracy() {
+    const saved = Number(session && session.paceAccuracy);
+    if (Number.isFinite(saved) && saved > 0) return saved;
+    return profile.accuracyGoal;
+  }
+
+  function sessionRampWpm(races = session ? session.races : 0) {
+    const start = sessionPaceStart();
+    // A ratchet that saved a lower target must not make the first race slower
+    // than the account's own average. The target can only pull the session up
+    // from where the account already is.
+    const target = Math.max(Number(sessionTargetWpm()) || 0, start);
+    return paceRampTarget(start, target, Number(races) + 1, CONFIG.calibration.rampRaces);
+  }
+
+  // Race pace for one race. The ramp point is the base; the hourly curve and
+  // the per-race drift are applied at race start. The hard ceiling is still the
+  // only upper clamp, so a slower race can actually be slower.
   function raceWpmAt(base, drift) {
     const value = Number(base);
     if (!Number.isFinite(value)) return 0;
-    const min = Math.min(Number(CONFIG.wpm.min) || value, value);
-    const max = Math.max(Number(CONFIG.wpm.max) || value, value);
-    return clamp(Math.round(value + (Number(drift) || 0)), Math.max(1, min), max);
+    const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
+    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    return clamp(Math.round(value + (Number(drift) || 0)), floor, cap);
   }
 
-  // Objetivo de la carrera sin el desvio del dia: centro de la tanda por la
-  // curva horaria, recortado a la banda que el panel declara para la cuenta.
-  // El recorte importa: de noche la curva pide un 5% menos y sin el la carrera
-  // saldria de la banda calibrada, que es justo el numero que el usuario lee.
   function plannedRaceWpmAt(curve = dayCurveAt()) {
-    const curved = Math.round(profile.targetWPM * curve);
-    const band = wpmRangeFor(profile.targetWPM);
-    return band ? clamp(curved, band.min, band.max) : curved;
+    const base = sessionRampWpm();
+    const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
+    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    return clamp(Math.round(base * curve), floor, cap);
   }
 
   function plannedRaceWpm() {
     return plannedRaceWpmAt();
   }
 
-  // La banda manda tambien sobre el desvio: de madrugada el plan ya cae en el
-  // suelo de la banda, y un -2 sin recorte sacaba la carrera del rango que el
-  // panel muestra.
+  // Kept as a debug hook: it now means "the race goal at this base with this
+  // drift", without clipping back into the target band. Slow races are part of
+  // the behaviour, not an accident to be clamped away.
   function raceWpmInBand(planned, drift) {
-    const value = raceWpmAt(planned, drift);
-    const band = wpmRangeFor(profile.targetWPM);
-    return band ? clamp(value, band.min, band.max) : value;
+    return raceWpmAt(planned, drift);
   }
 
-  // Solo lo usa el banco visual: fija la cifra que se pinta sin tocar la
-  // curva horaria ni el desvio de la carrera.
+  // Only the visual bench uses this: it pins the painted value without touching
+  // the hourly curve or the race drift.
   let pinnedRaceTarget = null;
 
   function raceWpm() {
     if (pinnedRaceTarget) return pinnedRaceTarget.wpm;
-    // La hora del dia entra aqui y no en el objetivo de la tanda: la tanda se
-    // calibra una vez y la curva cambia cada hora, asi que el centro sigue
-    // siendo el de la cuenta y lo que se mueve es lo que se teclea ahora.
-    return raceWpmInBand(plannedRaceWpm(), session.raceWpmDrift);
+    return raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
   }
 
   function raceAccuracyGoal() {
     if (pinnedRaceTarget) return pinnedRaceTarget.accuracy;
-    const drift = Number(session.raceAccDrift) || 0;
-    return clamp(profile.accuracyGoal + drift, CONFIG.accuracy.min, 100);
+    const progress = session && session.total > 0 ? session.chars / session.total : 0;
+    return accuracyGoalAt(
+      CONFIG.accuracy,
+      sessionTargetAccuracy(),
+      session.raceAccDrift,
+      progress,
+      session.raceAccPhase
+    );
   }
 
   function pinRaceTarget(wpm, accuracy) {
@@ -3305,11 +3541,18 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function rollRaceDrift() {
-    // +-2 WPM (1% a 196, 2% a 104) y medio punto de precision: suficiente para
-    // que dos carreras no sean la misma foto, pequeño para no mover la tanda.
-    session.raceWpmDrift = randInt(-2, 2);
+    // Most races stay within ±2 WPM of the ramp point. A short dip and now and
+    // then a slower race are part of a human session; both scale with speed.
+    session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
     session.raceAccDrift = randInt(-1, 1) / 2;
-    return { wpm: raceWpm(), accuracy: raceAccuracyGoal(), wpmDrift: session.raceWpmDrift, accDrift: session.raceAccDrift };
+    session.raceAccPhase = Math.random();
+    return {
+      wpm: raceWpm(),
+      accuracy: raceAccuracyGoal(),
+      wpmDrift: session.raceWpmDrift,
+      accDrift: session.raceAccDrift,
+      ramp: sessionRampWpm(),
+    };
   }
 
   function advanceSessions() {
@@ -3322,16 +3565,15 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     const wpmSession = bump(KEYS.wpmCount, profile.wpm.length);
     bump(KEYS.accCount, profile.accuracy.length);
-    bump(KEYS.bufferCount, CONFIG.accuracyBuffers.length);
 
-    // Al cerrar el ciclo se sortean series nuevas.
+    // A full cycle starts a new series for both metrics.
     if (wpmSession === 1) {
       for (const key of [KEYS.wpmSeries, KEYS.accSeries]) {
         disk.remove(key);
         disk.remove(`${key}:signature`);
       }
       profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
-      profile.accuracy = series(KEYS.accSeries, CONFIG.sessions, CONFIG.accuracy.min, CONFIG.accuracy.max);
+      profile.accuracy = accuracySeriesForProfile();
     }
   }
 
@@ -3673,6 +3915,7 @@ All of this only aims at believable statistics. It is your call and your risk.
           currentWpm: persisted.wpm,
           lifetimeWpm,
         });
+        accountPaceAverage = persistedCenter.average || persisted.wpm || 0;
         accountStats = {
           ...persisted,
           wpm: Number(lifetimeWpm) > Number(persisted.wpm) ? lifetimeWpm : persisted.wpm,
@@ -3689,6 +3932,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         return { ...accountStats, reason: null };
       }
       if (lifetimeWpm) {
+        accountPaceAverage = Number(lifetimeWpm) || 0;
         accountStats = {
           wpm: lifetimeWpm,
           targetWpm: lifetimeWpm,
@@ -3728,9 +3972,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     const manualWpm = customWpm();
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
-    // El objetivo es el de la cuenta AHORA, no el numero guardado: quedarse
-    // con el guardado (111 con un top de 230) hacia que la cuenta no llegara
-    // nunca al 85% de su top. El override manual si manda.
+    accountPaceAverage = pace.average || accountPaceAverage;
+    // The target comes from the account as it is now, not from the number saved
+    // on disk: keeping the saved 111 with a 230 top was why the account never
+    // reached its own top share. The manual override still wins.
     const target = manualWpm || pace.center;
 
     if (target) {
@@ -3747,6 +3992,15 @@ All of this only aims at believable statistics. It is your call and your risk.
         // pidio: la fila tiene que enseñar el target del rango que de verdad se
         // teclea, no el que se calculo antes del paso.
         if (accountStats) accountStats.targetWpm = range.center;
+        // A new session starts at the account average, not at the target. While
+        // the ramp is still running the target may follow a fresh account read;
+        // once the session is holding, the plan stays put until the next one.
+        if (session && session.races < Math.max(1, CONFIG.calibration.rampRaces)) {
+          if (session.races === 0) session.paceStartWpm = pace.average || target;
+          session.paceTargetWpm = Math.max(Math.round(pace.average || 0), range.center);
+          session.paceAccuracy = profile.accuracyGoal;
+          if (typeof saveCounters === 'function') saveCounters();
+        }
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
           const recent = Number(stats.currentWpm) || 0;
@@ -3787,7 +4041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (manualAcc) {
       const applied = applyCalibratedAccuracy(manualAcc, { allowLower: true });
       if (applied.applied) {
-        profile.accuracy = series(KEYS.accSeries, CONFIG.sessions, CONFIG.accuracy.min, CONFIG.accuracy.max);
+        profile.accuracy = accuracySeriesForProfile();
         log(`Accuracy set manually: ${manualAcc}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       }
     } else if (stats.accuracy) {
@@ -3799,8 +4053,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       } else {
         const applied = applyCalibratedAccuracy(stats.accuracy, { maxCenter: 99 });
         if (applied.applied) {
-          profile.accuracy = series(KEYS.accSeries, CONFIG.sessions, CONFIG.accuracy.min, CONFIG.accuracy.max);
-          log(`Accuracy auto-calibrated: account average ${stats.accuracy.toFixed(1)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+          profile.accuracy = accuracySeriesForProfile();
+          log(`Accuracy auto-calibrated: account average ${stats.accuracy.toFixed(1)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% for this account's last races; this session aims at ${sessionTargetAccuracy().toFixed(1)}%.`);
         } else if (applied.blocked) {
           log(`Accuracy kept at ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}: the latest average would lower it.`);
         }
@@ -3813,6 +4067,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       log(`Calibration changed the target mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The rest of this session uses the new range.`);
     }
 
+    if (session && session.races < Math.max(1, CONFIG.calibration.rampRaces)) {
+      if (calibratedRange) {
+        session.paceTargetWpm = Math.max(Math.round(accountPaceAverage || 0), calibratedRange.center);
+      }
+      session.paceAccuracy = profile.accuracyGoal;
+    }
     disk.set(KEYS.calibrationAt, String(Date.now()));
     calibrationNeedsAccountRead = false;
     calibrationRaceMark = session ? session.races : 0;
@@ -4239,7 +4499,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       // contador vivo se reinicia al empezar la siguiente.
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
-      target: profile.targetWPM,   // para poder mostrar el desvio de cada carrera
+      target: raceWpm(),   // the race target this row was typed against
       at: Date.now(),
     });
 
@@ -4274,7 +4534,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // paquete oficial llegue despues (otra carrera registrada, una recarga).
     session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm });
     if (session.sumWpmLedger.length > 8) session.sumWpmLedger.shift();
-    session.sumTarget += profile.targetWPM;
+    session.sumTarget += raceWpm();
     session.sumAcc += acc;
     // Contabilidad del nitro de la tanda: una carrera con nitro suma una
     // unidad y los caracteres que el juego escribio por esta copia.
@@ -5923,6 +6183,15 @@ function dayCurveAt(at = Date.now()) {
     closed: false,       // la tanda ya cerro: la siguiente A abre una nueva
     errors: 0,           // fallos cometidos en la carrera actual
     errorBudget: 0,      // fallos que admite esta carrera para clavar el objetivo
+    // Session ramp: the average it starts from is resolved from the account
+    // read and saved with the session snapshot. The race drift and accuracy
+    // phase are drawn at each race start.
+    paceStartWpm: Number(accountPaceAverage) || 0,
+    paceTargetWpm: Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
+    paceAccuracy: Number(profile && profile.accuracyGoal) || 0,
+    raceWpmDrift: 0,
+    raceAccDrift: 0,
+    raceAccPhase: 0,
     trim: clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1),
     // La correccion de ritmo se cierra con el WPM del modelo. El oficial de esa
     // misma carrera puede llegar despues: se guarda de donde se partio para
@@ -6308,6 +6577,13 @@ function dayCurveAt(at = Date.now()) {
     try {
       const saved = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
       if (!saved || !Number.isFinite(saved.at)) return null;
+      // A snapshot from another account is not a resumable session: pace,
+      // streak, accuracy and garage state all belong to the account that wrote
+      // it.
+      if (!countersBelongToAccount(saved, readAccountIdentity())) {
+        localStorage.removeItem(KEYS.session);
+        return null;
+      }
       if (Date.now() - saved.at > CONFIG.sessionResumeMs) {
         localStorage.removeItem(KEYS.session);
         return null;
@@ -6321,6 +6597,7 @@ function dayCurveAt(at = Date.now()) {
   function saveCounters() {
     try {
       localStorage.setItem(KEYS.session, JSON.stringify({
+        account: readAccountIdentity(),
         races: session.races,
         sumRaces: session.sumRaces,
         sumWpm: session.sumWpm,
@@ -6340,6 +6617,9 @@ function dayCurveAt(at = Date.now()) {
         closed: session.closed === true,
         dqStreak: session.dqStreak,
         carefulRaces: session.carefulRaces,
+        paceStartWpm: session.paceStartWpm,
+        paceTargetWpm: session.paceTargetWpm,
+        paceAccuracy: session.paceAccuracy,
         blockRaces: session.blockRaces,
         blockTarget: session.blockTarget,
         breakUntil: session.breakUntil,
@@ -6407,6 +6687,18 @@ function dayCurveAt(at = Date.now()) {
       session.trimBase = savedTrimBase;
       session.trimApplied = savedTrimApplied;
       session.trimTarget = savedTrimTarget;
+    }
+    const savedPaceStart = Number(resumedCounters.paceStartWpm);
+    if (Number.isFinite(savedPaceStart) && savedPaceStart > 0) {
+      session.paceStartWpm = savedPaceStart;
+    }
+    const savedPaceTarget = Number(resumedCounters.paceTargetWpm);
+    if (Number.isFinite(savedPaceTarget) && savedPaceTarget > 0) {
+      session.paceTargetWpm = savedPaceTarget;
+    }
+    const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
+    if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
+      session.paceAccuracy = savedPaceAccuracy;
     }
     session.dqCount = Math.max(0, resumedCounters.dqCount | 0);
     session.closed = resumedCounters.closed === true;
@@ -6651,7 +6943,7 @@ function dayCurveAt(at = Date.now()) {
     // multiplica el retardo, el valor que puede pasarse del techo es el BAJO
     // (escribir mas rapido), no el alto. Un trim viejo y pequeno se sube hasta
     // el suelo en vez de dejarlo planificar por encima del techo.
-    const trim = Math.max(session.trim, Math.max(0.9, profile.targetWPM / paceCap()));
+    const trim = Math.max(session.trim, Math.max(0.9, sessionTargetWpm() / paceCap()));
     const motor = ((correctMs - p * correction) / (1 + p)) * trim;
     // Tras un susto (una DQ o un hueco del guardia) las siguientes carreras se
     // escriben un poco mas despacio: es lo que hace una persona a la que acaban
@@ -6959,7 +7251,7 @@ function dayCurveAt(at = Date.now()) {
 
     const left = content.length - (index + length);
     const perCharMs = 60000 / ((CONFIG.wpm.hardCap - 1) * 5);
-    const planMs = 60000 / (profile.targetWPM * 5);
+    const planMs = 60000 / (sessionTargetWpm() * 5);
     // El precio del nitro es el tiempo que regala, a precio de techo
     // (length * perCharMs), y se reparte entre las teclas que quedan. Si el
     // ritmo planificado ya deja ese hueco de sobra (slack por encima del techo),
@@ -7026,8 +7318,8 @@ function dayCurveAt(at = Date.now()) {
    * 9. LOGS
    * ========================================================================== */
   function logStart() {
-    log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${profile.targetWPM} WPM`);
-    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${profile.accuracyGoal.toFixed(1)}%`);
+    log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
+    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${sessionTargetAccuracy().toFixed(1)}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
     log(`LEGIT pace · ${baseDelay().toFixed(1)} ms/char base · trim x${session.trim.toFixed(2)} · mode AUTO`);
   }
 
@@ -7038,7 +7330,7 @@ function dayCurveAt(at = Date.now()) {
 
     const wpm = wpmNow();
     if (!wpm) return;
-    log(`WPM ${wpmInt(wpm)}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}%/${raceAccuracyGoal().toFixed(1)}% · ${session.chars} keys`);
+    log(`WPM ${wpmInt(wpm)}/${raceWpm()} (session ${sessionTargetWpm()}, ramp ${Math.min(session.races + 1, CONFIG.calibration.rampRaces)}/${CONFIG.calibration.rampRaces}) · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%) · ${session.chars} keys`);
   }
 
 
@@ -7182,6 +7474,11 @@ function dayCurveAt(at = Date.now()) {
     session.xp = 0;               // y el XP acumulado de la tanda
     session.nitroRaces = 0;       // y la contabilidad del nitro de la tanda
     session.nitroCharsTotal = 0;
+    // Every new session climbs from the account's current average again and
+    // picks its own target from the series.
+    session.paceStartWpm = accountPaceAverage || profile.targetWPM;
+    session.paceTargetWpm = Math.max(session.paceStartWpm, profile.targetWPM);
+    session.paceAccuracy = profile.accuracyGoal;
     fatigueAt = Date.now();   // la fatiga cuenta desde el arranque de la tanda
     saveCounters();
     log(reason || 'New session: race counter back to zero.');
@@ -8414,8 +8711,8 @@ function dayCurveAt(at = Date.now()) {
         // Variacion por carrera, sorteada aqui: la tanda mantiene su objetivo y
         // esta carrera es un poco mas rapida o mas lenta que la anterior.
         const race = rollRaceDrift();
-        log(`Race started. Target: ${race.wpm} WPM / ${race.accuracy.toFixed(1)}%`
-          + ` (session ${profile.targetWPM} WPM / ${profile.accuracyGoal.toFixed(1)}%, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
+        const rampStep = Math.min(session.races + 1, Math.max(1, CONFIG.calibration.rampRaces));
+        log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${race.accuracy.toFixed(1)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
         return true;
       }
 
@@ -8910,7 +9207,7 @@ function dayCurveAt(at = Date.now()) {
       const next = trimFor(
         last.serverWpm,
         Number(session.trimBase),
-        Number.isFinite(savedTarget) && savedTarget > 0 ? savedTarget : profile.targetWPM,
+        Number.isFinite(savedTarget) && savedTarget > 0 ? savedTarget : raceWpm(),
       );
       session.trimAt = 0;
       if (Math.abs(next - session.trim) >= 0.002) {
@@ -9098,7 +9395,7 @@ function dayCurveAt(at = Date.now()) {
       log('Race lost before the finish line; it is not counted.');
     } else {
       counted = countRace();
-      log(`Race finished · WPM ${wpmInt(wpmNow())}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}%/${raceAccuracyGoal().toFixed(1)}%`);
+      log(`Race finished · WPM ${wpmInt(wpmNow())}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
       // La fila recien apuntada, para que la calibracion sepa a que carrera
       // pertenece y pueda rehacerse cuando llegue su WPM oficial.
       autocalibrate(counted ? raceHistory[raceHistory.length - 1] : null);
@@ -9119,7 +9416,7 @@ function dayCurveAt(at = Date.now()) {
         todayBump({
           races: 1,
           sumWpm: measured,
-          sumTarget: profile.targetWPM,
+          sumTarget: raceWpm(),
           best: measured,
           bestAcc: measuredAcc,
           clean: 1,
@@ -9613,7 +9910,7 @@ function dayCurveAt(at = Date.now()) {
           // El margen se mide contra el ritmo OBJETIVO, no contra baseDelay():
           // el retardo por tecla ya lleva descontados los fallos y la correccion,
           // y el techo limita caracteres CORRECTOS por minuto, no pulsaciones.
-          const planMs = 60000 / (profile.targetWPM * 5);
+          const planMs = 60000 / (sessionTargetWpm() * 5);
           const slack = Math.max(0, planMs - perCharMs);
           // Reparto con tope: 25 ms de mas por tecla ya es un 25% de freno, y
           // arrastrarlo en las ultimas cuatro teclas se ve. Lo que no quepa se
@@ -12607,15 +12904,20 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.raceTarget = () => ({
     wpm: raceWpm(),
     planned: plannedRaceWpm(),
-    band: wpmRangeFor(profile.targetWPM),
+    band: wpmRangeFor(sessionTargetWpm()),
     curve: dayCurveAt(),
     accuracy: raceAccuracyGoal(),
-    sessionWpm: profile.targetWPM,
-    sessionAccuracy: profile.accuracyGoal,
+    accuracyBand: { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max },
+    sessionWpm: sessionTargetWpm(),
+    sessionAccuracy: sessionTargetAccuracy(),
+    rampFrom: sessionPaceStart(),
+    rampRaces: CONFIG.calibration.rampRaces,
     drift: Number(session.raceWpmDrift) || 0,
     accDrift: Number(session.raceAccDrift) || 0,
   });
   window.__ntaDebug.raceWpmFor = (base, drift) => raceWpmAt(base, drift);
+  window.__ntaDebug.paceRampFor = (start, target, race, races) => paceRampTarget(start, target, race, races);
+  window.__ntaDebug.accuracyBandFor = (value, history) => accuracyBandFor(value, history);
   // Ritmo con desvio recortado a la banda calibrada: el harness comprueba el
   // recorte con el suelo y el techo sin depender de la hora real.
   window.__ntaDebug.raceWpmInBand = (planned, drift) => raceWpmInBand(Number(planned), Number(drift) || 0);
@@ -12628,7 +12930,7 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.paceSample = (target, keys = 2000) => {
     const text = 'the quick brown fox jumps over the lazy dog and then some more words to type ';
     const count = Math.max(2, Math.round(Number(keys) || 2000));
-    const wpm = Number(target) > 0 ? Number(target) : profile.targetWPM;
+    const wpm = Number(target) > 0 ? Number(target) : sessionTargetWpm();
     // El trim y el modo cuidadoso son estado de la tanda, no del modelo: la
     // muestra se toma con los dos neutralizados para que mida la cadencia del
     // motor y no lo que hoy pida la sesion.
@@ -13488,8 +13790,8 @@ function dayCurveAt(at = Date.now()) {
           : null,
       },
       target: {
-        wpm: profile.targetWPM,
-        accuracyGoal: Number(profile.accuracyGoal.toFixed(1)),
+        wpm: sessionTargetWpm(),
+        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
         sample: `${profile.wpmSession}/${profile.wpm.length}`,
       },
       typing: {
@@ -14861,8 +15163,8 @@ function dayCurveAt(at = Date.now()) {
         profile: paceProfile,
         min: tier.min,
         max: tier.max,
-        target: profile.targetWPM,
-        accuracyGoal: Number(profile.accuracyGoal.toFixed(1)),
+        target: sessionTargetWpm(),
+        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
       },
       live: {
         wpm: session.chars > 0 ? Number(wpmNow().toFixed(1)) : null,
@@ -15763,8 +16065,8 @@ function dayCurveAt(at = Date.now()) {
   function paintLiveNumbers(measured, wpm, acc) {
     flashValue(panel.refs.live, measured ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, measured ? `${acc.toFixed(1)}%` : '—');
-    setGood(panel.refs.live, measured ? wpm >= profile.targetWPM * 0.95 : null);
-    setGood(panel.refs.acc, measured ? acc >= profile.accuracyGoal : null);
+    setGood(panel.refs.live, measured ? wpm >= sessionTargetWpm() * 0.95 : null);
+    setGood(panel.refs.acc, measured ? acc >= sessionTargetAccuracy() : null);
 
     // Frescura: cuanto hace que el juego acepto la ultima tecla. Si la carrera
     // sigue viva pero los numeros no se mueven, se dice en ambar y las dos
@@ -15782,7 +16084,7 @@ function dayCurveAt(at = Date.now()) {
     flashValue(panel.refs.liveNowAcc, stale || recentAcc === null ? '—' : `${recentAcc.toFixed(1)}%`);
     setGood(panel.refs.liveNow, stale ? false : null);
     setGood(panel.refs.liveNowAcc,
-      stale ? false : recentAcc === null ? null : recentAcc >= profile.accuracyGoal);
+      stale ? false : recentAcc === null ? null : recentAcc >= sessionTargetAccuracy());
     setTitle(panel.refs.liveNow, stale
       ? frozenWarning
       : recentPace === null
@@ -16196,10 +16498,10 @@ function dayCurveAt(at = Date.now()) {
       const last = raceHistory[raceHistory.length - 1];
 
       if (chars > 0) {
-        const secs = chars / 5 / (profile.targetWPM / 60);
+        const secs = chars / 5 / (sessionTargetWpm() / 60);
         setText(panel.refs.nitro, `${uses}/${races || uses} · ${chars} ch · ${secs.toFixed(1)}s`);
         let title = `Nitro this session: ${uses} of ${races || uses} race${(races || uses) === 1 ? '' : 's'}`
-          + ` · ${chars} characters the game typed for you · about ${secs.toFixed(1)} s at the ${profile.targetWPM} WPM target.`
+          + ` · ${chars} characters the game typed for you · about ${secs.toFixed(1)} s at the ${sessionTargetWpm()} WPM target.`
           + ' It is not free speed: the planner pays it back over the remaining keys.';
         if (last && Number(last.nitroChars) > 0) {
           title += ` Last race: ${Number(last.nitroWords) || 1} word, ${Number(last.nitroChars)} characters.`;
@@ -24647,7 +24949,7 @@ function garagePanelHtml(panelTheme) {
     // son anuncios y no tienen nada que hacer aqui.
     if (!/^\/race(\/|$)/.test(location.pathname)) return;
 
-    log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${profile.targetWPM} WPM / ${profile.accuracyGoal.toFixed(1)}% · hard cap ${CONFIG.wpm.hardCap} WPM`);
+    log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${sessionTargetWpm()} WPM · ramp from ${wpmInt(sessionPaceStart())} over ${CONFIG.calibration.rampRaces} races · accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (session ${sessionTargetAccuracy().toFixed(1)}%) · hard cap ${CONFIG.wpm.hardCap} WPM`);
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');

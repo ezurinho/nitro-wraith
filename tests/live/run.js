@@ -3868,24 +3868,23 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       drifts: [...new Set(draws.map((draw) => draw.wpmDrift))].sort((a, b) => a - b),
       accDrifts: [...new Set(draws.map((draw) => draw.accDrift))].sort((a, b) => a - b),
       samples: [d.raceWpmFor(196, -2), d.raceWpmFor(196, 0), d.raceWpmFor(196, 2)],
-      // El desvio se recorta en la banda que el panel declara, no solo en el
-      // rango del perfil: de madrugada la curva deja el plan en el suelo y un
-      // -2 sacaba la carrera del numero que el usuario lee.
-      bandFloor: d.raceWpmInBand(band.min, -2),
-      bandCeil: d.raceWpmInBand(band.max, 2),
+      // A run starts at the ramp point (the account average in race one) and
+      // the per-race drift is a real value, not clipped back into the target
+      // band: a slower race is allowed.
+      bandFloor: d.raceWpmInBand(196, -2),
+      bandCeil: d.raceWpmInBand(196, 2),
     };
   })()`);
   check('two races in a row do not share the same pace and accuracy',
     raceDrift.drifts.length >= 3 && raceDrift.accDrifts.length >= 2
       && raceDrift.samples.join(',') === '194,196,198'
-      && raceDrift.bandFloor === raceDrift.band.min
-      && raceDrift.bandCeil === raceDrift.band.max
+      && raceDrift.bandFloor === 194 && raceDrift.bandCeil === 198
       && Math.abs(raceDrift.state.wpm
         - (raceDrift.state.planned + raceDrift.state.drift)) <= 2
-      && raceDrift.state.planned >= raceDrift.band.min
-      && raceDrift.state.planned <= raceDrift.band.max
-      && raceDrift.state.wpm >= raceDrift.band.min
-      && raceDrift.state.wpm <= raceDrift.band.max,
+      && raceDrift.state.planned >= Math.min(raceDrift.state.rampFrom, raceDrift.state.sessionWpm)
+      && raceDrift.state.planned <= Math.max(raceDrift.state.rampFrom, raceDrift.state.sessionWpm)
+      && raceDrift.state.accuracy >= raceDrift.state.accuracyBand.min
+      && raceDrift.state.accuracy <= raceDrift.state.accuracyBand.max,
     raceDrift);
 
   // Actividad humana: el ritmo sigue la hora local. No hay dias de descanso:
@@ -9895,7 +9894,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const runtimeKeys = [
       'autoTyperRaceHistory', 'autoTyperSessionCounters', 'autoTyperTandaLog',
       'dynamicWpmValues', 'dynamicAccuracies', 'typingWpmSessionCount',
-      'typingAccuracySessionCount', 'typingAccuracyBufferCount',
+      'typingAccuracySessionCount',
       'autoTyperTrim', 'autoTyperSeason', 'ntQueue:today',
       'ntQueue:todayPart:test', 'ntQueue:dayHist:2026-11-24:test',
       'ntQueue:boxNextAt', 'ntQueue:boxLastAt', 'ntQueue:boxReadyAt',

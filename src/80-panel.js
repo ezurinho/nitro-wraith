@@ -1007,15 +1007,20 @@
   window.__ntaDebug.raceTarget = () => ({
     wpm: raceWpm(),
     planned: plannedRaceWpm(),
-    band: wpmRangeFor(profile.targetWPM),
+    band: wpmRangeFor(sessionTargetWpm()),
     curve: dayCurveAt(),
     accuracy: raceAccuracyGoal(),
-    sessionWpm: profile.targetWPM,
-    sessionAccuracy: profile.accuracyGoal,
+    accuracyBand: { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max },
+    sessionWpm: sessionTargetWpm(),
+    sessionAccuracy: sessionTargetAccuracy(),
+    rampFrom: sessionPaceStart(),
+    rampRaces: CONFIG.calibration.rampRaces,
     drift: Number(session.raceWpmDrift) || 0,
     accDrift: Number(session.raceAccDrift) || 0,
   });
   window.__ntaDebug.raceWpmFor = (base, drift) => raceWpmAt(base, drift);
+  window.__ntaDebug.paceRampFor = (start, target, race, races) => paceRampTarget(start, target, race, races);
+  window.__ntaDebug.accuracyBandFor = (value, history) => accuracyBandFor(value, history);
   // Ritmo con desvio recortado a la banda calibrada: el harness comprueba el
   // recorte con el suelo y el techo sin depender de la hora real.
   window.__ntaDebug.raceWpmInBand = (planned, drift) => raceWpmInBand(Number(planned), Number(drift) || 0);
@@ -1028,7 +1033,7 @@
   window.__ntaDebug.paceSample = (target, keys = 2000) => {
     const text = 'the quick brown fox jumps over the lazy dog and then some more words to type ';
     const count = Math.max(2, Math.round(Number(keys) || 2000));
-    const wpm = Number(target) > 0 ? Number(target) : profile.targetWPM;
+    const wpm = Number(target) > 0 ? Number(target) : sessionTargetWpm();
     // El trim y el modo cuidadoso son estado de la tanda, no del modelo: la
     // muestra se toma con los dos neutralizados para que mida la cadencia del
     // motor y no lo que hoy pida la sesion.
@@ -1888,8 +1893,8 @@
           : null,
       },
       target: {
-        wpm: profile.targetWPM,
-        accuracyGoal: Number(profile.accuracyGoal.toFixed(1)),
+        wpm: sessionTargetWpm(),
+        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
         sample: `${profile.wpmSession}/${profile.wpm.length}`,
       },
       typing: {
@@ -3261,8 +3266,8 @@
         profile: paceProfile,
         min: tier.min,
         max: tier.max,
-        target: profile.targetWPM,
-        accuracyGoal: Number(profile.accuracyGoal.toFixed(1)),
+        target: sessionTargetWpm(),
+        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
       },
       live: {
         wpm: session.chars > 0 ? Number(wpmNow().toFixed(1)) : null,
@@ -4163,8 +4168,8 @@
   function paintLiveNumbers(measured, wpm, acc) {
     flashValue(panel.refs.live, measured ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, measured ? `${acc.toFixed(1)}%` : '—');
-    setGood(panel.refs.live, measured ? wpm >= profile.targetWPM * 0.95 : null);
-    setGood(panel.refs.acc, measured ? acc >= profile.accuracyGoal : null);
+    setGood(panel.refs.live, measured ? wpm >= sessionTargetWpm() * 0.95 : null);
+    setGood(panel.refs.acc, measured ? acc >= sessionTargetAccuracy() : null);
 
     // Frescura: cuanto hace que el juego acepto la ultima tecla. Si la carrera
     // sigue viva pero los numeros no se mueven, se dice en ambar y las dos
@@ -4182,7 +4187,7 @@
     flashValue(panel.refs.liveNowAcc, stale || recentAcc === null ? '—' : `${recentAcc.toFixed(1)}%`);
     setGood(panel.refs.liveNow, stale ? false : null);
     setGood(panel.refs.liveNowAcc,
-      stale ? false : recentAcc === null ? null : recentAcc >= profile.accuracyGoal);
+      stale ? false : recentAcc === null ? null : recentAcc >= sessionTargetAccuracy());
     setTitle(panel.refs.liveNow, stale
       ? frozenWarning
       : recentPace === null
@@ -4596,10 +4601,10 @@
       const last = raceHistory[raceHistory.length - 1];
 
       if (chars > 0) {
-        const secs = chars / 5 / (profile.targetWPM / 60);
+        const secs = chars / 5 / (sessionTargetWpm() / 60);
         setText(panel.refs.nitro, `${uses}/${races || uses} · ${chars} ch · ${secs.toFixed(1)}s`);
         let title = `Nitro this session: ${uses} of ${races || uses} race${(races || uses) === 1 ? '' : 's'}`
-          + ` · ${chars} characters the game typed for you · about ${secs.toFixed(1)} s at the ${profile.targetWPM} WPM target.`
+          + ` · ${chars} characters the game typed for you · about ${secs.toFixed(1)} s at the ${sessionTargetWpm()} WPM target.`
           + ' It is not free speed: the planner pays it back over the remaining keys.';
         if (last && Number(last.nitroChars) > 0) {
           title += ` Last race: ${Number(last.nitroWords) || 1} word, ${Number(last.nitroChars)} characters.`;
