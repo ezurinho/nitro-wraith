@@ -230,16 +230,22 @@
   })();
 
   function saveVisualPrefs() {
-    disk.set(KEYS.visuals, JSON.stringify(visualPrefs));
+    return disk.set(KEYS.visuals, JSON.stringify(visualPrefs));
   }
 
   function setVisualPref(key, value, options = {}) {
+    const previous = visualPrefs;
     const next = normalizeVisualPrefs({ ...visualPrefs, [key]: value });
-    if (JSON.stringify(next) === JSON.stringify(visualPrefs)) return false;
-    visualPrefs = next;
-    if (options.persist !== false) saveVisualPrefs();
-    if (typeof paintTheme === 'function') paintTheme();
-    if (typeof schedulePanelReclamp === 'function') schedulePanelReclamp();
+    if (JSON.stringify(next) === JSON.stringify(previous)) return false;
+    const repaint = () => {
+      if (typeof paintTheme === 'function') paintTheme();
+      if (typeof paintVisualControls === 'function') paintVisualControls();
+      if (typeof schedulePanelReclamp === 'function') schedulePanelReclamp();
+    };
+    if (!applyPersistedToggle('Display settings', previous, next,
+      (prefs) => { visualPrefs = prefs; },
+      options.persist === false ? null : saveVisualPrefs, repaint)) return false;
+    repaint();
     return true;
   }
 
