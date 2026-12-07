@@ -2,6 +2,10 @@
   "name": "nitro-wraith",
   "version": "8.14.175",
   "private": true,
+  "overrides": {
+    "glob": "^15.0.2",
+    "minimatch": "^11.0.10"
+  },
   "description": "NITRO WRAITH — human-paced Nitro Type userscript and browser harness",
   "scripts": {
     "build": "node tools/build.js",
