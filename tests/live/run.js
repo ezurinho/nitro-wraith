@@ -3387,8 +3387,17 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && calibration.stored.min === 190 && calibration.stored.max === 202
       && calibration.stored.center === 196,
     calibration);
+  // The band is centered on the account's 98.7% average and widened by the
+  // accuracy of the last races this browser recorded for it. The old fixed
+  // 96-98 band is gone, so the assertion follows the stored band instead of
+  // naming one draw.
   check('accuracy calibration applies the account average',
-    calibration.acc === '98-99%' && calibration.storedAcc && calibration.storedAcc.min === 98 && calibration.storedAcc.max === 99,
+    calibration.storedAcc
+      && calibration.storedAcc.center > 98
+      && calibration.storedAcc.min >= 96 && calibration.storedAcc.max <= 100
+      && calibration.storedAcc.max >= 99
+      && calibration.storedAcc.max > calibration.storedAcc.min
+      && calibration.acc === `${calibration.storedAcc.min}-${calibration.storedAcc.max}%`,
     calibration);
   check('LOG shows the last calibration',
     calibration.logWpm === '190-202 WPM' && calibration.logWhen !== 'never', calibration);
@@ -3535,6 +3544,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       paceSource: shadow.querySelector('[data-field="paceSource"]').textContent,
       auto: w.__ntaDebug.autoPace(),
       stored: JSON.parse(w.localStorage.getItem('autoTyperPrefs') || '{}'),
+      storedAcc: JSON.parse(w.localStorage.getItem('autoTyperCalibratedAccuracy') || 'null'),
     });
     set(wpmInput, '118');
     await new Promise((resolve) => setTimeout(resolve, 120));
@@ -3555,13 +3565,19 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /manual · 118 wpm/.test(customPace.wpm.paceSource),
     customPace.wpm);
   check('custom accuracy overrides the automatic range and persists',
-    customPace.both.acc === '99-100%'
+    customPace.both.storedAcc
+      && customPace.both.storedAcc.center === 100
+      && customPace.both.storedAcc.max === 100
+      && customPace.both.acc === `${customPace.both.storedAcc.min}-100%`
       && customPace.both.auto.custom.accuracy === 100
       && customPace.both.stored.customAccuracy === 100,
     customPace.both);
   check('clearing both custom values returns to automatic calibration',
     customPace.cleared.range === '190-202'
-      && customPace.cleared.acc === '98-99%'
+      && customPace.cleared.storedAcc
+      && customPace.cleared.storedAcc.center > 98
+      && customPace.cleared.storedAcc.max >= 99
+      && customPace.cleared.acc === `${customPace.cleared.storedAcc.min}-${customPace.cleared.storedAcc.max}%`
       && customPace.cleared.auto.custom.wpm === 0
       && customPace.cleared.auto.custom.accuracy === 0
       && customPace.values.wpm === '' && customPace.values.acc === '',
@@ -3847,7 +3863,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('the typing engine really reaches the top-based pace, not just the label',
     paceSamples.every((sample) => Math.abs(sample.wpm - sample.target) <= sample.target * 0.04),
-    paceSamples.map((sample) => `${sample.target} -> ${sample.wpm} (${sample.msPerChar} ms/char)`).join(' · '));
+    paceSamples.map((sample) => `${sample.target} -> ${sample.wpm} (raw ${sample.rawWpm}, ${sample.msPerChar} ms/char, ${sample.accuracy}% acc)`).join(' · '));
   check('the cadence at the top-based pace stays far above the 10 ms floor',
     paceSamples.every((sample) => sample.msPerChar > 20),
     paceSamples.map((sample) => `${sample.target} -> ${sample.msPerChar} ms`).join(' · '));
@@ -3881,8 +3897,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && raceDrift.bandFloor === 194 && raceDrift.bandCeil === 198
       && Math.abs(raceDrift.state.wpm
         - (raceDrift.state.planned + raceDrift.state.drift)) <= 2
-      && raceDrift.state.planned >= Math.min(raceDrift.state.rampFrom, raceDrift.state.sessionWpm)
-      && raceDrift.state.planned <= Math.max(raceDrift.state.rampFrom, raceDrift.state.sessionWpm)
+      // The first races follow the ramp point, then the clock curve; the
+      // session target is not reached until the ramp ends.
+      && raceDrift.state.planned === Math.round(raceDrift.state.ramp * raceDrift.state.curve)
       && raceDrift.state.accuracy >= raceDrift.state.accuracyBand.min
       && raceDrift.state.accuracy <= raceDrift.state.accuracyBand.max,
     raceDrift);
@@ -3925,11 +3942,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && calendar.curveRange.every((value) => value >= 0.95 && value <= 1),
     calendar.curveRange);
   check('the race target follows the clock, the session target does not',
-    calendar.race.planned
-      === Math.min(calendar.race.band.max,
-        Math.max(calendar.race.band.min,
-          Math.round(calendar.race.sessionWpm * calendar.now.curve))),
-    `${calendar.race.sessionWpm} -> ${calendar.race.wpm} at curve ${calendar.now.curve}`);
+    calendar.race.planned === Math.round(calendar.race.ramp * calendar.now.curve)
+      && calendar.race.wpm === calendar.race.planned + calendar.race.drift
+      && calendar.race.sessionWpm > 0,
+    `${calendar.race.ramp} ramp x ${calendar.now.curve} = ${calendar.race.planned}; session ${calendar.race.sessionWpm}`);
 
   // Cuando el trinquete conserva un rango mas alto, la fila no puede seguir
   // enseñando la media corta como si fuera el objetivo: avg, target y top van
@@ -4014,9 +4030,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a lower profile average cannot pull an established target down',
-    persisted.range === '190-202' && persisted.acc === '98-99%'
+    persisted.range === '190-202'
       && persisted.stored && persisted.stored.min === 190 && persisted.stored.max === 202
-      && persisted.storedAcc && persisted.storedAcc.min === 98 && persisted.storedAcc.max === 99,
+      && persisted.storedAcc && persisted.storedAcc.center > 98
+      && persisted.storedAcc.max >= 99 && persisted.storedAcc.min >= 96
+      && persisted.acc === `${persisted.storedAcc.min}-${persisted.storedAcc.max}%`,
     persisted);
 
   // La instalacion que ya guardo 190-202 con una media de 120 y un top de 230:
@@ -4059,6 +4077,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         range: shadow.querySelector('[data-field="calWpm"]').textContent,
         account: shadow.querySelector('[data-field="calAccount"]').textContent,
         planned: plan.wpm,
+        ramp: plan.ramp,
+        curve: plan.curve,
+        sessionWpm: plan.sessionWpm,
         band: plan.band,
       };
     } finally {
@@ -4073,8 +4094,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     /196 target/.test(upgradePath.account)
       && upgradeBand.min >= 180
       && upgradeBand.max <= 210
-      && upgradePath.planned <= upgradePath.band.max
-      && upgradePath.planned >= upgradePath.band.min,
+      && upgradePath.sessionWpm === 196
+      // Race one is the start of the ramp, not the session target yet.
+      && upgradePath.planned === Math.round(upgradePath.ramp * upgradePath.curve),
     upgradePath);
 
   // La otra mitad del reporte: media 130 y top 230 con el rango guardado en
@@ -4663,11 +4685,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const withModel = d.autocalibrate();
     const pending = JSON.parse(w.localStorage.getItem('autoTyperSessionCounters') || '{}');
 
-    // La cola avanza la serie al cerrar, antes del paquete: hay que reproducir
-    // ese cambio para que la re-derivacion no use el objetivo de la siguiente.
+    // The queue advances the series at close and the next session opens with
+    // its own target; the official packet still corrects against the target of
+    // the race it belongs to.
     let advanced = d.trimState().target;
-    for (let i = 0; i < 7 && advanced === withModel.target; i++) {
-      advanced = d.advanceSessions().target;
+    for (let i = 0; i < 12 && advanced === before.target; i++) {
+      d.advanceSessions();
+      d.freshTanda('trim target test');
+      advanced = d.trimState().target;
     }
 
     // Un oficial muy por encima del objetivo separa la correccion correcta de
