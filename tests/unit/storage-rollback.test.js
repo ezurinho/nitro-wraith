@@ -90,16 +90,30 @@ test('a successful save keeps the new value and stays quiet', () => {
   assert.equal(helper.notices.length, 0);
 });
 
-test('a save wrapper that returns nothing still keeps the new value', () => {
-  const helper = loadHelper({ saved: true });
-  let value = false;
-  const changed = helper.applyPersistedToggle(
-    'AFK farming', value, true, (next) => { value = next; }, () => undefined, helper.repaint,
-  );
-  assert.equal(changed, true);
-  assert.equal(value, true, 'the switch stays where the user put it');
-  assert.equal(helper.paints(), 0);
-  assert.equal(helper.notices.length, 0);
+test('the AFK save wrappers return the disk result', () => {
+  const saveStart = source.indexOf('  function saveQueuePref');
+  const saveEnd = source.indexOf('  // Se aplica ANTES', saveStart);
+  assert.ok(saveStart > 0 && saveEnd > saveStart, 'the AFK save wrappers are where the test expects them');
+  const saveBlock = source.slice(saveStart, saveEnd);
+  const load = (saved) => {
+    const sandbox = {
+      KEYS: { prefs: 'prefs' },
+      PREFS_SCHEMA: 2,
+      disk: { get: () => null, set: () => saved },
+    };
+    return vm.runInNewContext(
+      `${saveBlock}\n;({ saveBackgroundFarmPref, saveKeepAlivePref });`,
+      sandbox,
+      { filename: 'nitro-save-wrappers.js' },
+    );
+  };
+
+  const failing = load(false);
+  assert.equal(failing.saveBackgroundFarmPref(true), false);
+  assert.equal(failing.saveKeepAlivePref(true), false);
+  const passing = load(true);
+  assert.equal(passing.saveBackgroundFarmPref(true), true);
+  assert.equal(passing.saveKeepAlivePref(true), true);
 });
 
 test('the Auto nitro setter restores CONFIG when its save fails', () => {
