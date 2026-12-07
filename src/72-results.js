@@ -1120,7 +1120,7 @@
     const next = on === true;
     if (!applyPersistedToggle('Sound alerts', sfxOn, next,
       (value) => { sfxOn = value; },
-      () => disk.set(KEYS.sfx, next ? '1' : '0'))) return false;
+      () => disk.set(KEYS.sfx, next ? '1' : '0'), paintConfig)) return false;
 
     // El chip del sonido ya no existe: el sonido es un interruptor mas del cajon.
     paintConfig();

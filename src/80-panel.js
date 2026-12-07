@@ -102,7 +102,7 @@
 
     const saved = applyPersistedToggle(
       'Auto nitro', CONFIG.useNitro, next, (value) => { CONFIG.useNitro = value; },
-      options.persist === false ? null : savePrefs);
+      options.persist === false ? null : savePrefs, paintConfig);
     if (!saved) return false;
     paintConfig();
     log(next
@@ -118,7 +118,7 @@
     nitroPreview = null;
     const saved = applyPersistedToggle(
       'Nitro strategy', CONFIG.nitroStrategy, next, (choice) => { CONFIG.nitroStrategy = choice; },
-      options.persist === false ? null : savePrefs);
+      options.persist === false ? null : savePrefs, paintConfig);
     if (!saved) return false;
     paintConfig();
     log(`Nitro strategy: ${next}.`);
@@ -3072,7 +3072,7 @@
           const previous = CONFIG[key].enabled !== false;
           const next = !previous;
           if (!applyPersistedToggle(key, previous, next,
-            (value) => { CONFIG[key].enabled = value; }, savePrefs)) return;
+            (value) => { CONFIG[key].enabled = value; }, savePrefs, paintConfig)) return;
           paintConfig();
           log(`${key} ${next ? 'on' : 'off'}.`);
         } else if (chip.dataset.act === 'export') {

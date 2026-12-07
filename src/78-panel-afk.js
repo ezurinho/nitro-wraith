@@ -262,7 +262,7 @@
     const apply = () => {
       if (!applyPersistedToggle('Desktop alerts', previous, next,
         (value) => { CONFIG.notifications.enabled = value; },
-        () => savePrefFlag('notifications', next))) return false;
+        () => savePrefFlag('notifications', next), paintConfig)) return false;
       paintConfig();
       log(next
         ? 'Desktop alerts: on. Permission granted; DQ, site blocks and the AFK guard will notify.'
@@ -453,7 +453,7 @@
 
     if (!applyPersistedToggle('AFK keep-alive', CONFIG.queue.keepAlive, next,
       (value) => { CONFIG.queue.keepAlive = value; },
-      options.persist === false ? null : () => saveKeepAlivePref(next))) return false;
+      options.persist === false ? null : () => saveKeepAlivePref(next), paintConfig)) return false;
     if (next) {
       // El click del interruptor es el gesto que Chrome exige para el audio.
       // Sin AFK no se crea: la opcion queda guardada y espera a que AFK se
@@ -479,7 +479,7 @@
 
     if (!applyPersistedToggle('AFK farming', CONFIG.queue.backgroundFarm, next,
       (value) => { CONFIG.queue.backgroundFarm = value; },
-      options.persist === false ? null : () => saveBackgroundFarmPref(next))) return false;
+      options.persist === false ? null : () => saveBackgroundFarmPref(next), paintConfig)) return false;
     // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
     // carrera por un freeze. El clic de AFK en este panel es el gesto que el
     // navegador exige para el AudioContext, asi que enciende el keep-alive y el
@@ -503,7 +503,7 @@
 
     if (!applyPersistedToggle('AFK interlock', CONFIG.queue.afkRequireKeepAlive, next,
       (value) => { CONFIG.queue.afkRequireKeepAlive = value; },
-      options.persist === false ? null : () => savePrefFlag('afkRequireKeepAlive', next))) return false;
+      options.persist === false ? null : () => savePrefFlag('afkRequireKeepAlive', next), paintConfig)) return false;
     paintConfig();
     log(next
       ? 'AFK interlock: hidden races now require a confirmed running keep-alive.'
@@ -518,7 +518,7 @@
 
     if (!applyPersistedToggle('AFK safety guard', CONFIG.queue.afkFreezeGuard, next,
       (value) => { CONFIG.queue.afkFreezeGuard = value; },
-      options.persist === false ? null : () => savePrefFlag('afkFreezeGuard', next))) return false;
+      options.persist === false ? null : () => savePrefFlag('afkFreezeGuard', next), paintConfig)) return false;
     paintConfig();
     log(next
       ? 'AFK safety guard: on. A DQ within 15 min of a freeze turns AFK farming off.'

@@ -26,6 +26,18 @@ const setterEnd = panelSource.indexOf('  function setNitroStrategy', setterStart
 assert.ok(setterStart > 0 && setterEnd > setterStart, 'the Auto nitro setter is where the test expects it');
 const setterBlock = panelSource.slice(setterStart, setterEnd);
 
+const stateSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', '50-state.js'), 'utf8');
+const activeStart = stateSource.indexOf('  function setActiveOn');
+const activeEnd = stateSource.indexOf('  function setActiveHour', activeStart);
+assert.ok(activeStart > 0 && activeEnd > activeStart, 'the active-hours setter is where the test expects it');
+const activeBlock = stateSource.slice(activeStart, activeEnd);
+
+const sessionSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', '70-session.js'), 'utf8');
+const budgetStart = sessionSource.indexOf('  function setDailyRaceLimit');
+const budgetEnd = sessionSource.indexOf('  function setDailyXpLimit', budgetStart);
+assert.ok(budgetStart > 0 && budgetEnd > budgetStart, 'the daily-budget setter is where the test expects it');
+const budgetBlock = sessionSource.slice(budgetStart, budgetEnd);
+
 function loadHelper({ saved }) {
   const notices = [];
   let paints = 0;
@@ -42,6 +54,7 @@ function loadHelper({ saved }) {
     applyPersistedToggle,
     notices,
     paints: () => paints,
+    repaint: () => { paints += 1; },
     saved,
   };
 }
@@ -50,7 +63,7 @@ test('a failed save restores the old value', () => {
   const helper = loadHelper({ saved: false });
   let value = false;
   const changed = helper.applyPersistedToggle(
-    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved,
+    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved, helper.repaint,
   );
   assert.equal(changed, false);
   assert.equal(value, false);
@@ -64,7 +77,7 @@ test('a successful save keeps the new value and stays quiet', () => {
   const helper = loadHelper({ saved: true });
   let value = false;
   const changed = helper.applyPersistedToggle(
-    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved,
+    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved, helper.repaint,
   );
   assert.equal(changed, true);
   assert.equal(value, true);
@@ -96,6 +109,57 @@ test('the Auto nitro setter restores CONFIG when its save fails', () => {
   assert.doesNotMatch(notices.join('\n'), /Auto nitro: on/);
 });
 
+test('the active-hours switch restores its previous state when the save fails', () => {
+  const session = { activeOn: false, activeStart: 8, activeEnd: 23 };
+  const notices = [];
+  let paints = 0;
+  let scheduled = 0;
+  const sandbox = {
+    session,
+    disk: { set: () => false },
+    KEYS: { activeOn: 'activeOn' },
+    updatePanel: () => { paints += 1; },
+    log: (...args) => notices.push(args.join(' ')),
+    scheduleActiveResume: () => { scheduled += 1; },
+  };
+  const { setActiveOn } = vm.runInNewContext(
+    `${helperBlock}\n${activeBlock}\n;({ setActiveOn });`,
+    sandbox,
+    { filename: 'nitro-state.js' },
+  );
+
+  assert.equal(setActiveOn(true), false);
+  assert.equal(session.activeOn, false, 'the switch is back at off');
+  assert.equal(paints, 1, 'the queue panel was repainted at the restored value');
+  assert.equal(scheduled, 0, 'no resume timer was armed for a setting that did not persist');
+  assert.match(notices.join('\n'), /Active hours was not saved and has been reverted/);
+});
+
+test('the daily race budget restores its previous value when the save fails', () => {
+  const session = { dailyRaceLimit: 100 };
+  let paints = 0;
+  let counters = 0;
+  const sandbox = {
+    session,
+    clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
+    disk: { set: () => false },
+    KEYS: { dailyRaceLimit: 'dailyRaceLimit' },
+    updatePanel: () => { paints += 1; },
+    saveCounters: () => { counters += 1; },
+    log: () => {},
+  };
+  const { setDailyRaceLimit } = vm.runInNewContext(
+    `${helperBlock}\n${budgetBlock}\n;({ setDailyRaceLimit });`,
+    sandbox,
+    { filename: 'nitro-session.js' },
+  );
+
+  assert.equal(setDailyRaceLimit(300), false);
+  assert.equal(session.dailyRaceLimit, 100, 'the budget is back at its old value');
+  assert.equal(paints, 1, 'the panel was repainted at the restored value');
+  assert.equal(counters, 0, 'the counters were not saved for a budget that did not persist');
+});
+
 test('a caller can repaint its own view after a failed save', () => {
   const helper = loadHelper({ saved: false });
   let value = true;
@@ -114,7 +178,7 @@ test('an unchanged toggle does not write or paint', () => {
   const helper = loadHelper({ saved: false });
   let value = true;
   const changed = helper.applyPersistedToggle(
-    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved,
+    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved, helper.repaint,
   );
   assert.equal(changed, false);
   assert.equal(value, true);

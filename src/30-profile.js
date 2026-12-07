@@ -650,7 +650,7 @@
 
   // A switch that could not be written must not stay on: the next reload
   // would silently undo it. Restore the previous value and say why.
-  function applyPersistedToggle(label, previous, next, assign, save, repaint = paintConfig) {
+  function applyPersistedToggle(label, previous, next, assign, save, repaint) {
     if (previous === next) return false;
     assign(next);
     if (!save || save()) return true;

@@ -3061,7 +3061,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   // A switch that could not be written must not stay on: the next reload
   // would silently undo it. Restore the previous value and say why.
-  function applyPersistedToggle(label, previous, next, assign, save, repaint = paintConfig) {
+  function applyPersistedToggle(label, previous, next, assign, save, repaint) {
     if (previous === next) return false;
     assign(next);
     if (!save || save()) return true;
@@ -6079,10 +6079,11 @@ function dayCurveAt(at = Date.now()) {
 
   function setActiveOn(on, quiet = false) {
     const next = on === true;
-    if (next === session.activeOn) return;
+    if (next === session.activeOn) return false;
 
-    session.activeOn = next;
-    disk.set(KEYS.activeOn, next ? '1' : '0');
+    if (!applyPersistedToggle('Active hours', session.activeOn, next,
+      (value) => { session.activeOn = value; },
+      () => disk.set(KEYS.activeOn, next ? '1' : '0'), updatePanel)) return false;
     if (!next && activeResumeTimer) {
       clearLater(activeResumeTimer);
       activeResumeTimer = 0;
@@ -6094,18 +6095,21 @@ function dayCurveAt(at = Date.now()) {
     }
     updatePanel();
     if (next) scheduleActiveResume();
+    return true;
   }
 
   function setActiveHour(which, hour, quiet = false) {
     const next = clamp(hour | 0, 0, 23);
     const field = which === 'start' ? 'activeStart' : 'activeEnd';
-    if (session[field] === next) return;
+    if (session[field] === next) return false;
 
-    session[field] = next;
-    disk.set(which === 'start' ? KEYS.activeStart : KEYS.activeEnd, String(next));
+    if (!applyPersistedToggle('Active hours', session[field], next,
+      (value) => { session[field] = value; },
+      () => disk.set(which === 'start' ? KEYS.activeStart : KEYS.activeEnd, String(next)), updatePanel)) return false;
     if (!quiet) log(`Active hours: ${padHour(session.activeStart)}–${padHour(session.activeEnd)}.`);
     updatePanel();
     if (session.activeOn) scheduleActiveResume();
+    return true;
   }
 
   const limitReached = () => sessionLimitReached({
@@ -7053,12 +7057,14 @@ function dayCurveAt(at = Date.now()) {
   // "tope" del panel y sobrevive a las recargas.
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
-    if (next === session.raceLimit) return;
+    if (next === session.raceLimit) return false;
 
-    session.raceLimit = next;
-    disk.set(KEYS.raceLimit, String(next));
+    if (!applyPersistedToggle('Session race limit', session.raceLimit, next,
+      (limit) => { session.raceLimit = limit; },
+      () => disk.set(KEYS.raceLimit, String(next)), updatePanel)) return false;
     log(next ? `Session limit: ${next} races.` : 'Session limit: none.');
     updatePanel();
+    return true;
   }
 
   // Mismo contrato que el tope de carreras, en minutos. Vive en localStorage y
@@ -7067,10 +7073,11 @@ function dayCurveAt(at = Date.now()) {
   // no puede cerrar en el acto una tanda que empezo antes.
   function setTimeLimit(value) {
     const next = clamp(value | 0, 0, 1440);
-    if (next === session.timeLimit) return;
+    if (next === session.timeLimit) return false;
 
-    session.timeLimit = next;
-    disk.set(KEYS.timeLimit, String(next));
+    if (!applyPersistedToggle('Session time limit', session.timeLimit, next,
+      (limit) => { session.timeLimit = limit; },
+      () => disk.set(KEYS.timeLimit, String(next)), updatePanel)) return false;
 
     if (next && !session.tandaStartedAt && session.races > 0) {
       session.tandaStartedAt = Date.now();
@@ -7079,6 +7086,7 @@ function dayCurveAt(at = Date.now()) {
 
     log(next ? `Session time limit: ${next} min.` : 'Session time limit: none.');
     updatePanel();
+    return true;
   }
 
   // Tercer tope, en XP: el unico que no depende del reloj sino de lo que el
@@ -7086,36 +7094,42 @@ function dayCurveAt(at = Date.now()) {
   // estimacion (ver noteSessionXp).
   function setXpLimit(value) {
     const next = clamp(value | 0, 0, 1000000);
-    if (next === session.xpLimit) return;
+    if (next === session.xpLimit) return false;
 
-    session.xpLimit = next;
-    disk.set(KEYS.xpLimit, String(next));
+    if (!applyPersistedToggle('Session XP limit', session.xpLimit, next,
+      (limit) => { session.xpLimit = limit; },
+      () => disk.set(KEYS.xpLimit, String(next)), updatePanel)) return false;
     log(next ? `Session XP limit: ${next.toLocaleString()} XP.` : 'Session XP limit: none.');
     updatePanel();
+    return true;
   }
 
   // Presupuesto del dia. Se guarda aparte de los contadores de la tanda: no
   // vuelve a cero al abrir una sesion nueva, solo al cambiar la fecha.
   function setDailyRaceLimit(value) {
     const next = clamp(value | 0, 0, 2000);
-    if (next === session.dailyRaceLimit) return;
+    if (next === session.dailyRaceLimit) return false;
 
-    session.dailyRaceLimit = next;
-    disk.set(KEYS.dailyRaceLimit, String(next));
+    if (!applyPersistedToggle('Daily race budget', session.dailyRaceLimit, next,
+      (limit) => { session.dailyRaceLimit = limit; },
+      () => disk.set(KEYS.dailyRaceLimit, String(next)), updatePanel)) return false;
     saveCounters();
     log(next ? `Daily race budget: ${next} races.` : 'Daily race budget: none.');
     updatePanel();
+    return true;
   }
 
   function setDailyXpLimit(value) {
     const next = clamp(value | 0, 0, 10000000);
-    if (next === session.dailyXpLimit) return;
+    if (next === session.dailyXpLimit) return false;
 
-    session.dailyXpLimit = next;
-    disk.set(KEYS.dailyXpLimit, String(next));
+    if (!applyPersistedToggle('Daily XP budget', session.dailyXpLimit, next,
+      (limit) => { session.dailyXpLimit = limit; },
+      () => disk.set(KEYS.dailyXpLimit, String(next)), updatePanel)) return false;
     saveCounters();
     log(next ? `Daily XP budget: ${next.toLocaleString()} XP.` : 'Daily XP budget: none.');
     updatePanel();
+    return true;
   }
 
   // Suma el XP de una carrera a la tanda. Lo llaman los dos caminos por los que
@@ -9805,7 +9819,7 @@ function dayCurveAt(at = Date.now()) {
     const next = on === true;
     if (!applyPersistedToggle('Sound alerts', sfxOn, next,
       (value) => { sfxOn = value; },
-      () => disk.set(KEYS.sfx, next ? '1' : '0'))) return false;
+      () => disk.set(KEYS.sfx, next ? '1' : '0'), paintConfig)) return false;
 
     // El chip del sonido ya no existe: el sonido es un interruptor mas del cajon.
     paintConfig();
@@ -10081,7 +10095,7 @@ function dayCurveAt(at = Date.now()) {
     const apply = () => {
       if (!applyPersistedToggle('Desktop alerts', previous, next,
         (value) => { CONFIG.notifications.enabled = value; },
-        () => savePrefFlag('notifications', next))) return false;
+        () => savePrefFlag('notifications', next), paintConfig)) return false;
       paintConfig();
       log(next
         ? 'Desktop alerts: on. Permission granted; DQ, site blocks and the AFK guard will notify.'
@@ -10272,7 +10286,7 @@ function dayCurveAt(at = Date.now()) {
 
     if (!applyPersistedToggle('AFK keep-alive', CONFIG.queue.keepAlive, next,
       (value) => { CONFIG.queue.keepAlive = value; },
-      options.persist === false ? null : () => saveKeepAlivePref(next))) return false;
+      options.persist === false ? null : () => saveKeepAlivePref(next), paintConfig)) return false;
     if (next) {
       // El click del interruptor es el gesto que Chrome exige para el audio.
       // Sin AFK no se crea: la opcion queda guardada y espera a que AFK se
@@ -10298,7 +10312,7 @@ function dayCurveAt(at = Date.now()) {
 
     if (!applyPersistedToggle('AFK farming', CONFIG.queue.backgroundFarm, next,
       (value) => { CONFIG.queue.backgroundFarm = value; },
-      options.persist === false ? null : () => saveBackgroundFarmPref(next))) return false;
+      options.persist === false ? null : () => saveBackgroundFarmPref(next), paintConfig)) return false;
     // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
     // carrera por un freeze. El clic de AFK en este panel es el gesto que el
     // navegador exige para el AudioContext, asi que enciende el keep-alive y el
@@ -10322,7 +10336,7 @@ function dayCurveAt(at = Date.now()) {
 
     if (!applyPersistedToggle('AFK interlock', CONFIG.queue.afkRequireKeepAlive, next,
       (value) => { CONFIG.queue.afkRequireKeepAlive = value; },
-      options.persist === false ? null : () => savePrefFlag('afkRequireKeepAlive', next))) return false;
+      options.persist === false ? null : () => savePrefFlag('afkRequireKeepAlive', next), paintConfig)) return false;
     paintConfig();
     log(next
       ? 'AFK interlock: hidden races now require a confirmed running keep-alive.'
@@ -10337,7 +10351,7 @@ function dayCurveAt(at = Date.now()) {
 
     if (!applyPersistedToggle('AFK safety guard', CONFIG.queue.afkFreezeGuard, next,
       (value) => { CONFIG.queue.afkFreezeGuard = value; },
-      options.persist === false ? null : () => savePrefFlag('afkFreezeGuard', next))) return false;
+      options.persist === false ? null : () => savePrefFlag('afkFreezeGuard', next), paintConfig)) return false;
     paintConfig();
     log(next
       ? 'AFK safety guard: on. A DQ within 15 min of a freeze turns AFK farming off.'
@@ -11682,7 +11696,7 @@ function dayCurveAt(at = Date.now()) {
 
     const saved = applyPersistedToggle(
       'Auto nitro', CONFIG.useNitro, next, (value) => { CONFIG.useNitro = value; },
-      options.persist === false ? null : savePrefs);
+      options.persist === false ? null : savePrefs, paintConfig);
     if (!saved) return false;
     paintConfig();
     log(next
@@ -11698,7 +11712,7 @@ function dayCurveAt(at = Date.now()) {
     nitroPreview = null;
     const saved = applyPersistedToggle(
       'Nitro strategy', CONFIG.nitroStrategy, next, (choice) => { CONFIG.nitroStrategy = choice; },
-      options.persist === false ? null : savePrefs);
+      options.persist === false ? null : savePrefs, paintConfig);
     if (!saved) return false;
     paintConfig();
     log(`Nitro strategy: ${next}.`);
@@ -14652,7 +14666,7 @@ function dayCurveAt(at = Date.now()) {
           const previous = CONFIG[key].enabled !== false;
           const next = !previous;
           if (!applyPersistedToggle(key, previous, next,
-            (value) => { CONFIG[key].enabled = value; }, savePrefs)) return;
+            (value) => { CONFIG[key].enabled = value; }, savePrefs, paintConfig)) return;
           paintConfig();
           log(`${key} ${next ? 'on' : 'off'}.`);
         } else if (chip.dataset.act === 'export') {

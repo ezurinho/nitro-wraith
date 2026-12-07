@@ -20,12 +20,14 @@
   // "tope" del panel y sobrevive a las recargas.
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
-    if (next === session.raceLimit) return;
+    if (next === session.raceLimit) return false;
 
-    session.raceLimit = next;
-    disk.set(KEYS.raceLimit, String(next));
+    if (!applyPersistedToggle('Session race limit', session.raceLimit, next,
+      (limit) => { session.raceLimit = limit; },
+      () => disk.set(KEYS.raceLimit, String(next)), updatePanel)) return false;
     log(next ? `Session limit: ${next} races.` : 'Session limit: none.');
     updatePanel();
+    return true;
   }
 
   // Mismo contrato que el tope de carreras, en minutos. Vive en localStorage y
@@ -34,10 +36,11 @@
   // no puede cerrar en el acto una tanda que empezo antes.
   function setTimeLimit(value) {
     const next = clamp(value | 0, 0, 1440);
-    if (next === session.timeLimit) return;
+    if (next === session.timeLimit) return false;
 
-    session.timeLimit = next;
-    disk.set(KEYS.timeLimit, String(next));
+    if (!applyPersistedToggle('Session time limit', session.timeLimit, next,
+      (limit) => { session.timeLimit = limit; },
+      () => disk.set(KEYS.timeLimit, String(next)), updatePanel)) return false;
 
     if (next && !session.tandaStartedAt && session.races > 0) {
       session.tandaStartedAt = Date.now();
@@ -46,6 +49,7 @@
 
     log(next ? `Session time limit: ${next} min.` : 'Session time limit: none.');
     updatePanel();
+    return true;
   }
 
   // Tercer tope, en XP: el unico que no depende del reloj sino de lo que el
@@ -53,36 +57,42 @@
   // estimacion (ver noteSessionXp).
   function setXpLimit(value) {
     const next = clamp(value | 0, 0, 1000000);
-    if (next === session.xpLimit) return;
+    if (next === session.xpLimit) return false;
 
-    session.xpLimit = next;
-    disk.set(KEYS.xpLimit, String(next));
+    if (!applyPersistedToggle('Session XP limit', session.xpLimit, next,
+      (limit) => { session.xpLimit = limit; },
+      () => disk.set(KEYS.xpLimit, String(next)), updatePanel)) return false;
     log(next ? `Session XP limit: ${next.toLocaleString()} XP.` : 'Session XP limit: none.');
     updatePanel();
+    return true;
   }
 
   // Presupuesto del dia. Se guarda aparte de los contadores de la tanda: no
   // vuelve a cero al abrir una sesion nueva, solo al cambiar la fecha.
   function setDailyRaceLimit(value) {
     const next = clamp(value | 0, 0, 2000);
-    if (next === session.dailyRaceLimit) return;
+    if (next === session.dailyRaceLimit) return false;
 
-    session.dailyRaceLimit = next;
-    disk.set(KEYS.dailyRaceLimit, String(next));
+    if (!applyPersistedToggle('Daily race budget', session.dailyRaceLimit, next,
+      (limit) => { session.dailyRaceLimit = limit; },
+      () => disk.set(KEYS.dailyRaceLimit, String(next)), updatePanel)) return false;
     saveCounters();
     log(next ? `Daily race budget: ${next} races.` : 'Daily race budget: none.');
     updatePanel();
+    return true;
   }
 
   function setDailyXpLimit(value) {
     const next = clamp(value | 0, 0, 10000000);
-    if (next === session.dailyXpLimit) return;
+    if (next === session.dailyXpLimit) return false;
 
-    session.dailyXpLimit = next;
-    disk.set(KEYS.dailyXpLimit, String(next));
+    if (!applyPersistedToggle('Daily XP budget', session.dailyXpLimit, next,
+      (limit) => { session.dailyXpLimit = limit; },
+      () => disk.set(KEYS.dailyXpLimit, String(next)), updatePanel)) return false;
     saveCounters();
     log(next ? `Daily XP budget: ${next.toLocaleString()} XP.` : 'Daily XP budget: none.');
     updatePanel();
+    return true;
   }
 
   // Suma el XP de una carrera a la tanda. Lo llaman los dos caminos por los que
