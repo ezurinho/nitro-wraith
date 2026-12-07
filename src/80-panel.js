@@ -1013,6 +1013,8 @@
     accuracyBand: { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max },
     sessionWpm: sessionTargetWpm(),
     sessionAccuracy: sessionTargetAccuracy(),
+    race: Number(session.races) + 1,
+    ramp: sessionRampWpm(),
     rampFrom: sessionPaceStart(),
     rampRaces: CONFIG.calibration.rampRaces,
     drift: Number(session.raceWpmDrift) || 0,
@@ -1058,11 +1060,18 @@
       fatigueAt = savedFatigue;
     }
     const msPerChar = total / (count - 1);
+    // The raw cadence includes the extra keystrokes that the error budget pays
+    // for. The game only counts accepted characters, so the WPM it records is
+    // the raw cadence discounted by the mistake rate of this race.
+    const accuracy = clamp(raceAccuracyGoal(), 50, 100);
+    const acceptedShare = accuracy / 100;
     return {
       target: wpm,
       keys: count,
       msPerChar: Number(msPerChar.toFixed(2)),
-      wpm: Number((60000 / (msPerChar * 5)).toFixed(1)),
+      accuracy,
+      rawWpm: Number((60000 / (msPerChar * 5)).toFixed(1)),
+      wpm: Number((60000 / (msPerChar * 5) * acceptedShare).toFixed(1)),
     };
   };
   // Prueba pura del gobernador sin tocar la carrera real: guarda y restaura
