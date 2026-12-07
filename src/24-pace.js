@@ -57,6 +57,52 @@
     return clamp(requested, floor, Math.max(floor, ceiling));
   }
 
+  // The session target must stay inside the account: above its average and
+  // under its top minus the same safety margin used by the plan. Without this
+  // a 45/62 account could draw 63 from its display band and plan a race at the
+  // account's best mark.
+  function sessionTargetBounds(average, top) {
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
+    const floor = Math.max(
+      wpmInt(CONFIG.calibration.minWpm) || 15,
+      avg > 0 ? Math.ceil(avg) + 1 : 0
+    );
+    const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
+    return { floor, ceiling: Math.max(floor, ceiling) };
+  }
+
+  function clampSessionTarget(value, average, top) {
+    const target = Number(value);
+    if (!Number.isFinite(target) || target <= 0) return 0;
+    const bounds = sessionTargetBounds(average, top);
+    return clamp(Math.round(target), bounds.floor, bounds.ceiling);
+  }
+
+  // One session target: the account formula decides the target, the saved
+  // series only supplies a small deterministic offset (at most 3 WPM) so two
+  // sessions do not aim at the same integer without leaving the account bounds.
+  function sessionTargetFor(seriesTarget, average, top, reference = 0) {
+    const bounds = sessionTargetBounds(average, top);
+    const base = topPaceTarget(top, average);
+    const anchor = Number(reference) > 0 ? Number(reference) : (base || 0);
+    const series = Number(seriesTarget) > 0 ? Math.round(Number(seriesTarget)) : 0;
+    const offset = series && anchor ? clamp(series - Math.round(anchor), -3, 3) : 0;
+    const preferred = (base || anchor || series) + (series ? offset : 0);
+    return clamp(Math.round(preferred), bounds.floor, bounds.ceiling);
+  }
+
+  // The race row is written before `session.races` advances. Once the counter
+  // moves, `raceWpm()` points at the next ramp step, so the finish path must
+  // calibrate against the target saved on that row.
+  function raceTargetFromRow(row, fallback) {
+    const saved = Number(row && row.target);
+    if (Number.isFinite(saved) && saved > 0) return Math.round(saved);
+    return Math.round(Number(fallback) || 0);
+  }
+
   function recoveryPaceFloor(average, top) {
     const avg = Number(average);
     const best = Number(top);

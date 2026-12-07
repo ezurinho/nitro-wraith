@@ -264,9 +264,15 @@
     const chars = content ? content.length : 0;
     if (!chars) return false;
 
+    // The race goal moves with the accuracy wave. Recomputing the budget from
+    // the current goal keeps the mistakes tracking that wave instead of
+    // freezing one count at the first key and calling the result varied.
+    const desired = Math.max(1, Math.round((1 - raceAccuracyGoal() / 100) * chars));
     if (!session.errorBudget) {
-      session.errorBudget = Math.max(1, Math.round((1 - raceAccuracyGoal() / 100) * chars));
+      session.errorBudget = desired;
       session.errors = 0;
+    } else if (desired !== session.errorBudget) {
+      session.errorBudget = Math.max(session.errors, desired);
     }
     if (session.errors >= session.errorBudget) return false;
 

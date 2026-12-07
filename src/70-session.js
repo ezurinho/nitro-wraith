@@ -140,10 +140,19 @@
     session.nitroRaces = 0;       // y la contabilidad del nitro de la tanda
     session.nitroCharsTotal = 0;
     // Every new session climbs from the account's current average again and
-    // picks its own target from the series.
-    session.paceStartWpm = accountPaceAverage || profile.targetWPM;
-    session.paceTargetWpm = Math.max(session.paceStartWpm, profile.targetWPM);
-    session.paceAccuracy = profile.accuracyGoal;
+    // picks its own target from the series, bounded by the account average and
+    // the top minus its safety margin.
+    const average = Number(accountPaceAverage) || 0;
+    const top = accountStats && accountStats.bestWpm;
+    const target = sessionTargetFor(
+      profile.targetWPM,
+      average,
+      top,
+      calibratedRange && calibratedRange.center
+    );
+    session.paceStartWpm = average || target || profile.targetWPM;
+    session.paceTargetWpm = target || Math.max(session.paceStartWpm, profile.targetWPM);
+    session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
     fatigueAt = Date.now();   // la fatiga cuenta desde el arranque de la tanda
     saveCounters();
     log(reason || 'New session: race counter back to zero.');
@@ -1565,10 +1574,10 @@
     const sample = Number.isFinite(official) && official > 0 ? official : achieved;
 
     const base = session.trim;
-    // El objetivo contra el que se corrige es el de ESTA carrera, no el de la
-    // tanda: si la carrera salio con +2 de desvio, comparar contra el centro
-    // convertiria esa variacion en un error del modelo.
-    const target = raceWpm();
+    // The race row is written before the session counter moves, so its target
+    // is the one this race was typed against. Reading raceWpm() here would
+    // correct the trim against the next ramp step.
+    const target = raceTargetFromRow(row, raceWpm());
     const next = trimFor(sample, base, target);
     if (Math.abs(next - base) >= 0.002) {
       session.trim = next;
