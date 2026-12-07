@@ -78,6 +78,15 @@
     closed: false,       // la tanda ya cerro: la siguiente A abre una nueva
     errors: 0,           // fallos cometidos en la carrera actual
     errorBudget: 0,      // fallos que admite esta carrera para clavar el objetivo
+    // Session ramp: the average it starts from is resolved from the account
+    // read and saved with the session snapshot. The race drift and accuracy
+    // phase are drawn at each race start.
+    paceStartWpm: Number(accountPaceAverage) || 0,
+    paceTargetWpm: Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
+    paceAccuracy: Number(profile && profile.accuracyGoal) || 0,
+    raceWpmDrift: 0,
+    raceAccDrift: 0,
+    raceAccPhase: 0,
     trim: clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1),
     // La correccion de ritmo se cierra con el WPM del modelo. El oficial de esa
     // misma carrera puede llegar despues: se guarda de donde se partio para
@@ -463,6 +472,13 @@
     try {
       const saved = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
       if (!saved || !Number.isFinite(saved.at)) return null;
+      // A snapshot from another account is not a resumable session: pace,
+      // streak, accuracy and garage state all belong to the account that wrote
+      // it.
+      if (!countersBelongToAccount(saved, readAccountIdentity())) {
+        localStorage.removeItem(KEYS.session);
+        return null;
+      }
       if (Date.now() - saved.at > CONFIG.sessionResumeMs) {
         localStorage.removeItem(KEYS.session);
         return null;
@@ -476,6 +492,7 @@
   function saveCounters() {
     try {
       localStorage.setItem(KEYS.session, JSON.stringify({
+        account: readAccountIdentity(),
         races: session.races,
         sumRaces: session.sumRaces,
         sumWpm: session.sumWpm,
@@ -495,6 +512,9 @@
         closed: session.closed === true,
         dqStreak: session.dqStreak,
         carefulRaces: session.carefulRaces,
+        paceStartWpm: session.paceStartWpm,
+        paceTargetWpm: session.paceTargetWpm,
+        paceAccuracy: session.paceAccuracy,
         blockRaces: session.blockRaces,
         blockTarget: session.blockTarget,
         breakUntil: session.breakUntil,
@@ -562,6 +582,18 @@
       session.trimBase = savedTrimBase;
       session.trimApplied = savedTrimApplied;
       session.trimTarget = savedTrimTarget;
+    }
+    const savedPaceStart = Number(resumedCounters.paceStartWpm);
+    if (Number.isFinite(savedPaceStart) && savedPaceStart > 0) {
+      session.paceStartWpm = savedPaceStart;
+    }
+    const savedPaceTarget = Number(resumedCounters.paceTargetWpm);
+    if (Number.isFinite(savedPaceTarget) && savedPaceTarget > 0) {
+      session.paceTargetWpm = savedPaceTarget;
+    }
+    const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
+    if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
+      session.paceAccuracy = savedPaceAccuracy;
     }
     session.dqCount = Math.max(0, resumedCounters.dqCount | 0);
     session.closed = resumedCounters.closed === true;

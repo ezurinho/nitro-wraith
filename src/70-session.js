@@ -139,6 +139,11 @@
     session.xp = 0;               // y el XP acumulado de la tanda
     session.nitroRaces = 0;       // y la contabilidad del nitro de la tanda
     session.nitroCharsTotal = 0;
+    // Every new session climbs from the account's current average again and
+    // picks its own target from the series.
+    session.paceStartWpm = accountPaceAverage || profile.targetWPM;
+    session.paceTargetWpm = Math.max(session.paceStartWpm, profile.targetWPM);
+    session.paceAccuracy = profile.accuracyGoal;
     fatigueAt = Date.now();   // la fatiga cuenta desde el arranque de la tanda
     saveCounters();
     log(reason || 'New session: race counter back to zero.');
@@ -1371,8 +1376,8 @@
         // Variacion por carrera, sorteada aqui: la tanda mantiene su objetivo y
         // esta carrera es un poco mas rapida o mas lenta que la anterior.
         const race = rollRaceDrift();
-        log(`Race started. Target: ${race.wpm} WPM / ${race.accuracy.toFixed(1)}%`
-          + ` (session ${profile.targetWPM} WPM / ${profile.accuracyGoal.toFixed(1)}%, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
+        const rampStep = Math.min(session.races + 1, Math.max(1, CONFIG.calibration.rampRaces));
+        log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${race.accuracy.toFixed(1)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
         return true;
       }
 

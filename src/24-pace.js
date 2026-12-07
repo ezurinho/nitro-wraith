@@ -2,10 +2,10 @@
    * 2b. PACE RULES
    * ========================================================================== */
 
-  // Un rango simetrico alrededor de la media real. La mitad crece con el ritmo
-  // (2 WPM en una cuenta de 15, 6 a partir de 86) para que la media de los
-  // objetivos sea la media de la persona, sin convertir cada carrera en una
-  // copia exacta. El techo duro sigue mandando.
+  // A symmetric band around the value being typed. The half-width grows with
+  // speed (2 WPM at 15, 6 from 86 upward) so the session average stays near the
+  // person's own speed without making every race an identical copy. The hard
+  // ceiling always wins.
   function wpmRangeFor(value) {
     const number = Number(value);
     if (!Number.isFinite(number) || number <= 0) return null;
@@ -24,20 +24,17 @@
     return { min, max, center };
   }
 
-  // Objetivo por top: una fraccion del mejor WPM de la cuenta. El top es el
-  // unico dato que dice de lo que una cuenta es capaz cuando su media se ha
-  // quedado corta, y es lo que hace que una cuenta de 230 no escriba a 104.
+  // Session target: a point between the account's own average and top. The top
+  // share is the fast-account anchor (85% of 230 is 196), while the gap share
+  // keeps a beginner account from being aimed too close to its average (65% of
+  // the gap from 45 to 62 is 57). Whatever the formula asks for is clamped
+  // above the average and below the top minus a safety margin.
   //
-  // La media NO recorta el objetivo. Es el numero que las carreras lentas del
-  // propio bot arrastran hacia abajo, asi que atar el objetivo a ella lo
-  // retroalimenta: cada carrera lenta baja la media, la media baja el
-  // objetivo, y una cuenta de 230 se quedaba con un objetivo de 111 mientras
-  // su media seguia cayendo. El tope de la media solo vale como suelo
-  // (`recoveryPaceFloor`), nunca como techo.
-  //
-  // Todo se compara contra la propia cuenta, no contra un numero fijo: el top
-  // entra solo si demuestra margen sobre SU media (`topHeadroomRatio`), y el
-  // techo duro sigue saliendo del top.
+  // The average is not a ceiling. The bot's own slow races drag that average
+  // down, so tying the target to it feeds back into itself: each slow race
+  // lowers the average, the average lowers the target, and a 230 WPM account
+  // ends up racing at 111. The average is only a floor; the top is the proof of
+  // what the account can do.
   function topPaceTarget(best, average = 0) {
     const top = Number(best);
     const avg = Number(average) > 0 ? Number(average) : 0;
@@ -45,9 +42,19 @@
     if (!Number.isFinite(top) || top < floorTop) return 0;
     const headroom = Number(CONFIG.calibration.topHeadroomRatio) || 1.15;
     if (avg > 0 && top < avg * headroom) return 0;
+
     const share = clamp(Number(CONFIG.calibration.topShare) || 0.85, 0.5, 1);
+    const gapShare = clamp(Number(CONFIG.calibration.gapShare) || 0.65, 0, 1);
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    return clamp(Math.round(top * share), wpmInt(CONFIG.calibration.minWpm) || 15, cap);
+    const fromTop = Math.round(top * share);
+    const fromGap = avg > 0 ? Math.ceil(avg + (top - avg) * gapShare) : 0;
+    const requested = Math.max(fromTop, fromGap);
+    // Never plan a race on the account's best mark: a 3% margin (at least two
+    // WPM) leaves room for the HUD and the game's own rounding.
+    const margin = Math.max(2, Math.round(top * 0.03));
+    const ceiling = Math.min(cap, top - margin);
+    const floor = Math.max(wpmInt(CONFIG.calibration.minWpm) || 15, Math.round(avg));
+    return clamp(requested, floor, Math.max(floor, ceiling));
   }
 
   function recoveryPaceFloor(average, top) {
@@ -59,14 +66,15 @@
     const ratio = Number(CONFIG.calibration.recoveryTopRatio) || 0.48;
     const cap = Number(CONFIG.calibration.recoveryTopCap) || 110;
     const jump = Number(CONFIG.calibration.recoveryTopJumpRatio) || 1.25;
-    // El top solo puede recuperar un salto moderado sobre la media; si no,
-    // una cuenta de 50 WPM heredaria el 110 de otra cuenta con top alto.
+    // The top can recover only a moderate jump above the average. Without this
+    // restraint a 50 WPM account would inherit the 110 WPM floor of an account
+    // with a much higher top.
     return Math.min(cap, Math.round(best * ratio), Math.round(avg * jump));
   }
 
-  // La media que de verdad puede sostener el bot: reciente e historica, con el
-  // objetivo por top como centro. No incluye el override manual; ese se aplica
-  // antes y no se mezcla con la calibracion automatica.
+  // The average the bot can actually sustain: recent and lifetime, with the
+  // top-based target as the center. The manual override is applied before this
+  // and is never mixed with automatic calibration.
   function effectivePaceCenter(stats) {
     const values = [
       stats && stats.wpm,
@@ -80,10 +88,10 @@
     return { average, center: Math.round(Math.max(average, floor, share)), floor, top: share };
   }
 
-  // El paso de una lectura: el centro nuevo no puede quedar por encima de
-  // `ratio` veces el centro guardado (25% con `maxStepRatio` 1.25). El
-  // override manual se salta este limite. Vive aqui, con el resto de las
-  // reglas, para que se pruebe sin navegador.
+  // One calibration step: the new center cannot exceed `ratio` times the saved
+  // center (25% with `maxStepRatio` 1.25). The manual override skips this cap;
+  // it lives here with the rest of the rules so it can be tested without a
+  // browser.
   function climbedCenter(previous, center, ratio) {
     const step = Number(ratio);
     const before = Number(previous);
@@ -93,3 +101,123 @@
     return Math.min(next, Math.round(before * step));
   }
 
+  // What race `raceNumber` should aim at while the session climbs from the
+  // account's average to the target. The curve is smoothstep, so the first
+  // races start near the average, the middle races move fastest, and the last
+  // ramp race lands exactly on the target. After that the controller holds.
+  function paceRampTarget(start, target, raceNumber, rampRaces) {
+    const from = Number(start);
+    const to = Number(target);
+    if (!Number.isFinite(from) || from <= 0 || !Number.isFinite(to) || to <= 0) return 0;
+    if (to <= from) return Math.round(to);
+
+    const races = clamp(Math.round(Number(rampRaces) || 1), 1, 20);
+    const race = clamp(Math.round(Number(raceNumber) || 1), 1, races);
+    const t = races === 1 ? 1 : (race - 1) / (races - 1);
+    const eased = t * t * (3 - 2 * t);
+    return clamp(Math.round(from + (to - from) * eased), Math.round(from), Math.round(to));
+  }
+
+  // Per-race drift around the ramp point. Most races stay within ±2 WPM; a
+  // short dip is common and an occasional slower race is what a real session
+  // looks like. Dips scale with speed so a 57 WPM account does not lose 18 WPM
+  // to the same rule that gives a 196 WPM account a bad race.
+  function paceDriftFor(base, random = Math.random) {
+    const value = Number(base);
+    const roll = Number(random());
+    const pick = Number(random());
+    if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(roll) || !Number.isFinite(pick)) return 0;
+    if (roll < 0.03) return -Math.max(3, Math.round(value * (0.10 + pick * 0.06)));
+    if (roll < 0.15) return -Math.max(2, Math.round(value * (0.03 + pick * 0.03)));
+    return Math.round(pick * 4 - 2);
+  }
+
+  // Accuracy band for this account. The center comes from the account's own
+  // average plus the last races this browser recorded for it; the spread comes
+  // from how much those races disagree. A steady account gets a narrow band, a
+  // variable one gets a wider band. The game pays no accuracy bonus below 96%,
+  // so that stays the floor unless a custom value says otherwise.
+  function accuracyBandFor(value, history = [], options = {}) {
+    const floor = clamp(Number(options.floor) || 96, 0, 100);
+    const ceiling = clamp(Number(options.ceiling) || 99, floor + 1, 100);
+    const samples = (Array.isArray(history) ? history : [])
+      .map((item) => Number(item && typeof item === 'object' ? item.acc : item))
+      .filter((number) => Number.isFinite(number) && number >= 50 && number <= 100)
+      .slice(-10);
+    const account = Number(value);
+    const hasAccount = Number.isFinite(account) && account >= floor && account <= ceiling;
+    if (!samples.length && !hasAccount) return null;
+
+    const recent = samples.length ? samples.reduce((sum, number) => sum + number, 0) / samples.length : null;
+    let center = hasAccount ? account : recent;
+    if (hasAccount && recent !== null && samples.length >= 3) center = account * 0.6 + recent * 0.4;
+    center = clamp(center, floor, ceiling);
+
+    const variance = samples.length
+      ? samples.reduce((sum, number) => sum + (number - recent) ** 2, 0) / samples.length
+      : 0;
+    const spread = clamp(Math.max(0.7, Math.sqrt(variance) * 1.5), 0.7, 2.2);
+    let min = clamp(Math.floor(center - spread), floor, ceiling - 1);
+    let max = clamp(Math.ceil(center + spread), min + 1, ceiling);
+    if (max - min < 2) {
+      if (min > floor) min -= 1;
+      else if (max < ceiling) max += 1;
+    }
+    return {
+      min,
+      max,
+      center: Math.round(clamp(center, min, max) * 10) / 10,
+      spread: Math.round(spread * 10) / 10,
+    };
+  }
+
+  // Ten session values inside the band. The pattern is fixed and rotated by a
+  // hash of the account ID, so a session is reproducible but two sessions and
+  // two accounts do not share one constant accuracy.
+  function accuracySeriesFor(band, count, seed = 0) {
+    const values = [];
+    const steps = clamp(Math.round(Number(count) || 10), 1, 50);
+    if (!band || !Number.isFinite(band.min) || !Number.isFinite(band.max)) return values;
+    const pattern = [0.15, 0.55, 0.35, 0.8, 0.45, 0.7, 0.25, 0.6, 0.5, 0.05];
+    const shift = Math.abs(Math.round(Number(seed) || 0)) % pattern.length;
+    for (let index = 0; index < steps; index++) {
+      const fraction = pattern[(index + shift) % pattern.length];
+      const target = band.min + (band.max - band.min) * fraction;
+      values.push(Math.round(clamp(target, band.min, band.max) * 10) / 10);
+    }
+    return values;
+  }
+
+  function accuracySessionGoal(band, index, seed = 0) {
+    const values = accuracySeriesFor(band, 10, seed);
+    if (!values.length) return 0;
+    const position = clamp(Math.round(Number(index) || 1) - 1, 0, values.length - 1);
+    return values[position];
+  }
+
+  // Small within-race movement: accuracy is not a flat line even when the
+  // target for the race is one number. The wave stays inside the session band.
+  function accuracyWave(progress, phase, amplitude = 0.25) {
+    const p = clamp(Number(progress) || 0, 0, 1);
+    const ph = Number(phase) || 0;
+    const amp = clamp(Number(amplitude) || 0, 0, 0.6);
+    return Math.round(Math.sin((p * 1.5 + ph) * Math.PI * 2) * amp * 10) / 10;
+  }
+
+  function accuracyGoalAt(band, sessionGoal, drift, progress, phase) {
+    const goal = Number(sessionGoal);
+    if (!band || !Number.isFinite(goal)) return 0;
+    const value = goal + (Number(drift) || 0) + accuracyWave(progress, phase);
+    return Math.round(clamp(value, band.min, band.max) * 10) / 10;
+  }
+
+  // State saved by the race frame only belongs to the account that wrote it.
+  // Without this check a session snapshot from account A could restore A's
+  // pace, streak and counters after account B has already signed in.
+  function countersBelongToAccount(record, account) {
+    if (!record || typeof record !== 'object') return false;
+    const saved = String(record.account || '').trim().toLowerCase();
+    const current = String(account || '').trim().toLowerCase();
+    if (!current) return !saved;
+    return Boolean(saved) && saved === current;
+  }

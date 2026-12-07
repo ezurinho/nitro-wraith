@@ -205,7 +205,7 @@
       const next = trimFor(
         last.serverWpm,
         Number(session.trimBase),
-        Number.isFinite(savedTarget) && savedTarget > 0 ? savedTarget : profile.targetWPM,
+        Number.isFinite(savedTarget) && savedTarget > 0 ? savedTarget : raceWpm(),
       );
       session.trimAt = 0;
       if (Math.abs(next - session.trim) >= 0.002) {
@@ -393,7 +393,7 @@
       log('Race lost before the finish line; it is not counted.');
     } else {
       counted = countRace();
-      log(`Race finished · WPM ${wpmInt(wpmNow())}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}%/${raceAccuracyGoal().toFixed(1)}%`);
+      log(`Race finished · WPM ${wpmInt(wpmNow())}/${raceWpm()} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
       // La fila recien apuntada, para que la calibracion sepa a que carrera
       // pertenece y pueda rehacerse cuando llegue su WPM oficial.
       autocalibrate(counted ? raceHistory[raceHistory.length - 1] : null);
@@ -414,7 +414,7 @@
         todayBump({
           races: 1,
           sumWpm: measured,
-          sumTarget: profile.targetWPM,
+          sumTarget: raceWpm(),
           best: measured,
           bestAcc: measuredAcc,
           clean: 1,
@@ -908,7 +908,7 @@
           // El margen se mide contra el ritmo OBJETIVO, no contra baseDelay():
           // el retardo por tecla ya lleva descontados los fallos y la correccion,
           // y el techo limita caracteres CORRECTOS por minuto, no pulsaciones.
-          const planMs = 60000 / (profile.targetWPM * 5);
+          const planMs = 60000 / (sessionTargetWpm() * 5);
           const slack = Math.max(0, planMs - perCharMs);
           // Reparto con tope: 25 ms de mas por tecla ya es un 25% de freno, y
           // arrastrarlo en las ultimas cuatro teclas se ve. Lo que no quepa se

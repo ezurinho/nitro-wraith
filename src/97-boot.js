@@ -68,7 +68,7 @@
     // son anuncios y no tienen nada que hacer aqui.
     if (!/^\/race(\/|$)/.test(location.pathname)) return;
 
-    log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${profile.targetWPM} WPM / ${profile.accuracyGoal.toFixed(1)}% · hard cap ${CONFIG.wpm.hardCap} WPM`);
+    log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${sessionTargetWpm()} WPM · ramp from ${wpmInt(sessionPaceStart())} over ${CONFIG.calibration.rampRaces} races · accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (session ${sessionTargetAccuracy().toFixed(1)}%) · hard cap ${CONFIG.wpm.hardCap} WPM`);
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');
