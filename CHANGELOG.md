@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.177 — 2026-12-07
+
+- Keep the visual target pin on the session snapshot.
+
 ## 8.14.176 — 2026-12-07
 
 - Measure the pace the game records and refresh the live harness.
