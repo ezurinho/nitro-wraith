@@ -40,3 +40,7 @@ screenshots/
 
 # c8 output
 coverage/
+
+# Launcher build inputs and output
+launcher/assets/userscript.js
+dist/
