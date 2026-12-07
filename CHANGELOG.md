@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.174 — 2026-12-07
+
+- Keep AFK switches on when their save wrapper returns nothing.
+- Restore visual preferences when their save fails.
+- Restore the remaining settings on a failed write.
+- Restore a toggle when its preferences write fails.
+
 ## 8.14.173 — 2026-12-06
 
 - Warn when settings cannot be saved.
