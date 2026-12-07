@@ -35,6 +35,10 @@ function build(overrides = {}) {
     'topPaceTarget',
     'recoveryPaceFloor',
     'effectivePaceCenter',
+    'sessionTargetBounds',
+    'clampSessionTarget',
+    'sessionTargetFor',
+    'raceTargetFromRow',
     'climbedCenter',
     'paceRampTarget',
     'paceDriftFor',
@@ -96,6 +100,43 @@ test('a low-headroom account is aimed at 57, not at 53 or 45', () => {
   const center = d.effectivePaceCenter({ wpm: 45, bestWpm: 62 });
   assert.equal(center.center, 57);
   assert.ok(center.center > 45 && center.center < 62);
+});
+
+test('the session target varies inside the average and the top margin', () => {
+  const d = build();
+  assert.equal(d.sessionTargetFor(63, 45, 62, 57), 60);
+  assert.equal(d.sessionTargetFor(51, 45, 62, 57), 54);
+  assert.equal(d.sessionTargetFor(202, 130, 230, 196), 199);
+  assert.equal(d.sessionTargetFor(190, 130, 230, 196), 193);
+  assert.equal(d.clampSessionTarget(63, 45, 62), 60);
+  assert.equal(d.clampSessionTarget(40, 45, 62), 46);
+
+  const cases = [
+    { average: 45, top: 62, reference: 57, offset: 57 },
+    { average: 130, top: 230, reference: 196, offset: 196 },
+    { average: 30, top: 50, reference: 43, offset: 43 },
+    { average: 220, top: 230, reference: 220, offset: 220 },
+  ];
+  for (const item of cases) {
+    const margin = Math.max(2, Math.round(item.top * 0.03));
+    const targets = [-8, -3, 0, 3, 8].map((offset) =>
+      d.sessionTargetFor(item.offset + offset, item.average, item.top, item.reference));
+    for (const target of targets) {
+      assert.ok(target > item.average, `${target} must stay above ${item.average}`);
+      assert.ok(target <= item.top - margin, `${target} must stay under ${item.top} - ${margin}`);
+    }
+    const bounds = d.sessionTargetBounds(item.average, item.top);
+    if (bounds.ceiling - bounds.floor >= 3) {
+      assert.ok(new Set(targets).size >= 3, `targets are too flat: ${targets.join(',')}`);
+    }
+  }
+});
+
+test('the finish path calibrates against the target saved on the race row', () => {
+  const d = build();
+  assert.equal(d.raceTargetFromRow({ target: 121 }, 196), 121);
+  assert.equal(d.raceTargetFromRow({}, 196), 196);
+  assert.equal(d.raceTargetFromRow(null, 196), 196);
 });
 
 const PROFILES = [
