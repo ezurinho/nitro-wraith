@@ -648,8 +648,20 @@
     };
   }
 
+  // A switch that could not be written must not stay on: the next reload
+  // would silently undo it. Restore the previous value and say why.
+  function applyPersistedToggle(label, previous, next, assign, save, repaint = paintConfig) {
+    if (previous === next) return false;
+    assign(next);
+    if (!save || save()) return true;
+    assign(previous);
+    repaint();
+    log(`${label} was not saved and has been reverted. Allow site data, then try again.`);
+    return false;
+  }
+
   function savePrefs() {
-    disk.set(KEYS.prefs, JSON.stringify({
+    return disk.set(KEYS.prefs, JSON.stringify({
       schema: PREFS_SCHEMA,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
@@ -684,7 +696,7 @@
     // conoce y esta no. El schema sube al guardar, sin tocar el resto.
     saved.schema = PREFS_SCHEMA;
     saved[key] = next === true;
-    try { disk.set(KEYS.prefs, JSON.stringify(saved)); } catch { /* modo privado */ }
+    try { return disk.set(KEYS.prefs, JSON.stringify(saved)); } catch { return false; }
   }
 
   const savePrefFlag = saveQueuePref;

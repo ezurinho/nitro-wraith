@@ -258,20 +258,22 @@
 
   function setNotifications(on) {
     const next = on === true;
+    const previous = CONFIG.notifications.enabled === true;
     const apply = () => {
-      CONFIG.notifications.enabled = next;
-      savePrefFlag('notifications', next);
+      if (!applyPersistedToggle('Desktop alerts', previous, next,
+        (value) => { CONFIG.notifications.enabled = value; },
+        () => savePrefFlag('notifications', next))) return false;
       paintConfig();
       log(next
         ? 'Desktop alerts: on. Permission granted; DQ, site blocks and the AFK guard will notify.'
         : 'Desktop alerts: off.');
       noteFlight('settings', `notifications ${next ? 'on' : 'off'}`);
+      return true;
     };
 
     if (!next) {
-      if (!CONFIG.notifications.enabled) return false;
-      apply();
-      return true;
+      if (previous === next) return false;
+      return apply();
     }
     if (!notificationSupported()) {
       log('Desktop alerts: this browser does not expose the Notification API.');
@@ -283,8 +285,7 @@
       return false;
     }
     if (Notification.permission === 'granted') {
-      apply();
-      return true;
+      return apply();
     }
 
     // El clic del interruptor es el gesto que exige el navegador para pedir
@@ -450,8 +451,9 @@
     const next = on === true;
     if (CONFIG.queue.keepAlive === next) return false;
 
-    CONFIG.queue.keepAlive = next;
-    if (options.persist !== false) saveKeepAlivePref(next);
+    if (!applyPersistedToggle('AFK keep-alive', CONFIG.queue.keepAlive, next,
+      (value) => { CONFIG.queue.keepAlive = value; },
+      options.persist === false ? null : () => saveKeepAlivePref(next))) return false;
     if (next) {
       // El click del interruptor es el gesto que Chrome exige para el audio.
       // Sin AFK no se crea: la opcion queda guardada y espera a que AFK se
@@ -475,8 +477,9 @@
     const next = on === true;
     if (CONFIG.queue.backgroundFarm === next) return false;
 
-    CONFIG.queue.backgroundFarm = next;
-    if (options.persist !== false) saveBackgroundFarmPref(next);
+    if (!applyPersistedToggle('AFK farming', CONFIG.queue.backgroundFarm, next,
+      (value) => { CONFIG.queue.backgroundFarm = value; },
+      options.persist === false ? null : () => saveBackgroundFarmPref(next))) return false;
     // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
     // carrera por un freeze. El clic de AFK en este panel es el gesto que el
     // navegador exige para el AudioContext, asi que enciende el keep-alive y el
@@ -498,8 +501,9 @@
     const next = on === true;
     if (CONFIG.queue.afkRequireKeepAlive === next) return false;
 
-    CONFIG.queue.afkRequireKeepAlive = next;
-    if (options.persist !== false) savePrefFlag('afkRequireKeepAlive', next);
+    if (!applyPersistedToggle('AFK interlock', CONFIG.queue.afkRequireKeepAlive, next,
+      (value) => { CONFIG.queue.afkRequireKeepAlive = value; },
+      options.persist === false ? null : () => savePrefFlag('afkRequireKeepAlive', next))) return false;
     paintConfig();
     log(next
       ? 'AFK interlock: hidden races now require a confirmed running keep-alive.'
@@ -512,8 +516,9 @@
     const next = on !== false;
     if (CONFIG.queue.afkFreezeGuard === next) return false;
 
-    CONFIG.queue.afkFreezeGuard = next;
-    if (options.persist !== false) savePrefFlag('afkFreezeGuard', next);
+    if (!applyPersistedToggle('AFK safety guard', CONFIG.queue.afkFreezeGuard, next,
+      (value) => { CONFIG.queue.afkFreezeGuard = value; },
+      options.persist === false ? null : () => savePrefFlag('afkFreezeGuard', next))) return false;
     paintConfig();
     log(next
       ? 'AFK safety guard: on. A DQ within 15 min of a freeze turns AFK farming off.'
