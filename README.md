@@ -175,14 +175,17 @@ blocks and the AFK guard.
 
 ## Windows
 
-There is no `.exe`. NITRO WRAITH is a Tampermonkey userscript: it runs inside
-the browser tab and installs from `nitro-wraith.user.js`, so a separate Windows
-binary would only be a second, stale copy of the same script.
+The userscript runs inside the browser tab. An optional
+`NITRO-WRAITH-Launcher.exe` is a native launcher, not a second bot: it writes
+the current userscript to `%LOCALAPPDATA%\Nitro Wraith`, opens the Tampermonkey
+install page, then opens Nitro Type. Tampermonkey is still required.
+Download it from the [latest release](https://github.com/ezurinho/nitro-wraith/releases/latest/download/NITRO-WRAITH-Launcher.exe)
+and verify it against `SHA256SUMS.txt`; it is unsigned, so SmartScreen may warn.
 
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. Open the [Greasy Fork listing](https://greasyfork.org/en/scripts/607114-nitro-wraith) or the [GitHub install link](https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js) and confirm.
+2. Open the [Greasy Fork listing](https://greasyfork.org/en/scripts/607114-nitro-wraith) or the [GitHub install link](https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js) and confirm, or run `NITRO-WRAITH-Launcher.exe` and confirm the same prompt.
 3. Sign in at [nitrotype.com](https://www.nitrotype.com/).
 4. Reload the page. The panel appears in the bottom-right corner.
 
@@ -272,7 +275,8 @@ Gist mirror; a canary build checks the public canary pre-release meta instead. A
 Releases are automatic. When `check` passes on `main` and the userscript changed,
 the workflow bumps the version, updates the changelog and README, syncs the Gist
 mirror, tags the commit and publishes the release. README-only changes do not release.
-Each release carries `SHA256SUMS.txt` for the userscript and its meta file.
+Each release carries `SHA256SUMS.txt` for the userscript, its meta file and the
+optional Windows launcher.
 
 ### Upgrade and rollback
 

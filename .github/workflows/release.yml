@@ -170,6 +170,14 @@ jobs:
           echo "::error::The Gist rejected the update after four attempts."
           exit 1
 
+      - name: Build the Windows launcher
+        if: steps.current.outputs.skip != '1' && steps.decision.outputs.MODE != 'none'
+        run: |
+          go version
+          version=$(node -p "require('./package.json').version")
+          sh launcher/build.sh "$version"
+          test -s dist/NITRO-WRAITH-Launcher.exe
+
       - name: Publish release
         if: >
           steps.current.outputs.skip != '1' &&
@@ -183,6 +191,7 @@ jobs:
           version="${{ steps.prepare.outputs.VERSION }}"
 
           sha256sum nitro-wraith.user.js nitro-wraith.meta.js > SHA256SUMS.txt
+          (cd dist && sha256sum NITRO-WRAITH-Launcher.exe >> ../SHA256SUMS.txt)
 
           if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             git tag -a "$tag" -m "NITRO WRAITH $version"
@@ -190,7 +199,8 @@ jobs:
           fi
 
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt --clobber
+            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js \
+              dist/NITRO-WRAITH-Launcher.exe SHA256SUMS.txt --clobber
             gh release edit "$tag" \
               --title "NITRO WRAITH — $version" \
               --notes-file .release-notes.md
@@ -203,14 +213,16 @@ jobs:
               gh release create "$tag" --verify-tag \
                 --title "NITRO WRAITH — $version" \
                 --notes-file .release-notes.md \
-                nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt && break
+                nitro-wraith.user.js nitro-wraith.meta.js \
+                dist/NITRO-WRAITH-Launcher.exe SHA256SUMS.txt && break
               sleep $((attempt * 10))
             done
             if ! gh release view "$tag" >/dev/null 2>&1; then
               echo "::error::The release was rejected after four attempts."
               exit 1
             fi
-            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt --clobber
+            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js \
+              dist/NITRO-WRAITH-Launcher.exe SHA256SUMS.txt --clobber
             gh release edit "$tag" \
               --title "NITRO WRAITH — $version" \
               --notes-file .release-notes.md
