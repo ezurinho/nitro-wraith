@@ -1,0 +1,125 @@
+'use strict';
+
+/*
+ * A switch cannot stay in the new position when its write failed: the next
+ * reload would silently undo it. This runs the real helper and checks that a
+ * failed save restores the old value, repaints, and says what to do next.
+ *
+ *   npm run test:unit
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { test, summary } = require('./harness');
+
+const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', '30-profile.js'), 'utf8');
+const start = source.indexOf('  function applyPersistedToggle');
+const end = source.indexOf('  function savePrefs', start);
+assert.ok(start > 0 && end > start, 'the rollback helper is where the test expects it');
+const helperBlock = source.slice(start, end);
+
+const panelSource = fs.readFileSync(path.join(__dirname, '..', '..', 'src', '80-panel.js'), 'utf8');
+const setterStart = panelSource.indexOf('  function setUseNitro');
+const setterEnd = panelSource.indexOf('  function setNitroStrategy', setterStart);
+assert.ok(setterStart > 0 && setterEnd > setterStart, 'the Auto nitro setter is where the test expects it');
+const setterBlock = panelSource.slice(setterStart, setterEnd);
+
+function loadHelper({ saved }) {
+  const notices = [];
+  let paints = 0;
+  const sandbox = {
+    paintConfig: () => { paints += 1; },
+    log: (...args) => notices.push(args.join(' ')),
+  };
+  const { applyPersistedToggle } = vm.runInNewContext(
+    `${helperBlock}\n;({ applyPersistedToggle });`,
+    sandbox,
+    { filename: '30-profile.js' },
+  );
+  return {
+    applyPersistedToggle,
+    notices,
+    paints: () => paints,
+    saved,
+  };
+}
+
+test('a failed save restores the old value', () => {
+  const helper = loadHelper({ saved: false });
+  let value = false;
+  const changed = helper.applyPersistedToggle(
+    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved,
+  );
+  assert.equal(changed, false);
+  assert.equal(value, false);
+  assert.equal(helper.paints(), 1);
+  assert.equal(helper.notices.length, 1);
+  assert.match(helper.notices[0], /Auto nitro was not saved and has been reverted/);
+  assert.match(helper.notices[0], /Allow site data, then try again/);
+});
+
+test('a successful save keeps the new value and stays quiet', () => {
+  const helper = loadHelper({ saved: true });
+  let value = false;
+  const changed = helper.applyPersistedToggle(
+    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved,
+  );
+  assert.equal(changed, true);
+  assert.equal(value, true);
+  assert.equal(helper.paints(), 0);
+  assert.equal(helper.notices.length, 0);
+});
+
+test('the Auto nitro setter restores CONFIG when its save fails', () => {
+  const config = { useNitro: false, nitroStrategy: 'balanced' };
+  const notices = [];
+  let paints = 0;
+  const sandbox = {
+    CONFIG: config,
+    paintConfig: () => { paints += 1; },
+    log: (...args) => notices.push(args.join(' ')),
+    savePrefs: () => false,
+  };
+  const { setUseNitro } = vm.runInNewContext(
+    `${helperBlock}\n${setterBlock}\n;({ setUseNitro });`,
+    sandbox,
+    { filename: 'nitro-setters.js' },
+  );
+
+  assert.equal(setUseNitro(true), false);
+  assert.equal(config.useNitro, false, 'the UI state is back at off');
+  assert.equal(paints, 1, 'the switch was repainted at the restored value');
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /Auto nitro was not saved and has been reverted/);
+  assert.doesNotMatch(notices.join('\n'), /Auto nitro: on/);
+});
+
+test('a caller can repaint its own view after a failed save', () => {
+  const helper = loadHelper({ saved: false });
+  let value = true;
+  let repaints = 0;
+  const changed = helper.applyPersistedToggle(
+    'Daily Challenge auto-close', value, false, (next) => { value = next; },
+    () => helper.saved, () => { repaints += 1; },
+  );
+  assert.equal(changed, false);
+  assert.equal(value, true);
+  assert.equal(repaints, 1);
+  assert.equal(helper.paints(), 0);
+});
+
+test('an unchanged toggle does not write or paint', () => {
+  const helper = loadHelper({ saved: false });
+  let value = true;
+  const changed = helper.applyPersistedToggle(
+    'Auto nitro', value, true, (next) => { value = next; }, () => helper.saved,
+  );
+  assert.equal(changed, false);
+  assert.equal(value, true);
+  assert.equal(helper.paints(), 0);
+  assert.equal(helper.notices.length, 0);
+});
+
+summary('storage rollback');

@@ -1117,15 +1117,18 @@
   // `quiet` en el arranque: el panel se crea en cada recarga y anunciar el estado
   // del sonido en cada una seria ruido en la consola.
   function setSfx(on, quiet = false) {
-    sfxOn = on === true;
-    disk.set(KEYS.sfx, sfxOn ? '1' : '0');
+    const next = on === true;
+    if (!applyPersistedToggle('Sound alerts', sfxOn, next,
+      (value) => { sfxOn = value; },
+      () => disk.set(KEYS.sfx, next ? '1' : '0'))) return false;
 
     // El chip del sonido ya no existe: el sonido es un interruptor mas del cajon.
     paintConfig();
 
-    if (quiet) return;
+    if (quiet) return true;
 
     if (sfxOn) beep('resume');   // el clic ya es gesto valido: suena al activarlo
     log(sfxOn ? 'Sound alerts on.' : 'Sound alerts off.');
+    return true;
   }
 

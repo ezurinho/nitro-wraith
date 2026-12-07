@@ -3059,8 +3059,20 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
   }
 
+  // A switch that could not be written must not stay on: the next reload
+  // would silently undo it. Restore the previous value and say why.
+  function applyPersistedToggle(label, previous, next, assign, save, repaint = paintConfig) {
+    if (previous === next) return false;
+    assign(next);
+    if (!save || save()) return true;
+    assign(previous);
+    repaint();
+    log(`${label} was not saved and has been reverted. Allow site data, then try again.`);
+    return false;
+  }
+
   function savePrefs() {
-    disk.set(KEYS.prefs, JSON.stringify({
+    return disk.set(KEYS.prefs, JSON.stringify({
       schema: PREFS_SCHEMA,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
@@ -3095,7 +3107,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // conoce y esta no. El schema sube al guardar, sin tocar el resto.
     saved.schema = PREFS_SCHEMA;
     saved[key] = next === true;
-    try { disk.set(KEYS.prefs, JSON.stringify(saved)); } catch { /* modo privado */ }
+    try { return disk.set(KEYS.prefs, JSON.stringify(saved)); } catch { return false; }
   }
 
   const savePrefFlag = saveQueuePref;
@@ -9790,16 +9802,19 @@ function dayCurveAt(at = Date.now()) {
   // `quiet` en el arranque: el panel se crea en cada recarga y anunciar el estado
   // del sonido en cada una seria ruido en la consola.
   function setSfx(on, quiet = false) {
-    sfxOn = on === true;
-    disk.set(KEYS.sfx, sfxOn ? '1' : '0');
+    const next = on === true;
+    if (!applyPersistedToggle('Sound alerts', sfxOn, next,
+      (value) => { sfxOn = value; },
+      () => disk.set(KEYS.sfx, next ? '1' : '0'))) return false;
 
     // El chip del sonido ya no existe: el sonido es un interruptor mas del cajon.
     paintConfig();
 
-    if (quiet) return;
+    if (quiet) return true;
 
     if (sfxOn) beep('resume');   // el clic ya es gesto valido: suena al activarlo
     log(sfxOn ? 'Sound alerts on.' : 'Sound alerts off.');
+    return true;
   }
 
   // Audio keep-alive opcional para AFK. Chrome exime del congelado profundo a
@@ -10062,20 +10077,22 @@ function dayCurveAt(at = Date.now()) {
 
   function setNotifications(on) {
     const next = on === true;
+    const previous = CONFIG.notifications.enabled === true;
     const apply = () => {
-      CONFIG.notifications.enabled = next;
-      savePrefFlag('notifications', next);
+      if (!applyPersistedToggle('Desktop alerts', previous, next,
+        (value) => { CONFIG.notifications.enabled = value; },
+        () => savePrefFlag('notifications', next))) return false;
       paintConfig();
       log(next
         ? 'Desktop alerts: on. Permission granted; DQ, site blocks and the AFK guard will notify.'
         : 'Desktop alerts: off.');
       noteFlight('settings', `notifications ${next ? 'on' : 'off'}`);
+      return true;
     };
 
     if (!next) {
-      if (!CONFIG.notifications.enabled) return false;
-      apply();
-      return true;
+      if (previous === next) return false;
+      return apply();
     }
     if (!notificationSupported()) {
       log('Desktop alerts: this browser does not expose the Notification API.');
@@ -10087,8 +10104,7 @@ function dayCurveAt(at = Date.now()) {
       return false;
     }
     if (Notification.permission === 'granted') {
-      apply();
-      return true;
+      return apply();
     }
 
     // El clic del interruptor es el gesto que exige el navegador para pedir
@@ -10254,8 +10270,9 @@ function dayCurveAt(at = Date.now()) {
     const next = on === true;
     if (CONFIG.queue.keepAlive === next) return false;
 
-    CONFIG.queue.keepAlive = next;
-    if (options.persist !== false) saveKeepAlivePref(next);
+    if (!applyPersistedToggle('AFK keep-alive', CONFIG.queue.keepAlive, next,
+      (value) => { CONFIG.queue.keepAlive = value; },
+      options.persist === false ? null : () => saveKeepAlivePref(next))) return false;
     if (next) {
       // El click del interruptor es el gesto que Chrome exige para el audio.
       // Sin AFK no se crea: la opcion queda guardada y espera a que AFK se
@@ -10279,8 +10296,9 @@ function dayCurveAt(at = Date.now()) {
     const next = on === true;
     if (CONFIG.queue.backgroundFarm === next) return false;
 
-    CONFIG.queue.backgroundFarm = next;
-    if (options.persist !== false) saveBackgroundFarmPref(next);
+    if (!applyPersistedToggle('AFK farming', CONFIG.queue.backgroundFarm, next,
+      (value) => { CONFIG.queue.backgroundFarm = value; },
+      options.persist === false ? null : () => saveBackgroundFarmPref(next))) return false;
     // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
     // carrera por un freeze. El clic de AFK en este panel es el gesto que el
     // navegador exige para el AudioContext, asi que enciende el keep-alive y el
@@ -10302,8 +10320,9 @@ function dayCurveAt(at = Date.now()) {
     const next = on === true;
     if (CONFIG.queue.afkRequireKeepAlive === next) return false;
 
-    CONFIG.queue.afkRequireKeepAlive = next;
-    if (options.persist !== false) savePrefFlag('afkRequireKeepAlive', next);
+    if (!applyPersistedToggle('AFK interlock', CONFIG.queue.afkRequireKeepAlive, next,
+      (value) => { CONFIG.queue.afkRequireKeepAlive = value; },
+      options.persist === false ? null : () => savePrefFlag('afkRequireKeepAlive', next))) return false;
     paintConfig();
     log(next
       ? 'AFK interlock: hidden races now require a confirmed running keep-alive.'
@@ -10316,8 +10335,9 @@ function dayCurveAt(at = Date.now()) {
     const next = on !== false;
     if (CONFIG.queue.afkFreezeGuard === next) return false;
 
-    CONFIG.queue.afkFreezeGuard = next;
-    if (options.persist !== false) savePrefFlag('afkFreezeGuard', next);
+    if (!applyPersistedToggle('AFK safety guard', CONFIG.queue.afkFreezeGuard, next,
+      (value) => { CONFIG.queue.afkFreezeGuard = value; },
+      options.persist === false ? null : () => savePrefFlag('afkFreezeGuard', next))) return false;
     paintConfig();
     log(next
       ? 'AFK safety guard: on. A DQ within 15 min of a freeze turns AFK farming off.'
@@ -11660,8 +11680,10 @@ function dayCurveAt(at = Date.now()) {
     const next = on !== false;
     if (CONFIG.useNitro === next) return false;
 
-    CONFIG.useNitro = next;
-    if (options.persist !== false) savePrefs();
+    const saved = applyPersistedToggle(
+      'Auto nitro', CONFIG.useNitro, next, (value) => { CONFIG.useNitro = value; },
+      options.persist === false ? null : savePrefs);
+    if (!saved) return false;
     paintConfig();
     log(next
       ? `Auto nitro: on (one word per race; strategy ${CONFIG.nitroStrategy}).`
@@ -11673,9 +11695,11 @@ function dayCurveAt(at = Date.now()) {
     const next = normalizeNitroStrategy(value);
     if (CONFIG.nitroStrategy === next) return false;
 
-    CONFIG.nitroStrategy = next;
     nitroPreview = null;
-    if (options.persist !== false) savePrefs();
+    const saved = applyPersistedToggle(
+      'Nitro strategy', CONFIG.nitroStrategy, next, (choice) => { CONFIG.nitroStrategy = choice; },
+      options.persist === false ? null : savePrefs);
+    if (!saved) return false;
     paintConfig();
     log(`Nitro strategy: ${next}.`);
     return true;
@@ -14451,9 +14475,13 @@ function dayCurveAt(at = Date.now()) {
           }
           return;
         }
-        CONFIG.challenges.enabled = !CONFIG.challenges.enabled;
-        savePrefs();
-        log(CONFIG.challenges.enabled ? 'Daily Challenge popups: auto-close on.' : 'Daily Challenge popups: auto-close off.');
+        const previous = CONFIG.challenges.enabled !== false;
+        const next = !previous;
+        if (!applyPersistedToggle('Daily Challenge auto-close', previous, next,
+          (value) => { CONFIG.challenges.enabled = value; }, savePrefs,
+          () => { paintConfig(); paintChallenges(); })) return;
+        paintConfig();
+        log(next ? 'Daily Challenge popups: auto-close on.' : 'Daily Challenge popups: auto-close off.');
         paintChallenges();
       });
     }
@@ -14621,10 +14649,12 @@ function dayCurveAt(at = Date.now()) {
           setSfx(!sfxOn);
         } else if (chip.dataset.toggle && CONFIG[chip.dataset.toggle]) {
           const key = chip.dataset.toggle;
-          CONFIG[key].enabled = CONFIG[key].enabled === false;
-          savePrefs();
+          const previous = CONFIG[key].enabled !== false;
+          const next = !previous;
+          if (!applyPersistedToggle(key, previous, next,
+            (value) => { CONFIG[key].enabled = value; }, savePrefs)) return;
           paintConfig();
-          log(`${key} ${CONFIG[key].enabled === false ? 'off' : 'on'}.`);
+          log(`${key} ${next ? 'on' : 'off'}.`);
         } else if (chip.dataset.act === 'export') {
           exportConfig();
         } else if (chip.dataset.act === 'import') {
@@ -17552,31 +17582,31 @@ function dayCurveAt(at = Date.now()) {
                   <div class="card-h"><span class="card-t">Switches</span><span class="card-s">saved on this browser</span></div>
                   <div class="set-row">
                     <span class="set-lbl">Breaks<i>human pauses between races</i></span>
-                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="breaks" data-on="1" title="Human pauses between races (18-30 races apart, 8-24 s, 5% of them 45-120 s)"></button></span>
+                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Breaks between races" data-toggle="breaks" data-on="1" title="Human pauses between races (18-30 races apart, 8-24 s, 5% of them 45-120 s)"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Mystery Box<i>free garage reward, every ~21 h</i></span>
-                    <span class="set-val"><b data-sw-txt="mysteryBox" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="mysteryBox" data-on="1" title="Claim the free garage reward roughly every 21 h"></button></span>
+                    <span class="set-val"><b data-sw-txt="mysteryBox" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Mystery box" data-toggle="mysteryBox" data-on="1" title="Claim the free garage reward roughly every 21 h"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Stickers<i>one in every race</i></span>
-                    <span class="set-val"><b data-sw-txt="stickers" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="stickers" data-on="1" title="Send one sticker in every race"></button></span>
+                    <span class="set-val"><b data-sw-txt="stickers" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Stickers" data-toggle="stickers" data-on="1" title="Send one sticker in every race"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">AFK farming<i>race while this tab is hidden</i></span>
-                    <span class="set-val"><b data-sw-txt="backgroundFarm" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" data-toggle="backgroundFarm" data-on="0" title="Off by default. Chrome can freeze a hidden tab, and a race with no keys ends in a disqualification. Turn it on only if you accept that risk."></button></span>
+                    <span class="set-val"><b data-sw-txt="backgroundFarm" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="AFK farming" data-toggle="backgroundFarm" data-on="0" title="Off by default. Chrome can freeze a hidden tab, and a race with no keys ends in a disqualification. Turn it on only if you accept that risk."></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">AFK keep-alive<i>near-silent audio holds the tab</i></span>
-                    <span class="set-val"><b data-sw-txt="keepAlive" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" data-toggle="keepAlive" data-on="0" title="Optional and off by default. Near-silent audio makes Chrome treat this tab as active while AFK farming is on. It needs one click to unlock audio and cannot guarantee that the tab will not freeze. Muting the tab can disable it."></button></span>
+                    <span class="set-val"><b data-sw-txt="keepAlive" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="AFK keep-alive" data-toggle="keepAlive" data-on="0" title="Optional and off by default. Near-silent audio makes Chrome treat this tab as active while AFK farming is on. It needs one click to unlock audio and cannot guarantee that the tab will not freeze. Muting the tab can disable it."></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">AFK interlock<i>hidden races need keep-alive running</i></span>
-                    <span class="set-val"><b data-sw-txt="afkRequireKeepAlive" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" data-toggle="afkRequireKeepAlive" data-on="0" title="Recommended with AFK farming: a hidden tab cannot open a race unless the keep-alive reports a running AudioContext. A suspended or blocked keep-alive holds the queue instead of risking a DQ."></button></span>
+                    <span class="set-val"><b data-sw-txt="afkRequireKeepAlive" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="AFK interlock" data-toggle="afkRequireKeepAlive" data-on="0" title="Recommended with AFK farming: a hidden tab cannot open a race unless the keep-alive reports a running AudioContext. A suspended or blocked keep-alive holds the queue instead of risking a DQ."></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">AFK safety guard<i>DQ after a freeze turns AFK off</i></span>
-                    <span class="set-val"><b data-sw-txt="afkFreezeGuard" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="afkFreezeGuard" data-on="1" title="On by default. If a disqualification happens within 15 minutes of a recorded freeze while AFK farming is on, AFK is turned off and a notice is kept. It does not undo the DQ."></button></span>
+                    <span class="set-val"><b data-sw-txt="afkFreezeGuard" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="AFK freeze guard" data-toggle="afkFreezeGuard" data-on="1" title="On by default. If a disqualification happens within 15 minutes of a recorded freeze while AFK farming is on, AFK is turned off and a notice is kept. It does not undo the DQ."></button></span>
                   </div>
                   <div class="set-row afk-health-row" title="Live AFK state, keep-alive state and freeze events recorded by this browser">
                     <span class="set-lbl">AFK health<i>hidden state · freeze count</i></span>
@@ -17584,7 +17614,7 @@ function dayCurveAt(at = Date.now()) {
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Auto nitro<i>skips one long word per race</i></span>
-                    <span class="set-val"><b data-sw-txt="useNitro" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="useNitro" data-on="1" title="Auto nitro: press Enter once per race to skip one word chosen by the nitro strategy. It does not raise WPM; the saved time is paid back over the rest of the lesson"></button></span>
+                    <span class="set-val"><b data-sw-txt="useNitro" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Auto nitro" data-toggle="useNitro" data-on="1" title="Auto nitro: press Enter once per race to skip one word chosen by the nitro strategy. It does not raise WPM; the saved time is paid back over the rest of the lesson"></button></span>
                   </div>
                   <div class="set-row nitro-strategy-row">
                     <span class="set-lbl">Nitro strategy<i>which word Enter skips</i></span>
@@ -17596,15 +17626,15 @@ function dayCurveAt(at = Date.now()) {
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Guard<i>stops on an impossible reading</i></span>
-                    <span class="set-val"><b data-sw-txt="guard" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" data-toggle="guard" data-on="1" title="Safety guard: ends the race and opens a long break if the measured WPM goes past the ceiling. Turn it off only if you know what you are doing"></button></span>
+                    <span class="set-val"><b data-sw-txt="guard" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Safety guard" data-toggle="guard" data-on="1" title="Safety guard: ends the race and opens a long break if the measured WPM goes past the ceiling. Turn it off only if you know what you are doing"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Sound<i>discreet tone when the bot waits</i></span>
-                    <span class="set-val"><b data-sw-txt="sound" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" data-toggle="sound" data-on="0" title="Sound alerts: a short tone on long breaks, duplicate copies and site blocks"></button></span>
+                    <span class="set-val"><b data-sw-txt="sound" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Sound alerts" data-toggle="sound" data-on="0" title="Sound alerts: a short tone on long breaks, duplicate copies and site blocks"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
-                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Only disqualifications, site blocks and the AFK safety guard use them; the panel and sound settings are unchanged."></button></span>
+                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Only disqualifications, site blocks and the AFK safety guard use them; the panel and sound settings are unchanged."></button></span>
                   </div>
                 </div>
                 <div class="card">
@@ -17639,8 +17669,8 @@ function dayCurveAt(at = Date.now()) {
                   <div class="rows">
                     <div class="row" title="Comfortable keeps the roomy rhythm; compact trims padding so more rows fit while racing"><span>density</span><select class="cmp-select" data-field="panelDensity" aria-label="Panel density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>
                     <div class="row" title="115% widens the panel and the type for long sessions and high-DPI screens"><span>scale</span><select class="cmp-select" data-field="panelScale" aria-label="Panel scale"><option value="100">100%</option><option value="115">115%</option></select></div>
-                    <div class="row" title="High contrast: pure white text and stronger hairlines on every theme"><span>contrast</span><button class="sw" type="button" role="switch" aria-checked="false" data-visual-toggle="highContrast" data-on="0" title="High contrast: pure white text and stronger hairlines on every theme"></button></div>
-                    <div class="row" title="Race focus: a pace, accuracy and next-action strip while racing, with the account card out of the way"><span>race focus</span><button class="sw" type="button" role="switch" aria-checked="true" data-visual-toggle="raceFocus" data-on="1" title="Race focus: a pace, accuracy and next-action strip while racing, with the account card out of the way"></button></div>
+                    <div class="row" title="High contrast: pure white text and stronger hairlines on every theme"><span>contrast</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="High contrast" data-visual-toggle="highContrast" data-on="0" title="High contrast: pure white text and stronger hairlines on every theme"></button></div>
+                    <div class="row" title="Race focus: a pace, accuracy and next-action strip while racing, with the account card out of the way"><span>race focus</span><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Race focus" data-visual-toggle="raceFocus" data-on="1" title="Race focus: a pace, accuracy and next-action strip while racing, with the account card out of the way"></button></div>
                   </div>
                   <div class="set-lbl motion-lbl">Motion<i>how alive the panel feels</i></div>
                   <div class="seg motion-seg" data-field="motionSeg" data-index="2" role="group" aria-label="Panel motion">
@@ -17760,7 +17790,7 @@ function dayCurveAt(at = Date.now()) {
                 </div>
                 <div class="set-row">
                   <span class="set-lbl">Auto-update<i>install a newer build when no race is running</i></span>
-                  <span class="set-val"><button class="sw" type="button" role="switch" aria-checked="true" data-update-toggle="auto" data-on="1" title="Auto-update: when a newer release is found, the panel shows a 12 s countdown and then opens the installer. It never fires while you are typing; click the countdown row to install now, Escape or this switch to cancel"></button></span>
+                  <span class="set-val"><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Auto-update" data-update-toggle="auto" data-on="1" title="Auto-update: when a newer release is found, the panel shows a 12 s countdown and then opens the installer. It never fires while you are typing; click the countdown row to install now, Escape or this switch to cancel"></button></span>
                 </div>
                 <div class="season-actions">
                   <a class="act" href="${UPDATE_PAGE_URL}" target="_blank" rel="noopener noreferrer" title="Open the latest release on GitHub">open GitHub</a>

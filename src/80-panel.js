@@ -100,8 +100,10 @@
     const next = on !== false;
     if (CONFIG.useNitro === next) return false;
 
-    CONFIG.useNitro = next;
-    if (options.persist !== false) savePrefs();
+    const saved = applyPersistedToggle(
+      'Auto nitro', CONFIG.useNitro, next, (value) => { CONFIG.useNitro = value; },
+      options.persist === false ? null : savePrefs);
+    if (!saved) return false;
     paintConfig();
     log(next
       ? `Auto nitro: on (one word per race; strategy ${CONFIG.nitroStrategy}).`
@@ -113,9 +115,11 @@
     const next = normalizeNitroStrategy(value);
     if (CONFIG.nitroStrategy === next) return false;
 
-    CONFIG.nitroStrategy = next;
     nitroPreview = null;
-    if (options.persist !== false) savePrefs();
+    const saved = applyPersistedToggle(
+      'Nitro strategy', CONFIG.nitroStrategy, next, (choice) => { CONFIG.nitroStrategy = choice; },
+      options.persist === false ? null : savePrefs);
+    if (!saved) return false;
     paintConfig();
     log(`Nitro strategy: ${next}.`);
     return true;
@@ -2891,9 +2895,13 @@
           }
           return;
         }
-        CONFIG.challenges.enabled = !CONFIG.challenges.enabled;
-        savePrefs();
-        log(CONFIG.challenges.enabled ? 'Daily Challenge popups: auto-close on.' : 'Daily Challenge popups: auto-close off.');
+        const previous = CONFIG.challenges.enabled !== false;
+        const next = !previous;
+        if (!applyPersistedToggle('Daily Challenge auto-close', previous, next,
+          (value) => { CONFIG.challenges.enabled = value; }, savePrefs,
+          () => { paintConfig(); paintChallenges(); })) return;
+        paintConfig();
+        log(next ? 'Daily Challenge popups: auto-close on.' : 'Daily Challenge popups: auto-close off.');
         paintChallenges();
       });
     }
@@ -3061,10 +3069,12 @@
           setSfx(!sfxOn);
         } else if (chip.dataset.toggle && CONFIG[chip.dataset.toggle]) {
           const key = chip.dataset.toggle;
-          CONFIG[key].enabled = CONFIG[key].enabled === false;
-          savePrefs();
+          const previous = CONFIG[key].enabled !== false;
+          const next = !previous;
+          if (!applyPersistedToggle(key, previous, next,
+            (value) => { CONFIG[key].enabled = value; }, savePrefs)) return;
           paintConfig();
-          log(`${key} ${CONFIG[key].enabled === false ? 'off' : 'on'}.`);
+          log(`${key} ${next ? 'on' : 'off'}.`);
         } else if (chip.dataset.act === 'export') {
           exportConfig();
         } else if (chip.dataset.act === 'import') {
