@@ -8,10 +8,20 @@ does not try to beat the game's limits; it tries to stay inside them.
 - WPM is `(characters / 5) / minutes`; a "word" is five characters including spaces.
 - The profile's short WPM average is a rolling recent window, not the average of
   every race on the account.
-- The target is 85% of the account top: a 230 WPM top with a 90 average
-  targets 196. The short average, the recent pace and the lifetime average only
-  act as floors, so the target never aims below what the account has typed and a
-  low race cannot drag it downward.
+- The target is the higher of 85% of the account top and 65% of the gap from
+  the account average to that top: a 230 WPM top with a 90 average targets 196,
+  and a 62 top with a 45 average targets 57. The short average, the recent pace
+  and the lifetime average act as floors, so the target never aims below what
+  the account has typed and a low race cannot drag it downward. The target is
+  clamped above the average and at least two WPM below the top.
+- A session starts at the account average and climbs to that target over its
+  first five races on a smoothstep curve. The engine uses the ramp value itself,
+  so the climb is real typing, not a label. After the ramp the target is held
+  with small jitter, short dips and occasional slower races.
+- Accuracy is a per-session band centered on the account average and its last
+  ten races this browser recorded, with the spread taken from how much those
+  races disagree. The 96-99% band never prints as one constant target; the race
+  error budget and the reported band move with it.
 - The stats API's monthly totals cover a much longer history. When those totals
   are available the target follows the higher of the top share and the lifetime
   average, so an account with a small top and a big lifetime history is not

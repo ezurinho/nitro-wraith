@@ -52,7 +52,7 @@ stats, and shows why it is waiting.
 | Area | Behaviour |
 | --- | --- |
 | **Race loop** | Opens the next race after a short human delay. After a DQ it returns to the garage instead of pressing Try Again. |
-| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). A slow streak cannot lower the target: it follows 85% of the account top (a 230 top with a 90 average targets 196), the average only acts as a floor, and one read climbs at most 25%. The panel shows `avg · target · top` together. Accuracy stays at 96% or above. |
+| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). The session target is the higher of 85% of the account top and 65% of the gap from average to top: 130/230 targets 196 and 45/62 targets 57. Each session starts near the average, climbs to that target over its first five races, then holds it with human jitter, short dips and occasional slower races. Accuracy is a band from the account average and its recent races, not a fixed 97, and stays at 96% or above. The panel shows `avg · target · top` together. |
 | **Rewards** | Claims the Mystery Box, closes daily challenges and sends one sticker in every race when stickers are on. |
 | **Session care** | Renews the session when needed. Passwords and CAPTCHAs stay manual. |
 | **Limits** | Session races, time, XP, active hours and daily race/XP budgets. |
@@ -106,11 +106,14 @@ also asks again.
 
 Automatic calibration has four rules:
 
-- **It follows the top.** The account top is the best pace the account has
-  demonstrated, so the target aims at 85% of it: a 230 WPM top with a 112
-  average targets 196, not 111. The average, the recent pace and the lifetime
-  average only act as floors, so the bot never aims below what the account has
-  already typed and a slow streak cannot pull the target down.
+- **It follows the top and the gap.** The account top is the best pace the
+  account has demonstrated, so the target is the higher of 85% of that top and
+  65% of the gap from the account average to the top: a 230 top with a 130
+  average targets 196, and a 62 top with a 45 average targets 57. The average,
+  the recent pace and the lifetime average act as floors, so the bot never aims
+  below what the account has already typed and a slow streak cannot pull the
+  target down. The target is clamped above the average and at least two WPM
+  below the top.
 - **It only goes up.** A lower average cannot replace a higher target that is
   already saved, and one read climbs at most 25% above the previous target
   (a 94 target moves to at most 118), so the account reaches its top in a few
@@ -125,14 +128,24 @@ Automatic calibration has four rules:
   profile is not taken as a collapse of the account. A 38 WPM average with a 230
   top reads 48; a 50 WPM account reads 63; a beginner with a 50 top stays
   where they are. The target still follows the top.
+- **The ramp is physical, not a label.** A session starts at the account's
+  current average and climbs on a smoothstep curve for the first five races.
+  The racing engine follows that number race by race, so the target is reached
+  without a 130-to-196 step in the account history. After the ramp the target is
+  held until that session ends.
+- **Accuracy comes from the account too.** The 96-99% band is centered on the
+  account average and the last ten races this browser recorded for it, with a
+  spread taken from how much those races disagree. Each session picks its own
+  value inside that band and the error budget moves during the race; the log
+  prints the band, never a single constant.
 
 When the API exposes monthly totals, the target follows the higher of the top
 share and the lifetime average, so an account with a small top and a big
 lifetime average is not calibrated under its own history. The report shows how
 many rows and pages were used; if a page fails, the last complete snapshot is
 kept. The account row shows the short average, the effective target and the top
-together, for example `38.0 avg · 196 target · 230 top`; the target is 85% of
-the top, never a fixed 110.
+together, for example `38.0 avg · 196 target · 230 top`; the target is the
+higher of 85% of the top and 65% of the average-to-top gap, never a fixed 110.
 
 `TUNE` has optional **custom WPM** (15 up to one below the account ceiling)
 and **custom accuracy** (96–100)
