@@ -272,6 +272,19 @@ Gist mirror; a canary build checks the public canary pre-release meta instead. A
 Releases are automatic. When `check` passes on `main` and the userscript changed,
 the workflow bumps the version, updates the changelog and README, syncs the Gist
 mirror, tags the commit and publishes the release. README-only changes do not release.
+Each release carries `SHA256SUMS.txt` for the userscript and its meta file.
+
+### Upgrade and rollback
+
+A normal install updates itself: the script checks the public meta asset every
+five minutes and when the tab returns, and the Updates card runs the installer
+only while no race is typing. Tampermonkey still asks before replacing the
+script. To roll back a bad stable build, open the **versions** button in TUNE,
+install `nitro-wraith.user.js` from the previous release tag, and turn off
+Tampermonkey's update check for this script until a fixed release is published;
+otherwise the next check offers the bad build again. The canary channel has its
+own rollback below. The maintainer does not move a published tag: revert the
+change on `main`, let `check` pass, and publish a new patch release.
 
 ### Canary channel
 
