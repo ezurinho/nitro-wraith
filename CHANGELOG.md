@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.14.176 — 2026-12-07
+
+- Measure the pace the game records and refresh the live harness.
+- Describe the account ramp and accuracy band.
+- Race each session up to its account target.
+- Override vulnerable glob and minimatch releases.
+- Ignore local env files, databases and build output.
+- Avoid a shellcheck glob warning in the launcher workflow.
+- Ship an optional Windows launcher for the userscript.
+- Checksum every release and document stable rollback.
+- Say why the Windows release is a browser script.
+
 ## 8.14.175 — 2026-12-07
 
 - Require an explicit save result before keeping a switch.
