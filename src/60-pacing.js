@@ -13,7 +13,7 @@
   // `forWpm` permite medir la cadencia de un objetivo sin tocar la sesion: el
   // harness pregunta "a 196 WPM, cuanto pides por tecla?" y el motor responde
   // sin cambiar lo que esta tecleando la carrera en curso.
-  function baseDelay(forWpm = raceWpm()) {
+  function baseDelay(forWpm = raceWpm(), pausePerChar = MODEL_STATS.pausePerChar) {
     // T is the time per CORRECT character that targetWPM implies.
     const correctMs = 60000 / (forWpm * 5);
 
@@ -29,19 +29,17 @@
     // (escribir mas rapido), no el alto. Un trim viejo y pequeno se sube hasta
     // el suelo en vez de dejarlo planificar por encima del techo.
     const trim = Math.max(session.trim, Math.max(0.9, sessionTargetWpm() / paceCap()));
-    const motor = ((correctMs - p * correction) / (1 + p)) * trim;
+    // The typing budget is the time per correct character. `nextDelay` adds the
+    // word and punctuation pauses on top, so the base interval must leave their
+    // average out or the race runs slower than the target. The old fixed 8.8 ms
+    // discount overcorrected every lesson; this one is measured on the lesson
+    // being typed.
+    const motor = ((correctMs - p * correction) / (1 + p) - pausePerChar) * trim;
     // Tras un susto (una DQ o un hueco del guardia) las siguientes carreras se
     // escriben un poco mas despacio: es lo que hace una persona a la que acaban
     // de descalificar, y ademas deja un margen extra bajo el techo.
     const careful = session.carefulRaces > 0 ? CONFIG.humanize.carefulFactor : 1;
 
-    // Sin descuento fijo de pausas. Estaba medido sobre el texto de referencia
-    // y restaba los mismos milisegundos a cualquier ritmo, asi que el motor
-    // corria por encima del objetivo: medido con `paceSample`, 110 WPM pedidos
-    // daban 119.7 y 196 daban 228.6. Ese error crecia con el ritmo (los mismos
-    // 8.8 ms son el 8% de una tecla a 110 y el 14% a 196) y el trim no puede
-    // absorberlo cuando pasa del 10%. Las pausas reales las añade `nextDelay`
-    // tecla a tecla, asi que el presupuesto por caracter es el del objetivo.
     return Math.max(12, motor * careful);
   }
 
@@ -193,6 +191,17 @@
 
   const MODEL_STATS = modelStats(REFERENCE_TEXT);
 
+  // The pause model is measured on the lesson being typed, once per content
+  // string. The cache keeps the per-key path free of the model walk.
+  let pauseStatsCache = { text: '', value: MODEL_STATS.pausePerChar };
+  function pausePerCharFor(content) {
+    if (!content) return MODEL_STATS.pausePerChar;
+    if (pauseStatsCache.text !== content) {
+      pauseStatsCache = { text: content, value: modelStats(content).pausePerChar };
+    }
+    return pauseStatsCache.value;
+  }
+
   function nextDelay(content, index, forWpm = raceWpm()) {
     const expected = content ? content[index] || '' : '';
     const previous = content && index > 0 ? content[index - 1] : '';
@@ -204,13 +213,13 @@
     // normalizada por la ganancia media del texto de referencia para que estas
     // reglas no muevan el WPM medido.
     const { shape } = CONFIG.humanize;
-    const scale = (baseDelay(forWpm) / logLogisticMean(shape)) * fatigueFactor() / MODEL_STATS.gain;
+    const scale = (baseDelay(forWpm, pausePerCharFor(content)) / logLogisticMean(shape)) * fatigueFactor() / MODEL_STATS.gain;
     const delay = scale * digraphFactor(previous, expected) * wordShapeFactor(pos, length) * logLogistic(shape);
 
     // Nunca un intervalo no-finito: setTimeout(NaN) dispara al instante y eso
     // es tecleo a maquina (justo el fallo que encendio el guardia en las
     // pruebas del banco).
-    if (!Number.isFinite(delay)) return baseDelay(forWpm);
+    if (!Number.isFinite(delay)) return baseDelay(forWpm, pausePerCharFor(content));
 
     // La deuda del nitro se paga aqui: 1-2 ms por tecla no se notan, pero
     // suman exactamente el tiempo que costaria haber tecleado lo que salto.

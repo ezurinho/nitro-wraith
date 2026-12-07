@@ -1076,18 +1076,22 @@
       fatigueAt = savedFatigue;
     }
     const msPerChar = total / (count - 1);
-    // The raw cadence includes the extra keystrokes that the error budget pays
-    // for. The game only counts accepted characters, so the WPM it records is
-    // the raw cadence discounted by the mistake rate of this race.
+    // The game counts accepted characters over the whole race, so an error
+    // costs its extra keystroke plus the correction pause. Discounting the raw
+    // cadence by the mistake rate alone leaves the correction out and reads the
+    // pace high, especially outside the 98-99% band. This is the same budget
+    // `baseDelay` uses, measured on the sample cadence.
     const accuracy = clamp(raceAccuracyGoal(), 50, 100);
-    const acceptedShare = accuracy / 100;
+    const mistakes = clamp(1 - accuracy / 100, 0, 0.3);
+    const correction = average(CONFIG.humanize.correctionMs);
+    const acceptedMsPerChar = msPerChar * (1 + mistakes) + mistakes * correction;
     return {
       target: wpm,
       keys: count,
       msPerChar: Number(msPerChar.toFixed(2)),
       accuracy,
       rawWpm: Number((60000 / (msPerChar * 5)).toFixed(1)),
-      wpm: Number((60000 / (msPerChar * 5) * acceptedShare).toFixed(1)),
+      wpm: Number((60000 / (acceptedMsPerChar * 5)).toFixed(1)),
     };
   };
   // Prueba pura del gobernador sin tocar la carrera real: guarda y restaura
