@@ -659,9 +659,7 @@
   function applyPersistedToggle(label, previous, next, assign, save, repaint) {
     if (previous === next) return false;
     assign(next);
-    // Only an explicit false means the write failed: some save wrappers report
-    // success by returning nothing, and those must not roll the switch back.
-    if (!save || save() !== false) return true;
+    if (!save || save()) return true;
     assign(previous);
     repaint();
     log(`${label} was not saved and has been reverted. Allow site data, then try again.`);
