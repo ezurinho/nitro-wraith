@@ -1,0 +1,206 @@
+'use strict';
+
+/*
+ * A complete session against the real pacing functions, not just the target
+ * formula: the planner picks a ramp point, nextDelay types the lesson and
+ * rollError spends the accuracy budget. The test fails when the engine reaches
+ * the average but never the session target, which is the bug the shipped build
+ * showed on a 130/230 account.
+ */
+
+const assert = require('node:assert/strict');
+const { loadFragment, test, summary } = require('./harness');
+
+const STORE = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+  length: 0,
+  key: () => null,
+};
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const average = ([min, max]) => (min + max) / 2;
+const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const wpmInt = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.round(number) : 0;
+};
+
+function loadConfig() {
+  return loadFragment('10-config.js', ['CONFIG'], { window: {}, localStorage: STORE }).CONFIG;
+}
+
+function loadPace(CONFIG) {
+  return loadFragment(
+    '24-pace.js',
+    [
+      'sessionTargetFor',
+      'paceRampTarget',
+      'accuracyGoalAt',
+      'typingMsForAccepted',
+      'acceptedMsForTyping',
+      'mistakeRate',
+    ],
+    { CONFIG, clamp, average, wpmInt }
+  );
+}
+
+function seededMath(seed) {
+  let state = seed >>> 0;
+  const math = Object.create(Math);
+  math.random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  return math;
+}
+
+function runProfile(profile) {
+  const CONFIG = loadConfig();
+  CONFIG.wpm.hardCap = profile.hardCap;
+  const pace = loadPace(CONFIG);
+  const session = {
+    chars: 0,
+    total: 0,
+    errors: 0,
+    errorBudget: 0,
+    lastErrorAt: 0,
+    nitroSpread: 0,
+    trim: 1,
+    carefulRaces: 0,
+    raceAccDrift: 0,
+    raceAccPhase: 0,
+  };
+  const sessionTarget = pace.sessionTargetFor(
+    profile.sessionHint,
+    profile.average,
+    profile.top,
+    profile.sessionHint
+  );
+  const sessionAccuracy = 97;
+  let raceWpm = profile.average;
+  const sandbox = {
+    CONFIG,
+    session,
+    clamp,
+    average,
+    randInt,
+    log: () => {},
+    raceWpm: () => raceWpm,
+    raceAccuracyGoal: () => pace.accuracyGoalAt(
+      CONFIG.accuracy,
+      sessionAccuracy,
+      0,
+      session.total > 0 ? session.chars / session.total : 0,
+      0
+    ),
+    sessionTargetWpm: () => sessionTarget,
+    paceCap: () => CONFIG.wpm.hardCap,
+    typingMsForAccepted: pace.typingMsForAccepted,
+    acceptedMsForTyping: pace.acceptedMsForTyping,
+    mistakeRate: pace.mistakeRate,
+    Math: seededMath(profile.seed),
+  };
+  const engine = loadFragment('60-pacing.js', ['nextDelay', 'rollError'], sandbox);
+
+  const content = (
+    'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. '
+    + 'a steady pace wins races, but nobody types the same way twice. '
+  ).repeat(16);
+  const races = [];
+  const correction = average(CONFIG.humanize.correctionMs);
+
+  for (let number = 1; number <= profile.races; number++) {
+    const planned = pace.paceRampTarget(
+      profile.average,
+      sessionTarget,
+      number,
+      CONFIG.calibration.rampRaces
+    );
+    raceWpm = planned;
+    session.chars = 0;
+    session.total = content.length;
+    session.errors = 0;
+    session.errorBudget = 0;
+    session.lastErrorAt = 0;
+
+    let correct = 0;
+    let attempts = 0;
+    let time = 0;
+    while (correct < content.length && attempts < content.length * 2) {
+      session.chars = attempts;
+      const fail = engine.rollError(content);
+      time += engine.nextDelay(content, correct % (content.length - 1), planned);
+      attempts += 1;
+      if (fail) {
+        time += correction;
+      } else {
+        correct += 1;
+      }
+    }
+
+    races.push({
+      race: number,
+      planned,
+      achieved: Math.round((correct * 12000 / time) * 10) / 10,
+      accuracy: Math.round((100 * correct / attempts) * 10) / 10,
+    });
+  }
+
+  const mean = races.reduce((sum, race) => sum + race.achieved, 0) / races.length;
+  return { profile, sessionTarget, mean, races };
+}
+
+function printSession(result) {
+  const { profile, sessionTarget, mean, races } = result;
+  console.log(`session ${profile.name} (${profile.races} races)`);
+  for (const race of races) {
+    console.log(`  race ${String(race.race).padStart(2)}: target ${race.planned}, achieved ${race.achieved}, accuracy ${race.accuracy}%`);
+  }
+  console.log(`summary ${profile.name}: planned target ${sessionTarget}, mean achieved ${mean.toFixed(1)}, delta ${((mean - sessionTarget) / sessionTarget * 100).toFixed(2)}%`);
+}
+
+const PROFILES = [
+  { name: '130/230', average: 130, top: 230, hardCap: 223, sessionHint: 196, races: 40, seed: 130230 },
+  { name: '45/62', average: 45, top: 62, hardCap: 120, sessionHint: 57, races: 40, seed: 4562 },
+  { name: '228/230 capped', average: 228, top: 230, hardCap: 223, sessionHint: 228, races: 40, seed: 228230 },
+];
+
+const results = PROFILES.map(runProfile);
+for (const result of results) printSession(result);
+
+for (const result of results) {
+  const target = result.sessionTarget;
+  test(`${result.profile.name}: the session target is inside the account`, () => {
+    assert.ok(target > 0, `target ${target}`);
+    if (result.profile.name === '228/230 capped') {
+      assert.ok(target <= result.profile.hardCap - 2, `${target} above ${result.profile.hardCap - 2}`);
+    } else {
+      assert.ok(target > result.profile.average, `${target} not above ${result.profile.average}`);
+    }
+    assert.ok(target < result.profile.top, `${target} not below ${result.profile.top}`);
+  });
+  test(`${result.profile.name}: the first race reaches its planned pace`, () => {
+    const first = result.races[0];
+    assert.ok(
+      Math.abs(first.achieved - first.planned) <= first.planned * 0.03,
+      `race 1 planned ${first.planned}, achieved ${first.achieved}`
+    );
+  });
+  test(`${result.profile.name}: the mean accepted WPM is within 3% of the target`, () => {
+    assert.ok(
+      Math.abs(result.mean - target) <= target * 0.03,
+      `mean ${result.mean.toFixed(1)} vs target ${target}`
+    );
+  });
+  test(`${result.profile.name}: every race has a target and a measured WPM`, () => {
+    assert.equal(result.races.length, result.profile.races);
+    for (const race of result.races) {
+      assert.ok(race.planned > 0, `race ${race.race} target ${race.planned}`);
+      assert.ok(race.achieved > 0, `race ${race.race} achieved ${race.achieved}`);
+    }
+  });
+}
+
+summary('session simulation');

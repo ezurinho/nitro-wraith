@@ -2,20 +2,19 @@
   /* ==========================================================================
    * 8.B RESULTADO DE LA CARRERA (puesto y premio)
    * ========================================================================== */
-  // El juego publica el resultado dentro del marco de la carrera: su objeto
-  // `server` emite `update` con los corredores y, en el nuestro, `progress`
-  // (cuando cruzo la meta) y las lineas de premio `rewards.cashBonuses` /
-  // `rewards.xpBonuses`. Es la misma fuente que usa el marcador del juego, asi
-  // que no se inventa nada: si no hay dato, la fila del panel no aparece.
-  let resultServerObj = null;      // el `server` al que esta suscrito el listener
+  // The game publishes the result within the race frame: its `server` object emits
+  // `update` with the runners and, in ours, `progress` (when ours crosses the finish line) and the
+  // reward lines `rewards.cashBonuses` / `rewards.xpBonuses`. It is the same source the game
+  // scoreboard uses, so nothing is invented: if there is no data, the panel row does not
+  // appear.
+  let resultServerObj = null;      // the `server` the listener is subscribed to
   let resultServerHandler = null;
   let pendingResult = null;
-  // El nombre del evento que publica el juego. Si una version lo renombra, se
-  // cambia aqui y quedan cubiertos el alta y la baja del listener.
+  // The name of the event that publishes the game. If a version renames it, it is changed here
+  // and the registration and deletion of the listener are covered.
   const RESULT_EVENT = 'update';
-  // WPM del paquete de meta pendiente de fila (llega antes que `recordRace`) y
-  // clave de la carrera ya muestreada, para que los update repetidos no lo
-  // reescriban.
+  // WPM from the finish packet waiting for a row (arrives before `recordRace`) and race key already sampled,
+  // so that repeated updates do not rewrite it.
   let pendingServerWpm = null;
   let serverWpmKey = '';
 
@@ -27,15 +26,12 @@
     return `${n}${['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
   };
 
-  // `rewards.current` es el USUARIO ya actualizado (dinero y XP TOTALES de la
-  // cuenta), no el premio de la carrera. El premio son las lineas que suma el
-  // marcador del juego: `cashBonuses` (o `bonuses` en la version vieja) y
-  // `xpBonuses`. Antes se leia `current` y el panel ensenaba el saldo de la
-  // cuenta como si fuera el premio ("+$167.765.912 · +1.292.392 xp"), y el
-  // resumen del dia sumaba esa burrada.
-  // Cada linea puede venir como numero o como `{ cash, experience }` (el
-  // marcador del juego contempla las dos formas), asi que se lee el campo que
-  // toca segun el mapa.
+  // `rewards.current` is the already updated USER (TOTAL account money and XP), not the race
+  // reward. the reward is the lines added to the game scoreboard: `cashBonuses` (or `bonuses` in
+  // the old version) and `xpBonuses`. Before it read 'current' and the panel showed the account
+  // balance as if it were the reward ("$167,765,912 · 1,292,392 xp"), and the daily summary
+  // added up that nonsense. Each line can come as a number or as `{ cash, experience }` (the
+  // game scoreboard includes both forms), so the right field is read from the map.
   function bonusTotal(map, field) {
     if (!map || typeof map !== 'object') return 0;
     let total = 0;
@@ -51,30 +47,28 @@
     const rewards = racer && racer.rewards;
     if (!rewards || typeof rewards !== 'object') return { cash: 0, xp: 0 };
 
-    // `bonuses` es el nombre viejo del mapa de dinero; si estan los dos manda
-    // el nuevo. Las lineas de XP van siempre en su propio mapa.
-    // El tope es el mismo que `loadHistory` aplica al leer: un paquete roto no
-    // puede dejar en la fila y en el resumen del dia un premio que la proxima
-    // carga borraria de la fila. Si se escribe sin tope, los dos numeros del
-    // panel dejan de contar la misma carrera.
+    // `bonuses` is the old name for the money map; If both are there, the new one sends the
+    // order. The XP lines always go on their own map. The cap is the same that `loadHistory`
+    // applies when reading: a broken packet cannot leave a reward in the row and in the
+    // summary of the day that the next load would delete from the row. If it is written
+    // without a limit, the two numbers on the panel stop counting the same race.
     const cash = Math.min(MAX_RACE_CASH, bonusTotal(rewards.cashBonuses || rewards.bonuses, 'cash'));
     const xp = Math.min(MAX_RACE_XP, bonusTotal(rewards.xpBonuses, 'experience'));
     return { cash, xp };
   }
 
-  // Se guarda en la ultima carrera del historial (y de ahi al resumen del dia).
-  // Si el aviso llega antes de que recordRace la apunte, queda pendiente.
-  // El paquete que llego antes de su fila y la clave del WPM del servidor
-  // apuntan a una carrera concreta. Quien borre esa carrera tiene que soltarlos
-  // desde aqui: son estado de este modulo, y dejarlos vivos pega su premio a la
-  // fila siguiente.
+  // It is saved in the last race in the history (and from there to the daily summary). If
+  // the notice arrives before recordRace notes it, it is pending. The packet that arrived
+  // before its row and the server's WPM key point to a specific race. Whoever deletes that
+  // race has to release them from here: they are the state of this module, and leaving them
+  // alive sticks their reward to the next row.
   function dropPendingResult() {
     takePendingResult();
     serverWpmKey = '';
   }
 
-  // Lo contrario: entregar a la fila que ya existe lo que llego antes que ella.
-  // El historial recibe las dos piezas juntas y no toca el estado del modulo.
+  // The opposite: deliver to the row that already exists what arrived before it. The history
+  // receives the two pieces together and does not touch the state of the module.
   function takePendingResult() {
     const packet = { result: pendingResult, wpm: pendingServerWpm };
     pendingResult = null;
@@ -85,8 +79,8 @@
   function applyRaceResult(result, source) {
     if (!result || (!result.place && !result.cash && !result.xp)) return;
 
-    // El servidor publica el resultado con el usuario ya actualizado: forzar la
-    // siguiente lectura evita que el reto espere su cache de 5 s.
+    // The server publishes the result with the user already updated: forcing the next read
+    // prevents the challenge from waiting for its 5 s cache.
     invalidateChallengeProgress();
 
     result.source = source;
@@ -96,10 +90,10 @@
       pendingResult = result;
       return;
     }
-    // Un paquete posterior del servidor puede traer el premio que faltaba (el
-    // puesto suele llegar antes que el dinero). Antes cualquier dato ya escrito
-    // cerraba la puerta y esa carrera quedaba en $0 para siempre; ahora se
-    // completa el hueco, sin volver a sumar lo que ya estaba.
+    // A subsequent packet from the server may bring the missing reward (the position usually
+    // arrives before the money). Before, any data already written closed the door and that race
+    // remained at $0 forever; Now the gap is completed, without adding back what was already
+    // there.
     const fillsGap = Boolean(
       (result.place && !last.place) || (result.cash && !last.cash) || (result.xp && !last.xp),
     );
@@ -108,16 +102,16 @@
     const addedCash = result.cash && !last.cash ? result.cash : 0;
     const addedXp = result.xp && !last.xp ? result.xp : 0;
 
-    // Campo a campo, solo el hueco: `Object.assign(last, result)` copiaba
-    // tambien los ceros y el `source` del paquete nuevo, y un segundo aviso sin
-    // premio borraba el dinero que el primero ya habia escrito.
+    // Field by field, just the gap: `Object.assign(last, result)` also copied the zeros and the
+    // `source` of the new packet, and a second notice without a reward deleted the money that
+    // the first had already written.
     if (result.place && !last.place) last.place = result.place;
     if (result.cash && !last.cash) last.cash = result.cash;
     if (result.xp && !last.xp) last.xp = result.xp;
     if (source && !last.source) last.source = source;
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* storage blocked */ }
 
     if (addedCash) todayBump({ cash: addedCash });
     if (addedXp) {
@@ -137,15 +131,15 @@
     ].filter(Boolean).join(' · ')}`);
   }
 
-  // Escribe el WPM oficial en su fila y lo compara con el modelo. `gameWpm`
-  // era la ultima lectura del HUD; esto es el reloj del paquete de meta.
+  // It writes the official WPM in its row and compares it with the model. `gameWpm` was the
+  // last HUD reading; This is the clock of the finish packet.
   function stampServerWpm(row, value) {
     if (!row) return;
 
     const official = Math.round(Number(value) * 10) / 10;
     const previous = Number(row.wpm);
-    // El oficial manda: pasa a ser el WPM de la fila y de la media. El del
-    // modelo se guarda aparte para no perder el diagnostico de calibracion.
+    // The official value wins: it becomes the WPM of the row and the average. That of the model
+    // is kept separately so as not to lose the calibration diagnosis.
     if (Number.isFinite(previous) && Math.abs(previous - official) > 0.05) {
       row.modelWpm = Math.round(previous * 10) / 10;
     }
@@ -165,10 +159,10 @@
     if (key) serverWpmKey = key;
 
     const last = raceHistory[raceHistory.length - 1];
-    // Sin fila reciente el paquete va por delante de la carrera y espera a que
-    // `recordRace` cree la suya. Pero si la fila ya lleva el oficial, el
-    // paquete es un repetido o un resto de la anterior: guardarlo como
-    // pendiente lo aplicaria a la carrera siguiente, que no es la suya.
+    // Without a recent row the packet goes ahead of the race and waits for `recordRace` to
+    // create its own. But if the row is already led by the official, the packet is a repeat
+    // or a remainder of the previous one: saving it as pending would apply it to the next race,
+    // which is not yours.
     if (!last || Date.now() - (last.at || 0) > 20000) {
       pendingServerWpm = value;
       return false;
@@ -177,11 +171,11 @@
 
     stampServerWpm(last, value);
 
-    // La fila ya estaba contada en la media de la tanda: el oficial manda. La
-    // aportacion se busca por `at`, no por "la ultima registrada": el paquete
-    // puede llegar despues de una recarga (lo normal al cambiar de carrera) y
-    // antes el ajuste se perdia en silencio. Solo se corrige una carrera que
-    // siga aportando a la tanda; una fila vieja no se reescribe.
+    // The row was already counted in the average of the block: the official value wins. The
+    // contribution is searched by `at`, not by "the last registered": the packet can arrive
+    // after a reload (normal when changing races) and before the adjustment was lost
+    // silently. Only one race that continues to contribute to the block is corrected; an old
+    // row is not rewritten.
     const entry = Array.isArray(session.sumWpmLedger)
       ? session.sumWpmLedger.find((item) => item.at === last.at)
       : null;
@@ -194,10 +188,10 @@
       }
     }
 
-    // La calibracion del ritmo cerro con el WPM del modelo, que puede ir varios
-    // puntos por encima del juego. Si el oficial llega para esa misma carrera y
-    // el trim sigue siendo el que dejo la correccion, se recalcula desde su
-    // base: sustituye la correccion del modelo, no la apila.
+    // The pace calibration closed with the model's WPM, which can go several points above the
+    // set. If the official arrives for that same race and the trim is still the one that left
+    // the correction, it is recalculated from its base: it replaces the model correction, it
+    // does not stack it.
     if (session.trimAt && session.trimAt === last.at
       && Number.isFinite(Number(session.trimBase))
       && Math.abs(session.trim - Number(session.trimApplied)) < 1e-6) {
@@ -212,7 +206,7 @@
         session.trim = next;
         try {
           localStorage.setItem(KEYS.trim, String(next));
-        } catch { /* almacenamiento lleno o bloqueado */ }
+        } catch { /* storage full or blocked */ }
         log(`Pace trim x${next.toFixed(2)} from the official WPM (${last.serverWpm}).`);
         updatePanel();
       }
@@ -221,10 +215,10 @@
 
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* storage blocked */ }
 
-    // El paquete puede llegar despues de pintar la fila: se repinta ya, sin
-    // esperar al siguiente latido ni a que entre otra carrera.
+    // The packet can arrive after painting the row: it is repainted now, without waiting for
+    // the next beat or for another race to enter.
     if (panel.refs) {
       panel.historySig = '';
       renderHistory();
@@ -232,10 +226,10 @@
     return true;
   }
 
-  // Busca el objeto de la carrera subiendo por el arbol de React desde
-  // `#raceContainer` (el mismo nodo que usa el script de estadisticas) y se
-  // suscribe a sus eventos. Se llama al arrancar y, si el marco aun no estaba,
-  // el latido del panel lo reintenta.
+  // Find the race object by walking up the React tree from `#raceContainer`
+  // (the same node the stats script uses) and subscribe to its events. It is
+  // called at startup, and the panel heartbeat retries if the frame was not
+  // there yet.
   function watchRaceResults() {
     const container = document.getElementById('raceContainer');
     let fiber = container ? getFiber(container) : null;
@@ -251,10 +245,10 @@
       fiber = fiber.return;
     }
 
-    // El juego puede crear un `server` nuevo por carrera: si el suscrito ya no
-    // es el que hay en pantalla, el listener viejo quedaria huerfano y la
-    // carrera nueva no daria puesto ni premio. Se compara el `server` suscrito,
-    // no el nodo: el juego puede reemplazar `node.server` en el mismo nodo.
+    // The game can create a new server per race: if the subscribed one is no longer the one on
+    // the screen, the old listener would be orphaned and the new race would not give a place or
+    // reward. The subscribed `server` is compared, not the node: the game can replace
+    // `node.server` on the same node.
     if (found && found.server === resultServerObj && resultServerHandler) return;
 
     if (resultServerObj && resultServerHandler) {
@@ -264,7 +258,7 @@
         } else if (typeof resultServerObj.removeListener === 'function') {
           resultServerObj.removeListener(RESULT_EVENT, resultServerHandler);
         }
-      } catch { /* server ya cerrado por el juego */ }
+      } catch { /* server already closed by the game */ }
     }
     resultServerObj = null;
     resultServerHandler = null;
@@ -285,7 +279,7 @@
         try {
           if (typeof resultServerObj.off === 'function') resultServerObj.off(RESULT_EVENT, handler);
           else if (typeof resultServerObj.removeListener === 'function') resultServerObj.removeListener(RESULT_EVENT, handler);
-        } catch { /* server ya cerrado por el juego */ }
+        } catch { /* server already closed by the game */ }
         resultServerObj = null;
         resultServerHandler = null;
         return;
@@ -299,24 +293,23 @@
         && Number(racer.progress.completeStamp) > 0);
       if (!me) return;
 
-      // El puesto sale del orden de llegada (completeStamp), que el juego
-      // ya pone en cada corredor; no hay que adivinarlo del marcado.
+      // The position comes from the order of arrival (completeStamp), which the game already
+      // puts in each runner; You don't have to guess it from the scoreboard.
       const stamp = Number(me.progress.completeStamp);
       const place = racers.filter((racer) => racer
         && racer.progress
         && Number(racer.progress.completeStamp) > 0
         && Number(racer.progress.completeStamp) <= stamp).length;
 
-      // Precision del juego con su formula exacta, a partir de los campos que
-      // trae `progress`. Se compara con la nuestra para medir el desvio.
+      // accuracy of the game with its exact formula, based on the fields that `progress`
+      // brings. It is compared with ours to measure the deviation.
       const progress = me.progress || {};
       const gameTyped = Number(progress.typed);
       const gameSkipped = Number(progress.skipped) || 0;
       const gameErrors = Number(progress.errors) || 0;
-      // Un `update` por cada corredor que llega y otro por los premios: la
-      // misma carrera llega varias veces. `noteAccuracyDelta` deduplica por
-      // esta clave; un paquete sin campos no la consume, asi que el siguiente
-      // con datos si puede muestrear.
+      // An update for each runner who arrives and another for the rewards: the same race arrives
+      // several times. `noteAccuracyDelta` deduplicates for this key; a packet without fields
+      // does not consume it, so the next one with data can sample.
       const sampleKey = `${session.startedAt}:${stamp}`;
       const gameBasis = gameTyped - gameSkipped;
       if (Number.isFinite(gameBasis) && gameBasis > 0) {
@@ -331,8 +324,8 @@
         }
       }
 
-      // Foto del paquete de meta: `__ntaDebug.lastProgress()` la devuelve y
-      // sirve para confirmar qué campos manda el servidor sin adivinar.
+      // snapshot of the finish packet: `__ntaDebug.lastProgress()` returns it and serves to confirm
+      // which fields the server sends without guessing.
       session.lastProgress = { ...progress };
 
       const officialWpm = progressWpm(progress);
@@ -352,20 +345,19 @@
       resultServerObj = found.server;
       resultServerHandler = handler;
     } catch {
-      /* otra version del juego: se prueba en la proxima carrera */
+      /* another game version: retried on the next race */
     }
   }
 
   async function finishRace(app, disqualified = false, abandoned = false) {
     session.typing = false;
-    // El lock NO se suelta aqui: se mantiene durante resultados, descansos y
-    // esperas mientras el bucle siga vivo. Chrome no congela por Energy Saver
-    // una pagina que sostiene un Web Lock, y soltarlo en cada carrera dejaba
-    // la pestaña AFK expuesta al freeze justo en el hueco mas largo. Si el
-    // turno cambia, refreshRole() o el freeze lo sueltan.
+    // The lock is NOT released here: it is maintained during results, breaks and waits as long
+    // as the loop is still alive. Chrome does not freeze a page that holds a Web Lock due to
+    // Energy Saver, and releasing it at each run left the AFK tab exposed to the freeze right
+    // in the longest gap. If the turn changes, refreshRole() or freeze release it.
 
-    // Otra copia lleva esta carrera: no se apunta nada ni se pulsa nada, o las
-    // estadisticas de la cuenta salen dobles.
+    // another instance leads this race: nothing is written down or nothing is pressed, or the
+    // account statistics come out double.
     if (standbyActive()) {
       if (typingLockHeld) releaseTypingLock();
       log('Another copy is driving this race; this one records nothing.');
@@ -373,12 +365,12 @@
     }
 
     if (!session.endedAt) session.endedAt = Date.now();
-    // El final queda marcado para medir el hueco hasta la siguiente carrera.
+    // The end is marked to measure the gap until the next run.
     session.lastEndAt = session.endedAt;
     logProgress(true);
 
-    // Cada carrera consume un turno de "cuidado" (los que pone una DQ o el
-    // guardia). Se descuenta antes de contar la DQ de hoy, que abre los suyos.
+    // Each run consumes a turn of "care" (those put by a DQ or the guard). It is discounted
+    // before counting today's DQ, which opens its own.
     if (session.carefulRaces > 0) session.carefulRaces--;
 
     let counted = false;
@@ -387,9 +379,9 @@
       dqSeenAt = 0;
       noteDisqualification();
     } else if (abandoned) {
-      // La app desaparecio o dejo de aceptar teclas antes del final. NO es una
-      // carrera medida: contarla metia una muestra parcial en el historial, en
-      // la media de la tanda y en la calibracion del ritmo.
+      // The app disappeared or stopped accepting keys before the end. It is NOT a measured
+      // race: counting it put a partial sample in the history, in the average of the block and
+      // in the pace calibration.
       log('Race lost before the finish line; it is not counted.');
     } else {
       counted = countRace();
@@ -399,23 +391,22 @@
       const finishedRow = counted ? raceHistory[raceHistory.length - 1] : null;
       const finishedTarget = raceTargetFromRow(finishedRow, raceWpm());
       log(`Race finished · WPM ${wpmInt(wpmNow())}/${finishedTarget} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
-      // La fila recien apuntada, para que la calibracion sepa a que carrera
-      // pertenece y pueda rehacerse cuando llegue su WPM oficial.
+      // The row just noted, so that the calibration knows which race it belongs to and can be
+      // redone when its official WPM arrives.
       autocalibrate(finishedRow);
 
-      // El resumen del dia solo cuenta carreras medidas: una DQ no es una carrera
-      // jugada (y se apunta aparte), y una carrera cortada tampoco. Ademas de la
-      // media se guardan la mejor carrera de hoy, la racha limpia y entre que
-      // horas se jugo.
+      // The summary of the day only counts measured runs: a DQ is not a run played (and is
+      // recorded separately), and neither is a cut run. In addition to the average, the best
+      // race of today, the clean streak and between what hours it was played are saved.
       if (counted) {
         const measured = wpmNow();
         const measuredAcc = accuracyNow();
         const at = Date.now();
-        // Ritmo local: solo una carrera medida alimenta carreras/hora y minutos
-        // quietos; una DQ o una carrera cortada no es tiempo de carrera.
+        // Local rhythm: only a measured race feeds races/hour and idle minutes; a DQ or a cut
+        // race is not race time.
         noteRacePace(session.startedAt, session.endedAt);
-        // Incrementos, no valores absolutos: cada ventana suma en su propia clave
-        // y todayRead las fusiona (dos pestanas ya no se pisan el resumen).
+        // Increments, not absolute values: each window adds in its own key and todayRead merges
+        // them (two tabs no longer step on the summary).
         todayBump({
           races: 1,
           sumWpm: measured,
@@ -427,35 +418,35 @@
         });
       }
 
-      // Carrera limpia: la racha de DQ vuelve a cero.
+      // Clean race: the DQ streak returns to zero.
       if (session.dqStreak) {
         session.dqStreak = 0;
         saveCounters();
       }
 
-      // Si el sitio habia bloqueado la cuenta, una carrera terminada demuestra
-      // que el castigo ya paso: la proxima espera vuelve a los 15 min de base.
+      // If the site had blocked the account, a finished race shows that the punishment has
+      // already passed: the next wait returns to the 15 min base.
       if (disk.get(DQ_BLOCK_STAGE, 0)) disk.remove(DQ_BLOCK_STAGE);
     }
 
-    // La serie de WPM/precision solo avanza con una carrera medida: una DQ (o
-    // una carrera cortada) cambiaria el objetivo sin datos que lo justifiquen.
+    // The WPM/accuracy series only advances with a measured race: a DQ (or a cut race)
+    // would change the objective without data to justify it.
     if (counted) advanceSessions();
 
 
-    // Parada pedida a mitad de carrera: ya esta terminada, asi que se para sin
-    // abrir otra (abrir otra o cortar antes seria peor). Un hueco del guardia no
-    // es una parada: se espera aqui y se sigue con el flujo normal.
+    // Requested stop mid-race: it is already finished, so it stops without opening another
+    // (opening another or cutting before would be worse). A guard gap is not a stop: you wait
+    // here and continue with the normal flow.
     if (session.stopAfterRace) {
       if (session.stopManual) {
-        // La parada la pidio el usuario, aunque hubiera un hueco del guardia en
-        // curso: no se espera ni se retoma sola la tanda.
+        // The stop was requested by the user, even if there was a guard gap in progress: you do
+        // not wait or resume the block on your own.
         panic('stop requested; no new race opened', 0, true);
         return false;
       }
       if (session.breakUntil > Date.now()) {
-        // Antes se salia con `return false` tras esperar el hueco, sin pulsar
-        // "Race Again": la carrera se quedaba en la pantalla de resultados.
+        // Previously, it came out with `return false` after waiting for the gap, without
+        // pressing "Race Again": the race remained on the results screen.
         log('Guard break: the next race waits for it, then the bot continues.');
         await waitWhileBreaking();
         session.stopAfterRace = false;
@@ -469,48 +460,48 @@
 
     const previous = getContent(app);
 
-    // Si estas pausado, no se arranca la siguiente carrera hasta reanudar.
+    // If you are paused, the next race will not start until you resume.
     await waitWhilePaused();
     if (session.stopped) return false;
 
-    // La pantalla de resultados tambien espera a la red: pulsar "Race Again"
-    // offline solo deja la pagina dando vueltas y gasta el intento de recarga.
+    // The results screen also waits for the network: pressing "Race Again" offline only leaves
+    // the page spinning and wastes the reload attempt.
     await waitWhileOffline();
     if (session.stopped) return false;
 
-    // Pestana en segundo plano: el navegador frena los temporizadores a ~1/s y
-    // la carrera saldria a 60 WPM con mala precision. Mejor esperar aqui, que
-    // es el unico punto sin carrera en curso.
+    // Background tab: the browser slows the timers to ~1/s and the race would output at 60 WPM
+    // with poor accuracy. Better to wait here, which is the only point without a race in
+    // progress.
     await waitWhileThrottled();
     if (session.stopped) return false;
 
-    // Pudo ocultarse durante las esperas anteriores: las teclas ya no se pueden
-    // garantizar, asi que no se abre carrera hasta que se vea.
+    // It could have been hidden during the previous waits: the keys can no longer be
+    // guaranteed, so the race does not open until it is seen.
     await waitWhileHidden();
     if (session.stopped) return false;
 
-    // Solo una carrera medida cuenta para la tanda y para los descansos: una
-    // DQ o una carrera cortada no son una carrera jugada.
+    // Only a measured run counts for the shootout and for breaks: a DQ or a cut run is not a
+    // run played.
     if (counted) {
       await takeBreakIfDue();
       if (session.stopped) return false;
 
-      // Tope de tanda: se cierra con la carrera ya registrada.
+      // Slot stop: closes with the run already recorded.
       if (limitReached()) {
         panic(capReason());
         return false;
       }
     }
 
-    // Racha de DQ: el hueco se respeta antes de abrir otra carrera. Sin esto la
-    // carrera siguiente arrancaba antes de que pasara el castigo.
+    // DQ streak: the gap is respected before opening another run. Without this, the next race
+    // would start before the punishment had passed.
     await waitWhileBreaking();
     await waitWhileSiteBlocked();
     if (session.stopped) return false;
 
-    // Caja lista: la cola va a reclamarla al garaje. Se retiene "Race Again"
-    // unos segundos para que esa navegacion llegue antes de abrir otra carrera
-    // (si no llega, se sigue: la cola lo reintenta al final de la siguiente).
+    // Box ready: the queue is going to claim it from the garage. "Race Again" is held for a few
+    // seconds so that that navigation arrives before opening another race (if it does not
+    // arrive, it continues: the queue retries it at the end of the next one).
     if (boxVisitPending()) {
       log('Mystery Box ready: holding the next race while the queue claims it at the garage.');
       const holdUntil = Date.now() + 15000;
@@ -519,15 +510,14 @@
       }
     }
 
-    // El descanso pudo terminar con la pestana ya oculta: ultima comprobacion
-    // justo antes de pulsar.
+    // The break could end with the tab already hidden: last check just before clicking.
     await waitWhileHidden();
     if (session.stopped) return false;
 
-    // La pausa se sortea aqui, con la pestana ya visible y los temporizadores
-    // finos: si se dejara antes, el navegador la gastaria en segundo plano y al
-    // volver saldria un "Race Again" instantaneo. Si se oculta a mitad de la
-    // pausa, no se pulsa a ciegas: se espera a volver y se sortea otra.
+    // The pause is avoided here, with the tab already visible and the timers fine: if it were
+    // left before, the browser would spend it in the background and when returning an instant
+    // "Race Again" would appear. If it is hidden in the middle of the pause, do not press it
+    // blindly: you wait for it to return and draw another one.
     while (!session.stopped) {
       await waitWhileHidden();
       if (session.stopped) return false;
@@ -548,14 +538,12 @@
       return true;
     }
 
-    // En las pruebas reales la pantalla de resultados tardaba mas de 3 s en
-    // dejar pulsar "Race Again", y cada carrera acababa en recarga completa:
-    // se perdia el estado del panel y se sumaban ~20 s muertos. Se reintenta
-    // antes de recargar.
-    //
-    // Primero con Enter, que es el OTRO camino del juego: repetir el mismo clic
-    // que acaba de fallar no aporta nada cuando el boton esta y su handler ya no
-    // responde, que es justo el caso en el que la carrera no arranca.
+    // In the real tests the results screen took more than 3 s to press "Race Again", and each
+    // race ended in a complete reload: the state of the panel was lost and ~20 s dead were
+    // added. Retry before reloading. First with Enter, which is the OTHER path in the game:
+    // repeating the same click that just failed does not contribute anything when the button is
+    // there and its handler no longer responds, which is exactly the case in which the race
+    // does not start.
     if (siteBlockedUntil() > Date.now()) {
       log('Site block: the next race is not started again until the wait passes.');
       return false;
@@ -576,13 +564,13 @@
       return true;
     }
 
-    // Si la parada llego durante la espera, recargar solo perderia el estado.
+    // If the stop came during the wait, reloading would only lose the state.
     if (session.stopped) return false;
 
     if (!mayReloadPage()) {
-      // La pantalla de resultados no abre otra carrera y otra recarga dejaria
-      // la pestana dando vueltas. Se vuelve al garaje: la cola de arriba
-      // rearma y pulsa «Race Now», que es el camino que si funciona.
+      // The results screen does not open another race and another reload would leave the tab
+      // spinning. You go back to the garage: the top-level queue resets and presses "Race
+      // Now", which is the way that works.
       log('The next race will not start and the page was already reloaded a moment ago: going back to the garage.');
       if (notifyTopNeedGarage('the results page would not open another race')) {
         storeNotice('The results page did not open another race; the queue is going back to the garage.');
@@ -600,10 +588,10 @@
   let lastTypingLockNoteAt = 0;
 
   async function raceOnce() {
-    // Otra copia manda: esta no entra en la carrera ni la mide. Antes entraba, y
-    // al ver avanzar la leccion (por las teclas de la otra copia) creia que
-    // habia arrancado su propio reloj: media el WPM de otro y el guardia saltaba
-    // con un numero que no era suyo.
+    // Another instance is in charge: this one does not enter the race or measure it.
+    // It used to enter, and when it saw the lesson advance (through the other
+    // instance's keys) it believed it had started its own clock: it measured the
+    // other instance's WPM and the guard fired with a number that was not its own.
     if (standbyActive()) {
       if (typingLockHeld) releaseTypingLock();
       await sleep(1000);
@@ -612,18 +600,17 @@
 
     session.liveRound = true;
 
-    // El aviso de conexion pudo aparecer entre carrera y carrera. Se resuelve
-    // antes de resetear el estado: si la app sigue detras del modal,
-    // waitForApp la encontraria y waitForRaceStart perderia los 3 min de
-    // arranque probando teclas que el modal se come.
+    // The connection notice could have appeared between races. It is resolved before resetting
+    // the state: if the app is still behind the modal, waitForApp would find it and
+    // waitForRaceStart would waste the 3 min of startup trying keys that the modal eats.
     const connError = connErrorSeenAt && Date.now() - connErrorSeenAt < CONFIG.queue.connectionFreshMs;
     resetRaceState();
     if (connError) return abandonRaceForConnectionError();
 
-    // Primera carrera tras una instalacion o un cambio de cuenta sin datos en
-    // persist:nt: se lee la cuenta antes de abrir, en vez de arrancar con el
-    // rango de respaldo 104-117. Si el API falla, el bucle sigue con lo que
-    // haya y nunca deja la cola parada por esto.
+    // First race after an installation or an account change without data in persist:nt: the
+    // account is read before opening, instead of starting with the backup range 104-117. If the
+    // API fails, the loop continues with whatever is there and never leaves the queue stopped
+    // because of this.
     if (calibrationNeedsAccountRead
       || (!customWpm() && !calibratedRange && !(accountStats && accountStats.wpm))) {
       log('Reading the signed-in account before the first race.');
@@ -631,19 +618,19 @@
       calibrationNeedsAccountRead = false;
     }
 
-    // Si se recargo la pagina en mitad de un descanso, se termina antes de
-    // abrir carrera: para eso estaba el descanso.
+    // If the page is reloaded in the middle of a break, it ends before opening the race: that's
+    // what the break was for.
     await waitWhileBreaking();
     await waitWhileSiteBlocked();
     if (session.stopped) return false;
 
-    // Sin red no se abre una carrera que no va a poder cargar ni reportar.
-    // La espera conserva los contadores y se reanuda sola con el evento online.
+    // Without a network, a race cannot be opened that will not be able to load or report. The
+    // wait preserves the counters and resumes itself with the online event.
     await waitWhileOffline();
     if (session.stopped) return false;
 
-    // Ninguna carrera empieza con los temporizadores frenados: saldria lenta y
-    // con mala precision, y eso queda en el historial de la cuenta.
+    // No race starts with the timers stopped: it would start slowly and with poor accuracy,
+    // and that remains in the account history.
     await waitWhileThrottled();
     if (session.stopped) return false;
 
@@ -660,10 +647,9 @@
       return false;
     }
 
-    // El modal de la carrera anterior ("Disqualified") sigue en pantalla
-    // mientras se pulsa Race Again. Si no se borra la marca al arrancar de
-    // verdad, la carrera nueva se daria por descalificada nada mas empezar y
-    // la racha falsa pararia el bot.
+    // The modal of the previous race ("Disqualified") remains on the screen while pressing Race
+    // Again. If the mark is not cleared when starting for real, the new race would be
+    // considered disqualified as soon as it started and the false streak would stop the bot.
     dqSeenAt = 0;
 
     let lastIndex = getIndex(app);
@@ -680,22 +666,21 @@
       await waitWhilePaused();
       if (session.stopped) break;
 
-      // El servidor cerro la conexion: el modal tapa la app y las teclas ya no
-      // llegan. Se sale por el garaje y esta carrera no se cuenta.
+      // The server closed the connection: the modal covers the app and the keys no longer
+      // reach. You leave through the garage and this race is not counted.
       if (connErrorSeenAt && Date.now() - connErrorSeenAt < CONFIG.queue.connectionFreshMs) {
         return abandonRaceForConnectionError();
       }
 
-      // El servidor ya nos expulso: seguir mandando teclas al modal no hace
-      // nada, asi que se cierra la carrera y se pasa a la siguiente.
+      // The server already expelled us: continuing to send keys to the modal does nothing, so
+      // the race is closed and we move on to the next one.
       if (dqSeenAt && Date.now() - dqSeenAt < CONFIG.dqFreshMs) {
         log('Disqualified in this race; moving on to the next one.');
         return finishRace(app, true);
       }
 
-      // React puede remontar el componente (nueva carrera, repintado). Si el
-      // nodo ya no es el mismo, se vuelve a localizar en vez de escribir
-      // sobre una instancia muerta.
+      // React can trace the component (new race, repainted). If the node is no longer the same,
+      // it is located again instead of writing over a dead instance.
       if (findTypingApp() !== app) {
         const next = await waitForApp(CONFIG.remountGraceMs);
 
@@ -732,14 +717,13 @@
       session.total = content.length;
       session.pos = index;
 
-      // Guardia en carrera: con el reloj del juego en marcha se mira a menudo
-      // (el guardia se limita solo a dos lecturas por segundo), antes de mandar
-      // la siguiente tecla.
+      // Running guard: with the game clock running it is looked at often (the guard is limited
+      // to only two reads per second), before sending the next key.
       guardCheck();
       if (session.stopped) break;
 
-      // El guardia mando soltar esta carrera: se deja sin teclas (el hueco ya
-      // esta abierto) y el bucle decide cuando vuelve.
+      // The guard ordered this run to be released: it is left without keys (the gap is already
+      // open) and the loop decides when it returns.
       if (abandonRace) {
         abandonRace = false;
         session.stopAfterRace = false;
@@ -749,10 +733,10 @@
         return false;
       }
 
-      // El indice se mira antes de decidir si esta copia espera: si la copia
-      // que tiene el turno sigue escribiendo, aqui se ve avanzar y el rescate
-      // de abajo no se dispara. Sin esto la copia en standby no veia el
-      // progreso de la otra y le quitaba el turno cada cuatro segundos.
+      // The index is checked before deciding whether this instance waits: if the instance that has the
+      // turn continues writing, here it is seen advancing and the rescue below is not
+      // triggered. Without this, the standby instance did not see the other's progress and
+      // took its turn every four seconds.
       if (index > lastIndex) {
         lastIndex = index;
         lastProgressAt = Date.now();
@@ -761,13 +745,13 @@
         stallNoted = false;
       }
 
-      // Otra copia lleva el teclado: esta no manda teclas. El turno caduca solo,
-      // asi que aqui se vuelve a escribir en cuanto el aviso desaparece. Si la
-      // carrera lleva varios segundos sin avanzar, la otra copia no esta
-      // escribiendo y se recupera el turno antes de la DQ por inactividad.
+      // another instance has the keyboard: this one does not send keys. The shift expires on its
+      // own, so it is written again here as soon as the notice disappears. If the race has not
+      // advanced for several seconds, the other instance is not writing and the turn is recovered
+      // before the DQ due to inactivity.
       if (standbyActive()) {
-        // Si esta copia deja de ser la que escribe, suelta el Web Lock para no
-        // bloquear a la pestaña que tome el relevo.
+        // If this instance is no longer the one writing, release the Web Lock so as not to block
+        // the tab that takes over.
         if (typingLockHeld) releaseTypingLock();
         if (Date.now() - lastProgressAt >= CONFIG.guard.standbyRescueMs) {
           takeTypingTurn('the other copy is not typing this race');
@@ -777,10 +761,10 @@
         continue;
       }
 
-      // El lock pudo liberarse al pasar a standby o al congelarse la pestaña.
-      // No se manda una tecla hasta recuperarlo. Si la carrera ya estaba viva
-      // y el lock sigue en una pestaña que no escribe, esperar para siempre es
-      // una DQ por inactividad: a los 3 s sin progreso se recupera con steal.
+      // The lock could be released when going to standby or when the tab froze. A key is not
+      // sent until it is recovered. If the race was already alive and the lock is still on a
+      // tab that does not write, waiting forever is a DQ due to inactivity: after 3 seconds
+      // without progress it is recovered with steal.
       if (!typingLockHeld && !(await acquireTypingLock())) {
         if (!lockWaitSince) lockWaitSince = Date.now();
         const silentFor = Date.now() - (session.lastAcceptedAt || Date.now());
@@ -800,11 +784,10 @@
       }
       lockWaitSince = 0;
 
-      // Enviamos la tecla correcta y el indice no avanzo: la carrera dejo de
-      // aceptar entrada. Puede ser el final (resultados), una instancia muerta
-      // o un overlay que la bloquea un momento (CAPTCHA). Salirse de una
-      // carrera viva es descalificacion segura, asi que no se navega fuera: se
-      // sigue reintentando y se espera al resultado o al modal de DQ.
+      // We sent the correct key and the index did not advance: the race stopped accepting
+      // input. It can be the end (results), a dead instance or an overlay that blocks it for a
+      // moment (CAPTCHA). Leaving a live race is a sure disqualification, so you don't navigate
+      // out: you keep retrying and wait for the result or the DQ modal.
       if (expectedAfter >= 0) {
         if (index < expectedAfter) {
           if (!blockedSince) {
@@ -814,10 +797,10 @@
 
           stalls++;
           if (Date.now() - blockedSince >= CONFIG.stallGraceMs) {
-            // Antes de darla por perdida: si lo que la bloquea es un CAPTCHA, la
-            // carrera no esta perdida, esta esperando a una persona. Se aguanta
-            // sin mandar teclas (mandarlas sobre el aviso no hace nada) y se
-            // avisa arriba para que la cola no recargue por encima.
+            // Before giving it up as lost: if what blocks it is a CAPTCHA, the race is not
+            // lost, it is waiting for a person. It is held without sending keys (sending them
+            // on the notice does nothing) and a warning is given above so that the queue does
+            // not reload above.
             if (captchaOnScreen()) {
               const solved = await waitForCaptchaSolved();
               if (solved) {
@@ -831,10 +814,9 @@
               return false;
             }
 
-            // No se llama a finishRace: el boton Race Again o una recarga con
-            // la carrera en marcha la descalifican. Se mantiene la carrera
-            // abierta y se sigue reintentando; si el servidor decide DQ, el
-            // modal de arriba lo detecta y ahi si se cierra la carrera.
+            // finishRace is not called: the Race Again button or a reload with the race in
+            // progress disqualifies it. The race is kept open and retries continue; If the
+            // server decides to DQ, the modal above detects it and then the race is closed.
             if (!stallNoted) {
               stallNoted = true;
               log('The race is not accepting keys; keeping it open instead of leaving a live race (leaving would be a DQ).');
@@ -845,7 +827,7 @@
             }
           }
 
-          // Sin avanzar pero dentro del margen: se reintenta sin martillear.
+          // Without advancing but within the margin: retry without hammering.
           if (stalls >= CONFIG.stallLimit) {
             stalls = 0;
             await sleep(400);
@@ -858,7 +840,7 @@
         expectedAfter = -1;
       }
 
-      // Si el indice deja de avanzar puede que la carrera haya terminado.
+      // If the index stops advancing, the race may be over.
       if (index === lastIndex) {
         if (++idle >= CONFIG.idleLimit) {
           idle = 0;
@@ -880,7 +862,7 @@
 
         let afterNitro = getIndex(app);
         if (afterNitro === index) {
-          // El evento de caracter no basto: se prueba la tecla real una vez.
+          // The non-basic character event: the actual key is tried once.
           pressNitroKey();
           await sleep(180);
           afterNitro = getIndex(app);
@@ -888,44 +870,44 @@
         if (afterNitro !== index) {
           session.nitroDone = true;
           nitroPreview = null;
-          // El nitro completa la palabra sin mandar teclas y el juego la cuenta
-          // como escrita. Aqui tambien: si no, el WPM medido sale 5-8% bajo y
-          // autocalibrate acelera para corregir una lentitud que no existe.
+          // Nitro completes the word without sending keys and the game counts it
+          // as typed. Here too: otherwise measured WPM comes out 5-8% low and
+          // autocalibrate speeds up to correct a slowness that does not exist.
           const skipped = Math.max(0, afterNitro - index);
           session.chars += skipped;
           session.correct += skipped;
           session.nitroChars += skipped;
           session.nitroWords += 1;
-          // La prueba de que el nitro se gasto y en que palabra: es lo que se
-          // mira en una pasada real para confirmarlo sin adivinar.
+          // The proof that the nitro was spent and in what word: is what you look at in a real
+          // pass to confirm it without guessing.
           const nitroWord = content.slice(index, index + wordContext(content, index).length);
           log(`Nitro: skipped ${skipped} chars from "${nitroWord}".`);
-          // Los caracteres del nitro los cuenta el juego, y aqui tambien (WPM y
-          // calibracion), pero no los teclea esta copia: el gobernador y el
-          // guardia miran lo tecleado, no lo regalado. El precio va aparte: lo
-          // que el nitro regala cuesta N * (ms por caracter del techo), y parte
-          // entra en el margen que ya hay entre el ritmo y el techo (R * slack),
-          // que es ganancia limpia como la de un humano. Solo el resto se paga,
-          // repartido en migajas por el resto de la leccion: ni un tiron de 1,4 s
-          // ni un frenazo del 8% (lo que pasaba al cargarselo entero de golpe).
+          // The game counts nitro characters, and so does this script (WPM and
+          // calibration), but this instance does not type them: the governor and
+          // the guard look at what was typed, not what was given. The price is
+          // separate: a nitro gift costs N * (ms per ceiling character), and part
+          // of it fits in the margin already there between pace and ceiling
+          // (R * slack), which is clean gain like a human's. Only the rest is
+          // paid, spread in crumbs over the rest of the lesson: neither a 1.4 s
+          // jerk nor an 8% brake (what happened when it was all charged at once).
           const left = Math.max(1, (content ? content.length : afterNitro) - afterNitro);
           const perCharMs = 60000 / ((CONFIG.wpm.hardCap - 1) * 5);
-          // El margen se mide contra el ritmo OBJETIVO, no contra baseDelay():
-          // el retardo por tecla ya lleva descontados los fallos y la correccion,
-          // y el techo limita caracteres CORRECTOS por minuto, no pulsaciones.
+          // The margin is measured against the TARGET rate, not against baseDelay(): the
+          // per-key delay already takes into account misses and correction, and the ceiling
+          // limits CORRECT characters per minute, not keystrokes.
           const planMs = 60000 / (sessionTargetWpm() * 5);
           const slack = Math.max(0, planMs - perCharMs);
-          // Reparto con tope: 25 ms de mas por tecla ya es un 25% de freno, y
-          // arrastrarlo en las ultimas cuatro teclas se ve. Lo que no quepa se
-          // paga de una vez al cerrar la carrera (finishRace).
+          // Spread cap: more than 25 ms per key is noticeable in the pace, and
+          // dragging it over the last four keys shows. Whatever does not fit is
+          // paid at once when the race closes (finishRace).
           session.nitroSpread = clamp((skipped * perCharMs - left * slack) / left, 0, NITRO_MAX_SPREAD);
           session.pos = afterNitro;
         }
         continue;
       }
 
-      // La cadencia va por el reloj del Worker: es lo unico que mantiene el
-      // ritmo cuando la pestana esta oculta.
+      // The cadence goes through the Worker's clock: it is the only thing that maintains the
+      // rhythm when the tab is hidden.
       await preciseSleep(nextDelay(content, index));
 
       // Hard ceiling: if this race is running faster than CONFIG.wpm.hardCap, hold
@@ -934,8 +916,8 @@
       // calibration can ever push a race past the cap.
       const capWait = paceCapWait();
       if (capWait > 0) {
-        // Un recorte largo no es normal con el tope puesto: se dice una vez por
-        // carrera en vez de frenar en silencio (tope mal puesto, reloj roto).
+        // A long cut is not normal with the stop on: it is said once per race instead of
+        // braking silently (wrong stop, broken clock).
         if (capWait > session.capMaxWait) session.capMaxWait = Math.round(capWait);
         if (capWait >= 2000 && !session.capLogged) {
           session.capLogged = true;
@@ -943,9 +925,9 @@
         }
         const shiftAt = session.clockShiftAt;
         await preciseSleep(capWait);
-        // La calibracion del reloj puede caer mientras el gobernador duerme:
-        // ese recorte se calculo con el arranque viejo. Se recalcula una vez
-        // con el inicio nuevo para no dormir de mas ni de menos.
+        // The clock calibration can fall while the governor sleeps: that cut was calculated
+        // with the old starter. It is recalculated once with the new start so as not to sleep
+        // too much or too little.
         if (session.clockShiftAt !== shiftAt) {
           const again = paceCapWait();
           if (again > 0) await preciseSleep(again);
@@ -964,9 +946,8 @@
       const expected = freshContent[freshIndex];
       const fail = rollError(freshContent);
 
-      // Si el componente rechaza la llamada (instancia muerta, metodo cambiado)
-      // la tecla no se cuenta: si no, el WPM del panel se inventa letras que el
-      // juego nunca vio.
+      // If the component rejects the call (instance dead, method changed) the key is not
+      // counted: if not, the WPM of the panel invents letters that the game never saw.
       const sent = press(app, fail ? wrongChar(expected) : expected);
       if (!sent) {
         if (++sendFails >= CONFIG.stallLimit) {
@@ -1015,16 +996,15 @@
 
     try {
       while (!session.stopped) {
-        // Si el navegador suspendio el audio, el propio bucle de la carrera
-        // vuelve a intentar el resume; el keep-alive no depende solo del panel.
+        // If the browser suspended the audio, the race loop itself retries the resume; The
+        // keep-alive does not depend only on the panel.
         syncKeepAlive();
 
-        // Tras una recarga con AUTO guardado, el tope ya alcanzado no debe
-        // abrir una carrera mas. Si la tanda cerro por el tope, la cola ya
-        // espero su respiro antes de abrir esta pagina: aqui empieza una tanda
-        // nueva. Antes se llamaba a panic() otra vez, el garaje rearmaba a los
-        // 10 min, abria carrera y el tipador se paraba al instante: un bucle que
-        // no corria ninguna y que solo curaba una A a mano.
+        // After a reload with AUTO saved, the stop already reached should not open another
+        // stroke. If the block closed at the cap, the queue already waited for its respite
+        // before opening this page: a new block begins here. Before, panic() was called again,
+        // the garage rearmed after 10 min, opened a race and the typer stopped instantly: a
+        // loop that did not run any and only cured an A by hand.
         if (limitReached()) {
           if (dailyLimitReached()) {
             panic(capReason());
@@ -1038,8 +1018,8 @@
           }
         }
 
-        // Fuera de la ventana no se abre carrera. Se espera en trozos cortos
-        // para que Alt+N, el tope diario y un cambio de ajustes sigan mandando.
+        // Outside the window, a race is not opened. It waits in short chunks so that Alt N, the
+        // daily limit and a change of settings continue to command.
         const hours = activeGate();
         if (hours) {
           if (!activeWaitNoted) {
@@ -1075,19 +1055,19 @@
   /* ==========================================================================
    * 11.B AVISOS CON SONIDO (OPCIONAL)
    * ========================================================================== */
-  // Apagados de fabrica: un pitido que no has pedido es lo mas molesto que puede
-  // hacer un script. Se encienden con el boton "♪" del panel (ese clic es tambien
-  // el gesto que el navegador exige para poder sonar) y quedan guardados.
-  // No hay fichero de audio ni libreria: un tono corto y suave, distinto para
-  // cada cosa, para saber que pasa sin mirar la pantalla.
+  // Factory shutdowns: a beep that you have not requested is the most annoying thing a script
+  // can do. They are turned on with the "♪" button on the panel (that click is also the gesture
+  // that the browser requires to be able to ring) and are saved. There is no audio file or
+  // library: a short and soft tone, different for each thing, to know what is happening without
+  // looking at the screen.
   let sfxCtx = null;
   let sfxOn = disk.get(KEYS.sfx) === '1';
 
   const SFX_TONES = {
-    break: [420, 170],    // descanso largo / hueco del guardia
-    standby: [640, 130],  // otra copia lleva el teclado
-    block: [520, 240],    // bloqueo del sitio por racha de DQ
-    resume: [780, 110],   // vuelve solo
+    break: [420, 170],    // long break / guard pause
+    standby: [640, 130],  // another instance holds the keyboard
+    block: [520, 240],    // site block from a DQ streak
+    resume: [780, 110],   // resumes on its own
   };
 
   function beep(kind) {
@@ -1114,25 +1094,25 @@
       osc.start(at);
       osc.stop(at + ms / 1000 + 0.02);
 
-      // Gancho de pruebas (inerte): cuenta los avisos que han sonado.
+      // Test hook (inert): counts the warnings that have sounded.
       if (window.__ntaDebug) window.__ntaDebug.sfx = (window.__ntaDebug.sfx || 0) + 1;
-    } catch { /* sin audio: el aviso del panel sigue */ }
+    } catch { /* no audio: the panel notice still runs */ }
   }
 
-  // `quiet` en el arranque: el panel se crea en cada recarga y anunciar el estado
-  // del sonido en cada una seria ruido en la consola.
+  // `quiet` at startup: the panel is created on each reload and announces the status of the
+  // sound on each serious noise on the console.
   function setSfx(on, quiet = false) {
     const next = on === true;
     if (!applyPersistedToggle('Sound alerts', sfxOn, next,
       (value) => { sfxOn = value; },
       () => disk.set(KEYS.sfx, next ? '1' : '0'), paintConfig)) return false;
 
-    // El chip del sonido ya no existe: el sonido es un interruptor mas del cajon.
+    // The sound chip no longer exists: the sound is just another switch in the drawer.
     paintConfig();
 
     if (quiet) return true;
 
-    if (sfxOn) beep('resume');   // el clic ya es gesto valido: suena al activarlo
+    if (sfxOn) beep('resume');   // the click is already a valid gesture: it sounds on enable
     log(sfxOn ? 'Sound alerts on.' : 'Sound alerts off.');
     return true;
   }

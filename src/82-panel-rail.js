@@ -1,21 +1,21 @@
   /* ==========================================================================
-   * 12.C RAIL DEL PANEL Y RELLENO DE LOS DESLIZADORES
+   * 12.C PANEL RAIL AND SLIDER FILL
    * ========================================================================== */
-  // El orden de las pestanas, el cambio de vista y el relleno verde de los cinco
-  // deslizadores (carreras, minutos, XP y ventana activa). TAB_ORDER se va con
-  // su unico consumidor, showTab: nadie mas lo lee, asi que no hay orden que se
-  // pueda desfasar entre dos archivos.
+  // The order of the tabs, the change of view and the green filling of the five
+  // sliders (races, minutes, XP and active window). TAB_ORDER leaves with
+  // its only consumer, showTab: no one else reads it, so there is no order that
+  // can drift between two files.
   /* --------------------------------------------------------------------------
-   * Pestañas del rail
+   * Rail tabs
    * ------------------------------------------------------------------------ */
   const TAB_ORDER = ['stats', 'tune', 'log', 'info'];
 
-  // El rail cambia de vista y la vista de ajustes ES el cajon (⚙): asi el boton
-  // de siempre sigue significando "ajustes" y no hay dos mecanicas peleandose
-  // por el mismo espacio.
-  // Una vista inactiva se monta la primera vez que se abre. Sus campos ya
-  // existen dentro del <template>, asi que los repintados de fondo no se
-  // pierden: al mover el contenido al DOM aparece con los datos al dia.
+  // The rail changes view and the settings view is the drawer (⚙): this way
+  // the button still always means "settings" and there are no two mechanisms
+  // fighting for the same space. An inactive view mounts the first time it is
+  // opened. Its fields already exist inside the <template>, so background
+  // overrides are not lost: when the content moves to the DOM it appears with
+  // current data.
   function hydrateView(name) {
     if (!panel.host || !panel.host.shadowRoot || !panel.mountedViews) return false;
     if (panel.mountedViews.has(name)) return false;
@@ -48,8 +48,8 @@
       if (panel.refs.rail.dataset.index !== String(index)) {
         panel.refs.rail.dataset.index = String(index);
       }
-      // El rail se anuncia como tablist: solo la pestaña activa entra en el
-      // orden de tabulacion. Las flechas mueven entre vistas sin usar el raton.
+      // The rail is announced as a tablist: only the active tab enters the tab
+      // order. Arrow keys move between views without using the mouse.
       for (const button of panel.refs.rail.querySelectorAll('[data-tab-btn]')) {
         const active = button.dataset.tabBtn === name;
         const selected = active ? 'true' : 'false';
@@ -72,8 +72,8 @@
     if (tune) paintConfig();
   }
 
-  // El relleno verde del deslizador no lo pone el navegador: se calcula a mano
-  // con --fill, que es lo que lee el degradado del carril.
+  // The green fill of the slider is not set by the browser: it is calculated by hand
+  // with --fill, which is what the rail gradient reads.
   function paintLimitSlider() {
     const input = panel.refs && panel.refs.limitSlider;
     if (!input) return;
@@ -89,7 +89,7 @@
     if (input.title !== title) input.title = title;
   }
 
-  // El mismo relleno, para el deslizador de minutos.
+  // The same filling, for the minute slider.
   function paintTimeSlider() {
     const input = panel.refs && panel.refs.timeSlider;
     if (!input) return;
@@ -104,7 +104,7 @@
     if (input.title !== title) input.title = title;
   }
 
-  // Y el mismo relleno, para el deslizador de XP.
+  // And the same filling, for the XP slider.
   function paintXpSlider() {
     const input = panel.refs && panel.refs.xpSlider;
     if (!input) return;

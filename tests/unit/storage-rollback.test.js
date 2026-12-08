@@ -92,7 +92,7 @@ test('a successful save keeps the new value and stays quiet', () => {
 
 test('the AFK save wrappers return the disk result', () => {
   const saveStart = source.indexOf('  function saveQueuePref');
-  const saveEnd = source.indexOf('  // Se aplica ANTES', saveStart);
+  const saveEnd = source.indexOf('  // Applied BEFORE', saveStart);
   assert.ok(saveStart > 0 && saveEnd > saveStart, 'the AFK save wrappers are where the test expects them');
   const saveBlock = source.slice(saveStart, saveEnd);
   const load = (saved) => {

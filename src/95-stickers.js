@@ -2,10 +2,10 @@
   /* ==========================================================================
    * 15. STICKERS (INSIDE THE RACE)
    * ========================================================================== */
-  // Un sticker por carrera, con el reloj corriendo y una sola vez. `chance`
-  // queda en 100 por peticion expresa; el reto diario ya no necesita boost,
-  // pero se conserva para cuentas que tengan una configuracion antigua.
-  // Si el chat no esta montado cuando toca, el siguiente tick reintenta.
+  // One sticker per race, with the clock running and only once. `chance`
+  // stays at 100 by explicit request; the daily challenge no longer needs a
+  // boost, but it is kept for accounts with an old configuration. If the chat
+  // is not mounted when the time comes, the next tick retries.
   function stickerChallengePending() {
     if (CONFIG.stickers.challengeBoost === false) return null;
     try {
@@ -18,12 +18,12 @@
     }
   }
 
-  // El garaje puede tardar en escribir `user.challenges`; mientras tanto el
-  // contador se queda en 0 aunque el reto ya tenga carreras. Sin un tope, el
-  // boost mandaria stickers en todas las carreras del dia. El libro vive en la
-  // ventana de arriba (sobrevive a la recarga de cada carrera) y apunta el
-  // progreso visto al empezar y los envios hechos: al llegar a la meta se
-  // apaga aunque el progreso siga a 0.
+  // The garage can be slow to write `user.challenges`; meanwhile the counter
+  // stays at 0 even if the challenge already has races. Without a cap, the
+  // boost would send stickers in every race of the day. The ledger lives in
+  // the top window (it survives each race reload) and records the progress
+  // seen at the start and the sends made: at the goal it turns off even if
+  // progress is still 0.
   const localStickerBoost = {};
 
   function stickerBoostLedger() {
@@ -33,7 +33,7 @@
         top.__ntaStickerBoost = {};
       }
       if (top && top.__ntaStickerBoost) return top.__ntaStickerBoost;
-    } catch { /* otro origen */ }
+    } catch { /* cross-origin */ }
     return localStickerBoost;
   }
 
@@ -76,8 +76,8 @@
     let pending = false;
     let challengeNoted = false;
 
-    // El chat puede estar cerrado: si hay opciones visibles se usan esas y, si
-    // no, las ocultas (que es lo que hacia el script original).
+    // The chat may be closed: visible options are used when present, otherwise
+    // the hidden ones (which is what the original script did).
     const options = () => {
       const all = [...document.querySelectorAll('.raceChat-pickerOpt')];
       if (!all.length) return [];
@@ -88,7 +88,7 @@
     let lastIndex = -1;
 
     function send() {
-      // La espera pudo terminar con el turno ya cedido a otra copia.
+      // The wait may end after the turn was already handed to another copy.
       if (standbyActive()) return false;
       const opts = options();
       if (!opts.length) return false;
@@ -99,8 +99,8 @@
       } else {
         index = Math.floor(Math.random() * opts.length);
 
-        // Repetir el mismo sticker dos carreras seguidas canta mas que variar:
-        // con mas de una opcion se evita el anterior.
+        // Repeating the same sticker two races in a row stands out more than
+        // varying: with more than one option, the previous one is avoided.
         if (opts.length > 1 && index === lastIndex) {
           index = (index + 1 + Math.floor(Math.random() * (opts.length - 1))) % opts.length;
         }
@@ -114,15 +114,15 @@
     }
 
     setInterval(() => {
-      // Los stickers son automatizacion: parado no se manda nada, y apagarlos
-      // en TUNE debe surtir efecto sin recargar la pagina.
+      // Stickers are automation: nothing is sent while stopped, and turning
+      // them off in TUNE must take effect without reloading the page.
       if (!CONFIG.stickers.enabled) return;
       if (session.stopped) return;
-      // Otra copia lleva el teclado: un sticker desde la copia en espera es una
-      // accion duplicada y delata que hay dos instancias.
+      // Another copy holds the keyboard: a sticker from the standby copy is a
+      // duplicate action and reveals that two instances exist.
       if (standbyActive()) return;
 
-      // Carrera nueva: la sesion vuelve a cero y se permite otro sticker.
+      // New race: the session returns to zero and another sticker is allowed.
       if (session.chars === 0) {
         sentThisRace = false;
         return;
@@ -130,9 +130,9 @@
       if (sentThisRace || pending) return;
       if (!options().length) return;
 
-      // Se decide una sola vez por carrera, no en cada tick. `sentThisRace`
-      // solo se marca cuando el clic salio de verdad: si el chat aun no estaba
-      // montado, el siguiente tick reintenta en vez de perder la carrera.
+      // It is decided once per race, not on every tick. `sentThisRace` is only
+      // set when the click really happened: if the chat was not mounted yet,
+      // the next tick retries instead of losing the race.
       const challenge = stickerChallengePending();
       const plan = challenge ? stickerBoostPlan(challenge) : null;
       const boost = Boolean(plan && plan.boost);
@@ -159,4 +159,4 @@
       });
     }, 700);
   }
-
+

@@ -2,22 +2,22 @@
   /* ==========================================================================
    * 10. SESSION CONTROL
    * ========================================================================== */
-  // 25 es el primer escalon que llega al techo del bonus de sesion (250 XP
-  // por carrera en la 25). 10 lo perdia entero y 20 se quedaba a cinco carreras
-  // del techo, asi que ninguno de los dos sigue en la lista.
+  // 25 is the first step that reaches the ceiling of the session bonus (250 XP per race in 25).
+  // 10 lost it entirely and 20 was five races away from the ceiling, so neither of them is
+  // still on the list.
   const LIMIT_STEPS = [0, 25, 50, 100];
   const TIME_LIMIT_STEPS = [0, 15, 30, 60, 120];
-  // Presupuesto diario: mas alto que el de sesion porque se reparte entre
-  // varias tandas. 100/200/300 carreras y 50k/100k/200k XP son techos de un
-  // dia de juego normal, no de una sesion.
+  // Daily budget: higher than the session budget because it is distributed among several
+  // blocks. 100/200/300 races and 50k/100k/200k XP are ceilings for a normal day of play, not
+  // for a session.
   const DAILY_RACE_STEPS = [0, 100, 200, 300];
   const DAILY_XP_STEPS = [0, 50000, 100000, 200000];
-  // Una carrera a ~110 WPM paga 700-1.000 XP: 2k eran dos o tres carreras y no
-  // daba tiempo ni a cobrar el bonus de sesion, que empieza en la decima.
+  // A race at ~110 WPM pays 700-1,000 XP: 2k was two or three races and there was no time to
+  // even collect the session bonus, which starts at the tenth.
   const XP_LIMIT_STEPS = [0, 5000, 10000, 25000, 50000];
 
-  // El tope no vive en CONFIG sino en localStorage: se cambia con la fila
-  // "tope" del panel y sobrevive a las recargas.
+  // The cap does not live in CONFIG but in localStorage: it is changed with the "cap" row of
+  // the panel and survives reloads.
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
     if (next === session.raceLimit) return false;
@@ -30,10 +30,10 @@
     return true;
   }
 
-  // Mismo contrato que el tope de carreras, en minutos. Vive en localStorage y
-  // se cambia desde el panel. Si la tanda ya lleva carreras y no tenia reloj
-  // (contadores de una version anterior), se cuenta desde ahora: un tope nuevo
-  // no puede cerrar en el acto una tanda que empezo antes.
+  // Same contract as the race cap, in minutes. It lives in localStorage and is changed from
+  // the panel. If the block already has races and did not have a clock (counters from a
+  // previous version), it is counted from now on: a new cap cannot immediately close a block
+  // that started before.
   function setTimeLimit(value) {
     const next = clamp(value | 0, 0, 1440);
     if (next === session.timeLimit) return false;
@@ -52,9 +52,9 @@
     return true;
   }
 
-  // Tercer tope, en XP: el unico que no depende del reloj sino de lo que el
-  // juego paga en cada carrera. Se acumula con el premio real, no con una
-  // estimacion (ver noteSessionXp).
+  // Third cap, in XP: the only one that does not depend on the clock but on what the game pays
+  // in each race. It is accumulated with the actual reward, not with an estimate (see
+  // noteSessionXp).
   function setXpLimit(value) {
     const next = clamp(value | 0, 0, 1000000);
     if (next === session.xpLimit) return false;
@@ -67,8 +67,8 @@
     return true;
   }
 
-  // Presupuesto del dia. Se guarda aparte de los contadores de la tanda: no
-  // vuelve a cero al abrir una sesion nueva, solo al cambiar la fecha.
+  // Budget of the day. It is saved separately from the block counters: it does not return to
+  // zero when opening a new session, only when the date changes.
   function setDailyRaceLimit(value) {
     const next = clamp(value | 0, 0, 2000);
     if (next === session.dailyRaceLimit) return false;
@@ -95,10 +95,10 @@
     return true;
   }
 
-  // Suma el XP de una carrera a la tanda. Lo llaman los dos caminos por los que
-  // llega el premio (la carrera registrada con el resultado ya aplicado y el
-  // `update` del servidor que lo completa despues), y cada uno suma solo lo que
-  // de verdad ha atribuido: nunca se cuenta dos veces.
+  // Adds the XP of a race to the block. It is called by both paths by which the reward arrives
+  // (the race registered with the result already applied and the 'update' of the server that
+  // completes it later), and each one adds only what it has really attributed: it is never
+  // counted twice.
   function noteSessionXp(amount) {
     const xp = Math.max(0, Math.round(Number(amount) || 0));
     if (!xp) return;
@@ -107,19 +107,18 @@
     saveCounters();
   }
 
-  // Abre tanda nueva: contadores, medias y cadencia de descansos a cero. Lo
-  // comparten Alt+A y la vuelta del garaje despues del tope. Hace falta
-  // que sea una sola cosa: el tipador ya se encontro el contador en el tope en
-  // cada carga y volvia a pararse, asi que el garaje rearmaba, abria carrera y
-  // no se corria ninguna.
+  // Open new block: counters, averages and break cadence to zero. They share it with Alt A and
+  // returning from the garage after the cap. It only needs to be one thing: the typer already found
+  // the counter at the cap on each load and stopped again, so the garage rearmed, opened a race
+  // and none was run.
   function startFreshTanda(reason) {
     session.races = 0;
     calibrationRaceMark = 0;
     session.sumRaces = 0;
     session.sumWpm = 0;
-    // El libro de aportaciones es parte de sumWpm y se vacia con el: aunque
-    // hoy el guardia de 20 s ya impide casar una fila vieja, dos mitades del
-    // mismo numero no pueden reiniciarse por caminos distintos.
+    // The contribution book is part of sumWpm and is emptied with it: although today the 20 s
+    // guard already prevents merging an old row, two halves of the same number cannot be
+    // restarted by paths different.
     session.sumWpmLedger = [];
     session.sumTarget = 0;
     session.sumAcc = 0;
@@ -135,9 +134,9 @@
     session.sumCycleMs = 0;
     session.cycleCount = 0;
     session.breaksTaken = 0;
-    session.tandaStartedAt = 0;   // el reloj del tope por tiempo vuelve a cero
-    session.xp = 0;               // y el XP acumulado de la tanda
-    session.nitroRaces = 0;       // y la contabilidad del nitro de la tanda
+    session.tandaStartedAt = 0;   // the time-cap clock returns to zero
+    session.xp = 0;               // and the block XP total
+    session.nitroRaces = 0;       // and the block nitro accounting
     session.nitroCharsTotal = 0;
     // Every new session climbs from the account's current average again and
     // picks its own target from the series, bounded by the account average and
@@ -154,36 +153,36 @@
     session.paceStartWpm = average || target || profile.targetWPM;
     session.paceTargetWpm = target || Math.max(session.paceStartWpm, profile.targetWPM);
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
-    fatigueAt = Date.now();   // la fatiga cuenta desde el arranque de la tanda
+    fatigueAt = Date.now();   // fatigue counts from the block start
     saveCounters();
     log(reason || 'New session: race counter back to zero.');
     return true;
   }
 
-  // Volver a correr. No cambia de modo (no hay otro): solo deshace el estado de
-  // parada y relanza el bucle. La usan Alt+A y el chip del garaje.
+  // Run again. It does not change modes (there is no other): it only undoes the stop state and
+  // restarts the loop. It is used by Alt A and the garage chip.
   function resumeAuto() {
     if (!session.stopped) return false;
 
-    // Un baneo permanente no se salta con A. La marca no caduca sola: solo se
-    // quita con «Clear ban» en el garaje, despues de revisar la cuenta. Asi no
-    // se entra en un bucle de «Race Again» contra una cuenta cerrada.
+    // A permanent ban is not skipped with A. The mark does not expire on its own: it is only
+    // removed with "Clear ban" in the garage, after reviewing the account. This way you don't
+    // enter a "Race Again" loop against a closed account.
     if (terminalBanActive()) {
       log('Account permanently banned: the bot stays stopped. Review the account before racing again.');
       updatePanel();
       return false;
     }
 
-    // Un castigo por racha sigue vigente aunque pulses A: reanudar aqui solo
-    // volveria a abrir la carrera que el sitio acaba de rechazar.
+    // A streak penalty is still in effect even if you press A: resuming here would only reopen
+    // the race that the site just rejected.
     if (siteBlockedUntil() > Date.now()) {
       log('Site block: the account cannot race yet; wait for the block to pass.');
       updatePanel();
       return false;
     }
 
-    // El presupuesto del dia no se salta con A: si ya esta gastado, la cuenta
-    // espera a manana. Es la unica parada que no se puede reanudar a mano.
+    // The day's budget is not skipped with A: if it is already spent, the account waits until
+    // tomorrow. It is the only stop that cannot be resumed by hand.
     if (dailyLimitReached()) {
       log(`Daily budget spent (${capReason()}); it resumes tomorrow.`);
       return false;
@@ -201,25 +200,25 @@
     session.stopManual = false;
     setBanClearHeld(false);
     dqBlockedNoted = false;
-    // Deshacer la marca de parada: el garaje ya puede arrancar solo otra vez.
+    // Undo the stop mark: the garage can now start on its own again.
     clearStopped();
 
-    // Retomar a mano es una decision tuya: la racha de DQ empieza de cero.
+    // Resuming by hand is your decision: the DQ streak starts from zero.
     if (session.dqStreak) {
       session.dqStreak = 0;
       saveCounters();
     }
 
-    // La tanda anterior ya cerro (tope o parada): volver abre una nueva, con
-    // contadores, medias y cadencia de descansos a cero.
+    // The previous block has already closed (cap or stop): returning opens a new one, with
+    // counters, averages and break cadence at zero.
     if (limitReached() || session.closed) {
       startFreshTanda();
     } else if (!fatigueAt) {
       fatigueAt = Date.now();
     }
 
-    // Si la app quedo en la pantalla de resultados, A debe abrir la siguiente
-    // carrera ya; si no, hay que esperar al empujon de 25 s.
+    // If the app remained on the results screen, A must open the next race now; If not, you
+    // have to wait for the 25 s push.
     if (clickByText(['race again', 'play again', 'next race'])) {
       log('Next race: "Race Again".');
     }
@@ -230,16 +229,16 @@
     return true;
   }
 
-  // Parada limpia: si hay una carrera en curso se termina y no se abre otra.
-  // Cortar en seco deja la carrera viva sin teclas, y eso es una DQ.
-  // "Carrera viva" incluye la cuenta atras: hasta la primera tecla aceptada
-  // session.typing sigue a false, pero el servidor ya nos esta cronometrando.
+  // Clean stop: if there is a race in progress, it ends and another does not open. Cutting off abruptly
+  // leaves the race alive without keys, and that is a DQ. "Live race" includes the countdown:
+  // even the first accepted key session.typing is still false, but the server is already timing
+  // us.
   function raceIsLive() {
     return !session.stopped && (session.typing || Boolean(findTypingApp()));
   }
 
-  // Foto de lo que esta pasando AHORA, no de lo que paso al abrir la carrera.
-  // La usan el panel, el diagnostico y el vigilante de 500 ms.
+  // snapshot of what is happening NOW, not of what happened when the race opened. It is used by
+  // the panel, the diagnostics and the 500 ms monitor.
   function livePhase(now = Date.now()) {
     if (session.stopped) return 'stopped';
     if (dqSeenAt && now - dqSeenAt < 20000) return 'dq';
@@ -269,10 +268,9 @@
     };
   }
 
-  // Vigilante de carrera viva: no espera a que el bucle llegue a su siguiente
-  // comprobacion. Si el juego lleva varios segundos sin contar una tecla y esta
-  // copia esta en standby, recupera el turno ya; si la copia que escribe sigue
-  // viva, el indice avanza y esto no se dispara.
+  // Live race watchdog: Does not wait for the loop to reach its next check. If the game takes
+  // several seconds without counting a key and this instance is on standby, take over now; if
+  // the instance that is typing is still alive, the index advances and this does not fire.
   let lastLiveWarnAt = 0;
   function superviseLive() {
     if (!session.running || session.stopped || session.paused || !session.liveRound) return;
@@ -296,11 +294,10 @@
       log(`Live watchdog: ${phase} has gone ${(silent / 1000).toFixed(1)} s without an accepted key; the race loop is still in control.`);
     }
 
-    // Ultima red antes del corte de ~12 s: si el bucle sigue vivo pero atascado
-    // (una espera larga, React remontando, un lock que no vuelve), se manda una
-    // tecla correcta. Se exige que tampoco se hayan enviado teclas en los
-    // ultimos 7 s para no duplicar una pulsacion del bucle ni romper la
-    // precision durante un stall normal.
+    // Last safety net before the ~12 s cut: if the loop is still alive but stuck (a long wait,
+    // React re-rendering, a lock that does not return), a correct key is sent. It is required
+    // that no keys have been sent in the last 7 s either, so as not to duplicate a loop press
+    // or break the accuracy during a normal stall.
     if (phase !== 'racing' || silent < CONFIG.inactivityRescueMs) return;
     if (now - (session.lastKeyAt || 0) < CONFIG.inactivityNudgeMs) return;
 
@@ -328,8 +325,8 @@
     if (raceIsLive()) {
       if (session.paused) setPaused(false);
       if (session.stopAfterRace) {
-        // Puede ser un hueco del guardia: confirmar que la parada es tuya hace
-        // que no se retome sola al acabar el descanso.
+        // It could be a gap in the guard: confirming that the stop is yours means that it will
+        // not resume itself at the end of the break.
         session.stopManual = true;
         return;
       }
@@ -343,10 +340,10 @@
     panic('stopped manually', 0, true);
   }
 
-  // Apagar el bot sin cortar una carrera viva: lo comparten Alt+N, Stop y Esc.
-  // Apagar a media carrera es una DQ segura, asi que se pide la parada y
-  // se apaga al terminar. No hay modo NORMAL: parar es un estado y el modo sigue
-  // siendo AUTO, asi que encenderlo otra vez es un solo clic.
+  // Turn off the bot without cutting off a live race: it is shared by Alt N, Stop and Esc.
+  // Turning off mid-race is a safe DQ, so the stop is requested and turns off when finished.
+  // There is no NORMAL mode: stopping is a state and the mode is still AUTO, so turning it on
+  // again is a single click.
   function turnOffBot() {
     if (raceIsLive()) {
       log('There is a race on screen: the bot turns off when it ends (cutting it now is a disqualification).');
@@ -357,10 +354,10 @@
     panic('turned off from the panel', 0, true);
   }
 
-  // Marca de parada deliberada, compartida con la cola del garaje: si el bot se
-  // paro por el tope de la tanda o por Esc, el garaje no debe abrir otra carrera
-  // (saldria sin teclas y el servidor la descalifica por inactividad). Caduca
-  // sola, y volver a encenderlo (Alt+A / MODE) la borra.
+  // Deliberate stop mark, shared with the garage queue: if the bot stopped at the cap of the
+  // block or by Esc, the garage should not open another race (it would start without keys and
+  // the server would disqualify it for inactivity). It expires by itself, and turning it back
+  // on (Alt A / MODE) clears it.
   const STOP_MARK = 'ntQueue:stoppedAt';
   const LAST_STOP = 'ntQueue:lastStop';
   const STOP_HISTORY = 'ntQueue:stopHistory';
@@ -369,9 +366,8 @@
   const STOP_HOLD_MAX = 24 * 60 * 60 * 1000;
   const BAN_CLEAR_HOLD = 'ntQueue:banClearHold';
 
-  // «Clear ban» no debe dejar que el garaje se rearme solo en el siguiente
-  // latido: la cuenta sigue siendo la misma y el usuario tiene que decidir
-  // cuando vuelve a armar la cola.
+  // “Clear ban” should not let the garage reset itself on the next heartbeat: the account remains
+  // the same and the user has to decide when to reassemble the queue.
   function banClearHeld() {
     try {
       return localStorage.getItem(BAN_CLEAR_HOLD) === '1';
@@ -385,13 +381,13 @@
       if (on) localStorage.setItem(BAN_CLEAR_HOLD, '1');
       else localStorage.removeItem(BAN_CLEAR_HOLD);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
   }
 
-  // La retencion se calcula igual en la marca activa y en la tarjeta de la
-  // ultima parada. Una salida por resultados no debe retener horas: ese fallo
-  // ya se resuelve yendo al garaje.
+  // The retention is calculated the same on the active mark and on the last stop card. An exit
+  // by results should not retain hours: that failure is already resolved by going to the
+  // garage.
   function stopHoldMs(saved) {
     const raw = Math.min(Number(saved && saved.holdMs) || 0, STOP_HOLD_MAX);
     const hold = raw || CONFIG.queue.stopHoldMs;
@@ -402,8 +398,8 @@
   }
 
   function activeStopInfo() {
-    // La parada retirada tampoco puede leerse por esta puerta: la limpieza
-    // vive en 86 (86-queue-page.js) y se llama antes de devolver nada.
+    // The retired stop cannot be read through this door either: cleanup lives in 86
+    // (86-queue-page.js) and is called before returning anything.
     clearRetiredCreditStop();
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
@@ -419,7 +415,7 @@
   }
 
   function markStopped(reason, holdMs, manual = false) {
-    // Una parada nueva manda sobre la pausa manual que dejó «Clear ban».
+    // A new stop overrides the manual pause left by "Clear ban".
     setBanClearHeld(false);
     const entry = {
       at: Date.now(),
@@ -431,21 +427,20 @@
       localStorage.setItem(STOP_MARK, JSON.stringify(entry));
       localStorage.setItem(LAST_STOP, JSON.stringify({ ...entry, clearedAt: 0, clearedBy: '' }));
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
     noteStopHistory(entry);
   }
 
-  // Una parada puede marcarse dos veces en el mismo latido (por ejemplo al
-  // volver de resultados). Se descarta el duplicado inmediato para que el
-  // resumen cuente paradas, no llamadas.
+  // A stop can be marked twice in the same heartbeat (for example when returning from results). The
+  // immediate duplicate is discarded so that the summary counts stops, not calls.
   function noteStopHistory(entry) {
     let list = [];
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_HISTORY) || '[]');
       if (Array.isArray(saved)) list = saved;
     } catch {
-      /* almacenamiento bloqueado o JSON viejo */
+      /* storage blocked or old JSON */
     }
 
     const last = list[list.length - 1];
@@ -460,15 +455,15 @@
     try {
       localStorage.setItem(STOP_HISTORY, JSON.stringify(list));
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
   }
 
   function clearStopped() {
     try {
-      // La marca activa suele estar, pero si solo queda el registro de la
-      // ultima parada (por ejemplo tras limpiar storage o un reload a medias)
-      // hay que marcarlo igual: si no, un baneo terminal no se podria borrar.
+      // The active mark is usually there, but if only the record of the last stop remains (for
+      // example after cleaning storage or a half-reload) it must be marked the same: otherwise,
+      // a terminal ban could not be deleted.
       const raw = localStorage.getItem(STOP_MARK) || localStorage.getItem(LAST_STOP);
       const stop = raw ? JSON.parse(raw) : null;
       if (stop && Number.isFinite(Number(stop.at))) {
@@ -483,7 +478,7 @@
       }
       localStorage.removeItem(STOP_MARK);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
   }
 
@@ -501,8 +496,8 @@
         clearedBy: String(saved.clearedBy || ''),
         holdMs,
         manual: Boolean(saved.manual),
-        // Un baneo permanente no caduca con el reloj: solo se quita cuando el
-        // usuario borra la parada a mano (Clear ban).
+        // A permanent ban does not expire with the clock: it is only removed when the user
+        // deletes the stop by hand (Clear ban).
         terminal: Boolean(!clearedAt && looksTerminalBan(saved.reason)),
         endAt: Number(saved.at) + holdMs,
       };
@@ -519,9 +514,9 @@
 
   let terminalBanNoted = false;
 
-  // El tipador es quien tiene el teclado: al ver el aviso se para y deja la
-  // marca que el garaje y Alt+A respetan. Se llama desde el latido y desde el
-  // vigilante de 1 s; `terminalBanNoted` evita repetir la parada en cada tick.
+  // The typist owns the keyboard: on seeing the notice it stops and leaves the
+  // mark that the garage and Alt A respect. It is called from the heartbeat and
+  // the 1 s watchdog; `terminalBanNoted` avoids repeating the stop every tick.
   function handleTerminalBan(text) {
     if (!looksTerminalBan(text)) return false;
     if (terminalBanNoted) return true;
@@ -532,8 +527,8 @@
     return true;
   }
 
-  // La fila del garaje no repite el texto tecnico entero: lo reduce a la
-  // categoria que se busca de un vistazo. El detalle sigue en el tooltip.
+  // The garage queue does not repeat the entire technical text: it reduces it to the category
+  // you are looking for at a glance. The detail continues in the tooltip.
   function stopReasonKind(reason) {
     const text = String(reason || '').toLowerCase();
     if (looksTerminalBan(text)) return { label: 'ban', warn: '2' };
@@ -560,14 +555,14 @@
       const list = saved
         .filter((item) => item && Number.isFinite(Number(item.at)) && Number(item.at) >= cutoff)
         .slice(-STOP_HISTORY_MAX);
-      // La ventana se aplica al leer, pero tambien se escribe: sin esto las
-      // entradas viejas seguian ocupando el limite de 20 hasta que una parada
-      // nueva las empujaba fuera. La limpieza es automatica y silenciosa.
+      // The window is applied when reading, but it is also written: without this the old
+      // entries continued to occupy the limit of 20 until a new stop pushed them out. The
+      // cleaning is automatic and silent.
       if (list.length !== saved.length) {
         try {
           localStorage.setItem(STOP_HISTORY, JSON.stringify(list));
         } catch {
-          /* almacenamiento bloqueado */
+          /* storage blocked */
         }
       }
       return list;
@@ -586,18 +581,17 @@
     return { total: list.length, counts };
   }
 
-  // Aviso para el panel del tipador (la cola no tiene panel): se deja en
-  // localStorage y el tipador lo pinta al arrancar. Vive arriba porque tambien
-  // lo usa el tipador al pararse por una racha de DQ.
+  // Notice for the typer panel (the queue does not have a panel): it is left in localStorage
+  // and the typer paints it when starting up. It lives above because the typer also uses it
+  // when stopping for a DQ streak.
   function storeNotice(text) {
     try {
       localStorage.setItem('ntQueue:notice', JSON.stringify({ text, at: Date.now() }));
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
   }
 
-  // Parada de emergencia: corta el bucle y devuelve el teclado al juego.
-  // reason se pinta en la linea de estado: el ultimo aviso debe decir POR QUE
-  // se paro, no solo que se paro.
+  // Emergency Stop: Cut the loop and return the keyboard to the game. reason is painted on the
+  // status line: the last message must say WHY it stopped, not just that it stopped.
   function panic(reason, holdMs, manual = false) {
     releaseTypingLock();
     clearPauseGuard();
@@ -606,8 +600,8 @@
     session.stopManual = false;
     session.pauseEndsAt = 0;
 
-    // Parar tambien termina un descanso en curso: al volver con A se empieza a
-    // correr, no a esperar los minutos que quedaban.
+    // Stop also ends a break in progress: when you return with A you start running, not waiting
+    // for the remaining minutes.
     if (session.breakUntil) {
       session.breakUntil = 0;
       saveCounters();
@@ -615,19 +609,19 @@
     try {
       localStorage.removeItem(KEYS.paused);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
-    // Parar es un estado, no un modo: no hay nada que escribir en disco ni
-    // teclado que devolver. Alt+A o el garaje lo ponen a correr otra vez.
+    // Stop is a state, not a mode: there is nothing to write to disk or keyboard to return. Alt
+    // A or the garage starts it running again.
     session.typing = false;
     session.stopped = true;
     releaseTabLease();
     fatigueAt = 0;   // session over: fatigue back to zero
     markStopped(reason || 'stopped', holdMs, manual);
 
-    // Cualquier parada cierra la tanda: se anota en el registro (Alt+H) y el
-    // aviso lleva el resumen (media, desvio, precision y DQ) que antes solo
-    // aparecia al llegar al tope.
+    // Any stop closes the block: it is noted in the log (Alt H) and the notice carries the
+    // summary (average, deviation, accuracy and DQ) that previously only appeared when
+    // reaching the stop.
     closeTanda(reason);
     const summary = tandaSummary();
     const detail = [reason || 'automation stopped; keyboard handed back to the game', summary]
@@ -637,20 +631,19 @@
     updatePanel();
   }
 
-  // Teclas de mando. Se atienden igual si vienen del teclado de este marco o
-  // reenviadas por la ventana de arriba: el foco suele estar fuera del iframe de
-  // la carrera (la pantalla de resultados, la pagina alrededor), y alli los
-  // atajos no llegaban a este documento: Alt+A parecia muerto y no habia forma
-  // de entender por que. Devuelve true si la tecla era nuestra.
+  // Control keys. They are handled the same whether they come from the keyboard of this frame
+  // or forwarded through the window above: the focus is usually outside the race iframe (the
+  // results screen, the page around it), and there the shortcuts did not reach this document:
+  // Alt A seemed dead and there was no way to understand why. Returns true if the key was ours.
   function handleHotkey(info) {
     const key = info.key;
     const alt = Boolean(info.altKey);
     const ctrl = Boolean(info.ctrlKey);
     const meta = Boolean(info.metaKey);
 
-    // Escape: parada, disponible incluso escribiendo. En plena carrera no
-    // corta en seco (seria una DQ): deja terminar la carrera; un segundo Esc
-    // corta de inmediato.
+    // Escape: stop, available even while typing. Mid-race it does not cut off
+    // abruptly (that would be a DQ): it lets the race finish; a second Esc
+    // cuts immediately.
     if (key === 'Escape' && !ctrl && !alt && !meta) {
       if (raceIsLive() && !session.stopAfterRace) {
         requestStop();
@@ -664,46 +657,46 @@
       return false;
     }
 
-    // Alt+S: parar sin abandonar la carrera en curso (igual que el boton).
+    // Alt S: stop without abandoning the current race (same as the button).
     if (alt && info.code === 'KeyS') {
       requestStop();
       return true;
     }
 
-    // Alt+R: vaciar el historial del panel sin tocar el localStorage a mano.
+    // Alt R: clear the panel history without touching the localStorage by hand.
     if (alt && info.code === 'KeyR') {
       clearHistory();
       return true;
     }
 
-    // Alt+Shift+C: la tendencia de precision, de cero (las carreras no se tocan).
+    // Alt Shift C: the accuracy trend, from zero (the races are not touched).
     if (alt && info.shiftKey && info.code === 'KeyC') {
       resetAccuracyTrend();
       return true;
     }
 
-    // Alt+H: las tandas cerradas, en una tabla de consola.
+    // Alt H: closed blocks, in a console table.
     if (alt && info.code === 'KeyH') {
       showTandaLog();
       return true;
     }
 
-    // Alt+T: ciclar la piel sin abrir TUNE. Funciona tambien con el foco dentro
-    // del iframe; el storage event lleva el cambio al panel del garaje.
+    // Alt T: cycle the skin without opening TUNE. It also works with focus within the iframe;
+    // the storage event brings the change to the garage panel.
     if (alt && info.code === 'KeyT') {
       cycleTheme();
       return true;
     }
 
-    // Alt+M: el mini-HUD de la barra inferior. Completo -> compacto (WPM,
-    // precision y reloj) -> oculto. Se guarda para no reaparecer tras recargar.
+    // Alt M: the mini-HUD in the bottom bar. Full -> compact (WPM, accuracy and clock) ->
+    // hidden. It is saved so as not to reappear after reloading.
     if (alt && info.code === 'KeyM') {
       cycleFootMode();
       return true;
     }
 
-    // Alt+N: parar (el viejo "off"). Se conserva el atajo aunque el modo NORMAL
-    // ya no exista: parar sigue siendo lo mismo y no hay tecla muerta.
+    // Alt N: stop (the old "off"). The shortcut is preserved even if NORMAL mode no longer
+    // exists: stopping is still the same and there is no dead key.
     if (alt && info.code === 'KeyN') {
       turnOffBot();
       return true;
@@ -711,17 +704,16 @@
 
     if (ctrl || meta) return false;
 
-    // Reanudar tambien respeta el foco: escribir en el chat no puede relanzar
-    // el bot.
+    // Resume also respects the focus: typing in the chat cannot relaunch the bot.
     const target = info.target;
     if (target && (target.isContentEditable
       || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ''))) {
       return false;
     }
 
-    // Solo con Alt. Las teclas sueltas a/n apagaban el bot sin querer: una "n"
-    // durante la cuenta atras dejaba la carrera muda y el juego descalificaba en
-    // segundos. Alt+A vuelve a correr; no hay otra tecla de modo.
+    // Only with Alt. The released a/n keys inadvertently turned off the bot: an "n" during the
+    // countdown left the race silent and the game disqualified in seconds. Alt A runs again;
+    // There is no other mode key.
     if (!alt) return false;
     if (info.code !== 'KeyA') return false;
 
@@ -735,9 +727,9 @@
     event.stopPropagation();
   }
 
-  // La cola de la ventana de arriba reenvia aqui las pulsaciones que ocurren
-  // fuera del marco (ahi no hay panel ni tipador). Solo se aceptan mensajes de
-  // la propia ventana de arriba y del mismo origen: cualquier otro se ignora.
+  // The queue of the window above forwards here the keystrokes that occur outside the frame
+  // (there is no panel or typer there). Only messages from the window above and from the same
+  // origin are accepted: any others are ignored.
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin) return;
     if (event.source !== window.top && event.source !== window.parent) return;
@@ -755,23 +747,21 @@
     if (!document.body || hiddenBlocked()) return;
 
     const text = modalText();
-    // El aviso de los ficheros no siempre se pinta dentro de un `.modal`: si no
-    // hay ningun modal visible se mira el texto del marco. Esta funcion solo se
-    // llama mientras se espera a la app (marco sin carrera), asi que el barrido
-    // del body cae justo donde hace falta.
+    // The file notice is not always painted inside a `.modal`: if there is no modal visible,
+    // the text in the frame is looked at. This function is only called while waiting for the
+    // app (non-race frame), so the body sweep falls right where it is needed.
     const frameText = text || (document.body ? document.body.innerText : '');
 
-    // El servidor de la carrera cerro la conexion. El aviso trae su propia
-    // salida ("Go To Your Garage"); se toma esa y no "Try Again", porque el
-    // bundle del juego conecta ese boton a window.__reloadPage(window): recarga
-    // la pagina en vez de reconectar en el sitio y tira el estado del panel. La
-    // cola lleva la pagina entera al garaje.
+    // The race server closed the connection. The notice brings its own output ("Go To Your
+    // Garage"); that is taken and not "Try Again", because the game bundle connects that button
+    // to window.__reloadPage(window): reloads the page instead of reconnecting to the site and
+    // removes the state of the panel. The queue takes the entire page to the garage.
     if (looksLikeConnectionError(frameText)) {
       const now = Date.now();
       if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
       lastConnExitAt = now;
-      // El vigilante tarda hasta 1 s en marcar el aviso; el bucle de carrera
-      // no debe seguir tecleando a la app muerta mientras tanto.
+      // The guard takes up to 1 s to mark the notice; the race loop should not keep
+      // typing into the dead app in the meantime.
       connErrorSeenAt = now;
       log('Lost the connection to the race server: taking the game\'s way out (garage).');
       clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage']);
@@ -779,11 +769,11 @@
       return;
     }
 
-    // Los ficheros del juego que no cargan: el propio aviso del juego ("Problem
-    // Loading Game Files / A required game file failed to load") trae su salida,
-    // "Go To Your Garage". Sin reconocerlo, el marco se quedaba muerto y habia
-    // que esperar al vigilante, minutos despues, para que recargara la pagina; el
-    // boton del juego lo resuelve en un clic y sin perder el estado del panel.
+    // Game files not loading: the game's own warning ("Problem Loading Game Files / A required
+    // game file failed to load") brings up its output, "Go To Your Garage". Without recognizing
+    // it, the frame would remain dead and we would have to wait for the guard, minutes later,
+    // to reload the page; the game button solves it in one click and without losing the state
+    // of the panel.
     if (/game file failed to load|problem loading game files/i.test(frameText)) {
       const now = Date.now();
       if (now - lastAssetClickAt < CONFIG.queue.actionCooldownMs * 2) return;
@@ -791,15 +781,15 @@
       if (clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage', 'try again'])) {
         log('The game could not load its files: taking the way out it offers (garage).');
       }
-      // Si esto corre dentro del marco de la carrera, pulsar alli solo navega el
-      // marco. Se avisa a la ventana de arriba para que lleve la pagina entera al
-      // garaje, que es lo que hace un humano.
+      // If this runs within the frame of the race, clicking there only navigates the frame. The
+      // window above is notified to take the entire page to the garage, which is what a human
+      // does.
       try {
         if (window.top && window.top !== window) {
           window.top.postMessage({ __ntaAssetError: true }, location.origin);
         }
       } catch {
-        /* marco de otro origen */
+        /* cross-origin frame */
       }
       return;
     }
@@ -811,7 +801,7 @@
     }
   }
 
-  // Mantiene el bucle vivo sin enviar teclas mientras esta pausado.
+  // It keeps the loop alive without sending keys while it is paused.
   async function waitWhilePaused() {
     while (session.paused && !session.stopped) {
       await preciseSleep(200);
@@ -819,12 +809,11 @@
   }
 
   /**
-   * Detecta si el navegador esta frenando los temporizadores (pestana en
-   * segundo plano: setTimeout pasa a ir a ~1/s). Se mide el desfase real de un
-   * temporizador corto en vez de mirar document.hidden, porque dentro del iframe
-   * de la carrera visibilityState vale "hidden" SIEMPRE, aunque el panel se vea
-   * perfectamente y los temporizadores vayan finos. Midiendo el desfase se
-   * detecta justo lo que rompe la carrera, y nada mas.
+   * Detect whether the browser is throttling timers (a background tab slows
+   * setTimeout to about once a second). Measure the real drift of a short timer
+   * instead of checking document.hidden: inside the race iframe visibilityState
+   * is ALWAYS "hidden", even when the panel is visible and timers are fine.
+   * Drift detects exactly what breaks the race, and nothing else.
    */
   async function isThrottled() {
     const start = performance.now();
@@ -832,9 +821,9 @@
     return performance.now() - start > 600;
   }
 
-  // Antes de abrir una carrera, si los temporizadores van frenados se espera a
-  // que vuelvan a ir finos: una carrera a 60 WPM con mala precision es peor que
-  // no correrla. Devuelve true si hubo que esperar.
+  // Before starting a race, if the timers are slowed down, wait for them to go fine again: a
+  // race at 60 WPM with poor accuracy is worse than not running it. Returns true if there was
+  // a wait.
   async function backgroundClockHealthy() {
     if (preciseClockKind !== 'worker') return false;
     const started = performance.now();
@@ -843,11 +832,11 @@
   }
 
   async function waitWhileThrottled() {
-    // Con el reloj Worker la cadencia no depende de los timers de la pagina. Si
-    // el Worker no responde (CSP, pestana congelada o Worker terminado), la
-    // espera sigue siendo necesaria: en segundo plano los timers normales se
-    // frenan y la carrera saldria con DQ. No basta con que el Worker se haya
-    // creado: se comprueba que contesta antes de abrir otra carrera oculta.
+    // With the Worker clock the cadence does not depend on the page timers. If the Worker does
+    // not respond (CSP, frozen tab or Worker terminated), the wait is still necessary: ​​in the
+    // background the normal timers are stopped and the race would exit with DQ. It is not
+    // enough that the Worker has been created: it is checked that it answers before opening
+    // another hidden race.
     if (backgroundFarm() && pageHidden()) {
       if (await backgroundClockHealthy()) return false;
 
@@ -863,8 +852,8 @@
 
     log('Precise clock unavailable in the background: waiting for the tab.');
     while (!session.stopped) {
-      // Reloj preciso para que, al volver a la pestana, la comprobacion no se
-      // quede esperando el clamp de un minuto.
+      // Precise clock so that, when returning to the tab, the check does not wait for the
+      // one-minute clamp.
       await preciseSleep(1000);
       if (!(await isThrottled())) {
         log('Timers healthy again: moving on to the next race.');
@@ -874,25 +863,24 @@
     return true;
   }
 
-  // Visibilidad real de la pestana. Se pregunta a la ventana de arriba porque
-  // dentro del marco de la carrera document.visibilityState no es de fiar (lee
-  // "hidden" aunque el panel se vea). Si el marco fuera de otro origen y no se
-  // puede leer, se devuelve "visible": mejor no bloquear que quedarse esperando
-  // para siempre.
+  // Real visibility of the tab. It asks the window above because within the run frame
+  // document.visibilityState is untrustworthy (it reads "hidden" even though the panel is
+  // visible). If the frame was from another source and cannot be read, it is returned
+  // "visible": it is better not to block than to wait forever.
   function pageHidden() {
     try {
       const doc = window.top && window.top !== window ? window.top.document : document;
       if (doc && typeof doc.visibilityState === 'string') return doc.visibilityState === 'hidden';
     } catch {
-      /* marco de otro origen */
+      /* cross-origin frame */
     }
     return false;
   }
 
-  // `navigator.onLine` no garantiza que el servidor responda, pero cuando el
-  // navegador afirma que no hay red no tiene sentido gastar clics de "Race Now"
-  // ni contar rebotes: la sesion y el servidor no van a contestar. Se usa solo
-  // el valor negativo porque un falso positivo de conexion no debe parar nada.
+  // `navigator.onLine` does not guarantee that the server will respond, but when the browser
+  // claims that there is no network there is no point in spending "Race Now" clicks or counting
+  // bounces: the session and the server will not respond. Only the negative value is used
+  // because a false positive connection should not stop anything.
   function onlineNow() {
     return navigator.onLine !== false;
   }
@@ -906,16 +894,16 @@
     return true;
   }
 
-  // Farmeo AFK: la pestana puede estar oculta. El reloj Worker mantiene la
-  // cadencia y la cola tambien late con el; por eso no se espera a volver al
-  // foco. Si se desactiva, se conserva el comportamiento antiguo.
+  // AFK Farming: the tab can be hidden. The Worker watch maintains the cadence and the tail
+  // also beats with it; that is why it does not wait to return to focus. If disabled, the old
+  // behavior is preserved.
   function backgroundFarm() {
     return CONFIG.queue.backgroundFarm !== false;
   }
 
-  // Interlock: con AFK estricto, una pestana oculta no abre carreras hasta que
-  // el keep-alive confirma que esta corriendo. `ready` o `blocked` no cuentan:
-  // un AudioContext suspendido no mantiene vivo el documento.
+  // Interlock: with strict AFK, a hidden tab does not open races until the keep-alive confirms
+  // that it is running. `ready` or `blocked` do not count: a suspended AudioContext does not
+  // keep the document alive.
   function afkKeepAliveConfirmed() {
     if (CONFIG.queue.afkRequireKeepAlive !== true) return true;
     if (typeof keepAliveInfo !== 'function') return false;
@@ -926,8 +914,8 @@
     }
   }
 
-  // Separado de `hiddenBlocked` para poder probar la decision con hidden=true
-  // sin depender de que el navegador de pruebas tenga la página en segundo plano.
+  // Separated from `hiddenBlocked` to be able to test the decision with hidden=true without
+  // depending on the test browser having the page in the background.
   function afkHiddenBlocked(hidden = pageHidden()) {
     if (!hidden) return false;
     return !backgroundFarm() || !afkKeepAliveConfirmed();
@@ -937,9 +925,9 @@
     return afkHiddenBlocked();
   }
 
-  // Con backgroundFarm activo no se abre una espera por estar oculto. Solo se
-  // espera si el modo AFK esta apagado; ahi el navegador frena los timers y la
-  // carrera se quedaria sin teclas (DQ por inactividad).
+  // With backgroundFarm active there is no wait for being hidden. It is only expected if AFK
+  // mode is off; There the browser stops the timers and the race would be left without keys (DQ
+  // due to inactivity).
   async function waitWhileHidden() {
     if (!pageHidden() || !hiddenBlocked()) return false;
 
@@ -952,18 +940,18 @@
     return true;
   }
 
-  // El modal de DQ tapa la app y no queda carrera viva. Sin esto habia que
-  // esperar al empujon de 25 s (CONFIG.idleNudgeMs) para volver a jugar.
+  // The DQ modal covers the app and there is no race left alive. Without this you had to wait
+  // for the 25 s nudge (CONFIG.idleNudgeMs) to play again.
   let lastDqClickAt = 0;
 
   function siteBlockedUntil() {
     return Number(disk.get(DQ_BLOCK_UNTIL, 0)) || 0;
   }
 
-  // El aviso de bloqueo puede salir dentro del iframe de la carrera. El
-  // vigilante de la ventana de arriba no lo ve, asi que el bloqueo tiene que
-  // quedar escrito tambien desde aqui. Si la cola ya lo anoto, no se escala dos
-  // veces: solo se copia a la sesion para que ningun camino abra otra carrera.
+  // The blocking warning can appear within the iframe of the race. The guard in the window
+  // above does not see it, so the blockade has to be written from here as well. If the queue
+  // has already noted it, it is not escalated twice: it is only copied to the session so that
+  // no path opens another race.
   function rememberFrameDqBlock() {
     let until = siteBlockedUntil();
     if (until <= Date.now()) {
@@ -990,14 +978,14 @@
     const text = modalText();
     if (!looksDisqualified(text)) return false;
 
-    // Si el usuario paro el bot, no se pulsa Race Again por el: era justo lo
-    // que seguia abriendo carreras despues de una descalificacion. El aviso se
-    // queda quieto hasta que se reanude a mano (Alt+A / Resume).
+    // If the user stopped the bot, Race Again is not pressed for it: it was just what kept
+    // opening races after a disqualification. The prompt stays still until resumed by hand (Alt
+    // A / Resume).
     if (session.stopped) return true;
 
-    // El castigo por racha no se cierra ni se reintenta: cada intento gasta
-    // otra vuelta de las que el sitio cuenta. Se deja el aviso quieto y se
-    // guarda la espera donde la leen la cola y el bucle de carreras.
+    // The streak penalty is not closed or retried: each attempt spends another turn than the
+    // site counts. The notice is left still and the wait is saved where the queue and the
+    // racing loop read it.
     if (looksDqBlocked(text)) {
       dqBlockedNoted = true;
       const until = siteBlockedUntil();
@@ -1006,17 +994,17 @@
         return true;
       }
 
-      // La espera ya vencio y el aviso sigue pintado: se sale por el garaje.
-      // «Race Again» no se toca ni aqui: el siguiente intento lo hace la cola
-      // con su retardo, no este modal viejo.
+      // The wait has already expired and the notice is still displayed: it exits through the
+      // garage. "Race Again" is not even touched here: the next attempt is made by the queue
+      // with its delay, not this old modal.
       if (clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage'])) {
         notifyTopNeedGarage('disqualification block screen');
       }
       return true;
     }
 
-    // Con el farmeo AFK activo tambien se cierra el modal en segundo plano; si
-    // esta apagado, se deja y se vuelve al entrar en foco.
+    // With AFK farming active the background modal is also closed; If it is off, it is left and
+    // comes back into focus.
     if (hiddenBlocked()) return true;
 
     const now = Date.now();
@@ -1024,29 +1012,27 @@
     lastDqClickAt = now;
     log('Disqualification modal: going to the garage, not to Try Again.');
 
-    // El garaje va PRIMERO. «Try Again» a veces esta deshabilitado y, sobre
-    // todo, vuelve a abrir una carrera desde el mismo modal; el garaje siempre
-    // esta y deja que la cola abra la siguiente con Race Now. La etiqueta real
-    // puede ser «Garage», «Go To Garage» o «Go To Your Garage».
+    // The garage goes FIRST. "Try Again" is sometimes disabled and, above all, reopens a race
+    // from the same modal; The garage is always there and let the queue open the next one with
+    // Race Now. The actual label can be "Garage", "Go To Garage" or "Go To Your Garage".
     if (clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage'])) {
-      // Ojo: dentro del marco, ese boton navega el MARCO y dejaria un garaje
-      // incrustado en /race. Se avisa a la ventana de arriba para que navegue
-      // la pagina entera, como haria un humano.
+      // Beware: within the frame, that button navigates the FRAME and would leave a garage
+      // embedded in /race. The window above is notified to navigate the entire page, as a human
+      // would do.
       notifyTopNeedGarage('disqualification screen');
       return true;
     }
 
-    // Solo si el modal no ofrece garaje se usa la salida de reintento.
+    // Only if the modal does not offer garage is the retry output used.
     if (clickByText(['try again', 'race again', 'play again', 'next race'])) return true;
     return true;
   }
 
-  // La conexion con el servidor de la carrera se cerro a mitad de carrera. El
-  // modal tapa la app y las teclas ya no llegan; el reloj y los caracteres de
-  // esta copia dejan de describir lo que paso en el servidor, asi que la
-  // carrera no se apunta. Se toma la salida que ofrece el juego (garaje) y se
-  // avisa a la ventana de arriba para que navegue la pagina entera. "Try Again"
-  // no se usa: el bundle lo conecta a __reloadPage, no a un reconnect.
+  // The connection to the race server was closed mid-race. The modal covers the app and the
+  // keys no longer reach; The clock and characters in this instance no longer describe what
+  // happened on the server, so the race is not recorded. The exit offered by the game (garage)
+  // is taken and the window above is notified to navigate the entire page. "Try Again" is not
+  // used: the bundle connects it to __reloadPage, not a reconnect.
   function abandonRaceForConnectionError() {
     session.typing = false;
 
@@ -1060,12 +1046,12 @@
     return false;
   }
 
-  // Un CAPTCHA del juego tapa la carrera y hace que las teclas se ignoren: es
-  // justo el sintoma que el bucle confundia con "la carrera dejo de aceptar
-  // entrada", y lo cerraba dando la carrera por perdida. La frase es del bundle
-  // y vive en el documento que pinta el aviso (el marco), asi que se busca aqui
-  // y se avisa a la ventana de arriba, que es la que puede pausar la cola y —mas
-  // importante— dejar de recargar mientras lo resuelves.
+  // A CAPTCHA in the game covers the race and causes the keys to be ignored: it is exactly the
+  // symptom that the loop confused with "the race stopped accepting input", and closed it,
+  // giving the race as lost. The phrase is from the bundle and lives in the document that
+  // paints the notice (the frame), so it is searched here and the window above is notified,
+  // which is the one that can pause the queue and - more importantly - stop reloading while you
+  // solve it.
   function captchaOnScreen() {
     if (/captcha is not resolved/i.test(modalText())) return true;
     const body = document.body ? document.body.innerText : '';
@@ -1082,7 +1068,7 @@
           window.top.postMessage({ __ntaCaptcha: true }, location.origin);
         }
       } catch {
-        /* marco de otro origen */
+        /* cross-origin frame */
       }
     }
 
@@ -1091,7 +1077,7 @@
 
     while (!session.stopped && Date.now() < deadline) {
       await preciseSleep(1500);
-      // Al quedar resuelto, el juego pinta "Validated! Play on." con su Continue.
+      // When it is solved, the game paints "Validated! Play on." with your Continue.
       clickCaptchaContinue(document);
       if (!captchaOnScreen()) {
         log('CAPTCHA solved; back to the race.');
@@ -1102,8 +1088,8 @@
     return false;
   }
 
-  // Aviso a la ventana de arriba: "esto necesita navegar de verdad". Con tope,
-  // porque el modal sigue en pantalla hasta que la pagina se va.
+  // Notice to the window above: "this needs real browsing." Capped, because the modal remains
+  // on the screen until the page leaves.
   let lastNeedGarageAt = 0;
   function notifyTopNeedGarage(reason) {
     try {
@@ -1118,11 +1104,11 @@
     }
   }
 
-  // Y si este documento acabo en /login, la sesion murio para el marco: el juego
-  // no va a aparecer aqui y la pantalla de entrar no se resuelve desde dentro.
-  // Mismo canal, tercera razon: la cola lleva la ventana entera a /login, donde
-  // ya sabe reintentar el SSO, en vez de dejar que el vigilante recargue a los
-  // 4 minutos o que el tipador espere una carrera que no existe.
+  // And if this document ended up in /login, the session died for the frame: the game will not
+  // appear here and the login screen is not resolved from within. Same channel, third reason:
+  // the queue takes the entire window to /login, where it already knows to retry SSO, instead
+  // of letting the guard reload after 4 minutes or the typer waiting for a race that does not
+  // exist.
   let lastNeedLoginAt = 0;
   function notifyTopNeedLogin() {
     try {
@@ -1132,19 +1118,18 @@
       lastNeedLoginAt = now;
       window.top.postMessage({ __ntaNeedLogin: true }, location.origin);
     } catch {
-      /* marco de otro origen */
+      /* cross-origin frame */
     }
   }
 
-  // El modal de DQ vive en la ventana de arriba (lo cierra la cola). Si esa
-  // ventana no tiene la cola viva (script recien actualizado, pestana abierta
-  // antes de instalarlo), el tipador se quedaba en «waiting» para siempre con el
-  // modal delante y sin decir por que. Mismo origen: se cierra tambien desde el
-  // marco de la carrera; si el marco es de otro origen, se ignora y la cola
-  // sigue siendo la unica que lo toca.
-  // Este cierre es el ultimo recurso, no el primero: la cola tiene su propio
-  // respiro humano (3-9 s) y es la que debe pulsar. Aqui se espera unos segundos
-  // para no adelantarse; si la cola esta viva, el modal ya no estara.
+  // The DQ modal lives in the window above (it is closed by the queue). If that window does not
+  // have a live queue (newly updated script, open tab before installing it), the typer would
+  // remain "waiting" forever with the modal in front of it and without saying why. Same origin:
+  // it is also closed from the race frame; If the frame is from another source, it
+  // is ignored and the queue remains the only one that touches it. This closure is the last
+  // resort, not the first: the queue has its own human respite (3-9 s) and is the one that must
+  // press. Here you wait a few seconds so as not to get ahead of yourself; if the queue is
+  // alive, the modal will no longer be there.
   const DQ_TOP_GRACE_MS = 7000;
   let dqTopSeenAt = 0;
 
@@ -1153,7 +1138,7 @@
     try {
       topDoc = window.top && window.top !== window ? window.top.document : null;
     } catch {
-      return false;   // otro origen: no se puede (ni se debe) tocar
+      return false;   // cross-origin: must not (and cannot) be touched
     }
     if (!topDoc || !topDoc.body) return false;
     if (!looksDisqualified(modalText(topDoc))) {
@@ -1161,19 +1146,19 @@
       return false;
     }
 
-    // Con el farmeo AFK activo se toca tambien en segundo plano; si esta
-    // apagado, el respiro empieza al volver, no durante la ausencia.
+    // With AFK farming active it is also played in the background; If it is off, the breather
+    // starts when you return, not during the absence.
     if (hiddenBlocked()) {
       dqTopSeenAt = 0;
       return true;
     }
 
-    // Se vio el modal: se le da margen a la cola antes de tocarlo nosotros.
+    // The modal was seen: the queue is given margin before we touch it.
     if (!dqTopSeenAt) dqTopSeenAt = Date.now();
     if (Date.now() - dqTopSeenAt < DQ_TOP_GRACE_MS) return true;
 
-    // Respiro mas largo que el de la cola: si el primer clic no navega (boton
-    // muerto), reintentar cada 3 s desde aqui parecia un metronomo.
+    // Respirator longer than the queue: if the first click does not navigate (dead button),
+    // retrying every 3 s from here seemed like a metronome.
     const now = Date.now();
     if (now - lastDqClickAt < CONFIG.queue.actionCooldownMs * 2) return true;
     lastDqClickAt = now;
@@ -1190,7 +1175,7 @@
       return !style || (style.display !== 'none' && style.visibility !== 'hidden');
     });
 
-    // Garage antes que Race Again: el modal de DQ debe salir por el garaje.
+    // Garage before Race Again: DQ's modal must exit through the garage.
     const target = buttons.find((el) => /garage/.test(normalize(el.textContent))) || buttons[0];
     if (!target) return false;
     target.click();
@@ -1205,17 +1190,17 @@
     let lockWaitAt = 0;
 
     while (!session.stopped) {
-      // El Web Lock solo se tiene mientras esta copia puede escribir. Si el
-      // lease cambia a otra pestaña, se suelta aqui; si no se tiene y el turno
-      // es de esta, se pide antes de seguir esperando la pantalla.
+      // The Web Lock is only held while this instance can write. If the lease changes to another
+      // tab, it is released here; If it is not available and the turn is this one, it is
+      // requested before continuing to wait for the screen.
       if (standbyActive()) {
         if (typingLockHeld) releaseTypingLock();
       } else if (!typingLockHeld && !(await acquireTypingLock())) {
         if (!lockWaitAt) lockWaitAt = Date.now();
-        // Si ya hay una carrera en pantalla y el lock sigue en una pestaña que
-        // no escribe, esperar indefinidamente deja la carrera sin teclas. Se
-        // recupera solo cuando la app ya existe; antes de abrir carrera no se
-        // toca el lock de la otra pestaña.
+        // If there is already a race on the screen and the lock is still on a tab that does not
+        // write, waiting indefinitely leaves the race without keys. It is recovered only when
+        // the app already exists; Before opening race, the lock of the other tab is not
+        // touched.
         if (findTypingApp() && Date.now() - lockWaitAt >= 3000) {
           log('Waiting for the race screen: the typing lock is stale; taking it back.');
           if (await acquireTypingLock({ steal: true })) {
@@ -1240,8 +1225,8 @@
         announced = true;
       }
 
-      // Si la ruta cambia a /login sin recargar (SPA), boot() no vuelve a
-      // correr: se avisa desde aqui, que es el unico latido vivo del marco.
+      // If the path changes to /login without reloading (SPA), boot() does not run again: it is
+      // notified from here, which is the only live heartbeat of the framework.
       if (location.pathname.startsWith('/login')) {
         notifyTopNeedLogin();
         await preciseSleep(CONFIG.pollMs);
@@ -1253,17 +1238,15 @@
         if (!recoverFromDqModal() && !closeDqModalInTopFrame()) handleBlockingModal();
       }
 
-      // Castigo por racha: no se pulsa nada mientras dure. Sin esto el empujon
-      // de los 25 s buscaba un boton de carrera por detras del aviso y el
-      // garaje volvia a abrir una carrera en pleno bloqueo.
+      // Streak penalty: nothing is pressed for the duration. Without this, the 25 s push looked
+      // for a race button behind the notice and the garage reopened a race in full blocking.
       if (siteBlockedUntil() > Date.now()) {
         await preciseSleep(CONFIG.pollMs);
         continue;
       }
 
-      // Sin carrera en pantalla durante un rato (descanso largo, recarga,
-      // modal): se empuja la interfaz. Antes esto se quedaba esperando para
-      // siempre y habia que refrescar a mano.
+      // Without a race on the screen for a while (long rest, reload, modal): the interface is
+      // pushed. Before this would wait forever and you had to refresh it by hand.
       if (!hiddenBlocked() && siteBlockedUntil() <= Date.now() && Date.now() - lastNudge > CONFIG.idleNudgeMs) {
         lastNudge = Date.now();
         if (clickByText(['race now', 'race again', 'play again', 'next race'])) {
@@ -1276,8 +1259,8 @@
     return null;
   }
 
-  // Prueba a escribir el siguiente caracter correcto hasta que la carrera
-  // acepte entrada. Evita el desfase de escribir durante la cuenta atras.
+  // Try typing the next correct character until the race accepts input. Avoid typing delay
+  // during the countdown.
   async function waitForRaceStart(app) {
     const deadline = Date.now() + CONFIG.maxWaitStartMs;
     let previousAttemptAt = 0;
@@ -1289,18 +1272,18 @@
       await waitWhilePaused();
       if (session.stopped) break;
 
-      // El aviso de conexion puede aparecer durante la cuenta atras. Sin esto
-      // se seguian probando teclas durante maxWaitStartMs (3 min) en una app
-      // que ya estaba muerta detras del modal.
+      // The connection prompt may appear during the countdown. Without this, keys were still
+      // being tried for maxWaitStartMs (3 min) in an app that was already dead behind the
+      // modal.
       if (connErrorSeenAt && Date.now() - connErrorSeenAt < CONFIG.queue.connectionFreshMs) {
         abandonRaceForConnectionError();
         return false;
       }
 
-      // React puede remontar el componente durante la cuenta atras: la
-      // referencia vieja ya no recibe teclas y el bucle se quedaba hasta 3 min
-      // (maxWaitStartMs) mandandolas al vacio. Se vuelve a localizar antes de
-      // escribir, que es lo mismo que ya hace el bucle de la carrera.
+      // React can trace the component during the countdown: the old reference no longer
+      // receives keys and the loop stayed up to 3 min (maxWaitStartMs) sending them to the
+      // void. It is located again before writing, which is the same thing that the race loop
+      // already does.
       const live = findTypingApp();
       if (live && live !== app) app = live;
 
@@ -1319,10 +1302,9 @@
         session.lastAcceptedAt = Date.now();
       }
 
-      // Otra copia esta escribiendo: aqui no se manda ni la tecla de sondeo.
-      // Si la carrera lleva demasiado sin avanzar, esa copia no esta haciendo
-      // su trabajo: se recupera el turno antes de que el servidor DQ por
-      // inactividad.
+      // another instance is writing: not even the polling key is sent here. If the race has not
+      // advanced for too long, that instance is not doing its job: the turn is recovered before the
+      // DQ server due to inactivity.
       if (standbyActive()) {
         if (typingLockHeld) releaseTypingLock();
         if (Date.now() - lastProgressAt >= CONFIG.guard.standbyRescueMs) {
@@ -1333,10 +1315,10 @@
         continue;
       }
 
-      // La tecla de sondeo tambien es una tecla: no sale sin el Web Lock. Si
-      // otra pestaña lo tiene, esta espera en vez de escribir a la vez. Si la
-      // app ya esta en pantalla y el lock no vuelve, se recupera para no dejar
-      // la cuenta atras sin teclas.
+      // The poll key is also a key: it does not exit without the Web Lock. If another tab has
+      // it, it waits instead of writing at the same time. If the app is already on the screen
+      // and the lock does not return, it is recovered so as not to leave the countdown without
+      // keys.
       if (!typingLockHeld && !(await acquireTypingLock())) {
         if (!lockWaitAt) lockWaitAt = Date.now();
         if (findTypingApp() && Date.now() - lockWaitAt >= 3000) {
@@ -1357,34 +1339,34 @@
 
       const attemptAt = Date.now();
 
-      // Sondeo con retorno: si la tecla no salio (componente muerto), el indice
-      // que avance despues no es merito de esta copia.
+      // Polling with return: if the key did not come out (dead component), the index that
+      // advances later is not worth this instance.
       const probed = press(app, content[index]);
 
       if (probed && await waitForIndexChange(app, index, CONFIG.probeMs)) {
-        // Nitro Type cronometra desde que se apaga el semaforo. La tecla solo
-        // se acepta desde ese instante, asi que el cambio cayo entre el
-        // intento anterior y este: el punto medio es la mejor estimacion y
-        // hace que el panel marque lo mismo que el juego al terminar.
+        // Nitro Type clocks from when the traffic light goes out. The key is only accepted from
+        // that moment, so the change fell between the previous attempt and this one: the
+        // midpoint is the best estimate and makes the panel mark the same as the game at the
+        // end.
         const bracket = previousAttemptAt ? attemptAt - previousAttemptAt : CONFIG.probeMs;
         session.startedAt = attemptAt - clamp(bracket / 2, 0, CONFIG.startLagMaxMs);
-        // Ciclo medido desde el arranque de la carrera anterior: es la base de la
-        // estimacion de lo que queda de tanda.
+        // Cycle measured from the start of the previous race: it is the basis of the estimate
+        // of what remains of the block.
         noteRaceStart(session.startedAt);
         session.chars++;
         session.correct++;
         noteKeystroke(true);
         session.total = content.length;
         session.pos = index + 1;
-        // Desde donde se cuenta esta carrera: el guardia mide con esto, no con
-        // el indice absoluto de la leccion.
+        // From where this race is counted: the guard measures with this, not with the absolute
+        // index of the lesson.
         session.startIndex = index;
         session.lastLogAt = session.startedAt;
         session.lastKeyAt = Date.now();
         session.lastAcceptedAt = Date.now();
         session.typing = true;
-        // Variacion por carrera, sorteada aqui: la tanda mantiene su objetivo y
-        // esta carrera es un poco mas rapida o mas lenta que la anterior.
+        // Variation by race, drawn here: the block maintains its objective and this race is a
+        // little faster or slower than the previous one.
         const race = rollRaceDrift();
         const rampStep = Math.min(session.races + 1, Math.max(1, CONFIG.calibration.rampRaces));
         log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${race.accuracy.toFixed(1)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
@@ -1397,11 +1379,11 @@
     return false;
   }
 
-  // El juego entra a otra carrera desde los resultados por DOS caminos: el
-  // boton «Race Again» y un listener global de Enter. Son independientes, asi
-  // que cuando el boton sigue en pantalla pero ya no responde (una capa encima,
-  // un remontaje a medias) Enter puede seguir abriendo la carrera. Se despacha
-  // sobre `document`: no escribe en un input aunque haya uno con el foco.
+  // The game enters another race from the results in TWO ways: the "Race Again" button and a
+  // global Enter listener. They are independent, so when the button is still on the screen but
+  // no longer responds (a layer on top, a half-assembling) Enter can continue opening the race.
+  // It is dispatched on `document`: it does not write to an input even if there is one with
+  // focus.
   function pressNextRaceKey() {
     document.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'Enter',
@@ -1415,7 +1397,7 @@
     if (siteBlockedUntil() > Date.now()) return false;
     if (clickByText(['race again', 'play again', 'next race'])) return true;
 
-    // Sin boton que pulsar, queda el otro camino.
+    // Without a button to press, there is the other path.
     pressNextRaceKey();
     return false;
   }
@@ -1429,25 +1411,23 @@
         const content = getContent(app);
         if (content && content !== previousContent) return true;
       }
-      // Reloj preciso: en segundo plano el setTimeout normal se clampa a 1 s y
-      // esta espera de 3 s se quedaba sin comprobaciones utiles.
+      // Precise clock: in the background the normal setTimeout is clamped to 1 s and this 3 s
+      // wait was left without useful checks.
       await preciseSleep(100);
     }
     return false;
   }
 
   /**
-   * Descanso entre carreras. Se espera ANTES de pulsar "Race Again": es el
-   * unico punto del bucle en el que no hay carrera en curso, asi que no se
-   * pierde ninguna tecla ni se queda el marcador a medias.
-   * @returns {Promise<boolean>} true si se ha descansado.
+   * Break between races. Wait BEFORE clicking "Race Again": it is the only
+   * point in the loop with no race in progress, so no key is lost and the
+   * scoreboard is never left half done.
+   * @returns {Promise<boolean>} true when a break was taken.
    */
   async function takeBreakIfDue() {
-    // Los contadores de la carrera (races/blockRaces) ya los lleva finishRace:
-    // aqui solo se decide si toca descanso.
-    //
-    // Tope de tanda: se cierra aqui para no abrir un descanso justo antes de
-    // parar. El bucle comprueba limitReached() al volver y para la tanda.
+    // finishRace already keeps the race counters, so this only decides whether
+    // it is time to rest. A stop limit is checked here so a break is not opened
+    // just before stopping; the loop checks limitReached() on return.
     if (limitReached()) return false;
 
     const { breaks } = CONFIG;
@@ -1473,14 +1453,14 @@
 
     while (!session.stopped && Date.now() < session.breakUntil) {
       await waitWhilePaused();
-      // Reloj preciso: con la pestana oculta, un temporizador normal tarda hasta
-      // un minuto en despertar y el descanso se alargaba de mas.
+      // Precise clock: with the hidden tab, a normal timer takes up to a minute to wake up and
+      // the break was extended too long.
       await preciseSleep(250);
     }
 
     session.breakUntil = 0;
     saveCounters();
-    // Si te has parado durante el descanso, el ultimo aviso es el PANIC.
+    // If you have stopped during the break, the last warning is the PANIC.
     if (!session.stopped) {
       log('Break over; next race.');
       beep('resume');
@@ -1489,8 +1469,8 @@
     return true;
   }
 
-  // Un descanso que estaba en curso cuando la app se recargo se retoma aqui:
-  // el bucle no puede abrir carrera hasta que termine.
+  // A break that was in progress when the app reloaded is resumed here: the loop cannot open
+  // the race until it ends.
   async function waitWhileSiteBlocked() {
     let until = siteBlockedUntil();
     if (until <= Date.now()) return false;
@@ -1524,8 +1504,8 @@
 
     while (!session.stopped && Date.now() < session.breakUntil) {
       await waitWhilePaused();
-      // Reloj preciso: con la pestana oculta, un temporizador normal tarda hasta
-      // un minuto en despertar y el descanso se alargaba de mas.
+      // Precise clock: with the hidden tab, a normal timer takes up to a minute to wake up and
+      // the rest lasted too long.
       await preciseSleep(250);
     }
 
@@ -1536,41 +1516,40 @@
   }
 
   /**
-   * Autocalibrado del ritmo. Ni la simulacion ni las constantes fijas pueden
-   * modelar el hueco real del arranque ni la mezcla de pausas de cada leccion:
-   * medido en el juego, las carreras salian de media un 5,7% por debajo del
-   * objetivo. Si eso pasa, el factor se corrige solo; se mueve despacio (35%
-   * del error) y con tope +/-10% para no perseguir la varianza de una carrera
-   * suelta, que es de varios puntos por las pausas de 520-1200 ms.
+   * Pace self-calibration. Neither simulation nor fixed constants can model the
+   * real start gap or each lesson's mix of pauses: in the game, races averaged
+   * 5.7% below target. When that happens the factor corrects itself; it moves
+   * slowly (35% of the error) and is capped at +/-10% so it does not chase the
+   * variance of one race, which is several points from 520-1200 ms pauses.
    */
-  // Formula unica del autocalibrado: `base` es el trim antes de la carrera,
-  // `achieved` el WPM que se corrige (modelo al cerrar, oficial si ya llego) y
-  // `target` el objetivo de ESA carrera. No vale el actual: la cola avanza la
-  // serie al cerrar, asi que cuando llega el paquete ya es el de la siguiente.
+  // Unique autocalibration formula: `base` is the trim before the race, `achieved` is the WPM
+  // that is corrected (model at closing, official if it has already arrived) and `target` is
+  // the objective of THAT race. The current one is not valid: the queue advances the series
+  // when closing, so when the packet arrives it is already the next one.
   function trimFor(achieved, base, target = raceWpm()) {
     if (!Number.isFinite(achieved) || achieved <= 0) return base;
     if (!Number.isFinite(target) || target <= 0) return base;
-    // trim multiplica el RETARDO (ver baseDelay), asi que un trim pequeno
-    // escribe mas rapido: el techo del juego se respeta con un SUELO, no con un
-    // techo. Estaba al reves -se limitaba el trim alto, que solo frena- y el
-    // suelo fijo de 0.9 dejaba planificar hasta un 11% por encima del objetivo:
-    // con 115 de objetivo y 120 de techo, casi 128 WPM, que es lo que el
-    // gobernador tenia que frenar en vivo carrera tras carrera.
+    // trim multiplies the DELAY (see baseDelay), so a small trim types faster:
+    // the game ceiling is respected with a FLOOR, not with a ceiling. It was
+    // backwards - the high trim was limited, which only slows down - and the
+    // fixed 0.9 floor let plans run up to 11% above target: with a 115 target
+    // and a 120 ceiling, almost 128 WPM, which is what the governor had to stop
+    // in live race after race.
     const minTrim = Math.max(0.9, target / paceCap());
     return clamp(base * Math.pow(achieved / target, 0.35), minTrim, 1.1);
   }
 
   function autocalibrate(row = null) {
-    // Cada cierre apunta su propia calibracion o ninguna: la de la carrera
-    // anterior ya no puede recibir un paquete que llegue tarde.
+    // Each closure points its own calibration or none: the one from the previous run can no
+    // longer receive a packet that arrives late.
     session.trimAt = 0;
-    if (session.correct < 100) return;   // carrera cortada: muestra insuficiente
+    if (session.correct < 100) return;   // cut race: not enough sample
 
     const achieved = wpmNow();
     if (!achieved) return;
 
-    // Si la fila ya trae el paquete oficial (llego antes de cerrar), se usa
-    // ese: la calibracion persigue el reloj del juego, no el del modelo.
+    // If the line already has the official packet (it arrived before closing), that is used:
+    // the calibration follows the game clock, not the model clock.
     const official = row ? Number(row.serverWpm) : NaN;
     const sample = Number.isFinite(official) && official > 0 ? official : achieved;
 
@@ -1585,32 +1564,31 @@
       try {
         localStorage.setItem(KEYS.trim, String(next));
       } catch {
-        /* almacenamiento lleno o bloqueado */
+        /* storage full or blocked */
       }
     }
     if (row) {
-      // Se apunta el trim ya aplicado: la foto y la memoria no pueden contar
-      // cosas distintas si la pagina se recarga justo despues.
+      // The trim already applied is noted: the snapshot and the memory cannot tell different
+      // things if the page is reloaded right after.
       session.trimAt = Number(row.at) || 0;
       session.trimBase = base;
       session.trimApplied = session.trim;
       session.trimTarget = target;
-      // La foto de la tanda guarda la calibracion pendiente: el paquete puede
-      // llegar despues de la recarga que hace la cola entre carreras.
+      // The snapshot of the block saves the pending calibration: the packet can arrive after the
+      // reload that makes the queue between races.
       saveCounters();
     }
   }
 
   /**
-   * Cierra la carrera y deja lista la siguiente.
-   * @returns {Promise<boolean>} true si hay carrera nueva.
+   * Close the race and prepare the next one.
+   * @returns {Promise<boolean>} true when there is a new race.
    */
-  // Una DQ no se puede deshacer (la decide el servidor), pero si se puede
-  // llevar la cuenta: a las 5 seguidas Nitro Type bloquea la cuenta unos
-  // minutos, asi que a la segunda se para el bot en vez de encadenar.
-  // Decisión pura del guardián AFK: una DQ cuenta como consecuencia del freeze
-  // solo si AFK estaba activo y el último freeze es reciente. Se expone en
-  // debug para probar la decisión sin fabricar una DQ real.
+  // A DQ cannot be undone (it is decided by the server), but you can keep track: after 5 in a
+  // row Nitro Type blocks the account for a few minutes, so the second time it stops the bot
+  // instead of chaining. Pure AFK Keeper Decision: A DQ counts as a consequence of the freeze
+  // only if AFK was active and the last freeze is recent. It is exposed in debug to test the
+  // decision without creating a real DQ.
   function afkFreezeGuardDecision(now = Date.now()) {
     const freeze = typeof refreshAfkFreezeStats === 'function' ? refreshAfkFreezeStats() : afkFreezeStats;
     const recent = Boolean(freeze && freeze.lastAt && now - freeze.lastAt < 15 * 60000);
@@ -1625,8 +1603,8 @@
     session.dqStreak++;
     session.dqCount++;
     saveCounters();
-    // La racha limpia del dia vuelve a cero y se guarda cuando fue: el resumen
-    // del dia lo ensena para saber si el ritmo esta aguantando hoy.
+    // The clean streak of the day returns to zero and is saved when it was: the summary of the
+    // day shows it to know if the pace is holding today.
     todayBump({ dq: 1, resetClean: true, dqAt: Date.now() });
     log(`Disqualification #${session.dqStreak} in a row; not recorded in the history.`);
     noteFlight('dq', `#${session.dqStreak} in a row`);
@@ -1634,8 +1612,8 @@
       notifyUser('Nitro Wraith: disqualification', `Race disqualified (${session.dqStreak} in a row).`, 'dq');
     }
 
-    // Correlacion freeze -> DQ: si el contador de freezes se movio hace poco y
-    // AFK estaba abierto, esta DQ es la senal para dejar de farmear a ciegas.
+    // Freeze -> DQ correlation: if the freeze counter moved recently and AFK was open, this DQ
+    // is the signal to stop blind farming.
     const afkGuard = afkFreezeGuardDecision();
     if (afkGuard.tripped) {
       const text = `AFK safety guard: a disqualification followed a freeze (${afkGuard.minutes} min ago). AFK farming was turned off; keep-alive is left as it was.`;
@@ -1646,15 +1624,15 @@
       if (typeof notifyUser === 'function') notifyUser('Nitro Wraith: AFK safety guard', text, 'afk-guard');
     }
 
-    // A la cuarta se para: la quinta ya es el bloqueo del sitio. Dos o tres DQ
-    // seguidas paran el tiempo suficiente para que algo se arregle (assets,
-    // sesion, una carrera abierta sin manos), pero no se juega la quinta.
+    // The fourth time it stops: the fifth time is the blocking of the site. Two or three DQs in
+    // a row stop long enough for something to be fixed (assets, session, an open race without
+    // hands), but the fifth is not played.
     if (session.dqStreak >= CONFIG.dqStopStreak) {
       storeNotice(`Stopped after ${session.dqStreak} disqualifications in a row, before the site blocks the account. Press Alt+A to restart.`);
       beep('block');
-      // Seis horas de retencion: si la parada fuera de 10 min, el garaje volveria
-      // a abrir carrera solo y la quinta DQ llegaria igual. Solo la deshace una
-      // accion tuya (MODE / Alt+A).
+      // Six hours of retention: if the stop was 10 minutes, the garage would reopen the race on
+      // its own and the fifth DQ would arrive the same. Only one action from you (MODE / Alt A)
+      // undoes it.
       panic('DQ streak: stopped before the site block (5 in a row)', 6 * 3600000);
       return;
     }
@@ -1669,9 +1647,9 @@
       beep('break');
     }
 
-    // Y las siguientes carreras salen mas despacio: nadie que acaba de perder
-    // una vuelve a la misma cadencia en la carrera siguiente.
+    // And the following races come out more slowly: no one who has just lost one returns to the
+    // same cadence in the next race.
     session.carefulRaces = Math.max(session.carefulRaces, 2);
     updatePanel();
   }
-
+

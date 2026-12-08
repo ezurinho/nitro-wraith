@@ -406,7 +406,7 @@ Both halves talk through a small contract: the frame publishes its state on
 window.top.__ntaFrame and the top window only acts when there is no typer (or
 it is stopped).
 
-Ritmo (dentro de AUTO): SOLO LEGIT.
+Pace (inside AUTO): LEGIT ONLY.
 
   LEGIT   -> imitates a person. Log-logistic cadence (a better fit than
              log-normal for free typing intervals); longer words are slower per
@@ -456,23 +456,23 @@ All of this only aims at believable statistics. It is your call and your risk.
 (function () {
   'use strict';
 
-  // Reloj de arranque: la primera instruccion del IIFE y el final de boot()
-  // marcan cuanto cuesta levantar el script. El HTML y el CSS del panel son
-  // perezosos, asi que esta marca tambien delata si el arranque de garaje
-  // (donde no hay panel) empieza a pagar lo que no usa.
+  // Boot clock: the first IIFE instruction and the end of boot() mark how much
+  // it costs to start the script. The panel HTML and CSS are lazy, so this mark
+  // also shows whether the garage boot (where there is no panel) starts paying
+  // for what it does not use.
   const BOOT_STARTED_AT = performance.now();
   let BOOT_READY_AT = 0;
 
-  // La cola y su panel de garaje viven dentro de runQueue; el resto del script
-  // no comparte ese scope. Este gancho permite pedir un repintado desde arriba
-  // sin exponer la cola entera; en el marco de carrera el aviso viaja por
-  // postMessage y lo atiende el mismo runQueue de la ventana superior.
+  // The queue and its garage panel live inside runQueue; the rest of the script
+  // does not share that scope. This hook lets the top request a repaint without
+  // exposing the whole queue; in the race frame the notice travels by
+  // postMessage and the top window's own runQueue handles it.
   let paintGarageHook = null;
 
-  // Los ganchos de depuracion (window.__ntaDebug) existen para el banco de
-  // pruebas, que corre en localhost. En el sitio real solo se abren a mano
-  // (localStorage.ntaDebug = '1') y, si no, se borran al terminar boot: la
-  // pagina no necesita poder parar carreras ni parchear la sesion.
+  // The debug hooks (window.__ntaDebug) exist for the test bench, which runs on
+  // localhost. On the real site they only open by hand
+  // (localStorage.ntaDebug = '1') and otherwise are removed when boot ends: the
+  // page does not need to be able to stop races or patch the session.
   const DEBUG_HOOKS = (() => {
     try {
       if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return true;
@@ -501,19 +501,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     accuracy: { min: 96, max: 98 },
     sessions: 10,
 
-    // Auto-calibracion del perfil balanced contra la media real de la cuenta
-    // (GET /api/v2/stats/summary + persist:nt desde el primer arranque). No es
-    // un modo nuevo: mueve el centro y el ancho del rango para que una cuenta
-    // de 30 WPM no empiece a 104. El objetivo sale del mejor WPM de la
-    // cuenta (85%); su media solo actua de suelo.
+    // Auto-calibration of the balanced profile against the account's real
+    // average (GET /api/v2/stats/summary + persist:nt from the first boot). It
+    // is not a new mode: it moves the range center and width so a 30 WPM
+    // account does not start at 104. The target comes from the account's best
+    // WPM (85%); its average only acts as a floor.
     calibration: {
       auto: true,
-      refreshMs: 300000,     // 5 min: respaldo para una sesion sin carreras
-      everyRaces: 1,         // ademas, una lectura nueva al cerrar cada carrera
-      halfWidth: 6,          // ancho maximo del rango; con 43 WPM da 37-49
-      minWpm: 15,            // cuentas principiantes tambien son validas
+      refreshMs: 300000,     // 5 min: fallback for a session without races
+      everyRaces: 1,         // plus a new read when each race closes
+      halfWidth: 6,          // maximum range width; at 43 WPM it gives 37-49
+      minWpm: 15,            // beginner accounts are valid too
       timeoutMs: 8000,
-      // Un override manual manda sobre la media. 0 = automatico.
+      // A manual override wins over the average. 0 = automatic.
       customWpm: 0,
       customAccuracy: 0,
       // The target is a point between the account average and top, not the
@@ -522,16 +522,15 @@ All of this only aims at believable statistics. It is your call and your risk.
       // average. 130/230 -> 196; 45/62 -> 57.
       topShare: 0.85,          // 85% of the account's best WPM
       gapShare: 0.65,          // or 65% of the gap from average to top, whichever is higher
-      // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
-      // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
-      // que recuperar. Es una comparacion de la cuenta consigo misma, no un
-      // numero fijo: sirve igual para una de 30 que para una de 200. Y un top
-      // por debajo de 30 WPM se descarta: eso es una carrera de tres palabras,
-      // no una capacidad.
+      // The top only wins when the account itself shows headroom: if its best
+      // race is within 15% of its average, it already types there and there is
+      // nothing to recover. It compares the account with itself, not a fixed
+      // number: it works the same for a 30 and a 200 account. A top below
+      // 30 WPM is discarded: that is a three-word race, not a capability.
       topHeadroomRatio: 1.15,
       topFloorWpm: 30,
-      // Techo duro: 97% del top, nunca por encima de la marca de la cuenta. Ni
-      // por debajo del techo historico (120) ni por encima del maximo.
+      // Hard ceiling: 97% of the top, never above the account's own mark. Not
+      // below the historical ceiling (120) and not above the maximum.
       ceilingTopShare: 0.97,
       ceilingMin: 120,
       ceilingMax: 300,
@@ -544,54 +543,54 @@ All of this only aims at believable statistics. It is your call and your risk.
       // target. Five races is long enough to avoid a step and short enough that
       // a normal session spends most of its races at the target.
       rampRaces: 5,
-      // Si la media se hundio pero el top sigue alto, el objetivo no se queda
-      // en la media hundida: se usa un suelo de recuperacion proporcional al
-      // top. Nunca puede saltar mas de un 25% sobre la media actual: una
-      // cuenta de 50 WPM no empieza a 110 solo porque su top sea alto. El
-      // trinquete sigue impidiendo que una racha corta baje el objetivo.
+      // If the average sank but the top is still high, the target does not stay
+      // at the sunk average: a recovery floor proportional to the top is used.
+      // It can never jump more than 25% above the current average: a 50 WPM
+      // account does not start at 110 just because its top is high. The ratchet
+      // still stops a short streak from lowering the target.
       recoveryTopRatio: 0.48,
       recoveryTopMin: 80,
       recoveryTopCap: 110,
       recoveryTopJumpRatio: 1.25,
     },
 
-    // Popup de Daily Challenge completado: si nadie lo cierra se queda encima
-    // del garaje y frena la siguiente carrera. Se busca por texto porque las
-    // clases del juego cambian; un selector propio manda cuando esta puesto.
+    // Daily Challenge completed popup: if nobody closes it, it stays over the
+    // garage and blocks the next race. It is found by text because the game's
+    // classes change; a custom selector wins when one is set.
     challenges: {
       enabled: true,
-      selector: '',          // CSS del popup; vacio = deteccion por texto
+      selector: '',          // popup CSS; empty = text detection
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
     },
-    historySize: 10,           // carreras que guarda el historial del panel
-    tandaLogSize: 12,          // tandas cerradas que guarda el registro (Alt+H)
+    historySize: 10,           // races kept by the panel history
+    tandaLogSize: 12,          // closed sessions kept in the log (Alt+H)
 
-    // Estimacion de lo que queda de tanda (fila `limit` del panel): se apoya en
-    // los ciclos medidos -del arranque de una carrera al arranque de la
-    // siguiente- y en la cadencia de descansos. Es una estimacion, no una
-    // promesa, y por eso va marcada con "≈".
+    // Estimate of what is left in the session (panel `limit` row): it relies on
+    // the measured cycles - from one race start to the next - and the break
+    // cadence. It is an estimate, not a promise, which is why it is marked
+    // with "≈".
     eta: {
-      maxCycleMs: 300000,      // un ciclo mas largo (con descanso dentro) no entra en la media
-      fallbackCycleMs: 48000,  // sin ciclos medidos: carrera media a este ritmo + el respiro
+      maxCycleMs: 300000,      // a longer cycle (with a break inside) does not enter the average
+      fallbackCycleMs: 48000,  // no measured cycles: average race at this pace + the breather
     },
-    sessionResumeMs: 1800000,  // si el iframe se recarga, la tanda sigue viva 30 min
-    // Meta diaria de carreras (0 = apagada): las carreras medidas del dia
-    // contra el objetivo. Una DQ no cuenta y el dia se reinicia a medianoche.
+    sessionResumeMs: 1800000,  // if the iframe reloads, the session stays alive for 30 min
+    // Daily race goal (0 = off): the day's measured races against the target.
+    // A DQ does not count and the day resets at midnight.
     goals: {
       racesPerDay: 0,
     },
-    raceLimit: 0,              // tope de carreras por tanda (0 = libre; se cambia desde el panel)
-    timeLimit: 0,              // tope de minutos por tanda (0 = libre; 15/30/60/120 desde el panel)
-    xpLimit: 0,                // tope de XP por tanda (0 = libre; 5k/10k/25k/50k desde el panel)
+    raceLimit: 0,              // race cap per session (0 = free; changed from the panel)
+    timeLimit: 0,              // minute cap per session (0 = free; 15/30/60/120 from the panel)
+    xpLimit: 0,                // XP cap per session (0 = free; 5k/10k/25k/50k from the panel)
 
-    // Auto nitro: una vez por carrera, Enter salta una palabra que quepa y deje
-    // leccion para pagar el tiempo regalado. La estrategia decide cual.
+    // Auto nitro: once per race, Enter skips a word that fits and leaves enough
+    // lesson to pay back the gifted time. The strategy decides which one.
     useNitro: true,
-    nitroStrategy: 'longest',   // longest | first | last; se cambia en TUNE
+    nitroStrategy: 'longest',   // longest | first | last; changed in TUNE
 
-    // Avisos del sistema (Notification API). Apagados por defecto: el permiso
-    // se pide desde TUNE y solo se usa para DQ, bloqueos y el interlock AFK.
+    // System notifications (Notification API). Off by default: permission is
+    // requested from TUNE and only used for DQ, blocks and the AFK interlock.
     notifications: { enabled: false },
 
     // Breaks: nobody chains two hundred races without leaving the keyboard. Every
@@ -600,82 +599,81 @@ All of this only aims at believable statistics. It is your call and your risk.
     // hands off "Race Again" while the typer is alive.
     breaks: {
       enabled: true,
-      // Mas carreras y descansos mas cortos: la cola encadena tandas largas y
-      // el hueco humano queda en un respiro, no en una pausa de minutos. El
-      // retardo entre carrera y carrera (CONFIG.queue.continueDelayMs) no se
-      // toca: es lo que mantiene el ritmo humano.
-      afterRaces: [18, 30],       // cada cuantas carreras toca descanso (se sortea)
-      shortMs: [8000, 24000],    // descanso normal: 8-24 s
-      longMs: [45000, 120000],   // descanso largo: 45-120 s
+      // More races and shorter breaks: the queue chains long sessions and the
+      // human gap stays a breather, not a pause of minutes. The delay between
+      // races (CONFIG.queue.continueDelayMs) is untouched: it is what keeps the
+      // pace human.
+      afterRaces: [18, 30],       // how many races between breaks (drawn)
+      shortMs: [8000, 24000],    // normal break: 8-24 s
+      longMs: [45000, 120000],   // long break: 45-120 s
       longChance: 0.05,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
     queue: {
       enabled: true,
-      // Por defecto solo corre con la pestana visible: Chrome puede congelar
-      // una pestana oculta y una carrera congelada acaba en DQ. Se puede
-      // activar en TUNE si aceptas ese riesgo.
+      // By default it only runs with the tab visible: Chrome can freeze a hidden
+      // tab and a frozen race ends in a DQ. It can be enabled in TUNE if you
+      // accept that risk.
       backgroundFarm: false,
-      // AFK enciende esto en el mismo clic: una senal de audio casi inaudible
-      // mantiene el documento despierto y el clic es el gesto que el navegador
-      // exige para el audio. No sustituye al reloj Worker ni garantiza que el
-      // navegador no congele la pestana.
+      // AFK turns this on in the same click: a nearly inaudible audio signal
+      // keeps the document awake and the click is the gesture the browser
+      // requires for audio. It does not replace the Worker clock or guarantee
+      // the browser will not freeze the tab.
       keepAlive: false,
-      // Encendido por defecto: AFK solo abre carreras ocultas cuando el
-      // keep-alive esta realmente en marcha. Es el cinturon de seguridad que
-      // evita abrir carreras a ciegas cuando el audio quedo suspendido o
-      // bloqueado; sin carreras ocultas no hay DQ por freeze. Se puede apagar
-      // en TUNE si se prefiere arriesgar la cuenta.
+      // On by default: AFK only opens hidden races when the keep-alive is
+      // really running. It is the seatbelt that avoids opening races blind when
+      // audio was suspended or blocked; without hidden races there is no freeze
+      // DQ. It can be turned off in TUNE if you prefer to risk the account.
       afkRequireKeepAlive: true,
-      // Una DQ justo despues de un freeze suele ser una carrera que perdio sus
-      // teclas. Con esto activo, esa correlacion apaga AFK en vez de repetir el
-      // mismo experimento con la cuenta.
+      // A DQ right after a freeze is usually a race that lost its keys. With
+      // this on, that correlation turns AFK off instead of repeating the same
+      // experiment with the account.
       afkFreezeGuard: true,
       tickMs: 1000,
-      continueDelayMs: [2400, 5200],  // respiro antes de pulsar Continue/Race Again (se sortea)
-      continueLongChance: 0.12,       // y de vez en cuando, una pausa mas larga
+      continueDelayMs: [2400, 5200],  // breather before pressing Continue/Race Again (drawn)
+      continueLongChance: 0.12,       // and now and then a longer pause
       continueLongMs: [6000, 12000],
-      raceNowDelayMs: [2600, 7000],   // garaje -> "Race Now": retardo humano
-      raceNowCancelHoldMs: 30000,     // cancelado desde el panel: cuanto tarda en volver a ofrecerlo
-      stopHoldMs: 600000,             // tras una parada deliberada (tope/Esc) el garaje no arranca solo
-      raceNowCooldownMs: 12000,       // no repetir "Race Now" si la vista no cambia
-      raceNowBounceMax: 3,            // «Race Now» devuelto al garaje sin carrera: se deja de pulsar
-      raceNowBounceResetMs: 600000,   // un rebote viejo (10 min) ya no cuenta: pudo ser el servidor
-      // Aviso del propio juego cuando sus ficheros no cargan («Problem Loading
-      // Game Files / A required game file failed to load»): trae su boton «Go To
-      // Your Garage». Se usa esa salida, pero con tope: si el CDN esta caido,
-      // garaje -> Race Now -> error es un bucle y no arregla nada.
+      raceNowDelayMs: [2600, 7000],   // garage -> "Race Now": human delay
+      raceNowCancelHoldMs: 30000,     // cancelled from the panel: how long before offering it again
+      stopHoldMs: 600000,             // after a deliberate stop (cap/Esc) the garage does not start by itself
+      raceNowCooldownMs: 12000,       // do not repeat "Race Now" if the view does not change
+      raceNowBounceMax: 3,            // "Race Now" returned to the garage with no race: stop pressing
+      raceNowBounceResetMs: 600000,   // an old bounce (10 min) no longer counts: it may have been the server
+      // The game's own notice when its files fail to load ("Problem Loading
+      // Game Files / A required game file failed to load"): it brings its "Go To
+      // Your Garage" button. That exit is used, but with a cap: if the CDN is
+      // down, garage -> Race Now -> error is a loop and fixes nothing.
       assetErrorMax: 4,
       assetErrorResetMs: 1800000,   // 30 min
-      // Aviso de conexion del servidor de la carrera: se le da por actual
-      // mientras el vigilante lo siga viendo (lo refresca cada segundo).
+      // Race server connection notice: it is treated as current while the
+      // watcher still sees it (it refreshes every second).
       connectionFreshMs: 30000,
-      sessionKickDelayMs: [700, 2200],// aviso de sesion: respiro antes de pulsarlo
-      sessionKickCooldownMs: 15000,   // enfriamiento compartido del clic del aviso
-      autoRelogin: true,              // sesion caida: entrar solo con el SSO recordado
-      sso: 'classlink',               // proveedor de un clic: google, classlink, clever o facebook
-      reloginDelayMs: [3500, 11000],  // respiro humano antes de pulsar el SSO
-      loginHumanHoldMs: 90000,        // tras tocar el login, se te deja terminar sin prisa
-      loginNoButtonMs: 15000,         // sin boton de SSO, recarga para desatascarlo
-      loginReloadDelayMs: [1500, 3500], // respiro antes de recargar un login atascado
-      loginReloadMax: 3,              // recargas del login por ventana
-      loginReloadWindowMs: 1800000,   // 30 min: pasada la ventana, vuelve a intentarlo
-      sessionRefreshBeforeMs: 150000, // renovar el token antes de que caduque (nunca con carrera viva)
-      reloginCooldownMs: 20000,       // separacion entre intentos de re-login
-      reloginMaxAttempts: 3,          // tras N intentos, se deja al humano
-      reloginWindowMs: 600000,        // ventana en la que vale un re-login pendiente
-      reloginResumeMs: 86400000,      // un login manual tardio aun rearma la cola (24 h)
-      loginRetryMs: 1800000,          // sin SSO tras gastar recargas: reintento desatendido (30 min)
-      actionCooldownMs: 3000,   // separacion minima entre pulsaciones iguales
+      sessionKickDelayMs: [700, 2200],// session notice: breather before pressing it
+      sessionKickCooldownMs: 15000,   // shared cooldown for the notice click
+      autoRelogin: true,              // session down: sign in alone with the remembered SSO
+      sso: 'classlink',               // one-click provider: google, classlink, clever or facebook
+      reloginDelayMs: [3500, 11000],  // human breather before pressing the SSO
+      loginHumanHoldMs: 90000,        // after touching login, you get time to finish without rush
+      loginNoButtonMs: 15000,         // no SSO button: reload to unstick it
+      loginReloadDelayMs: [1500, 3500], // breather before reloading a stuck login
+      loginReloadMax: 3,              // login reloads per window
+      loginReloadWindowMs: 1800000,   // 30 min: after the window, try again
+      sessionRefreshBeforeMs: 150000, // renew the token before it expires (never with a live race)
+      reloginCooldownMs: 20000,       // gap between re-login attempts
+      reloginMaxAttempts: 3,          // after N attempts, leave it to the human
+      reloginWindowMs: 600000,        // window in which a pending re-login counts
+      reloginResumeMs: 86400000,      // a late manual login still rearms the queue (24 h)
+      loginRetryMs: 1800000,          // no SSO after spending reloads: unattended retry (30 min)
+      actionCooldownMs: 3000,   // minimum gap between identical presses
       captchaCooldownMs: 30000,
-    // Un contador de intentos de CAPTCHA mas viejo que esto ya no describe nada:
-    // pudo quedar a tope porque la validacion navego antes de que la cola la
-    // viera, y entonces el proximo CAPTCHA se quedaba sin llevarte a /race.
-    captchaAttemptsResetMs: 1800000,   // 30 min // anti-bucle si el CAPTCHA sigue sin resolverse
-      captchaMaxRedirects: 5,   // tras N intentos se deja el CAPTCHA al humano
-      navWatchdogMs: 8000,      // si la navegacion no ocurre, se reanuda el bucle
-      idleToGarageMs: 180000,   // /race sin carrera viva: volver al garaje
+    // A CAPTCHA attempt counter older than this no longer describes anything:
+    // it may have stayed maxed because validation navigated before the queue
+    // saw it, and then the next CAPTCHA never took you to /race.
+    captchaAttemptsResetMs: 1800000,   // 30 min // anti-loop if the CAPTCHA is still unsolved
+      captchaMaxRedirects: 5,   // after N attempts the CAPTCHA is left to the human
+      navWatchdogMs: 8000,      // if navigation does not happen, the loop resumes
+      idleToGarageMs: 180000,   // /race with no live race: return to the garage
       armedTtlMs: 600000,       // no live typer seen: do not open races
       // Site-side block ("too many disqualifications"): the queue backs off for a
       // long while and then checks by itself instead of waiting for a keypress.
@@ -708,7 +706,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       minGapMs: 45000,             // never attempt twice within 45 s
       claimSettleMs: 300000,       // a card that outlives a claim is not a new box
       apiFallback: true,           // claim through the API while racing
-      requireArmed: false,         // true = solo reclamar con la cola armada
+      requireArmed: false,         // true = only claim with the queue armed
     },
 
     // Safety guard: the two failures that once pushed the game's counter to 6696
@@ -747,9 +745,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       // rest stay silent (they type nothing and click nothing) until the elected
       // one is gone. A stand-down order expires by itself after standbyHoldMs.
       standbyHoldMs: 4000,
-    // Si una carrera viva lleva este tiempo sin avanzar y esta copia esta en
-    // standby, se recupera el turno: quedarse esperando a una copia que no
-    // escribe es una DQ por inactividad.
+    // If a live race has not advanced for this long and this copy is on
+    // standby, the turn is recovered: waiting for a copy that does not write is
+    // a DQ for inactivity.
     standbyRescueMs: 4000,
       // Impossible reading: finish the race in progress (abandoning it would be a
       // DQ) and then step away for a long, human break. The bot always comes back
@@ -757,15 +755,15 @@ All of this only aims at believable statistics. It is your call and your risk.
       cooldownMs: [60000, 180000],
     },
 
-    // Un sticker en todas las carreras. El usuario lo pidio explicitamente;
-    // se mantiene el envio unico por carrera y el reintento si el chat todavia
-    // no esta montado. El reto racesWithSticker ya no necesita boost.
+    // A sticker in every race. The user asked for it explicitly; one send per
+    // race is kept, with a retry if the chat is not mounted yet. The
+    // racesWithSticker challenge no longer needs a boost.
     stickers: {
       enabled: true,
-      chance: 100,       // % de carreras en las que se manda uno
-      challengeBoost: true, // reto racesWithSticker pendiente: 100%
-      choice: 0,         // 0 = aleatorio; 1..n = ese sticker de la lista
-      delayMs: [3200, 4600],  // espera hasta que el chat está listo
+      chance: 100,       // % of races in which one is sent
+      challengeBoost: true, // racesWithSticker challenge pending: 100%
+      choice: 0,         // 0 = random; 1..n = that sticker from the list
+      delayMs: [3200, 4600],  // wait until the chat is ready
     },
 
     // LEGIT pace: every value here describes a person typing.
@@ -795,14 +793,14 @@ All of this only aims at believable statistics. It is your call and your risk.
       // scaled down for copy typing.
       sentencePauseMs: [180, 420],
       commaPauseMs: [120, 300],
-      wordPauseChance: 0.05,     // pausa corta al empezar palabra
+      wordPauseChance: 0.05,     // short pause at the start of a word
       wordPauseMs: [90, 260],
-      hesitationChance: 0.01,    // 1% por palabra: una pausa "de pensar" (>500 ms) cada ~550 caracteres
+      hesitationChance: 0.01,    // 1% per word: a "thinking" pause (>500 ms) every ~550 characters
       hesitationMs: [520, 1200],
-      correctionMs: [150, 240],  // fallo -> reintento (medido: 164-182 ms)
-      // Ritmo tras una descalificacion o un hueco del guardia: un 6% mas lento
-      // durante un par de carreras. Dentro de la variacion humana normal y deja
-      // mas margen bajo el techo.
+      correctionMs: [150, 240],  // mistake -> retry (measured: 164-182 ms)
+      // Pace after a disqualification or a guard gap: 6% slower for a couple of
+      // races. Inside normal human variation and leaves more margin under the
+      // ceiling.
       carefulFactor: 1.06,
       // Fatigue: intervals grow slowly with time on task (+2% per hour, +6% cap).
       // In real office typing the interval rises ~11.6 ms over two hours (~4% on
@@ -815,36 +813,36 @@ All of this only aims at believable statistics. It is your call and your risk.
     pollMs: 300,
     probeMs: 280,
     maxWaitStartMs: 180000,
-    startLagMaxMs: 800,    // tope de la correccion del semaforo al abrir el reloj
+    startLagMaxMs: 800,    // cap on the start-line correction when the clock opens
     idleLimit: 40,
-    stallLimit: 15,        // teclas correctas seguidas sin avanzar => posible bloqueo
-    stallGraceMs: 6000,    // cuanto se aguanta sin avanzar antes de dejar de insistir
-    stallGiveUpMs: 30000,  // sin avance ni DQ: se para el bot, no se abandona la carrera viva
+    stallLimit: 15,        // correct keys in a row without progress => possible lock
+    stallGraceMs: 6000,    // how long to keep trying without progress
+    stallGiveUpMs: 30000,  // no progress and no DQ: stop the bot, do not abandon a live race
 
     // Inactivity disqualification: the server kicks you out if you stop sending
     // keys inside a race (~12 s). Pausing mid-race is therefore a guaranteed loss,
     // so the pause cuts itself at dqGuardMs. Two DQ in a row stop the bot: at five
     // Nitro Type blocks the account for a while.
     dqGuardMs: 6000,
-    // Red de seguridad si el bucle se queda sin mandar teclas con la carrera
-    // viva (lock de otra pestana, pausa o espera inesperada). El servidor
-    // descalifica tras ~12 s sin caracteres; a los 7 s se manda una tecla
-    // correcta y se vuelve a mirar. No sustituye al bucle: solo lo despierta.
+    // Safety net if the loop stops sending keys with a live race (another tab's
+    // lock, a pause or an unexpected wait). The server disqualifies after ~12 s
+    // without characters; at 7 s a correct key is sent and it looks again. It
+    // does not replace the loop: it only wakes it up.
     inactivityRescueMs: 7000,
     inactivityNudgeMs: 7000,
-    // Un CAPTCHA a mitad de carrera bloquea las teclas y es lo que el bucle
-    // confundia con "la carrera dejo de aceptar entrada". No se abandona: se
-    // espera a que lo resuelvas, con tope para no quedarse mirando.
+    // A CAPTCHA mid-race blocks the keys and is what the loop confused with
+    // "the race stopped accepting input". It is not abandoned: it waits for you
+    // to solve it, with a cap so it does not just sit there.
     captchaHoldMs: 150000,
-    dqStreakLimit: 2,      // desde aqui, hueco largo (no basta un respiro corto)
-    dqStopStreak: 4,       // a la cuarta se para: la quinta es el bloqueo del sitio
+    dqStreakLimit: 2,      // from here, a long gap (a short breather is not enough)
+    dqStopStreak: 4,       // the fourth stops it: the fifth is the site block
     // Streak of DQ: five in a row make the site block the account, so the pause
     // grows with the streak and the fourth stops the bot instead of gambling the
     // fifth. Only a clean race resets the streak.
     dqBreakMs: [180000, 360000],    // 3-6 min
     dqBreak3Ms: [600000, 900000],   // 10-15 min
-    dqFreshMs: 2500,       // cuanto vale un avistamiento del modal (el vigilante mira cada 1 s)
-    remountGraceMs: 2500,  // margen para que React remonte el componente
+    dqFreshMs: 2500,       // how long a modal sighting counts (the watcher looks every 1 s)
+    remountGraceMs: 2500,  // margin for React to remount the component
     // Delay before pressing "Race Again". It used to be a fixed 2.2 s on every
     // race: ten races with the exact same pause is as odd a signature as typing
     // with no pauses at all. It is drawn now, and once in a while a long pause
@@ -853,25 +851,25 @@ All of this only aims at believable statistics. It is your call and your risk.
     nextRaceLongChance: 0.12,
     nextRaceLongMs: [5000, 9500],
     nextRaceTimeoutMs: 3000,
-    nextRaceRetryMs: 5000,   // segundo intento antes de recargar (la pantalla de resultados a veces tarda)
-    idleNudgeMs: 25000,    // sin carrera en pantalla: empujar "Race Now"
+    nextRaceRetryMs: 5000,   // second try before reloading (the results screen is sometimes slow)
+    idleNudgeMs: 25000,    // no race on screen: nudge "Race Now"
 
   };
 
   const VERSION = '8.14.179';
 
-  // Canal de publicacion: el build estable se instala y actualiza desde la
-  // ultima release del repositorio (assets adjuntos por el workflow); el Gist
-  // se mantiene como espejo. El canary se genera aparte con tools/canary.js y
-  // solo ese artefacto cambia CHANNEL, su version y sus URLs.
+  // Release channel: the stable build installs and updates from the
+  // repository's latest release (assets attached by the workflow); the Gist is
+  // kept as a mirror. The canary is generated separately with tools/canary.js
+  // and only that artifact changes CHANNEL, its version and its URLs.
   const CHANNEL = 'stable';
   const UPDATE_CANARY_URL = 'https://github.com/ezurinho/nitro-wraith/releases/download/canary/nitro-wraith.user.js';
   const UPDATE_STABLE_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js';
 
-  // Aviso de version: el meta de la ultima release es la via normal. Si su CDN
-  // falla, el meta del Gist sigue siendo publico (aunque el Gist sea secreto)
-  // y sirve de respaldo. Se consulta cada 5 min y al volver a la pestana; un
-  // fallo de red no borra un aviso anterior ni bloquea la partida.
+  // Version notice: the latest release meta is the normal path. If its CDN
+  // fails, the Gist meta is still public (even if the Gist is secret) and works
+  // as a fallback. It is checked every 5 min and when the tab returns; a
+  // network failure does not erase a previous notice or block the race.
   const UPDATE_META_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js';
   const UPDATE_GIST_META_URL = 'https://gist.githubusercontent.com/ezurinho/88f8b25546f8bb0ea588291bab8ffa58/raw/nitro-wraith.meta.js';
   const UPDATE_DOWNLOAD_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js';
@@ -883,8 +881,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   const UPDATE_RETRY_MS = 5 * 60000;
   const UPDATE_FETCH_TIMEOUT_MS = 8000;
   let updateChecking = false;
-  // El panel del garaje vive en otro bloque lexico; se guarda aqui el boton
-  // para que una comprobacion iniciada desde la carrera tambien lo actualice.
+  // The garage panel lives in another lexical block; the button is saved here
+  // so a check started from the race also updates it.
   let garageUpdateNode = null;
   let garageCompactUpdateNode = null;
 
@@ -898,9 +896,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return false;
   }
 
-  // El estado guardado distingue una comprobacion buena de un 404, un meta
-  // invalido o una caida de red. Antes los tres dejaban el mismo objeto vacio
-  // y el fallo era indistinguible de «no hay version nueva».
+  // The saved state tells a good check apart from a 404, an invalid meta or a
+  // network failure. Before, all three left the same empty object and a failure
+  // was indistinguishable from "no new version".
   function updateState() {
     try {
       const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || 'null');
@@ -924,9 +922,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     try { localStorage.setItem(UPDATE_KEY, JSON.stringify(next)); } catch { /* modo privado */ }
   }
 
-  // El panel pregunta por la version nueva en cada tick. El valor solo cambia
-  // cuando termina una comprobacion o se edita `nta:update`, asi que se evita
-  // volver a parsear el mismo JSON (y el mismo almacenamiento) cada segundo.
+  // The panel asks for the new version on every tick. The value only changes
+  // when a check finishes or `nta:update` is edited, so the same JSON (and the
+  // same storage) is not parsed again every second.
   let updateInfoCache = { raw: null, info: null };
   function updateInfo() {
     try {
@@ -941,9 +939,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // Texto corto para TUNE: el detalle (estado, error y reintento) va en el
-  // tooltip. Un fallo se ve sin abrir la consola y sin esperar a la proxima
-  // version del script.
+  // Short text for TUNE: the detail (state, error and retry) goes in the
+  // tooltip. A failure is visible without opening the console and without
+  // waiting for the next script version.
   function updateHealth() {
     const state = updateState();
     if (!state) {
@@ -987,9 +985,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     const nodes = panel.refs ? [panel.refs.up, panel.refs.upInfo].filter(Boolean) : [];
     if (!nodes.length) return;
     const now = Date.now();
-    // La edad del chequeo cambia como mucho cada minuto: no hay razon para
-    // leer `nta:update` ni tocar el DOM dos veces por segundo. Una comprobacion
-    // real pasa `force` para que el cambio se vea al instante.
+    // The check's age changes at most once a minute: there is no reason to
+    // read `nta:update` or touch the DOM twice a second. A real check passes
+    // `force` so the change is visible at once.
     if (!force && panel.updateHealthAt && now - panel.updateHealthAt < 30000) return;
     panel.updateHealthAt = now;
     const health = updateHealth();
@@ -1040,8 +1038,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
 
     try {
-      // Una red que no contesta no puede dejar el chequeo «en vuelo» para
-      // siempre: el siguiente intento se quedaria bloqueado por updateChecking.
+      // A network that does not answer cannot leave the check "in flight"
+      // forever: the next attempt would stay blocked by updateChecking.
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       if (controller) timeout = setTimeout(() => controller.abort(), UPDATE_FETCH_TIMEOUT_MS);
 
@@ -1068,8 +1066,8 @@ All of this only aims at believable statistics. It is your call and your risk.
         return { version: match[1], status: response.status || 200, via };
       };
 
-      // La release es la via normal de instalacion. Si su CDN falla, el Gist
-      // guarda el mismo meta como segunda fuente.
+      // The release is the normal install path. If its CDN fails, the Gist
+      // keeps the same meta as a second source.
       let result;
       try {
         result = await readMeta(UPDATE_META_URL, 'github');
@@ -1120,8 +1118,8 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function openUpdateDownload() {
     const info = updateInfo();
-    // Si el CDN de la release fallo y el aviso vino del espejo, la descarga
-    // usa el Gist: no se manda al usuario a un endpoint caido.
+    // If the release CDN failed and the notice came from the mirror, the
+    // download uses the Gist: the user is not sent to a dead endpoint.
     const url = info && info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
     try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
   }
@@ -1129,13 +1127,13 @@ All of this only aims at believable statistics. It is your call and your risk.
   /* --------------------------------------------------------------------------
    * Auto-instalacion
    * ------------------------------------------------------------------------ */
-  // Detectar una version nueva no cambia la copia instalada: eso lo decide
-  // Tampermonkey. Lo que si puede hacer el panel es encadenar el aviso al
-  // instalador: cuenta 12 s, y solo cuando no hay una carrera tecleando ni la
-  // pestana esta oculta, abre la descarga de la release. El instalador sigue
-  // pidiendo confirmacion; si el usuario cancela o la carrera arranca durante
-  // la cuenta, no se navega nada. Va solo en la ventana superior (el panel real
-  // no vive en un iframe) y queda apagado con el interruptor de Updates.
+  // Detecting a new version does not change the installed copy: Tampermonkey
+  // decides that. What the panel can do is chain the notice to the installer:
+  // it counts 12 s, and only when no race is typing and the tab is not hidden
+  // does it open the release download. The installer still asks for
+  // confirmation; if the user cancels or the race starts during the count,
+  // nothing navigates. It only runs in the top window (the real panel does not
+  // live in an iframe) and is off with the Updates switch.
   const UPDATE_AUTO_KEY = 'nta:autoUpdate';
   const UPDATE_AUTO_DELAY_MS = 12000;
   const UPDATE_AUTO_RETRY_MS = 20000;
@@ -1149,7 +1147,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function autoUpdateSafe() {
-    // `session` la declara otro fragmento; a esta altura ya existe siempre.
+    // `session` is declared by another fragment; at this point it always exists.
     const typing = typeof session !== 'undefined' && session ? Boolean(session.typing) : false;
     const hidden = typeof document !== 'undefined' && document.hidden === true;
     return !typing && !hidden;
@@ -1190,8 +1188,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     return autoUpdateState();
   }
 
-  // El navegador no navega de verdad en el banco ni en el dry-run: se guarda
-  // el destino para que la prueba pueda comprobarlo sin sacar la pagina.
+  // The browser does not really navigate in the bench or the dry-run: the
+  // destination is saved so the test can check it without leaving the page.
   function installUpdate() {
     const info = updateInfo();
     if (!info) return null;
@@ -1229,8 +1227,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return autoUpdateState();
   }
 
-  // El atajo del aviso: el jugador no espera los 12 s. Cancela la cuenta y
-  // entrega la release al instalador ya, con las mismas guardas de siempre.
+  // The notice shortcut: the player does not wait the 12 s. It cancels the
+  // count and hands the release to the installer now, with the same guards as
+  // always.
   function installAutoUpdateNow() {
     if (!updateInfo()) return null;
     if (!autoUpdateSafe()) return cancelAutoUpdate('race');
@@ -1266,8 +1265,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     return autoUpdateState();
   }
 
-  // Solo la ventana superior arma sola. El panel real vive en la pagina de la
-  // carrera; un iframe (como el banco) no navega a la instalacion por su cuenta.
+  // Only the top window arms by itself. The real panel lives on the race page;
+  // an iframe (like the bench) does not navigate to the install on its own.
   function maybeArmAutoUpdate() {
     if (typeof panel === 'undefined' || !panel || !panel.root) return null;
     try { if (window.top !== window) return null; } catch { return null; }
@@ -1320,14 +1319,14 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
 
-  // Handshake para el dry-run y el banco: la version se publica en el window
-  // aunque esta ventana solo lleve la cola y no pinte panel.
+  // Handshake for the dry-run and the bench: the version is published on the
+  // window even when this window only runs the queue and paints no panel.
   try { window.__ntaVersion = VERSION; } catch { /* sin acceso */ }
 
-  // 7.14.0: fuera MANUAL. Solo existe AUTO: no hay tecla, chip ni valor guardado
-  // con el que cambiar de modo. "Apagado" es un ESTADO (waiting), no un modo, y
-  // la cola del garaje se rearma sola. El viejo corrector de teclas se fue con
-  // MANUAL: el script no engancha el teclado de nadie.
+  // 7.14.0: MANUAL is gone. Only AUTO exists: there is no key, chip or saved
+  // value to change mode. "Off" is a STATE (waiting), not a mode, and the
+  // garage queue rearms itself. The old key corrector left with MANUAL: the
+  // script does not hook anyone's keyboard.
   const MODE = 'auto';
 
   // One pace only. The old BLATANT mode was removed completely in 5.0.0: the
@@ -1381,52 +1380,52 @@ All of this only aims at believable statistics. It is your call and your risk.
   // them: the claim happens in the top window, the badge is painted in here.
   const BOX_STATE_NEXT = 'ntQueue:boxNextAt';
   const BOX_STATE_LAST = 'ntQueue:boxLastAt';
-  // La tarjeta Claim Now! vista en el garaje. La escribe el panel de arriba y
-  // la lee el panel de carrera: sin esto, un boxNextAt viejo seguia pintando
-  // una espera que el sitio ya habia vencido.
+  // The Claim Now! card seen in the garage. The top panel writes it and the
+  // race panel reads it: without this, an old boxNextAt kept painting a wait
+  // the site had already expired.
   const BOX_STATE_READY = 'ntQueue:boxReadyAt';
   const BOX_STATE_READY_MS = 5 * 60000;
-  // Historial de cajas: fecha y premio de las ultimas reclamaciones. Lo escribe
-  // la cola y lo lee el panel (mismo localStorage, ventanas distintas).
+  // Box history: date and reward of the last claims. The queue writes it and
+  // the panel reads it (same localStorage, different windows).
   const BOX_STATE_LOG = 'ntQueue:boxLog';
-  // Ultimo intento (via, HTTP, reward, next crudo y hora programada): lo escribe
-  // la cola y lo lee el informe de diagnostico del tipador.
+  // Last attempt (path, HTTP, reward, raw next and scheduled time): the queue
+  // writes it and the typist's diagnostic report reads it.
   const BOX_STATE_DIAG = 'ntQueue:boxDiag';
 
-  // Marca de atasco del vigilante de la cola: se deja aqui para que el panel
-  // (otra ventana) pueda ensenarla. Existe solo mientras el bot esta clavado y
-  // sin presupuesto de recargas; cualquier progreso la borra.
+  // Queue watchdog stall mark: saved here so the panel (another window) can
+  // show it. It exists only while the bot is stuck and out of reload budget;
+  // any progress clears it.
   const STUCK_STATE = 'ntQueue:stuckAt';
 
-  // Resumen del dia: carreras, WPM medio, cajas y DQ. Vive en localStorage
-  // porque lo escriben las dos mitades del script (la cola suma las cajas, el
-  // tipador suma las carreras) y lo pinta el panel. Se reinicia solo al cambiar
-  // de fecha.
+  // Day summary: races, average WPM, boxes and DQ. It lives in localStorage
+  // because both halves of the script write it (the queue adds boxes, the
+  // typist adds races) and the panel paints it. It resets only when the date
+  // changes.
   const DAY_STATE = 'ntQueue:today';
 
-  // Cada ventana suma en su propia clave y todayRead las fusiona. DAY_STATE se
-  // escribia con leer-modificar-escribir desde la cola y desde el tipador, y la
-  // ultima en guardar borraba lo que la otra acababa de sumar (una Mystery Box
-  // reclamada, una carrera contada). DAY_STATE se sigue leyendo -es lo que dejo
-  // la version anterior-, pero ya no se reescribe.
-  // Un premio de carrera real no llega a miles de dolares ni a cientos de XP.
-  // Hasta la 7.6.9 el historial y el resumen del dia guardaban el saldo de la
-  // cuenta en `cash`/`xp` (el fallo del premio); todo lo que pase de estos
-  // topes es ese dato viejo y se descarta al leer. La carrera y su WPM quedan.
+  // Each window adds to its own key and todayRead merges them. DAY_STATE was
+  // written with read-modify-write from both the queue and the typist, and the
+  // last save erased what the other had just added (a claimed Mystery Box, a
+  // counted race). DAY_STATE is still read - it is what the previous version
+  // left - but it is no longer rewritten.
+  // A real race reward does not reach thousands of dollars or hundreds of XP.
+  // Until 7.6.9 the history and day summary saved the account balance in
+  // `cash`/`xp` (the reward bug); anything above these caps is that old data and
+  // is discarded on read. The race and its WPM stay.
   const MAX_RACE_CASH = 1000000;
   const MAX_RACE_XP = 100000;
   const MAX_DAY_CASH = 10000000;
 
   const DAY_PART_PREFIX = 'ntQueue:todayPart:';
-  // El <id> se genera en cada carga (no es estable por pestana), asi que
-  // todayRead poda las partes de otro dia o con mas de 24 h sin actualizar.
+  // The <id> is generated on every load (it is not stable per tab), so
+  // todayRead prunes parts from another day or more than 24 h without updates.
   const DAY_WINDOW_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const DAY_PART_KEY = `${DAY_PART_PREFIX}${DAY_WINDOW_ID}`;
 
-  // Historico de 7 dias para la vista LOG. Misma idea que las partes del dia
-  // -una clave por ventana, nadie reescribe lo que sumo la otra-, pero con la
-  // fecha DENTRO de la clave: al cambiar de dia la parte del dia se sobrescribe
-  // y el historico no. Se poda a los 8 dias.
+  // 7-day history for the LOG view. Same idea as the day parts - one key per
+  // window, nobody rewrites what the other added - but with the date INSIDE the
+  // key: when the day changes the day part is overwritten and the history is
+  // not. It is pruned after 8 days.
   const DAY_HIST_PREFIX = 'ntQueue:dayHist:';
   const DAY_HIST_DAYS = 7;
   const DAY_HIST_KEEP_MS = 8 * 24 * 3600000;
@@ -1446,9 +1445,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
   }
 
-  // Fusion de dos resumenes del mismo dia: lo contable se suma, el record de WPM
-  // se queda con el mayor (y con SU precision) y las marcas de tiempo con la
-  // primera y la ultima.
+  // Merge of two summaries for the same day: countable fields add up, the WPM
+  // record keeps the higher value (and ITS precision) and timestamps keep the
+  // first and the last.
   function mergeDay(into, part) {
     into.races += part.races;
     into.sumWpm += part.sumWpm;
@@ -1472,9 +1471,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return into;
   }
 
-  // Objeto guardado -> resumen de SU fecha (null si es ilegible). El historico
-  // lee dias pasados, asi que este no filtra por fecha; todayParse lo hace
-  // encima, que es donde importa.
+  // Saved object -> summary of ITS date (null if unreadable). The history reads
+  // past days, so this does not filter by date; todayParse does that on top,
+  // which is where it matters.
   function dayParseAny(raw) {
     let saved = null;
     try {
@@ -1496,7 +1495,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     return day;
   }
 
-  // Objeto guardado -> resumen del dia (null si es de otra fecha o ilegible).
+  // Saved object -> day summary (null if it is from another date or unreadable).
   function todayParse(raw) {
     const day = dayParseAny(raw);
     return day && day.date === todayKey() ? day : null;
@@ -1516,15 +1515,15 @@ All of this only aims at believable statistics. It is your call and your risk.
   let todayCache = null;
   let todayCacheAt = 0;
 
-  // Un storage event dice que otra ventana cambio el dia o un tope. El latido
-  // normal puede esperar 1,5 s, pero un evento tiene que ver el dato nuevo ya.
+  // A storage event says another window changed the day or a cap. The normal
+  // beat can wait 1.5 s, but an event must see the new data at once.
   function invalidateTodayCache() {
     todayCacheAt = 0;
   }
 
   function todayRead() {
     const now = Date.now();
-    // Se pinta muchas veces por carrera; el resumen no cambia tan rapido.
+    // It is painted many times per race; the summary does not change that fast.
     if (todayCache && now - todayCacheAt < 1500) return todayCache;
 
     const day = todayEmpty();
@@ -1534,8 +1533,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       for (const key of todayPartKeys()) {
         const part = todayParse(localStorage.getItem(key));
         const stamp = part ? Number(part.updatedAt) || 0 : 0;
-        // Poda: partes de otro dia o sin tocar en 24 h. El id se genera en cada
-        // carga, asi que sin esto cada recarga dejaria una clave para siempre.
+        // Prune: parts from another day or untouched for 24 h. The id is
+        // generated on every load, so without this every reload would leave a
+        // key forever.
         if (!part || (stamp > 0 && now - stamp > 24 * 3600000)) {
           try { localStorage.removeItem(key); } catch { /* almacenamiento bloqueado */ }
           continue;
@@ -1544,8 +1544,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     } catch { /* almacenamiento bloqueado */ }
 
-    // Saldo de la cuenta guardado como premio por las versiones anteriores: no
-    // cabe en un dia de carreras, asi que se deja el resumen sin esa cifra.
+    // Account balance saved as a reward by previous versions: it does not fit
+    // in a day of races, so the summary is left without that figure.
     if (day.cash > MAX_DAY_CASH) day.cash = 0;
 
     todayCache = day;
@@ -1556,14 +1556,14 @@ All of this only aims at believable statistics. It is your call and your risk.
   let dayHistCache = null;
   let dayHistCacheRaw = '';
   let dayHistCacheAt = 0;
-  // La tarjeta de 7 dias se pinta dos veces por segundo y no cambia tan rapido.
-  // Antes la huella se recalculaba leyendo TODAS las claves de localStorage en
-  // cada tick (y cada ventana tiene su latido); ahora el escaneo se hace una
-  // vez por segundo y el resto de ticks reutilizan la lista.
+  // The 7-day card is painted twice a second and does not change that fast.
+  // The fingerprint used to be recalculated by reading ALL localStorage keys on
+  // every tick (and every window has its beat); now the scan runs once per
+  // second and the other ticks reuse the list.
   const DAY_HIST_TTL_MS = 1500;
 
-  // Trabajo real, no llamadas: el banco de rendimiento comprueba que el panel
-  // no repite DOM ni almacenamiento en cada tick.
+  // Real work, not calls: the performance bench checks that the panel does not
+  // repeat DOM or storage work on every tick.
   const perfCounters = {
     hudReads: 0, dayScans: 0, panelPaints: 0, userParses: 0,
     warningScans: 0, challengeScans: 0, captchaScans: 0, captchaUiScans: 0,
@@ -1571,10 +1571,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     panelCssBuilds: 0, panelHtmlBuilds: 0,
   };
 
-  // El contador de llamadas depende del reloj (las caches de 500 ms caducan si
-  // la maquina arranca lenta); el de claves DISTINTAS no. El arranque publica
-  // los dos, y la foto usa el segundo para que dos corridas no difieran por la
-  // velocidad del runner.
+  // The call counter depends on the clock (500 ms caches expire if the machine
+  // starts slow); the DISTINCT key counter does not. Boot publishes both, and
+  // the snapshot uses the second so two runs do not differ by runner speed.
   const storageReadKeys = new Set();
   function noteStorageRead(key) {
     perfCounters.storageReads += 1;
@@ -1591,9 +1590,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
   window.__ntaResetStorage = resetStorageReads;
 
-  // El arranque pide las mismas claves varias veces (perfil, calibracion,
-  // challenges). Una cache de un segundo, invalidada en cada escritura, evita
-  // repetir getItem sin dejar valores viejos cuando algo cambia.
+  // Boot asks for the same keys several times (profile, calibration,
+  // challenges). A one-second cache, invalidated on every write, avoids
+  // repeating getItem without leaving stale values when something changes.
   let persistRawAt = 0;
   let persistRawValue = null;
   const countReadCache = new Map();
@@ -1621,10 +1620,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     return calibrationReadValue;
   }
 
-  // Acceso propio para las funciones que viven antes de `disk`: `dayHistoryRead`,
-  // `todayBump` y las marcas de la Mystery Box no pueden depender de una constante
-  // declarada mas abajo (TDZ) ni de que el objeto ya exista si un dia se llama
-  // durante la inicializacion.
+  // Its own accessor for functions that live before `disk`: `dayHistoryRead`,
+  // `todayBump` and the Mystery Box marks cannot depend on a constant declared
+  // below (TDZ) or on the object already existing if one day it is called
+  // during initialization.
   const dayStore = {
     get(key) {
       noteStorageRead(key);
@@ -1634,8 +1633,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     remove(key) { try { localStorage.removeItem(key); return true; } catch { return false; } },
   };
 
-  // Ultimos 7 dias, de mas viejo a mas nuevo, fusionando las partes de cada
-  // fecha. Se poda sola: una parte sin tocar en 8 dias ya no la mira nadie.
+  // Last 7 days, oldest to newest, merging the parts for each date. It prunes
+  // itself: nobody looks at a part untouched for 8 days.
   function dayHistoryRead() {
     const now = Date.now();
     if (dayHistCache && now - dayHistCacheAt < DAY_HIST_TTL_MS) return dayHistCache;
@@ -1650,9 +1649,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     } catch { /* almacenamiento bloqueado */ }
 
-    // La firma es el texto crudo de las partes, no un reloj: el panel la llama
-    // dos veces por segundo y solo hace falta volver a parsear cuando una
-    // parte cambia (esta ventana u otra pestana). La poda invalida la firma.
+    // The signature is the raw text of the parts, not a clock: the panel calls
+    // it twice a second and it only needs to parse again when a part changes
+    // (this window or another tab). Pruning invalidates the signature.
     const fingerprint = keys.map((key) => `${key}\u0000${dayStore.get(key) || ''}`).join('\u0001');
     if (dayHistCache && fingerprint === dayHistCacheRaw) {
       dayHistCacheAt = now;
@@ -1685,15 +1684,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     return list;
   }
 
-  // "14:03" en corto, para el tooltip del resumen del dia.
+  // "14:03" short form, for the day summary tooltip.
   function clockText(at) {
     if (!Number.isFinite(at) || at <= 0) return '';
     const d = new Date(at);
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 
-  // Espera de la Mystery Box en formato corto pero exacto: minutos por debajo
-  // de una hora y horas+minutos por encima, sin redondear 20h 59m a "21 h".
+  // Mystery Box wait in short but exact form: minutes below an hour and
+  // hours+minutes above, without rounding 20h 59m to "21 h".
   function boxWaitText(ms) {
     const min = Math.max(0, Math.round(ms / 60000));
     if (min < 1) return 'less than a minute';
@@ -1703,11 +1702,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     return m ? `${h}h ${m}m` : `${h}h`;
   }
 
-  // Suma un incremento en la parte de esta ventana. Recibe incrementos, no
-  // valores absolutos: los absolutos se calculaban sobre una lectura compartida
-  // y la ultima pestana en guardar borraba lo que la otra acababa de sumar.
-  // Suma un incremento a un resumen (el del dia o el del historico): la misma
-  // cuenta para los dos, en un solo sitio, para que no se separen con el tiempo.
+  // Adds an increment to this window's part. It takes increments, not absolute
+  // values: absolutes were calculated from a shared read and the last tab to
+  // save erased what the other had just added.
+  // Adds an increment to a summary (day or history): the same math for both, in
+  // one place, so they do not drift apart over time.
   function applyDayBump(part, delta, at) {
     if (!Array.isArray(part.chKeys)) part.chKeys = [];
     for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'clean', 'cash', 'xp']) {
@@ -1738,8 +1737,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     const at = Math.max(0, Number(delta.at) || 0);
     applyDayBump(part, delta, at);
 
-    // La DQ corta la racha limpia de TODAS las partes del dia: si solo se
-    // borrara la de esta ventana, la suma de partes resucitaria la racha.
+    // A DQ cuts the clean streak in ALL day parts: if only this window's part
+    // were cleared, merging the parts would resurrect the streak.
     if (delta.resetClean) {
       part.clean = 0;
       for (const key of todayPartKeys()) {
@@ -1751,9 +1750,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         dayStore.set(key, JSON.stringify(other));
       }
 
-      // El historico tambien tiene una parte por ventana. Si solo se limpia la
-      // de esta, la lectura fusionada resucita la racha que la DQ acaba de
-      // cortar; se limpian todas las partes de hoy, no solo la propia.
+      // The history also has one part per window. If only this one is cleared,
+      // the merged read resurrects the streak the DQ just cut; all of today's
+      // parts are cleared, not just this one.
       const histPrefix = `${DAY_HIST_PREFIX}${todayKey()}:`;
       try {
         for (let i = 0; i < localStorage.length; i++) {
@@ -1770,10 +1769,10 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     disk.set(DAY_PART_KEY, JSON.stringify({ ...part, date: todayKey(), updatedAt: Date.now() }));
 
-    // El historico de 7 dias recibe la misma suma, en su clave por ventana y
-    // fecha. Aqui no se tocan las partes de las otras ventanas: cada una escribe
-    // la suya y la lectura las fusiona. Es la regla que evito que el resumen del
-    // dia se pisara entre pestanas.
+    // The 7-day history gets the same sum, in its key per window and date. The
+    // other windows' parts are not touched here: each writes its own and the
+    // read merges them. It is the rule that kept the day summary from being
+    // overwritten across tabs.
     const stampDate = todayKey();
     let hist = null;
     try { hist = dayParseAny(dayStore.get(DAY_HIST_KEY(stampDate))); } catch { hist = null; }
@@ -1781,7 +1780,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     applyDayBump(hist, delta, at);
     dayStore.set(DAY_HIST_KEY(stampDate), JSON.stringify({ ...hist, date: stampDate, updatedAt: Date.now() }));
 
-    // Poda al escribir: otro dia o mas de 24 h sin actualizarse.
+    // Prune on write: another day or more than 24 h without updates.
     for (const key of todayPartKeys()) {
       const saved = todayParse(disk.get(key));
       const stamp = saved ? Number(saved.updatedAt) || 0 : 0;
@@ -1793,16 +1792,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     return todayRead();
   }
 
-  // `next` (y `rewardCountdown`) pueden venir como marca de tiempo (epoch en
-  // segundos, lo que usa el sitio) o como duracion (versiones antiguas). Se
-  // devuelve la espera en ms, saneada: fuera de (0, 48 h] no es creible y cae
-  // al valor de reserva. Vive aqui para que la cola y el panel lean igual.
+  // `next` (and `rewardCountdown`) can come as a timestamp (epoch seconds, what
+  // the site uses) or as a duration (old versions). The wait is returned in ms,
+  // sanitized: outside (0, 48 h] it is not credible and falls back to the
+  // reserve value. It lives here so the queue and panel read it the same way.
   function boxWaitFromNext(value, fallbackMs, { pastMeansReady = false, epochOnly = false } = {}) {
     const n = Number(value);
     if (!Number.isFinite(n) || n <= 0) return { wait: fallbackMs, raw: value, bad: 'missing' };
-    // `rewardCountdown` es una hora del sitio, no una duracion: un valor pequeno
-    // se leeria como "faltan N segundos desde ahora" en cada latido y bloquearia
-    // la caja para siempre.
+    // `rewardCountdown` is a site time, not a duration: a small value would be
+    // read as "N seconds from now" on every beat and block the box forever.
     if (epochOnly && n <= 1e9) return { wait: fallbackMs, raw: value, bad: 'not-epoch' };
 
     const wait = n > 1e9 ? n * 1000 - Date.now() : n * 1000;
@@ -1815,8 +1813,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { wait, raw: value, bad: null };
   }
 
-  // Tiempo transcurrido: largo para el tooltip de la caja ("1.5 h ago") y
-  // compacto para la nota de temporada ("1h ago"), con una sola escala.
+  // Elapsed time: long for the box tooltip ("1.5 h ago") and compact for the
+  // season note ("1h ago"), with a single scale.
   function elapsedText(at, compact = false) {
     const raw = Date.now() - Number(at);
     if (!Number.isFinite(raw) || raw < 0) return 'just now';
@@ -1835,9 +1833,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return `${(hours / 24).toFixed(1)} d ago`;
   }
 
-  // La caja se reclama con el boton del sitio, en el garaje. Cuando vence en
-  // plena carrera, la cola deja esta marca para que el tipador retenga "Race
-  // Again" unos segundos mientras la navegacion al garaje llega. Caduca sola.
+  // The box is claimed with the site button, in the garage. When it is ready
+  // mid-race, the queue leaves this mark so the typist holds "Race Again" for a
+  // few seconds while navigation to the garage arrives. It expires by itself.
   const BOX_VISIT = 'ntQueue:boxVisitAt';
   function boxVisitPending() {
     const at = Number(dayStore.get(BOX_VISIT)) || 0;
@@ -1848,9 +1846,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     else dayStore.remove(BOX_VISIT);
   }
 
-  // Reclamo pedido (boton del panel) que aun no se ha podido pulsar. Mientras
-  // dure, la caja cuenta como vencida aunque la estimacion local diga que no:
-  // un intento fallido dejaba 30 min de espera con la caja delante.
+  // Requested claim (panel button) that could not be pressed yet. While it
+  // lasts, the box counts as ready even if the local estimate says no: a failed
+  // attempt left a 30 min wait with the box right there.
   const BOX_FORCE = 'ntQueue:boxForceAt';
   function boxForcePending() {
     const at = Number(dayStore.get(BOX_FORCE)) || 0;
@@ -1861,8 +1859,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     else dayStore.remove(BOX_FORCE);
   }
 
-  // Cuando arranco esta pagina: un intento fallido anterior no bloquea la
-  // visita nueva, pero uno de esta misma pagina si (no se insiste en caliente).
+  // When this page started: an earlier failed attempt does not block the new
+  // visit, but one from this same page does (no insisting while hot).
   const PAGE_AT = Date.now();
 
 
@@ -1871,10 +1869,10 @@ All of this only aims at believable statistics. It is your call and your risk.
    * ========================================================================== */
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-  // Un WPM es un entero en todo lo que el bot planifica y en todo lo que pinta:
-  // «104.5 WPM» no dice nada que no diga 105 y ensucia cada fila del panel. Las
-  // diferencias y los porcentajes si conservan su decimal, que ahi el decimal es
-  // la informacion (una desviacion de -1.5 no es lo mismo que -2).
+  // A WPM is an integer everywhere the bot plans and paints: "104.5 WPM" says
+  // nothing 105 does not say and dirties every panel row. Differences and
+  // percentages keep their decimal, where the decimal is the information (a
+  // -1.5 deviation is not the same as -2).
   const wpmInt = (value) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.round(number) : 0;
@@ -1882,22 +1880,22 @@ All of this only aims at believable statistics. It is your call and your risk.
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  // Un valor ausente es el mismo para el panel y para el CSV: null, undefined
-  // o una cadena en blanco. Number('') y Number(' ') son 0, no un dato.
+  // A missing value is the same for the panel and the CSV: null, undefined or
+  // a blank string. Number('') and Number(' ') are 0, not data.
   function absentValue(value) {
     return value === null || value === undefined
       || (typeof value === 'string' && value.trim() === '');
   }
 
-  // Un 0 guardado es un valor, no un dato ausente: `parseInt(raw) || default`
-  // convertia «sin tope» en el default al recargar la pagina.
+  // A saved 0 is a value, not a missing one: `parseInt(raw) || default` turned
+  // "no cap" into the default when the page reloaded.
   function numberOr(raw, fallback) {
     if (absentValue(raw)) return fallback;
     const parsed = parseInt(String(raw), 10);
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
-  // El texto de los topes es formato puro: un 0 es «free», no un dato ausente.
+  // Cap text is pure formatting: a 0 is "free", not a missing value.
   function limitMinutesText(minutes) {
     const value = Math.max(0, Math.round(Number(minutes) || 0));
     if (!value) return 'free';
@@ -1913,15 +1911,15 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
 
-  // Limites de sesion desde el disco en un solo duenyo: 50-state.js los
-  // cargaba dentro del literal de `session`, donde no se pueden probar.
-  // 10/20 son preferencias viejas: suben a 25 y se guardan de una vez.
+  // Session limits from disk in one owner: 50-state.js loaded them inside the
+  // `session` literal, where they cannot be tested. 10/20 are old preferences:
+  // they rise to 25 and are saved once.
   function sessionLimitsFrom(disk, config, keys) {
     const limits = {
       raceLimit: clamp(numberOr(disk.get(keys.raceLimit), config.raceLimit), 0, 500),
       timeLimit: clamp(numberOr(disk.get(keys.timeLimit), config.timeLimit), 0, 1440),
       xpLimit: clamp(numberOr(disk.get(keys.xpLimit), config.xpLimit), 0, 1000000),
-      // Presupuesto del dia: se apoya en el resumen real de hoy, no en la tanda.
+      // Daily budget: based on today's real summary, not the run.
       dailyRaceLimit: clamp(numberOr(disk.get(keys.dailyRaceLimit), 0), 0, 2000),
       dailyXpLimit: clamp(numberOr(disk.get(keys.dailyXpLimit), 0), 0, 10000000),
     };
@@ -1933,25 +1931,25 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
 
-  // Pide un repintado del panel de garaje desde cualquier mitad del script. En
-  // la ventana de arriba se llama al gancho que deja runQueue; en el marco de la
-  // carrera se avisa al top por postMessage, porque alli no existe ese scope.
+  // Requests a garage panel repaint from either half of the script. In the top
+  // window it calls the hook runQueue leaves; in the race frame it messages the
+  // top, because that scope does not exist there.
   function requestGaragePaint() {
     try {
       if (window.top && window.top !== window) {
         window.top.postMessage({ __ntaPaintGarage: true }, location.origin);
         return;
       }
-    } catch { /* marco de otro origen: se intenta el gancho local */ }
+    } catch { /* cross-origin frame: try the local hook */ }
     if (typeof paintGarageHook === 'function') paintGarageHook();
   }
 
-  // Reloj de tecleo. Con la pestana oculta el navegador clampa setTimeout a ~1 s
-  // (y a 1/min tras cinco minutos), asi que la cadencia se arrastraba y el
-  // servidor descalificaba la carrera por inactividad. Los temporizadores de un
-  // Worker no pasan por esa cola de la pagina: el aviso vuelve como mensaje, que
-  // no es un temporizador. Si el Worker no se puede crear (CSP del sitio), se
-  // usa el setTimeout de siempre y todo funciona como antes.
+  // Typing clock. With a hidden tab the browser clamps setTimeout to ~1 s (and
+  // to 1/min after five minutes), so cadence dragged and the server
+  // disqualified the race for inactivity. Worker timers do not go through that
+  // page queue: the notice returns as a message, which is not a timer. If the
+  // Worker cannot be created (site CSP), the usual setTimeout is used and
+  // everything works as before.
   let preciseClockKind = 'page';
   const WORKER_REPLY_GRACE_MS = 1500;
   const preciseSleep = (() => {
@@ -1973,16 +1971,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     let nextId = 1;
     const pending = new Map();
 
-    // Si el Worker deja de contestar (por ejemplo, porque el navegador congela
-    // la pestana), una espera no puede quedarse colgada: la carrera se quedaria
-    // sin teclas y terminaria en DQ. Cada espera tiene su propio tope y cae al
-    // reloj de la pagina; las demas no se resuelven de golpe, para no disparar
-    // varios temporizadores de la cola a la vez. El reloj queda marcado como no
-    // fiable para que no se abra otra carrera oculta hasta que responda.
-    // Las esperas ya encoladas vuelven al reloj de la pagina con lo que les
-    // falta. Antes se quedaban hasta su tope de gracia: 1,5 s de mas en una
-    // tecla que se nota en el WPM, y hasta el tope de la espera completa en
-    // los temporizadores de la cola (una cadena de 4 s esperaba 5,5 s).
+    // If the Worker stops answering (for example, because the browser freezes
+    // the tab), a wait cannot hang: the race would be left without keys and end
+    // in a DQ. Each wait has its own cap and falls back to the page clock; the
+    // others are not resolved all at once, to avoid firing several queue timers
+    // together. The clock is marked unreliable so no other hidden race starts
+    // until it answers.
+    // Already queued waits return to the page clock with the time they have
+    // left. They used to wait out their grace cap: 1.5 s extra on a key, which
+    // shows in WPM, and up to the full wait cap on queue timers (a 4 s chain
+    // waited 5.5 s).
     const settlePending = () => {
       const now = Date.now();
       for (const [id, entry] of pending) {
@@ -1997,7 +1995,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       const dead = worker;
       worker = null;
       preciseClockKind = 'page';
-      try { if (dead) dead.terminate(); } catch { /* ya estaba muerto */ }
+      try { if (dead) dead.terminate(); } catch { /* already dead */ }
       settlePending();
     };
 
@@ -2046,14 +2044,13 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     });
   })() || sleep;
-  // Temporizadores de la cola (Continue, Race Now, DQ, re-login, caja). Con la
-  // pestana oculta el navegador los clampa igual que los del tecleo: a ~1/s, y a
-  // 1/min tras cinco minutos, asi que el encadenado se arrastraba justo cuando el
-  // farmeo tiene que ir solo. Con el modo AFK y el reloj Worker se espera con el
-  // Worker, que no pasa por esa cola. El asa sigue siendo un numero (negativo)
-  // para que `if (timer)` y `clearLater` funcionen sin tocar cada sitio. Los
-  // argumentos van como en setTimeout(fn, ms), para que el cambio de un sitio a
-  // otro sea solo el nombre.
+  // Queue timers (Continue, Race Now, DQ, re-login, box). With a hidden tab the
+  // browser clamps them like typing timers: ~1/s, and 1/min after five minutes,
+  // so chaining dragged exactly when farming must run unattended. With AFK mode
+  // and the Worker clock, the wait uses the Worker, which skips that queue. The
+  // handle is still a number (negative) so `if (timer)` and `clearLater` work
+  // without touching every call site. Arguments are setTimeout(fn, ms) order, so
+  // moving a call site changes only the name.
   const bgTimers = new Map();
   let bgTimerSeq = 0;
 
@@ -2069,7 +2066,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       try {
         fn();
       } catch (error) {
-        try { console.error('[NTAuto · timer]', error); } catch { /* sin consola */ }
+        try { console.error('[NTAuto · timer]', error); } catch { /* no console */ }
       }
     });
     return -id;
@@ -2096,13 +2093,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     return randInt(range[0], range[1]);
   }
 
-  // Eleccion de instancia en el window actual. Cada copia del script deja un
-  // latido en el objeto window del documento, asi que dos copias de la MISMA
-  // pagina (o del mismo marco) se ven entre si. Manda la registrada primero, con
-  // el id como desempate; las demas esperan en silencio y toman el relevo cuando
-  // la primera desaparece. Antes, dos copias se paraban la una a la otra a
-  // base de "kill" compartido, y una parada a mitad de carrera dejaba la carrera
-  // sin teclas (DQ por inactividad) y al bot mudo hasta recargar.
+  // Instance election in the current window. Each script copy leaves a heartbeat
+  // on the document window, so two copies of the SAME page (or frame) see each
+  // other. The first registered wins, with id as tiebreak; the rest wait quietly
+  // and take over when the first disappears. Before, two copies stopped each
+  // other with a shared "kill", and a mid-race stop left the race without keys
+  // (inactivity DQ) and the bot mute until reload.
   function electInstance(registryKey, id, since, staleMs) {
     const now = Date.now();
     let list = [];
@@ -2112,31 +2108,31 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (Array.isArray(raw)) {
         list = raw.filter((item) => item && item.id && now - item.at < staleMs);
       }
-    } catch { /* sin acceso al registro: se sigue como copia unica */ }
+    } catch { /* no registry access: continue as the only copy */ }
 
     const mine = list.find((item) => item.id === id);
     if (mine) mine.at = now;
     else list.push({ id, at: now, since: since || now });
 
-    // El registro se recorta DESPUES de ordenar y conservando la cabeza: antes
-    // se hacia `list.slice(-5)`, que tira por orden de insercion, no de
-    // antiguedad. Con seis copias vivas se caia justo la que lleva el turno, el
-    // lider cambiaba solo y el relevo se paseaba entre copias a mitad de
-    // carrera. El desempate es el mismo que decide el turno (since y luego id),
-    // asi que lo que sobrevive es siempre lo que manda.
+    // The registry is trimmed AFTER sorting and keeping the head: it used to do
+    // `list.slice(-5)`, which drops by insertion order, not age. With six live
+    // copies it dropped the one holding the turn, the leader changed on its own,
+    // and the baton wandered between copies mid-race. The tiebreak is the same
+    // one that decides the turn (since then id), so the survivors are always the
+    // ones in charge.
     const ranked = list.slice().sort(compareInstances);
 
     try {
       window[registryKey] = ranked.slice(0, 5);
-    } catch { /* sin acceso: el aviso de duplicadas no se puede dar */ }
+    } catch { /* no access: the duplicate notice cannot be given */ }
 
     if (list.length < 2) return { count: list.length, primary: true, leader: ranked[0] || null };
 
     return { count: list.length, primary: ranked[0].id === id, leader: ranked[0] };
   }
 
-  // Mas antiguo primero; a igualdad de arranque, el id menor. Determinista en
-  // todas las copias, que es lo unico que impide que dos se crean dueñas.
+  // Oldest first; on equal start time, the lower id. Deterministic in every
+  // copy, which is the only thing stopping two from both believing they own it.
   function compareInstances(a, b) {
     const as = a.since || a.at;
     const bs = b.since || b.at;
@@ -2144,23 +2140,23 @@ All of this only aims at believable statistics. It is your call and your risk.
     return a.id < b.id ? -1 : 1;
   }
 
-  // El modal de DQ del juego: "Uh oh! You have been disqualified..." (y el
-  // bloqueo por racha). No vale buscar "disqualified" a secas: la tabla de
-  // resultados marca asi a otros corredores y daria un falso positivo.
-  // Bloqueo temporal de la cuenta: no es una carrera mas, es el castigo por
-  // encadenar DQ. Seguir abriendo carreras solo alarga la racha.
+  // The game's DQ modal: "Uh oh! You have been disqualified..." (and the streak
+  // block). Searching "disqualified" alone is not enough: the results table
+  // marks other racers that way and would give a false positive. Temporary
+  // account block: it is not another race, it is the punishment for chaining
+  // DQs. Opening more races only extends the streak.
   function looksDqBlocked(text) {
     return String(text || '').toLowerCase().includes('too many disqualifications');
   }
 
-  // Un baneo permanente no es una DQ: no hay carrera que reintentar. El bot
-  // tiene que dejar de pulsar botones y guardar una parada larga, no seguir
-  // abriendo carreras contra una cuenta que el sitio ya cerro.
+  // A permanent ban is not a DQ: there is no race to retry. The bot must stop
+  // pressing buttons and save a long stop, not keep opening races against an
+  // account the site already closed.
   function looksTerminalBan(text) {
     const t = normalize(text);
-    // La palabra suelta no basta: una pagina de ayuda puede explicar que las
-    // cuentas "pueden ser" baneadas sin que esta cuenta lo este. Se exige el
-    // sujeto de la cuenta o el motivo del baneo.
+    // The bare word is not enough: a help page can explain that accounts "may
+    // be" banned without this account being banned. The account subject or the
+    // ban reason is required.
     return /\b(?:your|this|the) account (?:has been|was|is) (?:permanently )?banned\b/.test(t)
       || /\baccount (?:has been|was|is) permanently banned\b/.test(t)
       || /\baccount permanently banned\b/.test(t)
@@ -2168,20 +2164,20 @@ All of this only aims at believable statistics. It is your call and your risk.
       || /\bbanned for cheating\b/.test(t);
   }
 
-  // El aviso del sitio ("wait a few minutes") no dice cuanto dura. Con una
-  // espera fija el bot volvia justo cuando el castigo seguia: otra carrera, otro
-  // bloqueo, y asi toda la tarde. Cada bloqueo seguido dobla la espera, con
-  // tope, y una carrera terminada la devuelve al minimo.
+  // The site notice ("wait a few minutes") does not say how long. With a fixed
+  // wait the bot returned while the punishment was still active: another race,
+  // another block, all afternoon. Each consecutive block doubles the wait, up to
+  // a cap, and a finished race resets it to the minimum.
   const DQ_BLOCK_STAGE = 'ntQueue:dqBlockStage';
   const DQ_BLOCK_STAGE_MAX = 3;          // 15 -> 30 -> 60 -> 90 min
-  // El castigo entero vive en localStorage, no en sessionStorage: cerrar la
-  // pestana (que es lo que hace cualquiera al ver una espera de 30 min) borraba
-  // la hora de fin pero no la etapa, asi que al reabrir no habia espera que
-  // respetar, el garaje abria carrera, chocaba otra vez y escalaba sola. De
-  // paso las dos pestanas comparten una sola hora de fin en vez de una cada una.
+  // The whole punishment lives in localStorage, not sessionStorage: closing the
+  // tab (what anyone does after seeing a 30 min wait) cleared the end time but
+  // not the stage, so on reopen there was no wait to respect, the garage opened
+  // a race, hit the block again and escalated by itself. Both tabs also share
+  // one end time instead of one each.
   const DQ_BLOCK_UNTIL = 'ntQueue:dqBlockUntil';
   const DQ_BLOCK_CHECKED_AT = 'ntQueue:dqBlockCheckedAt';
-  const DQ_BLOCK_WAIT_MAX = 90 * 60000;  // mas que eso ya es cosa tuya, no del bot
+  const DQ_BLOCK_WAIT_MAX = 90 * 60000;  // beyond that is your call, not the bot's
 
   function dqBlockWaitMs(stage) {
     const n = clamp(Number(stage) || 0, 0, DQ_BLOCK_STAGE_MAX);
@@ -2194,10 +2190,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     return t.includes('you have been disqualified') || t.includes('too many disqualifications');
   }
 
-  // El servidor de la carrera cerro la conexion ("Communications Error /
-  // Connection Closed"): el aviso tapa la app y las teclas dejan de llegar.
-  // Las dos frases son del propio bundle; se aceptan por separado porque el
-  // titulo y el cuerpo pueden venir en nodos distintos.
+  // The race server closed the connection ("Communications Error / Connection
+  // Closed"): the notice covers the app and keys stop arriving. Both phrases
+  // are from the bundle itself; they are accepted separately because title and
+  // body can arrive in different nodes.
   function looksLikeConnectionError(text) {
     const t = normalize(text);
     return t.includes('communications error')
@@ -2205,30 +2201,30 @@ All of this only aims at believable statistics. It is your call and your risk.
       || t.includes('connection closed');
   }
 
-  // Avance de la carrera en tanto por ciento, ya acotado: el indice de React
-  // puede adelantarse un tick al final y sacaria una barra de 101%.
+  // Race progress as a percentage, already bounded: the React index can advance
+  // a tick at the end and would paint a 101% bar.
   function progressPct(pos, total) {
     if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(pos)) return 0;
     return clamp((pos / total) * 100, 0, 100);
   }
 
-  // El log va a la consola, pero el ultimo aviso tambien se pinta en el panel:
-  // si el bot se para por una DQ o un bloqueo, la razon tiene que verse sin
-  // abrir las herramientas del navegador.
+  // The log goes to the console, but the last notice is also painted in the
+  // panel: if the bot stops for a DQ or a block, the reason must be visible
+  // without opening browser tools.
   let statusEl = null;
   let lastStatus = '';
 
-  // Copia corta de los ultimos avisos, con su hora. El panel solo pinta el
-  // ultimo, asi que sin esto un informe de diagnostico no tendria historia: el
-  // detalle de que paso antes de que algo fallara se perdia en la consola.
+  // Short copy of the latest notices, with their time. The panel only paints
+  // the last one, so without this a diagnostic report would have no history: the
+  // detail of what happened before a failure was lost in the console.
   const NOTICE_RING = 16;
   const noticeRing = [];
   let noticesFrozen = false;
 
-  // Grabador de vuelo: un anillo corto de eventos y avisos, persistido entre
-  // recargas. No lleva tokens ni HTML: solo hora, tipo y una linea saneada.
-  // Sirve para reconstruir «que paso justo antes» sin abrir la consola, sobre
-  // todo cuando el iframe se recarga o el freeze impide leerla.
+  // Flight recorder: a short ring of events and notices, persisted across
+  // reloads. It carries no tokens or HTML: only time, kind and one scrubbed
+  // line. It rebuilds "what happened just before" without opening the console,
+  // especially when the iframe reloads or a freeze blocks reading it.
   const FLIGHT_KEY = 'nta:flight';
   const FLIGHT_LIMIT = 240;
   let flightRing = (() => {
@@ -2244,9 +2240,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   let flightSavedAt = 0;
   let flightSaveTimer = 0;
 
-  // Sanea lo que llega al grabador. Solo tapa valores que parecen un secreto
-  // real: una clave de token/sesion/cookie con `=` o `:` y un valor opaco.
-  // Prosa como «Session resumed: 5 races» se conserva tal cual.
+  // Scrubs what reaches the recorder. It only hides values that look like a
+  // real secret: a token/session/cookie key with `=` or `:` and an opaque value.
+  // Prose like "Session resumed: 5 races" is kept as-is.
   function looksSecret(value) {
     const text = String(value || '');
     if (text.length < 12) return false;
@@ -2256,14 +2252,14 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function scrubFlightText(text) {
     return String(text || '')
-      // Cabecera Authorization: el valor va tras «Bearer» y puede ser corto.
+      // Authorization header: the value follows "Bearer" and may be short.
       .replace(/Authorization(\s*[=:]\s*)(Bearer\s+)?[^\s,;"'}]+/gi,
         (_match, sep, bearer) => `Authorization${sep}${bearer ? 'Bearer ' : ''}***`)
-      // Clave=valor o clave:valor, con comillas opcionales; se tapa solo el
-      // valor si parece secreto (`token=abc...`, `"session":"..."`, etc.).
+      // key=value or key:value, with optional quotes; only the value is hidden
+      // if it looks secret (`token=abc...`, `"session":"..."`, etc.).
       .replace(/((?:access[_-]?token|refresh[_-]?token|player[_-]?token|id[_-]?token|token|api[_-]?key|apikey|password|secret|session[_-]?(?:id|key|token)?|cookie|authorization)["']?\s*[=:]\s*["']?)([^\s,;"'}]+)/gi,
         (match, key, value) => (looksSecret(value) ? `${key}***` : match))
-      // Un JWT o una cadena base64 larga son secretos aunque no lleven clave.
+      // A JWT or a long base64 string is secret even without a key.
       .replace(/[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '***')
       .replace(/[A-Za-z0-9+/=_-]{80,}/g, '***')
       .slice(0, 240);
@@ -2275,7 +2271,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       clearTimeout(flightSaveTimer);
       flightSaveTimer = 0;
     }
-    try { localStorage.setItem(FLIGHT_KEY, JSON.stringify(flightRing)); } catch { /* modo privado */ }
+    try { localStorage.setItem(FLIGHT_KEY, JSON.stringify(flightRing)); } catch { /* private mode */ }
   }
 
   function noteFlight(kind, detail) {
@@ -2302,7 +2298,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     console.log('%c[NTAuto]', 'color:#7cc7ff;font-weight:bold', ...args);
 
     const text = args.filter((arg) => typeof arg === 'string').join(' ').trim();
-    // Las lineas de progreso (cada 5 s) no son estado: taparian los avisos.
+    // Progress lines (every 5 s) are not state: they would cover the notices.
     if (!text || text.startsWith('WPM ')) return;
 
     lastStatus = text;
@@ -2311,8 +2307,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (noticeRing.length > NOTICE_RING) noticeRing.shift();
     }
     noteFlight('log', text);
-    // La foto visual siembra la linea de estado: un aviso de otra pestana que
-    // llegue durante la captura no puede cambiarla a mitad de la foto.
+    // The visual snapshot seeds the status line: a notice from another tab that
+    // arrives during capture must not change it mid-picture.
     if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
 
@@ -2391,9 +2387,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
     // No headroom means the safety margin sits at or below the average. The
     // account cannot be aimed higher without breaking the top margin, so the
-    // only legal plan is the average itself. This is not a ramp target: the
-    // session holds where the account already is.
-    if (avg > 0 && ceiling <= avg) return { floor: avg, ceiling: avg };
+    // session holds at the lower of the average and the ceiling. For 228/230
+    // with a 223 hard cap that is 221, not an unreachable 228.
+    if (avg > 0 && ceiling <= avg) {
+      const held = Math.max(1, Math.min(avg, ceiling));
+      return { floor: held, ceiling: held };
+    }
     return { floor, ceiling: Math.max(floor, ceiling) };
   }
 
@@ -2406,6 +2405,23 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   // A manual target may go below the account average (that is the point of the
   // override) but still cannot cross the top's safety margin.
+  // Keep the painted range under the account top margin too. A manual 60 on a
+  // 45/62 account otherwise painted 54-66, above the account's best race.
+  function boundRangeToTop(range, top) {
+    if (!range) return range;
+    const ceiling = clampManualTarget(
+      Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
+      top
+    );
+    if (!ceiling || range.max <= ceiling) return range;
+    const max = Math.max(range.min, ceiling);
+    return {
+      min: range.min,
+      max,
+      center: clamp(Number(range.center) || max, range.min, max),
+    };
+  }
+
   function clampManualTarget(value, top) {
     const target = Number(value);
     if (!Number.isFinite(target) || target <= 0) return 0;
@@ -2629,9 +2645,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   /* ==========================================================================
    * 3. PROFILE: WPM AND ACCURACY PER SESSION
    * ========================================================================== */
-  // localStorage puede estar bloqueado (modo privado, politicas del sitio).
-  // Un getItem que lanza no puede tumbar el script entero: se degrada a
-  // memoria y todo lo que dependa de el se comporta como recien instalado.
+  // localStorage may be blocked (private mode, site policies).
+  // A getItem that throws cannot take down the whole script: it degrades to
+  // memory and everything depending on it behaves like a fresh install.
   let storageWriteWarned = false;
   function warnStorageWriteFailure() {
     if (storageWriteWarned) return;
@@ -2679,17 +2695,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     const hit = countReadCache.get(key);
     if (hit && now - hit.at < 500) return hit.value;
     const parsed = parseInt(disk.get(key, '') || '', 10);
-    // 0 es un valor valido: es el estado "sin ciclo" y hace que el primer
-    // advanceSessions empiece en 1. Un valor corrupto tambien cae a 0; devolver
-    // 1 retrasaba el reinicio de la serie hasta que el contador volvia a 1.
+    // 0 is a valid value: it is the "no cycle" state and makes the first
+    // advanceSessions start at 1. A corrupt value also falls back to 0; returning
+    // 1 delayed the series restart until the counter returned to 1.
     const value = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
     countReadCache.set(key, { at: now, value });
     return value;
   }
 
-  // Escribir de verdad, no preguntar si se puede: un almacenamiento bloqueado
-  // (modo privado, permisos) es lo primero que hay que descartar cuando la tanda
-  // se olvida de todo entre recarga y recarga. Va en el informe de diagnostico.
+  // Write for real, do not ask whether it is allowed: blocked storage
+  // (private mode, permissions) is the first thing to rule out when the session
+  // forgets everything between reloads. It goes in the diagnostic report.
   function storageUsable() {
     const probe = `${KEYS.session}:probe`;
     try {
@@ -2702,19 +2718,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // Datos que el propio sitio guarda del jugador en `localStorage.persist:nt`
-  // (redux-persist serializa `user` como texto). Los usa el script de
-  // estadisticas del juego y son de solo lectura: aqui sirven para el
-  // `rewardCountdown` de la Mystery Box y para el nombre/ID del corredor.
+  // Data the site itself stores for the player in `localStorage.persist:nt`
+  // (redux-persist serializes `user` as text). The game's stats script uses it
+  // and it is read-only here: it feeds the Mystery Box `rewardCountdown` and
+  // the racer name/ID.
   let siteUserAt = 0;
   let siteUserValue = null;
   let siteUserRaw = null;
 
-  // Lectura unica del JWT del sitio. `player_token` puede estar como JWT crudo,
-  // con comillas (la app lo guardo con JSON.stringify) o con el prefijo
-  // "Bearer": las tres formas se aceptan aqui y en ningun otro sitio. Antes se
-  // parseaba en tres funciones y la de la Mystery Box leia el valor crudo, asi
-  // que mandaba comillas en la cabecera Authorization.
+  // Single read of the site JWT. `player_token` may be a raw JWT, quoted (the
+  // app saved it with JSON.stringify) or prefixed with "Bearer": all three
+  // forms are accepted here and nowhere else. It used to be parsed in three
+  // functions and the Mystery Box one read the raw value, so it sent quotes in
+  // the Authorization header.
   function readToken() {
     const raw = disk.get('player_token', '');
     return String(raw || '').replace(/^"|"$/g, '').replace(/^Bearer\s+/i, '');
@@ -2729,12 +2745,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       const claims = JSON.parse(atob(padded));
       return claims && typeof claims === 'object' ? claims : null;
     } catch {
-      return null;   // token ilegible o almacenamiento bloqueado
+      return null;   // unreadable token or blocked storage
     }
   }
 
-  // Tiempo que le queda al token de sesion del sitio (`player_token`). Se cachea
-  // un segundo: el panel se repinta muchas veces por carrera y el JWT no cambia.
+  // Time left on the site session token (`player_token`). It is cached for one
+  // second: the panel repaints many times per race and the JWT does not change.
   let sessionExpAt = 0;
   let sessionExpReadAt = 0;
   function sessionExpiryAt() {
@@ -2754,8 +2770,8 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     try {
       const raw = persistRaw();
-      // `persist:nt` puede ser grande. Si el texto no cambio, el objeto cacheado
-      // sigue siendo valido: no hay que volver a parsearlo cada pocos segundos.
+      // `persist:nt` can be large. If the text did not change, the cached object
+      // is still valid: no need to parse it again every few seconds.
       if (raw === siteUserRaw) {
         siteUserAt = now;
         return siteUserValue;
@@ -2776,16 +2792,16 @@ All of this only aims at believable statistics. It is your call and your risk.
   /* ==========================================================================
    * 3a. PERFIL DE RITMO Y PREFERENCIAS
    * ========================================================================== */
-  // Tres perfiles DENTRO del sobre legitimo: los tres gastan la misma cadencia
-  // humana y los tres quedan por debajo del techo duro. Lo unico que cambian es
-  // el rango del que se sortea el objetivo de cada sesion, para poder bajar el
-  // ritmo en una cuenta nueva (soft) o apretar un poco en la tuya (fast, topado a
-  // un WPM del techo). No es un modo rapido: el antiguo BLATANT sigue borrado.
-  // El perfil del medio se llama BALANCED: es el rango calibrado de la cuenta.
-  // Antes se llamaba «normal», y ese nombre se lee todavia como balanced para
-  // que una preferencia vieja en disco no caiga al perfil por defecto.
-  // Temas del panel. El orden es el de la rejilla de TUNE y el primero es el
-  // que se pinta en una instalacion nueva.
+  // Three profiles INSIDE the legitimate envelope: all three spend the same
+  // human cadence and all three stay under the hard ceiling. The only thing
+  // they change is the range the session target is drawn from, so a new account
+  // can run slower (soft) or a little tighter on yours (fast, capped one WPM
+  // under the ceiling). It is not a fast mode: the old BLATANT mode is still
+  // removed. The middle profile is BALANCED: the account's calibrated range.
+  // It used to be called "normal", and that name is still read as balanced so
+  // an old preference on disk does not fall back to the default profile.
+  // Panel themes. The order matches the TUNE grid and the first one is painted
+  // on a new install.
   const THEMES = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   const THEME_LABELS = {
     carbon: 'Carbon',
@@ -2817,11 +2833,10 @@ All of this only aims at believable statistics. It is your call and your risk.
   const RGB_RACE_MODES = ['static', 'border', 'full'];
   const PANEL_DENSITIES = ['comfortable', 'compact'];
   const PANEL_SCALES = [100, 115];
-  // Tres niveles de movimiento: calm solo deja transiciones de color, standard
-  // conserva entradas y hoveres sin bucles, full anade los bucles ambientales
-  // (escáner de la cabecera, anillo del estado, ecualizador de la tarjeta Live).
-  // El sistema operativo manda por encima de los tres: prefers-reduced-motion
-  // apaga tambien full.
+  // Three motion levels: calm keeps only color transitions, standard keeps
+  // entries and hovers without loops, full adds the ambient loops (header
+  // scanner, status ring, Live card equalizer). The OS wins over all three:
+  // prefers-reduced-motion also turns full off.
   const PANEL_MOTIONS = ['calm', 'standard', 'full'];
 
   function normalizeVisualColor(value, fallback) {
@@ -2876,10 +2891,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     return true;
   }
 
-  // @property no se registra dentro de un shadow root: el navegador lo ignora
-  // y --nt-hue salta de 0 a 360 en seco, que es quedarse en rojo/amarillo.
-  // CSS.registerProperty lo registra en el documento y los dos paneles lo
-  // heredan; no depende de inyectar estilos ni del CSP de la pagina.
+  // @property is not registered inside a shadow root: the browser ignores it
+  // and --nt-hue jumps from 0 to 360 abruptly, which leaves it red/yellow.
+  // CSS.registerProperty registers it on the document and both panels inherit
+  // it; it does not depend on injected styles or the page CSP.
   function registerThemeProperties() {
     try {
       if (window.__ntaThemeProps || !window.CSS || typeof CSS.registerProperty !== 'function') return;
@@ -2904,14 +2919,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     const saved = disk.get(KEYS.paceProfile);
     const name = saved === 'normal' ? 'balanced' : saved;
     if (!PACE_PROFILES[name]) return 'balanced';
-    // La migracion se escribe: lo guardado con el nombre viejo no vuelve a
-    // aparecer en una exportacion de la configuracion.
+    // The migration is written: whatever was saved under the old name does not
+    // reappear in a config export.
     if (name !== saved) disk.set(KEYS.paceProfile, name);
     return name;
   })();
 
-  // Rango leido del API de stats. `null` = nunca se ha leido y manda el rango
-  // escrito a mano en PACE_PROFILES.balanced.
+  // Range read from the stats API. `null` = never read, so the range written
+  // by hand in PACE_PROFILES.balanced wins.
   let calibratedRange = (() => {
     try {
       const raw = JSON.parse(disk.get(KEYS.calibratedRange, 'null'));
@@ -2929,8 +2944,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     return null;
   })();
 
-  // Media de precision leida del API. `null` = nunca se ha leido y manda el
-  // 96-98 escrito a mano.
+  // Average accuracy read from the API. `null` = never read, so the hand-written
+  // 96-98 wins.
   // The profile is declared after the ceiling restore: the goal series can
   // only be reshuffled once it exists.
   let goalSeriesReady = false;
@@ -2947,18 +2962,18 @@ All of this only aims at believable statistics. It is your call and your risk.
   // and reset when the account changes; the race frame reads it through the
   // session snapshot, never from a constant.
   let accountPaceAverage = 0;
-  // Una cuenta nueva debe leer su historico completo antes de la primera
-  // carrera; applyPrefs puede dejar un rango con la media corta de persist:nt,
-  // pero el mensual es el que demuestra si la cuenta es de 100 o de 50.
+  // A new account must read its full history before the first race; applyPrefs
+  // can leave a range from the short persist:nt average, but the monthly average
+  // is what shows whether the account is 100 or 50.
   let calibrationNeedsAccountRead = false;
-  // Estado de la ultima lectura de cuenta. Vive aqui, antes de applyPrefs:
-  // ensureCalibrationAccount puede limpiar el rango en el arranque.
+  // State of the last account read. It lives here, before applyPrefs:
+  // ensureCalibrationAccount can clear the range at boot.
   let calibrationError = '';
   let calibrationFailures = 0;
   let calibrationRetryAt = 0;
   let calibrationRaceMark = 0;
-  // El banco escribe localStorage a mano; la recarga por cambio de cuenta se
-  // puede silenciar unos segundos para no cortar una prueba a mitad.
+  // The bench writes localStorage by hand; the reload triggered by an account
+  // switch can be muted for a few seconds so it does not cut a test in half.
   let accountReloadMutedUntil = 0;
 
   let calibratedAccuracy = (() => {
@@ -2978,14 +2993,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     return null;
   })();
 
-  // La calibracion de localStorage es del navegador, no de la cuenta. Si en
-  // este navegador se entra con otra cuenta, el rango de la anterior no puede
-  // seguir mandando: se borra una vez y se vuelve a leer la cuenta actual.
+  // The localStorage calibration belongs to the browser, not the account. If
+  // another account signs in on this browser, the previous range cannot keep
+  // winning: it is cleared once and the current account is read again.
   function readAccountIdentity() {
     const user = siteUser(0) || {};
     const claims = jwtClaims() || {};
-    // El token es la sesion que el juego esta usando ahora; `persist:nt`
-    // puede seguir unos instantes con el usuario anterior tras un login.
+    // The token is the session the game is using now; `persist:nt` can still
+    // hold the previous user for a moment after login.
     const id = claims.sub ?? claims.userID ?? claims.userId ?? claims.username
       ?? user.userID ?? user.userId ?? user.user_id ?? user.id
       ?? user.username ?? user.userName;
@@ -3037,8 +3052,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     } catch {
       /* corrupt preferences: the automatic path below still applies */
     }
-    // El techo vuelve al historico: el de la cuenta anterior no puede seguir
-    // mandando sobre esta.
+    // The ceiling returns to the historical value: the previous account's
+    // ceiling cannot keep winning over this one.
     CONFIG.wpm.hardCap = Number(CONFIG.calibration.ceilingMin) || 120;
     CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
     accountStats = null;
@@ -3095,16 +3110,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     dayHistCacheAt = 0;
   }
 
-  // Devuelve true cuando la cuenta guardada no es la actual. En ese caso el
-  // arranque no puede aplicar el rango viejo; applyPrefs lee despues
-  // `persist:nt` de la cuenta nueva y crea el objetivo correcto.
+  // Returns true when the saved account is not the current one. In that case
+  // boot cannot apply the old range; applyPrefs then reads `persist:nt` for the
+  // new account and creates the correct target.
   function ensureCalibrationAccount() {
     const id = readAccountIdentity();
     if (!id) return false;
     const stored = disk.get(KEYS.calibrationAccount, '');
     if (stored === id) {
-      // Tras actualizar el userscript se vuelve a leer el historico completo
-      // antes de la siguiente carrera, no solo la media corta del perfil.
+      // After a userscript update the full history is read again before the
+      // next race, not just the short profile average.
       if (calibratedRange && disk.get(KEYS.calibrationVersion, '') !== VERSION) {
         calibrationNeedsAccountRead = true;
       }
@@ -3122,16 +3137,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (id) disk.set(KEYS.calibrationAccount, id);
   }
 
-  // El `avgSpeed` del perfil es una ventana corta. Cuando el bot ha corrido
-  // por debajo, esa ventana se queda en 30-40 aunque el top siga en 230. Un
-  // objetivo que solo mire esa media se retroalimenta: cada carrera baja la
-  // media y la media baja el objetivo. El techo duro nacia de una constante
-  // (120) y con el la calibracion era un adorno: `wpmRangeFor` recortaba el
-  // centro al techo y una cuenta de 230 escribia a 119 para siempre. Ahora el
-  // techo se deriva del top, justo por debajo de la marca de la propia cuenta,
-  // y sigue siendo un techo de verdad: el planificador no pasa de el, el
-  // gobernador frena la carrera que lo toque y el guardia aborta si el HUD del
-  // juego se pasa. Sin cuenta leida manda el 120 historico.
+  // The profile `avgSpeed` is a short window. When the bot has run below it,
+  // that window sits at 30-40 even if the top stays at 230. A target that only
+  // looks at that average feeds back on itself: every race lowers the average
+  // and the average lowers the target. The hard ceiling used to come from a
+  // constant (120) and calibration was decoration: `wpmRangeFor` clipped the
+  // center to the ceiling and a 230 account typed at 119 forever. Now the
+  // ceiling is derived from the top, just below the account's own mark, and it
+  // is still a real ceiling: the planner does not go above it, the governor
+  // slows a race that touches it and the guard aborts if the game HUD goes
+  // over. Without an account read the historical 120 wins.
   function ceilingFor(top) {
     const floor = clamp(wpmInt(CONFIG.calibration.ceilingMin) || 120, 120, 400);
     const max = Math.max(floor, wpmInt(CONFIG.calibration.ceilingMax) || 300);
@@ -3141,9 +3156,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return clamp(Math.round(best * share), floor, max);
   }
 
-  // Aplica el techo y lo guarda con el top del que salio: al recargar se vuelve
-  // a derivar del mismo dato en vez de confiar en un numero suelto que pudo
-  // dejar otra cuenta.
+  // Applies the ceiling and saves it with the top it came from: on reload it is
+  // derived again from the same value instead of trusting a loose number
+  // another account may have left.
   // The ceiling is hard and wins over the ratchet: when the account top drops,
   // the saved range is trimmed to the new ceiling. Without this the panel kept
   // advertising 190-202 and a target of 196 while the governor typed ~130, so
@@ -3187,8 +3202,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
     const cap = ceilingFor(best);
     CONFIG.wpm.hardCap = cap;
-    // El guardia compara el HUD del juego con este numero: si el techo sube y el
-    // tripwire se queda en 120, la primera carrera rapida aborta sola.
+    // The guard compares the game HUD with this number: if the ceiling rises
+    // and the tripwire stays at 120, the first fast race aborts by itself.
     CONFIG.guard.maxWpmLegit = cap;
     disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(best), cap, at: Date.now() }));
     if (cap !== previous) {
@@ -3198,8 +3213,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { cap, previous, changed: cap !== previous, trimmed };
   }
 
-  // Arranque: el techo guardado se vuelve a derivar de su top. Si el tope cambio
-  // de formula, se recalcula; si no hay nada guardado, manda el 120.
+  // Boot: the saved ceiling is derived again from its top. If the ceiling
+  // formula changed it is recalculated; if nothing is saved, 120 wins.
   (function restoreCeiling() {
     try {
       const raw = JSON.parse(disk.get(KEYS.wpmCeiling, 'null'));
@@ -3211,8 +3226,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     } catch { /* sin techo guardado */ }
   })();
 
-  // El suelo del top solo puede subir el objetivo. Para bajarlo esta el custom
-  // o el reset explicito: asi una media corta nunca arrastra la calibracion.
+  // The top floor can only raise the target. Lowering it is what custom or an
+  // explicit reset is for: that way a short average never drags calibration
+  // down.
   function applyCalibratedRange(value, options = {}) {
     let range = wpmRangeFor(value);
     if (!range) return { applied: false, range: calibratedRange, blocked: false };
@@ -3221,16 +3237,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (options.allowLower !== true && previous !== null && range.center < previous - 0.5) {
       return { applied: false, range: calibratedRange, blocked: true };
     }
-    // Subida por pasos: pasar de 104 a 196 en una carrera pone en el historial
-    // de la cuenta un salto que ninguna persona hace. Cada calibracion (al
-    // cerrar una carrera o cada 5 min) puede subir hasta un 25%
-    // (`climbedCenter`), asi que la cuenta llega al objetivo del top en tres
-    // lecturas. El override manual va exacto: si el dueno lo escribe, es su
-    // decision.
+    // Step climb: going from 104 to 196 in one race puts a jump in the account
+    // history no person makes. Each calibration (at race close or every 5 min)
+    // can rise up to 25% (`climbedCenter`), so the account reaches the top
+    // target in three reads. A manual override goes exact: if the owner types
+    // it, that is their decision.
     if (options.allowLower !== true && previous !== null) {
       const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
       if (capped !== range.center) range = wpmRangeFor(capped) || range;
     }
+    range = boundRangeToTop(range, accountStats && accountStats.bestWpm);
     calibratedRange = range;
     disk.set(KEYS.calibratedRange, JSON.stringify(range));
     return { applied: true, range, blocked: false };
@@ -3280,10 +3296,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     const cap = Number.isFinite(CONFIG.wpm.hardCap) ? CONFIG.wpm.hardCap : 120;
     const floor = Math.max(1, Number(CONFIG.calibration.minWpm) || 15);
 
-    // Con una media de cuenta, los tres perfiles se mueven alrededor de ELLA:
-    // soft baja media anchura, fast sube media anchura y balanced se queda en
-    // el centro. Antes soft/fast eran 98-108/110-119 fijos: una cuenta de 43
-    // que tocara fast saltaba a 90+ y eso es justo lo que hay que evitar.
+    // With an account average, all three profiles move around IT: soft drops
+    // half a width, fast rises half a width and balanced stays at the center.
+    // soft/fast used to be fixed 98-108/110-119: an account at 43 that touched
+    // fast jumped to 90+ and that is exactly what must be avoided.
     if (CONFIG.calibration.auto && calibratedRange) {
       const width = Math.max(0, calibratedRange.max - calibratedRange.min);
       const shift = name === 'soft'
@@ -3300,13 +3316,13 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { min: Math.min(min, max), max };
   }
 
-  // Version del objeto autoTyperPrefs. La lectura sigue aceptando objetos sin
-  // `schema` (instalaciones antiguas): los campos nuevos se rellenan con su
-  // valor seguro y el siguiente guardado ya escribe la version actual.
+  // autoTyperPrefs object version. The reader still accepts objects without
+  // `schema` (old installs): new fields are filled with their safe value and
+  // the next save writes the current version.
   const PREFS_SCHEMA = 2;
 
-  // Interruptores que antes vivian solo en CONFIG: apagar uno desde el panel se
-  // perdia en la siguiente recarga. Ahora se guardan en autoTyperPrefs.
+  // Switches that used to live only in CONFIG: turning one off from the panel
+  // was lost on the next reload. They are now saved in autoTyperPrefs.
   function readPrefs() {
     let saved = null;
     try {
@@ -3317,9 +3333,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!saved || typeof saved !== 'object') saved = {};
 
     const flag = (key) => (typeof saved[key] === 'boolean' ? saved[key] : true);
-    // Una instalacion vieja (schema 1) no tenia el interlock: se lee apagado,
-    // su comportamiento de antes, hasta su primer guardado. Desde schema 2 se
-    // estrena activado, porque solo retiene carreras ocultas sin audio.
+    // An old install (schema 1) had no interlock: it is read as off, its
+    // previous behavior, until its first save. From schema 2 it starts on,
+    // because it only holds back hidden races without audio.
     const schema = Math.max(1, Number(saved.schema) || 1);
     return {
       schema,
@@ -3332,8 +3348,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       afkRequireKeepAlive: schema >= 2
         ? saved.afkRequireKeepAlive !== false
         : saved.afkRequireKeepAlive === true,
-      // Ausente en instalaciones viejas: se estrena activado porque solo actua
-      // ante la correlacion freeze -> DQ, no en una carrera normal.
+      // Absent in old installs: it starts on because it only acts on the
+      // freeze -> DQ correlation, not in a normal race.
       afkFreezeGuard: saved.afkFreezeGuard !== false,
       notifications: saved.notifications === true,
       useNitro: flag('useNitro'),
@@ -3380,9 +3396,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     }));
   }
 
-  // AFK se cambia en el iframe de la carrera (TUNE) o en el garaje (ventana
-  // superior). El objeto de prefs puede tener otros ajustes que esta ventana no
-  // conoce; se fusiona solo esta clave para no pisarlos.
+  // AFK is changed in the race iframe (TUNE) or in the garage (top window).
+  // The prefs object can hold other settings this window does not know; only
+  // this key is merged so they are not overwritten.
   function saveQueuePref(key, next) {
     let saved = {};
     try {
@@ -3391,8 +3407,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     } catch {
       saved = {};
     }
-    // Se fusiona una sola clave para no pisar ajustes que la otra ventana
-    // conoce y esta no. El schema sube al guardar, sin tocar el resto.
+    // Only one key is merged so settings the other window knows and this one
+    // does not are not overwritten. The schema rises on save without touching
+    // the rest.
     saved.schema = PREFS_SCHEMA;
     saved[key] = next === true;
     try { return disk.set(KEYS.prefs, JSON.stringify(saved)); } catch { return false; }
@@ -3408,8 +3425,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     return saveQueuePref('keepAlive', next);
   }
 
-  // Se aplica ANTES de que se sortee la serie de WPM: el rango del perfil entra
-  // en la firma de la serie, asi que cambiarlo rehace los objetivos solo.
+  // Applied BEFORE the WPM series is drawn: the profile range is part of the
+  // series signature, so changing it remakes the targets by itself.
   ensureCalibrationAccount();
   (function applyPrefs() {
     const prefs = readPrefs();
@@ -3425,22 +3442,24 @@ All of this only aims at believable statistics. It is your call and your risk.
     CONFIG.useNitro = prefs.useNitro;
     CONFIG.nitroStrategy = prefs.nitroStrategy;
     CONFIG.challenges.enabled = prefs.challenges;
-    // La calibracion no es un modo que se pueda apagar: el ritmo SIEMPRE sale
-    // de las estadisticas de la cuenta. Se ignora cualquier `false` viejo y se
-    // conserva el interruptor guardado solo por compatibilidad.
+    // Calibration is not a mode that can be turned off: pace ALWAYS comes from
+    // the account stats. Any old `false` is ignored and the saved switch is
+    // kept only for compatibility.
     CONFIG.calibration.auto = true;
     CONFIG.calibration.customWpm = prefs.customWpm;
     CONFIG.calibration.customAccuracy = prefs.customAccuracy;
     CONFIG.challenges.selector = disk.get(KEYS.challengeSelector, '') || '';
 
-    // Primera foto SIN esperar al fetch: el garaje ya dejo avgSpeed y
-    // highestSpeed en persist:nt. El override manual manda; si no hay, la
-    // media corta solo puede subir el rango, nunca pisar uno mas alto. Antes
-    // esta linea sobreescribia 110-116 con un avgSpeed de 38 en cada recarga.
+    // First snapshot WITHOUT waiting for the fetch: the garage already left
+    // avgSpeed and highestSpeed in persist:nt. The manual override wins; if
+    // there is none, the short average can only raise the range, never overwrite
+    // a higher one. Before, this line overwrote 110-116 with an avgSpeed of 38
+    // on every reload.
     const persisted = readPersistedUser();
     if (CONFIG.calibration.auto) {
-      // El techo va ANTES del rango: con el techo viejo (120) el centro que sale
-      // del top se recortaba y la cuenta volvia a escribir a 119 al recargar.
+      // The ceiling goes BEFORE the range: with the old ceiling (120) the center
+      // from the top was clipped and the account went back to typing at 119 on
+      // reload.
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
       const manual = customWpm();
       if (manual) {
@@ -3448,12 +3467,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       } else if (persisted) {
         const pace = effectivePaceCenter(persisted);
         accountPaceAverage = pace.average || persisted.wpm || 0;
-        // Sin media leida no hay objetivo que ensenar: el panel no inventa un
-        // target detras del que no hay ritmo.
+        // Without a read average there is no target to show: the panel does not
+        // invent a target the pace cannot back.
         if (pace.center) applyCalibratedRange(pace.center);
         if (!accountStats) accountStats = { ...persisted, targetWpm: pace.center || persisted.wpm };
-        // La misma coherencia al recargar: el target que se enseña es el del
-        // rango calibrado, no un centro que el trinquete pudo bloquear.
+        // Same consistency on reload: the target shown is the calibrated
+        // range's, not a center the ratchet may have blocked.
         if (accountStats && calibratedRange
           && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
           accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
@@ -3472,9 +3491,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   })();
 
   function series(key, count, min, max, pace = '') {
-    // El perfil forma parte de la firma: dos perfiles pueden compartir rango
-    // (balanced calibrado y otro futuro), y la serie no debe reutilizarse como
-    // si sus objetivos fueran del mismo ritmo.
+    // The profile is part of the signature: two profiles can share a range
+    // (calibrated balanced and some future one), and the series must not be
+    // reused as if its targets belonged to the same pace.
     const signature = `${pace}:${count}:${min}:${max}`;
     let stored = null;
     try {
@@ -3579,10 +3598,10 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function sessionRampWpm(races = session ? session.races : 0) {
     const start = sessionPaceStart();
-    // A ratchet that saved a lower target must not make the first race slower
-    // than the account's own average. The target can only pull the session up
-    // from where the account already is.
-    const target = Math.max(Number(sessionTargetWpm()) || 0, start);
+    // The session target is already bounded by the account. A manual WPM below
+    // the average and a no-headroom account both need that lower value planned
+    // as-is; ramping up to `start` would paint a target the race never uses.
+    const target = Number(sessionTargetWpm()) || 0;
     return paceRampTarget(start, target, Number(races) + 1, CONFIG.calibration.rampRaces);
   }
 
@@ -3685,9 +3704,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // Cambio de perfil en caliente: reajusta el rango y vuelve a sortear la serie
-  // de objetivos (la firma guardada en disco deja de coincidir y series() la
-  // regenera sola). No toca la precision ni el historial.
+  // Hot profile switch: adjusts the range and draws the target series again
+  // (the signature saved on disk stops matching and series() regenerates it).
+  // It does not touch accuracy or history.
   function setPaceProfile(name, options = {}) {
     if (!PACE_PROFILES[name]) return false;
 
@@ -3696,8 +3715,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     const range = paceRange(name);
     CONFIG.wpm.min = range.min;
     CONFIG.wpm.max = range.max;
-    // El perfil va en la firma igual que en la declaracion y en advanceSessions:
-    // si no, la serie guardada de otro perfil con el mismo rango se reutilizaba.
+    // The profile goes in the signature just like in the declaration and
+    // advanceSessions: otherwise the saved series from another profile with the
+    // same range was reused.
     profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
     if (options.persist !== false) disk.set(KEYS.paceProfile, name);
 
@@ -3710,13 +3730,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     return true;
   }
 
-  // Overrides manuales: 0/empty vuelve a automatico. Un valor manual si puede
-  // bajar el objetivo; la calibracion automatica no, para que una media corta
-  // no arrastre el ritmo hacia abajo.
+  // Manual overrides: 0/empty returns to automatic. A manual value can lower
+  // the target; automatic calibration cannot, so a short average does not drag
+  // the pace down.
   function setCustomWpm(value, options = {}) {
     const raw = Number(value);
+    const top = accountStats && accountStats.bestWpm;
+    const ceiling = top
+      ? clampManualTarget(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1), top)
+      : Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1);
     const next = !Number.isFinite(raw) || raw <= 0
-      ? 0 : clamp(Math.round(raw), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
+      ? 0 : clamp(Math.round(raw), 15, ceiling);
     if (next === customWpm()) return false;
 
     CONFIG.calibration.customWpm = next;
@@ -3726,8 +3750,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
       const asked = Math.round(raw);
-      if (asked > Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1)) {
-        log(`Custom WPM: ${asked} is above the ${wpmInt(CONFIG.wpm.hardCap)} WPM account ceiling, so the target stays at ${next}.`);
+      if (asked > ceiling) {
+        log(`Custom WPM: ${asked} is above the account top margin, so the target stays at ${next}.`);
       }
     } else {
       const source = accountStats || readPersistedUser();
@@ -3773,18 +3797,18 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   /* --------------------------------------------------------------------------
-   * Auto-calibracion del ritmo (API de stats)
+   * Pace auto-calibration (stats API)
    * ------------------------------------------------------------------------ */
-  // El API devuelve la media de la cuenta dentro de un objeto con varias capas
-  // (`data.stats.wpm`, `data.speed`, etc.). No hay contrato publico del JSON, asi
-  // que se busca la primera clave conocida con un valor plausible en vez de
-  // clavar una ruta que cambie con el proximo parche.
+  // The API returns the account average inside an object with several layers
+  // (`data.stats.wpm`, `data.speed`, etc.). There is no public JSON contract,
+  // so it looks for the first known key with a plausible value instead of
+  // pinning a path that changes with the next patch.
   function pickAccountStat(value, keys, min, max, depth = 0) {
     if (!value || typeof value !== 'object' || depth > 4) return null;
 
     for (const key of keys) {
       const number = Number(value[key]);
-      // El rango descarta velocidades de coche, niveles y porcentajes.
+      // The range discards car speeds, levels and percentages.
       if (Number.isFinite(number) && number >= min && number <= max) return number;
     }
 
@@ -3795,10 +3819,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     return null;
   }
 
-  // El resumen del API no siempre trae las medias: el juego las guarda en
-  // `persist:nt`, con el objeto `user` serializado otra vez. Es la misma cifra
-  // que el perfil pinta en el garaje, asi que sirve de respaldo cuando el API
-  // solo devuelve contadores de carreras.
+  // The API summary does not always include averages: the game stores them in
+  // `persist:nt`, with the `user` object serialized again. It is the same figure
+  // the profile paints in the garage, so it works as a fallback when the API
+  // only returns race counters.
   function readPersistedUser() {
     try {
       const raw = JSON.parse(persistRaw());
@@ -3848,8 +3872,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     try {
       const raw = JSON.parse(disk.get(KEYS.lifetimeWpm, 'null'));
       if (!raw || !Number.isFinite(raw.wpm) || !Number.isFinite(raw.at)) return null;
-      // Otra cuenta puede tener un total parecido; un cambio grande de carreras
-      // invalida la foto para no calibrar una cuenta con la media de otra.
+      // Another account can have a similar total; a large race count change
+      // invalidates the snapshot so one account is not calibrated with
+      // another's average.
       if (raw.races && races && Math.abs(raw.races - races) > Math.max(500, races * 0.2)) return null;
       return {
         ...raw,
@@ -3861,10 +3886,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // La media que pinta el perfil es una ventana corta: si el bot corre por
-  // debajo, sus propias carreras la empujan hacia abajo y la calibracion se
-  // retroalimenta. Los totales mensuales del mismo API dan la media de toda la
-  // cuenta; se usa como suelo, nunca como excusa para bajar el ritmo.
+  // The average the profile paints is a short window: if the bot runs below
+  // it, its own races push it down and calibration feeds back. The monthly
+  // totals from the same API give the whole-account average; it is used as a
+  // floor, never as an excuse to lower the pace.
   async function fetchLifetimeWpm(races, accountId = readAccountIdentity()) {
     const cached = readLifetimeCache(races);
     const cacheValue = cached ? {
@@ -3890,9 +3915,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     try {
       const headers = accountHeaders();
       for (let page = 0; page < 12; page++) {
-        // Una pagina que falla no invalida todo el historico: se reintenta una
-        // vez antes de rendirse. El reintento tambien cubre un corte breve de
-        // red; la lectura completa sigue siendo la unica que mueve el objetivo.
+        // A page that fails does not invalidate the whole history: it retries
+        // once before giving up. The retry also covers a brief network cut; only
+        // a complete read moves the target.
         let response = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -3934,8 +3959,8 @@ All of this only aims at believable statistics. It is your call and your risk.
         if (rows.length < 30) break;
       }
 
-      // Una pagina que falla a mitad deja una foto parcial: usarla como
-      // historico bajaria el objetivo sin que el usuario haya empeorado.
+      // A page that fails halfway leaves a partial snapshot: using it as
+      // history would lower the target without the user getting worse.
       if (!complete) return cacheValue ? { ...cacheValue, stale: true } : null;
       if (!rowsSeen || typed <= 0 || secs <= 0) return cacheValue ? { ...cacheValue, stale: true } : null;
       const wpm = (typed / 5) / (secs / 60);
@@ -3988,8 +4013,8 @@ All of this only aims at believable statistics. It is your call and your risk.
 
       const currentWpm = pickAccountStat(data, ['wpm', 'avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'speed'], 15, 300);
       const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100);
-      // El resumen tampoco tiene un contrato publico estable. Se buscan los
-      // nombres que usa el perfil; si faltan, persist:nt los completa.
+      // The summary has no stable public contract either. It looks for the
+      // names the profile uses; if they are missing, persist:nt fills them in.
       const persisted = readPersistedUser();
       const bestWpm = pickAccountStat(data, ['bestWpm', 'highestSpeed', 'highestWpm', 'bestSpeed', 'topWpm', 'topSpeed'], 15, 400)
         || (persisted && persisted.bestWpm) || null;
@@ -4063,19 +4088,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // Coloca el centro del rango balanced en la media real de la cuenta. El
-  // ancho lo decide wpmRangeFor; el techo duro se aplica alli. La calibracion
-  // automatica solo sube: una media corta no puede borrar un objetivo alto.
+  // Sets the balanced range center to the account's real average. wpmRangeFor
+  // decides the width; the hard ceiling is applied there. Automatic calibration
+  // only rises: a short average cannot erase a high target.
 
   function applyCalibration(stats, options = {}) {
-    // Una lectura completa borra el error anterior y el backoff de reintento.
+    // A full read clears the previous error and the retry backoff.
     calibrationError = '';
     calibrationFailures = 0;
     calibrationRetryAt = 0;
     const beforeWpm = { min: CONFIG.wpm.min, max: CONFIG.wpm.max };
     const beforeAcc = { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max };
-    // Primero el techo: el centro que sale del top no puede planificarse contra
-    // el techo de la cuenta anterior.
+    // Ceiling first: the center that comes from the top cannot be planned
+    // against the previous account's ceiling.
     applyCeiling((stats && stats.bestWpm) || (stats && stats.recovery && stats.recovery.top));
     const manualWpm = customWpm();
     const manualAcc = customAccuracy();
@@ -4087,18 +4112,18 @@ All of this only aims at believable statistics. It is your call and your risk.
     const target = manualWpm || pace.center;
 
     if (target) {
-      // Una version nueva cambia la formula de calibracion: el rango guardado
-      // que dejo la formula vieja se re-basa entero en la primera lectura,
-      // sin esperar los pasos de subida. Con la misma version, el trinquete
-      // sigue igual: una media corta no baja un objetivo establecido.
+      // A new version changes the calibration formula: the saved range left by
+      // the old formula is re-based entirely on the first read, without waiting
+      // for the climb steps. With the same version, the ratchet stays the same:
+      // a short average does not lower an established target.
       const applied = applyCalibratedRange(target, {
         allowLower: manualWpm > 0 || options.reBase === true,
       });
       if (applied.range) {
         const range = applied.range;
-        // El trinquete de subida puede dejar el centro por debajo del que se
-        // pidio: la fila tiene que enseñar el target del rango que de verdad se
-        // teclea, no el que se calculo antes del paso.
+        // The climb ratchet can leave the center below the requested one: the
+        // row must show the target of the range actually typed, not the one
+        // calculated before the step.
         if (accountStats) accountStats.targetWpm = range.center;
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
@@ -4129,9 +4154,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     }
 
-    // El target visible tiene que ser el del rango que de verdad se usa. Si el
-    // trinquete bloquea una bajada, dejar targetWpm en el centro nuevo hacia
-    // parecer que el bot apunta a 110 cuando sigue tecleando 117.
+    // The visible target must be the one from the range actually used. If the
+    // ratchet blocks a drop, leaving targetWpm at the new center made it look
+    // like the bot aimed at 110 while it still typed 117.
     if (!manualWpm && accountStats && calibratedRange
       && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
       accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
@@ -4144,9 +4169,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         log(`Accuracy set manually: ${manualAcc}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       }
     } else if (stats.accuracy) {
-      // 96% es el acantilado de la recompensa: por debajo se cobra $0. Se deja
-      // un punto arriba y otro abajo de la media, sin llegar nunca al 100% (que
-      // canta en una cuenta normal) ni bajar del suelo.
+      // 96% is the reward cliff: below it you earn $0. It stays one point above
+      // and one below the average, never reaching 100% (which stands out on a
+      // normal account) and never going below the floor.
       if (stats.accuracy < 96) {
         log(`Accuracy calibration skipped: account average ${stats.accuracy.toFixed(1)}% is under the 96% reward floor; keeping ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       } else {
@@ -4170,7 +4195,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const moved = beforeWpm.min !== CONFIG.wpm.min || beforeWpm.max !== CONFIG.wpm.max
       || beforeAcc.min !== CONFIG.accuracy.min || beforeAcc.max !== CONFIG.accuracy.max;
     if (moved && session && session.races > 0) {
-      log(`Calibration changed the target mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The rest of this session uses the new range.`);
+      log(`Calibration moved the range mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The session target stays at ${sessionTargetWpm()} WPM; only the range and accuracy band changed.`);
     }
 
     // The session target is chosen once per session. A fresh account read may
@@ -4217,23 +4242,23 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   async function maybeCalibrate(force = false) {
     if (calibrating) return;
-    // No competir con una carrera viva: el fetch espera a que el tipador pare.
+    // Do not compete with a live race: the fetch waits for the typist to stop.
     if (session && session.typing) return;
 
-    // El latido llama aqui cada 500 ms; leer `calibrationAt` dos veces por
-    // segundo para descubrir que aun faltan 5 min es trabajo inutil. Esta
-    // sonda en memoria deja pasar una comprobacion por minuto como maximo.
+    // The heartbeat calls here every 500 ms; reading `calibrationAt` twice a
+    // second just to learn 5 min are still missing is wasted work. This
+    // in-memory probe allows at most one check per minute.
     const now = Date.now();
     if (!force && now - calibrationProbeAt < 60000) return;
     calibrationProbeAt = now;
 
-    // Al cambiar de version se vuelve a leer aunque la foto anterior sea
-    // reciente: asi una release nueva no sigue usando un rango viejo durante
-    // media hora. Tras un fallo, el reintento corto salta antes del refresco
-    // normal; solo se espera la ventana de 5 min cuando la lectura fue bien.
-    // El cierre de una carrera pasa `force`, pero el backoff manda para
-    // todos: con la API caida no puede salir un fetch por carrera. El unico
-    // que lo salta es el refresco manual, que limpia la espera antes.
+    // On a version change it reads again even if the previous snapshot is
+    // recent: that way a new release does not keep using an old range for half
+    // an hour. After a failure, the short retry fires before the normal
+    // refresh; the 5 min window is only waited when the read succeeded.
+    // Closing a race passes `force`, but the backoff wins for everyone: with the
+    // API down there cannot be one fetch per race. Only the manual refresh
+    // skips it, and it clears the wait first.
     const versionChanged = disk.get(KEYS.calibrationVersion, '') !== VERSION;
     const retryDue = calibrationRetryAt > 0 && now >= calibrationRetryAt;
     const last = calibrationStamp();
@@ -4251,17 +4276,17 @@ All of this only aims at believable statistics. It is your call and your risk.
         applyCalibration(result, { reBase: versionChanged });
         return;
       }
-      // Un fallo tambien marca la hora: si no, el latido reintentaria cada
-      // 500 ms contra un API que no contesta. El backoff es corto las dos
-      // primeras veces y se relaja si el API sigue caido.
+      // A failure also marks the time: otherwise the heartbeat would retry
+      // every 500 ms against an API that is not answering. The backoff is short
+      // the first two times and relaxes if the API stays down.
       const reason = result.reason || 'no data';
       calibrationError = reason;
       calibrationFailures += 1;
       const retryMs = calibrationFailures >= 3 ? 15 * 60 * 1000 : 2 * 60 * 1000;
       calibrationRetryAt = Date.now() + retryMs;
       disk.set(KEYS.calibrationAt, String(Date.now()));
-      // Un aviso por fallo, no uno por carrera: la primera vez y cuando el
-      // backoff se relaja a 15 min. El refresco manual ya registra su linea.
+      // One notice per failure, not per race: the first time and when the
+      // backoff relaxes to 15 min. The manual refresh already logs its own line.
       if (calibrationFailures === 1 || retryMs >= 15 * 60 * 1000) {
         log(`Pace calibration: ${reason}; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Retrying in ${Math.round(retryMs / 60000)} min.`);
       }
@@ -4272,12 +4297,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // La calibracion es siempre automatica; este pequeño gesto solo adelanta la
-  // lectura. No existe un estado "off" que pueda dejar el ritmo congelado.
+  // Calibration is always automatic; this small gesture only brings the read
+  // forward. There is no "off" state that could freeze the pace.
   function refreshCalibration() {
     clearPersistRaw();
-    // El gesto del dueno es el unico que salta el backoff de un fallo: si
-    // pide el refresco, se intenta ya en vez de esperar los 2 o 15 minutos.
+    // The owner's gesture is the only one that skips a failure backoff: if they
+    // ask for the refresh, it is tried now instead of waiting 2 or 15 minutes.
     calibrationRetryAt = 0;
     calibrationFailures = 0;
     log('Pace auto-calibration: refreshing from the account stats.');
@@ -4289,10 +4314,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!panel.refs || !panel.refs.cal) return;
 
     if (!accountStats) accountStats = readPersistedUser();
-    // Cuando el suelo de recuperacion empuja el objetivo por encima de la
-    // media corta, la fila lo dice con las tres cifras juntas. Antes solo
-    // enseñaba "38.0 WPM" al lado de un objetivo de 110 y parecia que el bot
-    // seguia calibrado a 38.
+    // When the recovery floor pushes the target above the short average, the
+    // row says so with all three figures together. It used to show "38.0 WPM"
+    // next to a 110 target and it looked like the bot was still calibrated to
+    // 38.
     const accountAvg = Number(accountStats && accountStats.wpm) || 0;
     const accountTarget = Number(accountStats && accountStats.targetWpm) || 0;
     const accountTop = Number(accountStats && accountStats.bestWpm) || 0;
@@ -4328,8 +4353,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       ? `${lifetimeInfo.rows} mo · ${lifetimeInfo.pages} pg${lifetimeInfo.stale ? ' · stale' : lifetimeInfo.cached ? ' · cached' : ''}`
       : accountStats ? 'profile only' : '—';
     const acctRead = at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'never';
-    // Calendario: el plan se pinta en la tarjeta de la cuenta y cambia con la
-    // hora (curva diurna), asi que entra en la firma.
+    // Calendar: the plan is painted on the account card and changes with the
+    // hour (day curve), so it is part of the signature.
     const planWin = activeWindow();
     const planCurve = dayCurveAt(at || Date.now());
     const planHours = !planWin.on || planWin.allDay
@@ -4353,9 +4378,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     setText(panel.refs.calAcc, accText);
     setText(panel.refs.calAccount, accountText);
 
-    // Tarjeta de cuenta de la vista Live: dice de donde salen el objetivo y el
-    // historico, no solo el numero final. El boton fuerza una lectura nueva sin
-    // tener que abrir TUNE.
+    // Live view account card: it says where the target and history come from,
+    // not just the final number. The button forces a new read without opening
+    // TUNE.
     setText(panel.refs.acctId, accountId ? `#${accountId}` : 'not signed in');
     setText(panel.refs.acctAvg, accountStats && Number(accountStats.wpm) > 0
       ? String(wpmInt(accountStats.wpm)) : '—');
@@ -4366,9 +4391,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     setText(panel.refs.acctHistory, acctHistory);
     setText(panel.refs.acctRange, wpmText === '—' ? '—' : `${wpmText} wpm`);
     setText(panel.refs.acctHours, planHours);
-    // La curva se ensena como desvio y como objetivo ya corregido: el centro de
-    // la tanda no se mueve, lo que se mueve es lo que se teclea a esta hora.
-    // Redondeado a por ciento: la curva cambia de a decimas y `−0%` es ruido.
+    // The curve is shown as a deviation and as the already corrected target: the
+    // session center does not move, what moves is what is typed at this hour.
+    // Rounded to percent: the curve changes by tenths and `−0%` is noise.
     const curvePct = Math.round((1 - planCurve) * 100);
     setText(panel.refs.acctCurve, curvePct <= 0
       ? `none · ${raceWpm()} wpm`
@@ -4401,9 +4426,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         : 'Read the account again now: profile and full monthly history.';
     }
 
-    // La chapa de la vista Live: el usuario ve de donde sale su objetivo sin
-    // abrir TUNE. Se muestra el target, no la media corta que puede estar
-    // hundida; el tooltip explica ambos numeros y el suelo de recuperacion.
+    // The Live view badge: the user sees where the target comes from without
+    // opening TUNE. It shows the target, not the short average that may be sunk;
+    // the tooltip explains both numbers and the recovery floor.
     if (panel.refs.paceSource) {
       const manualWpm = customWpm();
       const average = !manualWpm && accountStats && Number(accountStats.targetWpm) > 0
@@ -4439,9 +4464,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       panel.refs.paceSource.title = `Pace target ${wpmText} WPM${top ? `; account top ${top} WPM` : ''}. Automatic calibration only raises the target; a short average cannot lower it. Use custom WPM or custom accuracy in TUNE to override it.${source}`;
     }
 
-    // La tarjeta de la vista LOG: cuando se leyo y que rango dejo. Se pinta
-    // aqui porque este es el unico sitio que corre al calibrar y al crear el
-    // panel; no depende de que la pestana este abierta.
+    // The LOG view card: when it was read and what range it left. It is painted
+    // here because this is the only place that runs on calibration and on panel
+    // creation; it does not depend on the tab being open.
     setText(panel.refs.calLogWhen, at ? new Date(at).toLocaleString() : 'never');
     setText(panel.refs.calLogWpm, calibratedRange ? `${wpmText} WPM` : '—');
     setText(panel.refs.calLogAcc, calibratedAccuracy ? accText : '—');
@@ -4460,12 +4485,12 @@ All of this only aims at believable statistics. It is your call and your risk.
   let challengeScanAt = 0;
   let challengeClosedAt = 0;
 
-  // El popup no tiene un HTML publico estable: se busca por lo que dice (la
-  // palabra "challenge" y el aviso de completado) y se pulsa el boton de
-  // siempre. Un selector puesto en TUNE manda y evita el barrido.
-  // La ventana de arriba no comparte `session.typing` con el iframe: el contrato
-  // `__ntaFrame` dice si hay tecleo vivo. Sirve para no barrer el DOM caro desde
-  // las dos ventanas a la vez.
+  // The popup has no stable public HTML: it is found by what it says (the word
+  // "challenge" and the completed notice) and the usual button is clicked. A
+  // selector set in TUNE wins and avoids the scan.
+  // The top window does not share `session.typing` with the iframe: the
+  // `__ntaFrame` contract says whether typing is live. It avoids scanning the
+  // expensive DOM from both windows at once.
   function typerIsTyping() {
     if (session.typing) return true;
     try {
@@ -4481,12 +4506,12 @@ All of this only aims at believable statistics. It is your call and your risk.
   function closeChallengePopup() {
     if (CONFIG.challenges.enabled === false) return false;
     if (!document.body) return false;
-    // El popup aparece al cerrar la carrera; durante el tecleo no hay nada que
-    // cerrar y el barrido de selectores anchos solo compite con el juego.
+    // The popup appears when the race closes; during typing there is nothing to
+    // close and scanning broad selectors only competes with the game.
     if (typerIsTyping()) return false;
     if (Date.now() - challengeClosedAt < CONFIG.challenges.cooldownMs) return false;
-    // Sin tecleo, un barrido cada 1,2 s basta: el popup sigue visible varios
-    // segundos y no cambia de un tick a otro.
+    // Without typing, one scan every 1.2 s is enough: the popup stays visible
+    // for several seconds and does not change from one tick to the next.
     if (Date.now() - challengeScanAt < 1200) return false;
     challengeScanAt = Date.now();
     perfCounters.challengeScans += 1;
@@ -4517,9 +4542,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       const text = (root.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 500);
       if (!/challenge/i.test(text)) continue;
       if (!/(complete|completed|claim|collect|reward|earned)/i.test(text)) continue;
-      // Un modal de DQ o de sesion puede contener "challenge" en un texto
-      // secundario; cerrarlo antes de que clearDqModal lo vea seria peor que
-      // dejar el popup abierto un latido mas.
+      // A DQ or session modal can contain "challenge" in secondary text;
+      // closing it before clearDqModal sees it would be worse than leaving the
+      // popup open one more beat.
       if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
 
       const buttons = Array.from(root.querySelectorAll('button, [role="button"], a'))
@@ -4528,8 +4553,9 @@ All of this only aims at believable statistics. It is your call and your risk.
           if (rect.width < 8 || rect.height < 8) return null;
           if (candidate.disabled || candidate.getAttribute('aria-disabled') === 'true') return null;
           const label = (candidate.textContent || candidate.getAttribute('aria-label') || '').trim();
-          // Cobrar manda: si el popup ofrece Collect y Continue, se pulsa
-          // Collect. Cerrar con el generico dejaria el premio sin reclamar.
+          // Collect wins: if the popup offers Collect and Continue, Collect is
+          // clicked. Closing with the generic button would leave the reward
+          // unclaimed.
           const claim = /^(collect|claim)\b/i.test(label);
           const close = /^(continue|ok|okay|close|next|nice|got it|awesome|great)\b/i.test(label);
           if (!claim && !close) return null;
@@ -4545,10 +4571,10 @@ All of this only aims at believable statistics. It is your call and your risk.
         ? `Daily Challenge popup: claiming the reward (${pick.label}).`
         : `Daily Challenge popup: closing it (${pick.label}).`);
       const delay = randInt(CONFIG.challenges.clickDelayMs[0], CONFIG.challenges.clickDelayMs[1]);
-      // Con la pestana oculta el setTimeout se clampa; el reloj de fondo sigue
-      // el retardo real del humano.
+      // With the tab hidden setTimeout is clamped; the background clock follows
+      // the real human delay.
       preciseSleep(delay).then(() => {
-        try { pick.candidate.click(); } catch { /* el popup se repinta */ }
+        try { pick.candidate.click(); } catch { /* popup repaints */ }
       });
       return true;
     }
@@ -4569,8 +4595,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // El chip del encabezado: sigue diciendo LEGIT (no hay otro ritmo) y ahora
-  // lleva detras el perfil activo. Se pinta tambien al crear el panel.
+  // The header chip: it still says LEGIT (there is no other pace) and now
+  // carries the active profile behind it. It is also painted when the panel is
+  // created.
   function paintPace() {
     if (!panel.refs || !panel.refs.pace) return;
 
@@ -4586,10 +4613,10 @@ All of this only aims at believable statistics. It is your call and your risk.
 
 
   /* ==========================================================================
-   * 3b. HISTORIAL DE CARRERAS
+   * 3b. RACE HISTORY
    * ========================================================================== */
-  // Se guardan los resultados REALES de cada carrera (no los objetivos), para
-  // ver si el ritmo marcado se esta cumpliendo de verdad.
+  // Store the REAL result of every race (not the targets), to see whether the
+  // planned pace is actually being met.
   let raceHistory = loadHistory();
 
   function loadHistory() {
@@ -4600,7 +4627,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         .filter((item) => item && Number.isFinite(item.wpm) && Number.isFinite(item.acc))
         .slice(-CONFIG.historySize)
         .map((item) => {
-          // Premio corrupto de una version anterior: se cae el campo, no la fila.
+          // Corrupt prize from an older version: drop the field, not the row.
           if (Number(item.cash) > MAX_RACE_CASH) delete item.cash;
           if (Number(item.xp) > MAX_RACE_XP) delete item.xp;
           return item;
@@ -4611,8 +4638,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function recordRace() {
-    // Una carrera cortada (descalificacion, nodo muerto, parada manual) tiene
-    // una muestra demasiado pequena para decir nada: no se registra.
+    // A cut race (disqualification, dead node, manual stop) has too small a
+    // sample to say anything: do not record it.
     if (session.correct < 20) return false;
 
     const wpm = wpmNow();
@@ -4622,20 +4649,20 @@ All of this only aims at believable statistics. It is your call and your risk.
     raceHistory.push({
       wpm: Math.round(wpm * 10) / 10,
       acc: Math.round(acc * 10) / 10,
-      // El ultimo WPM que marco el HUD del juego: sirve para comparar el reloj
-      // calibrado con el numero oficial, no para pintar la fila.
+      // The last WPM the game HUD showed: used to compare the calibrated clock
+      // with the official number, not to paint the row.
       gameWpm: Number(session.lastHudWpm) || null,
-      // Lo que el nitro regalo en esta carrera. Se guarda en la fila porque el
-      // contador vivo se reinicia al empezar la siguiente.
+      // What nitro gave away in this race. Saved in the row because the live
+      // counter resets when the next race starts.
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
       target: raceWpm(),   // the race target this row was typed against
       at: Date.now(),
     });
 
-    // El resultado de la carrera y el WPM oficial pueden llegar antes que la
-    // propia carrera: se enganchan aqui, cuando ya existe la fila que los
-    // recibe. Los dos salen del modulo que los guarda, en un solo paso.
+    // The race result and the official WPM can arrive before the race itself:
+    // they are attached here, once the row that receives them exists. Both come
+    // from the module that stores them, in one step.
     const pending = takePendingResult();
     if (pending.result) {
       const result = pending.result;
@@ -4651,23 +4678,23 @@ All of this only aims at believable statistics. It is your call and your risk.
       stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm);
     }
 
-    // Acumulado de la tanda (no del historial, que solo guarda las ultimas).
-    // Se persiste con los contadores: el resumen sobrevive a una recarga.
-    // Si el paquete llego antes de crear la fila, `stampServerWpm` ya dejo el
-    // WPM oficial en ella: la media tiene que sumar ese, no el del modelo.
+    // Session totals (not the history, which only keeps the latest races). Saved
+    // with the counters: the summary survives a reload. If the packet arrived
+    // before the row was created, `stampServerWpm` already put the official WPM
+    // there: the average must add that one, not the model's.
     const recorded = raceHistory[raceHistory.length - 1];
     const countedWpm = Number.isFinite(recorded.wpm) ? recorded.wpm : wpm;
     if (!Array.isArray(session.sumWpmLedger)) session.sumWpmLedger = [];
     session.sumRaces++;
     session.sumWpm += countedWpm;
-    // Lo que esta carrera aporta a la media, para poder corregirlo cuando el
-    // paquete oficial llegue despues (otra carrera registrada, una recarga).
+    // What this race adds to the average, so it can be corrected when the
+    // official packet arrives later (another race recorded, a reload).
     session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm });
     if (session.sumWpmLedger.length > 8) session.sumWpmLedger.shift();
     session.sumTarget += raceWpm();
     session.sumAcc += acc;
-    // Contabilidad del nitro de la tanda: una carrera con nitro suma una
-    // unidad y los caracteres que el juego escribio por esta copia.
+    // Session nitro accounting: a race with nitro adds one unit and the characters
+    // the game typed for this copy.
     if (session.nitroWords > 0) {
       session.nitroRaces++;
       session.nitroCharsTotal += session.nitroChars;
@@ -4681,19 +4708,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
     } catch {
-      /* almacenamiento lleno o bloqueado: queda solo en memoria */
+      /* storage full or blocked: kept in memory only */
     }
 
     return true;
   }
 
-  // Una carrera medida: se apunta en el historial y, solo si de verdad conto,
-  // suma a la tanda. Vive aqui y no en finishRace porque es la misma cuenta que
-  // el banco necesita para probar el tope sin teclear una carrera entera.
-  // El ritmo local guarda el final y la duracion de cada carrera medida: es la
-  // materia prima de las carreras/hora y de los minutos quietos del garaje. Se
-  // conservan 24 h con un tope, y nada sale de este navegador. El ritmo es de
-  // una cuenta: al cambiar de cuenta el de la anterior no puede pintarse.
+  // A measured race: recorded in the history and, only if it really counted,
+  // added to the session. It lives here and not in finishRace because it is the
+  // same calculation the test bench needs to prove the cap without typing a
+  // whole race. The local pace log keeps the end and duration of each measured
+  // race: the raw material for races/hour and idle garage minutes. It keeps 24 h
+  // with a cap, and nothing leaves this browser. The pace belongs to one
+  // account: when the account changes, the previous one's cannot be painted.
   const RACE_PACE_KEY = 'ntQueue:raceLog';
   const RACE_PACE_ACCOUNT = 'ntQueue:raceLogAccount';
   const RACE_PACE_MAX = 240;
@@ -4704,8 +4731,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       const account = readAccountIdentity() || 'guest';
       const stored = localStorage.getItem(RACE_PACE_ACCOUNT) || '';
       if (stored !== account) {
-        // Cambio de cuenta (o invitado): se borra el ritmo ajeno en vez de
-        // enseñar el de la sesion anterior.
+        // Account change (or guest): erase the other account's pace instead of
+        // showing the previous session's.
         localStorage.removeItem(RACE_PACE_KEY);
         localStorage.removeItem(RACE_PACE_ACCOUNT);
         return [];
@@ -4720,8 +4747,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   function noteRacePace(startAt, endAt) {
     const start = Number(startAt) || 0;
     const end = Number(endAt) || 0;
-    // Una carrera de mas de 30 min o con relojes rotos no es una muestra de
-    // ritmo: apuntarla falsearia la media y el tiempo quieto.
+    // A race over 30 min or with broken clocks is not a pace sample: recording
+    // it would skew the average and the idle time.
     if (start <= 0 || end <= start || end - start > 30 * 60000) return;
     try {
       const account = readAccountIdentity() || 'guest';
@@ -4734,7 +4761,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       localStorage.setItem(RACE_PACE_KEY, JSON.stringify(list));
       if (stored !== account) localStorage.setItem(RACE_PACE_ACCOUNT, account);
     } catch {
-      /* almacenamiento bloqueado: el ritmo queda sin muestra */
+      /* storage blocked: the pace keeps no sample */
     }
   }
 
@@ -4744,13 +4771,13 @@ All of this only aims at believable statistics. It is your call and your risk.
       session.races++;
       session.blockRaces++;
       saveCounters();
-      updatePanel();   // la fila de carreras no espera al siguiente latido
+      updatePanel();   // the race row does not wait for the next beat
 
-      // La cuenta puede cambiar con cada carrera, asi que su cierre pide una
-      // lectura nueva sin esperar al reloj. Con un paso de una carrera la
-      // lectura es silenciosa: el panel ya ensena el resultado y un aviso por
-      // carrera pisaba el estado y el anillo de avisos (un DQ duraba dos
-      // carreras). El aviso solo queda para un paso mayor.
+      // The account can change with every race, so its close asks for a new
+      // read without waiting for the clock. With a one-race step the read is
+      // silent: the panel already shows the result and a notice per race
+      // overwrote the status and the notice ring (a DQ lasted two races). The
+      // notice is only kept for a larger step.
       const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 1);
       if (session.races - calibrationRaceMark >= step) {
         calibrationRaceMark = session.races;
@@ -4763,9 +4790,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return counted;
   }
 
-  // Resumen del historial visible: media y mejor de las carreras que se estan
-  // mostrando. Se calcula de la lista, no de un acumulador, para que al vaciar
-  // el historial no queden restos de la sesion anterior.
+  // Visible history summary: average and best of the races being shown. It is
+  // calculated from the list, not an accumulator, so clearing the history
+  // leaves no remains of the previous session.
   function historyStats(list) {
     if (!Array.isArray(list) || !list.length) return null;
 
@@ -4786,9 +4813,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
   }
 
-  // La comparacion de WPM usa el historial medido (las ultimas 10 carreras),
-  // para no mezclar el contador de la tanda con una muestra distinta. Sin al
-  // menos una carrera de cada tipo no hay diferencia que ensenar.
+  // The WPM comparison uses the measured history (the last 10 races), so the
+  // session counter is not mixed with a different sample. With fewer than one race
+  // of each kind there is no difference to show.
   function nitroWpmStats(list) {
     if (!Array.isArray(list) || !list.length) return null;
 
@@ -4814,22 +4841,22 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
   }
 
-  // Alt+R: dejar el panel limpio al empezar una sesion nueva.
+  // Alt+R: leave the panel clean when starting a new session.
   function clearHistory() {
     raceHistory = [];
-    // Sin filas no hay nada que corregir: las aportaciones guardadas ya no
-    // pueden casar con una carrera del historial.
+    // With no rows there is nothing to correct: the saved contributions can no
+    // longer match a race in the history.
     session.sumWpmLedger = [];
-    // Un paquete que llego antes de su fila apunta a una carrera que este
-    // borrado acaba de tirar. Si sobrevive, `recordRace` lo pega a la fila
-    // siguiente: su dinero y su XP aterrizan en la carrera que no era.
+    // A packet that arrived before its row points at a race this clear has just
+    // discarded. If it survives, `recordRace` attaches it to the next row: its
+    // cash and XP land on the wrong race.
     dropPendingResult();
-    // La calibracion pendiente apunta a una fila que ya no existe.
+    // The pending calibration points at a row that no longer exists.
     session.trimAt = 0;
     try {
       localStorage.removeItem(KEYS.history);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
 
     if (panel.refs) {
@@ -4840,11 +4867,11 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   /* ==========================================================================
-   * 3c. REGISTRO DE TANDAS (Alt+H)
+   * 3c. SESSION LOG (Alt+H)
    * ========================================================================== */
-  // Cada tanda cerrada (tope o parada) se anota con lo que midio el panel: asi
-  // se comparan sesiones de un vistazo, sin depender del historial de 5
-  // carreras ni de rebuscar en la consola.
+  // Every closed session (cap or stop) is recorded with what the panel measured:
+  // sessions can then be compared at a glance without depending on the 5-race
+  // history or digging through the console.
   let tandaLog = loadTandaLog();
 
   function loadTandaLog() {
@@ -4859,9 +4886,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // Cierra la tanda en curso: se anota una sola vez (closed) y la cadencia de
-  // descansos vuelve a cero. Las medias quedan en el registro y en el panel
-  // hasta que la siguiente A abre tanda nueva.
+  // Close the current session: it is recorded once (closed) and the break cadence
+  // returns to zero. The averages stay in the log and the panel until the next A
+  // opens a new session.
   function closeTanda(reason) {
     if (session.closed) return null;
     if (session.sumRaces < 1 && session.dqCount < 1) return null;
@@ -4890,14 +4917,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     try {
       localStorage.setItem(KEYS.tandaLog, JSON.stringify(tandaLog));
     } catch {
-      /* almacenamiento lleno o bloqueado: queda solo en memoria */
+      /* storage full or blocked: kept in memory only */
     }
     return entry;
   }
 
-  // Alt+H: las tandas cerradas, en una tabla de consola. En el panel solo cabe
-  // la media viva; aqui esta el detalle de cada sesion (fecha, carreras, WPM,
-  // objetivo, desvio, precision, DQ, XP y motivo de cierre).
+  // Alt+H: closed sessions in a console table. The panel only fits the live
+  // average; here is the detail of every session (date, races, WPM, target,
+  // deviation, accuracy, DQ, XP and close reason).
   function showTandaLog() {
     if (!tandaLog.length) {
       log('No closed sessions yet.');
@@ -4925,25 +4952,25 @@ All of this only aims at believable statistics. It is your call and your risk.
     log(`Closed sessions: ${tandaLog.length} (table in the console).`);
   }
 
-  // Pasadas del banco live. El userscript no puede leer un archivo del disco,
-  // asi que el CSV se carga a mano una vez y queda guardado en el navegador.
-  // Se compara lo que de verdad midio cada pasada: media, sd y cuantas muestras
-  // se salieron de la banda.
+  // Live bench passes. The userscript cannot read a file from disk, so the CSV
+  // is loaded by hand once and kept in the browser. Compare what each pass
+  // actually measured: mean, sd and how many samples fell outside the band.
   const LIVE_PASSES_KEY = 'autoTyperLivePasses';
-  // Una pasada aislada no dice nada; la ultima contra la media de las
-  // anteriores si: mas de medio punto de deriva ya es el modelo separandose.
+  // One isolated pass says nothing; the latest against the mean of the earlier
+  // ones does: more than half a point of drift already means the model is
+  // separating.
   const LIVE_DRIFT_LIMIT = 0.5;
-  // La sd de un bloque de 10+ carreras mide dispersion, no deriva. Con 10
-  // muestras, mas de una decima de punto ya no es ruido de una carrera.
+  // The sd of a 10+ race block measures spread, not drift. With 10 samples,
+  // more than a tenth of a point is no longer one race's noise.
   const LIVE_SPREAD_LIMIT = 0.10;
 
-  // Formato unico para una cifra de model Δ: siempre con signo y dos decimales.
+  // One format for a model Δ figure: always signed with two decimals.
   function signedPts(value) {
     return `${value >= 0 ? '+' : ''}${value.toFixed(2)}`;
   }
 
-  // La ultima pasada contra la media de las anteriores. Devuelve null cuando no
-  // hay dos pasadas con media: una sola no tiene con que compararse.
+  // The latest pass against the mean of the earlier ones. Returns null when
+  // there are not two passes with a mean: one alone has nothing to compare.
   function liveDrift() {
     const list = livePasses.slice(-10);
     const previous = list.slice(0, -1).filter((item) => Number.isFinite(item.mean));
@@ -4954,9 +4981,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { latest: latest.mean, avg, drift: latest.mean - avg, count: previous.length };
   }
 
-  // Ultimo bloque de 10+ carreras. La sd de una pasada de 1 o 5 carreras no se
-  // compara contra el umbral de 10: con pocas muestras la sd es demasiado
-  // inestable para decir que el bloque esta disperso.
+  // Latest 10+ race block. The sd of a 1 or 5 race pass is not compared against
+  // the 10-sample threshold: with few samples the sd is too unstable to say the
+  // block is scattered.
   function liveSpreadBlock() {
     const list = livePasses.filter((item) => item
       && Number(item.races) >= 10
@@ -4965,8 +4992,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     return list.length ? list[list.length - 1] : null;
   }
 
-  // La ultima pasada contra la inmediatamente anterior, no contra la media: es
-  // el comparador de dos sesiones concretas que el panel ensena con una flecha.
+  // The latest pass against the one immediately before it, not the mean: the
+  // comparator of two specific sessions that the panel shows with an arrow.
   function liveCompare() {
     const list = livePasses.slice(-10).filter((item) => Number.isFinite(item.mean));
     if (list.length < 2) return null;
@@ -4975,9 +5002,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { previous, latest, diff: latest.mean - previous.mean };
   }
 
-  // Etiqueta corta de una pasada para los dos selectores: fecha, cuenta si el
-  // archivo mezcla varias, carreras y media. La fecha sale en el mismo formato
-  // que la lista (`11-02 20:36`).
+  // Short label for a pass in the two selectors: date, account if the file
+  // mixes several, races and mean. The date uses the same format as the list
+  // (`11-02 20:36`).
   function livePassLabel(pass, showAccount) {
     const bits = [String(pass.at).slice(5, 16).replace('T', ' ')];
     if (showAccount) bits.push(String(pass.user || '').trim() || 'unknown');
@@ -5015,8 +5042,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // CSV de la pareja A/B: una fila con las dos pasadas y B − A, para abrirla al
-  // lado de live-history.csv sin recomponer nada a mano.
+  // CSV of the A/B pair: one row with both passes and B − A, to open beside
+  // live-history.csv without rebuilding anything by hand.
   function liveCompareCsv(pair) {
     const cell = (value) => {
       const text = value === null || value === undefined ? '' : String(value);
@@ -5073,9 +5100,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  // Rellena los dos selectores conservando la eleccion por fecha. La primera
-  // vez (o al cambiar de archivo) arranca con las dos ultimas pasadas, que es
-  // el mismo par que ya ensena la fila `last two`.
+  // Fill both selectors while keeping the choice by date. The first time (or
+  // when the file changes) it starts with the last two passes, the same pair the
+  // `last two` row already shows.
   function paintLivePickOptions(list) {
     if (!panel.refs || !panel.refs.livePickRow || !panel.refs.livePickA || !panel.refs.livePickB) return;
     const usable = (list || []).filter((pass) => pass && pass.at && Number.isFinite(pass.mean));
@@ -5110,9 +5137,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     paintLivePick();
   }
 
-  // Deriva de cada pasada contra la media de las que la preceden. Dos AVISOS
-  // seguidos ya no son una carrera rara: son el modelo separandose en dos
-  // tandas. Devuelve null si no hay al menos dos seguidas fuera de la banda.
+  // Drift of each pass against the mean of the ones before it. Two WARNINGS in
+  // a row are no longer one odd race: they are the model separating across two
+  // sessions. Returns null without at least two in a row outside the band.
   function liveDriftStreak() {
     const list = livePasses.slice(-10).filter((item) => Number.isFinite(item.mean));
     const drifts = [];
@@ -5135,8 +5162,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   })();
   historyReady = true;
 
-  // CSV con comillas (el usuario puede llevar coma) y CRLF. Devuelve solo las
-  // filas que entiende; un archivo que no es el historico se ignora.
+  // CSV with quotes (the user field can contain a comma) and CRLF. Returns only the
+  // rows it understands; a file that is not the history is ignored.
   function parseLiveCsv(text) {
     const rows = [];
     let row = [];
@@ -5172,9 +5199,9 @@ All of this only aims at believable statistics. It is your call and your risk.
           at: get('at'),
           races: Number(get('races')) || 0,
           samples: Number(get('samples')) || 0,
-          // Sin dato no es 0: un CSV viejo o recortado no puede pintarse como
-          // "+0.00 pts" en el panel. NaN deja la fila sin media, como el resto
-          // del panel ya espera (`Number.isFinite`).
+          // No data is not 0: an old or trimmed CSV must not paint as
+          // "+0.00 pts" in the panel. NaN leaves the row without a mean, as the
+          // rest of the panel already expects (`Number.isFinite`).
           mean: get('mean_pts') === '' ? NaN : Number(get('mean_pts')),
           sd: get('sd_pts') === '' ? NaN : Number(get('sd_pts')),
           outside: Number(get('outside')) || 0,
@@ -5206,7 +5233,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       return;
     }
 
-    // Con una sola cuenta el nombre sobra; con varias, cada fila dice la suya.
+    // With one account the name is redundant; with several, each row says its own.
     const accounts = new Set(list.map((pass) => String(pass.user || '').trim()).filter(Boolean));
     const showAccount = accounts.size > 1;
 
@@ -5242,9 +5269,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       ? `${list.length} stored · ${accounts.size} account${accounts.size === 1 ? '' : 's'}`
       : `${list.length} stored`);
 
-    // Deriva entre pasadas: la ultima contra la media de las anteriores. Se
-    // compara en puntos de model Δ y no en carreras, porque es la unica cifra
-    // comparable entre tandas de distinto tamano.
+    // Drift between passes: the latest against the mean of the earlier ones.
+    // Compare in model Δ points, not races, because it is the only figure
+    // comparable across sessions of different sizes.
     const trend = liveDrift();
     if (panel.refs.liveDriftRow) {
       panel.refs.liveDriftRow.style.display = trend ? 'flex' : 'none';
@@ -5257,8 +5284,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     }
 
-    // Racha: dos o mas pasadas seguidas que se salieron de la banda contra la
-    // media anterior. Es distinto de una pasada suelta descentrada.
+    // Streak: two or more passes in a row outside the band against the previous
+    // mean. This is different from one odd off-center pass.
     const streak = liveDriftStreak();
     if (panel.refs.liveStreakRow) {
       panel.refs.liveStreakRow.style.display = streak ? 'flex' : 'none';
@@ -5275,8 +5302,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     }
 
-    // Dispersion del ultimo bloque de 10+ carreras. Se enciende solo si la sd
-    // supera 0.10; una sd baja no ocupa una fila que no hace falta.
+    // Spread of the latest 10+ race block. Turns on only when the sd exceeds
+    // 0.10; a low sd does not take a row that is not needed.
     const spread = liveSpreadBlock();
     if (panel.refs.liveSpreadRow) {
       const high = Boolean(spread && spread.sd > LIVE_SPREAD_LIMIT);
@@ -5289,8 +5316,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     }
 
-    // Comparador de dos pasadas: no es una media movil, son las dos ultimas
-    // sesiones con su fecha. La flecha dice hacia donde se movio el modelo.
+    // Two-pass comparator: not a moving average, the last two sessions with
+    // their dates. The arrow says which way the model moved.
     const pair = liveCompare();
     if (panel.refs.liveCompareRow) {
       panel.refs.liveCompareRow.style.display = pair ? 'flex' : 'none';
@@ -5309,9 +5336,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     filterLog();
   }
 
-  // El `live-history.json` que escribe `npm run live` trae las pasadas ya
-  // parseadas en `passes`. Se aceptan las dos formas: el CSV completo o el
-  // informe corto (las ultimas cinco) que deja la pasada.
+  // The `live-history.json` written by `npm run live` carries the passes already
+  // parsed in `passes`. Both forms are accepted: the full CSV or the short report
+  // (the last five) the pass leaves.
   function parseLiveJson(text) {
     let payload;
     try { payload = JSON.parse(text); } catch { return []; }
@@ -5324,8 +5351,8 @@ All of this only aims at believable statistics. It is your call and your risk.
         races: Number(item.races) || 0,
         samples: Number(item.samples) || 0,
         mean: Number(item.mean),
-        // Mismo contrato que el CSV: sin sd no hay dispersion que ensenar; un
-        // `0.00` fingido se leeria como una pasada perfectamente estable.
+        // Same contract as the CSV: without sd there is no spread to show; a
+        // fake `0.00` would read as a perfectly stable pass.
         sd: item.sd === null || item.sd === undefined || item.sd === '' ? NaN : Number(item.sd),
         outside: Number(item.outside) || 0,
         user: String(item.user || '').trim(),
@@ -5347,7 +5374,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         return;
       }
       livePasses = parsed;
-      try { disk.set(LIVE_PASSES_KEY, JSON.stringify(livePasses)); } catch { /* almacenamiento bloqueado */ }
+      try { disk.set(LIVE_PASSES_KEY, JSON.stringify(livePasses)); } catch { /* storage blocked */ }
       renderLivePasses();
       log(`Live passes: ${livePasses.length} loaded from the CSV.`);
 
@@ -5370,16 +5397,16 @@ All of this only aims at believable statistics. It is your call and your risk.
         log(`Live passes: the latest pass is ${signedPts(trend.drift)} pts off the previous average`
           + ` (${signedPts(trend.latest)} vs ${signedPts(trend.avg)}, band ±${LIVE_DRIFT_LIMIT}); check the model.`);
       }
-      // El aviso acaba de entrar en el anillo; se pinta ya en vez de esperar al
-      // siguiente latido del panel.
+      // The notice just entered the ring; paint it now instead of waiting for
+      // the next panel heartbeat.
       updatePanel();
     };
     reader.onerror = () => log('Live passes: the file could not be read.');
     reader.readAsText(file);
   }
 
-  // Olvidar lo cargado no toca el CSV del disco: solo la copia del panel. El
-  // selector se limpia para que volver a elegir el mismo archivo dispare change.
+  // Forgetting what was loaded does not touch the CSV on disk: only the panel
+  // copy. The selector is cleared so choosing the same file again fires change.
   function clearLivePasses() {
     livePasses = [];
     disk.remove(LIVE_PASSES_KEY);
@@ -5394,10 +5421,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (panel.refs && panel.refs.liveSpreadRow) panel.refs.liveSpreadRow.style.display = 'none';
   }
 
-  // Las tandas cerradas tambien salen en CSV. El registro del panel y la tabla
-  // de Alt+H sirven para mirar, pero para sumar una semana o comparar sesiones
-  // hace falta una hoja de calculo. Se genera con los mismos datos que ya estan
-  // guardados: esto no toca el estado ni abre nada.
+  // Closed sessions also export to CSV. The panel log and the Alt+H table are for
+  // looking, but adding up a week or comparing sessions needs a spreadsheet. It
+  // is generated from the data already saved: this touches no state and opens
+  // nothing.
   function exportSessionsCsv() {
     const days = dayHistoryRead();
     if (!tandaLog.length && !days.length && !raceHistory.length) {
@@ -5405,9 +5432,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       return;
     }
 
-    // Una sola tabla con `kind` delante: sesiones cerradas, resumen por dia y
-    // una fila por carrera. Las columnas que no aplican a un tipo van vacias
-    // en vez de inventar un cero.
+    // A single table with `kind` first: closed sessions, day summary and one row
+    // per race. Columns that do not apply to a kind stay empty instead of
+    // inventing a zero.
     const csv = buildHistoryCsv(tandaLog, days, raceHistory);
     const rowCount = csv.split('\r\n').length - 1;
     const stamp = todayKey().replace(/-/g, '');
@@ -5436,18 +5463,17 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   /* ==========================================================================
-   * 3c. CSV DEL HISTORICO
+   * 3c. HISTORY CSV
    * ========================================================================== */
-  // Las filas del CSV son datos puros: sesiones cerradas, dias y carreras. La
-  // descarga y el aviso viven en 32-history.js; esto se puede probar solo.
+  // CSV rows are pure data: closed sessions, days and races. The download and
+  // the notice live in 32-history.js; this part can be tested on its own.
   function historyCsvCell(value) {
     const text = value === null || value === undefined ? '' : String(value);
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
-  // Un booleano o una lista no son una muestra: `Number(true)` es 1, y el CSV
-  // exportaba una carrera de 1 WPM con fecha de 1970 que el panel ya trataba
-  // como ausente.
+  // A boolean or a list is not a sample: `Number(true)` is 1, and the CSV used
+  // to export a 1 WPM race dated 1970 that the panel already treated as absent.
   function csvUsable(value) {
     if (value === null || value === undefined) return false;
     if (typeof value === 'boolean' || typeof value === 'object') return false;
@@ -5535,8 +5561,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       ]);
     }
 
-    // Una fila por carrera medida. Es lo que el resumen de sesiones no puede
-    // contar: que paso en la carrera 7 y no solo como cerro la tanda.
+    // One row per measured race. The session summary cannot show what happened
+    // in race 7, only how the whole run ended.
     for (const race of Array.isArray(races) ? races : []) {
       // Number(null) is 0: a missing WPM must skip the row, not export a race
       // that never happened. A boolean is not a sample either.
@@ -5568,18 +5594,18 @@ All of this only aims at believable statistics. It is your call and your risk.
 /* =============================================================================
  * 35. CALENDARIO
  *
- * Una cuenta que corre 24/7 durante semanas es una firma mas fuerte que un WPM
- * alto: los modelos de actividad humana tienen cola larga y picos periodicos
- * (docs/RESEARCH.md, seccion 4). Aqui solo vive la curva diurna, sin estado en
- * disco: un humano rinde menos de madrugada y algo menos por la noche; el rango
- * (menos del 5%) sale de la literatura de tecleo real, no de una corazonada.
+ * An account that runs 24/7 for weeks is a stronger signature than a high WPM:
+ * human activity models have a long tail and periodic peaks (docs/RESEARCH.md,
+ * section 4). Only the daytime curve lives here, with no disk state: a human
+ * performs worse at dawn and slightly worse at night; the range (under 5%)
+ * comes from real typing literature, not a guess.
  *
- * No hay dias de descanso: el calendario no puede detener la cola. La cola
- * decide, el calendario solo ajusta el ritmo a la hora.
+ * There are no rest days: the calendar cannot stop the queue. The queue
+ * decides; the calendar only adjusts the pace to the hour.
  * ========================================================================== */
 
-// Fecha local en formato YYYY-MM-DD. Local a proposito: el ritmo sigue el
-// calendario del que teclea, no UTC.
+// Local date as YYYY-MM-DD. Local on purpose: the pace follows the typer's
+// calendar, not UTC.
 function localDayKey(at = Date.now()) {
   const date = new Date(at);
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -5587,9 +5613,9 @@ function localDayKey(at = Date.now()) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-// Curva diurna, en coseno: 1 al mediodia temprano y 0.95 de madrugada. Los
-// extremos se tocan a las 13:30 y a la 01:30, que es donde la literatura situa
-// el mejor y el peor momento de tecleo.
+// Cosine daytime curve: 1 at early midday and 0.95 at dawn. The extremes are
+// at 13:30 and 01:30, where the literature places the best and worst typing
+// hours.
 function dayCurve(hour) {
   const hourOfDay = clamp(Number.isFinite(Number(hour)) ? Number(hour) : 12, 0, 24);
   const phase = (2 * Math.PI * (hourOfDay - 13.5)) / 24;
@@ -5602,22 +5628,22 @@ function dayCurveAt(at = Date.now()) {
   return dayCurve(date.getHours() + date.getMinutes() / 60);
 }
   /* ==========================================================================
-   * 36. POLITICA DE LA COLA (PURO)
+   * 36. QUEUE POLICY (PURE)
    * ==========================================================================
    */
-  // Lo que la cola decide mirando solo numeros: si la ventana de horas esta
-  // abierta, cuanto queda de la tanda, que tope se alcanzo y que estado y
-  // boton enseña el garaje. Nada de aqui toca DOM, almacenamiento ni `session`:
-  // reciben sus datos y devuelven la decision.
+  // What the queue decides from numbers alone: whether the active-hours window
+  // is open, how much of the run is left, which cap was hit, and which state
+  // and button the garage shows. Nothing here touches the DOM, storage or
+  // `session`: it receives data and returns the decision.
   //
-  // Vive fuera de 50-state.js y 90-queue.js para que `tests/unit` pueda cargar
-  // este fragmento en Node y probar los bordes (medianoche, tope exacto, 80%)
-  // sin abrir Chrome. Los envoltorios de estado siguen donde estaban y solo
-  // pasan los valores; el comportamiento publicado no cambia.
+  // It lives outside 50-state.js and 90-queue.js so `tests/unit` can load this
+  // fragment in Node and test the edges (midnight, exact cap, 80%) without
+  // opening Chrome. The state wrappers stay where they were and only pass
+  // values; published behavior is unchanged.
   const clampHour = (hour) => Math.min(23, Math.max(0, hour | 0));
 
-  // Hora local del navegador. Admite cruzar medianoche (22:00–02:00); con
-  // start === end la ventana es todo el dia, y apagada no limita nada.
+  // Browser local time. It supports crossing midnight (22:00–02:00); with
+  // start === end the window is all day, and off means no limit.
   function padHour(hour) {
     return `${String(hour).padStart(2, '0')}:00`;
   }
@@ -5663,8 +5689,8 @@ function dayCurveAt(at = Date.now()) {
       if (open) closesAt = endAt.getTime();
       else nextAt = date < startAt ? startAt.getTime() : nextStart().getTime();
     } else {
-      // Cruza medianoche: abierta desde start hasta las 24:00 y desde las
-      // 00:00 hasta end. Cerrada en el hueco entre end y start.
+      // Crosses midnight: open from start to 24:00 and from 00:00 to end.
+      // Closed in the gap between end and start.
       open = date >= startAt || date < endAt;
       if (open) closesAt = date < endAt ? endAt.getTime() : nextEnd().getTime();
       else nextAt = startAt.getTime();
@@ -5678,8 +5704,8 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Presupuesto del dia: carreras y XP reales de hoy contra los dos topes.
-  // `warn` se enciende al 80% para que el panel avise antes de chocar.
+  // Daily budget: today's real races and XP against the two caps. `warn`
+  // turns on at 80% so the panel warns before the cap is hit.
   function dailyCapsFor(day, caps) {
     const races = Math.max(0, Number(day && day.races) || 0);
     const xp = Math.max(0, Number(day && day.xp) || 0);
@@ -5697,9 +5723,9 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Topes de sesion. Solo las carreras medidas cuentan: una DQ no llega a
-  // `races` y por eso no gasta tope. El reloj de la tanda se mira entre
-  // carreras, nunca a mitad de una.
+  // Session caps. Only measured races count: a DQ never reaches `races`, so
+  // it does not spend a cap. The run clock is checked between races, never in
+  // the middle of one.
   function sessionLimitReached(state, daily, at = Date.now()) {
     const s = state || {};
     const races = Number(s.races) || 0;
@@ -5724,10 +5750,10 @@ function dayCurveAt(at = Date.now()) {
     return Math.max(0, startedAt + timeLimit * 60000 - at);
   }
 
-  // Estado del panel pequeno del garaje: una sola frase y una pildora. El
-  // orden es el contrato: lo primero que aparece es lo que de verdad impide
-  // correr (social de solo lectura, baneo, sesion...), y el boton primario
-  // solo se enciende si esa accion existe.
+  // Small garage panel state: one sentence and one pill. The order is the
+  // contract: the first blocker shown is the real reason racing stops
+  // (read-only social, ban, session...), and the primary button only lights up
+  // if that action exists.
   function deriveGarageContext(input = {}) {
     if (input.social) {
       return { key: 'read', title: 'Read-only social', detail: 'Friends and team counters without actions.', pill: 'READ' };
@@ -5771,10 +5797,10 @@ function dayCurveAt(at = Date.now()) {
     return '';
   }
 
-  // Ritmo local de la cola: carreras por hora y minutos sin carrera en la
-  // ultima hora. Se mide con lo que ya existe (cuando se armo la cola y cuando
-  // termino cada carrera medida); no sale del navegador ni inventa nada. Los
-  // descansos cuentan como quietos: es justo lo que se quiere recortar.
+  // Local queue pace: races per hour and idle minutes in the last hour. It is
+  // measured from what already exists (when the queue was armed and when each
+  // measured race ended); it never leaves the browser or invents data. Breaks
+  // count as idle time: that is exactly what should be cut.
   function racePaceFor(log, input = {}) {
     const windowMs = Math.max(60000, Number(input.windowMs) || 3600000);
     const at = Number(input.at) || Date.now();
@@ -5796,8 +5822,8 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Meta diaria: lo que todayRead ya cuenta (una DQ no llega a `races`) contra
-  // el objetivo. Apagada no pinta nada; alcanzada deja de pedir carreras.
+  // Daily goal: what todayRead already counts (a DQ never reaches `races`)
+  // against the target. Off paints nothing; reached stops asking for races.
   function goalProgressFor(day, goalRaces) {
     const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
     const races = Math.max(0, Math.floor(Number(day && day.races) || 0));
@@ -5812,9 +5838,9 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // La meta se cambia desde su propia fila: un clic sube al siguiente escalon
-  // (off, 5, 10, 15, 20, 25, off). Un valor raro salta al escalon que le
-  // sigue; el fin de la lista apaga la meta.
+  // The goal changes from its own row: one click moves to the next step
+  // (off, 5, 10, 15, 20, 25, off). An odd value jumps to the next step; past
+  // the end of the list the goal turns off.
   const GOAL_STEPS = [0, 5, 10, 15, 20, 25];
 
   function goalNext(goalRaces) {
@@ -5849,8 +5875,8 @@ function dayCurveAt(at = Date.now()) {
       || document.querySelector('[class*="copyContainer"]');
     if (!container) return null;
 
-    // 1) Subir por el arbol de React hasta el componente que sabe escribir.
-    //    Es estable entre versiones, a diferencia de Object.values(...)[1].
+    // 1) Walk up the React tree to the component that knows how to type.
+    //    This is stable across versions, unlike Object.values(...)[1].
     let fiber = getFiber(container);
     let depth = 0;
     while (fiber && depth++ < 80) {
@@ -5858,7 +5884,7 @@ function dayCurveAt(at = Date.now()) {
       fiber = fiber.return;
     }
 
-    // 2) Compatibilidad con scripts antiguos: props.children._owner.stateNode.
+    // 2) Compatibility with old scripts: props.children._owner.stateNode.
     for (const key of Object.keys(container)) {
       if (!PROPS_KEY.test(key)) continue;
       const props = container[key];
@@ -5895,7 +5921,7 @@ function dayCurveAt(at = Date.now()) {
       app.handleKeyPress('character', event);
       return true;
     } catch {
-      /* segundo intento con objeto plano */
+      /* second attempt with a plain object */
     }
 
     try {
@@ -5924,10 +5950,10 @@ function dayCurveAt(at = Date.now()) {
     return style.display !== 'none' && style.visibility !== 'hidden';
   }
 
-  // Texto de los modales visibles, con el mismo criterio que `innerText` (lo
-  // oculto no cuenta) pero sin recorrer el body entero. Los textos de DQ y de
-  // "currently in a race" los pinta el juego dentro de `.modal`; la captcha
-  // sigue leyendo `innerText` porque su frase no consta en el bundle.
+  // Text from visible modals, with the same rule as `innerText` (hidden text
+  // does not count) but without walking the whole body. DQ and "currently in a
+  // race" text is painted by the game inside `.modal`; the captcha still reads
+  // `innerText` because its phrase is not in the bundle.
   function modalText(root = document) {
     const doc = root || document;
     const view = doc.defaultView || window;
@@ -5965,30 +5991,30 @@ function dayCurveAt(at = Date.now()) {
   /* --------------------------------------------------------------------------
    * CAPTCHA RESUELTO -> CONTINUE
    * --------------------------------------------------------------------------
-   * El modal de verificacion del juego (bundle ra) pinta, al quedar validado:
+   * The game's verification modal (bundle ra) paints this once validated:
    *
    *   <div class="tc-i">Validated!  Play on.</div>
    *   <button class="btn btn--primary btn--fw">Continue</button>
    *
-   * y ese Continue llama a window.__reloadPage(). Sin pulsarlo el bot se queda
-   * mirando el modal aunque el captcha ya este resuelto (por el usuario o por
-   * una extension que lo resuelve solo).
+   * and that Continue calls window.__reloadPage(). Without pressing it, the bot
+   * keeps staring at the modal even though the captcha is already solved (by
+   * the user or by an extension that solves it automatically).
    *
-   * Se comprueba en los dos documentos posibles: la carrera (iframe) y la
-   * ventana de arriba. El clic lleva enfriamiento porque el boton recarga la
-   * app y, si esa recarga no ocurre, no queremos martillearlo.
+   * It is checked in both possible documents: the race (iframe) and the top
+   * window. The click has a cooldown because the button reloads the app, and if
+   * that reload does not happen we do not want to hammer it.
    * -------------------------------------------------------------------------- */
   let captchaContinueAt = 0;
   let captchaContinueScanAt = 0;
 
-  // Ultima vez que se vio el modal de descalificacion. Lo refresca un vigilante
-  // cada segundo (leer innerText es caro para hacerlo en cada tecla).
+  // Last time the disqualification modal was seen. A watcher refreshes it every
+  // second (reading innerText is too expensive for every key).
   let dqSeenAt = 0;
   let dqBlockedNoted = false;
-  // Ultima vez que el vigilante vio el aviso de conexion del servidor de la
-  // carrera y ultima salida por el garaje. El aviso lo pinta el juego dentro
-  // del marco, asi que se marca aqui y el bucle de carrera lo lee sin volver a
-  // mirar el DOM en cada tecla.
+  // Last time the watcher saw the race server connection notice and the last
+  // exit through the garage. The game paints the notice inside the frame, so it
+  // is marked here and the race loop reads it without looking at the DOM again
+  // on every key.
   let connErrorSeenAt = 0;
   let lastConnExitAt = 0;
 
@@ -5996,8 +6022,9 @@ function dayCurveAt(at = Date.now()) {
     const target = doc || document;
     const now = Date.now();
     if (!target || now - captchaContinueAt < 4000) return false;
-    // El modal no cambia de un latido a otro: una lectura por segundo basta y
-    // deja libre el hilo para las teclas. El clic mantiene su enfriamiento de 4 s.
+    // The modal does not change from one heartbeat to the next: one read per
+    // second is enough and leaves the thread free for typing. The click keeps
+    // its 4 s cooldown.
     if (now - captchaContinueScanAt < 1000) return false;
     captchaContinueScanAt = now;
     perfCounters.captchaUiScans += 1;
@@ -6026,38 +6053,37 @@ function dayCurveAt(at = Date.now()) {
   /* --------------------------------------------------------------------------
    * AVISO DE SESION ("Logout Warning") -> «Yes, I'm here!»
    * --------------------------------------------------------------------------
-   * Cuando la sesion esta a punto de caducar, la app pinta un modal con:
+   * When the session is about to expire, the app paints a modal with:
    *
    *   <h3 class="mbxs">Logout Warning</h3>
    *   <p class="mbf">Your session will expire soon. Do you want to stay logged in?</p>
    *   <button type="button" class="btn btn--light btn--thin">Yes, I'm here!</button>
    *
-   * y ese boton hace boton.remove() + window.__reloadPage(): quita el modal y
-   * RECARGA la app, que es lo que renueva la sesion. Sin pulsarlo, la sesion
-   * caduca de verdad y el bot acaba en /login a medias de la tanda (eso corto
-   * una sesion de 30 carreras).
+   * and that button does button.remove() + window.__reloadPage(): it removes
+   * the modal and RELOADS the app, which renews the session. Without pressing
+   * it, the session really expires and the bot ends up on /login mid-run (that
+   * cut a 30-race session short).
    *
-   * El aviso puede salir tanto en la carrera (iframe) como en la ventana de
-   * arriba, asi que se buscan los dos documentos. El clic se hace en cuanto
-   * aparece y no al terminar la carrera: la recarga aborta la carrera en curso,
-   * pero esperar solo cambiaria una DQ por un cierre de sesion, que es peor.
-   * El enfriamiento vive en window.top para que las dos instancias del script
-   * no pulsen el mismo boton a la vez.
+   * The notice can appear in the race (iframe) or the top window, so both
+   * documents are checked. The click happens as soon as it appears, not at the
+   * end of the race: the reload aborts the current race, but waiting would only
+   * trade a DQ for a logout, which is worse. The cooldown lives in window.top
+   * so both script instances do not press the same button at once.
    * -------------------------------------------------------------------------- */
   let sessionKickAt = 0;
   let sessionKickTimer = null;
 
-  // Documentos donde puede aparecer el aviso: el propio, la ventana de arriba
-  // (misma origen) y los iframes accesibles.
+  // Documents where the notice can appear: this one, the top window (same
+  // origin) and accessible iframes.
   function candidateDocs() {
     const docs = [];
     const push = (doc) => {
       if (doc && doc.body && !docs.includes(doc)) docs.push(doc);
     };
     push(document);
-    try { push(window.top && window.top.document); } catch { /* otro origen */ }
+    try { push(window.top && window.top.document); } catch { /* cross-origin */ }
     for (const frame of document.querySelectorAll('iframe')) {
-      try { push(frame.contentDocument); } catch { /* otro origen */ }
+      try { push(frame.contentDocument); } catch { /* cross-origin */ }
     }
     return docs;
   }
@@ -6066,19 +6092,19 @@ function dayCurveAt(at = Date.now()) {
     if (!doc) return null;
 
     for (const el of doc.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')) {
-      // El boton real puede ser un <input> (el texto vive en `value`) y el
-      // apostrofo puede ser tipografico (’): normalize no lo convierte, y sin
-      // esto el aviso se quedaba sin pulsar y la sesion caducaba.
+      // The real button may be an <input> (its text is in `value`) and the
+      // apostrophe may be typographic (’): normalize does not convert it, and
+      // without this the notice was never pressed and the session expired.
       const raw = el.tagName === 'INPUT' ? (el.value || '') : (el.textContent || '');
       const label = normalize(raw).replace(/[\u2018\u2019\u02bc]/g, "'");
       if (!label) continue;
       if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') continue;
 
-      // El texto exacto del sitio es "Yes, I'm here!", pero el boton se busca
-      // tambien por el contexto del aviso: si le cambian una coma o el signo,
-      // no puede quedarse sin pulsar. El contexto se mira en el modal y, si no
-      // hay .modal, en los contenedores cercanos: nunca en todo el body, que
-      // este latido pasa cada 500 ms.
+      // The site's exact text is "Yes, I'm here!", but the button is also
+      // found by the notice context: if a comma or sign changes, it must not
+      // go unpressed. Context is checked in the modal and, without .modal, in
+      // nearby containers: never the whole body, since this heartbeat runs
+      // every 500 ms.
       const looksRight = /^yes,?\s*i'?m here!?$/.test(label) || /stay (logged|signed) in/.test(label);
       let inWarning = false;
       if (!looksRight) {
@@ -6090,8 +6116,8 @@ function dayCurveAt(at = Date.now()) {
         const context = normalize((scope && scope.textContent) || '');
         inWarning = /logout warning|session will expire|stay logged in/.test(context);
       }
-      // El fallback por contexto no puede aceptar un "Continue" cualquiera:
-      // exige que el boton siga nombrando el "here" o el "stay logged in".
+      // The context fallback cannot accept just any "Continue": the button
+      // must still mention "here" or "stay logged in".
       const contextual = inWarning
         && (/^yes\b.*\bhere\b/.test(label) || /^stay (logged|signed) in\b/.test(label));
       if (!looksRight && !contextual) continue;
@@ -6101,45 +6127,44 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
-  // Gancho inerte del banco: resuelve el boton sin esperar al latido.
+  // Inert test hook: resolves the button without waiting for the heartbeat.
   window.__ntaDebug = window.__ntaDebug || {};
   window.__ntaDebug.sessionWarningButton = (doc) => findSessionWarningButton(doc || document);
 
-  // Enfriamiento compartido entre la ventana de arriba y el iframe: el aviso es
-  // uno solo, y no queremos dos clics (ni dos recargas) a la vez.
-  // El enfriamiento vive siempre en window.top para que lo vean las dos
-  // instancias (la de la carrera y la de la ventana de arriba): la marca se
-  // escribe y se lee en el mismo sitio, sin depender de quien pulso.
+  // Cooldown shared by the top window and the iframe: there is only one notice,
+  // and we do not want two clicks (or two reloads) at once. The cooldown always
+  // lives in window.top so both instances (race and top window) see it: the
+  // mark is written and read in the same place, regardless of who pressed.
   function sessionKickFresh() {
     const now = Date.now();
     if (now - sessionKickAt < CONFIG.queue.sessionKickCooldownMs) return false;
     try {
       const shared = window.top.__ntaSessionKickAt;
       if (shared && now - shared < CONFIG.queue.sessionKickCooldownMs) return false;
-    } catch { /* otro origen */ }
+    } catch { /* cross-origin */ }
     return true;
   }
 
   function markSessionKick() {
     sessionKickAt = Date.now();
-    try { window.top.__ntaSessionKickAt = sessionKickAt; } catch { /* otro origen */ }
+    try { window.top.__ntaSessionKickAt = sessionKickAt; } catch { /* cross-origin */ }
   }
 
-  // Si el aviso desaparece antes del clic, la marca compartida no puede quedarse
-  // 15 s bloqueando un aviso nuevo: las dos instancias volverian a mirar y la
-  // sesion seguiria cayendose sin que nadie pulse.
+  // If the notice disappears before the click, the shared mark cannot stay for
+  // 15 s blocking a new notice: both instances would look again and the session
+  // would keep expiring with nobody pressing.
   function clearSessionKick() {
     sessionKickAt = 0;
-    try { window.top.__ntaSessionKickAt = 0; } catch { /* otro origen */ }
+    try { window.top.__ntaSessionKickAt = 0; } catch { /* cross-origin */ }
   }
 
-  // Devuelve true si el aviso esta en pantalla (lo haya pulsado o no): mientras
-  // se ve, la cola no debe navegar ni abrir carreras por detras.
+  // Returns true if the notice is on screen (pressed or not): while it is
+  // visible, the queue must not navigate or open races behind it.
   let sessionWarningScanAt = 0;
 
   function handleSessionWarning(force = false) {
-    // El aviso espera a que lo veas: escanearlo dos veces por segundo era mas
-    // caro que util. Con una carrera viva baja a 1,5 s; parado, a 1 s.
+    // The notice waits to be seen: scanning twice per second cost more than it
+    // helped. With a live race it drops to 1.5 s; stopped, to 1 s.
     const now = Date.now();
     const every = typerIsTyping() ? 1500 : 1000;
     if (!force && now - sessionWarningScanAt < every) return false;
@@ -6159,8 +6184,8 @@ function dayCurveAt(at = Date.now()) {
       sessionKickTimer = later(() => {
         sessionKickTimer = null;
         if (!button.isConnected) {
-          // El aviso desaparecio solo (o lo pulso la otra instancia): se libera
-          // el enfriamiento local y el compartido por si vuelve a salir.
+          // The notice disappeared on its own (or the other instance pressed
+          // it): release the local and shared cooldowns in case it reappears.
           clearSessionKick();
           return;
         }
@@ -6174,13 +6199,13 @@ function dayCurveAt(at = Date.now()) {
     return false;
   }
 
-  // Ganchos inertes del banco: programar el aviso sin esperar al latido y ver
-  // el enfriamiento local/compartido.
+  // Inert test hooks: schedule the notice without waiting for the heartbeat and
+  // inspect the local/shared cooldown.
   window.__ntaDebug = window.__ntaDebug || {};
   window.__ntaDebug.sessionWarningHandle = () => handleSessionWarning(true);
   window.__ntaDebug.sessionKick = () => {
     let shared = 0;
-    try { shared = Number(window.top.__ntaSessionKickAt) || 0; } catch { /* otro origen */ }
+    try { shared = Number(window.top.__ntaSessionKickAt) || 0; } catch { /* cross-origin */ }
     return { local: sessionKickAt, shared, pending: Boolean(sessionKickTimer) };
   };
   window.__ntaDebug.sessionKickReset = () => {
@@ -6192,13 +6217,13 @@ function dayCurveAt(at = Date.now()) {
     return window.__ntaDebug.sessionKick();
   };
 
-  // El aviso de sesion no puede depender de la cola ni del panel. La cola de la
-  // ventana de arriba puede estar parada, sin el turno, offline o a mitad de una
-  // redireccion; el panel no existe fuera del marco de la carrera; y con la
-  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
-  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker
-  // (el mismo que mantiene viva una carrera oculta), y solo pulsa el boton del
-  // aviso. El enfriamiento compartido impide que los dos marcos pulsen a la vez.
+  // The session notice cannot depend on the queue or the panel. The top
+  // window's queue may be stopped, without the turn, offline or mid-redirect;
+  // the panel does not exist outside the race frame; and with a hidden tab the
+  // browser slows setInterval to 1/min. This watcher runs in the top window and
+  // the race frame with the Worker clock (the same one that keeps a hidden race
+  // alive), and only presses the notice button. The shared cooldown stops both
+  // frames from pressing at once.
   let sessionWatchErrorNoted = false;
 
   function startSessionWatcher() {
@@ -6208,7 +6233,7 @@ function dayCurveAt(at = Date.now()) {
         try {
           handleSessionWarning();
         } catch (error) {
-          // Un fallo por segundo inundaria la consola: se cuenta una vez.
+          // A failure every second would flood the console: count it once.
           if (!sessionWatchErrorNoted) {
             sessionWatchErrorNoted = true;
             log('Session warning check failed; the watcher keeps running.', error);
@@ -6239,57 +6264,57 @@ function dayCurveAt(at = Date.now()) {
    * 5. STATE
    * ========================================================================== */
   const session = {
-    // Fijo: no existe otro modo. Cualquier valor viejo que quede en disco se
-    // ignora, y nada vuelve a escribirlo.
+    // Fixed: there is no other mode. Any old value left on disk is ignored,
+    // and nothing writes it again.
     mode: MODE,
-    // Fijo: no hay ritmo alternativo que restaurar (5.0.0).
+    // Fixed: there is no alternate pace to restore (5.0.0).
     pace: PACE_LEGIT,
     running: false,
     stopped: false,
     paused: false,
-    stopAfterRace: false, // parada pedida en carrera: se termina antes de parar
-    stopManual: false,    // la parada la pidio el usuario, no el guardia
-    capLogged: false,     // ya se aviso del recorte del gobernador en esta carrera
-    capMaxWait: 0,        // mayor recorte del gobernador en la carrera (diagnostico)
-    capDebt: 0,           // mayor deuda SIN recortar: si pasa de capMaxWait, el techo se escapo
-    pauseEndsAt: 0,       // fin de la pausa en carrera (cuenta atras del panel)
+    stopAfterRace: false, // stop requested in a race: finish before stopping
+    stopManual: false,    // the user requested the stop, not the guard
+    capLogged: false,     // governor trim already logged in this race
+    capMaxWait: 0,        // largest governor hold in the race (diagnostics)
+    capDebt: 0,           // largest UNTRIMMED debt: above capMaxWait the ceiling escaped
+    pauseEndsAt: 0,       // end of the in-race pause (panel countdown)
     typing: false,
     chars: 0,
-    pos: 0,              // letras aceptadas de la carrera (indice de React)
-    total: 0,            // letras de la leccion: para la barra de progreso
+    pos: 0,              // accepted letters in the race (React index)
+    total: 0,            // lesson letters: used by the progress bar
     correct: 0,
     startedAt: 0,
-    endedAt: 0,          // congelado al cerrar la carrera: el reloj no sigue
+    endedAt: 0,          // frozen when the race closes: the clock stops
     lastErrorAt: 0,
-    cleanStreak: 0,      // teclas correctas seguidas en esta carrera
-    cleanBest: 0,        // mejor racha de la tanda (sobrevive al reset de carrera)
-    streakPulseAt: 0,    // ultimo hito de 25 limpio: el panel lo celebra una vez
+    cleanStreak: 0,      // correct keys in a row this race
+    cleanBest: 0,        // best streak of the run (survives the race reset)
+    streakPulseAt: 0,    // last 25-clean milestone: the panel celebrates it once
     lastLogAt: 0,
-    lastKeyAt: 0,        // ultima tecla enviada (aunque el juego no la acepte)
-    lastAcceptedAt: 0,   // ultima tecla que el juego conto: la que evita la DQ
-    liveRound: false,    // este bucle esta dentro de una carrera, no en resultados
-    // Estado del reloj de carrera; resetRaceState los vuelve a cero, pero
-    // updatePanel puede pintar antes y no debe encontrarse undefined.
+    lastKeyAt: 0,        // last key sent (even if the game rejects it)
+    lastAcceptedAt: 0,   // last key the game counted: the one that avoids a DQ
+    liveRound: false,    // this loop is inside a race, not on results
+    // Race clock state; resetRaceState clears it, but updatePanel may paint
+    // first and must not find undefined.
     clockSamples: [],
     clockDone: false,
-    clockShiftAt: 0,     // ultimo ajuste de startedAt (el gobernador lo mira)
+    clockShiftAt: 0,     // last adjustment of startedAt (the governor checks it)
     lastHudWpm: 0,
     lastProgress: null,
-    dqStreak: 0,         // descalificaciones seguidas (se reinicia al terminar una)
-    carefulRaces: 0,     // carreras que se escriben mas despacio tras un susto
+    dqStreak: 0,         // consecutive disqualifications (reset when one ends)
+    carefulRaces: 0,     // races typed slower after a scare
     nitroTries: 0,
     nitroDone: false,
-    nitroChars: 0,       // caracteres que el nitro regalo (no los tecleo esta copia)
-    nitroWords: 0,       // palabras que el nitro completo en esta carrera (0 o 1)
-    nitroRaces: 0,       // carreras de la tanda en las que se gasto el nitro
-    nitroCharsTotal: 0,  // caracteres regalados por el nitro en toda la tanda
-    nitroSpread: 0,      // ms extra por tecla para pagar esos caracteres sin frenar de golpe
-    races: 0,            // carreras cerradas desde que se cargo la pagina
-    // Limites de sesion: los carga `sessionLimitsFrom` (20-utils.js), que
-    // tiene su propia prueba.
+    nitroChars: 0,       // characters nitro gave (this copy did not type them)
+    nitroWords: 0,       // words nitro completed in this race (0 or 1)
+    nitroRaces: 0,       // run races where nitro was spent
+    nitroCharsTotal: 0,  // characters given by nitro across the run
+    nitroSpread: 0,      // extra ms per key to pay those characters without a sudden stop
+    races: 0,            // races closed since the page loaded
+    // Session limits: loaded by `sessionLimitsFrom` (20-utils.js), which has
+    // its own test.
     ...sessionLimitsFrom(disk, CONFIG, KEYS),
-    // Ventana de horas activas. Apagada de fabrica: el bot sigue como siempre
-    // hasta que la enciendas. `start === end` significa todo el dia.
+    // Active-hours window. Off by default: the bot runs as usual until it is
+    // turned on. `start === end` means all day.
     activeOn: disk.get(KEYS.activeOn) === '1',
     activeStart: (() => {
       const n = parseInt(disk.get(KEYS.activeStart), 10);
@@ -6299,21 +6324,20 @@ function dayCurveAt(at = Date.now()) {
       const n = parseInt(disk.get(KEYS.activeEnd), 10);
       return Number.isFinite(n) ? clamp(n, 0, 23) : 23;
     })(),
-    xp: 0,               // XP que ha pagado el juego en esta tanda
-    tandaStartedAt: 0,   // arranque de la tanda (reloj del tope por tiempo)
-    sumRaces: 0,         // carreras que han aportado a los acumulados
-    sumWpm: 0,           // acumulados de la tanda para el resumen de cierre
+    xp: 0,               // XP the game paid in this run
+    tandaStartedAt: 0,   // run start (time-cap clock)
+    sumRaces: 0,         // races that contributed to the totals
+    sumWpm: 0,           // run totals for the closing summary
     sumTarget: 0,
     sumAcc: 0,
-    // Aportacion de cada carrera a sumWpm, con su marca de tiempo: el WPM
-    // oficial puede llegar tras una recarga o con la carrera siguiente ya
-    // registrada, y el acumulador debe corregir la fila que le toca, no la
-    // ultima que se haya apuntado.
+    // Each race's contribution to sumWpm, with its timestamp: the official WPM
+    // may arrive after a reload or with the next race already recorded, and the
+    // accumulator must correct the matching row, not the last one written.
     sumWpmLedger: [],
-    dqCount: 0,          // DQ de toda la tanda (dqStreak solo cuenta las seguidas)
-    closed: false,       // la tanda ya cerro: la siguiente A abre una nueva
-    errors: 0,           // fallos cometidos en la carrera actual
-    errorBudget: 0,      // fallos que admite esta carrera para clavar el objetivo
+    dqCount: 0,          // DQ count for the whole run (dqStreak counts only consecutive)
+    closed: false,       // the run is closed: the next A opens a new one
+    errors: 0,           // mistakes made in the current race
+    errorBudget: 0,      // mistakes this race allows to hit the target
     // Session ramp: the average it starts from is resolved from the account
     // read and saved with the session snapshot. The race drift and accuracy
     // phase are drawn at each race start.
@@ -6334,22 +6358,22 @@ function dayCurveAt(at = Date.now()) {
     raceAccDrift: 0,
     raceAccPhase: 0,
     trim: clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1),
-    // La correccion de ritmo se cierra con el WPM del modelo. El oficial de esa
-    // misma carrera puede llegar despues: se guarda de donde se partio para
-    // recalcularla, no para apilar una segunda correccion sobre la primera.
-    trimAt: 0,           // `at` de la carrera cuyo trim se calibro
-    trimBase: 0,         // trim antes de esa correccion
-    trimApplied: 0,      // trim que dejo (si sigue igual, el oficial puede pisarla)
-    trimTarget: 0,       // objetivo de esa carrera: la serie avanza antes del paquete
-    blockRaces: 0,       // carreras desde el ultimo descanso
-    blockTarget: 0,      // cuantas tocan hasta el siguiente (se sortea)
-    breakUntil: 0,       // fin del descanso en curso (0 = ninguno)
-    lastStartAt: 0,      // arranque de la ultima carrera medida (para medir el ciclo)
-    lastEndAt: 0,        // fin de la ultima carrera (para medir el hueco hasta la siguiente)
-    gapSamples: [],      // huecos normales de la tanda en ms (ultimos 20)
-    sumCycleMs: 0,       // suma de los ciclos normales de la tanda
-    cycleCount: 0,       // cuantos ciclos entran en esa media
-    breaksTaken: 0,      // descansos tomados en la tanda (para estimar los que faltan)
+    // Pace correction closes with the model WPM. The official WPM for the same
+    // race may arrive later: the starting point is saved to recalculate it, not
+    // to stack a second correction on the first.
+    trimAt: 0,           // `at` of the race whose trim was calibrated
+    trimBase: 0,         // trim before that correction
+    trimApplied: 0,      // trim it left (if unchanged, the official value may override)
+    trimTarget: 0,       // target for that race: the series advances before the packet
+    blockRaces: 0,       // races since the last break
+    blockTarget: 0,      // how many until the next one (randomized)
+    breakUntil: 0,       // end of the current break (0 = none)
+    lastStartAt: 0,      // start of the last measured race (for cycle measurement)
+    lastEndAt: 0,        // end of the last race (for the gap to the next one)
+    gapSamples: [],      // normal run gaps in ms (last 20)
+    sumCycleMs: 0,       // sum of normal run cycles
+    cycleCount: 0,       // how many cycles enter that average
+    breaksTaken: 0,      // breaks taken in the run (to estimate the remaining ones)
   };
   sessionReady = true;
 
@@ -6372,7 +6396,7 @@ function dayCurveAt(at = Date.now()) {
   }
   let afkFreezeStats = loadAfkFreezeStats();
   function saveAfkFreezeStats() {
-    try { localStorage.setItem(AFK_FREEZE_KEY, JSON.stringify(afkFreezeStats)); } catch { /* modo privado */ }
+    try { localStorage.setItem(AFK_FREEZE_KEY, JSON.stringify(afkFreezeStats)); } catch { /* private mode */ }
   }
   function noteAfkFreeze() {
     afkFreezeStats.count += 1;
@@ -6390,9 +6414,9 @@ function dayCurveAt(at = Date.now()) {
     saveAfkFreezeStats();
     return { ...afkFreezeStats };
   }
-  // El freeze ocurre en el iframe de la carrera, pero el garaje vive en la
-  // ventana de arriba. Sin esta relectura, el contador del garaje se quedaba
-  // congelado en el valor del arranque hasta recargar la pagina.
+  // The freeze happens in the race iframe, but the garage lives in the top
+  // window. Without this reread, the garage counter stayed frozen at the boot
+  // value until the page reloaded.
   function refreshAfkFreezeStats() {
     try {
       const saved = JSON.parse(localStorage.getItem(AFK_FREEZE_KEY) || 'null');
@@ -6405,7 +6429,7 @@ function dayCurveAt(at = Date.now()) {
         || totalMs !== afkFreezeStats.totalMs) {
         afkFreezeStats = loadAfkFreezeStats();
       }
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
     return afkFreezeStats;
   }
 
@@ -6417,11 +6441,11 @@ function dayCurveAt(at = Date.now()) {
     tandaStartedAt: session.tandaStartedAt,
   });
 
-  // Presupuesto del dia: carreras y XP reales de hoy. El override solo lo usa
-  // el banco para probar los bordes sin mover el resumen del dia.
+  // Daily budget: today's real races and XP. The override is only used by the
+  // bench to test edges without moving the day summary.
   let dailyCountsOverride = null;
-  // La cuenta es pura y vive en 36-queue-policy.js; aqui solo se elige de
-  // donde salen los numeros (resumen del dia o el override del banco).
+  // The math is pure and lives in 36-queue-policy.js; here it only chooses
+  // where the numbers come from (day summary or bench override).
   function dailyCaps() {
     return dailyCapsFor(dailyCountsOverride || todayRead(), {
       raceCap: session.dailyRaceLimit,
@@ -6437,9 +6461,8 @@ function dayCurveAt(at = Date.now()) {
   /* --------------------------------------------------------------------------
    * Ventana de horas activas
    * ------------------------------------------------------------------------ */
-  // La matematica de la ventana (medianoche incluida) vive en
-  // 36-queue-policy.js y se prueba en Node; aqui solo se pasan los ajustes de
-  // la sesion actual.
+  // The window math (including midnight) lives in 36-queue-policy.js and is
+  // tested in Node; here it only receives the current session settings.
   function activeWindow(at = Date.now()) {
     return activeWindowAt({
       on: session.activeOn,
@@ -6478,9 +6501,9 @@ function dayCurveAt(at = Date.now()) {
     const gate = activeGate();
     if (!gate) return;
 
-    // later() usa el reloj del Worker cuando la pestana esta oculta: una
-    // ventana que abre en dos horas se espera de una vez en vez de reprogramar
-    // el setTimeout cada minuto (que ademas se clampa en segundo plano).
+    // later() uses the Worker clock when the tab is hidden: a window that opens
+    // in two hours is waited for in one go instead of rescheduling setTimeout
+    // every minute (which is also clamped in the background).
     activeResumeTimer = later(() => {
       activeResumeTimer = 0;
       if (activeGate()) {
@@ -6538,8 +6561,8 @@ function dayCurveAt(at = Date.now()) {
     tandaStartedAt: session.tandaStartedAt,
   }, dailyCaps());
 
-  // Texto corto para el tope por tiempo: "45m", "2h", "1h 30m".
-  // "38s", "12m", "1h 05m": lo que queda de reloj, sin decimales.
+  // Short time-cap text: "45m", "2h", "1h 30m".
+  // "38s", "12m", "1h 05m": the remaining clock, without decimals.
   function clockSpan(ms) {
     const seconds = Math.max(0, Math.round((Number(ms) || 0) / 1000));
     if (seconds < 60) return `${seconds}s`;
@@ -6548,7 +6571,7 @@ function dayCurveAt(at = Date.now()) {
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
   }
 
-  // "5k", "50k": el tope de XP, corto para la fila.
+  // "5k", "50k": the XP cap, short for the row.
   // Averages of the running session, or null when no race has been measured yet.
   // Used by the closing summary and by the panel's session row.
   function tandaAverages() {
@@ -6570,11 +6593,11 @@ function dayCurveAt(at = Date.now()) {
 
     const dev = ((avg.wpm - avg.target) / avg.target) * 100;
     const dq = session.dqCount > 0 ? ` · ${session.dqCount} DQ` : '';
-    // Con presupuesto diario, el cierre dice como va el dia: es lo que decide
-    // si la proxima tanda puede empezar o toca esperar a manana. Sin
-    // presupuesto la linea queda como estaba.
+    // With a daily budget, the close says how the day is going: it decides
+    // whether the next run can start or must wait until tomorrow. Without a
+    // budget the line stays as it was.
     const daily = dailyCaps();
-    // El prefijo va una sola vez: los dos topes son el mismo dia, no dos dias.
+    // The prefix appears once: both caps are the same day, not two days.
     const day = [
       daily.raceCap ? `${daily.races}/${daily.raceCap} races` : '',
       daily.xpCap
@@ -6584,15 +6607,15 @@ function dayCurveAt(at = Date.now()) {
     return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${avg.acc.toFixed(1)}%${dq}${day ? ` · today ${day}` : ''}`;
   }
 
-  // Un hueco normal entre carreras son unos segundos; mas de 90 s es un
-  // descanso, una pausa o una espera del guardia, y no dice nada del ritmo.
+  // A normal gap between races is a few seconds; more than 90 s is a break, a
+  // pause or a guard wait, and says nothing about pace.
   const GAP_MAX_MS = 90000;
   const GAP_SAMPLES = 20;
 
-  // Ciclo entre carreras: de un arranque al siguiente. Es lo que de verdad
-  // consume una tanda (carrera + respiro hasta la siguiente) y no depende de
-  // adivinar lo que tarda una leccion. Un ciclo con descanso dentro dura varias
-  // veces mas y no representa nada, asi que no entra en la media.
+  // Cycle between races: from one start to the next. That is what a run really
+  // consumes (race + breath until the next one) and does not depend on guessing
+  // lesson length. A cycle containing a break lasts several times longer and
+  // represents nothing, so it does not enter the average.
   function noteRaceStart(at = Date.now()) {
     const previous = session.lastStartAt;
     if (previous > 0 && at > previous) {
@@ -6603,9 +6626,9 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // Hueco real: del final de la carrera anterior al arranque de esta. Se
-    // guarda aparte del ciclo porque el ciclo incluye la carrera entera; esto
-    // es solo el tiempo muerto que se puede recortar sin tocar el WPM.
+    // Real gap: from the end of the previous race to this start. It is kept
+    // apart from the cycle because the cycle includes the whole race; this is
+    // only the dead time that can be cut without touching WPM.
     if (session.lastEndAt > 0 && at > session.lastEndAt) {
       const gap = at - session.lastEndAt;
       if (gap <= GAP_MAX_MS) {
@@ -6613,21 +6636,21 @@ function dayCurveAt(at = Date.now()) {
         if (session.gapSamples.length > GAP_SAMPLES) session.gapSamples.shift();
       }
     }
-    // Se consume: una carrera no puede aportar el mismo hueco dos veces si el
-    // arranque se anuncia por mas de un camino (pestana, marco, reanudacion).
+    // Consumed: a race cannot contribute the same gap twice if the start is
+    // announced by more than one path (tab, frame, resume).
     session.lastEndAt = 0;
     session.lastStartAt = at;
-    // El reloj del tope por tiempo arranca con la primera carrera de la tanda,
-    // no al pulsar el boton: poner 30 min a mitad de tanda no puede cerrarla en
-    // el acto, y una tanda que se retoma tras una recarga sigue contando.
+    // The time-cap clock starts with the first race of the run, not when the
+    // button is pressed: setting 30 min mid-run cannot close it instantly, and a
+    // run resumed after a reload keeps counting.
     if (!session.tandaStartedAt) {
       session.tandaStartedAt = at;
       saveCounters();
     }
   }
 
-  // Lo que queda de tanda con lo medido hasta ahora. Devuelve null cuando no hay
-  // tope (sin final no hay nada que estimar) o cuando ya no queda nada.
+  // What is left of the run from what has been measured. Returns null when
+  // there is no cap (no end means nothing to estimate) or nothing is left.
   function etaRemaining() {
     if (!session.raceLimit) return null;
 
@@ -6638,8 +6661,8 @@ function dayCurveAt(at = Date.now()) {
     const cycle = measured ? session.sumCycleMs / session.cycleCount : CONFIG.eta.fallbackCycleMs;
     let ms = remaining * cycle;
 
-    // Descansos que quedan por delante: manda la media real de la tanda (cada
-    // cuantas carreras para de verdad); sin datos, la cadencia configurada.
+    // Breaks still ahead: the run's real average decides (how many races it
+    // really takes before stopping); without data, the configured cadence.
     let breaks = 0;
     if (CONFIG.breaks.enabled) {
       const perBreak = session.breaksTaken > 0
@@ -6660,9 +6683,9 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Cuando salta el tope por XP con el ritmo medido: XP por carrera y lo que
-  // falta en carreras y minutos. Sin carreras medidas no hay ritmo del que
-  // tirar, asi que no se estima: mejor un guion que un numero inventado.
+  // When the XP cap hits at the measured pace: XP per race and what is left in
+  // races and minutes. Without measured races there is no pace to use, so it is
+  // not estimated: a dash beats an invented number.
   function xpEta() {
     if (!session.xpLimit) return null;
     const left = Math.max(0, session.xpLimit - session.xp);
@@ -6693,15 +6716,15 @@ function dayCurveAt(at = Date.now()) {
     return reasons.length ? reasons.join(' · ') : 'session limit';
   }
 
-  // Momento de la ultima recarga que hizo este tipador por su cuenta. Vive en
-  // localStorage porque justo despues de escribirla la pagina se recarga.
+  // Time of the last reload this typer did on its own. It lives in
+  // localStorage because the page reloads right after writing it.
   const RELOAD_GUARD = 'ntQueue:typerReloadedAt';
 
-  // Una recarga por ventana. Si "Race Again" no arranca tras dos intentos, lo
-  // que suele haber es una pagina de resultados rota, y recargarla cada pocos
-  // segundos no arregla nada: tapa el fallo y deja la pestana dando vueltas sin
-  // que se vea por que. Lo que decide es lo que hay en disco, porque el propio
-  // marcador se escribe justo antes de perder la memoria con la recarga.
+  // One reload per window. If "Race Again" does not start after two attempts,
+  // there is usually a broken results page, and reloading it every few seconds
+  // fixes nothing: it hides the failure and leaves the tab spinning with no
+  // visible reason. What decides is what is on disk, because the marker is
+  // written just before the reload loses memory.
   function mayReloadPage() {
     const last = Number(disk.get(RELOAD_GUARD, 0)) || 0;
     const now = Date.now();
@@ -6745,12 +6768,12 @@ function dayCurveAt(at = Date.now()) {
         sumWpm: session.sumWpm,
         sumTarget: session.sumTarget,
         sumAcc: session.sumAcc,
-        // Aportacion por carrera a la media: sobrevive a la recarga para que el
-        // WPM oficial pueda corregirla cuando llegue despues de cambiar de
-        // pagina, que es lo que hace la cola entre carrera y carrera.
+        // Per-race contribution to the average: it survives the reload so the
+        // official WPM can correct it when it arrives after the page change,
+        // which is what the queue does between races.
         sumWpmLedger: session.sumWpmLedger.slice(-8),
-        // La calibracion pendiente viaja con la tanda: el paquete oficial puede
-        // llegar tras la recarga que hace la cola entre carrera y carrera.
+        // Pending calibration travels with the run: the official packet may
+        // arrive after the reload the queue does between races.
         trimAt: session.trimAt,
         trimBase: session.trimBase,
         trimApplied: session.trimApplied,
@@ -6775,14 +6798,14 @@ function dayCurveAt(at = Date.now()) {
         xp: session.xp,
         nitroRaces: session.nitroRaces,
         nitroCharsTotal: session.nitroCharsTotal,
-        // Tambien el presupuesto del dia: se guarda en sus claves propias, pero
-        // la foto de la tanda debe llevarlo para que no haya dos verdades.
+        // The daily budget too: it is stored under its own keys, but the run
+        // snapshot must include it so there are not two truths.
         dailyRaceLimit: session.dailyRaceLimit,
         dailyXpLimit: session.dailyXpLimit,
         at: Date.now(),
       }));
     } catch {
-      /* almacenamiento lleno o bloqueado */
+      /* storage full or blocked */
     }
   }
 
@@ -6803,8 +6826,8 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Se reanuda la tanda anterior solo si es reciente: abrir la pagina al dia
-  // siguiente no debe arrastrar los descansos de ayer.
+  // The previous run resumes only if recent: opening the page the next day must
+  // not carry yesterday's breaks.
   const resumedCounters = loadCounters();
   if (resumedCounters) {
     session.races = Math.max(0, resumedCounters.races | 0);
@@ -6851,8 +6874,8 @@ function dayCurveAt(at = Date.now()) {
     if (resumedCounters.breakUntil > Date.now()) {
       session.breakUntil = resumedCounters.breakUntil;
     }
-    // Los ciclos y los descansos de la tanda se retoman con ella: sin esto la
-    // estimacion de lo que queda volveria a empezar en cada recarga del marco.
+    // Run cycles and breaks resume with it: without this the remaining estimate
+    // would restart on every frame reload.
     session.lastStartAt = Math.max(0, Number(resumedCounters.lastStartAt) || 0);
     session.lastEndAt = Math.max(0, Number(resumedCounters.lastEndAt) || 0);
     session.gapSamples = Array.isArray(resumedCounters.gapSamples)
@@ -6868,10 +6891,10 @@ function dayCurveAt(at = Date.now()) {
     session.xp = Math.max(0, Number(resumedCounters.xp) || 0);
     session.nitroRaces = Math.max(0, resumedCounters.nitroRaces | 0);
     session.nitroCharsTotal = Math.max(0, Number(resumedCounters.nitroCharsTotal) || 0);
-    // Desde 7.71.0 la foto de la tanda guarda tambien los topes diarios, pero
-    // la clave suelta sigue siendo la fuente de verdad: el panel del garaje la
-    // lee directamente y puede haber cambiado sin pasar por esta sesion. La
-    // foto solo rellena el hueco cuando la clave falta (no resucita una vieja).
+    // Since 7.71.0 the run snapshot also stores the daily caps, but the separate
+    // key remains the source of truth: the garage panel reads it directly and it
+    // may have changed without this session. The snapshot only fills the gap
+    // when the key is missing (it does not revive an old one).
     const savedDailyRaces = Number(resumedCounters.dailyRaceLimit);
     if (localStorage.getItem(KEYS.dailyRaceLimit) === null && Number.isFinite(savedDailyRaces)) {
       session.dailyRaceLimit = clamp(savedDailyRaces | 0, 0, 2000);
@@ -6915,16 +6938,16 @@ function dayCurveAt(at = Date.now()) {
     session.capLogged = false;
     session.capMaxWait = 0;
     session.capDebt = 0;
-    // El reloj se calibra una vez por carrera con el HUD del juego.
+    // The clock is calibrated once per race with the game HUD.
     session.clockSamples = [];
     session.clockDone = false;
     session.lastHudWpm = 0;
     session.lastProgress = null;
   }
 
-  // Cada tecla que manda el bucle de carrera pasa por aqui: una correcta alarga
-  // la racha limpia, una erronea la devuelve a cero. Cada 25 seguidas se marca
-  // el hito para que el panel lo celebre una sola vez (sin temporizador propio).
+  // Every key the race loop sends passes here: a correct one extends the clean
+  // streak, a wrong one resets it to zero. Every 25 in a row marks the milestone
+  // so the panel celebrates it once (with no timer of its own).
   function noteKeystroke(ok) {
     if (!ok) {
       session.cleanStreak = 0;
@@ -6936,11 +6959,11 @@ function dayCurveAt(at = Date.now()) {
     return session.cleanStreak;
   }
 
-  // Formula exacta del cliente (dist/site/js/ra.js, citada por el userscript
-  // Race Result Enhancements): accuracy = 1 - errors / (typed - skipped).
-  // `chars` hace de `typed` (incluye las pulsaciones erroneas) y `nitroChars`
-  // es lo que regalo el nitro: no se tecleo, asi que no cuenta ni arriba ni
-  // abajo. Antes se dividia `correct / chars`, que con nitro salia bajo.
+  // Exact client formula (dist/site/js/ra.js, cited by the Race Result
+  // Enhancements userscript): accuracy = 1 - errors / (typed - skipped).
+  // `chars` acts as `typed` (wrong presses included) and `nitroChars` is what
+  // nitro gave: it was not typed, so it counts neither up nor down. It used to
+  // divide `correct / chars`, which came out low with nitro.
   const accuracyNow = () => {
     const typed = Math.max(0, session.chars - session.nitroChars);
     if (!typed) return 100;
@@ -6950,24 +6973,24 @@ function dayCurveAt(at = Date.now()) {
   function wpmNow() {
     if (!session.startedAt) return 0;
 
-    // Al terminar se congela: sin esto el panel sigue dividiendo por un tiempo
-    // que crece durante la pantalla de resultados y el numero se desmorona
-    // delante del jugador.
+    // It freezes at the end: without this the panel keeps dividing by a time
+    // that grows during the results screen and the number collapses in front of
+    // the player.
     const end = session.endedAt || Date.now();
     const minutes = (end - session.startedAt) / 60000;
     if (minutes < 0.02) return 0;
-    // Misma base que el juego: (typed - skipped) / 5 / minutos. Contar solo
-    // `correct` dejaba el WPM 1-2 puntos bajo (los fallos tambien se teclean).
+    // Same base as the game: (typed - skipped) / 5 / minutes. Counting only
+    // `correct` left WPM 1-2 points low (wrong keys are typed too).
     const typed = Math.max(0, session.chars - session.nitroChars);
     return (typed / 5) / minutes;
   }
 
-  // WPM oficial del paquete de meta. Nitro Type manda el progreso con los
-  // caracteres tecleados y la marca de meta; si el paquete trae tambien su
-  // propia marca de salida (o un WPM ya calculado), el numero se saca del
-  // reloj del servidor y no del HUD, que redondea a entero y actualiza una vez
-  // por segundo. Sin reloj en el paquete devuelve null: el historial se queda
-  // con `gameWpm` y no se inventa una cifra.
+  // Official WPM from the finish packet. Nitro Type sends progress with typed
+  // characters and the finish mark; if the packet also has its own start mark
+  // (or an already computed WPM), the number comes from the server clock, not
+  // the HUD, which rounds to an integer and updates once per second. With no
+  // clock in the packet it returns null: history keeps `gameWpm` and no figure
+  // is invented.
   function progressWpm(progress) {
     if (!progress || typeof progress !== 'object') return null;
 
@@ -6989,8 +7012,8 @@ function dayCurveAt(at = Date.now()) {
 
     if (!(chars > 0) || !(end > 0) || !(start > 0) || end <= start) return null;
 
-    // Nitro Type cuenta en milisegundos. Un paquete en segundos daria una
-    // carrera de 0,06 s; se descarta antes de dividir.
+    // Nitro Type counts in milliseconds. A packet in seconds would give a 0.06 s
+    // race; it is discarded before dividing.
     const minutes = (end - start) / 60000;
     if (minutes < 0.1) return null;
 
@@ -7007,11 +7030,11 @@ function dayCurveAt(at = Date.now()) {
     return Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
   }
 
-  // Nucleo puro del gobernador: sin estado y con el reloj inyectado, para que el
-  // harness pueda simular una carrera entera y comprobar el techo de verdad en
-  // vez de confiar en la revision. Devuelve tambien la deuda SIN recortar: si
-  // `debt` supera `maxHold` el gobernador ya no puede sujetar el techo y quien
-  // llama tiene que poder decirlo.
+  // Pure governor core: no state and an injected clock, so the harness can
+  // simulate a whole race and check the ceiling for real instead of trusting the
+  // review. It also returns the UNTRIMMED debt: if `debt` exceeds `maxHold`, the
+  // governor can no longer hold the ceiling and the caller must be able to say
+  // so.
   function paceGovernorAt(startedAt, typed, now, cap = CONFIG.wpm.hardCap, dqGuardMs = CONFIG.dqGuardMs) {
     if (!Number.isFinite(cap) || cap <= 1 || !startedAt || typed < 0) {
       return { wait: 0, debt: 0, maxHold: 0, msPerChar: 0, cap };
@@ -7023,14 +7046,14 @@ function dayCurveAt(at = Date.now()) {
     // the overshoot the bench caught: a race that ends at 119 WPM but reads 130
     // during its first seconds, right when the game's HUD first refreshes.
     //
-    // typed === 0 (la primera tecla) tambien pasa por aqui: sin esto la media de
-    // la carrera empezaba en el primer caracter a la velocidad del dedo (600 WPM
-    // en 20 ms), y era el unico tramo del carrera sin tope. Como el retardo
-    // normal ya ronda el msPerChar, en la practica la retencion sale 0.
+    // typed === 0 (the first key) also passes here: otherwise the race average
+    // started at the first character at finger speed (600 WPM in 20 ms), the only
+    // uncapped stretch of the race. Since the normal delay is already around
+    // msPerChar, the hold is 0 in practice.
     const dueAt = startedAt + (typed + 1) * msPerChar;
-    // Nunca retener 15 s: el servidor descalifica por inactividad a los ~12 s y
-    // una espera larga del gobernador es indistinguible de un bot colgado.
-    // 5.5 s deja margen incluso con el guard de 6 s.
+    // Never hold 15 s: the server disqualifies for inactivity at ~12 s, and a
+    // long governor wait is indistinguishable from a hung bot. 5.5 s leaves room
+    // even with the 6 s guard.
     const maxHold = Math.max(1000, Math.min(6000, Number(dqGuardMs) || 6000) - 500);
     const debt = dueAt - now;
     return { wait: clamp(debt, 0, maxHold), debt, maxHold, msPerChar, cap };
@@ -7042,15 +7065,15 @@ function dayCurveAt(at = Date.now()) {
   // race can never average past CONFIG.wpm.hardCap - 1. It counts every character
   // already sent (wrong ones included), so it matches the game's own math.
   function paceCapWait(now = Date.now()) {
-    // Solo las teclas de esta copia: lo que el nitro salto no se tecleo, y el
-    // coste ya va repartido en nitroSpread. Contarlo aqui frenaba la carrera
-    // entera de golpe justo despues de usarlo.
+    // Only keys from this copy: what nitro skipped was not typed, and the cost
+    // is already spread through nitroSpread. Counting it here braked the whole
+    // race right after using it.
     const typed = session.chars - session.nitroChars;
     const governor = paceGovernorAt(session.startedAt, typed, now);
 
-    // La deuda que el recorte no cubre es la unica forma de que una carrera se
-    // pase del techo: se anota entera (sin recortar) para que el diagnostico no
-    // diga "retuve 5,5 s" cuando en realidad hacia falta medio minuto.
+    // The debt the trim does not cover is the only way a race can pass the
+    // ceiling: it is recorded whole (untrimmed) so diagnostics do not say "held
+    // 5.5 s" when half a minute was actually needed.
     if (governor.debt > session.capDebt) session.capDebt = Math.round(governor.debt);
     return governor.wait;
   }
@@ -7067,9 +7090,9 @@ function dayCurveAt(at = Date.now()) {
     'ro', 'ic', 'ne', 'ea', 'ra', 'ce', 'li', 'ch', 'll', 'be', 'ma', 'si',
   ]);
 
-  // `forWpm` permite medir la cadencia de un objetivo sin tocar la sesion: el
-  // harness pregunta "a 196 WPM, cuanto pides por tecla?" y el motor responde
-  // sin cambiar lo que esta tecleando la carrera en curso.
+  // `forWpm` measures the cadence for a target without touching the session:
+  // the harness asks "at 196 WPM, what delay do you ask per key?" and the
+  // engine answers without changing what the current race is typing.
   function baseDelay(forWpm = raceWpm(), pausePerChar = MODEL_STATS.pausePerChar) {
     // T is the time per CORRECT character that targetWPM implies.
     const correctMs = 60000 / (forWpm * 5);
@@ -7081,10 +7104,10 @@ function dayCurveAt(at = Date.now()) {
     const correction = average(CONFIG.humanize.correctionMs);
     const typingBudget = typingMsForAccepted(correctMs, raceAccuracyGoal(), correction);
     // trim: auto-calibration factor (see autocalibrate). 1 = as configured.
-    // Mismo suelo que en autocalibrate y por el mismo motivo: como el trim
-    // multiplica el retardo, el valor que puede pasarse del techo es el BAJO
-    // (escribir mas rapido), no el alto. Un trim viejo y pequeno se sube hasta
-    // el suelo en vez de dejarlo planificar por encima del techo.
+    // Same floor as autocalibrate and for the same reason: trim multiplies the
+    // delay, so the value that can cross the ceiling is the LOW one (typing
+    // faster), not the high one. An old, small trim is raised to the floor
+    // instead of planning above the ceiling.
     const trim = Math.max(session.trim, Math.max(0.9, sessionTargetWpm() / paceCap()));
     // The typing budget is the time per correct character. `nextDelay` adds the
     // word and punctuation pauses on top, so the base interval must leave their
@@ -7092,9 +7115,9 @@ function dayCurveAt(at = Date.now()) {
     // discount overcorrected every lesson; this one is measured on the lesson
     // being typed.
     const motor = (typingBudget - pausePerChar) * trim;
-    // Tras un susto (una DQ o un hueco del guardia) las siguientes carreras se
-    // escriben un poco mas despacio: es lo que hace una persona a la que acaban
-    // de descalificar, y ademas deja un margen extra bajo el techo.
+    // After a scare (a DQ or a guard pause) the next races are typed a little
+    // more slowly: that is what a person who has just been disqualified does,
+    // and it leaves extra margin under the ceiling.
     const careful = session.carefulRaces > 0 ? CONFIG.humanize.carefulFactor : 1;
 
     return Math.max(12, motor * careful);
@@ -7111,8 +7134,8 @@ function dayCurveAt(at = Date.now()) {
     return Math.pow(u / (1 - u), 1 / beta);
   }
 
-  // Media de la log-logistica: (pi/beta)/sin(pi/beta). Se usa para reescalar la
-  // cadencia al objetivo de WPM: cambia la forma, no la media.
+  // Log-logistic mean: (pi/beta)/sin(pi/beta). It rescales the cadence to the
+  // WPM target: it changes the shape, not the mean.
   function logLogisticMean(beta) {
     return (Math.PI / beta) / Math.sin(Math.PI / beta);
   }
@@ -7130,8 +7153,8 @@ function dayCurveAt(at = Date.now()) {
     const hours = (Date.now() - fatigueAt) / 3600000;
     const factor = 1 + hours * fatiguePerHour;
 
-    // Un valor raro en la config no puede acabar en tecleo a maquina: si el
-    // resultado no es un numero sano, la fatiga no se aplica.
+    // An odd config value must not end in machine typing: if the result is not
+    // a sane number, fatigue is not applied.
     if (!Number.isFinite(factor) || !Number.isFinite(fatigueMax)) return 1;
 
     return clamp(factor, 1, fatigueMax);
@@ -7165,9 +7188,9 @@ function dayCurveAt(at = Date.now()) {
     return lengthFactor * wordStartFactors[2];
   }
 
-  // Posicion dentro de la palabra y longitud de la palabra para el caracter
-  // que toca: dos recorridos cortos (hasta el espacio anterior y hasta el
-  // siguiente), sin tablas ni cache que mantener.
+  // Position and length of the word for the current character: two short
+  // walks (back to the previous space, forward to the next), no tables or
+  // cache to maintain.
   function wordContext(content, index) {
     if (!content) return { pos: 0, length: 1 };
 
@@ -7180,8 +7203,8 @@ function dayCurveAt(at = Date.now()) {
     return { pos: index - start, length: Math.max(1, end - start) };
   }
 
-  // Pausas al empezar palabra. La de "pensar" supera los 500 ms, que es el
-  // umbral con el que la literatura clasifica un intervalo como pausa.
+  // Pauses at the start of a word. The "thinking" pause exceeds 500 ms, the
+  // threshold the literature uses to classify an interval as a pause.
   function wordPause(previous) {
     if (previous !== ' ') return 0;
     const { wordPauseChance, wordPauseMs, hesitationChance, hesitationMs } = CONFIG.humanize;
@@ -7191,10 +7214,9 @@ function dayCurveAt(at = Date.now()) {
     return 0;
   }
 
-  // Pausa tras un signo de puntuacion: el hueco que sigue a una coma o a un
-  // final de frase es mas largo que un limite de palabra normal (Fuchs &
-  // Krivokapic 2016). Se aplica al espacio que va despues del signo, que es
-  // donde el mecanografo respira.
+  // Pause after punctuation: the gap after a comma or a sentence ending is
+  // longer than a normal word boundary (Fuchs & Krivokapic 2016). It applies
+  // to the space after the mark, where the typist breathes.
   function punctuationPause(content, index) {
     if (!content || index < 2 || content[index - 1] !== ' ') return 0;
 
@@ -7206,11 +7228,11 @@ function dayCurveAt(at = Date.now()) {
     return 0;
   }
 
-  // Texto de referencia: una leccion tipica de Nitro Type con palabras cortas,
-  // largas, comas y finales de frase. Sobre el se mide, una sola vez, la
-  // ganancia media del modelo (digrafo x palabra) y la pausa media por
-  // caracter. Sin esa normalizacion, estas reglas moverian el WPM medido: la
-  // escala se calcula para que la cadencia media siga siendo la del objetivo.
+  // Reference text: a typical Nitro Type lesson with short words, long words, commas and
+  // sentence endings. On it, the average gain of the model (digraph x word) and the average
+  // pause per character are measured once. Without that normalization, these rules would move
+  // the measured WPM: the scale is calculated so that the average cadence remains that of the
+  // target.
   const REFERENCE_TEXT = 'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. a steady pace wins races, but nobody types the same way twice. ';
 
   function modelStats(text) {
@@ -7264,22 +7286,21 @@ function dayCurveAt(at = Date.now()) {
     const previous = content && index > 0 ? content[index - 1] : '';
     const { pos, length } = wordContext(content, index);
 
-    // La cadencia base ya lleva descontadas las pausas esperadas. Aqui va todo
-    // lo demas: la forma de la log-logistica (dividida por su media, que es
-    // 1), la fatiga y la estructura del caracter (digrafo x palabra),
-    // normalizada por la ganancia media del texto de referencia para que estas
-    // reglas no muevan el WPM medido.
+    // The base cadence already takes into account the expected pauses. Here goes everything
+    // else: the shape of the log-logistic (divided by its mean, which is 1), the fatigue and
+    // the character structure (digraph x word), normalized by the mean gain of the reference
+    // text so that these rules do not move the measured WPM.
     const { shape } = CONFIG.humanize;
     const scale = (baseDelay(forWpm, pausePerCharFor(content)) / logLogisticMean(shape)) * fatigueFactor() / MODEL_STATS.gain;
     const delay = scale * digraphFactor(previous, expected) * wordShapeFactor(pos, length) * logLogistic(shape);
 
-    // Nunca un intervalo no-finito: setTimeout(NaN) dispara al instante y eso
-    // es tecleo a maquina (justo el fallo que encendio el guardia en las
-    // pruebas del banco).
+    // A non-finite interval must never happen: setTimeout(NaN) fires instantly
+    // and that is machine typing (the exact bug that tripped the guard in the
+    // bench tests).
     if (!Number.isFinite(delay)) return baseDelay(forWpm, pausePerCharFor(content));
 
-    // La deuda del nitro se paga aqui: 1-2 ms por tecla no se notan, pero
-    // suman exactamente el tiempo que costaria haber tecleado lo que salto.
+    // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
+    // add up to exactly the time it would take to type what it skipped.
     return clamp(delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread, 10, 4000);
   }
 
@@ -7304,8 +7325,8 @@ function dayCurveAt(at = Date.now()) {
     const lower = (expected || '').toLowerCase();
     const neighbors = KEY_NEIGHBORS[lower];
 
-    // 85% desliz a una tecla contigua; el resto, un caracter del pool. El
-    // espacio y la puntuacion no tienen vecinos en el mapa y caen al pool.
+    // 85% slip to an adjacent key; the rest come from the pool. Space and
+    // punctuation have no neighbours in the map and fall back to the pool.
     if (neighbors && Math.random() < 0.85) {
       return neighbors[randInt(0, neighbors.length - 1)];
     }
@@ -7324,8 +7345,8 @@ function dayCurveAt(at = Date.now()) {
   // not budgeted (-5.7% real WPM). Now exactly the mistakes that fit the target
   // are allowed and spread over the remaining characters.
   function rollError(content) {
-    if (session.chars < 5) return false;                       // sin fallos al arrancar
-    if (session.chars - session.lastErrorAt < 4) return false; // sin fallos pegados
+    if (session.chars < 5) return false;                       // no mistakes at the start
+    if (session.chars - session.lastErrorAt < 4) return false; // no clustered mistakes
 
     const chars = content ? content.length : 0;
     if (!chars) return false;
@@ -7356,9 +7377,8 @@ function dayCurveAt(at = Date.now()) {
    * 8. NITRO
    * ========================================================================== */
   function useNitro(app) {
-    // Camino normal: el mismo que usa el tecleo, con el salto de linea que el
-    // juego interpreta como nitro (Enter salta la palabra actual, una por
-    // carrera desde el cambio de 2019).
+    // Normal path: the same one used by typing, with the line break that the game interprets as
+    // nitro (Enter jumps the current word, one per race since the 2019 change).
     try {
       app.handleKeyPress('character', new KeyboardEvent('keypress', {
         key: '\n', bubbles: true, cancelable: true,
@@ -7369,10 +7389,10 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Si el juego no acepta el evento sintetico de `handleKeyPress`, Enter sigue
-  // siendo la tecla real del nitro: se despacha el keydown/keyup que escucha el
-  // documento. Solo se llama cuando el indice NO se movio, para no gastar dos
-  // veces el nitro ni disparar el Enter de «race again» en los resultados.
+  // If the game does not accept the `handleKeyPress` synthetic event, Enter is still the actual
+  // nitro key: the keydown/keyup that listens to the document is dispatched. It is only called
+  // when the index did NOT move, so as not to spend the nitro twice or trigger the "race again"
+  // Enter in the results.
   function pressNitroKey() {
     try {
       for (const type of ['keydown', 'keyup']) {
@@ -7387,20 +7407,20 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Tope del reparto del nitro: mas de esto por tecla se nota en la cadencia.
-  // El mismo numero sirve para decidir si el nitro se gasta (ver shouldUseNitro).
+  // Nitro distribution limit: more of this per key is noticeable in the cadence. The same
+  // number is used to decide if the nitro is spent (see shouldUseNitro).
   const NITRO_MAX_SPREAD = 25;
 
-  // Ultima palabra que Auto nitro usaria en la carrera actual. Vive solo en
-  // memoria: el panel la ensena antes de gastar el unico nitro, y se limpia al
-  // gastarlo o al empezar otra carrera.
+  // Last word that Auto Nitro would use in the current race. It lives only in memory: the panel
+  // shows it before spending the only nitro, and it is cleared when you spend it or when you
+  // start another race.
   let nitroPreview = null;
 
-  // El nitro se gasta en la palabra MAS LARGA que deje leccion suficiente para
-  // pagar el tiempo que regala. Se elige entre las palabras que quedan por
-  // delante: si la mejor ya quedo atras (un fallo o un remontaje), no se anuncia
-  // una palabra que el bot ya no puede saltar. La primera palabra se descarta:
-  // shouldUseNitro no dispara en index 0.
+  // The nitro is spent on the LONGEST word that leaves enough lesson to pay
+  // for the time it gives away. It is chosen from the words still ahead: if the
+  // best one is already behind (a mistake or a recovery), it does not announce
+  // a word the bot can no longer skip. The first word is discarded:
+  // shouldUseNitro does not fire on index 0.
   function nitroFits(content, index) {
     if (!content || index <= 0 || index >= content.length) return false;
     const length = wordContext(content, index).length;
@@ -7409,11 +7429,11 @@ function dayCurveAt(at = Date.now()) {
     const left = content.length - (index + length);
     const perCharMs = 60000 / ((CONFIG.wpm.hardCap - 1) * 5);
     const planMs = 60000 / (sessionTargetWpm() * 5);
-    // El precio del nitro es el tiempo que regala, a precio de techo
-    // (length * perCharMs), y se reparte entre las teclas que quedan. Si el
-    // ritmo planificado ya deja ese hueco de sobra (slack por encima del techo),
-    // el regalo no cuesta nada y se usa: con un objetivo muy por debajo del
-    // techo, exigirle el reparto de 25 ms por tecla apagaba el nitro del todo.
+    // The price of the nitro is the time it gives away, at a ceiling price (length *
+    // perCharMs), and is distributed among the remaining keys. If the planned rhythm already
+    // leaves that gap to spare (slack above the ceiling), the gift costs nothing and is used:
+    // with a target well below the ceiling, requiring the distribution of 25 ms per key turned
+    // off the nitro completely.
     const slack = Math.max(0, planMs - perCharMs);
     if (length * perCharMs <= left * slack) return true;
     const roomPerChar = Math.max(0, NITRO_MAX_SPREAD - slack);
@@ -7434,8 +7454,8 @@ function dayCurveAt(at = Date.now()) {
       const index = match.index;
       if (index <= 0 || index < start) continue;
       const length = match[0].length;
-      // Una palabra de una o dos letras no amortiza el unico nitro de la
-      // carrera: se reserva para una palabra de verdad, que es lo dificil.
+      // A word of one or two letters does not pay for the race's only nitro: it
+      // is saved for a real word, which is the hard part.
       if (!nitroFits(content, index)) continue;
       if (mode === 'first') return index;
       if (mode === 'last') {
@@ -7454,10 +7474,9 @@ function dayCurveAt(at = Date.now()) {
     const target = nitroTarget(content, index);
     const canTry = !session.nitroDone && session.nitroTries < 3;
 
-    // La vista previa se calcula aunque el interruptor este apagado: asi TUNE
-    // puede decir que saltaria si se enciende. Se apaga cuando el nitro ya se
-    // gasto o cuando se agotaron los intentos, para no anunciar un salto que no
-    // va a ocurrir.
+    // The preview is calculated even if the switch is off: so TUNE can tell what it would skip
+    // if it is turned on. It turns off when the nitro is already spent or when the attempts are
+    // exhausted, so as not to announce a jump that is not going to happen.
     if (canTry && target >= 0) {
       const length = wordContext(content, target).length;
       const word = content.slice(target, target + length);
@@ -7494,22 +7513,22 @@ function dayCurveAt(at = Date.now()) {
   /* ==========================================================================
    * 10. SESSION CONTROL
    * ========================================================================== */
-  // 25 es el primer escalon que llega al techo del bonus de sesion (250 XP
-  // por carrera en la 25). 10 lo perdia entero y 20 se quedaba a cinco carreras
-  // del techo, asi que ninguno de los dos sigue en la lista.
+  // 25 is the first step that reaches the ceiling of the session bonus (250 XP per race in 25).
+  // 10 lost it entirely and 20 was five races away from the ceiling, so neither of them is
+  // still on the list.
   const LIMIT_STEPS = [0, 25, 50, 100];
   const TIME_LIMIT_STEPS = [0, 15, 30, 60, 120];
-  // Presupuesto diario: mas alto que el de sesion porque se reparte entre
-  // varias tandas. 100/200/300 carreras y 50k/100k/200k XP son techos de un
-  // dia de juego normal, no de una sesion.
+  // Daily budget: higher than the session budget because it is distributed among several
+  // blocks. 100/200/300 races and 50k/100k/200k XP are ceilings for a normal day of play, not
+  // for a session.
   const DAILY_RACE_STEPS = [0, 100, 200, 300];
   const DAILY_XP_STEPS = [0, 50000, 100000, 200000];
-  // Una carrera a ~110 WPM paga 700-1.000 XP: 2k eran dos o tres carreras y no
-  // daba tiempo ni a cobrar el bonus de sesion, que empieza en la decima.
+  // A race at ~110 WPM pays 700-1,000 XP: 2k was two or three races and there was no time to
+  // even collect the session bonus, which starts at the tenth.
   const XP_LIMIT_STEPS = [0, 5000, 10000, 25000, 50000];
 
-  // El tope no vive en CONFIG sino en localStorage: se cambia con la fila
-  // "tope" del panel y sobrevive a las recargas.
+  // The cap does not live in CONFIG but in localStorage: it is changed with the "cap" row of
+  // the panel and survives reloads.
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
     if (next === session.raceLimit) return false;
@@ -7522,10 +7541,10 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Mismo contrato que el tope de carreras, en minutos. Vive en localStorage y
-  // se cambia desde el panel. Si la tanda ya lleva carreras y no tenia reloj
-  // (contadores de una version anterior), se cuenta desde ahora: un tope nuevo
-  // no puede cerrar en el acto una tanda que empezo antes.
+  // Same contract as the race cap, in minutes. It lives in localStorage and is changed from
+  // the panel. If the block already has races and did not have a clock (counters from a
+  // previous version), it is counted from now on: a new cap cannot immediately close a block
+  // that started before.
   function setTimeLimit(value) {
     const next = clamp(value | 0, 0, 1440);
     if (next === session.timeLimit) return false;
@@ -7544,9 +7563,9 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Tercer tope, en XP: el unico que no depende del reloj sino de lo que el
-  // juego paga en cada carrera. Se acumula con el premio real, no con una
-  // estimacion (ver noteSessionXp).
+  // Third cap, in XP: the only one that does not depend on the clock but on what the game pays
+  // in each race. It is accumulated with the actual reward, not with an estimate (see
+  // noteSessionXp).
   function setXpLimit(value) {
     const next = clamp(value | 0, 0, 1000000);
     if (next === session.xpLimit) return false;
@@ -7559,8 +7578,8 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Presupuesto del dia. Se guarda aparte de los contadores de la tanda: no
-  // vuelve a cero al abrir una sesion nueva, solo al cambiar la fecha.
+  // Budget of the day. It is saved separately from the block counters: it does not return to
+  // zero when opening a new session, only when the date changes.
   function setDailyRaceLimit(value) {
     const next = clamp(value | 0, 0, 2000);
     if (next === session.dailyRaceLimit) return false;
@@ -7587,10 +7606,10 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Suma el XP de una carrera a la tanda. Lo llaman los dos caminos por los que
-  // llega el premio (la carrera registrada con el resultado ya aplicado y el
-  // `update` del servidor que lo completa despues), y cada uno suma solo lo que
-  // de verdad ha atribuido: nunca se cuenta dos veces.
+  // Adds the XP of a race to the block. It is called by both paths by which the reward arrives
+  // (the race registered with the result already applied and the 'update' of the server that
+  // completes it later), and each one adds only what it has really attributed: it is never
+  // counted twice.
   function noteSessionXp(amount) {
     const xp = Math.max(0, Math.round(Number(amount) || 0));
     if (!xp) return;
@@ -7599,19 +7618,18 @@ function dayCurveAt(at = Date.now()) {
     saveCounters();
   }
 
-  // Abre tanda nueva: contadores, medias y cadencia de descansos a cero. Lo
-  // comparten Alt+A y la vuelta del garaje despues del tope. Hace falta
-  // que sea una sola cosa: el tipador ya se encontro el contador en el tope en
-  // cada carga y volvia a pararse, asi que el garaje rearmaba, abria carrera y
-  // no se corria ninguna.
+  // Open new block: counters, averages and break cadence to zero. They share it with Alt A and
+  // returning from the garage after the cap. It only needs to be one thing: the typer already found
+  // the counter at the cap on each load and stopped again, so the garage rearmed, opened a race
+  // and none was run.
   function startFreshTanda(reason) {
     session.races = 0;
     calibrationRaceMark = 0;
     session.sumRaces = 0;
     session.sumWpm = 0;
-    // El libro de aportaciones es parte de sumWpm y se vacia con el: aunque
-    // hoy el guardia de 20 s ya impide casar una fila vieja, dos mitades del
-    // mismo numero no pueden reiniciarse por caminos distintos.
+    // The contribution book is part of sumWpm and is emptied with it: although today the 20 s
+    // guard already prevents merging an old row, two halves of the same number cannot be
+    // restarted by paths different.
     session.sumWpmLedger = [];
     session.sumTarget = 0;
     session.sumAcc = 0;
@@ -7627,9 +7645,9 @@ function dayCurveAt(at = Date.now()) {
     session.sumCycleMs = 0;
     session.cycleCount = 0;
     session.breaksTaken = 0;
-    session.tandaStartedAt = 0;   // el reloj del tope por tiempo vuelve a cero
-    session.xp = 0;               // y el XP acumulado de la tanda
-    session.nitroRaces = 0;       // y la contabilidad del nitro de la tanda
+    session.tandaStartedAt = 0;   // the time-cap clock returns to zero
+    session.xp = 0;               // and the block XP total
+    session.nitroRaces = 0;       // and the block nitro accounting
     session.nitroCharsTotal = 0;
     // Every new session climbs from the account's current average again and
     // picks its own target from the series, bounded by the account average and
@@ -7646,36 +7664,36 @@ function dayCurveAt(at = Date.now()) {
     session.paceStartWpm = average || target || profile.targetWPM;
     session.paceTargetWpm = target || Math.max(session.paceStartWpm, profile.targetWPM);
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
-    fatigueAt = Date.now();   // la fatiga cuenta desde el arranque de la tanda
+    fatigueAt = Date.now();   // fatigue counts from the block start
     saveCounters();
     log(reason || 'New session: race counter back to zero.');
     return true;
   }
 
-  // Volver a correr. No cambia de modo (no hay otro): solo deshace el estado de
-  // parada y relanza el bucle. La usan Alt+A y el chip del garaje.
+  // Run again. It does not change modes (there is no other): it only undoes the stop state and
+  // restarts the loop. It is used by Alt A and the garage chip.
   function resumeAuto() {
     if (!session.stopped) return false;
 
-    // Un baneo permanente no se salta con A. La marca no caduca sola: solo se
-    // quita con «Clear ban» en el garaje, despues de revisar la cuenta. Asi no
-    // se entra en un bucle de «Race Again» contra una cuenta cerrada.
+    // A permanent ban is not skipped with A. The mark does not expire on its own: it is only
+    // removed with "Clear ban" in the garage, after reviewing the account. This way you don't
+    // enter a "Race Again" loop against a closed account.
     if (terminalBanActive()) {
       log('Account permanently banned: the bot stays stopped. Review the account before racing again.');
       updatePanel();
       return false;
     }
 
-    // Un castigo por racha sigue vigente aunque pulses A: reanudar aqui solo
-    // volveria a abrir la carrera que el sitio acaba de rechazar.
+    // A streak penalty is still in effect even if you press A: resuming here would only reopen
+    // the race that the site just rejected.
     if (siteBlockedUntil() > Date.now()) {
       log('Site block: the account cannot race yet; wait for the block to pass.');
       updatePanel();
       return false;
     }
 
-    // El presupuesto del dia no se salta con A: si ya esta gastado, la cuenta
-    // espera a manana. Es la unica parada que no se puede reanudar a mano.
+    // The day's budget is not skipped with A: if it is already spent, the account waits until
+    // tomorrow. It is the only stop that cannot be resumed by hand.
     if (dailyLimitReached()) {
       log(`Daily budget spent (${capReason()}); it resumes tomorrow.`);
       return false;
@@ -7693,25 +7711,25 @@ function dayCurveAt(at = Date.now()) {
     session.stopManual = false;
     setBanClearHeld(false);
     dqBlockedNoted = false;
-    // Deshacer la marca de parada: el garaje ya puede arrancar solo otra vez.
+    // Undo the stop mark: the garage can now start on its own again.
     clearStopped();
 
-    // Retomar a mano es una decision tuya: la racha de DQ empieza de cero.
+    // Resuming by hand is your decision: the DQ streak starts from zero.
     if (session.dqStreak) {
       session.dqStreak = 0;
       saveCounters();
     }
 
-    // La tanda anterior ya cerro (tope o parada): volver abre una nueva, con
-    // contadores, medias y cadencia de descansos a cero.
+    // The previous block has already closed (cap or stop): returning opens a new one, with
+    // counters, averages and break cadence at zero.
     if (limitReached() || session.closed) {
       startFreshTanda();
     } else if (!fatigueAt) {
       fatigueAt = Date.now();
     }
 
-    // Si la app quedo en la pantalla de resultados, A debe abrir la siguiente
-    // carrera ya; si no, hay que esperar al empujon de 25 s.
+    // If the app remained on the results screen, A must open the next race now; If not, you
+    // have to wait for the 25 s push.
     if (clickByText(['race again', 'play again', 'next race'])) {
       log('Next race: "Race Again".');
     }
@@ -7722,16 +7740,16 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Parada limpia: si hay una carrera en curso se termina y no se abre otra.
-  // Cortar en seco deja la carrera viva sin teclas, y eso es una DQ.
-  // "Carrera viva" incluye la cuenta atras: hasta la primera tecla aceptada
-  // session.typing sigue a false, pero el servidor ya nos esta cronometrando.
+  // Clean stop: if there is a race in progress, it ends and another does not open. Cutting off abruptly
+  // leaves the race alive without keys, and that is a DQ. "Live race" includes the countdown:
+  // even the first accepted key session.typing is still false, but the server is already timing
+  // us.
   function raceIsLive() {
     return !session.stopped && (session.typing || Boolean(findTypingApp()));
   }
 
-  // Foto de lo que esta pasando AHORA, no de lo que paso al abrir la carrera.
-  // La usan el panel, el diagnostico y el vigilante de 500 ms.
+  // snapshot of what is happening NOW, not of what happened when the race opened. It is used by
+  // the panel, the diagnostics and the 500 ms monitor.
   function livePhase(now = Date.now()) {
     if (session.stopped) return 'stopped';
     if (dqSeenAt && now - dqSeenAt < 20000) return 'dq';
@@ -7761,10 +7779,9 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Vigilante de carrera viva: no espera a que el bucle llegue a su siguiente
-  // comprobacion. Si el juego lleva varios segundos sin contar una tecla y esta
-  // copia esta en standby, recupera el turno ya; si la copia que escribe sigue
-  // viva, el indice avanza y esto no se dispara.
+  // Live race watchdog: Does not wait for the loop to reach its next check. If the game takes
+  // several seconds without counting a key and this instance is on standby, take over now; if
+  // the instance that is typing is still alive, the index advances and this does not fire.
   let lastLiveWarnAt = 0;
   function superviseLive() {
     if (!session.running || session.stopped || session.paused || !session.liveRound) return;
@@ -7788,11 +7805,10 @@ function dayCurveAt(at = Date.now()) {
       log(`Live watchdog: ${phase} has gone ${(silent / 1000).toFixed(1)} s without an accepted key; the race loop is still in control.`);
     }
 
-    // Ultima red antes del corte de ~12 s: si el bucle sigue vivo pero atascado
-    // (una espera larga, React remontando, un lock que no vuelve), se manda una
-    // tecla correcta. Se exige que tampoco se hayan enviado teclas en los
-    // ultimos 7 s para no duplicar una pulsacion del bucle ni romper la
-    // precision durante un stall normal.
+    // Last safety net before the ~12 s cut: if the loop is still alive but stuck (a long wait,
+    // React re-rendering, a lock that does not return), a correct key is sent. It is required
+    // that no keys have been sent in the last 7 s either, so as not to duplicate a loop press
+    // or break the accuracy during a normal stall.
     if (phase !== 'racing' || silent < CONFIG.inactivityRescueMs) return;
     if (now - (session.lastKeyAt || 0) < CONFIG.inactivityNudgeMs) return;
 
@@ -7820,8 +7836,8 @@ function dayCurveAt(at = Date.now()) {
     if (raceIsLive()) {
       if (session.paused) setPaused(false);
       if (session.stopAfterRace) {
-        // Puede ser un hueco del guardia: confirmar que la parada es tuya hace
-        // que no se retome sola al acabar el descanso.
+        // It could be a gap in the guard: confirming that the stop is yours means that it will
+        // not resume itself at the end of the break.
         session.stopManual = true;
         return;
       }
@@ -7835,10 +7851,10 @@ function dayCurveAt(at = Date.now()) {
     panic('stopped manually', 0, true);
   }
 
-  // Apagar el bot sin cortar una carrera viva: lo comparten Alt+N, Stop y Esc.
-  // Apagar a media carrera es una DQ segura, asi que se pide la parada y
-  // se apaga al terminar. No hay modo NORMAL: parar es un estado y el modo sigue
-  // siendo AUTO, asi que encenderlo otra vez es un solo clic.
+  // Turn off the bot without cutting off a live race: it is shared by Alt N, Stop and Esc.
+  // Turning off mid-race is a safe DQ, so the stop is requested and turns off when finished.
+  // There is no NORMAL mode: stopping is a state and the mode is still AUTO, so turning it on
+  // again is a single click.
   function turnOffBot() {
     if (raceIsLive()) {
       log('There is a race on screen: the bot turns off when it ends (cutting it now is a disqualification).');
@@ -7849,10 +7865,10 @@ function dayCurveAt(at = Date.now()) {
     panic('turned off from the panel', 0, true);
   }
 
-  // Marca de parada deliberada, compartida con la cola del garaje: si el bot se
-  // paro por el tope de la tanda o por Esc, el garaje no debe abrir otra carrera
-  // (saldria sin teclas y el servidor la descalifica por inactividad). Caduca
-  // sola, y volver a encenderlo (Alt+A / MODE) la borra.
+  // Deliberate stop mark, shared with the garage queue: if the bot stopped at the cap of the
+  // block or by Esc, the garage should not open another race (it would start without keys and
+  // the server would disqualify it for inactivity). It expires by itself, and turning it back
+  // on (Alt A / MODE) clears it.
   const STOP_MARK = 'ntQueue:stoppedAt';
   const LAST_STOP = 'ntQueue:lastStop';
   const STOP_HISTORY = 'ntQueue:stopHistory';
@@ -7861,9 +7877,8 @@ function dayCurveAt(at = Date.now()) {
   const STOP_HOLD_MAX = 24 * 60 * 60 * 1000;
   const BAN_CLEAR_HOLD = 'ntQueue:banClearHold';
 
-  // «Clear ban» no debe dejar que el garaje se rearme solo en el siguiente
-  // latido: la cuenta sigue siendo la misma y el usuario tiene que decidir
-  // cuando vuelve a armar la cola.
+  // “Clear ban” should not let the garage reset itself on the next heartbeat: the account remains
+  // the same and the user has to decide when to reassemble the queue.
   function banClearHeld() {
     try {
       return localStorage.getItem(BAN_CLEAR_HOLD) === '1';
@@ -7877,13 +7892,13 @@ function dayCurveAt(at = Date.now()) {
       if (on) localStorage.setItem(BAN_CLEAR_HOLD, '1');
       else localStorage.removeItem(BAN_CLEAR_HOLD);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
   }
 
-  // La retencion se calcula igual en la marca activa y en la tarjeta de la
-  // ultima parada. Una salida por resultados no debe retener horas: ese fallo
-  // ya se resuelve yendo al garaje.
+  // The retention is calculated the same on the active mark and on the last stop card. An exit
+  // by results should not retain hours: that failure is already resolved by going to the
+  // garage.
   function stopHoldMs(saved) {
     const raw = Math.min(Number(saved && saved.holdMs) || 0, STOP_HOLD_MAX);
     const hold = raw || CONFIG.queue.stopHoldMs;
@@ -7894,8 +7909,8 @@ function dayCurveAt(at = Date.now()) {
   }
 
   function activeStopInfo() {
-    // La parada retirada tampoco puede leerse por esta puerta: la limpieza
-    // vive en 86 (86-queue-page.js) y se llama antes de devolver nada.
+    // The retired stop cannot be read through this door either: cleanup lives in 86
+    // (86-queue-page.js) and is called before returning anything.
     clearRetiredCreditStop();
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
@@ -7911,7 +7926,7 @@ function dayCurveAt(at = Date.now()) {
   }
 
   function markStopped(reason, holdMs, manual = false) {
-    // Una parada nueva manda sobre la pausa manual que dejó «Clear ban».
+    // A new stop overrides the manual pause left by "Clear ban".
     setBanClearHeld(false);
     const entry = {
       at: Date.now(),
@@ -7923,21 +7938,20 @@ function dayCurveAt(at = Date.now()) {
       localStorage.setItem(STOP_MARK, JSON.stringify(entry));
       localStorage.setItem(LAST_STOP, JSON.stringify({ ...entry, clearedAt: 0, clearedBy: '' }));
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
     noteStopHistory(entry);
   }
 
-  // Una parada puede marcarse dos veces en el mismo latido (por ejemplo al
-  // volver de resultados). Se descarta el duplicado inmediato para que el
-  // resumen cuente paradas, no llamadas.
+  // A stop can be marked twice in the same heartbeat (for example when returning from results). The
+  // immediate duplicate is discarded so that the summary counts stops, not calls.
   function noteStopHistory(entry) {
     let list = [];
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_HISTORY) || '[]');
       if (Array.isArray(saved)) list = saved;
     } catch {
-      /* almacenamiento bloqueado o JSON viejo */
+      /* storage blocked or old JSON */
     }
 
     const last = list[list.length - 1];
@@ -7952,15 +7966,15 @@ function dayCurveAt(at = Date.now()) {
     try {
       localStorage.setItem(STOP_HISTORY, JSON.stringify(list));
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
   }
 
   function clearStopped() {
     try {
-      // La marca activa suele estar, pero si solo queda el registro de la
-      // ultima parada (por ejemplo tras limpiar storage o un reload a medias)
-      // hay que marcarlo igual: si no, un baneo terminal no se podria borrar.
+      // The active mark is usually there, but if only the record of the last stop remains (for
+      // example after cleaning storage or a half-reload) it must be marked the same: otherwise,
+      // a terminal ban could not be deleted.
       const raw = localStorage.getItem(STOP_MARK) || localStorage.getItem(LAST_STOP);
       const stop = raw ? JSON.parse(raw) : null;
       if (stop && Number.isFinite(Number(stop.at))) {
@@ -7975,7 +7989,7 @@ function dayCurveAt(at = Date.now()) {
       }
       localStorage.removeItem(STOP_MARK);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
   }
 
@@ -7993,8 +8007,8 @@ function dayCurveAt(at = Date.now()) {
         clearedBy: String(saved.clearedBy || ''),
         holdMs,
         manual: Boolean(saved.manual),
-        // Un baneo permanente no caduca con el reloj: solo se quita cuando el
-        // usuario borra la parada a mano (Clear ban).
+        // A permanent ban does not expire with the clock: it is only removed when the user
+        // deletes the stop by hand (Clear ban).
         terminal: Boolean(!clearedAt && looksTerminalBan(saved.reason)),
         endAt: Number(saved.at) + holdMs,
       };
@@ -8011,9 +8025,9 @@ function dayCurveAt(at = Date.now()) {
 
   let terminalBanNoted = false;
 
-  // El tipador es quien tiene el teclado: al ver el aviso se para y deja la
-  // marca que el garaje y Alt+A respetan. Se llama desde el latido y desde el
-  // vigilante de 1 s; `terminalBanNoted` evita repetir la parada en cada tick.
+  // The typist owns the keyboard: on seeing the notice it stops and leaves the
+  // mark that the garage and Alt A respect. It is called from the heartbeat and
+  // the 1 s watchdog; `terminalBanNoted` avoids repeating the stop every tick.
   function handleTerminalBan(text) {
     if (!looksTerminalBan(text)) return false;
     if (terminalBanNoted) return true;
@@ -8024,8 +8038,8 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // La fila del garaje no repite el texto tecnico entero: lo reduce a la
-  // categoria que se busca de un vistazo. El detalle sigue en el tooltip.
+  // The garage queue does not repeat the entire technical text: it reduces it to the category
+  // you are looking for at a glance. The detail continues in the tooltip.
   function stopReasonKind(reason) {
     const text = String(reason || '').toLowerCase();
     if (looksTerminalBan(text)) return { label: 'ban', warn: '2' };
@@ -8052,14 +8066,14 @@ function dayCurveAt(at = Date.now()) {
       const list = saved
         .filter((item) => item && Number.isFinite(Number(item.at)) && Number(item.at) >= cutoff)
         .slice(-STOP_HISTORY_MAX);
-      // La ventana se aplica al leer, pero tambien se escribe: sin esto las
-      // entradas viejas seguian ocupando el limite de 20 hasta que una parada
-      // nueva las empujaba fuera. La limpieza es automatica y silenciosa.
+      // The window is applied when reading, but it is also written: without this the old
+      // entries continued to occupy the limit of 20 until a new stop pushed them out. The
+      // cleaning is automatic and silent.
       if (list.length !== saved.length) {
         try {
           localStorage.setItem(STOP_HISTORY, JSON.stringify(list));
         } catch {
-          /* almacenamiento bloqueado */
+          /* storage blocked */
         }
       }
       return list;
@@ -8078,18 +8092,17 @@ function dayCurveAt(at = Date.now()) {
     return { total: list.length, counts };
   }
 
-  // Aviso para el panel del tipador (la cola no tiene panel): se deja en
-  // localStorage y el tipador lo pinta al arrancar. Vive arriba porque tambien
-  // lo usa el tipador al pararse por una racha de DQ.
+  // Notice for the typer panel (the queue does not have a panel): it is left in localStorage
+  // and the typer paints it when starting up. It lives above because the typer also uses it
+  // when stopping for a DQ streak.
   function storeNotice(text) {
     try {
       localStorage.setItem('ntQueue:notice', JSON.stringify({ text, at: Date.now() }));
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
   }
 
-  // Parada de emergencia: corta el bucle y devuelve el teclado al juego.
-  // reason se pinta en la linea de estado: el ultimo aviso debe decir POR QUE
-  // se paro, no solo que se paro.
+  // Emergency Stop: Cut the loop and return the keyboard to the game. reason is painted on the
+  // status line: the last message must say WHY it stopped, not just that it stopped.
   function panic(reason, holdMs, manual = false) {
     releaseTypingLock();
     clearPauseGuard();
@@ -8098,8 +8111,8 @@ function dayCurveAt(at = Date.now()) {
     session.stopManual = false;
     session.pauseEndsAt = 0;
 
-    // Parar tambien termina un descanso en curso: al volver con A se empieza a
-    // correr, no a esperar los minutos que quedaban.
+    // Stop also ends a break in progress: when you return with A you start running, not waiting
+    // for the remaining minutes.
     if (session.breakUntil) {
       session.breakUntil = 0;
       saveCounters();
@@ -8107,19 +8120,19 @@ function dayCurveAt(at = Date.now()) {
     try {
       localStorage.removeItem(KEYS.paused);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
-    // Parar es un estado, no un modo: no hay nada que escribir en disco ni
-    // teclado que devolver. Alt+A o el garaje lo ponen a correr otra vez.
+    // Stop is a state, not a mode: there is nothing to write to disk or keyboard to return. Alt
+    // A or the garage starts it running again.
     session.typing = false;
     session.stopped = true;
     releaseTabLease();
     fatigueAt = 0;   // session over: fatigue back to zero
     markStopped(reason || 'stopped', holdMs, manual);
 
-    // Cualquier parada cierra la tanda: se anota en el registro (Alt+H) y el
-    // aviso lleva el resumen (media, desvio, precision y DQ) que antes solo
-    // aparecia al llegar al tope.
+    // Any stop closes the block: it is noted in the log (Alt H) and the notice carries the
+    // summary (average, deviation, accuracy and DQ) that previously only appeared when
+    // reaching the stop.
     closeTanda(reason);
     const summary = tandaSummary();
     const detail = [reason || 'automation stopped; keyboard handed back to the game', summary]
@@ -8129,20 +8142,19 @@ function dayCurveAt(at = Date.now()) {
     updatePanel();
   }
 
-  // Teclas de mando. Se atienden igual si vienen del teclado de este marco o
-  // reenviadas por la ventana de arriba: el foco suele estar fuera del iframe de
-  // la carrera (la pantalla de resultados, la pagina alrededor), y alli los
-  // atajos no llegaban a este documento: Alt+A parecia muerto y no habia forma
-  // de entender por que. Devuelve true si la tecla era nuestra.
+  // Control keys. They are handled the same whether they come from the keyboard of this frame
+  // or forwarded through the window above: the focus is usually outside the race iframe (the
+  // results screen, the page around it), and there the shortcuts did not reach this document:
+  // Alt A seemed dead and there was no way to understand why. Returns true if the key was ours.
   function handleHotkey(info) {
     const key = info.key;
     const alt = Boolean(info.altKey);
     const ctrl = Boolean(info.ctrlKey);
     const meta = Boolean(info.metaKey);
 
-    // Escape: parada, disponible incluso escribiendo. En plena carrera no
-    // corta en seco (seria una DQ): deja terminar la carrera; un segundo Esc
-    // corta de inmediato.
+    // Escape: stop, available even while typing. Mid-race it does not cut off
+    // abruptly (that would be a DQ): it lets the race finish; a second Esc
+    // cuts immediately.
     if (key === 'Escape' && !ctrl && !alt && !meta) {
       if (raceIsLive() && !session.stopAfterRace) {
         requestStop();
@@ -8156,46 +8168,46 @@ function dayCurveAt(at = Date.now()) {
       return false;
     }
 
-    // Alt+S: parar sin abandonar la carrera en curso (igual que el boton).
+    // Alt S: stop without abandoning the current race (same as the button).
     if (alt && info.code === 'KeyS') {
       requestStop();
       return true;
     }
 
-    // Alt+R: vaciar el historial del panel sin tocar el localStorage a mano.
+    // Alt R: clear the panel history without touching the localStorage by hand.
     if (alt && info.code === 'KeyR') {
       clearHistory();
       return true;
     }
 
-    // Alt+Shift+C: la tendencia de precision, de cero (las carreras no se tocan).
+    // Alt Shift C: the accuracy trend, from zero (the races are not touched).
     if (alt && info.shiftKey && info.code === 'KeyC') {
       resetAccuracyTrend();
       return true;
     }
 
-    // Alt+H: las tandas cerradas, en una tabla de consola.
+    // Alt H: closed blocks, in a console table.
     if (alt && info.code === 'KeyH') {
       showTandaLog();
       return true;
     }
 
-    // Alt+T: ciclar la piel sin abrir TUNE. Funciona tambien con el foco dentro
-    // del iframe; el storage event lleva el cambio al panel del garaje.
+    // Alt T: cycle the skin without opening TUNE. It also works with focus within the iframe;
+    // the storage event brings the change to the garage panel.
     if (alt && info.code === 'KeyT') {
       cycleTheme();
       return true;
     }
 
-    // Alt+M: el mini-HUD de la barra inferior. Completo -> compacto (WPM,
-    // precision y reloj) -> oculto. Se guarda para no reaparecer tras recargar.
+    // Alt M: the mini-HUD in the bottom bar. Full -> compact (WPM, accuracy and clock) ->
+    // hidden. It is saved so as not to reappear after reloading.
     if (alt && info.code === 'KeyM') {
       cycleFootMode();
       return true;
     }
 
-    // Alt+N: parar (el viejo "off"). Se conserva el atajo aunque el modo NORMAL
-    // ya no exista: parar sigue siendo lo mismo y no hay tecla muerta.
+    // Alt N: stop (the old "off"). The shortcut is preserved even if NORMAL mode no longer
+    // exists: stopping is still the same and there is no dead key.
     if (alt && info.code === 'KeyN') {
       turnOffBot();
       return true;
@@ -8203,17 +8215,16 @@ function dayCurveAt(at = Date.now()) {
 
     if (ctrl || meta) return false;
 
-    // Reanudar tambien respeta el foco: escribir en el chat no puede relanzar
-    // el bot.
+    // Resume also respects the focus: typing in the chat cannot relaunch the bot.
     const target = info.target;
     if (target && (target.isContentEditable
       || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ''))) {
       return false;
     }
 
-    // Solo con Alt. Las teclas sueltas a/n apagaban el bot sin querer: una "n"
-    // durante la cuenta atras dejaba la carrera muda y el juego descalificaba en
-    // segundos. Alt+A vuelve a correr; no hay otra tecla de modo.
+    // Only with Alt. The released a/n keys inadvertently turned off the bot: an "n" during the
+    // countdown left the race silent and the game disqualified in seconds. Alt A runs again;
+    // There is no other mode key.
     if (!alt) return false;
     if (info.code !== 'KeyA') return false;
 
@@ -8227,9 +8238,9 @@ function dayCurveAt(at = Date.now()) {
     event.stopPropagation();
   }
 
-  // La cola de la ventana de arriba reenvia aqui las pulsaciones que ocurren
-  // fuera del marco (ahi no hay panel ni tipador). Solo se aceptan mensajes de
-  // la propia ventana de arriba y del mismo origen: cualquier otro se ignora.
+  // The queue of the window above forwards here the keystrokes that occur outside the frame
+  // (there is no panel or typer there). Only messages from the window above and from the same
+  // origin are accepted: any others are ignored.
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin) return;
     if (event.source !== window.top && event.source !== window.parent) return;
@@ -8247,23 +8258,21 @@ function dayCurveAt(at = Date.now()) {
     if (!document.body || hiddenBlocked()) return;
 
     const text = modalText();
-    // El aviso de los ficheros no siempre se pinta dentro de un `.modal`: si no
-    // hay ningun modal visible se mira el texto del marco. Esta funcion solo se
-    // llama mientras se espera a la app (marco sin carrera), asi que el barrido
-    // del body cae justo donde hace falta.
+    // The file notice is not always painted inside a `.modal`: if there is no modal visible,
+    // the text in the frame is looked at. This function is only called while waiting for the
+    // app (non-race frame), so the body sweep falls right where it is needed.
     const frameText = text || (document.body ? document.body.innerText : '');
 
-    // El servidor de la carrera cerro la conexion. El aviso trae su propia
-    // salida ("Go To Your Garage"); se toma esa y no "Try Again", porque el
-    // bundle del juego conecta ese boton a window.__reloadPage(window): recarga
-    // la pagina en vez de reconectar en el sitio y tira el estado del panel. La
-    // cola lleva la pagina entera al garaje.
+    // The race server closed the connection. The notice brings its own output ("Go To Your
+    // Garage"); that is taken and not "Try Again", because the game bundle connects that button
+    // to window.__reloadPage(window): reloads the page instead of reconnecting to the site and
+    // removes the state of the panel. The queue takes the entire page to the garage.
     if (looksLikeConnectionError(frameText)) {
       const now = Date.now();
       if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
       lastConnExitAt = now;
-      // El vigilante tarda hasta 1 s en marcar el aviso; el bucle de carrera
-      // no debe seguir tecleando a la app muerta mientras tanto.
+      // The guard takes up to 1 s to mark the notice; the race loop should not keep
+      // typing into the dead app in the meantime.
       connErrorSeenAt = now;
       log('Lost the connection to the race server: taking the game\'s way out (garage).');
       clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage']);
@@ -8271,11 +8280,11 @@ function dayCurveAt(at = Date.now()) {
       return;
     }
 
-    // Los ficheros del juego que no cargan: el propio aviso del juego ("Problem
-    // Loading Game Files / A required game file failed to load") trae su salida,
-    // "Go To Your Garage". Sin reconocerlo, el marco se quedaba muerto y habia
-    // que esperar al vigilante, minutos despues, para que recargara la pagina; el
-    // boton del juego lo resuelve en un clic y sin perder el estado del panel.
+    // Game files not loading: the game's own warning ("Problem Loading Game Files / A required
+    // game file failed to load") brings up its output, "Go To Your Garage". Without recognizing
+    // it, the frame would remain dead and we would have to wait for the guard, minutes later,
+    // to reload the page; the game button solves it in one click and without losing the state
+    // of the panel.
     if (/game file failed to load|problem loading game files/i.test(frameText)) {
       const now = Date.now();
       if (now - lastAssetClickAt < CONFIG.queue.actionCooldownMs * 2) return;
@@ -8283,15 +8292,15 @@ function dayCurveAt(at = Date.now()) {
       if (clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage', 'try again'])) {
         log('The game could not load its files: taking the way out it offers (garage).');
       }
-      // Si esto corre dentro del marco de la carrera, pulsar alli solo navega el
-      // marco. Se avisa a la ventana de arriba para que lleve la pagina entera al
-      // garaje, que es lo que hace un humano.
+      // If this runs within the frame of the race, clicking there only navigates the frame. The
+      // window above is notified to take the entire page to the garage, which is what a human
+      // does.
       try {
         if (window.top && window.top !== window) {
           window.top.postMessage({ __ntaAssetError: true }, location.origin);
         }
       } catch {
-        /* marco de otro origen */
+        /* cross-origin frame */
       }
       return;
     }
@@ -8303,7 +8312,7 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Mantiene el bucle vivo sin enviar teclas mientras esta pausado.
+  // It keeps the loop alive without sending keys while it is paused.
   async function waitWhilePaused() {
     while (session.paused && !session.stopped) {
       await preciseSleep(200);
@@ -8311,12 +8320,11 @@ function dayCurveAt(at = Date.now()) {
   }
 
   /**
-   * Detecta si el navegador esta frenando los temporizadores (pestana en
-   * segundo plano: setTimeout pasa a ir a ~1/s). Se mide el desfase real de un
-   * temporizador corto en vez de mirar document.hidden, porque dentro del iframe
-   * de la carrera visibilityState vale "hidden" SIEMPRE, aunque el panel se vea
-   * perfectamente y los temporizadores vayan finos. Midiendo el desfase se
-   * detecta justo lo que rompe la carrera, y nada mas.
+   * Detect whether the browser is throttling timers (a background tab slows
+   * setTimeout to about once a second). Measure the real drift of a short timer
+   * instead of checking document.hidden: inside the race iframe visibilityState
+   * is ALWAYS "hidden", even when the panel is visible and timers are fine.
+   * Drift detects exactly what breaks the race, and nothing else.
    */
   async function isThrottled() {
     const start = performance.now();
@@ -8324,9 +8332,9 @@ function dayCurveAt(at = Date.now()) {
     return performance.now() - start > 600;
   }
 
-  // Antes de abrir una carrera, si los temporizadores van frenados se espera a
-  // que vuelvan a ir finos: una carrera a 60 WPM con mala precision es peor que
-  // no correrla. Devuelve true si hubo que esperar.
+  // Before starting a race, if the timers are slowed down, wait for them to go fine again: a
+  // race at 60 WPM with poor accuracy is worse than not running it. Returns true if there was
+  // a wait.
   async function backgroundClockHealthy() {
     if (preciseClockKind !== 'worker') return false;
     const started = performance.now();
@@ -8335,11 +8343,11 @@ function dayCurveAt(at = Date.now()) {
   }
 
   async function waitWhileThrottled() {
-    // Con el reloj Worker la cadencia no depende de los timers de la pagina. Si
-    // el Worker no responde (CSP, pestana congelada o Worker terminado), la
-    // espera sigue siendo necesaria: en segundo plano los timers normales se
-    // frenan y la carrera saldria con DQ. No basta con que el Worker se haya
-    // creado: se comprueba que contesta antes de abrir otra carrera oculta.
+    // With the Worker clock the cadence does not depend on the page timers. If the Worker does
+    // not respond (CSP, frozen tab or Worker terminated), the wait is still necessary: ​​in the
+    // background the normal timers are stopped and the race would exit with DQ. It is not
+    // enough that the Worker has been created: it is checked that it answers before opening
+    // another hidden race.
     if (backgroundFarm() && pageHidden()) {
       if (await backgroundClockHealthy()) return false;
 
@@ -8355,8 +8363,8 @@ function dayCurveAt(at = Date.now()) {
 
     log('Precise clock unavailable in the background: waiting for the tab.');
     while (!session.stopped) {
-      // Reloj preciso para que, al volver a la pestana, la comprobacion no se
-      // quede esperando el clamp de un minuto.
+      // Precise clock so that, when returning to the tab, the check does not wait for the
+      // one-minute clamp.
       await preciseSleep(1000);
       if (!(await isThrottled())) {
         log('Timers healthy again: moving on to the next race.');
@@ -8366,25 +8374,24 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Visibilidad real de la pestana. Se pregunta a la ventana de arriba porque
-  // dentro del marco de la carrera document.visibilityState no es de fiar (lee
-  // "hidden" aunque el panel se vea). Si el marco fuera de otro origen y no se
-  // puede leer, se devuelve "visible": mejor no bloquear que quedarse esperando
-  // para siempre.
+  // Real visibility of the tab. It asks the window above because within the run frame
+  // document.visibilityState is untrustworthy (it reads "hidden" even though the panel is
+  // visible). If the frame was from another source and cannot be read, it is returned
+  // "visible": it is better not to block than to wait forever.
   function pageHidden() {
     try {
       const doc = window.top && window.top !== window ? window.top.document : document;
       if (doc && typeof doc.visibilityState === 'string') return doc.visibilityState === 'hidden';
     } catch {
-      /* marco de otro origen */
+      /* cross-origin frame */
     }
     return false;
   }
 
-  // `navigator.onLine` no garantiza que el servidor responda, pero cuando el
-  // navegador afirma que no hay red no tiene sentido gastar clics de "Race Now"
-  // ni contar rebotes: la sesion y el servidor no van a contestar. Se usa solo
-  // el valor negativo porque un falso positivo de conexion no debe parar nada.
+  // `navigator.onLine` does not guarantee that the server will respond, but when the browser
+  // claims that there is no network there is no point in spending "Race Now" clicks or counting
+  // bounces: the session and the server will not respond. Only the negative value is used
+  // because a false positive connection should not stop anything.
   function onlineNow() {
     return navigator.onLine !== false;
   }
@@ -8398,16 +8405,16 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Farmeo AFK: la pestana puede estar oculta. El reloj Worker mantiene la
-  // cadencia y la cola tambien late con el; por eso no se espera a volver al
-  // foco. Si se desactiva, se conserva el comportamiento antiguo.
+  // AFK Farming: the tab can be hidden. The Worker watch maintains the cadence and the tail
+  // also beats with it; that is why it does not wait to return to focus. If disabled, the old
+  // behavior is preserved.
   function backgroundFarm() {
     return CONFIG.queue.backgroundFarm !== false;
   }
 
-  // Interlock: con AFK estricto, una pestana oculta no abre carreras hasta que
-  // el keep-alive confirma que esta corriendo. `ready` o `blocked` no cuentan:
-  // un AudioContext suspendido no mantiene vivo el documento.
+  // Interlock: with strict AFK, a hidden tab does not open races until the keep-alive confirms
+  // that it is running. `ready` or `blocked` do not count: a suspended AudioContext does not
+  // keep the document alive.
   function afkKeepAliveConfirmed() {
     if (CONFIG.queue.afkRequireKeepAlive !== true) return true;
     if (typeof keepAliveInfo !== 'function') return false;
@@ -8418,8 +8425,8 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Separado de `hiddenBlocked` para poder probar la decision con hidden=true
-  // sin depender de que el navegador de pruebas tenga la página en segundo plano.
+  // Separated from `hiddenBlocked` to be able to test the decision with hidden=true without
+  // depending on the test browser having the page in the background.
   function afkHiddenBlocked(hidden = pageHidden()) {
     if (!hidden) return false;
     return !backgroundFarm() || !afkKeepAliveConfirmed();
@@ -8429,9 +8436,9 @@ function dayCurveAt(at = Date.now()) {
     return afkHiddenBlocked();
   }
 
-  // Con backgroundFarm activo no se abre una espera por estar oculto. Solo se
-  // espera si el modo AFK esta apagado; ahi el navegador frena los timers y la
-  // carrera se quedaria sin teclas (DQ por inactividad).
+  // With backgroundFarm active there is no wait for being hidden. It is only expected if AFK
+  // mode is off; There the browser stops the timers and the race would be left without keys (DQ
+  // due to inactivity).
   async function waitWhileHidden() {
     if (!pageHidden() || !hiddenBlocked()) return false;
 
@@ -8444,18 +8451,18 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // El modal de DQ tapa la app y no queda carrera viva. Sin esto habia que
-  // esperar al empujon de 25 s (CONFIG.idleNudgeMs) para volver a jugar.
+  // The DQ modal covers the app and there is no race left alive. Without this you had to wait
+  // for the 25 s nudge (CONFIG.idleNudgeMs) to play again.
   let lastDqClickAt = 0;
 
   function siteBlockedUntil() {
     return Number(disk.get(DQ_BLOCK_UNTIL, 0)) || 0;
   }
 
-  // El aviso de bloqueo puede salir dentro del iframe de la carrera. El
-  // vigilante de la ventana de arriba no lo ve, asi que el bloqueo tiene que
-  // quedar escrito tambien desde aqui. Si la cola ya lo anoto, no se escala dos
-  // veces: solo se copia a la sesion para que ningun camino abra otra carrera.
+  // The blocking warning can appear within the iframe of the race. The guard in the window
+  // above does not see it, so the blockade has to be written from here as well. If the queue
+  // has already noted it, it is not escalated twice: it is only copied to the session so that
+  // no path opens another race.
   function rememberFrameDqBlock() {
     let until = siteBlockedUntil();
     if (until <= Date.now()) {
@@ -8482,14 +8489,14 @@ function dayCurveAt(at = Date.now()) {
     const text = modalText();
     if (!looksDisqualified(text)) return false;
 
-    // Si el usuario paro el bot, no se pulsa Race Again por el: era justo lo
-    // que seguia abriendo carreras despues de una descalificacion. El aviso se
-    // queda quieto hasta que se reanude a mano (Alt+A / Resume).
+    // If the user stopped the bot, Race Again is not pressed for it: it was just what kept
+    // opening races after a disqualification. The prompt stays still until resumed by hand (Alt
+    // A / Resume).
     if (session.stopped) return true;
 
-    // El castigo por racha no se cierra ni se reintenta: cada intento gasta
-    // otra vuelta de las que el sitio cuenta. Se deja el aviso quieto y se
-    // guarda la espera donde la leen la cola y el bucle de carreras.
+    // The streak penalty is not closed or retried: each attempt spends another turn than the
+    // site counts. The notice is left still and the wait is saved where the queue and the
+    // racing loop read it.
     if (looksDqBlocked(text)) {
       dqBlockedNoted = true;
       const until = siteBlockedUntil();
@@ -8498,17 +8505,17 @@ function dayCurveAt(at = Date.now()) {
         return true;
       }
 
-      // La espera ya vencio y el aviso sigue pintado: se sale por el garaje.
-      // «Race Again» no se toca ni aqui: el siguiente intento lo hace la cola
-      // con su retardo, no este modal viejo.
+      // The wait has already expired and the notice is still displayed: it exits through the
+      // garage. "Race Again" is not even touched here: the next attempt is made by the queue
+      // with its delay, not this old modal.
       if (clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage'])) {
         notifyTopNeedGarage('disqualification block screen');
       }
       return true;
     }
 
-    // Con el farmeo AFK activo tambien se cierra el modal en segundo plano; si
-    // esta apagado, se deja y se vuelve al entrar en foco.
+    // With AFK farming active the background modal is also closed; If it is off, it is left and
+    // comes back into focus.
     if (hiddenBlocked()) return true;
 
     const now = Date.now();
@@ -8516,29 +8523,27 @@ function dayCurveAt(at = Date.now()) {
     lastDqClickAt = now;
     log('Disqualification modal: going to the garage, not to Try Again.');
 
-    // El garaje va PRIMERO. «Try Again» a veces esta deshabilitado y, sobre
-    // todo, vuelve a abrir una carrera desde el mismo modal; el garaje siempre
-    // esta y deja que la cola abra la siguiente con Race Now. La etiqueta real
-    // puede ser «Garage», «Go To Garage» o «Go To Your Garage».
+    // The garage goes FIRST. "Try Again" is sometimes disabled and, above all, reopens a race
+    // from the same modal; The garage is always there and let the queue open the next one with
+    // Race Now. The actual label can be "Garage", "Go To Garage" or "Go To Your Garage".
     if (clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage'])) {
-      // Ojo: dentro del marco, ese boton navega el MARCO y dejaria un garaje
-      // incrustado en /race. Se avisa a la ventana de arriba para que navegue
-      // la pagina entera, como haria un humano.
+      // Beware: within the frame, that button navigates the FRAME and would leave a garage
+      // embedded in /race. The window above is notified to navigate the entire page, as a human
+      // would do.
       notifyTopNeedGarage('disqualification screen');
       return true;
     }
 
-    // Solo si el modal no ofrece garaje se usa la salida de reintento.
+    // Only if the modal does not offer garage is the retry output used.
     if (clickByText(['try again', 'race again', 'play again', 'next race'])) return true;
     return true;
   }
 
-  // La conexion con el servidor de la carrera se cerro a mitad de carrera. El
-  // modal tapa la app y las teclas ya no llegan; el reloj y los caracteres de
-  // esta copia dejan de describir lo que paso en el servidor, asi que la
-  // carrera no se apunta. Se toma la salida que ofrece el juego (garaje) y se
-  // avisa a la ventana de arriba para que navegue la pagina entera. "Try Again"
-  // no se usa: el bundle lo conecta a __reloadPage, no a un reconnect.
+  // The connection to the race server was closed mid-race. The modal covers the app and the
+  // keys no longer reach; The clock and characters in this instance no longer describe what
+  // happened on the server, so the race is not recorded. The exit offered by the game (garage)
+  // is taken and the window above is notified to navigate the entire page. "Try Again" is not
+  // used: the bundle connects it to __reloadPage, not a reconnect.
   function abandonRaceForConnectionError() {
     session.typing = false;
 
@@ -8552,12 +8557,12 @@ function dayCurveAt(at = Date.now()) {
     return false;
   }
 
-  // Un CAPTCHA del juego tapa la carrera y hace que las teclas se ignoren: es
-  // justo el sintoma que el bucle confundia con "la carrera dejo de aceptar
-  // entrada", y lo cerraba dando la carrera por perdida. La frase es del bundle
-  // y vive en el documento que pinta el aviso (el marco), asi que se busca aqui
-  // y se avisa a la ventana de arriba, que es la que puede pausar la cola y —mas
-  // importante— dejar de recargar mientras lo resuelves.
+  // A CAPTCHA in the game covers the race and causes the keys to be ignored: it is exactly the
+  // symptom that the loop confused with "the race stopped accepting input", and closed it,
+  // giving the race as lost. The phrase is from the bundle and lives in the document that
+  // paints the notice (the frame), so it is searched here and the window above is notified,
+  // which is the one that can pause the queue and - more importantly - stop reloading while you
+  // solve it.
   function captchaOnScreen() {
     if (/captcha is not resolved/i.test(modalText())) return true;
     const body = document.body ? document.body.innerText : '';
@@ -8574,7 +8579,7 @@ function dayCurveAt(at = Date.now()) {
           window.top.postMessage({ __ntaCaptcha: true }, location.origin);
         }
       } catch {
-        /* marco de otro origen */
+        /* cross-origin frame */
       }
     }
 
@@ -8583,7 +8588,7 @@ function dayCurveAt(at = Date.now()) {
 
     while (!session.stopped && Date.now() < deadline) {
       await preciseSleep(1500);
-      // Al quedar resuelto, el juego pinta "Validated! Play on." con su Continue.
+      // When it is solved, the game paints "Validated! Play on." with your Continue.
       clickCaptchaContinue(document);
       if (!captchaOnScreen()) {
         log('CAPTCHA solved; back to the race.');
@@ -8594,8 +8599,8 @@ function dayCurveAt(at = Date.now()) {
     return false;
   }
 
-  // Aviso a la ventana de arriba: "esto necesita navegar de verdad". Con tope,
-  // porque el modal sigue en pantalla hasta que la pagina se va.
+  // Notice to the window above: "this needs real browsing." Capped, because the modal remains
+  // on the screen until the page leaves.
   let lastNeedGarageAt = 0;
   function notifyTopNeedGarage(reason) {
     try {
@@ -8610,11 +8615,11 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Y si este documento acabo en /login, la sesion murio para el marco: el juego
-  // no va a aparecer aqui y la pantalla de entrar no se resuelve desde dentro.
-  // Mismo canal, tercera razon: la cola lleva la ventana entera a /login, donde
-  // ya sabe reintentar el SSO, en vez de dejar que el vigilante recargue a los
-  // 4 minutos o que el tipador espere una carrera que no existe.
+  // And if this document ended up in /login, the session died for the frame: the game will not
+  // appear here and the login screen is not resolved from within. Same channel, third reason:
+  // the queue takes the entire window to /login, where it already knows to retry SSO, instead
+  // of letting the guard reload after 4 minutes or the typer waiting for a race that does not
+  // exist.
   let lastNeedLoginAt = 0;
   function notifyTopNeedLogin() {
     try {
@@ -8624,19 +8629,18 @@ function dayCurveAt(at = Date.now()) {
       lastNeedLoginAt = now;
       window.top.postMessage({ __ntaNeedLogin: true }, location.origin);
     } catch {
-      /* marco de otro origen */
+      /* cross-origin frame */
     }
   }
 
-  // El modal de DQ vive en la ventana de arriba (lo cierra la cola). Si esa
-  // ventana no tiene la cola viva (script recien actualizado, pestana abierta
-  // antes de instalarlo), el tipador se quedaba en «waiting» para siempre con el
-  // modal delante y sin decir por que. Mismo origen: se cierra tambien desde el
-  // marco de la carrera; si el marco es de otro origen, se ignora y la cola
-  // sigue siendo la unica que lo toca.
-  // Este cierre es el ultimo recurso, no el primero: la cola tiene su propio
-  // respiro humano (3-9 s) y es la que debe pulsar. Aqui se espera unos segundos
-  // para no adelantarse; si la cola esta viva, el modal ya no estara.
+  // The DQ modal lives in the window above (it is closed by the queue). If that window does not
+  // have a live queue (newly updated script, open tab before installing it), the typer would
+  // remain "waiting" forever with the modal in front of it and without saying why. Same origin:
+  // it is also closed from the race frame; If the frame is from another source, it
+  // is ignored and the queue remains the only one that touches it. This closure is the last
+  // resort, not the first: the queue has its own human respite (3-9 s) and is the one that must
+  // press. Here you wait a few seconds so as not to get ahead of yourself; if the queue is
+  // alive, the modal will no longer be there.
   const DQ_TOP_GRACE_MS = 7000;
   let dqTopSeenAt = 0;
 
@@ -8645,7 +8649,7 @@ function dayCurveAt(at = Date.now()) {
     try {
       topDoc = window.top && window.top !== window ? window.top.document : null;
     } catch {
-      return false;   // otro origen: no se puede (ni se debe) tocar
+      return false;   // cross-origin: must not (and cannot) be touched
     }
     if (!topDoc || !topDoc.body) return false;
     if (!looksDisqualified(modalText(topDoc))) {
@@ -8653,19 +8657,19 @@ function dayCurveAt(at = Date.now()) {
       return false;
     }
 
-    // Con el farmeo AFK activo se toca tambien en segundo plano; si esta
-    // apagado, el respiro empieza al volver, no durante la ausencia.
+    // With AFK farming active it is also played in the background; If it is off, the breather
+    // starts when you return, not during the absence.
     if (hiddenBlocked()) {
       dqTopSeenAt = 0;
       return true;
     }
 
-    // Se vio el modal: se le da margen a la cola antes de tocarlo nosotros.
+    // The modal was seen: the queue is given margin before we touch it.
     if (!dqTopSeenAt) dqTopSeenAt = Date.now();
     if (Date.now() - dqTopSeenAt < DQ_TOP_GRACE_MS) return true;
 
-    // Respiro mas largo que el de la cola: si el primer clic no navega (boton
-    // muerto), reintentar cada 3 s desde aqui parecia un metronomo.
+    // Respirator longer than the queue: if the first click does not navigate (dead button),
+    // retrying every 3 s from here seemed like a metronome.
     const now = Date.now();
     if (now - lastDqClickAt < CONFIG.queue.actionCooldownMs * 2) return true;
     lastDqClickAt = now;
@@ -8682,7 +8686,7 @@ function dayCurveAt(at = Date.now()) {
       return !style || (style.display !== 'none' && style.visibility !== 'hidden');
     });
 
-    // Garage antes que Race Again: el modal de DQ debe salir por el garaje.
+    // Garage before Race Again: DQ's modal must exit through the garage.
     const target = buttons.find((el) => /garage/.test(normalize(el.textContent))) || buttons[0];
     if (!target) return false;
     target.click();
@@ -8697,17 +8701,17 @@ function dayCurveAt(at = Date.now()) {
     let lockWaitAt = 0;
 
     while (!session.stopped) {
-      // El Web Lock solo se tiene mientras esta copia puede escribir. Si el
-      // lease cambia a otra pestaña, se suelta aqui; si no se tiene y el turno
-      // es de esta, se pide antes de seguir esperando la pantalla.
+      // The Web Lock is only held while this instance can write. If the lease changes to another
+      // tab, it is released here; If it is not available and the turn is this one, it is
+      // requested before continuing to wait for the screen.
       if (standbyActive()) {
         if (typingLockHeld) releaseTypingLock();
       } else if (!typingLockHeld && !(await acquireTypingLock())) {
         if (!lockWaitAt) lockWaitAt = Date.now();
-        // Si ya hay una carrera en pantalla y el lock sigue en una pestaña que
-        // no escribe, esperar indefinidamente deja la carrera sin teclas. Se
-        // recupera solo cuando la app ya existe; antes de abrir carrera no se
-        // toca el lock de la otra pestaña.
+        // If there is already a race on the screen and the lock is still on a tab that does not
+        // write, waiting indefinitely leaves the race without keys. It is recovered only when
+        // the app already exists; Before opening race, the lock of the other tab is not
+        // touched.
         if (findTypingApp() && Date.now() - lockWaitAt >= 3000) {
           log('Waiting for the race screen: the typing lock is stale; taking it back.');
           if (await acquireTypingLock({ steal: true })) {
@@ -8732,8 +8736,8 @@ function dayCurveAt(at = Date.now()) {
         announced = true;
       }
 
-      // Si la ruta cambia a /login sin recargar (SPA), boot() no vuelve a
-      // correr: se avisa desde aqui, que es el unico latido vivo del marco.
+      // If the path changes to /login without reloading (SPA), boot() does not run again: it is
+      // notified from here, which is the only live heartbeat of the framework.
       if (location.pathname.startsWith('/login')) {
         notifyTopNeedLogin();
         await preciseSleep(CONFIG.pollMs);
@@ -8745,17 +8749,15 @@ function dayCurveAt(at = Date.now()) {
         if (!recoverFromDqModal() && !closeDqModalInTopFrame()) handleBlockingModal();
       }
 
-      // Castigo por racha: no se pulsa nada mientras dure. Sin esto el empujon
-      // de los 25 s buscaba un boton de carrera por detras del aviso y el
-      // garaje volvia a abrir una carrera en pleno bloqueo.
+      // Streak penalty: nothing is pressed for the duration. Without this, the 25 s push looked
+      // for a race button behind the notice and the garage reopened a race in full blocking.
       if (siteBlockedUntil() > Date.now()) {
         await preciseSleep(CONFIG.pollMs);
         continue;
       }
 
-      // Sin carrera en pantalla durante un rato (descanso largo, recarga,
-      // modal): se empuja la interfaz. Antes esto se quedaba esperando para
-      // siempre y habia que refrescar a mano.
+      // Without a race on the screen for a while (long rest, reload, modal): the interface is
+      // pushed. Before this would wait forever and you had to refresh it by hand.
       if (!hiddenBlocked() && siteBlockedUntil() <= Date.now() && Date.now() - lastNudge > CONFIG.idleNudgeMs) {
         lastNudge = Date.now();
         if (clickByText(['race now', 'race again', 'play again', 'next race'])) {
@@ -8768,8 +8770,8 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
-  // Prueba a escribir el siguiente caracter correcto hasta que la carrera
-  // acepte entrada. Evita el desfase de escribir durante la cuenta atras.
+  // Try typing the next correct character until the race accepts input. Avoid typing delay
+  // during the countdown.
   async function waitForRaceStart(app) {
     const deadline = Date.now() + CONFIG.maxWaitStartMs;
     let previousAttemptAt = 0;
@@ -8781,18 +8783,18 @@ function dayCurveAt(at = Date.now()) {
       await waitWhilePaused();
       if (session.stopped) break;
 
-      // El aviso de conexion puede aparecer durante la cuenta atras. Sin esto
-      // se seguian probando teclas durante maxWaitStartMs (3 min) en una app
-      // que ya estaba muerta detras del modal.
+      // The connection prompt may appear during the countdown. Without this, keys were still
+      // being tried for maxWaitStartMs (3 min) in an app that was already dead behind the
+      // modal.
       if (connErrorSeenAt && Date.now() - connErrorSeenAt < CONFIG.queue.connectionFreshMs) {
         abandonRaceForConnectionError();
         return false;
       }
 
-      // React puede remontar el componente durante la cuenta atras: la
-      // referencia vieja ya no recibe teclas y el bucle se quedaba hasta 3 min
-      // (maxWaitStartMs) mandandolas al vacio. Se vuelve a localizar antes de
-      // escribir, que es lo mismo que ya hace el bucle de la carrera.
+      // React can trace the component during the countdown: the old reference no longer
+      // receives keys and the loop stayed up to 3 min (maxWaitStartMs) sending them to the
+      // void. It is located again before writing, which is the same thing that the race loop
+      // already does.
       const live = findTypingApp();
       if (live && live !== app) app = live;
 
@@ -8811,10 +8813,9 @@ function dayCurveAt(at = Date.now()) {
         session.lastAcceptedAt = Date.now();
       }
 
-      // Otra copia esta escribiendo: aqui no se manda ni la tecla de sondeo.
-      // Si la carrera lleva demasiado sin avanzar, esa copia no esta haciendo
-      // su trabajo: se recupera el turno antes de que el servidor DQ por
-      // inactividad.
+      // another instance is writing: not even the polling key is sent here. If the race has not
+      // advanced for too long, that instance is not doing its job: the turn is recovered before the
+      // DQ server due to inactivity.
       if (standbyActive()) {
         if (typingLockHeld) releaseTypingLock();
         if (Date.now() - lastProgressAt >= CONFIG.guard.standbyRescueMs) {
@@ -8825,10 +8826,10 @@ function dayCurveAt(at = Date.now()) {
         continue;
       }
 
-      // La tecla de sondeo tambien es una tecla: no sale sin el Web Lock. Si
-      // otra pestaña lo tiene, esta espera en vez de escribir a la vez. Si la
-      // app ya esta en pantalla y el lock no vuelve, se recupera para no dejar
-      // la cuenta atras sin teclas.
+      // The poll key is also a key: it does not exit without the Web Lock. If another tab has
+      // it, it waits instead of writing at the same time. If the app is already on the screen
+      // and the lock does not return, it is recovered so as not to leave the countdown without
+      // keys.
       if (!typingLockHeld && !(await acquireTypingLock())) {
         if (!lockWaitAt) lockWaitAt = Date.now();
         if (findTypingApp() && Date.now() - lockWaitAt >= 3000) {
@@ -8849,34 +8850,34 @@ function dayCurveAt(at = Date.now()) {
 
       const attemptAt = Date.now();
 
-      // Sondeo con retorno: si la tecla no salio (componente muerto), el indice
-      // que avance despues no es merito de esta copia.
+      // Polling with return: if the key did not come out (dead component), the index that
+      // advances later is not worth this instance.
       const probed = press(app, content[index]);
 
       if (probed && await waitForIndexChange(app, index, CONFIG.probeMs)) {
-        // Nitro Type cronometra desde que se apaga el semaforo. La tecla solo
-        // se acepta desde ese instante, asi que el cambio cayo entre el
-        // intento anterior y este: el punto medio es la mejor estimacion y
-        // hace que el panel marque lo mismo que el juego al terminar.
+        // Nitro Type clocks from when the traffic light goes out. The key is only accepted from
+        // that moment, so the change fell between the previous attempt and this one: the
+        // midpoint is the best estimate and makes the panel mark the same as the game at the
+        // end.
         const bracket = previousAttemptAt ? attemptAt - previousAttemptAt : CONFIG.probeMs;
         session.startedAt = attemptAt - clamp(bracket / 2, 0, CONFIG.startLagMaxMs);
-        // Ciclo medido desde el arranque de la carrera anterior: es la base de la
-        // estimacion de lo que queda de tanda.
+        // Cycle measured from the start of the previous race: it is the basis of the estimate
+        // of what remains of the block.
         noteRaceStart(session.startedAt);
         session.chars++;
         session.correct++;
         noteKeystroke(true);
         session.total = content.length;
         session.pos = index + 1;
-        // Desde donde se cuenta esta carrera: el guardia mide con esto, no con
-        // el indice absoluto de la leccion.
+        // From where this race is counted: the guard measures with this, not with the absolute
+        // index of the lesson.
         session.startIndex = index;
         session.lastLogAt = session.startedAt;
         session.lastKeyAt = Date.now();
         session.lastAcceptedAt = Date.now();
         session.typing = true;
-        // Variacion por carrera, sorteada aqui: la tanda mantiene su objetivo y
-        // esta carrera es un poco mas rapida o mas lenta que la anterior.
+        // Variation by race, drawn here: the block maintains its objective and this race is a
+        // little faster or slower than the previous one.
         const race = rollRaceDrift();
         const rampStep = Math.min(session.races + 1, Math.max(1, CONFIG.calibration.rampRaces));
         log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${race.accuracy.toFixed(1)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
@@ -8889,11 +8890,11 @@ function dayCurveAt(at = Date.now()) {
     return false;
   }
 
-  // El juego entra a otra carrera desde los resultados por DOS caminos: el
-  // boton «Race Again» y un listener global de Enter. Son independientes, asi
-  // que cuando el boton sigue en pantalla pero ya no responde (una capa encima,
-  // un remontaje a medias) Enter puede seguir abriendo la carrera. Se despacha
-  // sobre `document`: no escribe en un input aunque haya uno con el foco.
+  // The game enters another race from the results in TWO ways: the "Race Again" button and a
+  // global Enter listener. They are independent, so when the button is still on the screen but
+  // no longer responds (a layer on top, a half-assembling) Enter can continue opening the race.
+  // It is dispatched on `document`: it does not write to an input even if there is one with
+  // focus.
   function pressNextRaceKey() {
     document.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'Enter',
@@ -8907,7 +8908,7 @@ function dayCurveAt(at = Date.now()) {
     if (siteBlockedUntil() > Date.now()) return false;
     if (clickByText(['race again', 'play again', 'next race'])) return true;
 
-    // Sin boton que pulsar, queda el otro camino.
+    // Without a button to press, there is the other path.
     pressNextRaceKey();
     return false;
   }
@@ -8921,25 +8922,23 @@ function dayCurveAt(at = Date.now()) {
         const content = getContent(app);
         if (content && content !== previousContent) return true;
       }
-      // Reloj preciso: en segundo plano el setTimeout normal se clampa a 1 s y
-      // esta espera de 3 s se quedaba sin comprobaciones utiles.
+      // Precise clock: in the background the normal setTimeout is clamped to 1 s and this 3 s
+      // wait was left without useful checks.
       await preciseSleep(100);
     }
     return false;
   }
 
   /**
-   * Descanso entre carreras. Se espera ANTES de pulsar "Race Again": es el
-   * unico punto del bucle en el que no hay carrera en curso, asi que no se
-   * pierde ninguna tecla ni se queda el marcador a medias.
-   * @returns {Promise<boolean>} true si se ha descansado.
+   * Break between races. Wait BEFORE clicking "Race Again": it is the only
+   * point in the loop with no race in progress, so no key is lost and the
+   * scoreboard is never left half done.
+   * @returns {Promise<boolean>} true when a break was taken.
    */
   async function takeBreakIfDue() {
-    // Los contadores de la carrera (races/blockRaces) ya los lleva finishRace:
-    // aqui solo se decide si toca descanso.
-    //
-    // Tope de tanda: se cierra aqui para no abrir un descanso justo antes de
-    // parar. El bucle comprueba limitReached() al volver y para la tanda.
+    // finishRace already keeps the race counters, so this only decides whether
+    // it is time to rest. A stop limit is checked here so a break is not opened
+    // just before stopping; the loop checks limitReached() on return.
     if (limitReached()) return false;
 
     const { breaks } = CONFIG;
@@ -8965,14 +8964,14 @@ function dayCurveAt(at = Date.now()) {
 
     while (!session.stopped && Date.now() < session.breakUntil) {
       await waitWhilePaused();
-      // Reloj preciso: con la pestana oculta, un temporizador normal tarda hasta
-      // un minuto en despertar y el descanso se alargaba de mas.
+      // Precise clock: with the hidden tab, a normal timer takes up to a minute to wake up and
+      // the break was extended too long.
       await preciseSleep(250);
     }
 
     session.breakUntil = 0;
     saveCounters();
-    // Si te has parado durante el descanso, el ultimo aviso es el PANIC.
+    // If you have stopped during the break, the last warning is the PANIC.
     if (!session.stopped) {
       log('Break over; next race.');
       beep('resume');
@@ -8981,8 +8980,8 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Un descanso que estaba en curso cuando la app se recargo se retoma aqui:
-  // el bucle no puede abrir carrera hasta que termine.
+  // A break that was in progress when the app reloaded is resumed here: the loop cannot open
+  // the race until it ends.
   async function waitWhileSiteBlocked() {
     let until = siteBlockedUntil();
     if (until <= Date.now()) return false;
@@ -9016,8 +9015,8 @@ function dayCurveAt(at = Date.now()) {
 
     while (!session.stopped && Date.now() < session.breakUntil) {
       await waitWhilePaused();
-      // Reloj preciso: con la pestana oculta, un temporizador normal tarda hasta
-      // un minuto en despertar y el descanso se alargaba de mas.
+      // Precise clock: with the hidden tab, a normal timer takes up to a minute to wake up and
+      // the rest lasted too long.
       await preciseSleep(250);
     }
 
@@ -9028,41 +9027,40 @@ function dayCurveAt(at = Date.now()) {
   }
 
   /**
-   * Autocalibrado del ritmo. Ni la simulacion ni las constantes fijas pueden
-   * modelar el hueco real del arranque ni la mezcla de pausas de cada leccion:
-   * medido en el juego, las carreras salian de media un 5,7% por debajo del
-   * objetivo. Si eso pasa, el factor se corrige solo; se mueve despacio (35%
-   * del error) y con tope +/-10% para no perseguir la varianza de una carrera
-   * suelta, que es de varios puntos por las pausas de 520-1200 ms.
+   * Pace self-calibration. Neither simulation nor fixed constants can model the
+   * real start gap or each lesson's mix of pauses: in the game, races averaged
+   * 5.7% below target. When that happens the factor corrects itself; it moves
+   * slowly (35% of the error) and is capped at +/-10% so it does not chase the
+   * variance of one race, which is several points from 520-1200 ms pauses.
    */
-  // Formula unica del autocalibrado: `base` es el trim antes de la carrera,
-  // `achieved` el WPM que se corrige (modelo al cerrar, oficial si ya llego) y
-  // `target` el objetivo de ESA carrera. No vale el actual: la cola avanza la
-  // serie al cerrar, asi que cuando llega el paquete ya es el de la siguiente.
+  // Unique autocalibration formula: `base` is the trim before the race, `achieved` is the WPM
+  // that is corrected (model at closing, official if it has already arrived) and `target` is
+  // the objective of THAT race. The current one is not valid: the queue advances the series
+  // when closing, so when the packet arrives it is already the next one.
   function trimFor(achieved, base, target = raceWpm()) {
     if (!Number.isFinite(achieved) || achieved <= 0) return base;
     if (!Number.isFinite(target) || target <= 0) return base;
-    // trim multiplica el RETARDO (ver baseDelay), asi que un trim pequeno
-    // escribe mas rapido: el techo del juego se respeta con un SUELO, no con un
-    // techo. Estaba al reves -se limitaba el trim alto, que solo frena- y el
-    // suelo fijo de 0.9 dejaba planificar hasta un 11% por encima del objetivo:
-    // con 115 de objetivo y 120 de techo, casi 128 WPM, que es lo que el
-    // gobernador tenia que frenar en vivo carrera tras carrera.
+    // trim multiplies the DELAY (see baseDelay), so a small trim types faster:
+    // the game ceiling is respected with a FLOOR, not with a ceiling. It was
+    // backwards - the high trim was limited, which only slows down - and the
+    // fixed 0.9 floor let plans run up to 11% above target: with a 115 target
+    // and a 120 ceiling, almost 128 WPM, which is what the governor had to stop
+    // in live race after race.
     const minTrim = Math.max(0.9, target / paceCap());
     return clamp(base * Math.pow(achieved / target, 0.35), minTrim, 1.1);
   }
 
   function autocalibrate(row = null) {
-    // Cada cierre apunta su propia calibracion o ninguna: la de la carrera
-    // anterior ya no puede recibir un paquete que llegue tarde.
+    // Each closure points its own calibration or none: the one from the previous run can no
+    // longer receive a packet that arrives late.
     session.trimAt = 0;
-    if (session.correct < 100) return;   // carrera cortada: muestra insuficiente
+    if (session.correct < 100) return;   // cut race: not enough sample
 
     const achieved = wpmNow();
     if (!achieved) return;
 
-    // Si la fila ya trae el paquete oficial (llego antes de cerrar), se usa
-    // ese: la calibracion persigue el reloj del juego, no el del modelo.
+    // If the line already has the official packet (it arrived before closing), that is used:
+    // the calibration follows the game clock, not the model clock.
     const official = row ? Number(row.serverWpm) : NaN;
     const sample = Number.isFinite(official) && official > 0 ? official : achieved;
 
@@ -9077,32 +9075,31 @@ function dayCurveAt(at = Date.now()) {
       try {
         localStorage.setItem(KEYS.trim, String(next));
       } catch {
-        /* almacenamiento lleno o bloqueado */
+        /* storage full or blocked */
       }
     }
     if (row) {
-      // Se apunta el trim ya aplicado: la foto y la memoria no pueden contar
-      // cosas distintas si la pagina se recarga justo despues.
+      // The trim already applied is noted: the snapshot and the memory cannot tell different
+      // things if the page is reloaded right after.
       session.trimAt = Number(row.at) || 0;
       session.trimBase = base;
       session.trimApplied = session.trim;
       session.trimTarget = target;
-      // La foto de la tanda guarda la calibracion pendiente: el paquete puede
-      // llegar despues de la recarga que hace la cola entre carreras.
+      // The snapshot of the block saves the pending calibration: the packet can arrive after the
+      // reload that makes the queue between races.
       saveCounters();
     }
   }
 
   /**
-   * Cierra la carrera y deja lista la siguiente.
-   * @returns {Promise<boolean>} true si hay carrera nueva.
+   * Close the race and prepare the next one.
+   * @returns {Promise<boolean>} true when there is a new race.
    */
-  // Una DQ no se puede deshacer (la decide el servidor), pero si se puede
-  // llevar la cuenta: a las 5 seguidas Nitro Type bloquea la cuenta unos
-  // minutos, asi que a la segunda se para el bot en vez de encadenar.
-  // Decisión pura del guardián AFK: una DQ cuenta como consecuencia del freeze
-  // solo si AFK estaba activo y el último freeze es reciente. Se expone en
-  // debug para probar la decisión sin fabricar una DQ real.
+  // A DQ cannot be undone (it is decided by the server), but you can keep track: after 5 in a
+  // row Nitro Type blocks the account for a few minutes, so the second time it stops the bot
+  // instead of chaining. Pure AFK Keeper Decision: A DQ counts as a consequence of the freeze
+  // only if AFK was active and the last freeze is recent. It is exposed in debug to test the
+  // decision without creating a real DQ.
   function afkFreezeGuardDecision(now = Date.now()) {
     const freeze = typeof refreshAfkFreezeStats === 'function' ? refreshAfkFreezeStats() : afkFreezeStats;
     const recent = Boolean(freeze && freeze.lastAt && now - freeze.lastAt < 15 * 60000);
@@ -9117,8 +9114,8 @@ function dayCurveAt(at = Date.now()) {
     session.dqStreak++;
     session.dqCount++;
     saveCounters();
-    // La racha limpia del dia vuelve a cero y se guarda cuando fue: el resumen
-    // del dia lo ensena para saber si el ritmo esta aguantando hoy.
+    // The clean streak of the day returns to zero and is saved when it was: the summary of the
+    // day shows it to know if the pace is holding today.
     todayBump({ dq: 1, resetClean: true, dqAt: Date.now() });
     log(`Disqualification #${session.dqStreak} in a row; not recorded in the history.`);
     noteFlight('dq', `#${session.dqStreak} in a row`);
@@ -9126,8 +9123,8 @@ function dayCurveAt(at = Date.now()) {
       notifyUser('Nitro Wraith: disqualification', `Race disqualified (${session.dqStreak} in a row).`, 'dq');
     }
 
-    // Correlacion freeze -> DQ: si el contador de freezes se movio hace poco y
-    // AFK estaba abierto, esta DQ es la senal para dejar de farmear a ciegas.
+    // Freeze -> DQ correlation: if the freeze counter moved recently and AFK was open, this DQ
+    // is the signal to stop blind farming.
     const afkGuard = afkFreezeGuardDecision();
     if (afkGuard.tripped) {
       const text = `AFK safety guard: a disqualification followed a freeze (${afkGuard.minutes} min ago). AFK farming was turned off; keep-alive is left as it was.`;
@@ -9138,15 +9135,15 @@ function dayCurveAt(at = Date.now()) {
       if (typeof notifyUser === 'function') notifyUser('Nitro Wraith: AFK safety guard', text, 'afk-guard');
     }
 
-    // A la cuarta se para: la quinta ya es el bloqueo del sitio. Dos o tres DQ
-    // seguidas paran el tiempo suficiente para que algo se arregle (assets,
-    // sesion, una carrera abierta sin manos), pero no se juega la quinta.
+    // The fourth time it stops: the fifth time is the blocking of the site. Two or three DQs in
+    // a row stop long enough for something to be fixed (assets, session, an open race without
+    // hands), but the fifth is not played.
     if (session.dqStreak >= CONFIG.dqStopStreak) {
       storeNotice(`Stopped after ${session.dqStreak} disqualifications in a row, before the site blocks the account. Press Alt+A to restart.`);
       beep('block');
-      // Seis horas de retencion: si la parada fuera de 10 min, el garaje volveria
-      // a abrir carrera solo y la quinta DQ llegaria igual. Solo la deshace una
-      // accion tuya (MODE / Alt+A).
+      // Six hours of retention: if the stop was 10 minutes, the garage would reopen the race on
+      // its own and the fifth DQ would arrive the same. Only one action from you (MODE / Alt A)
+      // undoes it.
       panic('DQ streak: stopped before the site block (5 in a row)', 6 * 3600000);
       return;
     }
@@ -9161,8 +9158,8 @@ function dayCurveAt(at = Date.now()) {
       beep('break');
     }
 
-    // Y las siguientes carreras salen mas despacio: nadie que acaba de perder
-    // una vuelve a la misma cadencia en la carrera siguiente.
+    // And the following races come out more slowly: no one who has just lost one returns to the
+    // same cadence in the next race.
     session.carefulRaces = Math.max(session.carefulRaces, 2);
     updatePanel();
   }
@@ -9171,20 +9168,19 @@ function dayCurveAt(at = Date.now()) {
   /* ==========================================================================
    * 8.B RESULTADO DE LA CARRERA (puesto y premio)
    * ========================================================================== */
-  // El juego publica el resultado dentro del marco de la carrera: su objeto
-  // `server` emite `update` con los corredores y, en el nuestro, `progress`
-  // (cuando cruzo la meta) y las lineas de premio `rewards.cashBonuses` /
-  // `rewards.xpBonuses`. Es la misma fuente que usa el marcador del juego, asi
-  // que no se inventa nada: si no hay dato, la fila del panel no aparece.
-  let resultServerObj = null;      // el `server` al que esta suscrito el listener
+  // The game publishes the result within the race frame: its `server` object emits
+  // `update` with the runners and, in ours, `progress` (when ours crosses the finish line) and the
+  // reward lines `rewards.cashBonuses` / `rewards.xpBonuses`. It is the same source the game
+  // scoreboard uses, so nothing is invented: if there is no data, the panel row does not
+  // appear.
+  let resultServerObj = null;      // the `server` the listener is subscribed to
   let resultServerHandler = null;
   let pendingResult = null;
-  // El nombre del evento que publica el juego. Si una version lo renombra, se
-  // cambia aqui y quedan cubiertos el alta y la baja del listener.
+  // The name of the event that publishes the game. If a version renames it, it is changed here
+  // and the registration and deletion of the listener are covered.
   const RESULT_EVENT = 'update';
-  // WPM del paquete de meta pendiente de fila (llega antes que `recordRace`) y
-  // clave de la carrera ya muestreada, para que los update repetidos no lo
-  // reescriban.
+  // WPM from the finish packet waiting for a row (arrives before `recordRace`) and race key already sampled,
+  // so that repeated updates do not rewrite it.
   let pendingServerWpm = null;
   let serverWpmKey = '';
 
@@ -9196,15 +9192,12 @@ function dayCurveAt(at = Date.now()) {
     return `${n}${['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
   };
 
-  // `rewards.current` es el USUARIO ya actualizado (dinero y XP TOTALES de la
-  // cuenta), no el premio de la carrera. El premio son las lineas que suma el
-  // marcador del juego: `cashBonuses` (o `bonuses` en la version vieja) y
-  // `xpBonuses`. Antes se leia `current` y el panel ensenaba el saldo de la
-  // cuenta como si fuera el premio ("+$167.765.912 · +1.292.392 xp"), y el
-  // resumen del dia sumaba esa burrada.
-  // Cada linea puede venir como numero o como `{ cash, experience }` (el
-  // marcador del juego contempla las dos formas), asi que se lee el campo que
-  // toca segun el mapa.
+  // `rewards.current` is the already updated USER (TOTAL account money and XP), not the race
+  // reward. the reward is the lines added to the game scoreboard: `cashBonuses` (or `bonuses` in
+  // the old version) and `xpBonuses`. Before it read 'current' and the panel showed the account
+  // balance as if it were the reward ("$167,765,912 · 1,292,392 xp"), and the daily summary
+  // added up that nonsense. Each line can come as a number or as `{ cash, experience }` (the
+  // game scoreboard includes both forms), so the right field is read from the map.
   function bonusTotal(map, field) {
     if (!map || typeof map !== 'object') return 0;
     let total = 0;
@@ -9220,30 +9213,28 @@ function dayCurveAt(at = Date.now()) {
     const rewards = racer && racer.rewards;
     if (!rewards || typeof rewards !== 'object') return { cash: 0, xp: 0 };
 
-    // `bonuses` es el nombre viejo del mapa de dinero; si estan los dos manda
-    // el nuevo. Las lineas de XP van siempre en su propio mapa.
-    // El tope es el mismo que `loadHistory` aplica al leer: un paquete roto no
-    // puede dejar en la fila y en el resumen del dia un premio que la proxima
-    // carga borraria de la fila. Si se escribe sin tope, los dos numeros del
-    // panel dejan de contar la misma carrera.
+    // `bonuses` is the old name for the money map; If both are there, the new one sends the
+    // order. The XP lines always go on their own map. The cap is the same that `loadHistory`
+    // applies when reading: a broken packet cannot leave a reward in the row and in the
+    // summary of the day that the next load would delete from the row. If it is written
+    // without a limit, the two numbers on the panel stop counting the same race.
     const cash = Math.min(MAX_RACE_CASH, bonusTotal(rewards.cashBonuses || rewards.bonuses, 'cash'));
     const xp = Math.min(MAX_RACE_XP, bonusTotal(rewards.xpBonuses, 'experience'));
     return { cash, xp };
   }
 
-  // Se guarda en la ultima carrera del historial (y de ahi al resumen del dia).
-  // Si el aviso llega antes de que recordRace la apunte, queda pendiente.
-  // El paquete que llego antes de su fila y la clave del WPM del servidor
-  // apuntan a una carrera concreta. Quien borre esa carrera tiene que soltarlos
-  // desde aqui: son estado de este modulo, y dejarlos vivos pega su premio a la
-  // fila siguiente.
+  // It is saved in the last race in the history (and from there to the daily summary). If
+  // the notice arrives before recordRace notes it, it is pending. The packet that arrived
+  // before its row and the server's WPM key point to a specific race. Whoever deletes that
+  // race has to release them from here: they are the state of this module, and leaving them
+  // alive sticks their reward to the next row.
   function dropPendingResult() {
     takePendingResult();
     serverWpmKey = '';
   }
 
-  // Lo contrario: entregar a la fila que ya existe lo que llego antes que ella.
-  // El historial recibe las dos piezas juntas y no toca el estado del modulo.
+  // The opposite: deliver to the row that already exists what arrived before it. The history
+  // receives the two pieces together and does not touch the state of the module.
   function takePendingResult() {
     const packet = { result: pendingResult, wpm: pendingServerWpm };
     pendingResult = null;
@@ -9254,8 +9245,8 @@ function dayCurveAt(at = Date.now()) {
   function applyRaceResult(result, source) {
     if (!result || (!result.place && !result.cash && !result.xp)) return;
 
-    // El servidor publica el resultado con el usuario ya actualizado: forzar la
-    // siguiente lectura evita que el reto espere su cache de 5 s.
+    // The server publishes the result with the user already updated: forcing the next read
+    // prevents the challenge from waiting for its 5 s cache.
     invalidateChallengeProgress();
 
     result.source = source;
@@ -9265,10 +9256,10 @@ function dayCurveAt(at = Date.now()) {
       pendingResult = result;
       return;
     }
-    // Un paquete posterior del servidor puede traer el premio que faltaba (el
-    // puesto suele llegar antes que el dinero). Antes cualquier dato ya escrito
-    // cerraba la puerta y esa carrera quedaba en $0 para siempre; ahora se
-    // completa el hueco, sin volver a sumar lo que ya estaba.
+    // A subsequent packet from the server may bring the missing reward (the position usually
+    // arrives before the money). Before, any data already written closed the door and that race
+    // remained at $0 forever; Now the gap is completed, without adding back what was already
+    // there.
     const fillsGap = Boolean(
       (result.place && !last.place) || (result.cash && !last.cash) || (result.xp && !last.xp),
     );
@@ -9277,16 +9268,16 @@ function dayCurveAt(at = Date.now()) {
     const addedCash = result.cash && !last.cash ? result.cash : 0;
     const addedXp = result.xp && !last.xp ? result.xp : 0;
 
-    // Campo a campo, solo el hueco: `Object.assign(last, result)` copiaba
-    // tambien los ceros y el `source` del paquete nuevo, y un segundo aviso sin
-    // premio borraba el dinero que el primero ya habia escrito.
+    // Field by field, just the gap: `Object.assign(last, result)` also copied the zeros and the
+    // `source` of the new packet, and a second notice without a reward deleted the money that
+    // the first had already written.
     if (result.place && !last.place) last.place = result.place;
     if (result.cash && !last.cash) last.cash = result.cash;
     if (result.xp && !last.xp) last.xp = result.xp;
     if (source && !last.source) last.source = source;
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* storage blocked */ }
 
     if (addedCash) todayBump({ cash: addedCash });
     if (addedXp) {
@@ -9306,15 +9297,15 @@ function dayCurveAt(at = Date.now()) {
     ].filter(Boolean).join(' · ')}`);
   }
 
-  // Escribe el WPM oficial en su fila y lo compara con el modelo. `gameWpm`
-  // era la ultima lectura del HUD; esto es el reloj del paquete de meta.
+  // It writes the official WPM in its row and compares it with the model. `gameWpm` was the
+  // last HUD reading; This is the clock of the finish packet.
   function stampServerWpm(row, value) {
     if (!row) return;
 
     const official = Math.round(Number(value) * 10) / 10;
     const previous = Number(row.wpm);
-    // El oficial manda: pasa a ser el WPM de la fila y de la media. El del
-    // modelo se guarda aparte para no perder el diagnostico de calibracion.
+    // The official value wins: it becomes the WPM of the row and the average. That of the model
+    // is kept separately so as not to lose the calibration diagnosis.
     if (Number.isFinite(previous) && Math.abs(previous - official) > 0.05) {
       row.modelWpm = Math.round(previous * 10) / 10;
     }
@@ -9334,10 +9325,10 @@ function dayCurveAt(at = Date.now()) {
     if (key) serverWpmKey = key;
 
     const last = raceHistory[raceHistory.length - 1];
-    // Sin fila reciente el paquete va por delante de la carrera y espera a que
-    // `recordRace` cree la suya. Pero si la fila ya lleva el oficial, el
-    // paquete es un repetido o un resto de la anterior: guardarlo como
-    // pendiente lo aplicaria a la carrera siguiente, que no es la suya.
+    // Without a recent row the packet goes ahead of the race and waits for `recordRace` to
+    // create its own. But if the row is already led by the official, the packet is a repeat
+    // or a remainder of the previous one: saving it as pending would apply it to the next race,
+    // which is not yours.
     if (!last || Date.now() - (last.at || 0) > 20000) {
       pendingServerWpm = value;
       return false;
@@ -9346,11 +9337,11 @@ function dayCurveAt(at = Date.now()) {
 
     stampServerWpm(last, value);
 
-    // La fila ya estaba contada en la media de la tanda: el oficial manda. La
-    // aportacion se busca por `at`, no por "la ultima registrada": el paquete
-    // puede llegar despues de una recarga (lo normal al cambiar de carrera) y
-    // antes el ajuste se perdia en silencio. Solo se corrige una carrera que
-    // siga aportando a la tanda; una fila vieja no se reescribe.
+    // The row was already counted in the average of the block: the official value wins. The
+    // contribution is searched by `at`, not by "the last registered": the packet can arrive
+    // after a reload (normal when changing races) and before the adjustment was lost
+    // silently. Only one race that continues to contribute to the block is corrected; an old
+    // row is not rewritten.
     const entry = Array.isArray(session.sumWpmLedger)
       ? session.sumWpmLedger.find((item) => item.at === last.at)
       : null;
@@ -9363,10 +9354,10 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // La calibracion del ritmo cerro con el WPM del modelo, que puede ir varios
-    // puntos por encima del juego. Si el oficial llega para esa misma carrera y
-    // el trim sigue siendo el que dejo la correccion, se recalcula desde su
-    // base: sustituye la correccion del modelo, no la apila.
+    // The pace calibration closed with the model's WPM, which can go several points above the
+    // set. If the official arrives for that same race and the trim is still the one that left
+    // the correction, it is recalculated from its base: it replaces the model correction, it
+    // does not stack it.
     if (session.trimAt && session.trimAt === last.at
       && Number.isFinite(Number(session.trimBase))
       && Math.abs(session.trim - Number(session.trimApplied)) < 1e-6) {
@@ -9381,7 +9372,7 @@ function dayCurveAt(at = Date.now()) {
         session.trim = next;
         try {
           localStorage.setItem(KEYS.trim, String(next));
-        } catch { /* almacenamiento lleno o bloqueado */ }
+        } catch { /* storage full or blocked */ }
         log(`Pace trim x${next.toFixed(2)} from the official WPM (${last.serverWpm}).`);
         updatePanel();
       }
@@ -9390,10 +9381,10 @@ function dayCurveAt(at = Date.now()) {
 
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* storage blocked */ }
 
-    // El paquete puede llegar despues de pintar la fila: se repinta ya, sin
-    // esperar al siguiente latido ni a que entre otra carrera.
+    // The packet can arrive after painting the row: it is repainted now, without waiting for
+    // the next beat or for another race to enter.
     if (panel.refs) {
       panel.historySig = '';
       renderHistory();
@@ -9401,10 +9392,10 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Busca el objeto de la carrera subiendo por el arbol de React desde
-  // `#raceContainer` (el mismo nodo que usa el script de estadisticas) y se
-  // suscribe a sus eventos. Se llama al arrancar y, si el marco aun no estaba,
-  // el latido del panel lo reintenta.
+  // Find the race object by walking up the React tree from `#raceContainer`
+  // (the same node the stats script uses) and subscribe to its events. It is
+  // called at startup, and the panel heartbeat retries if the frame was not
+  // there yet.
   function watchRaceResults() {
     const container = document.getElementById('raceContainer');
     let fiber = container ? getFiber(container) : null;
@@ -9420,10 +9411,10 @@ function dayCurveAt(at = Date.now()) {
       fiber = fiber.return;
     }
 
-    // El juego puede crear un `server` nuevo por carrera: si el suscrito ya no
-    // es el que hay en pantalla, el listener viejo quedaria huerfano y la
-    // carrera nueva no daria puesto ni premio. Se compara el `server` suscrito,
-    // no el nodo: el juego puede reemplazar `node.server` en el mismo nodo.
+    // The game can create a new server per race: if the subscribed one is no longer the one on
+    // the screen, the old listener would be orphaned and the new race would not give a place or
+    // reward. The subscribed `server` is compared, not the node: the game can replace
+    // `node.server` on the same node.
     if (found && found.server === resultServerObj && resultServerHandler) return;
 
     if (resultServerObj && resultServerHandler) {
@@ -9433,7 +9424,7 @@ function dayCurveAt(at = Date.now()) {
         } else if (typeof resultServerObj.removeListener === 'function') {
           resultServerObj.removeListener(RESULT_EVENT, resultServerHandler);
         }
-      } catch { /* server ya cerrado por el juego */ }
+      } catch { /* server already closed by the game */ }
     }
     resultServerObj = null;
     resultServerHandler = null;
@@ -9454,7 +9445,7 @@ function dayCurveAt(at = Date.now()) {
         try {
           if (typeof resultServerObj.off === 'function') resultServerObj.off(RESULT_EVENT, handler);
           else if (typeof resultServerObj.removeListener === 'function') resultServerObj.removeListener(RESULT_EVENT, handler);
-        } catch { /* server ya cerrado por el juego */ }
+        } catch { /* server already closed by the game */ }
         resultServerObj = null;
         resultServerHandler = null;
         return;
@@ -9468,24 +9459,23 @@ function dayCurveAt(at = Date.now()) {
         && Number(racer.progress.completeStamp) > 0);
       if (!me) return;
 
-      // El puesto sale del orden de llegada (completeStamp), que el juego
-      // ya pone en cada corredor; no hay que adivinarlo del marcado.
+      // The position comes from the order of arrival (completeStamp), which the game already
+      // puts in each runner; You don't have to guess it from the scoreboard.
       const stamp = Number(me.progress.completeStamp);
       const place = racers.filter((racer) => racer
         && racer.progress
         && Number(racer.progress.completeStamp) > 0
         && Number(racer.progress.completeStamp) <= stamp).length;
 
-      // Precision del juego con su formula exacta, a partir de los campos que
-      // trae `progress`. Se compara con la nuestra para medir el desvio.
+      // accuracy of the game with its exact formula, based on the fields that `progress`
+      // brings. It is compared with ours to measure the deviation.
       const progress = me.progress || {};
       const gameTyped = Number(progress.typed);
       const gameSkipped = Number(progress.skipped) || 0;
       const gameErrors = Number(progress.errors) || 0;
-      // Un `update` por cada corredor que llega y otro por los premios: la
-      // misma carrera llega varias veces. `noteAccuracyDelta` deduplica por
-      // esta clave; un paquete sin campos no la consume, asi que el siguiente
-      // con datos si puede muestrear.
+      // An update for each runner who arrives and another for the rewards: the same race arrives
+      // several times. `noteAccuracyDelta` deduplicates for this key; a packet without fields
+      // does not consume it, so the next one with data can sample.
       const sampleKey = `${session.startedAt}:${stamp}`;
       const gameBasis = gameTyped - gameSkipped;
       if (Number.isFinite(gameBasis) && gameBasis > 0) {
@@ -9500,8 +9490,8 @@ function dayCurveAt(at = Date.now()) {
         }
       }
 
-      // Foto del paquete de meta: `__ntaDebug.lastProgress()` la devuelve y
-      // sirve para confirmar qué campos manda el servidor sin adivinar.
+      // snapshot of the finish packet: `__ntaDebug.lastProgress()` returns it and serves to confirm
+      // which fields the server sends without guessing.
       session.lastProgress = { ...progress };
 
       const officialWpm = progressWpm(progress);
@@ -9521,20 +9511,19 @@ function dayCurveAt(at = Date.now()) {
       resultServerObj = found.server;
       resultServerHandler = handler;
     } catch {
-      /* otra version del juego: se prueba en la proxima carrera */
+      /* another game version: retried on the next race */
     }
   }
 
   async function finishRace(app, disqualified = false, abandoned = false) {
     session.typing = false;
-    // El lock NO se suelta aqui: se mantiene durante resultados, descansos y
-    // esperas mientras el bucle siga vivo. Chrome no congela por Energy Saver
-    // una pagina que sostiene un Web Lock, y soltarlo en cada carrera dejaba
-    // la pestaña AFK expuesta al freeze justo en el hueco mas largo. Si el
-    // turno cambia, refreshRole() o el freeze lo sueltan.
+    // The lock is NOT released here: it is maintained during results, breaks and waits as long
+    // as the loop is still alive. Chrome does not freeze a page that holds a Web Lock due to
+    // Energy Saver, and releasing it at each run left the AFK tab exposed to the freeze right
+    // in the longest gap. If the turn changes, refreshRole() or freeze release it.
 
-    // Otra copia lleva esta carrera: no se apunta nada ni se pulsa nada, o las
-    // estadisticas de la cuenta salen dobles.
+    // another instance leads this race: nothing is written down or nothing is pressed, or the
+    // account statistics come out double.
     if (standbyActive()) {
       if (typingLockHeld) releaseTypingLock();
       log('Another copy is driving this race; this one records nothing.');
@@ -9542,12 +9531,12 @@ function dayCurveAt(at = Date.now()) {
     }
 
     if (!session.endedAt) session.endedAt = Date.now();
-    // El final queda marcado para medir el hueco hasta la siguiente carrera.
+    // The end is marked to measure the gap until the next run.
     session.lastEndAt = session.endedAt;
     logProgress(true);
 
-    // Cada carrera consume un turno de "cuidado" (los que pone una DQ o el
-    // guardia). Se descuenta antes de contar la DQ de hoy, que abre los suyos.
+    // Each run consumes a turn of "care" (those put by a DQ or the guard). It is discounted
+    // before counting today's DQ, which opens its own.
     if (session.carefulRaces > 0) session.carefulRaces--;
 
     let counted = false;
@@ -9556,9 +9545,9 @@ function dayCurveAt(at = Date.now()) {
       dqSeenAt = 0;
       noteDisqualification();
     } else if (abandoned) {
-      // La app desaparecio o dejo de aceptar teclas antes del final. NO es una
-      // carrera medida: contarla metia una muestra parcial en el historial, en
-      // la media de la tanda y en la calibracion del ritmo.
+      // The app disappeared or stopped accepting keys before the end. It is NOT a measured
+      // race: counting it put a partial sample in the history, in the average of the block and
+      // in the pace calibration.
       log('Race lost before the finish line; it is not counted.');
     } else {
       counted = countRace();
@@ -9568,23 +9557,22 @@ function dayCurveAt(at = Date.now()) {
       const finishedRow = counted ? raceHistory[raceHistory.length - 1] : null;
       const finishedTarget = raceTargetFromRow(finishedRow, raceWpm());
       log(`Race finished · WPM ${wpmInt(wpmNow())}/${finishedTarget} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
-      // La fila recien apuntada, para que la calibracion sepa a que carrera
-      // pertenece y pueda rehacerse cuando llegue su WPM oficial.
+      // The row just noted, so that the calibration knows which race it belongs to and can be
+      // redone when its official WPM arrives.
       autocalibrate(finishedRow);
 
-      // El resumen del dia solo cuenta carreras medidas: una DQ no es una carrera
-      // jugada (y se apunta aparte), y una carrera cortada tampoco. Ademas de la
-      // media se guardan la mejor carrera de hoy, la racha limpia y entre que
-      // horas se jugo.
+      // The summary of the day only counts measured runs: a DQ is not a run played (and is
+      // recorded separately), and neither is a cut run. In addition to the average, the best
+      // race of today, the clean streak and between what hours it was played are saved.
       if (counted) {
         const measured = wpmNow();
         const measuredAcc = accuracyNow();
         const at = Date.now();
-        // Ritmo local: solo una carrera medida alimenta carreras/hora y minutos
-        // quietos; una DQ o una carrera cortada no es tiempo de carrera.
+        // Local rhythm: only a measured race feeds races/hour and idle minutes; a DQ or a cut
+        // race is not race time.
         noteRacePace(session.startedAt, session.endedAt);
-        // Incrementos, no valores absolutos: cada ventana suma en su propia clave
-        // y todayRead las fusiona (dos pestanas ya no se pisan el resumen).
+        // Increments, not absolute values: each window adds in its own key and todayRead merges
+        // them (two tabs no longer step on the summary).
         todayBump({
           races: 1,
           sumWpm: measured,
@@ -9596,35 +9584,35 @@ function dayCurveAt(at = Date.now()) {
         });
       }
 
-      // Carrera limpia: la racha de DQ vuelve a cero.
+      // Clean race: the DQ streak returns to zero.
       if (session.dqStreak) {
         session.dqStreak = 0;
         saveCounters();
       }
 
-      // Si el sitio habia bloqueado la cuenta, una carrera terminada demuestra
-      // que el castigo ya paso: la proxima espera vuelve a los 15 min de base.
+      // If the site had blocked the account, a finished race shows that the punishment has
+      // already passed: the next wait returns to the 15 min base.
       if (disk.get(DQ_BLOCK_STAGE, 0)) disk.remove(DQ_BLOCK_STAGE);
     }
 
-    // La serie de WPM/precision solo avanza con una carrera medida: una DQ (o
-    // una carrera cortada) cambiaria el objetivo sin datos que lo justifiquen.
+    // The WPM/accuracy series only advances with a measured race: a DQ (or a cut race)
+    // would change the objective without data to justify it.
     if (counted) advanceSessions();
 
 
-    // Parada pedida a mitad de carrera: ya esta terminada, asi que se para sin
-    // abrir otra (abrir otra o cortar antes seria peor). Un hueco del guardia no
-    // es una parada: se espera aqui y se sigue con el flujo normal.
+    // Requested stop mid-race: it is already finished, so it stops without opening another
+    // (opening another or cutting before would be worse). A guard gap is not a stop: you wait
+    // here and continue with the normal flow.
     if (session.stopAfterRace) {
       if (session.stopManual) {
-        // La parada la pidio el usuario, aunque hubiera un hueco del guardia en
-        // curso: no se espera ni se retoma sola la tanda.
+        // The stop was requested by the user, even if there was a guard gap in progress: you do
+        // not wait or resume the block on your own.
         panic('stop requested; no new race opened', 0, true);
         return false;
       }
       if (session.breakUntil > Date.now()) {
-        // Antes se salia con `return false` tras esperar el hueco, sin pulsar
-        // "Race Again": la carrera se quedaba en la pantalla de resultados.
+        // Previously, it came out with `return false` after waiting for the gap, without
+        // pressing "Race Again": the race remained on the results screen.
         log('Guard break: the next race waits for it, then the bot continues.');
         await waitWhileBreaking();
         session.stopAfterRace = false;
@@ -9638,48 +9626,48 @@ function dayCurveAt(at = Date.now()) {
 
     const previous = getContent(app);
 
-    // Si estas pausado, no se arranca la siguiente carrera hasta reanudar.
+    // If you are paused, the next race will not start until you resume.
     await waitWhilePaused();
     if (session.stopped) return false;
 
-    // La pantalla de resultados tambien espera a la red: pulsar "Race Again"
-    // offline solo deja la pagina dando vueltas y gasta el intento de recarga.
+    // The results screen also waits for the network: pressing "Race Again" offline only leaves
+    // the page spinning and wastes the reload attempt.
     await waitWhileOffline();
     if (session.stopped) return false;
 
-    // Pestana en segundo plano: el navegador frena los temporizadores a ~1/s y
-    // la carrera saldria a 60 WPM con mala precision. Mejor esperar aqui, que
-    // es el unico punto sin carrera en curso.
+    // Background tab: the browser slows the timers to ~1/s and the race would output at 60 WPM
+    // with poor accuracy. Better to wait here, which is the only point without a race in
+    // progress.
     await waitWhileThrottled();
     if (session.stopped) return false;
 
-    // Pudo ocultarse durante las esperas anteriores: las teclas ya no se pueden
-    // garantizar, asi que no se abre carrera hasta que se vea.
+    // It could have been hidden during the previous waits: the keys can no longer be
+    // guaranteed, so the race does not open until it is seen.
     await waitWhileHidden();
     if (session.stopped) return false;
 
-    // Solo una carrera medida cuenta para la tanda y para los descansos: una
-    // DQ o una carrera cortada no son una carrera jugada.
+    // Only a measured run counts for the shootout and for breaks: a DQ or a cut run is not a
+    // run played.
     if (counted) {
       await takeBreakIfDue();
       if (session.stopped) return false;
 
-      // Tope de tanda: se cierra con la carrera ya registrada.
+      // Slot stop: closes with the run already recorded.
       if (limitReached()) {
         panic(capReason());
         return false;
       }
     }
 
-    // Racha de DQ: el hueco se respeta antes de abrir otra carrera. Sin esto la
-    // carrera siguiente arrancaba antes de que pasara el castigo.
+    // DQ streak: the gap is respected before opening another run. Without this, the next race
+    // would start before the punishment had passed.
     await waitWhileBreaking();
     await waitWhileSiteBlocked();
     if (session.stopped) return false;
 
-    // Caja lista: la cola va a reclamarla al garaje. Se retiene "Race Again"
-    // unos segundos para que esa navegacion llegue antes de abrir otra carrera
-    // (si no llega, se sigue: la cola lo reintenta al final de la siguiente).
+    // Box ready: the queue is going to claim it from the garage. "Race Again" is held for a few
+    // seconds so that that navigation arrives before opening another race (if it does not
+    // arrive, it continues: the queue retries it at the end of the next one).
     if (boxVisitPending()) {
       log('Mystery Box ready: holding the next race while the queue claims it at the garage.');
       const holdUntil = Date.now() + 15000;
@@ -9688,15 +9676,14 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // El descanso pudo terminar con la pestana ya oculta: ultima comprobacion
-    // justo antes de pulsar.
+    // The break could end with the tab already hidden: last check just before clicking.
     await waitWhileHidden();
     if (session.stopped) return false;
 
-    // La pausa se sortea aqui, con la pestana ya visible y los temporizadores
-    // finos: si se dejara antes, el navegador la gastaria en segundo plano y al
-    // volver saldria un "Race Again" instantaneo. Si se oculta a mitad de la
-    // pausa, no se pulsa a ciegas: se espera a volver y se sortea otra.
+    // The pause is avoided here, with the tab already visible and the timers fine: if it were
+    // left before, the browser would spend it in the background and when returning an instant
+    // "Race Again" would appear. If it is hidden in the middle of the pause, do not press it
+    // blindly: you wait for it to return and draw another one.
     while (!session.stopped) {
       await waitWhileHidden();
       if (session.stopped) return false;
@@ -9717,14 +9704,12 @@ function dayCurveAt(at = Date.now()) {
       return true;
     }
 
-    // En las pruebas reales la pantalla de resultados tardaba mas de 3 s en
-    // dejar pulsar "Race Again", y cada carrera acababa en recarga completa:
-    // se perdia el estado del panel y se sumaban ~20 s muertos. Se reintenta
-    // antes de recargar.
-    //
-    // Primero con Enter, que es el OTRO camino del juego: repetir el mismo clic
-    // que acaba de fallar no aporta nada cuando el boton esta y su handler ya no
-    // responde, que es justo el caso en el que la carrera no arranca.
+    // In the real tests the results screen took more than 3 s to press "Race Again", and each
+    // race ended in a complete reload: the state of the panel was lost and ~20 s dead were
+    // added. Retry before reloading. First with Enter, which is the OTHER path in the game:
+    // repeating the same click that just failed does not contribute anything when the button is
+    // there and its handler no longer responds, which is exactly the case in which the race
+    // does not start.
     if (siteBlockedUntil() > Date.now()) {
       log('Site block: the next race is not started again until the wait passes.');
       return false;
@@ -9745,13 +9730,13 @@ function dayCurveAt(at = Date.now()) {
       return true;
     }
 
-    // Si la parada llego durante la espera, recargar solo perderia el estado.
+    // If the stop came during the wait, reloading would only lose the state.
     if (session.stopped) return false;
 
     if (!mayReloadPage()) {
-      // La pantalla de resultados no abre otra carrera y otra recarga dejaria
-      // la pestana dando vueltas. Se vuelve al garaje: la cola de arriba
-      // rearma y pulsa «Race Now», que es el camino que si funciona.
+      // The results screen does not open another race and another reload would leave the tab
+      // spinning. You go back to the garage: the top-level queue resets and presses "Race
+      // Now", which is the way that works.
       log('The next race will not start and the page was already reloaded a moment ago: going back to the garage.');
       if (notifyTopNeedGarage('the results page would not open another race')) {
         storeNotice('The results page did not open another race; the queue is going back to the garage.');
@@ -9769,10 +9754,10 @@ function dayCurveAt(at = Date.now()) {
   let lastTypingLockNoteAt = 0;
 
   async function raceOnce() {
-    // Otra copia manda: esta no entra en la carrera ni la mide. Antes entraba, y
-    // al ver avanzar la leccion (por las teclas de la otra copia) creia que
-    // habia arrancado su propio reloj: media el WPM de otro y el guardia saltaba
-    // con un numero que no era suyo.
+    // Another instance is in charge: this one does not enter the race or measure it.
+    // It used to enter, and when it saw the lesson advance (through the other
+    // instance's keys) it believed it had started its own clock: it measured the
+    // other instance's WPM and the guard fired with a number that was not its own.
     if (standbyActive()) {
       if (typingLockHeld) releaseTypingLock();
       await sleep(1000);
@@ -9781,18 +9766,17 @@ function dayCurveAt(at = Date.now()) {
 
     session.liveRound = true;
 
-    // El aviso de conexion pudo aparecer entre carrera y carrera. Se resuelve
-    // antes de resetear el estado: si la app sigue detras del modal,
-    // waitForApp la encontraria y waitForRaceStart perderia los 3 min de
-    // arranque probando teclas que el modal se come.
+    // The connection notice could have appeared between races. It is resolved before resetting
+    // the state: if the app is still behind the modal, waitForApp would find it and
+    // waitForRaceStart would waste the 3 min of startup trying keys that the modal eats.
     const connError = connErrorSeenAt && Date.now() - connErrorSeenAt < CONFIG.queue.connectionFreshMs;
     resetRaceState();
     if (connError) return abandonRaceForConnectionError();
 
-    // Primera carrera tras una instalacion o un cambio de cuenta sin datos en
-    // persist:nt: se lee la cuenta antes de abrir, en vez de arrancar con el
-    // rango de respaldo 104-117. Si el API falla, el bucle sigue con lo que
-    // haya y nunca deja la cola parada por esto.
+    // First race after an installation or an account change without data in persist:nt: the
+    // account is read before opening, instead of starting with the backup range 104-117. If the
+    // API fails, the loop continues with whatever is there and never leaves the queue stopped
+    // because of this.
     if (calibrationNeedsAccountRead
       || (!customWpm() && !calibratedRange && !(accountStats && accountStats.wpm))) {
       log('Reading the signed-in account before the first race.');
@@ -9800,19 +9784,19 @@ function dayCurveAt(at = Date.now()) {
       calibrationNeedsAccountRead = false;
     }
 
-    // Si se recargo la pagina en mitad de un descanso, se termina antes de
-    // abrir carrera: para eso estaba el descanso.
+    // If the page is reloaded in the middle of a break, it ends before opening the race: that's
+    // what the break was for.
     await waitWhileBreaking();
     await waitWhileSiteBlocked();
     if (session.stopped) return false;
 
-    // Sin red no se abre una carrera que no va a poder cargar ni reportar.
-    // La espera conserva los contadores y se reanuda sola con el evento online.
+    // Without a network, a race cannot be opened that will not be able to load or report. The
+    // wait preserves the counters and resumes itself with the online event.
     await waitWhileOffline();
     if (session.stopped) return false;
 
-    // Ninguna carrera empieza con los temporizadores frenados: saldria lenta y
-    // con mala precision, y eso queda en el historial de la cuenta.
+    // No race starts with the timers stopped: it would start slowly and with poor accuracy,
+    // and that remains in the account history.
     await waitWhileThrottled();
     if (session.stopped) return false;
 
@@ -9829,10 +9813,9 @@ function dayCurveAt(at = Date.now()) {
       return false;
     }
 
-    // El modal de la carrera anterior ("Disqualified") sigue en pantalla
-    // mientras se pulsa Race Again. Si no se borra la marca al arrancar de
-    // verdad, la carrera nueva se daria por descalificada nada mas empezar y
-    // la racha falsa pararia el bot.
+    // The modal of the previous race ("Disqualified") remains on the screen while pressing Race
+    // Again. If the mark is not cleared when starting for real, the new race would be
+    // considered disqualified as soon as it started and the false streak would stop the bot.
     dqSeenAt = 0;
 
     let lastIndex = getIndex(app);
@@ -9849,22 +9832,21 @@ function dayCurveAt(at = Date.now()) {
       await waitWhilePaused();
       if (session.stopped) break;
 
-      // El servidor cerro la conexion: el modal tapa la app y las teclas ya no
-      // llegan. Se sale por el garaje y esta carrera no se cuenta.
+      // The server closed the connection: the modal covers the app and the keys no longer
+      // reach. You leave through the garage and this race is not counted.
       if (connErrorSeenAt && Date.now() - connErrorSeenAt < CONFIG.queue.connectionFreshMs) {
         return abandonRaceForConnectionError();
       }
 
-      // El servidor ya nos expulso: seguir mandando teclas al modal no hace
-      // nada, asi que se cierra la carrera y se pasa a la siguiente.
+      // The server already expelled us: continuing to send keys to the modal does nothing, so
+      // the race is closed and we move on to the next one.
       if (dqSeenAt && Date.now() - dqSeenAt < CONFIG.dqFreshMs) {
         log('Disqualified in this race; moving on to the next one.');
         return finishRace(app, true);
       }
 
-      // React puede remontar el componente (nueva carrera, repintado). Si el
-      // nodo ya no es el mismo, se vuelve a localizar en vez de escribir
-      // sobre una instancia muerta.
+      // React can trace the component (new race, repainted). If the node is no longer the same,
+      // it is located again instead of writing over a dead instance.
       if (findTypingApp() !== app) {
         const next = await waitForApp(CONFIG.remountGraceMs);
 
@@ -9901,14 +9883,13 @@ function dayCurveAt(at = Date.now()) {
       session.total = content.length;
       session.pos = index;
 
-      // Guardia en carrera: con el reloj del juego en marcha se mira a menudo
-      // (el guardia se limita solo a dos lecturas por segundo), antes de mandar
-      // la siguiente tecla.
+      // Running guard: with the game clock running it is looked at often (the guard is limited
+      // to only two reads per second), before sending the next key.
       guardCheck();
       if (session.stopped) break;
 
-      // El guardia mando soltar esta carrera: se deja sin teclas (el hueco ya
-      // esta abierto) y el bucle decide cuando vuelve.
+      // The guard ordered this run to be released: it is left without keys (the gap is already
+      // open) and the loop decides when it returns.
       if (abandonRace) {
         abandonRace = false;
         session.stopAfterRace = false;
@@ -9918,10 +9899,10 @@ function dayCurveAt(at = Date.now()) {
         return false;
       }
 
-      // El indice se mira antes de decidir si esta copia espera: si la copia
-      // que tiene el turno sigue escribiendo, aqui se ve avanzar y el rescate
-      // de abajo no se dispara. Sin esto la copia en standby no veia el
-      // progreso de la otra y le quitaba el turno cada cuatro segundos.
+      // The index is checked before deciding whether this instance waits: if the instance that has the
+      // turn continues writing, here it is seen advancing and the rescue below is not
+      // triggered. Without this, the standby instance did not see the other's progress and
+      // took its turn every four seconds.
       if (index > lastIndex) {
         lastIndex = index;
         lastProgressAt = Date.now();
@@ -9930,13 +9911,13 @@ function dayCurveAt(at = Date.now()) {
         stallNoted = false;
       }
 
-      // Otra copia lleva el teclado: esta no manda teclas. El turno caduca solo,
-      // asi que aqui se vuelve a escribir en cuanto el aviso desaparece. Si la
-      // carrera lleva varios segundos sin avanzar, la otra copia no esta
-      // escribiendo y se recupera el turno antes de la DQ por inactividad.
+      // another instance has the keyboard: this one does not send keys. The shift expires on its
+      // own, so it is written again here as soon as the notice disappears. If the race has not
+      // advanced for several seconds, the other instance is not writing and the turn is recovered
+      // before the DQ due to inactivity.
       if (standbyActive()) {
-        // Si esta copia deja de ser la que escribe, suelta el Web Lock para no
-        // bloquear a la pestaña que tome el relevo.
+        // If this instance is no longer the one writing, release the Web Lock so as not to block
+        // the tab that takes over.
         if (typingLockHeld) releaseTypingLock();
         if (Date.now() - lastProgressAt >= CONFIG.guard.standbyRescueMs) {
           takeTypingTurn('the other copy is not typing this race');
@@ -9946,10 +9927,10 @@ function dayCurveAt(at = Date.now()) {
         continue;
       }
 
-      // El lock pudo liberarse al pasar a standby o al congelarse la pestaña.
-      // No se manda una tecla hasta recuperarlo. Si la carrera ya estaba viva
-      // y el lock sigue en una pestaña que no escribe, esperar para siempre es
-      // una DQ por inactividad: a los 3 s sin progreso se recupera con steal.
+      // The lock could be released when going to standby or when the tab froze. A key is not
+      // sent until it is recovered. If the race was already alive and the lock is still on a
+      // tab that does not write, waiting forever is a DQ due to inactivity: after 3 seconds
+      // without progress it is recovered with steal.
       if (!typingLockHeld && !(await acquireTypingLock())) {
         if (!lockWaitSince) lockWaitSince = Date.now();
         const silentFor = Date.now() - (session.lastAcceptedAt || Date.now());
@@ -9969,11 +9950,10 @@ function dayCurveAt(at = Date.now()) {
       }
       lockWaitSince = 0;
 
-      // Enviamos la tecla correcta y el indice no avanzo: la carrera dejo de
-      // aceptar entrada. Puede ser el final (resultados), una instancia muerta
-      // o un overlay que la bloquea un momento (CAPTCHA). Salirse de una
-      // carrera viva es descalificacion segura, asi que no se navega fuera: se
-      // sigue reintentando y se espera al resultado o al modal de DQ.
+      // We sent the correct key and the index did not advance: the race stopped accepting
+      // input. It can be the end (results), a dead instance or an overlay that blocks it for a
+      // moment (CAPTCHA). Leaving a live race is a sure disqualification, so you don't navigate
+      // out: you keep retrying and wait for the result or the DQ modal.
       if (expectedAfter >= 0) {
         if (index < expectedAfter) {
           if (!blockedSince) {
@@ -9983,10 +9963,10 @@ function dayCurveAt(at = Date.now()) {
 
           stalls++;
           if (Date.now() - blockedSince >= CONFIG.stallGraceMs) {
-            // Antes de darla por perdida: si lo que la bloquea es un CAPTCHA, la
-            // carrera no esta perdida, esta esperando a una persona. Se aguanta
-            // sin mandar teclas (mandarlas sobre el aviso no hace nada) y se
-            // avisa arriba para que la cola no recargue por encima.
+            // Before giving it up as lost: if what blocks it is a CAPTCHA, the race is not
+            // lost, it is waiting for a person. It is held without sending keys (sending them
+            // on the notice does nothing) and a warning is given above so that the queue does
+            // not reload above.
             if (captchaOnScreen()) {
               const solved = await waitForCaptchaSolved();
               if (solved) {
@@ -10000,10 +9980,9 @@ function dayCurveAt(at = Date.now()) {
               return false;
             }
 
-            // No se llama a finishRace: el boton Race Again o una recarga con
-            // la carrera en marcha la descalifican. Se mantiene la carrera
-            // abierta y se sigue reintentando; si el servidor decide DQ, el
-            // modal de arriba lo detecta y ahi si se cierra la carrera.
+            // finishRace is not called: the Race Again button or a reload with the race in
+            // progress disqualifies it. The race is kept open and retries continue; If the
+            // server decides to DQ, the modal above detects it and then the race is closed.
             if (!stallNoted) {
               stallNoted = true;
               log('The race is not accepting keys; keeping it open instead of leaving a live race (leaving would be a DQ).');
@@ -10014,7 +9993,7 @@ function dayCurveAt(at = Date.now()) {
             }
           }
 
-          // Sin avanzar pero dentro del margen: se reintenta sin martillear.
+          // Without advancing but within the margin: retry without hammering.
           if (stalls >= CONFIG.stallLimit) {
             stalls = 0;
             await sleep(400);
@@ -10027,7 +10006,7 @@ function dayCurveAt(at = Date.now()) {
         expectedAfter = -1;
       }
 
-      // Si el indice deja de avanzar puede que la carrera haya terminado.
+      // If the index stops advancing, the race may be over.
       if (index === lastIndex) {
         if (++idle >= CONFIG.idleLimit) {
           idle = 0;
@@ -10049,7 +10028,7 @@ function dayCurveAt(at = Date.now()) {
 
         let afterNitro = getIndex(app);
         if (afterNitro === index) {
-          // El evento de caracter no basto: se prueba la tecla real una vez.
+          // The non-basic character event: the actual key is tried once.
           pressNitroKey();
           await sleep(180);
           afterNitro = getIndex(app);
@@ -10057,44 +10036,44 @@ function dayCurveAt(at = Date.now()) {
         if (afterNitro !== index) {
           session.nitroDone = true;
           nitroPreview = null;
-          // El nitro completa la palabra sin mandar teclas y el juego la cuenta
-          // como escrita. Aqui tambien: si no, el WPM medido sale 5-8% bajo y
-          // autocalibrate acelera para corregir una lentitud que no existe.
+          // Nitro completes the word without sending keys and the game counts it
+          // as typed. Here too: otherwise measured WPM comes out 5-8% low and
+          // autocalibrate speeds up to correct a slowness that does not exist.
           const skipped = Math.max(0, afterNitro - index);
           session.chars += skipped;
           session.correct += skipped;
           session.nitroChars += skipped;
           session.nitroWords += 1;
-          // La prueba de que el nitro se gasto y en que palabra: es lo que se
-          // mira en una pasada real para confirmarlo sin adivinar.
+          // The proof that the nitro was spent and in what word: is what you look at in a real
+          // pass to confirm it without guessing.
           const nitroWord = content.slice(index, index + wordContext(content, index).length);
           log(`Nitro: skipped ${skipped} chars from "${nitroWord}".`);
-          // Los caracteres del nitro los cuenta el juego, y aqui tambien (WPM y
-          // calibracion), pero no los teclea esta copia: el gobernador y el
-          // guardia miran lo tecleado, no lo regalado. El precio va aparte: lo
-          // que el nitro regala cuesta N * (ms por caracter del techo), y parte
-          // entra en el margen que ya hay entre el ritmo y el techo (R * slack),
-          // que es ganancia limpia como la de un humano. Solo el resto se paga,
-          // repartido en migajas por el resto de la leccion: ni un tiron de 1,4 s
-          // ni un frenazo del 8% (lo que pasaba al cargarselo entero de golpe).
+          // The game counts nitro characters, and so does this script (WPM and
+          // calibration), but this instance does not type them: the governor and
+          // the guard look at what was typed, not what was given. The price is
+          // separate: a nitro gift costs N * (ms per ceiling character), and part
+          // of it fits in the margin already there between pace and ceiling
+          // (R * slack), which is clean gain like a human's. Only the rest is
+          // paid, spread in crumbs over the rest of the lesson: neither a 1.4 s
+          // jerk nor an 8% brake (what happened when it was all charged at once).
           const left = Math.max(1, (content ? content.length : afterNitro) - afterNitro);
           const perCharMs = 60000 / ((CONFIG.wpm.hardCap - 1) * 5);
-          // El margen se mide contra el ritmo OBJETIVO, no contra baseDelay():
-          // el retardo por tecla ya lleva descontados los fallos y la correccion,
-          // y el techo limita caracteres CORRECTOS por minuto, no pulsaciones.
+          // The margin is measured against the TARGET rate, not against baseDelay(): the
+          // per-key delay already takes into account misses and correction, and the ceiling
+          // limits CORRECT characters per minute, not keystrokes.
           const planMs = 60000 / (sessionTargetWpm() * 5);
           const slack = Math.max(0, planMs - perCharMs);
-          // Reparto con tope: 25 ms de mas por tecla ya es un 25% de freno, y
-          // arrastrarlo en las ultimas cuatro teclas se ve. Lo que no quepa se
-          // paga de una vez al cerrar la carrera (finishRace).
+          // Spread cap: more than 25 ms per key is noticeable in the pace, and
+          // dragging it over the last four keys shows. Whatever does not fit is
+          // paid at once when the race closes (finishRace).
           session.nitroSpread = clamp((skipped * perCharMs - left * slack) / left, 0, NITRO_MAX_SPREAD);
           session.pos = afterNitro;
         }
         continue;
       }
 
-      // La cadencia va por el reloj del Worker: es lo unico que mantiene el
-      // ritmo cuando la pestana esta oculta.
+      // The cadence goes through the Worker's clock: it is the only thing that maintains the
+      // rhythm when the tab is hidden.
       await preciseSleep(nextDelay(content, index));
 
       // Hard ceiling: if this race is running faster than CONFIG.wpm.hardCap, hold
@@ -10103,8 +10082,8 @@ function dayCurveAt(at = Date.now()) {
       // calibration can ever push a race past the cap.
       const capWait = paceCapWait();
       if (capWait > 0) {
-        // Un recorte largo no es normal con el tope puesto: se dice una vez por
-        // carrera en vez de frenar en silencio (tope mal puesto, reloj roto).
+        // A long cut is not normal with the stop on: it is said once per race instead of
+        // braking silently (wrong stop, broken clock).
         if (capWait > session.capMaxWait) session.capMaxWait = Math.round(capWait);
         if (capWait >= 2000 && !session.capLogged) {
           session.capLogged = true;
@@ -10112,9 +10091,9 @@ function dayCurveAt(at = Date.now()) {
         }
         const shiftAt = session.clockShiftAt;
         await preciseSleep(capWait);
-        // La calibracion del reloj puede caer mientras el gobernador duerme:
-        // ese recorte se calculo con el arranque viejo. Se recalcula una vez
-        // con el inicio nuevo para no dormir de mas ni de menos.
+        // The clock calibration can fall while the governor sleeps: that cut was calculated
+        // with the old starter. It is recalculated once with the new start so as not to sleep
+        // too much or too little.
         if (session.clockShiftAt !== shiftAt) {
           const again = paceCapWait();
           if (again > 0) await preciseSleep(again);
@@ -10133,9 +10112,8 @@ function dayCurveAt(at = Date.now()) {
       const expected = freshContent[freshIndex];
       const fail = rollError(freshContent);
 
-      // Si el componente rechaza la llamada (instancia muerta, metodo cambiado)
-      // la tecla no se cuenta: si no, el WPM del panel se inventa letras que el
-      // juego nunca vio.
+      // If the component rejects the call (instance dead, method changed) the key is not
+      // counted: if not, the WPM of the panel invents letters that the game never saw.
       const sent = press(app, fail ? wrongChar(expected) : expected);
       if (!sent) {
         if (++sendFails >= CONFIG.stallLimit) {
@@ -10184,16 +10162,15 @@ function dayCurveAt(at = Date.now()) {
 
     try {
       while (!session.stopped) {
-        // Si el navegador suspendio el audio, el propio bucle de la carrera
-        // vuelve a intentar el resume; el keep-alive no depende solo del panel.
+        // If the browser suspended the audio, the race loop itself retries the resume; The
+        // keep-alive does not depend only on the panel.
         syncKeepAlive();
 
-        // Tras una recarga con AUTO guardado, el tope ya alcanzado no debe
-        // abrir una carrera mas. Si la tanda cerro por el tope, la cola ya
-        // espero su respiro antes de abrir esta pagina: aqui empieza una tanda
-        // nueva. Antes se llamaba a panic() otra vez, el garaje rearmaba a los
-        // 10 min, abria carrera y el tipador se paraba al instante: un bucle que
-        // no corria ninguna y que solo curaba una A a mano.
+        // After a reload with AUTO saved, the stop already reached should not open another
+        // stroke. If the block closed at the cap, the queue already waited for its respite
+        // before opening this page: a new block begins here. Before, panic() was called again,
+        // the garage rearmed after 10 min, opened a race and the typer stopped instantly: a
+        // loop that did not run any and only cured an A by hand.
         if (limitReached()) {
           if (dailyLimitReached()) {
             panic(capReason());
@@ -10207,8 +10184,8 @@ function dayCurveAt(at = Date.now()) {
           }
         }
 
-        // Fuera de la ventana no se abre carrera. Se espera en trozos cortos
-        // para que Alt+N, el tope diario y un cambio de ajustes sigan mandando.
+        // Outside the window, a race is not opened. It waits in short chunks so that Alt N, the
+        // daily limit and a change of settings continue to command.
         const hours = activeGate();
         if (hours) {
           if (!activeWaitNoted) {
@@ -10244,19 +10221,19 @@ function dayCurveAt(at = Date.now()) {
   /* ==========================================================================
    * 11.B AVISOS CON SONIDO (OPCIONAL)
    * ========================================================================== */
-  // Apagados de fabrica: un pitido que no has pedido es lo mas molesto que puede
-  // hacer un script. Se encienden con el boton "♪" del panel (ese clic es tambien
-  // el gesto que el navegador exige para poder sonar) y quedan guardados.
-  // No hay fichero de audio ni libreria: un tono corto y suave, distinto para
-  // cada cosa, para saber que pasa sin mirar la pantalla.
+  // Factory shutdowns: a beep that you have not requested is the most annoying thing a script
+  // can do. They are turned on with the "♪" button on the panel (that click is also the gesture
+  // that the browser requires to be able to ring) and are saved. There is no audio file or
+  // library: a short and soft tone, different for each thing, to know what is happening without
+  // looking at the screen.
   let sfxCtx = null;
   let sfxOn = disk.get(KEYS.sfx) === '1';
 
   const SFX_TONES = {
-    break: [420, 170],    // descanso largo / hueco del guardia
-    standby: [640, 130],  // otra copia lleva el teclado
-    block: [520, 240],    // bloqueo del sitio por racha de DQ
-    resume: [780, 110],   // vuelve solo
+    break: [420, 170],    // long break / guard pause
+    standby: [640, 130],  // another instance holds the keyboard
+    block: [520, 240],    // site block from a DQ streak
+    resume: [780, 110],   // resumes on its own
   };
 
   function beep(kind) {
@@ -10283,36 +10260,35 @@ function dayCurveAt(at = Date.now()) {
       osc.start(at);
       osc.stop(at + ms / 1000 + 0.02);
 
-      // Gancho de pruebas (inerte): cuenta los avisos que han sonado.
+      // Test hook (inert): counts the warnings that have sounded.
       if (window.__ntaDebug) window.__ntaDebug.sfx = (window.__ntaDebug.sfx || 0) + 1;
-    } catch { /* sin audio: el aviso del panel sigue */ }
+    } catch { /* no audio: the panel notice still runs */ }
   }
 
-  // `quiet` en el arranque: el panel se crea en cada recarga y anunciar el estado
-  // del sonido en cada una seria ruido en la consola.
+  // `quiet` at startup: the panel is created on each reload and announces the status of the
+  // sound on each serious noise on the console.
   function setSfx(on, quiet = false) {
     const next = on === true;
     if (!applyPersistedToggle('Sound alerts', sfxOn, next,
       (value) => { sfxOn = value; },
       () => disk.set(KEYS.sfx, next ? '1' : '0'), paintConfig)) return false;
 
-    // El chip del sonido ya no existe: el sonido es un interruptor mas del cajon.
+    // The sound chip no longer exists: the sound is just another switch in the drawer.
     paintConfig();
 
     if (quiet) return true;
 
-    if (sfxOn) beep('resume');   // el clic ya es gesto valido: suena al activarlo
+    if (sfxOn) beep('resume');   // the click is already a valid gesture: it sounds on enable
     log(sfxOn ? 'Sound alerts on.' : 'Sound alerts off.');
     return true;
   }
 
-  // Audio keep-alive opcional para AFK. Chrome exime del congelado profundo a
-  // las pestanas que estan reproduciendo audio; una fuente constante a un
-  // nivel casi inaudible mantiene la pagina despierta sin tono audible. No es
-  // una garantia: el usuario puede silenciar la pestana, el navegador puede
-  // bloquear el AudioContext antes del primer gesto o el sistema puede
-  // suspenderlo. Por eso el ajuste viene apagado y el estado se muestra tal
-  // cual, sin prometer que el freeze desaparece.
+  // Optional keep-alive audio for AFK. Chrome exempts tabs that are playing audio
+  // from deep freezing; a constant source at an almost inaudible level keeps the
+  // page awake without audible tone. It is not a guarantee: the user can mute the
+  // tab, the browser can block the AudioContext before the first gesture, or the
+  // system can suspend it. That is why the setting is off by default and the
+  // status is shown as it is, without promising the freeze disappears.
   let keepAliveCtx = null;
   let keepAliveSource = null;
   let keepAliveGain = null;
@@ -10321,16 +10297,16 @@ function dayCurveAt(at = Date.now()) {
   let keepAliveResumeAt = 0;
   let keepAliveGestureBound = false;
   const KEEPALIVE_SHARED_KEY = 'nta:keepAliveState';
-  // El latido se escribe cada 15 s; oculto, Chrome puede frenarlo a ~1 min.
-  // Dos minutos de margen evitan que el garaje muestre «blocked» con el audio
-  // aun corriendo durante una carrera larga.
+  // The heartbeat is written every 15 s; hidden, Chrome can slow it down to ~1 min.
+  // Two minutes of margin prevents the garage from showing "blocked" with the audio
+  // even running during a long race.
   const KEEPALIVE_SHARED_TTL = 120000;
   let keepAliveReportAt = 0;
   let keepAliveHeartbeat = 0;
 
-  // El audio vive en la ventana que recibio el gesto (el iframe o el garaje).
-  // Este latido comparte solo el estado para que TUNE y el garaje no digan
-  // «blocked» cuando otra ventana ya tiene el contexto en `running`.
+  // The audio lives in the window that received the gesture (the iframe or the garage).
+  // This heartbeat shares only the state so that TUNE and the garage don't say
+  // "blocked" when another window already has the context in `running`.
   function keepAliveShared() {
     try {
       const saved = JSON.parse(localStorage.getItem(KEEPALIVE_SHARED_KEY) || 'null');
@@ -10361,7 +10337,7 @@ function dayCurveAt(at = Date.now()) {
         return;
       }
       if (state !== 'running' && shared && shared.state === 'running' && shared.owner !== INSTANCE_ID) {
-        // Otra ventana ya mantiene la pestana despierta: no se degrada el aviso.
+        // Another window already keeps the tab awake: the notice is not degraded.
         return;
       }
       if (now - keepAliveReportAt < 5000 && shared && shared.owner === INSTANCE_ID && shared.state === state) return;
@@ -10476,9 +10452,9 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Resumen corto para TUNE: no promete que una pestana oculta este a salvo si
-  // el keep-alive esta apagado, bloqueado o pendiente de gesto. Los freezes se
-  // cuentan con el evento Page Lifecycle y se guardan en este navegador.
+  // Short summary for TUNE: it does not promise that a hidden tab is safe when
+  // keep-alive is off, blocked or waiting for a gesture. Freezes are counted from
+  // the Page Lifecycle event and saved in this browser.
   function afkHealthInfo() {
     const keep = keepAliveInfo();
     const freeze = refreshAfkFreezeStats();
@@ -10516,9 +10492,9 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Avisos del sistema: opcionales y con permiso explicito. Se deduplican por
-  // etiqueta porque la misma DQ puede verla el iframe y el garaje; sin esto
-  // sonarian dos notificaciones por un solo evento.
+  // System notices: optional and with explicit permission. They are deduplicated
+  // by tag because the iframe and the garage can both see the same DQ; without
+  // this, two notifications would fire for one event.
   function notificationSupported() {
     return typeof window.Notification === 'function';
   }
@@ -10547,15 +10523,15 @@ function dayCurveAt(at = Date.now()) {
       const last = Number(localStorage.getItem(key)) || 0;
       if (Date.now() - last < 20000) return false;
       localStorage.setItem(key, String(Date.now()));
-    } catch { /* modo privado: se avisa igual */ }
+    } catch { /* private mode: still reported */ }
     try {
       const notice = new Notification(String(title || 'Nitro Wraith'), {
         body: String(body || '').slice(0, 220),
         tag: String(tag || 'event'),
       });
       notice.onclick = () => {
-        try { window.focus(); } catch { /* ventana sin foco */ }
-        try { notice.close(); } catch { /* ya cerrada */ }
+        try { window.focus(); } catch { /* unfocused window */ }
+        try { notice.close(); } catch { /* already closed */ }
       };
       noteFlight('notify', `${tag}: ${title}`);
       return true;
@@ -10596,8 +10572,8 @@ function dayCurveAt(at = Date.now()) {
       return apply();
     }
 
-    // El clic del interruptor es el gesto que exige el navegador para pedir
-    // permiso. Si se rechaza, el interruptor se queda apagado.
+    // The click of the switch is the gesture that the browser requires to request
+    // permission. If rejected, the switch remains off.
     try {
       Notification.requestPermission().then((permission) => {
         if (permission === 'granted') apply();
@@ -10612,11 +10588,10 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Una instalacion que ya hacia AFK sin audio no debe quedarse sin carreras
-  // ocultas al estrenar el interlock: al arrancar se arma la preferencia y se
-  // intenta el audio. Si el navegador lo deja suspendido, el primer clic en la
-  // pagina (el gesto que exige) lo arranca; mientras tanto se espera en vez de
-  // arriesgar la carrera.
+  // A setup that already ran AFK without audio should not lose hidden races when
+  // the interlock ships: on startup the preference is armed and audio is tried.
+  // If the browser leaves it suspended, the first click on the page (the gesture
+  // it requires) starts it; meanwhile it waits instead of risking the race.
   function armAfkAudioOnGesture() {
     if (!backgroundFarm()) return false;
     if (CONFIG.queue.afkRequireKeepAlive !== true) return false;
@@ -10639,8 +10614,8 @@ function dayCurveAt(at = Date.now()) {
       if (CONFIG.queue.keepAlive !== true || !backgroundFarm()) return;
       primeKeepAlive();
       syncKeepAlive();
-      // El primer gesto puede pasar el audio de `ready` a `on`: el resumen AFK
-      // debe reflejarlo en el mismo clic, no en el siguiente repintado.
+      // The first gesture can move audio from `ready` to `on`: the AFK summary
+      // should reflect that on the same click, not on the next repaint.
       if (typeof paintConfig === 'function') paintConfig();
       requestGaragePaint();
     };
@@ -10648,7 +10623,7 @@ function dayCurveAt(at = Date.now()) {
       addEventListener('pointerdown', unlock, true);
       addEventListener('keydown', unlock, true);
       addEventListener('touchstart', unlock, { capture: true, passive: true });
-    } catch { /* navegador sin eventos */ }
+    } catch { /* browser without events */ }
   }
 
   function primeKeepAlive() {
@@ -10664,9 +10639,9 @@ function dayCurveAt(at = Date.now()) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         const ctx = new Ctx();
         const gain = ctx.createGain();
-        // El mismo nivel que usan los keep-alive silenciosos conocidos: un DC
-        // constante a 0.001 no produce tono audible, pero el navegador ve
-        // actividad de audio.
+        // The same level used by known silent keep-alives: a DC
+        // constant at 0.001 produces no audible tone, but the browser sees
+        // audio activity.
         gain.gain.value = 0.001;
         let source;
         if (typeof ctx.createConstantSource === 'function') {
@@ -10714,9 +10689,9 @@ function dayCurveAt(at = Date.now()) {
             resumed.then(() => {
               reportKeepAlive('running');
               if (typeof paintConfig === 'function') paintConfig();
-            }).catch(() => { /* el proximo gesto lo reintenta */ });
+            }).catch(() => { /* the next gesture retries it */ });
           }
-        } catch { /* sin gesto valido */ }
+        } catch { /* no valid gesture */ }
       }
     }
     if (keepAliveCtx.state === 'running') reportKeepAlive('running');
@@ -10725,14 +10700,14 @@ function dayCurveAt(at = Date.now()) {
 
   function stopKeepAlive() {
     if (keepAliveSource) {
-      try { keepAliveSource.stop(); } catch { /* ya parado */ }
+      try { keepAliveSource.stop(); } catch { /* already stopped */ }
     }
     if (keepAliveCtx) {
       keepAliveCtx.onstatechange = null;
       try {
         const closed = keepAliveCtx.close();
         if (closed && typeof closed.catch === 'function') closed.catch(() => {});
-      } catch { /* ya cerrado */ }
+      } catch { /* already closed */ }
     }
     keepAliveCtx = null;
     keepAliveSource = null;
@@ -10748,8 +10723,9 @@ function dayCurveAt(at = Date.now()) {
       if (keepAliveCtx) stopKeepAlive();
       return false;
     }
-    // No se crea un AudioContext desde un latido: sin gesto quedaria suspendido
-    // y llenaria la consola de avisos. El primer clic lo crea y lo desbloquea.
+    // An AudioContext is not created from a heartbeat: without a gesture it would
+    // be suspended and fill the console with warnings. The first click creates it
+    // and unlocks it.
     bindKeepAliveGesture();
     if (!keepAliveCtx) return false;
     return primeKeepAlive();
@@ -10763,9 +10739,8 @@ function dayCurveAt(at = Date.now()) {
       (value) => { CONFIG.queue.keepAlive = value; },
       options.persist === false ? null : () => saveKeepAlivePref(next), paintConfig)) return false;
     if (next) {
-      // El click del interruptor es el gesto que Chrome exige para el audio.
-      // Sin AFK no se crea: la opcion queda guardada y espera a que AFK se
-      // encienda.
+      // The switch click is the gesture Chrome requires for audio. Without AFK it is
+      // not created: the option is saved and waits for AFK to be turned on.
       if (backgroundFarm()) primeKeepAlive();
       syncKeepAlive();
     } else {
@@ -10778,9 +10753,9 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // AFK farming es el unico interruptor que puede provocar un DQ sin que el
-  // bucle tenga un fallo: una pestana oculta puede congelarse y entonces no hay
-  // teclas posibles. Por eso viene apagado y el aviso es explicito.
+  // AFK farming is the only switch that can cause a DQ without the loop having
+  // a bug: a hidden tab can freeze and then no keys are possible. That is why it
+  // is off by default and the warning is explicit.
   function setBackgroundFarm(on, options = {}) {
     const next = on === true;
     if (CONFIG.queue.backgroundFarm === next) return false;
@@ -10788,11 +10763,11 @@ function dayCurveAt(at = Date.now()) {
     if (!applyPersistedToggle('AFK farming', CONFIG.queue.backgroundFarm, next,
       (value) => { CONFIG.queue.backgroundFarm = value; },
       options.persist === false ? null : () => saveBackgroundFarmPref(next), paintConfig)) return false;
-    // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
-    // carrera por un freeze. El clic de AFK en este panel es el gesto que el
-    // navegador exige para el AudioContext, asi que enciende el keep-alive y el
-    // interlock en el mismo gesto. Una aplicacion remota (persist:false, otra
-    // pestana) no toca ajustes ajenos ni crea audio sin gesto: solo sincroniza.
+    // A single switch: AFK without audio is the easiest way to lose a race to a
+    // freeze. The AFK click on this panel is the gesture the browser requires for
+    // AudioContext, so it turns on keep-alive and the interlock in the same gesture.
+    // A remote app (persist:false, another tab) does not touch foreign settings or
+    // create audio without a gesture: it only synchronizes.
     if (next && options.persist !== false) {
       if (CONFIG.queue.keepAlive !== true) setKeepAlive(true);
       if (CONFIG.queue.afkRequireKeepAlive !== true) setAfkRequireKeepAlive(true);
@@ -10834,36 +10809,33 @@ function dayCurveAt(at = Date.now()) {
     noteFlight('settings', `AFK freeze guard ${next ? 'on' : 'off'}`);
     return true;
   }
-  /* ==========================================================================
-   * 12.A HOJA DE ESTILOS DEL PANEL
-   * ========================================================================== */
-  // Las 767 lineas de CSS del panel, movidas fuera de 80-panel.js para que ese
-  // archivo se lea como estructura. El CSS no interpola nada: es el mismo texto
-  // que iba dentro del bloque de estilo del shadow root, byte por byte, y se
-  // inyecta igual
-  // cual. Si algun dia necesita un valor del JS, tiene que entrar por un
-  // custom property (los temas ya funcionan asi), no por plantilla.
-  // Diferido: la hoja solo se arma cuando existe un panel. En garaje (donde
-  // panelCssFrom no se llama nunca) el arranque no paga estos 767 renglones de
-  // plantilla; en carrera se arma una vez y se memoiza.
+        /* 12.A PANEL STYLESHEET */
+  // The panel's 767 CSS lines, moved out of 80-panel.js so that file reads as
+  // structure. The CSS interpolates nothing: it is the same text that used to
+  // live inside the shadow root style block, byte for byte, and it is injected
+  // the same way. If it ever needs a JS value, that must come through a custom
+  // property (themes already work this way), not through the template.
+  // Deferred: the sheet is only built when a panel exists. In the garage, where
+  // panelCssFrom is never called, startup does not pay for these 767 lines of
+  // template; in a race it is built once and memoized.
   let panelCssCache = '';
   function panelCss() {
     if (panelCssCache) return panelCssCache;
     panelCssCache = `
-        /* ====================================================================
-           Panel: una sola pieza de shadow DOM. Paleta de overlay de juego
-           (carbon casi negro + verde neon), tipografia pequena y animaciones
-           cortas: entrada, tarjetas escalonadas, rail con deslizador, muelle en
-           los interruptores y un parpadeo cuando un numero cambia.
-           Regla de oro de aqui abajo: el calcado de datos (filas, chips, cajon)
-           no cambia, solo la piel. Todo lo que el JS busca sigue existiendo.
-           ==================================================================== */
+        /*
+         * Panel: a single shadow DOM piece. Game overlay palette (near-black carbon +
+         * neon green), small type and short animations: entrance, staggered cards, rail
+         * with slider, spring switches, and a blink when a number changes. Rule below:
+         * the data markup (rows, chips, drawer) does not change, only the skin.
+         * Everything JS looks for still exists.
+         */
         * { box-sizing: border-box; }
 
-        /* Movimiento reducido (WCAG 2.3.3): quien lo pide en el sistema no
-           necesita ver la entrada del panel, el muelle del interruptor ni el
-           parpadeo de un numero. El panel se queda quieto y sigue funcionando
-           igual: nada de lo de abajo oculta ni retrasa datos. */
+        /*
+         * Reduced motion (WCAG 2.3.3): when the system asks for it, the panel entrance,
+         * switch spring and number blink are not needed. The panel stays still and keeps
+         * working the same: nothing below hides or delays data.
+         */
         @media (prefers-reduced-motion: reduce) {
           .panel *, .panel *::before, .panel *::after {
             animation-duration: .001ms !important;
@@ -10874,11 +10846,12 @@ function dayCurveAt(at = Date.now()) {
         }
 
         .panel {
-          /* Una sola piel se cambia con data-theme: todo lo de abajo es el
-             contrato que comparten los seis temas. El acento tine estados,
-             pastillas y graficos; las lineas son neutras para que la estructura
-             no compita con el texto. Un tema nuevo solo declara su acento, su
-             segundo color y su fondo. */
+        /*
+         * One skin is changed with data-theme: everything below is the contract the six
+         * themes share. The accent tints states, pills and graphics; lines are neutral
+         * so structure does not compete with text. A new theme only declares its accent,
+         * second colour and background.
+         */
           --acc: #35ea86;
           --acc-2: #9bf7c5;
           --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
@@ -10892,8 +10865,7 @@ function dayCurveAt(at = Date.now()) {
           --warn: #ffb340;
           --bad: #ff6f6f;
           --info: #63c8ff;
-          /* Tintas de estado: mezclas sobre --ink para que cada tema las entone.
-             Ninguna regla escribe un color de estado a mano. */
+        /* State inks: mixes over --ink so each theme tints them. No rule writes a state colour by hand. */
           --ink-warn: color-mix(in srgb, var(--warn) 30%, var(--ink));
           --ink-warn-hi: color-mix(in srgb, var(--warn) 58%, var(--ink));
           --ink-bad: color-mix(in srgb, var(--bad) 25%, var(--ink));
@@ -10904,8 +10876,10 @@ function dayCurveAt(at = Date.now()) {
           --card: rgba(255, 255, 255, .028);
           --bg-hi: rgba(12, 17, 14, .985);
           --bg-lo: rgba(5, 8, 6, .995);
-          /* Unica declaracion de tipografia del panel: ninguna regla escribe una
-             pila de fuentes suelta, asi que un cambio de fuente es una linea. */
+        /*
+         * The panel's only typography declaration: no rule writes a loose font stack, so
+         * a font change is one line.
+         */
           --font-ui: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
           --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
           position: relative;
@@ -10928,7 +10902,7 @@ function dayCurveAt(at = Date.now()) {
           to   { opacity: 1; transform: none; }
         }
 
-        /* Tirador de esquina: agranda y achica el panel como una ventana. */
+        /* Corner grip: grows and shrinks the panel like a window. */
         .grip {
           position: absolute;
           right: 2px; bottom: 2px;
@@ -10944,7 +10918,7 @@ function dayCurveAt(at = Date.now()) {
         .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
         .panel[data-collapsed="true"] .grip { display: none; }
 
-        /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+        /* Live size while dragging: ASCII text next to the grip. */
         .grip[data-size]::after {
           content: attr(data-size);
           position: absolute;
@@ -10960,12 +10934,13 @@ function dayCurveAt(at = Date.now()) {
           pointer-events: none;
         }
 
-        /* ---------- temas --------------------------------------------------- */
-        /* Carbon es la piel de siempre. Las demas solo mueven el acento y el
-           fondo: bordes, halos, rellenos y barras salen de --acc con color-mix,
-           asi que un tema nuevo no toca ni una regla mas. Los avisos (ambar) y
-           los errores (rojo) no cambian: el color sigue significando lo mismo
-           en cualquier tema. */
+        /* ---------- themes --------------------------------------------------- */
+        /*
+         * Carbon is the original skin. The others only move the accent and background:
+         * borders, halos, fills and bars come from --acc via color-mix, so a new theme
+         * touches no other rule. Warnings (amber) and errors (red) do not change: the
+         * colour means the same in every theme.
+         */
         .panel, .panel[data-theme="carbon"] { color-scheme: dark; }
         .panel[data-theme="aurora"] {
           --acc: #3fe0c5;
@@ -11007,12 +10982,13 @@ function dayCurveAt(at = Date.now()) {
           --bg-hi: rgba(18, 11, 27, .985);
           --bg-lo: rgba(8, 5, 14, .995);
         }
-        /* RGB: el acento es un tono HSL registrado con @property, asi que el
-           navegador puede interpolarlo. El borde conico y el titulo giran con
-           el; sin @property se queda en rojo fijo, que sigue siendo legible.
-           La luminosidad es 72%, no 63%: el texto de acento mide 9-10 px y
-           al pasar por el azul caia a 3.37:1 sobre las tarjetas. A 72% el
-           peor tono mide 4.9:1 y el ciclo sigue vivo de punta a punta. */
+        /*
+         * RGB: the accent is an HSL hue registered with @property, so the browser can
+         * interpolate it. The conic border and title turn with it; without @property it
+         * stays fixed red, still legible. Lightness is 72%, not 63%: accent text is 9-10
+         * px and passing through blue fell to 3.37:1 on cards. At 72% the worst hue
+         * measures 4.9:1 and the cycle stays alive end to end.
+         */
         .panel[data-theme="rgb"] {
           --nt-hue: 0;
           --nt-angle: 0deg;
@@ -11031,9 +11007,11 @@ function dayCurveAt(at = Date.now()) {
         @keyframes nt-rgb-hue { to { --nt-hue: 360; } }
         @keyframes nt-rgb-angle { to { --nt-angle: 360deg; } }
 
-        /* La politica de carrera separa el tinte, el borde y el titulo. Static
-           congela todo; border conserva solo el giro perimetral; full deja las
-           tres capas activas. El usuario decide el coste visual. */
+        /*
+         * Race policy separates the tint, border and title. Static freezes everything;
+         * border keeps only the perimeter rotation; full leaves all three layers active.
+         * The user chooses the visual cost.
+         */
         .panel[data-theme="rgb"][data-state="running"][data-rgb-race="static"],
         .panel[data-theme="rgb"][data-state="running"][data-rgb-race="static"]::after,
         .panel[data-theme="rgb"][data-state="running"][data-rgb-race="static"] .title,
@@ -11045,8 +11023,10 @@ function dayCurveAt(at = Date.now()) {
           animation-play-state: paused;
         }
 
-        /* El marco arcoiris: una capa conica recortada a 1 px con mask. Solo se
-           enciende en RGB; en el resto queda transparente y no cuesta nada. */
+        /*
+         * Rainbow frame: a conic layer clipped to 1 px with mask. Only turns on in RGB;
+         * elsewhere it is transparent and costs nothing.
+         */
         .panel::after {
           content: '';
           position: absolute;
@@ -11079,14 +11059,15 @@ function dayCurveAt(at = Date.now()) {
         }
         @keyframes nt-rgb-title { to { background-position: 300% 0; } }
 
-        /* ---------- movimiento ------------------------------------------------ */
-        /* Tres niveles en data-motion. full mantiene los bucles ambientales que
-           dan vida al panel sin tocar el layout: un escaner tenue en la cabecera
-           mientras se escribe, un anillo que late en el punto de estado, el
-           ecualizador de la tarjeta Live, el reflejo de la barra de carrera y
-           las muestras de tema. standard conserva entradas y hoveres pero apaga
-           esos bucles; calm solo deja cambios de color. Todo se apoya en
-           transform, opacity y background-position: nada de width/height/top. */
+        /* ---------- motion --------------------------------------------------- */
+        /*
+         * Three levels in data-motion. full keeps the ambient loops that give the panel
+         * life without touching layout: a faint scanner in the header while typing, a
+         * ring pulsing at the status dot, the Live card equalizer, the race bar
+         * reflection and the theme samples. standard keeps entrances and hovers but
+         * turns those loops off; calm leaves only colour changes. Everything relies on
+         * transform, opacity and background-position: no width/height/top.
+         */
         @keyframes nt-scan {
           from { transform: translateX(-120%); }
           to   { transform: translateX(340%); }
@@ -11107,22 +11088,27 @@ function dayCurveAt(at = Date.now()) {
           0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 0%, transparent); }
           50%      { box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 28%, transparent); }
         }
-        /* Hito de racha limpia: la cifra da un salto corto hacia el acento. */
+        /* Clean streak milestone: the number takes a short hop toward the accent. */
         @keyframes nt-streak {
           0%   { transform: scale(1); color: var(--acc-2); }
           35%  { transform: scale(1.28); color: var(--acc); }
           100% { transform: scale(1); color: var(--acc-2); }
         }
-        /* Destello de cierre: la fila de resultado enciende el acento un instante
-           cuando llega una carrera terminada. Solo transform y background. */
+        /*
+         * Close flash: the result row lights the accent for a moment when a finished
+         * race arrives. Only transform and background.
+         */
         @keyframes nt-flash {
           0%   { transform: translateY(2px); background: color-mix(in srgb, var(--acc) 0%, transparent); }
           40%  { transform: translateY(0); background: color-mix(in srgb, var(--acc) 24%, transparent); }
           100% { transform: translateY(0); background: color-mix(in srgb, var(--acc) 0%, transparent); }
         }
 
-        /* Escaner: una banda de luz cruza la cabecera solo mientras hay carrera.
-           Va en ::before (::after ya es la linea divisoria) y no captura clics. */
+        /*
+         * Scanner: a band of light crosses the header only while a race is running. It
+         * lives in ::before (::after is already the divider) and does not capture
+         * clicks.
+         */
         .head::before {
           content: '';
           position: absolute;
@@ -11135,7 +11121,7 @@ function dayCurveAt(at = Date.now()) {
         }
         .panel[data-state="running"] .head::before { opacity: 1; animation: nt-scan 3.4s ease-in-out infinite; }
 
-        /* Anillo del punto de estado: late hacia fuera al ritmo del pulso. */
+        /* Status dot ring: pulses outward with the heartbeat. */
         .head .dot { position: relative; }
         .head .dot::after {
           content: '';
@@ -11148,10 +11134,10 @@ function dayCurveAt(at = Date.now()) {
         }
         .panel[data-state="running"] .head .dot::after { animation: nt-ring 1.8s ease-out infinite; }
 
-        /* La marca respira: un halo que sube y baja muy despacio. */
+        /* The mark breathes: a halo that rises and falls very slowly. */
         .mark svg { animation: nt-glow 5.2s ease-in-out infinite; }
 
-        /* Ecualizador de la tarjeta Live: cinco barras que siguen al ritmo. */
+        /* Live card equalizer: five bars that follow the rhythm. */
         .livedots { display: inline-flex; align-items: flex-end; gap: 2px; height: 9px; margin-left: 2px; }
         .livedots i {
           width: 2px; height: 9px; border-radius: 1px;
@@ -11167,7 +11153,7 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-state="running"] .livedots i:nth-child(5) { animation-delay: -.18s; }
         .panel[data-state="paused"] .livedots i { color: var(--warn); }
 
-        /* Reflejo de la barra de carrera: ademas del brillo de la vista Live. */
+        /* Race bar reflection: in addition to the Live view glow. */
         .race-line { position: relative; }
         .race-line::after {
           content: '';
@@ -11180,8 +11166,10 @@ function dayCurveAt(at = Date.now()) {
         }
         .panel[data-state="running"] .race-line::after { opacity: 1; animation: nt-sheen 1.9s ease-in-out infinite; }
 
-        /* Micro-feedback de puntero: sube un pixel y vuelve. Solo con hover real,
-           para que en tactil no se quede pegado. */
+        /*
+         * Pointer micro-feedback: rises one pixel and returns. Only on real hover, so it
+         * does not stick on touch.
+         */
         @media (hover: hover) {
           .card:hover { transform: translateY(-1px); }
           .act:hover, .toggle:hover, .rail-btn:hover, .gear:hover, .iconbtn:hover { transform: translateY(-1px); }
@@ -11192,8 +11180,7 @@ function dayCurveAt(at = Date.now()) {
         }
         .act:active, .toggle:active, .rail-btn:active, .gear:active { transform: translateY(0) scale(.97); }
 
-        /* Un aviso de version pinta el borde de la tarjeta Updates; el
-           contador de instalacion lo enciende por completo. */
+        /* A version notice paints the Updates card border; the install counter lights it completely. */
         .panel[data-update="new"] .update-card { border-color: color-mix(in srgb, var(--acc) 40%, transparent); animation: nt-warm 2.4s ease-in-out infinite; }
         .panel[data-update="armed"] .update-card { border-color: var(--acc); box-shadow: 0 0 22px -12px var(--acc), inset 0 0 18px -14px var(--acc); }
         .row.up-auto-row { display: none; }
@@ -11205,8 +11192,10 @@ function dayCurveAt(at = Date.now()) {
         .up-auto-row { cursor: pointer; }
         .up-auto-row:hover b { text-decoration: underline dotted; }
 
-        /* standard y calm apagan los bucles ambientales; calm apaga tambien las
-           entradas. Los tres respetan prefers-reduced-motion, que va aparte. */
+        /*
+         * standard and calm turn off the ambient loops; calm also turns off entrances.
+         * All three respect prefers-reduced-motion, which is handled separately.
+         */
         .panel[data-motion="standard"] .head::before,
         .panel[data-motion="standard"] .head .dot::after,
         .panel[data-motion="standard"] .mark svg,
@@ -11224,7 +11213,7 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-motion="calm"] .views .card,
         .panel[data-motion="calm"] .views .view { animation: none; }
 
-        /* ---------- cabecera ------------------------------------------------- */
+        /* ---------- header --------------------------------------------------- */
         .head { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 11px 8px; cursor: grab; touch-action: none; }
         .head::after {
           content: '';
@@ -11235,8 +11224,10 @@ function dayCurveAt(at = Date.now()) {
         }
         .head:active { cursor: grabbing; }
         .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dim-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dim-2) 14%, transparent); transition: background .25s ease, box-shadow .25s ease; }
-        /* La marca: la W del hero, en un cuadrado de cristal. El punto de estado
-           sigue dentro, asi que no se pierde el LED al cambiar el icono. */
+        /*
+         * The mark: the hero W in a glass square. The status dot stays inside, so the
+         * LED is not lost when the icon changes.
+         */
         .mark { position: relative; flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 8px; color: var(--acc); background: linear-gradient(145deg, color-mix(in srgb, var(--acc) 13%, rgba(255, 255, 255, .04)), rgba(255, 255, 255, .015)); border: 1px solid var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 16px -9px var(--acc); }
         .mark svg { width: 18px; height: 18px; display: block; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 55%, transparent)); }
         .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; box-shadow: 0 0 0 2px var(--bg-hi), 0 0 6px color-mix(in srgb, var(--acc) 70%, transparent); }
@@ -11265,10 +11256,12 @@ function dayCurveAt(at = Date.now()) {
         .iconbtn:focus-visible, .pace:focus-visible, .toggle:focus-visible, .stop:focus-visible, .gear:focus-visible, .rail-btn:focus-visible, .act:focus-visible, .sw:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
         .iconbtn svg { width: 13px; height: 13px; display: block; }
 
-        /* ---------- tira de chips ------------------------------------------- */
+        /* ---------- chips strip ---------------------------------------------- */
         .chips-row { display: flex; align-items: center; gap: 6px; padding: 0 11px 9px; }
-        /* Progreso de la carrera visible desde cualquier pestaña. Es una
-           linea compositada: scaleX no toca el layout ni el texto de al lado. */
+        /*
+         * Race progress visible from any tab. It is a composited line: scaleX does not
+         * touch layout or the text beside it.
+         */
         .race-line { height: 2px; margin: 0 11px; border-radius: 99px; background: rgba(255, 255, 255, .05); overflow: hidden; opacity: 0; transition: opacity .2s ease; }
         .panel[data-state="running"] .race-line, .panel[data-state="paused"] .race-line { opacity: 1; }
         .race-line i { display: block; height: 100%; transform: scaleX(var(--race-fill, 0)); transform-origin: left center; background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 95%, transparent), color-mix(in srgb, var(--acc-2) 95%, transparent)); box-shadow: 0 0 9px color-mix(in srgb, var(--acc) 55%, transparent); }
@@ -11278,13 +11271,15 @@ function dayCurveAt(at = Date.now()) {
         .pace:active { transform: scale(.96); }
         .panel[data-pace-profile="soft"] .pace { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); border-color: color-mix(in srgb, var(--info) 32%, transparent); }
         .panel[data-pace-profile="fast"] .pace { color: var(--ink-warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 32%, transparent); }
-        /* El chip es un ESTADO, no un interruptor: el bot es siempre AUTO y la
-           cola se arma sola. Para parar esta Stop (o Esc / Alt+N). */
+        /*
+         * The chip is a STATUS, not a switch: the bot is always AUTO and the queue arms
+         * itself. Stop (or Esc / Alt+N) stops it.
+         */
         .mode { flex: none; padding: 4px 8px; border-radius: 999px; font: 700 9px/1 var(--font-ui); letter-spacing: .1em; color: var(--acc-2); background: var(--acc-dim); border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent); cursor: default; }
         .cap { flex: 1 1 auto; padding: 4px 8px; border-radius: 999px; text-align: center; font: 700 9px/1 var(--font-ui); letter-spacing: .1em; color: var(--ink-warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 26%, transparent); transition: color .2s ease, background .2s ease, border-color .2s ease; }
         .panel[data-cap-hit="1"] .cap { color: var(--ink-bad); background: color-mix(in srgb, var(--bad) 18%, transparent); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
 
-        /* ---------- contexto y accion principal ---------------------------- */
+        /* ---------- context and main action ---------------------------------- */
         .context-banner {
           --ctx: var(--acc);
           display: grid;
@@ -11357,7 +11352,7 @@ function dayCurveAt(at = Date.now()) {
           outline-offset: 2px;
         }
 
-        /* ---------- cuerpo: rail + vistas ----------------------------------- */
+        /* ---------- body: rail + views --------------------------------------- */
         .main { display: flex; flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 0; border-top: 1px solid var(--line); }
         .head, .chips-row, .context-banner, .race-line, .foot, .actions { flex: none; }
         .rail { position: relative; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 9px 6px; border-right: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .02), transparent); }
@@ -11365,11 +11360,10 @@ function dayCurveAt(at = Date.now()) {
         .rail-btn:hover { color: var(--acc-2); }
         .rail-btn:active { transform: scale(.9); }
         .rail-btn svg { width: 15px; height: 15px; display: block; }
-        /* Etiqueta flotante del rail: aparece solo al apuntar o enfocar, con
-           transform y opacity (nada de width ni filtros). */
+        /* Rail tooltip: appears only on hover or focus, with transform and opacity (no width or filters). */
         .rail-btn::after { content: attr(data-label); position: absolute; left: calc(100% + 7px); top: 50%; z-index: 6; padding: 4px 7px; border-radius: 6px; white-space: nowrap; pointer-events: none; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); background: var(--bg-hi); border: 1px solid var(--line-strong); box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .9); opacity: 0; transform: translate(-3px, -50%); transition: opacity .16s ease, transform .16s ease; }
         .rail-btn:hover::after, .rail-btn:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
-        /* El deslizador del rail: un cuadrado con glow que viaja con muelle. */
+        /* The rail slider: a square with glow that travels on a spring. */
         .rail-glide { position: absolute; left: 6px; top: 9px; width: 30px; height: 30px; border-radius: 9px; background: var(--acc-dim); border: 1px solid var(--line-strong); box-shadow: 0 0 16px -6px var(--acc), inset 0 0 12px -6px var(--acc); transition: transform .34s cubic-bezier(.34, 1.4, .5, 1); transition: transform .34s linear(0, 0.32 14%, 0.82 28%, 1.06 44%, 1.02 58%, 0.995 72%, 1); pointer-events: none; }
         .rail[data-index="1"] .rail-glide { transform: translateY(32px); }
         .rail[data-index="2"] .rail-glide { transform: translateY(64px); }
@@ -11385,7 +11379,7 @@ function dayCurveAt(at = Date.now()) {
         .views::-webkit-scrollbar-track { background: transparent; }
         .views { scrollbar-gutter: stable; }
         .view { display: none; }
-        /* Cabecera corta de cada vista: dice donde estas sin ocupar una tarjeta. */
+        /* Short header for each view: says where you are without taking a card. */
         .view-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin: 0 1px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
         .view-head span { display: inline-flex; align-items: center; gap: 6px; font: 800 9px/1 var(--font-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--acc); }
         .view-head span::before { content: ''; width: 10px; height: 1px; border-radius: 99px; background: var(--acc); box-shadow: 0 0 7px var(--acc); }
@@ -11395,13 +11389,17 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-tab="log"] .v-log,
         .panel[data-tab="info"] .v-info { display: block; animation: nt-view .28s cubic-bezier(.2, .9, .25, 1) both; }
         @keyframes nt-view { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-        /* TUNE se lee en tres bloques: ritmo, limites y automatizacion. La
-           cabecera solo separa; las tarjetas y sus controles siguen igual. */
+        /*
+         * TUNE reads in three blocks: rhythm, limits and automation. The header only
+         * separates; cards and controls stay the same.
+         */
         .tune-sec { margin: 0 0 11px; }
         .tune-sec:last-child { margin-bottom: 0; }
-        /* TUNE tiene muchas filas; el filtro evita recorrerlas todas cuando ya
-           se sabe que ajuste se busca. Vive fuera de los bloques para seguir
-           visible aunque no quede ninguna tarjeta. */
+        /*
+         * TUNE has many rows; the filter avoids walking all of them when the setting is
+         * known. It lives outside the blocks so it stays visible even when no card
+         * remains.
+         */
         .tune-filter { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }
         .tune-search { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .22); transition: border-color .18s ease, box-shadow .18s ease; }
         .tune-search:focus-within { border-color: var(--line-strong); box-shadow: 0 0 16px -9px var(--acc); }
@@ -11440,34 +11438,43 @@ function dayCurveAt(at = Date.now()) {
         .tune-sec[data-open="false"] .tune-sec-body { display: none; }
         .tune-sec-body { display: block; }
 
-        /* ---------- tarjetas ------------------------------------------------- */
+        /* ---------- cards ---------------------------------------------------- */
         .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease; }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
-        /* Marca de agua: se ve por detras de las filas de arriba, como el icono
-           fantasma del panel de referencia. Muy tenue a proposito. */
-        /* La tarjeta LIVE tambien lleva la marca de agua, pero apartada de la
-           edad: en la esquina el trazo fino se perdia debajo del texto. En el
-           hueco de la cabecera se lee como el resto de las tarjetas. */
+        /*
+         * Watermark: shows behind the top rows, like the ghost icon in the reference
+         * panel. Very faint on purpose.
+         */
+        /*
+         * The LIVE card also carries the watermark, but away from the age: in the corner
+         * the thin stroke was lost under text. In the header gap it reads like the other
+         * cards.
+         */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
         .card > .ghost svg { width: 100%; height: 100%; }
-        /* La edad de la tarjeta LIVE reserva su columna y el hueco de la marca
-           de agua queda a su izquierda: el adorno no depende del texto que
-           haya en cada momento. 72px cubre "stalled 1234s" (70.2px medido con
-           la mono de 9px); el texto mas largo que eso solo empuja la tinta. */
+        /*
+         * The LIVE card age reserves its column and the watermark gap stays to its left:
+         * the ornament does not depend on the text at each moment. 72px covers "stalled
+         * 1234s" (70.2px measured with the 9px mono); longer text only pushes the ink.
+         */
         .card.live-card > .ghost { right: calc(10px + var(--live-age-w) + 8px); }
-        /* Lo que se lee siempre por delante del adorno. */
+        /* What is read always comes before the ornament. */
         .card > *:not(.ghost) { position: relative; z-index: 1; }
-        /* El titulo manda y el subtitulo va pegado a el; la esquina derecha queda
-           libre para el icono fantasma, que si no cae debajo del texto. */
+        /*
+         * The title leads and the subtitle sits next to it; the right corner stays free
+         * for the ghost icon, which otherwise falls under the text.
+         */
         .card-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; margin-bottom: 7px; }
         .card-t { font: 800 9px/1 var(--font-ui); letter-spacing: .19em; text-transform: uppercase; color: var(--ink-2); }
         .card-s { font: 600 9px/1.2 var(--font-ui); letter-spacing: .05em; color: var(--dim-2); }
-        /* Edad del dato vivo: se actualiza cuatro veces por segundo y se pone
-           ambar cuando la carrera lleva un rato sin aceptar una tecla. */
+        /*
+         * Live data age: updates four times per second and turns amber when the race has
+         * gone a while without accepting a key.
+         */
         .card-age { margin-left: auto; min-width: var(--live-age-w, 0); text-align: right; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
         .card-age[data-good="0"] { color: var(--warn); }
-        /* El punto de la etiqueta live dice si la telemetria se esta moviendo. */
+        /* The live tag dot says whether telemetry is moving. */
         .v-stats .live-card .card-s[data-field="liveTag"] { display: inline-flex; align-items: center; gap: 5px; }
         .v-stats .live-card .card-s[data-field="liveTag"]::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .8; }
         .panel[data-state="running"] .v-stats .live-card .card-s[data-field="liveTag"] { color: var(--acc); }
@@ -11475,14 +11482,14 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-state="paused"] .v-stats .live-card .card-s[data-field="liveTag"] { color: var(--warn); }
         .panel[data-state="break"] .v-stats .live-card .card-s[data-field="liveTag"] { color: var(--info); }
 
-        /* Aparecen una tras otra, como si el panel se montara delante de ti. */
+        /* They appear one after another, as if the panel were assembling in front of you. */
         .panel[data-fresh="1"] .card { animation: nt-card .40s cubic-bezier(.2, .9, .25, 1) both; }
         .panel[data-fresh="1"] .card:nth-child(2) { animation-delay: .05s; }
         .panel[data-fresh="1"] .card:nth-child(3) { animation-delay: .1s; }
         .panel[data-fresh="1"] .card:nth-child(4) { animation-delay: .15s; }
         @keyframes nt-card { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-        /* ---------- marcador grande ----------------------------------------- */
+        /* ---------- large scoreboard ----------------------------------------- */
         .hero { display: grid; grid-template-columns: 1fr 1px 1fr; align-items: center; padding: 8px 2px 9px; }
         .stat { text-align: center; }
         .stat b { display: block; font: 700 26px/1 var(--font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 0 18px color-mix(in srgb, var(--acc) 28%, transparent); transition: color .25s ease, text-shadow .25s ease; }
@@ -11502,12 +11509,12 @@ function dayCurveAt(at = Date.now()) {
         .season-card .season-alert { margin: 8px 2px 0; padding: 6px 8px; border-radius: 7px; font: 600 11px/1.35 var(--font-ui); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
         .season-card .season-actions { display: flex; gap: 6px; margin-top: 8px; }
         .season-card .season-actions .act { flex: 0 1 auto; padding: 5px 10px; }
-        /* Reflejo que barre la barra mientras escribe: vida sin ruido. */
+        /* Reflection that sweeps the bar while typing: life without noise. */
         .prog::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); transform: translateX(-100%); opacity: 0; }
         .panel[data-state="running"] .prog::after { opacity: 1; animation: nt-sheen 2.1s ease-in-out infinite; }
         @keyframes nt-sheen { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
 
-        /* ---------- filas ---------------------------------------------------- */
+        /* ---------- rows ----------------------------------------------------- */
         .auto-pace {
           display: flex; align-items: center; justify-content: center; gap: 6px;
           width: max-content; max-width: 100%; margin: 5px auto 0; padding: 3px 8px;
@@ -11521,9 +11528,11 @@ function dayCurveAt(at = Date.now()) {
           background: var(--acc); box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 70%, transparent);
         }
         .rows { display: grid; gap: 1px; margin-top: 8px; }
-        /* La vista Live ensena lo que se mira de verdad. El resto sigue en el DOM
-           (y en los tooltips) para no romper el contrato del panel, pero no
-           convierte la tarjeta en una lista de telemetria. */
+        /*
+         * The Live view teaches what is actually watched. The rest stays in the DOM (and
+         * tooltips) to keep the panel contract, but does not turn the card into a
+         * telemetry list.
+         */
         .v-stats .live-card .rows .row.secondary { display: none; }
         .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2.5px 0; font: 500 10.5px/1.45 var(--font-ui); color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
         .row:last-child { border-bottom: 0; }
@@ -11537,12 +11546,14 @@ function dayCurveAt(at = Date.now()) {
         .recent-pair i[data-good="1"] { color: var(--acc); }
         .recent-pair i[data-good="0"] { color: var(--warn); }
         .recent-pair i.bump { animation: nt-bump .32s cubic-bezier(.34, 1.4, .5, 1); }
-        /* Racha limpia: numeros corrientes en el acento suave; el hito de 25
-           solo late en standard y full, y calm se queda con el color. */
+        /*
+         * Clean streak: ordinary numbers in soft accent; the 25 milestone only pulses in
+         * standard and full, and calm keeps the colour.
+         */
         .row.streak-row b { color: var(--acc-2); }
         .panel[data-motion="standard"] .row.streak-row b.nt-pulse,
         .panel[data-motion="full"] .row.streak-row b.nt-pulse { animation: nt-streak .24s cubic-bezier(.34, 1.4, .5, 1); }
-        /* Cierre de carrera: el resultado parpadea una vez al entrar. */
+        /* Race close: the result blinks once on entry. */
         .panel[data-motion="standard"] .result-row.nt-flash,
         .panel[data-motion="full"] .result-row.nt-flash { animation: nt-flash .24s ease-out; }
         .row .num { width: 58px; flex: none; padding: 2px 5px; border-radius: 6px; border: 1px solid var(--line); background: rgba(0, 0, 0, .24); color: var(--ink-2); font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color-scheme: dark; }
@@ -11583,7 +11594,7 @@ function dayCurveAt(at = Date.now()) {
         .today-row b { color: var(--acc); }
         .today-row b[data-good="0"] { color: var(--warn); }
 
-        /* ---------- historial ------------------------------------------------ */
+        /* ---------- history -------------------------------------------------- */
         .hist { margin-top: 8px; }
         .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim-2); }
@@ -11597,10 +11608,12 @@ function dayCurveAt(at = Date.now()) {
         .hist-row .dev { font-size: 10px; color: var(--dim-2); }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
-        /* WPM oficial del paquete de meta, con el del modelo apilado debajo.
-           Solo aparece en las carreras que lo traen; las viejas no inventan el
-           dato. Al lado la etiqueta empujaba la desviacion fuera de la
-           tarjeta, asi que ocupa su propia linea dentro de la celda. */
+        /*
+         * Official WPM from the meta package, with the stacked model's below. It only
+         * appears in races that carry it; old races do not invent the value. Beside it
+         * the label pushed the deviation off the card, so it takes its own line inside
+         * the cell.
+         */
         .hist-row .wpm { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
         .hist-row .wpm .model { margin-top: 1px; font: 700 9px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--dim-2); }
         .hist-row:first-child .wpm .model { color: var(--acc-2); }
@@ -11614,7 +11627,7 @@ function dayCurveAt(at = Date.now()) {
         .hist-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--acc) 14%, transparent); font: 700 9px/1.4 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--dim); }
         .hist-foot b { font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--acc-2); }
 
-        /* ---------- listas del registro -------------------------------------- */
+        /* ---------- log lists ------------------------------------------------ */
         .log-toolbar { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }
         .log-search { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 28px;
                       border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .22); }
@@ -11646,7 +11659,7 @@ function dayCurveAt(at = Date.now()) {
         .notice-item i { font: 600 9px/1.4 var(--font-mono); color: var(--dim-2); font-style: normal; }
         .notice-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        /* ---------- interruptores y ajustes --------------------------------- */
+        /* ---------- switches and settings ------------------------------------ */
         .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, .03); }
         .set-row:last-child { border-bottom: 0; }
         .set-lbl { font: 600 10.5px/1.3 var(--font-ui); letter-spacing: .03em; color: var(--ink-2); }
@@ -11666,9 +11679,11 @@ function dayCurveAt(at = Date.now()) {
         .set-val b[data-field="nitroPreview"] { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; color: var(--ink); }
         .set-val b[data-field="nitroPreview"][data-good="1"] { color: var(--acc); }
         .set-val b[data-field="nitroPreview"][data-good="0"] { color: var(--warn); }
-        /* En 320 px el rail deja la fila demasiado estrecha para la etiqueta y
-           la palabra a la vez: el valor baja a la segunda linea y se alinea a
-           la derecha, en vez de empujar el panel fuera del viewport. */
+        /*
+         * At 320 px the rail leaves the row too narrow for the label and the word at
+         * once: the value drops to the second line and aligns right instead of pushing
+         * the panel off the viewport.
+         */
         .set-row.nitro-target-row { flex-wrap: wrap; }
         .set-row.nitro-target-row .set-val { min-width: 0; max-width: 100%; margin-left: auto; }
         .set-row.nitro-strategy-row { flex-wrap: wrap; }
@@ -11680,8 +11695,10 @@ function dayCurveAt(at = Date.now()) {
         .row.nitro-delta-row b[data-good="1"] { color: var(--acc); }
         .row.nitro-delta-row b[data-good="0"] { color: var(--warn); }
 
-        /* Interruptor tipo iOS con muelle: el muelle va en linear() y el
-           cubic-bezier queda de repuesto para navegadores viejos. */
+        /*
+         * iOS-style switch with spring: the spring is in linear() and cubic-bezier is
+         * the fallback for old browsers.
+         */
         .sw { all: unset; position: relative; flex: none; width: 34px; height: 18px; border-radius: 999px; cursor: pointer; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .12); transition: background .25s ease, border-color .25s ease, box-shadow .25s ease; }
         .sw::after { content: ''; position: absolute; top: 1px; left: 1px; width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(180deg, var(--ink), color-mix(in srgb, var(--ink) 76%, var(--dim))); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); transition: transform .32s cubic-bezier(.34, 1.4, .5, 1); transition: transform .32s linear(0, 0.3 14%, 0.84 30%, 1.07 46%, 1.02 60%, 0.998 74%, 1); }
         .sw[data-on="1"] { background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 90%, transparent), rgba(41, 196, 110, .85)); border-color: color-mix(in srgb, var(--acc) 55%, transparent); box-shadow: 0 0 14px -3px color-mix(in srgb, var(--acc) 80%, transparent), inset 0 0 8px -4px rgba(0, 0, 0, .6); }
@@ -11696,8 +11713,10 @@ function dayCurveAt(at = Date.now()) {
         .seg-btn { all: unset; position: relative; z-index: 1; padding: 5px 0; text-align: center; border-radius: 7px; cursor: pointer; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); transition: color .2s ease; }
         .seg-btn:hover { color: var(--acc-2); }
         .seg[data-index="0"] .seg-btn[data-pace="soft"], .seg[data-index="1"] .seg-btn[data-pace="balanced"], .seg[data-index="2"] .seg-btn[data-pace="fast"] { color: var(--acc); }
-        /* Mismo segmentado para el nivel de movimiento; el indice mueve el
-           deslizador y el color marca el elegido. */
+        /*
+         * Same segmented control for the motion level; the index moves the slider and
+         * colour marks the choice.
+         */
         .seg.motion-seg { margin-top: 6px; }
         .set-lbl.motion-lbl { margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .03); }
         .seg.motion-seg[data-index="0"] .seg-btn[data-motion-btn="calm"],
@@ -11729,7 +11748,7 @@ function dayCurveAt(at = Date.now()) {
         .about { font: 500 10px/1.5 var(--font-ui); color: var(--dim); }
         .about b { color: var(--acc-2); font-weight: 700; }
 
-        /* ---------- barra de estado y acciones ------------------------------ */
+        /* ---------- status bar and actions ----------------------------------- */
         .foot { padding: 7px 11px 8px; border-top: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .012), rgba(0, 0, 0, .22)); }
         .status { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 26px; margin-bottom: 6px; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
         .foot-bar { display: flex; align-items: center; flex-wrap: nowrap; min-width: 0; gap: 5px; overflow: hidden; white-space: nowrap; font: 600 9px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: .05em; text-transform: uppercase; color: var(--dim-2); }
@@ -11748,14 +11767,18 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-foot="compact"] .foot-bar .fsep { display: none; }
         .panel[data-foot="hidden"] .foot-bar { display: none; }
         .panel[data-standby="1"] .foot-bar .led { background: var(--info); box-shadow: 0 0 10px var(--info); }
-        /* Parado (sin modo NORMAL): ambar en la barra y en la etiqueta de la
-           tarjeta live. Es un estado, y se tiene que ver de un vistazo. */
+        /*
+         * Stopped (no NORMAL mode): amber in the bar and on the live card label. It is a
+         * state, and it must be visible at a glance.
+         */
         .panel[data-stopped="1"][data-mode="auto"] .foot-bar .led { background: var(--warn); box-shadow: 0 0 10px color-mix(in srgb, var(--warn) 75%, transparent); }
         .panel[data-stopped="1"][data-mode="auto"] .foot-bar b[data-field="footState"] { color: var(--ink-warn-hi); }
         .panel[data-stopped="1"][data-mode="auto"] .card-s[data-field="liveTag"] { color: var(--warn); }
 
-        /* Mini-grafica de model Δ: la linea de puntos es el cero; el area y la
-           linea usan el acento del tema y no necesitan ningun canvas. */
+        /*
+         * model Δ mini-chart: the dotted line is zero; area and line use the theme
+         * accent and need no canvas.
+         */
         .spark { display: block; width: calc(100% - 22px); height: 24px; margin: 0 11px 6px; overflow: visible; }
         .spark-line { fill: none; stroke: var(--acc); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; transition: opacity .2s ease; }
         .spark-area { fill: color-mix(in srgb, var(--acc) 16%, transparent); stroke: none; }
@@ -11771,8 +11794,7 @@ function dayCurveAt(at = Date.now()) {
         .stop:hover { filter: brightness(1.16); box-shadow: 0 0 20px -9px var(--bad); }
         .stop:active { transform: translateY(1px); }
         .stop[data-pending="true"] { color: var(--ink-warn); background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 24%, transparent), color-mix(in srgb, var(--warn) 12%, transparent)); border-color: color-mix(in srgb, var(--warn) 42%, transparent); }
-        /* Parado no hay nada que parar: el boton se apaga en vez de cerrar una
-           tanda ya cerrada. */
+        /* Stopped has nothing to stop: the button dims instead of closing an already closed session. */
         .stop:disabled { opacity: .42; cursor: not-allowed; color: var(--dim); background: rgba(255, 255, 255, .03); border-color: var(--line); }
         .stop:disabled:hover, .stop:disabled:active { filter: none; box-shadow: none; transform: none; }
         .gear { all: unset; flex: none; display: grid; place-items: center; width: 32px; border-radius: 9px; cursor: pointer; color: var(--dim); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); transition: filter .15s ease, color .18s ease, background .18s ease, border-color .18s ease, transform .12s ease; }
@@ -11781,10 +11803,11 @@ function dayCurveAt(at = Date.now()) {
         .gear[data-open="1"] { color: var(--acc); background: var(--acc-dim); border-color: var(--line-strong); box-shadow: 0 0 18px -8px var(--acc); }
         .gear svg { width: 14px; height: 14px; display: block; }
 
-        /* ---------- acabado simple ----------------------------------------- */
-        /* Una segunda pasada, plana y silenciosa: menos adornos, mas aire y una
-           sola jerarquia. Las vistas siguen siendo las mismas; solo cambia la
-           piel que las contiene. */
+        /* ---------- simple finish -------------------------------------------- */
+        /*
+         * A second pass, flat and quiet: fewer ornaments, more air and one hierarchy.
+         * The views stay the same; only the skin around them changes.
+         */
         .panel {
           width: 330px;
           background:
@@ -11830,8 +11853,10 @@ function dayCurveAt(at = Date.now()) {
         .auto-pace { margin-top: 3px; padding: 3px 7px; border-color: var(--line); background: transparent; color: var(--dim); font-size: 9px; letter-spacing: .05em; }
         .auto-pace::before { width: 4px; height: 4px; box-shadow: none; }
 
-        /* Las metricas de Live y Season se leen como una cuadricula, no como
-           una lista larga: dos columnas, etiqueta arriba y valor debajo. */
+        /*
+         * Live and Season metrics read as a grid, not a long list: two columns, label
+         * above and value below.
+         */
         .v-stats .live-card .rows,
         .v-stats .season-card .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 8px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--line); }
         .v-stats .season-card .rows { grid-template-columns: .9fr 1.1fr; }
@@ -11847,9 +11872,11 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .season-card .rows .row b { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .v-stats .live-card .rows .row.secondary { display: none; }
 
-        /* ---------- cuenta ------------------------------------------------- */
-        /* La vista Live ya no solo dice el target: ensena la cuenta que se leyo,
-           el historico usado y cuando fue la ultima lectura. */
+        /* ---------- account -------------------------------------------------- */
+        /*
+         * The Live view no longer only says the target: it shows the account that was
+         * read, the history used and when the last read happened.
+         */
         .account-card .acct-top { display: flex; align-items: center; justify-content: space-between; gap: 7px; margin: -1px 0 6px; }
         .account-card .acct-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 10px/1.2 var(--font-mono); color: var(--acc-2); }
         .account-card .acct-refresh { flex: 0 0 auto; padding: 4px 8px; font-size: 9px; }
@@ -11880,7 +11907,7 @@ function dayCurveAt(at = Date.now()) {
         .act { border-radius: 7px; text-decoration: none; }
         .theme { border-radius: 7px; }
 
-        /* ---------- selector de tema ---------------------------------------- */
+        /* ---------- theme selector ------------------------------------------- */
         .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 2px; }
         .theme { all: unset; display: flex; flex-direction: column; gap: 4px; padding: 5px 5px 4px; border-radius: 8px; cursor: pointer; border: 1px solid var(--line); background: rgba(255, 255, 255, .022); transition: border-color .18s ease, background .18s ease, box-shadow .22s ease, transform .12s ease; }
         .theme:hover { border-color: var(--line-strong); transform: translateY(-1px); }
@@ -11891,7 +11918,7 @@ function dayCurveAt(at = Date.now()) {
         .theme[aria-pressed="true"] { border-color: var(--line-strong); background: var(--acc-dim); box-shadow: 0 0 18px -9px var(--acc), inset 0 0 0 1px var(--line); }
         .theme[aria-pressed="true"] span { color: var(--acc); }
         .theme[aria-pressed="true"] i { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35), 0 0 12px -3px var(--acc); }
-        /* Las muestras no heredan el tema activo: cada tile ensena el suyo. */
+        /* Samples do not inherit the active theme: each tile shows its own. */
         .theme i.sw-carbon { background: linear-gradient(135deg, #0c110e, #35ea86 60%, #9bf7c5); }
         .theme i.sw-aurora { background: linear-gradient(135deg, #071314, #3fe0c5 55%, #a78bfa); }
         .theme i.sw-sunset { background: linear-gradient(135deg, #180c0b, #ff9a5c 55%, #ff77b0); }
@@ -11918,9 +11945,11 @@ function dayCurveAt(at = Date.now()) {
         .rgb-mode select { min-width: 0; max-width: 58%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, .04); color: var(--ink-2); font: 600 9px/1 var(--font-ui); cursor: pointer; }
         .rgb-lab input:focus-visible, .rgb-lab button:focus-visible, .rgb-lab select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-        /* ---------- pantalla ------------------------------------------------- */
-        /* Densidad, escala, contraste y foco de carrera son atributos del nodo
-           raiz; el modelo vive en visualPrefs y el CSS hace el resto. */
+        /* ---------- screen --------------------------------------------------- */
+        /*
+         * Density, scale, contrast and race focus are root-node attributes; the model
+         * lives in visualPrefs and CSS does the rest.
+         */
         .focus-strip { display: none; align-items: center; gap: 7px; margin: 3px 0 7px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: color-mix(in srgb, var(--acc) 8%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
         .panel[data-state="running"][data-focus="on"] .focus-strip { display: flex; }
         .panel[data-state="running"][data-focus="on"] .account-card { display: none; }
@@ -11959,9 +11988,11 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-contrast="high"] .card-s,
         .panel[data-contrast="high"] .row > span { color: var(--ink-2); }
 
-        /* ---------- plegado -------------------------------------------------- */
-        /* Plegado: cabecera con el LED y el nombre, y los tres botones. Todo lo
-           demas fuera, que para eso esta el boton. */
+        /* ---------- collapsed ------------------------------------------------ */
+        /*
+         * Collapsed: header with the LED and name, and the three buttons. Everything
+         * else is gone; that is what the button is for.
+         */
         .panel[data-collapsed="true"] { width: auto; min-width: 210px; }
         .panel[data-collapsed="true"] .main,
         .panel[data-collapsed="true"] .foot,
@@ -11969,8 +12000,10 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-collapsed="true"] .head { padding-bottom: 9px; }
         .panel[data-collapsed="true"] .actions { padding-top: 0; }
 
-        /* En una ventana estrecha la cuenta ocupa el sitio del nombre. Se
-           retira antes de que el titulo empiece a cortarse. */
+        /*
+         * In a narrow window the account takes the name's place. It is removed before
+         * the title starts to clip.
+         */
         @media (max-width: 360px) {
           :host { left: 12px !important; }
           .panel {
@@ -11981,21 +12014,27 @@ function dayCurveAt(at = Date.now()) {
           .context-banner { margin-inline: 9px; }
           .context-copy > span { white-space: normal; }
           .who { display: none; }
-          /* Con la columna estrecha la cabecera de LIVE puede envolver la edad:
-             el adorno se retira antes de quedar suelto encima de los puntos. */
+        /*
+         * With the narrow column the LIVE header can wrap the age: the ornament is
+         * removed before it floats above the dots.
+         */
           .card.live-card > .ghost { display: none; }
         }
 
-        /* Bajo 330 px la tarjeta de las ultimas carreras se queda corta para
-           cinco columnas: el titulo DEV quedaba cortado contra el borde de la
-           tarjeta. La cabecera ya anuncia solo place, xp y wpm. */
+        /*
+         * Below 330 px the last-races card is too short for five columns: the DEV title
+         * was clipped against the card edge. The header now announces only place, xp and
+         * wpm.
+         */
         @media (max-width: 330px) {
           .hist-head, .hist-row { grid-template-columns: 34px 34px 46px 1fr; }
           .hist-head > :nth-child(5), .hist-row > .dev { display: none; }
         }
 
-        /* En pantallas bajas el panel entero hace scroll interno: la cabecera
-           y las acciones nunca quedan fuera del viewport. */
+        /*
+         * On short screens the whole panel scrolls internally: the header and actions
+         * never leave the viewport.
+         */
         @media (max-height: 420px) {
           :host { bottom: 8px !important; }
           .panel { max-height: calc(100vh - 16px); }
@@ -12006,9 +12045,11 @@ function dayCurveAt(at = Date.now()) {
           .actions { padding-bottom: 8px; }
         }
 
-        /* 160 CSS px (320 px fisicos al 200 %): el rail lateral y la columna
-           de botones ya no caben. El panel se vuelve una columna, el rail pasa
-           arriba y las vistas hacen scroll dentro de una altura maxima. */
+        /*
+         * 160 CSS px (320 physical px at 200%): the side rail and the button column no
+         * longer fit. The panel becomes one column, the rail moves to the top and views
+         * scroll inside a maximum height.
+         */
         @media (max-width: 200px) {
           :host { left: 8px !important; }
           .panel {
@@ -12051,10 +12092,11 @@ function dayCurveAt(at = Date.now()) {
           .actions .stop { padding-left: 10px; padding-right: 10px; }
         }
 
-        /* Con el sistema pidiendo menos animacion se van las animaciones de
-           entrada (lo grande y decorativo) pero se quedan los cambios de estado
-           cortos: el muelle del interruptor y de los deslizadores es informacion
-           (dice si algo esta encendido), no adorno. */
+        /*
+         * When the system asks for less animation, entrance animations (large and
+         * decorative) are removed but short state changes remain: the switch and slider
+         * spring is information (it says whether something is on), not ornament.
+         */
         @media (prefers-reduced-motion: reduce) {
           .panel, .panel[data-fresh="1"] .card, .view, .stat b.bump, .recent-pair i.bump, .prog::after,
           .panel .dot, .panel .led, .theme i.sw-rgb, .panel[data-theme="rgb"] .title,
@@ -12082,18 +12124,18 @@ function dayCurveAt(at = Date.now()) {
     if (el && el.textContent !== value) el.textContent = value;
   }
 
-  // Los title largos de las cifras vivas se reescribian cuatro veces por
-  // segundo aunque el texto fuese el mismo. El expando vive en el nodo, asi que
-  // un panel nuevo empieza sin cache y no hereda valores del anterior.
+  // Live figure titles were rewritten four times per second even when the text
+  // was the same. The expando lives on the node, so a new panel starts without
+  // a cache and does not inherit values from the previous one.
   function setTitle(el, text) {
     if (!el || el.__ntaTitle === text) return;
     el.__ntaTitle = text;
     el.title = text;
   }
 
-  // Las filas que aparecen y desaparecen se tocan en cada latido. Escribir el
-  // mismo display invalida el estilo aunque el valor no cambie, asi que solo
-  // se escribe cuando de verdad cambia.
+  // Rows that appear and disappear are updated on every beat. Writing the same
+  // display value invalidates style even when the value does not change, so only
+  // write when it really changes.
   function setDisplay(el, show) {
     if (!el) return;
     const value = show ? 'flex' : 'none';
@@ -12114,9 +12156,9 @@ function dayCurveAt(at = Date.now()) {
     if (el.dataset.good !== value) el.dataset.good = value;
   }
 
-  // `hidden` y `data-warn` los repintan el panel y el garaje en cada latido con
-  // el valor que salga del estado. Comparar antes de escribir mantiene el
-  // latido en reposo sin tocar el DOM y deja una sola forma de hacerlo.
+  // `hidden` and `data-warn` are repainted for the panel and the garage on every
+  // beat with the value that comes out of the state. Comparing before writing
+  // keeps the beat idle without touching the DOM.
   function setHidden(el, hide) {
     if (el && el.hidden !== hide) el.hidden = hide;
   }
@@ -12126,11 +12168,11 @@ function dayCurveAt(at = Date.now()) {
   }
 
   /* --------------------------------------------------------------------------
-   * Ajustes del panel (boton ⚙)
+   * Panel settings (⚙ button)
    * ------------------------------------------------------------------------ */
-  // Lo que viaja en el JSON de exportacion: perfil, tope de tanda, avisos y los
-  // interruptores. La version va dentro para poder cambiar el formato mas
-  // adelante sin adivinar de que script salio el texto.
+  // What the export JSON carries: profile, session limit, warnings and switches.
+  // The version is included so the format can change later without guessing
+  // which script produced the text.
   function configSnapshot() {
     return {
       app: 'nitro-wraith',
@@ -12163,8 +12205,8 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // El interruptor de Auto nitro consulta CONFIG en cada tecla. Tambien se
-  // guarda en prefs para que una recarga no lo vuelva a encender sin querer.
+  // The Auto nitro switch reads CONFIG on every key. It also saves it to prefs
+  // so a reload does not accidentally turn it back on.
   function setUseNitro(on, options = {}) {
     const next = on !== false;
     if (CONFIG.useNitro === next) return false;
@@ -12198,8 +12240,8 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs && panel.refs.cfgNote) setText(panel.refs.cfgNote, text);
   }
 
-  // La fila de TUNE que dice que palabra va a saltar el Enter. No se inventa
-  // un objetivo fuera de carrera: sin leccion enseña un guion.
+  // The TUNE row that says which word Enter will skip. It does not invent a
+  // target outside the race: without a lesson it shows a placeholder.
   function paintNitroPreview() {
     const node = panel.refs && panel.refs.nitroPreview;
     if (!node) return;
@@ -12254,11 +12296,10 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Filtro de TUNE: una tarjeta se queda si su texto o el titulo de su bloque
-  // contienen la consulta. No borra ajustes ni cambia valores; solo oculta lo
-  // que no coincide para no recorrer una lista larga. Las secciones con
-  // coincidencias se abren aunque estuvieran plegadas y recuperan su estado al
-  // limpiar el filtro.
+  // TUNE filter: a card stays if its text or its block title contains the query.
+  // It does not erase settings or change values; it only hides what does not
+  // match so you do not have to scan a long list. Sections with matches open
+  // even if folded, and recover their state when the filter is cleared.
   function filterTune() {
     const input = panel.refs && panel.refs.tuneSearch;
     const cfg = panel.refs && panel.refs.cfg;
@@ -12322,8 +12363,9 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Centro de salud: un resumen que dice QUE revisar, sin obligar a leer todo
-  // TUNE. No inventa un estado "sano" si falta la calibracion o el update.
+  // Health center: a summary that says WHAT to review without forcing you to
+  // read all of TUNE. It does not create a "healthy" state if calibration or
+  // the update is missing.
   function paintHealthCenter() {
     if (!panel.refs || !panel.refs.healthSummary) return;
     const up = updateHealth();
@@ -12381,8 +12423,8 @@ function dayCurveAt(at = Date.now()) {
       if (button.dataset.active !== active) button.dataset.active = active;
     }
 
-    // Nivel de movimiento: el mismo segmentado que el perfil de ritmo. El
-    // indice mueve el deslizador; el texto de cada boton solo lo cuenta.
+    // Motion level: same segmented control as the rhythm profile. The index moves
+    // the slider; the text on each button is informational.
     const motionSeg = panel.refs.motionSeg;
     if (motionSeg) {
       const index = Math.max(0, PANEL_MOTIONS.indexOf(visualPrefs.motion));
@@ -12394,8 +12436,8 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // Pantalla: densidad, escala, contraste y foco de carrera. Los dos selects y
-    // los dos interruptores comparten el mismo modelo que el RGB Lab.
+    // Screen: density, scale, contrast and race focus. The two selects and the two
+    // switches share the same model as the RGB Lab.
     if (panel.refs.panelDensity) panel.refs.panelDensity.value = visualPrefs.density;
     if (panel.refs.panelScale) panel.refs.panelScale.value = String(visualPrefs.scale);
     if (panel.refs.cfg) {
@@ -12415,8 +12457,9 @@ function dayCurveAt(at = Date.now()) {
     if (!panel.refs || !panel.refs.cfg) return;
 
     paintVisualControls();
-    // Perfil de ritmo: los tres botones del segmentado y el deslizador que dice
-    // cual manda (el indice, no el texto: es lo que mueve el CSS con muelle).
+    // Rhythm profile: the three segment buttons and the slider that says which
+    // control is active (the index, not the text: that is what moves the
+    // spring-loaded CSS).
     for (const button of panel.refs.cfg.querySelectorAll('[data-pace]')) {
       const active = button.dataset.pace === paceProfile ? '1' : '0';
       if (button.dataset.active !== active) button.dataset.active = active;
@@ -12426,9 +12469,9 @@ function dayCurveAt(at = Date.now()) {
       if (panel.refs.seg.dataset.index !== String(index)) panel.refs.seg.dataset.index = String(index);
     }
 
-    // Interruptores: la pastilla (data-on) es lo que anima la bola; el texto de
-    // al lado solo lo cuenta. El sonido entra en el mismo saco aunque no viva en
-    // CONFIG: es un interruptor mas de la vista de ajustes.
+    // Switches: the knob position (data-on) is what animates the ball; the text
+    // next to it is informational. Sound joins the same bag even though it does
+    // not live in CONFIG: it is another switch in the settings view.
     const toggles = {
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
@@ -12462,8 +12505,8 @@ function dayCurveAt(at = Date.now()) {
 
       const label = panel.refs.cfg.querySelector(`[data-sw-txt="${key}"]`);
       if (label) {
-        // El keep-alive tiene estados reales (`ready`, `blocked`): el texto no
-        // puede decir "on" si el audio sigue suspendido.
+        // Keep-alive has real states (`ready`, `blocked`): the text cannot say "on"
+        // while the audio is still suspended.
         const text = key === 'keepAlive'
           ? keepAlive.label
           : key === 'notifications' ? notifications.label : (on ? 'on' : 'off');
@@ -12483,14 +12526,14 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // Tecno y rango del perfil activo, en la tarjeta de ritmo y en la de guardia.
+    // Theme and range of the active profile, on the rhythm card and on the guard card.
     const tier = paceRange();
     setText(panel.refs.tuneCap, Number.isFinite(CONFIG.wpm.hardCap) ? `≤ ${CONFIG.wpm.hardCap} wpm` : 'no cap');
     setText(panel.refs.tuneRange, `${tier.min}-${tier.max}`);
     setText(panel.refs.infoCap, String(CONFIG.wpm.hardCap));
     paintHealthCenter();
 
-    // Los overrides manuales no se pisan mientras el usuario esta escribiendo.
+    // Manual overrides are not pressed while the user is typing.
     const setNumberValue = (el, value) => {
       if (!el || (el.ownerDocument && el.ownerDocument.activeElement === el)) return;
       const next = Number(value) > 0 ? String(Math.round(Number(value))) : '';
@@ -12504,8 +12547,8 @@ function dayCurveAt(at = Date.now()) {
     // account ceiling trims 196 to 129, the field cannot keep saying 196.
     setNumberValue(panel.refs.customWpm, customWpm());
     setNumberValue(panel.refs.customAcc, CONFIG.calibration.customAccuracy);
-    // El maximo del campo sigue al techo: con una cuenta de 230 el input no
-    // puede seguir diciendo que el tope manual es 119.
+    // The field maximum follows the ceiling: with a 230 top the input cannot keep
+    // saying the manual target is 119.
     if (panel.refs.customWpm) {
       const max = String(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
       if (panel.refs.customWpm.max !== max) panel.refs.customWpm.max = max;
@@ -12528,11 +12571,11 @@ function dayCurveAt(at = Date.now()) {
   }
 
 
-  // Listas de la vista de registro: las ultimas tandas cerradas y los ultimos
-  // avisos. Se construyen nodo a nodo, no con innerHTML: lo que hay en
-  // localStorage lo puede haber escrito cualquier cosa.
+  // Log view lists: the last closed sessions and the latest notices. They are
+  // built node by node, not with innerHTML: anything in localStorage could have
+  // written the content.
   /* --------------------------------------------------------------------------
-   * Delta del modelo de precision
+   * Accuracy model delta
    * ------------------------------------------------------------------------ */
   const ACC_DELTA_KEY = 'autoTyperAccDeltas';
   let accDeltas = (() => {
@@ -12541,17 +12584,17 @@ function dayCurveAt(at = Date.now()) {
       return Array.isArray(raw) ? raw.filter((n) => Number.isFinite(n)).slice(-20) : [];
     } catch { return []; }
   })();
-  // Carrera ya muestreada para model Δ. El juego emite varios `update` por
-  // carrera; sin esta clave, una sola llenaba las 20 muestras.
+  // Race already sampled for model Δ. The game emits several `update` events per
+  // race; without this key only one filled the 20 samples.
   let accSampleKey = '';
   let accFieldWarned = false;
-  // Aviso unico si el paquete de meta no trae reloj: la lista de campos es lo
-  // que permite confirmar en vivo que cambio el protocolo del juego.
+  // Only notify when the meta package has no clock: the field list is what lets
+  // you confirm live that the game protocol changed.
   let serverWpmWarned = false;
 
-  // Dibuja las ultimas muestras de model Δ como una mini-grafica: el cero es
-  // la linea de puntos y la escala se adapta al mayor desvio, para que una
-  // muestra de 0.1 pts no se vea como una montaña.
+  // Draw the last samples of model Δ as a mini-plot: zero is
+  // the dotted line and the scale adapts to the greatest deviation, so that a
+  // sample of 0.1 pts does not look like a mountain.
   function paintAccuracySpark() {
     if (!panel.refs || !panel.refs.accSpark) return;
     const spark = panel.refs.accSpark;
@@ -12607,8 +12650,8 @@ function dayCurveAt(at = Date.now()) {
     const range = accDeltas.length > 1 ? Math.max(...accDeltas) - Math.min(...accDeltas) : 0;
     setText(panel.refs.calDelta, `${avg >= 0 ? '+' : ''}${avg.toFixed(1)} pts · n=${accDeltas.length}`);
 
-    // El tooltip lleva lo que la fila no cabe: de donde sale la media y como se
-    // mueve. Asi una racha corta no se confunde con una tendencia.
+    // The tooltip carries what the row cannot fit: where the average comes from
+    // and how it moves. That way a short streak is not mistaken for a trend.
     setTitle(panel.refs.calDelta, `Model Δ (ours − game): avg ${avg >= 0 ? '+' : ''}${avg.toFixed(1)} pts`
       + ` over ${accDeltas.length} race${accDeltas.length === 1 ? '' : 's'}`
       + ` · last ${last}`
@@ -12616,9 +12659,9 @@ function dayCurveAt(at = Date.now()) {
       + ' · Alt+Shift+C clears the trend.');
   }
 
-  // La tendencia se acumula entre sesiones a proposito, pero tras un cambio de
-  // modelo (o de cuenta) las muestras viejas pueden tapar una regresion nueva:
-  // Alt+Shift+C la empieza de cero sin tocar el historial de carreras.
+  // The trend accumulates between sessions on purpose, but after a change of
+  // model (or account) old samples can mask a new regression:
+  // Alt+Shift+C starts it from scratch without touching the race history.
   function resetAccuracyTrend(silent = false) {
     accDeltas = [];
     accSampleKey = '';
@@ -12627,8 +12670,8 @@ function dayCurveAt(at = Date.now()) {
     if (!silent) log('Accuracy model delta cleared; the trend starts fresh.');
   }
 
-  // ours = correctas/totales; game = lo que el juego imprime. Una diferencia
-  // sistematica dice que el modelo de precision esta mal, no que la carrera.
+  // ours = correct/total; game = what the game prints. A systematic difference
+  // means the accuracy model is wrong, not the race.
   function noteAccuracyDelta(gameAcc, source = 'server', sampleKey = '') {
     if (sampleKey && sampleKey === accSampleKey) return;
     if (!Number.isFinite(gameAcc) || gameAcc <= 0 || gameAcc > 100) return;
@@ -12645,9 +12688,9 @@ function dayCurveAt(at = Date.now()) {
     log(`Accuracy model (${source}): ours ${ours.toFixed(1)}% vs game ${gameAcc.toFixed(1)}% -> ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pts.`);
   }
 
-  // Gancho de pruebas (inerte en el flujo normal). El banco siembra los
-  // contadores de una carrera y engancha el server falso sin teclear, para
-  // probar el muestreo de model Δ por el mismo camino que el juego.
+  // Test hook (inert in normal flow). The harness seeds
+  // counters of a race and hooks the fake server without typing, to
+  // try sampling model Δ by the same path as the game.
   window.__ntaDebug = window.__ntaDebug || {};
   window.__ntaDebug.seedRaceCounters = (patch = {}) => {
     for (const key of ['chars', 'errors', 'correct', 'nitroChars', 'nitroWords', 'startedAt']) {
@@ -12656,15 +12699,15 @@ function dayCurveAt(at = Date.now()) {
     }
   };
   window.__ntaDebug.watchRaceResults = () => watchRaceResults();
-  // Meta diaria: el atajo fija el mismo valor que la fila del garaje (una
-  // sola clave persistente), y el garaje la pinta al momento.
+  // Daily Goal: The shortcut sets the same value as the garage line (one
+  // single persistent key), and the garage paints it instantly.
   window.__ntaDebug.setRaceGoal = (value) => {
     const goal = goalWrite(value);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return goal;
   };
-  // Para la prueba del garaje: arma o desarma la cola y repinta, igual que
-  // Alt+A, sin depender de una carrera viva. isArmed() lee armedAt.
+  // For the garage test: mount or unmount the attachment and repaint, the same
+  // as Alt+A, without depending on a live race. isArmed() reads armedAt.
   window.__ntaDebug.setArmed = (on) => {
     try {
       sessionStorage.setItem('ntQueue:armedAt', on ? JSON.stringify(Date.now()) : '0');
@@ -12709,8 +12752,8 @@ function dayCurveAt(at = Date.now()) {
     custom: { wpm: customWpm(), accuracy: customAccuracy() },
   });
   window.__ntaDebug.setCustomWpm = (value) => setCustomWpm(value);
-  // Fija la serie de objetivos para una foto reproducible: sin esto, el target
-  // de cada captura depende de la posicion aleatoria de la serie.
+  // Set the series of targets for a reproducible photo: without this, the target
+  // of each capture depends on the random position of the series.
   window.__ntaDebug.pinTarget = (wpm, accuracy) => {
     const targetWpm = clamp(Math.round(Number(wpm) || 0), CONFIG.wpm.min, CONFIG.wpm.max);
     const targetAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
@@ -12723,10 +12766,11 @@ function dayCurveAt(at = Date.now()) {
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return true;
   };
-  // El color de los dos numeros grandes sale del objetivo del PERFIL, y esa
-  // serie se sortea al crearlo: sin fijarla, la misma foto sale en acento o en
-  // ambar segun el perfil que toco. Solo para fotos: no escribe en disco y
-  // clearProfileGoal devuelve las series originales cuando la foto termina.
+  // The two large numbers take their colour from the PROFILE series, which is
+  // sorted when created: without fixing it, the same screenshot appears in
+  // accent or amber depending on the profile in play. For screenshots only: it
+  // does not write to disk, and clearProfileGoal restores the original strings
+  // when the shot ends.
   let savedProfileGoal = null;
   window.__ntaDebug.pinProfileGoal = (wpm, accuracy) => {
     // A screenshot fixture, not a calibrated plan: pin the exact values the
@@ -12763,8 +12807,8 @@ function dayCurveAt(at = Date.now()) {
   };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
-  // El techo puro y el que resulta de un top, para que el harness compruebe la
-  // formula sin tener que leer una cuenta de verdad.
+  // The pure ceiling and the one that results from a top, so that the harness checks the
+  // formula without having to read a real account.
   window.__ntaDebug.ceilingFor = (top) => ceilingFor(top);
   window.__ntaDebug.applyCeiling = (top) => applyCeiling(top);
   window.__ntaDebug.topPaceTarget = (top, average) => topPaceTarget(top, average);
@@ -12781,8 +12825,8 @@ function dayCurveAt(at = Date.now()) {
     return pair ? liveCompareCsv(pair) : null;
   };
 
-  // Nitro: el banco comprueba la eleccion de palabra y los dos caminos de
-  // tecla (handleKeyPress y el Enter real) sin una carrera de verdad.
+  // Nitro: the harness checks the word choice and the two paths of
+  // key (handleKeyPress and the actual Enter) without a real stroke.
   window.__ntaDebug.nitroTarget = (content, from, strategy) =>
     nitroTarget(String(content || ''), Number(from), strategy);
   window.__ntaDebug.shouldUseNitro = (content, index) => shouldUseNitro(String(content || ''), Number(index));
@@ -12843,17 +12887,16 @@ function dayCurveAt(at = Date.now()) {
     return accountReloadMutedUntil;
   };
   window.__ntaDebug.refreshCalibration = () => refreshCalibration();
-  // El banco prueba el refresco por uso justo despues de la prueba de un
-  // fallo; el backoff vive solo en memoria, asi que el banco lo limpia en vez
-  // de esperar los 2 o 15 minutos.
+  // The harness tests the refresh cooldown after a failure; the backoff lives
+  // only in memory, so the harness clears it instead of waiting 2 or 15 minutes.
   window.__ntaDebug.clearCalibrationBackoff = () => {
     calibrationRetryAt = 0;
     calibrationFailures = 0;
     return true;
   };
 
-  // El banco detiene esta copia sin tocar el teclado: el guardia debe soltar el
-  // registro en el siguiente latido para que la otra copia tome el relevo.
+  // The harness stops this copy without touching the keyboard: the guard must release the
+  // record on the next heartbeat for the other copy to take over.
   window.__ntaDebug.stop = () => panic('debug stop');
   window.__ntaDebug.manualStop = () => panic('manual test stop', 0, true);
   window.__ntaDebug.runAuto = () => runAuto();
@@ -12861,8 +12904,8 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.autoStartAllowed = () => autoStartAllowed();
   window.__ntaDebug.manualStopActive = () => manualStopActive();
   window.__ntaDebug.resume = () => resumeAuto();
-  // Las pruebas que siembran el historico necesitan un pintado real sin
-  // depender de que la pestana este visible o de la cache de 1.5 s.
+  // The evidence that seeds history needs a real paint without depending on
+  // the tab being visible or the 1.5 s cache.
   window.__ntaDebug.panelRefresh = () => {
     todayCache = null;
     todayCacheAt = 0;
@@ -12873,9 +12916,9 @@ function dayCurveAt(at = Date.now()) {
     return true;
   };
 
-  // Mapa de refs del panel con una identidad por nodo. El banco comprueba que
-  // dos refs no comparten elemento y que una ref con data-field apunta al suyo;
-  // asi se caza un selector ancho que robe la fila de otra tarjeta.
+  // Panel refs map with one identity per node. The harness verifies that
+  // two refs do not share an element and that a ref with a data-field points to its own;
+  // This is how you hunt for a wide selector that steals the row of another card.
   window.__ntaDebug.refsAudit = () => {
     if (!panel.refs) return null;
 
@@ -12899,15 +12942,15 @@ function dayCurveAt(at = Date.now()) {
     return out;
   };
 
-  // Matriz de contexto pura: el banco comprueba precedencia y texto sin tocar
-  // el motor ni esperar a que ocurra cada estado real.
+  // Pure context matrix: the harness checks precedence and text without touching
+  // the engine or waiting for each state to happen.
   window.__ntaDebug.panelContextFor = (patch = {}) => derivePanelContext({
     now: Date.now(),
     ...patch,
   });
 
-  // Estado de los tres topes y si ya se alcanzo alguno. Lo usa el banco para
-  // probar los bordes; en el flujo normal nadie lo llama.
+  // Status of the three limits and if any have already been reached. The harness uses it to
+  // test the edges; in the normal flow no one calls him.
   window.__ntaDebug.session = () => ({
     races: session.races,
     xp: session.xp,
@@ -12935,28 +12978,28 @@ function dayCurveAt(at = Date.now()) {
     running: session.running,
   });
 
-  // Mueve los contadores de la tanda sin esperar a que lleguen carreras. Solo
-  // escribe en memoria: no guarda el resumen del dia ni el historico.
+  // Advance the race counters without waiting for races to arrive. It only
+  // writes in memory: it does not save the day summary or history.
   window.__ntaDebug.patchSession = (patch = {}) => {
     for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy']) {
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
-    // El banco tambien puede sembrar el reloj de la carrera y sus muestras.
+    // The harness can also seed the race clock and its samples.
     for (const key of ['startedAt', 'endedAt', 'chars', 'nitroChars', 'correct', 'errors', 'pos', 'total', 'startIndex', 'lastAcceptedAt']) {
       if (patch[key] === undefined) continue;
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
     if (patch.clockDone !== undefined) session.clockDone = Boolean(patch.clockDone);
-    // El descanso forma parte del contexto que fotografia el harness: sin
-    // poder limpiarlo, una comprobacion anterior dejaba la siguiente captura
-    // con la cabecera de descanso y una baseline distinta por runner.
+    // Break state is part of the context the harness photographs: without being
+    // able to clear it, a previous check leaves the next screenshot with the break
+    // header and a different baseline per runner.
     if (patch.breakUntil !== undefined) {
       session.breakUntil = Math.max(0, Number(patch.breakUntil) || 0);
     }
-    // El harness tambien puede fotografiar el panel en estado de carrera sin
-    // teclear de verdad; no toca ninguna otra parte del flujo.
+    // The harness can also photograph the panel in racing state without
+    // real typing; it does not touch any other part of the flow.
     if (patch.typing !== undefined) session.typing = Boolean(patch.typing);
     if (patch.stopped !== undefined) session.stopped = Boolean(patch.stopped);
     if (patch.closed !== undefined) session.closed = Boolean(patch.closed);
@@ -12966,29 +13009,28 @@ function dayCurveAt(at = Date.now()) {
       session.clockSamples = patch.clockSamples.map(Number).filter(Number.isFinite);
     }
     if (patch.lastHudWpm !== undefined) session.lastHudWpm = Math.max(0, Number(patch.lastHudWpm) || 0);
-    // El nitro tambien se puede sembrar: el banco prueba su eleccion y sus dos
-    // caminos de tecla sin esperar a que llegue una carrera.
+    // The nitro can also be seeded: the harness tests its choice and its two
+    // key paths without waiting for a race to arrive.
     if (patch.trim !== undefined) session.trim = clamp(Number(patch.trim) || 1, 0.9, 1.1);
     if (patch.nitroDone !== undefined) session.nitroDone = Boolean(patch.nitroDone);
     if (patch.nitroTries !== undefined) session.nitroTries = Math.max(0, Number(patch.nitroTries) || 0);
     updatePanel();
   };
 
-  // El banco dibuja la grafica de ritmo sin esperar una carrera: vacia las
-  // muestras y añade valores por el mismo camino que el muestreo real.
+  // The harness draws the pace graph without waiting for a race: it empties the
+  // samples and adds values in the same way as actual sampling.
   window.__ntaDebug.rhythmReset = () => rhythmReset();
   window.__ntaDebug.rhythmAdd = (value) => rhythmAdd(Number(value));
 
-  // Una carrera registrada por el camino normal (recordRace) y el estado de la
-  // eleccion entre copias. Sirven para probar el XP real y el guardia sin
-  // teclear una carrera de verdad.
+  // A run recorded by the normal path (recordRace) and the choice state between
+  // copies. They test real XP and the guard without typing a real race.
   window.__ntaDebug.recordRace = () => recordRace();
   window.__ntaDebug.clearHistory = () => { clearHistory(); return true; };
   window.__ntaDebug.countRace = () => countRace();
   window.__ntaDebug.freshTanda = (reason) => startFreshTanda(String(reason || ''));
   window.__ntaDebug.tandaSummary = () => tandaSummary();
-  // Cada tecla del bucle real pasa por noteKeystroke; el banco usa el mismo
-  // camino para probar la racha limpia sin teclear una carrera.
+  // Each key in the real loop goes through noteKeystroke; the harness uses the
+  // same path to test the clean streak without typing a race.
   window.__ntaDebug.keyStroke = (ok = true) => noteKeystroke(Boolean(ok));
   window.__ntaDebug.cleanStreak = () => ({
     now: session.cleanStreak,
@@ -12996,10 +13038,10 @@ function dayCurveAt(at = Date.now()) {
     pulseAt: session.streakPulseAt,
   });
 
-  // El banco aplica el paquete oficial por el mismo camino que el juego y lee
-  // la aportacion guardada para comprobar la correccion de la media.
+  // The harness applies the official package in the same way as the game and reads
+  // the contribution saved to check the correction of the average.
   window.__ntaDebug.serverWpm = (value, key = '') => applyServerWpm(Number(value), String(key || ''));
-  // Cierre de carrera con premio por el mismo camino que el evento del juego.
+  // Closing of the race with a prize along the same path as the game event.
   window.__ntaDebug.applyRaceResult = (result = {}) => {
     applyRaceResult({ ...result }, 'debug');
     return raceHistory[raceHistory.length - 1] || null;
@@ -13015,16 +13057,16 @@ function dayCurveAt(at = Date.now()) {
         : [],
     };
   };
-  // El banco comprueba que el oficial rehace la calibracion del ritmo desde la
-  // misma base y que la pendiente sobrevive a la foto de la tanda.
+  // The harness verifies that the official redid the rhythm calibration from the
+  // same base and that the slope survives the session photo.
   window.__ntaDebug.autocalibrate = (row = null) => {
     autocalibrate(row || raceHistory[raceHistory.length - 1] || null);
     return window.__ntaDebug.trimState();
   };
   window.__ntaDebug.trimState = () => {
-    // El objetivo contra el que se corrige el trim es el de la carrera (con la
-    // curva del dia), no el centro de la tanda: es el numero con el que se
-    // tecleo esta carrera y contra el que se mide el paquete oficial.
+    // The target the trim corrects against is the race target (with the day
+    // curve), not the session center: it is the number the bot types this race at
+    // and the official package is measured against.
     const target = raceWpm();
     return {
       trim: Math.round(session.trim * 10000) / 10000,
@@ -13036,24 +13078,25 @@ function dayCurveAt(at = Date.now()) {
       min: Math.max(0.9, target / paceCap()),
     };
   };
-  // La cola avanza la serie justo al cerrar: el banco reproduce ese cambio de
-  // objetivo antes de entregar el paquete oficial.
+  // The queue advances the series just as it closes: the harness reproduces that change of
+  // goal before delivering the official package.
   window.__ntaDebug.advanceSessions = () => {
     advanceSessions();
     return window.__ntaDebug.trimState();
   };
   window.__ntaDebug.hudWpm = (force = true) => hudWpm(Boolean(force));
   window.__ntaDebug.hudForGuard = (typed = 60) => hudForGuard(Number(typed) || 0);
-  // Aviso de conexion del servidor de la carrera: el banco comprueba el
-  // detector y la salida (garaje) sin esperar a que se caiga una conexion.
+  // Race server connection notice: the harness checks the
+  // detector and the exit (garage) without waiting for a connection to drop.
   window.__ntaDebug.connectionText = (text) => looksLikeConnectionError(String(text || ''));
   window.__ntaDebug.connectionError = () => ({ seen: connErrorSeenAt, exit: lastConnExitAt });
   window.__ntaDebug.connectionExit = () => {
     lastConnExitAt = 0;
     return abandonRaceForConnectionError();
   };
-  // El castigo por racha se prueba sin tocar la red: el banco inyecta el aviso
-  // y comprueba que no se pulsa ningun boton y que la espera queda guardada.
+  // The clean-streak penalty is tested without touching the network: the
+  // harness injects the warning and checks that no button is pressed and that the
+  // wait is saved.
   window.__ntaDebug.recoverDq = () => recoverFromDqModal();
   window.__ntaDebug.terminalBanText = (text) => looksTerminalBan(String(text || ''));
   window.__ntaDebug.terminalBan = (text) => handleTerminalBan(String(text || ''));
@@ -13072,9 +13115,9 @@ function dayCurveAt(at = Date.now()) {
     return true;
   };
   window.__ntaDebug.perf = () => ({ ...perfCounters });
-  // Arranque medido: cuanto tarda el IIFE desde su primera instruccion hasta
-  // el final de boot(), y cuantas veces se armaron el CSS y el HTML del panel.
-  // En garaje los dos contadores tienen que quedarse en cero.
+  // Measured startup: how long does the IIFE take from its first instruction to
+  // the end of boot(), and how many times the CSS and HTML of the panel were armed.
+  // In the garage both counters have to remain at zero.
   window.__ntaDebug.boot = () => ({
     startedAt: BOOT_STARTED_AT,
     readyAt: BOOT_READY_AT,
@@ -13084,11 +13127,11 @@ function dayCurveAt(at = Date.now()) {
   });
   window.__ntaDebug.paintEveryMs = () => panelPaintEveryMs();
   window.__ntaDebug.typing = () => Boolean(session.typing);
-  // Muestra de cadencia pura: cuanto tarda el motor por tecla a un objetivo
-  // dado. Subir el techo solo cambia el numero del panel si la cadencia no
-  // llega, asi que el harness mide el motor y no la etiqueta.
-  // Objetivo de la carrera en curso y la banda de desvio que puede sortear, para
-  // que el harness compruebe que dos carreras no son la misma foto.
+  // Pure cadence sample: how long the engine takes per key at a given target.
+  // Raising the ceiling only changes the panel number if the cadence never gets
+  // there, so the harness measures the engine, not the label. It also exposes the
+  // current race target and the drift band that can be avoided, so the harness
+  // can check that two races are not the same screenshot.
   window.__ntaDebug.raceTarget = () => ({
     wpm: raceWpm(),
     planned: plannedRaceWpm(),
@@ -13108,11 +13151,11 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.raceWpmFor = (base, drift) => raceWpmAt(base, drift);
   window.__ntaDebug.paceRampFor = (start, target, race, races) => paceRampTarget(start, target, race, races);
   window.__ntaDebug.accuracyBandFor = (value, history) => accuracyBandFor(value, history);
-  // Ritmo con desvio recortado a la banda calibrada: el harness comprueba el
-  // recorte con el suelo y el techo sin depender de la hora real.
+  // Rhythm with deviation cut to the calibrated band: the harness checks the
+  // trim with the floor and ceiling without depending on the actual time.
   window.__ntaDebug.raceWpmInBand = (planned, drift) => raceWpmInBand(Number(planned), Number(drift) || 0);
-  // Calendario: curva diurna. `at` explicito para que el harness pueda
-  // preguntar por una hora sin tocar el reloj de la maquina.
+  // Calendar: diurnal curve. `at` explicit so that the harness can
+  // ask for an hour without touching the machine clock.
   window.__ntaDebug.calendar = (at = Date.now()) => ({ curve: dayCurveAt(at) });
   window.__ntaDebug.dayCurve = (hour) => dayCurve(hour);
   window.__ntaDebug.localDayKey = (at) => localDayKey(at);
@@ -13121,9 +13164,9 @@ function dayCurveAt(at = Date.now()) {
     const text = 'the quick brown fox jumps over the lazy dog and then some more words to type ';
     const count = Math.max(2, Math.round(Number(keys) || 2000));
     const wpm = Number(target) > 0 ? Number(target) : sessionTargetWpm();
-    // El trim y el modo cuidadoso son estado de la tanda, no del modelo: la
-    // muestra se toma con los dos neutralizados para que mida la cadencia del
-    // motor y no lo que hoy pida la sesion.
+    // Trim and careful mode are session state, not model state: the sample is
+    // taken with both neutralized to measure engine cadence, not what the session
+    // asks for today.
     const savedTrim = session.trim;
     const savedCareful = session.carefulRaces;
     const savedSpread = session.nitroSpread;
@@ -13131,9 +13174,9 @@ function dayCurveAt(at = Date.now()) {
     let total = 0;
     session.trim = 1;
     session.carefulRaces = 0;
-    // La deuda del nitro y la fatiga tampoco son el modelo: suman milisegundos
-    // fijos por tecla, y un fijo pesa mas cuanto mas rapido se pide (medido: 3%
-    // a 196 WPM, 1% a 110). Medir el motor es medir sin ellas.
+    // Nitro debt and fatigue are not the model either: they add fixed milliseconds
+    // per key, and a fixed cost weighs more the faster the pace (measured: 3% at
+    // 196 WPM, 1% at 110). Measuring the engine means measuring without them.
     session.nitroSpread = 0;
     fatigueAt = 0;
     try {
@@ -13224,9 +13267,9 @@ function dayCurveAt(at = Date.now()) {
       trials: runs,
     };
   };
-  // Prueba pura del gobernador sin tocar la carrera real: guarda y restaura
-  // los tres contadores que usa paceCapWait. El reloj es opcional para que el
-  // harness pueda recorrer una carrera entera sin esperar en tiempo real.
+  // Pure test of the governor without touching the real race: save and restore
+  // the three counters used by paceCapWait. The clock is optional so that the
+  // harness can go through an entire race without waiting in real time.
   window.__ntaDebug.paceCapWaitFor = (startedAt, chars, nitroChars = 0, now = Date.now()) => {
     const previous = {
       startedAt: session.startedAt,
@@ -13240,10 +13283,10 @@ function dayCurveAt(at = Date.now()) {
     Object.assign(session, previous);
     return wait;
   };
-  // El nucleo puro, sin efectos: devuelve la retencion y la deuda sin recortar.
+  // The pure core, without effects: returns withholding and debt without cutting.
   window.__ntaDebug.paceGovernorFor = (startedAt, typed, now) =>
     paceGovernorAt(Number(startedAt) || 0, Number(typed) || 0, Number(now) || Date.now());
-  // Constantes del techo, para que el harness no repita los numeros magicos.
+  // Ceiling constants, so that the harness does not repeat the magic numbers.
   window.__ntaDebug.wpmCeiling = () => ({
     cap: CONFIG.wpm.hardCap,
     dqGuardMs: CONFIG.dqGuardMs,
@@ -13275,8 +13318,8 @@ function dayCurveAt(at = Date.now()) {
     updatePanel(Boolean(force));
     return { ...perfCounters };
   };
-  // Lectura viva y formula del ritmo reciente: el banco comprueba el numero y
-  // el aviso de carrera muda sin esperar a teclear una carrera entera.
+  // Live reading and formula of the recent rhythm: the harness checks the number and
+  // the race prompt is silent without waiting to type an entire race.
   const liveSamples = (samples = []) => (Array.isArray(samples) ? samples : [])
     .map((item) => ({
       at: Number(item && item.at),
@@ -13300,8 +13343,8 @@ function dayCurveAt(at = Date.now()) {
     };
   };
   window.__ntaDebug.liveRecentFrom = (samples = []) => liveRecentFrom(liveSamples(samples));
-  // El banco siembra la ventana corta para comprobar el numero pintado sin
-  // esperar seis segundos de tecleo real.
+  // The harness seeds the short window to check the painted number without
+  // waiting six seconds of real typing.
   window.__ntaDebug.seedLiveRecent = (samples = []) => {
     liveRecentKey = `${session.startedAt}:${session.endedAt}`;
     liveRecentSamples = liveSamples(samples);
@@ -13318,10 +13361,10 @@ function dayCurveAt(at = Date.now()) {
     hud: Number(session.lastHudWpm) || null,
   });
 
-  // El banco siembra el historial sin teclear diez carreras: comprueba la
-  // tarjeta (hora, puesto, XP, WPM) por el mismo render que usa el panel.
-  // Huecos entre carreras: el banco los siembra y los mide por el mismo
-  // camino que el juego (noteRaceStart), sin esperar a dos carreras reales.
+  // The harness seeds history without typing ten races: it checks the card
+  // (time, place, XP, WPM) through the same render the panel uses. Gaps between
+  // races: the harness seeds them and measures them on the same path as the game
+  // (noteRaceStart), without waiting for two real races.
   window.__ntaDebug.seedGaps = (list = []) => {
     session.gapSamples = (Array.isArray(list) ? list : [])
       .map((ms) => Number(ms))
@@ -13345,7 +13388,7 @@ function dayCurveAt(at = Date.now()) {
     dailyCountsOverride = null;
     updatePanel();
   };
-  // Sin cabecera de datos la fila no puede inventarse una media.
+  // Without header data the row cannot create an average.
   window.__ntaDebug.parseLiveCsv = (text) => parseLiveCsv(String(text || ''));
   window.__ntaDebug.parseLiveJson = (text) => parseLiveJson(String(text || ''));
   window.__ntaDebug.active = () => activeWindow();
@@ -13369,8 +13412,8 @@ function dayCurveAt(at = Date.now()) {
     try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* bloqueado */ }
     if (panel.refs) {
       panel.historySig = '';
-      // Sembrar no es cerrar una carrera: el destello de resultado no se dispara
-      // por una foto del banco.
+      // Seeding is not closing a race: the result flash does not go off
+      // for a photo of the harness.
       panel.resultSig = undefined;
       panel.resultCount = undefined;
       renderHistory();
@@ -13399,8 +13442,8 @@ function dayCurveAt(at = Date.now()) {
     paceTarget: session.paceTargetWpm,
     paceAccuracy: session.paceAccuracy,
   });
-  // La foto de temporada se puede leer, parsear y repintar sin abrir Season:
-  // el banco le pasa un DOM de prueba y comprueba el mismo camino que la web.
+  // A Season snapshot can be read, parsed and repainted without opening Season:
+  // the harness passes a test DOM and checks the same path as the website.
   window.__ntaDebug.season = () => seasonRead();
   window.__ntaDebug.parseSeason = (root) => parseSeasonPage(root || document);
   window.__ntaDebug.paintSeason = () => {
@@ -13408,8 +13451,8 @@ function dayCurveAt(at = Date.now()) {
     paintSeason(true);
     return seasonRead();
   };
-  // El banco fuerza el repintado del panel de carrera para comprobar el
-  // puente de la Mystery Box sin esperar al latido.
+  // The harness forces the repainting of the race panel to check the
+  // bridge of the Mystery Box without waiting for the beat.
   window.__ntaDebug.paintPanel = () => {
     updatePanel();
   };
@@ -13432,18 +13475,18 @@ function dayCurveAt(at = Date.now()) {
     claimTabLeaseAtomic(String(reason || ''), Boolean(force));
   window.__ntaDebug.tabAction = (reason, action) => runTabAction(reason, action);
   window.__ntaDebug.dropTabLease = () => releaseTabLease(true);
-  // La eleccion de copia, sobre un registro de mentira: el harness comprueba
-  // que con seis copias el turno no cambia solo cuando el registro se recorta.
+  // The choice of copy, on a lying record: the harness checks
+  // that with six copies the turn does not change only when the record is cut.
   window.__ntaDebug.electInstance = (key, id, since, staleMs) => electInstance(key, id, since, staleMs);
-  // Liberacion normal (sin force), para el banco: comprueba que una pestaña
-  // suelta el lease aunque lo haya escrito su otra mitad.
+  // Normal release (without force), for the bench: check that a tab releases the
+  // lease even if the other copy wrote it.
   window.__ntaDebug.releaseLease = () => releaseTabLease();
-  // La copia que no pinta el panel (createPanel reutiliza el existente) sigue
-  // teniendo su propio anillo de avisos; el banco lee la fuente real, no solo
-  // el DOM del panel de la primera copia.
+  // The copy that does not paint the panel (createPanel reuses the existing one)
+  // keeps its own warning ring; the harness reads the real source, not just the
+  // DOM of the first copy's panel.
   window.__ntaDebug.notices = () => noticeRing.map((item) => item.text);
-  // El banco visual siembra un anillo fijo: las pruebas anteriores dejan avisos
-  // de otras pestanas que no son parte de la foto que se compara.
+  // The visual harness seeds a fixed ring: previous tests leave warnings
+  // from other tabs that are not part of the photo being compared.
   window.__ntaDebug.freezeNotices = (on) => {
     noticesFrozen = Boolean(on);
     return noticesFrozen;
@@ -13453,8 +13496,9 @@ function dayCurveAt(at = Date.now()) {
     for (const row of Array.isArray(rows) ? rows.slice(-NOTICE_RING) : []) {
       noticeRing.push({ at: Number(row && row.at) || Date.now(), text: String((row && row.text) || '') });
     }
-    // Misma longitud y misma marca que el anillo anterior: sin invalidar la
-    // firma, paintLogLists se cree al dia y deja el DOM viejo en la foto.
+    // Same length and same mark as the previous ring: without invalidating the
+    // signature, paintLogLists is rebuilt from current data and leaves the old DOM
+    // in the screenshot.
     if (panel) panel.noticeSig = '';
     return noticeRing.length;
   };
@@ -13488,8 +13532,9 @@ function dayCurveAt(at = Date.now()) {
   let chDone = new Set();
   let chStamp = -1;
 
-  // Un aviso por reto, una sola vez. La primera lectura de cada definicion solo
-  // siembra el estado: abrir la pagina con un reto ya hecho no genera avisos.
+  // One notice per challenge, only once. The first reading of each definition
+  // only seeds the state: opening the page with a challenge already done does
+  // not generate warnings.
   function noteChallengeState(list) {
     const stamp = chResetAt || 0;
     if (stamp !== chStamp) {
@@ -13507,8 +13552,8 @@ function dayCurveAt(at = Date.now()) {
       }
       if (done && !chDone.has(item.key)) {
         chDone.add(item.key);
-        // La lectura se fuerza para ver lo que acaba de escribir otra ventana;
-        // la clave del reto evita contarlo dos veces en el mismo dia.
+        // Reading is forced to see what another window just wrote; the challenge key
+        // prevents counting it twice in the same day.
         todayCache = null;
         const day = todayRead();
         if (!Array.isArray(day.chKeys) || !day.chKeys.includes(item.key)) {
@@ -13556,13 +13601,13 @@ function dayCurveAt(at = Date.now()) {
     } catch { user = null; }
 
     const progress = user && Array.isArray(user.challenges) ? user.challenges : [];
-    // El garaje pinta las definiciones en la ventana de arriba; la carrera es
-    // un iframe y alli `window.NTGLOBALS` puede faltar. Se miran las dos
-    // ventanas (mismo origen) antes de quedarse sin titulos ni metas.
+    // The garage paints the definitions on the parent window; the race is an
+    // iframe and `window.NTGLOBALS` may be missing there. Both look at each other's
+    // windows (same origin) before running out of titles or goals.
     const windows = [window];
     try {
       if (window.top && window.top !== window) windows.push(window.top);
-    } catch { /* otro origen */ }
+    } catch { /* cross-origin */ }
     let defs = [];
     let types = null;
     for (const win of windows) {
@@ -13572,7 +13617,7 @@ function dayCurveAt(at = Date.now()) {
           defs = globals.CHALLENGES;
         }
         if (!types && globals && globals.CHALLENGE_TYPES) types = globals.CHALLENGE_TYPES;
-      } catch { /* otro origen */ }
+      } catch { /* cross-origin */ }
     }
     const now = Math.floor(Date.now() / 1000);
 
@@ -13711,9 +13756,9 @@ function dayCurveAt(at = Date.now()) {
       setText(panel.refs.logCount, tandaLog.length ? `${tandaLog.length} in the log` : 'empty');
     }
 
-    // Historico de la semana: una fila por dia, de mas nuevo a mas viejo. La
-    // firma incluye todo lo que pinta la fila: si cambian los retos completados
-    // sin cambiar las carreras, la tarjeta tiene que repintarse igual.
+    // History of the week: one row per day, newest to oldest. The signature
+    // includes everything in the row: if completed challenges change without the
+    // races changing, the card still has to be repainted.
     const week = dayHistoryRead();
     const weekSig = week.map((day) => `${day.date}:${day.races}:${day.dq}:${day.boxes}`
       + `:${day.chKeys ? day.chKeys.length : 0}:${day.xp}:${Math.round(day.sumWpm)}`).join('|');
@@ -13799,8 +13844,8 @@ function dayCurveAt(at = Date.now()) {
     filterLog();
   }
 
-  // Un numero que cambia se anuncia con un golpe corto de escala. Solo cuando
-  // cambia la parte entera: si no, el WPM vivo parpadearia en cada tick.
+  // A changing number gets a short scale pulse, and only when the integer part
+  // changes: otherwise the live WPM would flash on every tick.
   function flashValue(el, text) {
     if (!el) return;
 
@@ -13815,9 +13860,9 @@ function dayCurveAt(at = Date.now()) {
     setText(el, text);
     if (!had) return;
 
-    // Reiniciar la animacion leyendo offsetWidth fuerza un layout sincrono
-    // dentro de la carrera. El bump puede empezar en el siguiente frame: se ve
-    // igual y no bloquea el hilo que esta mandando las teclas.
+    // Restarting the animation by reading offsetWidth forces a synchronous layout
+    // during the race. The bump can start on the next frame: it looks the same and
+    // does not block the thread sending keys.
     el.classList.remove('bump');
     if (typeof requestAnimationFrame === 'function') {
       if (el.__ntaBumpFrame) cancelAnimationFrame(el.__ntaBumpFrame);
@@ -13830,10 +13875,9 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Un pulso de una sola vez: quita la clase y la vuelve a poner en el
-  // siguiente frame para que la animacion se reinicie sin forzar un layout
-  // sincrono dentro de la carrera. El CSS decide si el nivel de movimiento
-  // lo deja correr; la clase solo marca el hecho.
+  // One-time pulse: removes the class and puts it back on the next frame so the
+  // animation restarts without forcing a synchronous layout during the race. CSS
+  // decides whether the motion level lets it run; the class only marks the fact.
   function pulseOnce(el, className) {
     if (!el) return;
     if (!el.__ntaPulseCleanup) {
@@ -13855,9 +13899,9 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Export: al portapapeles y al cuadro de texto a la vez. Si el portapapeles
-  // esta bloqueado (permiso, contexto sin foco) queda el texto seleccionado para
-  // copiarlo a mano, que es lo que haria cualquiera.
+  // Export: to the clipboard and the text box at the same time. If the clipboard
+  // is blocked (permission, unfocused document), the text stays selected so you
+  // can copy it by hand.
   function exportConfig() {
     const text = JSON.stringify(configSnapshot(), null, 1);
     const box = panel.refs && panel.refs.cfgText;
@@ -13866,7 +13910,7 @@ function dayCurveAt(at = Date.now()) {
       box.value = text;
       try {
         box.select();
-      } catch { /* seleccion no disponible */ }
+      } catch { /* selection unavailable */ }
     }
 
     const manual = () => setConfigNote('Clipboard blocked: the config is in the box, copy it by hand.');
@@ -13899,8 +13943,8 @@ function dayCurveAt(at = Date.now()) {
 
     const done = [];
 
-    // Un config exportado antes de 7.13.0 trae paceProfile: "normal"; se lee
-    // como balanced en vez de rechazar la importacion entera.
+    // A config exported before 7.13.0 brings paceProfile: "normal"; it is read
+    // as balanced instead of rejecting the entire import.
     const importedPace = data.paceProfile === 'normal' ? 'balanced' : data.paceProfile;
     if (typeof importedPace === 'string' && PACE_PROFILES[importedPace]) {
       setPaceProfile(importedPace);
@@ -13977,8 +14021,8 @@ function dayCurveAt(at = Date.now()) {
     }
 
     if (typeof data.notifications === 'boolean') {
-      // Un import no debe disparar un prompt de permiso: se aplica solo si el
-      // navegador ya lo tiene concedido; si no, se conserva apagado.
+      // An import should not trigger a permission prompt: it is applied only if the
+      // browser already granted it; otherwise it stays off.
       if (data.notifications === false) {
         if (CONFIG.notifications.enabled) setNotifications(false);
         done.push('notifications off');
@@ -14013,9 +14057,10 @@ function dayCurveAt(at = Date.now()) {
     log(`Config imported: ${done.join(', ')}.`);
   }
 
-  // Informe de diagnostico: todo lo necesario para entender que esta pasando
-  // sin abrir la consola y sin contarlo de memoria. Va con los ultimos avisos y
-  // su hora, que es lo que se pierde cuando el panel solo pinta el ultimo.
+  // Diagnostic report: everything needed to understand what is happening
+  // without opening the console or reconstructing it from memory. It includes
+  // the latest notices and their times, which are lost when the panel only paints
+  // the last one.
   function diagnosticReport() {
     const tier = paceRange();
     const day = todayRead();
@@ -14084,11 +14129,11 @@ function dayCurveAt(at = Date.now()) {
         chars: session.chars,
         pos: session.pos,
         total: session.total,
-        // Mayor recorte del gobernador en la carrera actual: si es grande, el
-        // reporte ensena por que una carrera se arrastro sin abrir el log.
+        // Biggest governor cut in the current race: if large, the report shows why a
+        // race was slowed without opening the log.
         capHoldMs: Math.round(session.capMaxWait || 0),
-        // Deuda que el recorte NO cubre: si supera capHoldMs el gobernador ya no
-        // pudo sujetar el techo. Cero en una carrera normal.
+        // Debt the NO cut covers: if it exceeds capHoldMs, the governor can no longer
+        // hold the ceiling. Zero in a normal race.
         capDebtMs: Math.round(Math.max(0, (session.capDebt || 0) - (session.capMaxWait || 0))),
       },
       flags: {
@@ -14188,15 +14233,14 @@ function dayCurveAt(at = Date.now()) {
           }
           : null,
       },
-      // Lo que ve el navegador, que es la mitad de las veces la respuesta a
-      // "por que no escribe": una pestana en segundo plano frena los timers y el
-      // bot espera a proposito, y con el almacenamiento bloqueado nada de lo que
-      // se guarda sobrevive a una recarga.
+      // What the browser sees, which answers "why isn't it typing?" half the time:
+      // a background tab stops the timers and the bot deliberately waits; with
+      // locked storage nothing saved survives a reload.
       env: {
         frame: window === window.top ? 'top' : 'iframe',
         visibility: document.visibilityState,
-        // 'worker' = la cadencia sobrevive a una pestana oculta; 'page' = el
-        // Worker no se pudo crear (CSP) y se usa el reloj normal.
+        // 'worker' = cadence survives a hidden tab; 'page' = the
+        // Worker could not be created (CSP) and normal clock is used.
         clock: preciseClockKind,
         focused: typeof document.hasFocus === 'function' ? document.hasFocus() : null,
         online: navigator.onLine !== false,
@@ -14219,14 +14263,14 @@ function dayCurveAt(at = Date.now()) {
       box: {
         nextInMin: (() => {
           const now = Date.now();
-          // Misma cordura que la cola: una fecha absurda no se pinta como un siglo.
+          // Same sanity as the queue: an absurd date is not painted as a century.
           return boxNext > now && boxNext <= now + CONFIG.mysteryBox.retryAfterMs + 3600000
             ? Math.round((boxNext - now) / 60000)
             : null;
         })(),
         lastAt: boxLast ? clockText(boxLast) : null,
-        // Ultimo intento de reclamacion tal cual lo dejo la cola: via, HTTP,
-        // `reward`, `next` crudo y la hora programada. Null si aun no hubo.
+        // Last claim attempt as the queue left it: path, HTTP status, `reward`, raw
+        // `next` and the scheduled time. Null if there was none yet.
         attempt: (() => {
           const diag = readJson(BOX_STATE_DIAG);
           if (!diag || !Number.isFinite(diag.at)) return null;
@@ -14256,7 +14300,7 @@ function dayCurveAt(at = Date.now()) {
       box.value = text;
       try {
         box.select();
-      } catch { /* seleccion no disponible */ }
+      } catch { /* selection unavailable */ }
     }
 
     const manual = () => setConfigNote(`Diagnostics are in the box (${text.length} chars): copy it by hand.`);
@@ -14289,8 +14333,8 @@ function dayCurveAt(at = Date.now()) {
   function savePosition() {
     if (!panel.host) return;
 
-    // Se leen los valores ya aplicados (placeHost los dejo saneados) en vez de
-    // getBoundingClientRect, que forzaria un recalculo de layout.
+    // The already-applied values are read (placeHost leaves them clean) instead
+    // of getBoundingClientRect, which would force a layout recalculation.
     const left = Math.round(parseFloat(panel.host.style.left));
     const top = Math.round(parseFloat(panel.host.style.top));
     if (!Number.isFinite(left) || !Number.isFinite(top)) return;
@@ -14312,8 +14356,8 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Tamano del panel: se guarda por panel, se recorta al viewport y el doble
-  // clic en el tirador vuelve al tamano automatico (sin ancho ni alto fijos).
+  // Panel size: saved per panel, clamped to the viewport and doubled. Clicking
+  // the handle returns to automatic size (no fixed width or height).
   function applyPanelSize(size) {
     if (!panel.root) return;
     panel.root.style.width = size ? `${size.width}px` : '';
@@ -14347,16 +14391,16 @@ function dayCurveAt(at = Date.now()) {
   let panelResizeBound = false;
   let updateTickerBound = false;
 
-  // Escala, densidad o un cambio de ventana pueden dejar el panel fuera del
-  // viewport. Se vuelve a la ultima posicion guardada (placeHost la recorta al
-  // tamano nuevo) en vez de arrastrar una posicion que ya no cabe.
+  // Scale, density, or a window change can leave the panel out of the
+  // viewport. It returns to the last saved position (placeHost cuts it to the
+  // new size) instead of dragging a position that no longer fits.
   function schedulePanelReclamp() {
     if (panelReclampTimer) return;
     panelReclampTimer = setTimeout(() => {
       panelReclampTimer = 0;
       if (!panel.host) return;
-      // El tamano se recorta siempre, aunque el panel no se haya movido; la
-      // posicion solo cuando hay una guardada.
+      // The size is always clamped, even if the panel has not been moved; the
+      // position only when one is saved.
       restorePanelSize();
       if (!disk.get(KEYS.panelPosition)) return;
       restorePosition();
@@ -14402,10 +14446,9 @@ function dayCurveAt(at = Date.now()) {
     handle.addEventListener('pointerup', stop);
     handle.addEventListener('pointercancel', stop);
 
-    // La cabecera tambien es un control de teclado: flechas mueven 8 px,
-    // Shift+flecha 24 px y Home vuelve a la esquina. Es el mismo camino que el
-    // puntero (placeHost recorta y savePosition persiste), asi que no hay dos
-    // posiciones que se puedan desincronizar.
+    // The header is also a keyboard control: arrows move 8 px, Shift+arrow 24 px
+    // and Home returns to the corner. It uses the same path as the pointer
+    // (placeHost clamps and savePosition saves), so two positions cannot drift.
     handle.addEventListener('keydown', (event) => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
       if (event.target !== handle && event.target.closest
@@ -14422,9 +14465,9 @@ function dayCurveAt(at = Date.now()) {
       else if (event.key === 'ArrowRight') left += step;
       else if (event.key === 'ArrowUp') top -= step;
       else top += step;
-      // El panel puede ser mas alto que la ventana: el teclado mantiene al
-      // menos la cabecera dentro (44 px) en vez de exigir el panel entero,
-      // que dejaria el modo teclado sin sitio para bajar.
+      // The panel can be taller than the window: the keyboard keeps at least the
+      // header (44 px) inside instead of requiring the whole panel, which would leave
+      // keyboard mode no room to scroll down.
       const maxLeft = Math.max(0, window.innerWidth - panel.host.offsetWidth);
       const maxTop = Math.max(0, window.innerHeight - 44);
       panel.host.style.left = `${clamp(left, 0, maxLeft)}px`;
@@ -14434,10 +14477,10 @@ function dayCurveAt(at = Date.now()) {
     });
   }
 
-  // El tirador es el puntero y el teclado a la vez: arrastrarlo cambia ancho
-  // y alto, las flechas 8 px (Shift 24), Home y el doble clic vuelven al
-  // tamano automatico. Todo pasa por panelSizeClamp, asi que no hay dos
-  // tamanos que se puedan salir del viewport.
+  // The handle is pointer and keyboard control at once: dragging changes width
+  // and height, arrows move 8 px (Shift 24), and Home or double-click returns to
+  // automatic size. Everything goes through panelSizeClamp, so two sizes cannot
+  // escape the viewport.
   function makeResizable(shadow) {
     const grip = shadow.querySelector('.grip');
     if (!grip) return;
@@ -14452,7 +14495,7 @@ function dayCurveAt(at = Date.now()) {
   function createPanel() {
     if (document.getElementById(PANEL_ID) || !document.body) return;
 
-    // Un panel nuevo trae nodos nuevos: las firmas del anterior ya no valen.
+    // A new panel brings new nodes: the signatures of the previous one are no longer valid.
     panel.calSig = '';
     panel.accSig = null;
     panel.updateHealthAt = 0;
@@ -14466,10 +14509,10 @@ function dayCurveAt(at = Date.now()) {
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = panelHtml();
 
-    // Las vistas inactivas viven en <template>: sus nodos se parsean, pero no
-    // entran en el arbol del documento ni en el layout. `pick` las encuentra
-    // para que el codigo que ya las pinta siga funcionando, y `hydrateView`
-    // las mueve a su sitio la primera vez que se abre la pestana.
+    // Inactive views live in <template>: their nodes are parsed but do not enter
+    // the document tree or layout. `pick` finds them so the code that already
+    // paints them keeps working, and `hydrateView` moves them into place the first
+    // time the tab is opened.
     const templates = [...shadow.querySelectorAll('template[data-view]')];
     const pick = (selector) => {
       const found = shadow.querySelector(selector);
@@ -14540,7 +14583,7 @@ function dayCurveAt(at = Date.now()) {
       prevRow: pick('.prev-row'),
       prevLabel: pick('[data-field="prevLabel"]'),
       prev: pick('[data-field="prev"]'),
-      // --- rediseno v7: rail, cabecera, ajustes y barra de estado ---
+      // --- v7 redesign: rail, header, settings and status bar ---
       title: pick('[data-field="title"]'),
       ver: pick('[data-field="ver"]'),
       update: pick('.ghlink'),
@@ -14711,18 +14754,18 @@ function dayCurveAt(at = Date.now()) {
       seasonOpen: pick('[data-field="seasonOpen"]'),
     };
 
-    // El ultimo aviso importante se pinta aqui desde ya: si el panel se crea
-    // despues de una DQ, la razon no se pierde.
+    // The last important notice is painted here from now on: if the panel is
+    // created after a DQ, its reason is not lost.
     statusEl = panel.refs.status;
     if (statusEl) setText(statusEl, lastStatus || 'waiting…');
 
     setTitle(panel.refs.toggle, 'Pause or resume sending keys (inside a race the pause resumes by itself after 6 s)');
-    // El chip del ritmo sigue siendo LEGIT (no hay otro tipo de ritmo) y ahora
-    // cicla el perfil: soft, normal, fast, todos con la misma cadencia humana.
+    // The rhythm chip is still LEGIT (there is no other type of rhythm) and now
+    // cycles the profile: soft, normal, fast, all with the same human cadence.
     paintPace();
     paintTheme();
 
-    // Cabecera: version. No cambia en caliente, se pinta una vez.
+    // Header: version. It does not change at runtime, so it is painted once.
     const versionLabel = `v${VERSION}${CHANNEL === 'canary' ? ' · canary' : ''}`;
     setText(panel.refs.ver, versionLabel);
     setText(panel.refs.aboutVer, versionLabel);
@@ -14745,8 +14788,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // La fila del tope por tiempo cicla igual que la de carreras, con sus
-    // propios escalones: libre, 15 min, 30 min, 1 h, 2 h.
+    // The time limit row cycles like the races row, with its own steps: free,
+    // 15 min, 30 min, 1 h, 2 h.
     if (panel.refs.timeLimitRow) {
       panel.refs.timeLimitRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -14755,7 +14798,7 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Y el tercero, en XP: mismos escalones que se pintan en sld-ends.
+    // And the third is XP: the same steps shown in sld-ends.
     if (panel.refs.xpLimitRow) {
       panel.refs.xpLimitRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -14764,8 +14807,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // La tarjeta Season no adivina: abre la pagina oficial y deja que su propia
-    // pestana escriba la foto que este panel leera al volver.
+    // The Season card does not guess: open the official page and let its own tab
+    // write the snapshot this panel reads when you return.
     if (panel.refs.afkFreezeReset) {
       panel.refs.afkFreezeReset.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -14794,10 +14837,10 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Auto-instalacion: el interruptor vive en la tarjeta Updates. El contador
-    // es un boton doble: clic = instalar ya, Escape = cancelar (el aviso sigue
-    // ahi y el reintento llega a los 30 min). Ningun aviso se convierte en
-    // instalacion sin pasar por aqui.
+    // Self-installation: the switch lives on the Updates card. The countdown is a
+    // double button: click = install now, Escape = cancel (the notice stays and
+    // the retry is 30 min). No notice becomes an install without going through
+    // here.
     if (panel.refs.updateAuto) {
       panel.refs.updateAuto.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -14830,8 +14873,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // La fila de la ultima tanda cerrada abre la misma tabla que Alt+H: el
-    // detalle de cada sesion, sin tener que recordar el atajo.
+    // The row for the last closed session opens the same table as Alt+H: the
+    // detail of each session without having to remember the shortcut.
     if (panel.refs.prevRow) {
       panel.refs.prevRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -14839,8 +14882,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Rail: cada icono abre su vista. El cuadrado verde que viaja lo mueve el
-    // data-index del contenedor, con muelle, desde el CSS.
+    // Rail: each icon opens its view. The green square that travels is moved by
+    // data-index of the container, with spring, from CSS.
     if (panel.refs.rail) {
       panel.refs.rail.addEventListener('click', (event) => {
         const btn = event.target && event.target.closest ? event.target.closest('[data-tab-btn]') : null;
@@ -14850,8 +14893,9 @@ function dayCurveAt(at = Date.now()) {
         btn.focus();
       });
 
-      // Patron tablist: flechas, Home y End mueven la vista y el foco. No toca
-      // el teclado del juego porque solo se activa con el foco dentro del rail.
+      // Tablist pattern: arrows, Home and End move the view and focus. It does not
+      // touch the game keyboard because it only activates when focus is inside the
+      // rail.
       panel.refs.rail.addEventListener('keydown', (event) => {
         const btn = event.target && event.target.closest ? event.target.closest('[data-tab-btn]') : null;
         if (!btn) return;
@@ -14872,8 +14916,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Tope de tanda con deslizador: los mismos escalones que el clic en la fila
-    // (libre, 10, 20, 50, 100). El relleno verde lo pinta paintLimitSlider.
+    // Session stop with slider: the same steps as the click in the row
+    // (free, 10, 20, 50, 100). The green fill is painted by paintLimitSlider.
     if (panel.refs.limitSlider) {
       panel.refs.limitSlider.addEventListener('input', (event) => {
         event.stopPropagation();
@@ -14883,7 +14927,7 @@ function dayCurveAt(at = Date.now()) {
       paintLimitSlider();
     }
 
-    // Mismo deslizador, otro reloj: el relleno verde lo pinta paintTimeSlider.
+    // Same slider, different clock: the green fill is painted by paintTimeSlider.
     if (panel.refs.timeSlider) {
       panel.refs.timeSlider.addEventListener('input', (event) => {
         event.stopPropagation();
@@ -14902,8 +14946,8 @@ function dayCurveAt(at = Date.now()) {
       paintXpSlider();
     }
 
-    // Presupuesto diario: mismos dos controles (fila + deslizador) que los
-    // topes de tanda, pero guardados en sus propias claves.
+    // Daily budget: same two controls (row + slider) as the
+    // session limits, but saved in their own keys.
     if (panel.refs.dailyRaceRow) {
       panel.refs.dailyRaceRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -14935,8 +14979,8 @@ function dayCurveAt(at = Date.now()) {
       paintDailyXpSlider();
     }
 
-    // Horas activas: la fila enciende/apaga y los dos deslizadores eligen la
-    // hora exacta. Shift en las filas mueve al reves (o resetea el rango).
+    // Active hours: the row turns on/off and the two sliders choose the
+    // exact time. Shifting the rows moves backwards (or resets the range).
     if (panel.refs.activeRow) {
       panel.refs.activeRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -14978,8 +15022,8 @@ function dayCurveAt(at = Date.now()) {
       paintActiveSlider('end');
     }
 
-    // Buscador de TUNE: filtra por texto de la tarjeta y por el titulo del
-    // bloque. Los ajustes ocultos siguen existiendo; solo dejan de ocupar sitio.
+    // TUNE search engine: filter by card text and card title
+    // block. Hidden settings still exist; They just stop taking up space.
     if (panel.refs.tuneSearch) {
       panel.refs.tuneSearch.addEventListener('input', () => filterTune());
       panel.refs.tuneSearch.addEventListener('keydown', (event) => {
@@ -15024,8 +15068,8 @@ function dayCurveAt(at = Date.now()) {
     filterTune();
     filterLog();
 
-    // Fila de auto-calibracion: no hay apagado; el clic solo fuerza una lectura
-    // nueva para que el rango se mueva ya con la media mas reciente.
+    // Self-calibration row: no shutdown; the click only forces a fresh read so
+    // the range moves with the most recent average.
     if (panel.refs.calRow) {
       panel.refs.calRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -15041,8 +15085,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Overrides manuales de WPM y precision. `change` evita aplicar cada tecla
-    // a medias; Enter confirma sin tener que pulsar fuera del campo.
+    // Manual WPM and accuracy overrides. `change` avoids applying on every
+    // keystroke; Enter confirms without having to click outside the field.
     if (panel.refs.customWpm) {
       panel.refs.customWpm.addEventListener('change', (event) => {
         event.stopPropagation();
@@ -15066,8 +15110,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Fila del popup de challenges: clic normal enciende/apaga; Mayus+clic pide
-    // el selector CSS para cuando el barrido por texto no baste.
+    // Challenge popup row: normal click toggles; Shift+click asks for the CSS
+    // selector for when text scanning is not enough.
     if (panel.refs.chRow) {
       panel.refs.chRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -15092,8 +15136,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // El panel es nuevo: hay que repintar el historial y la temporada aunque
-    // los datos no hayan cambiado (si no, quedan vacios hasta el proximo cambio).
+    // The panel is new: history and season must be repainted even though the data
+    // has not changed (otherwise they stay empty until the next change).
     panel.historySig = '';
     panel.seasonSig = '';
     panel.seasonBaseSig = '';
@@ -15105,8 +15149,8 @@ function dayCurveAt(at = Date.now()) {
     restorePosition();
     makeDraggable(shadow);
     makeResizable(shadow);
-    // Una sola escucha por ventana aunque el panel se reconstruya: cada
-    // montaje traia la suya y el latido puede remontar el panel tras navegar.
+    // A single listener per window even if the panel is rebuilt: each assembly
+    // brought its own and the heartbeat could find the panel after navigation.
     if (!panelResizeBound) {
       panelResizeBound = true;
       window.addEventListener('resize', schedulePanelReclamp);
@@ -15120,8 +15164,8 @@ function dayCurveAt(at = Date.now()) {
 
     panel.refs.stop.addEventListener('click', (event) => {
       event.stopPropagation();
-      // Parado no hay nada que parar: el mismo boton vuelve a arrancar. Hace
-      // lo mismo que Alt+A, con las mismas puertas (tope diario y horas).
+      // Once stopped there is nothing to stop: the same button starts again. It does
+      // the same as Alt+A, with the same gates (daily limit and hours).
       if (session.stopped) resumeAuto();
       else requestStop();
       panel.refs.stop.focus();
@@ -15136,10 +15180,10 @@ function dayCurveAt(at = Date.now()) {
       panel.refs.collapse.focus();
     });
 
-    // El chip del modo no es un interruptor: dice AUTO y nada mas. Parar es
-    // cosa de Stop / Esc, y la cola se rearma sola.
+    // The mode chip is not a switch: it says AUTO and nothing else. Stop is the
+    // Stop/Esc job, and the queue re-arms itself.
 
-    // El chip LEGIT cambia de perfil al pulsarlo: soft -> balanced -> fast.
+    // The LEGIT chip changes profile when pressed: soft -> balanced -> fast.
     if (panel.refs.pace) {
       panel.refs.pace.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -15149,7 +15193,7 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Tema: un solo escuchador para las seis muestras. El CSS hace el resto.
+    // Theme: a single listener for all six samples. The CSS does the rest.
     if (panel.refs.themes) {
       panel.refs.themes.addEventListener('click', (event) => {
         const chip = event.target && event.target.closest ? event.target.closest('[data-theme-btn]') : null;
@@ -15199,8 +15243,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // ⚙ lleva a la vista de ajustes (y vuelve): es el mismo cajon de siempre,
-    // ahora como una pestaña mas del rail.
+    // ⚙ takes you to the settings view (and comes back): it's the same drawer as always,
+    // now as one more tab on the rail.
     if (panel.refs.gear) {
       panel.refs.gear.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -15209,9 +15253,9 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Los chips del cajon: perfil, interruptores y exportar/importar. Un solo
-    // escuchador para todos, que el cajon se repinta entero y no hay que
-    // reenganchar nada al cambiar de perfil.
+    // The chips in the drawer: profile, switches and export/import. One listener
+    // for all of them, so the whole box is repainted and nothing needs re-binding
+    // when profiles change.
     if (panel.refs.cfg) {
       panel.refs.cfg.addEventListener('click', (event) => {
         const target = event.target;
@@ -15251,7 +15295,7 @@ function dayCurveAt(at = Date.now()) {
         } else if (chip.dataset.toggle === 'notifications') {
           setNotifications(CONFIG.notifications.enabled !== true);
         } else if (chip.dataset.toggle === 'sound') {
-          // El click ya es gesto valido para el audio: al encenderlo suena.
+          // The click is now a valid gesture for the audio: when you turn it on, it sounds.
           setSfx(!sfxOn);
         } else if (chip.dataset.toggle && CONFIG[chip.dataset.toggle]) {
           const key = chip.dataset.toggle;
@@ -15272,8 +15316,8 @@ function dayCurveAt(at = Date.now()) {
         } else if (chip.dataset.act === 'releases') {
           try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
         } else if (chip.dataset.act === 'channel') {
-          // En canary el boton vuelve a la release estable; en estable abre el
-          // build de prueba. Ninguno de los dos cambia la release por si solo.
+          // In canary the button returns to the stable release; in stable it opens the
+          // test build. Neither changes the release on its own.
           const url = CHANNEL === 'canary' ? UPDATE_STABLE_URL : UPDATE_CANARY_URL;
           try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
         }
@@ -15289,8 +15333,8 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
-    // Pasadas del banco live: el boton abre el selector y el CSV se queda
-    // guardado. La tarjeta vive en LOG y no depende de la consola.
+    // Live harness passes: the button opens the selector and the CSV stays
+    // saved. The card lives in LOG and is not dependent on the console.
     if (panel.refs.liveLoad && panel.refs.liveFile) {
       panel.refs.liveLoad.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -15323,9 +15367,9 @@ function dayCurveAt(at = Date.now()) {
     }
     renderLivePasses();
 
-    // El rail recuerda la ultima vista, como la posicion: abrir Tune y volver
-    // manana no debe devolver el panel a Live. El valor se sanea contra el
-    // orden real de pestanas, no contra un string guardado cualquiera.
+    // The rail remembers the last view, and the position: open Tune and return
+    // tomorrow and the panel should not go back to Live. The value is matched
+    // against the real tab order, not against any saved string.
     const savedTab = disk.get(KEYS.panelTab);
     showTab(TAB_ORDER.includes(savedTab) ? savedTab : 'stats');
 
@@ -15346,10 +15390,10 @@ function dayCurveAt(at = Date.now()) {
     disk.set(KEYS.panelCollapsed, collapsed ? '1' : '0');
   }
 
-  // El mini-HUD se queda pegado al borde inferior mientras el panel esta
-  // minimizado. Alt+M lo recorre: completo -> compacto (LED, estado, WPM,
-  // precision y reloj) -> oculto -> completo. El estado se guarda para que
-  // una recarga no devuelva la barra si la habias escondido.
+  // The mini-HUD sticks to the bottom edge while the panel is minimized.
+  // Alt+M cycles it: full -> compact (LED, state, WPM, accuracy and clock) ->
+  // hidden -> full. The state is saved so a reload does not bring back the bar if
+  // you hid it.
   let footMode = 'full';
   const FOOT_MODES = ['full', 'compact', 'hidden'];
 
@@ -15376,9 +15420,9 @@ function dayCurveAt(at = Date.now()) {
 
   function clearPauseGuard() {
     if (pauseGuard) {
-      // later() devuelve un asa negativa cuando usa el reloj Worker; clearTimeout
-      // sobre ella no cancelaba el timer del Worker y la pausa podia reanudarse
-      // sola mas tarde. clearLater entiende las dos formas.
+      // later() returns a negative handle when using the Worker clock; clearTimeout
+      // on it did not cancel the Worker timer and the pause could be resumed
+      // alone later. clearLater understands both ways.
       clearLater(pauseGuard);
       pauseGuard = null;
     }
@@ -15388,11 +15432,11 @@ function dayCurveAt(at = Date.now()) {
     if (session.paused === paused) return;
     session.paused = paused;
 
-    // Pausar DENTRO de una carrera es una descalificacion segura: si dejas de
-    // mandar teclas ~12 s, el servidor te expulsa. La pausa se corta sola.
-    // `session.typing` sigue a false durante la cuenta atras, pero la carrera
-    // ya esta viva: se usa raceIsLive() para no quedarse sin guardia justo en
-    // el tramo en el que el servidor ya cronometra.
+    // Pausing DURING a race is a certain disqualification: if you stop sending
+    // keys for ~12 s, the server expels you. The pause cuts itself. `session.typing`
+    // stays false during countdown, but the race is already alive: use
+    // raceIsLive() so you are not left without a guard in the section the server
+    // already clocks.
     if (paused) {
       if (!session.stopped && raceIsLive()) {
         clearPauseGuard();
@@ -15410,7 +15454,7 @@ function dayCurveAt(at = Date.now()) {
       session.pauseEndsAt = 0;
     }
 
-    // Se recuerda para que una recarga de la app no reanude el tipado sola.
+    // This is remembered so that a reload of the app does not resume typing alone.
     try {
       if (paused) {
         localStorage.setItem(KEYS.paused, JSON.stringify({ paused: true, at: Date.now() }));
@@ -15474,7 +15518,7 @@ function dayCurveAt(at = Date.now()) {
     try {
       listener(getWraithState());
     } catch {
-      /* una integracion externa no rompe el latido del panel */
+      /* an external integration cannot break the panel heartbeat */
     }
     return () => wraithApiListeners.delete(listener);
   }
@@ -15489,20 +15533,20 @@ function dayCurveAt(at = Date.now()) {
       try {
         listener(detail);
       } catch {
-        /* el siguiente latido sigue aunque falle un suscriptor */
+        /* the next beat continues even if a subscriber fails */
       }
     }
     const targets = new Set([window]);
     try {
       if (window.top !== window) targets.add(window.top);
     } catch {
-      /* marco inaccesible: la API local sigue disponible en esta ventana */
+      /* inaccessible frame: the local API stays available in this window */
     }
     for (const target of targets) {
       try {
         target.dispatchEvent(new target.CustomEvent('nitro-wraith:state', { detail }));
       } catch {
-        /* un destino externo no puede bloquear la publicacion local */
+        /* an external target cannot block local publication */
       }
     }
   }
@@ -15526,8 +15570,8 @@ function dayCurveAt(at = Date.now()) {
       const current = () => top.__ntaWraithFrameApi || wraithApi;
       const existing = top.NitroWraith;
       if (!existing || existing.apiVersion !== 1 || existing.__wraithFacade !== true) {
-        // La fachada superior no se reemplaza al recargar el marco: conserva los
-        // suscriptores y delega siempre en la instancia viva mas reciente.
+        // The upper façade is not replaced when the frame reloads: it keeps the
+        // subscribers and always delegates to the most recent live instance.
         const facade = {
           apiVersion: 1,
           get version() { return current().version; },
@@ -15539,14 +15583,14 @@ function dayCurveAt(at = Date.now()) {
               try {
                 listener(event.detail);
               } catch {
-                /* una integracion externa no rompe el latido del panel */
+                /* an external integration cannot break the panel heartbeat */
               }
             };
             top.addEventListener('nitro-wraith:state', handler);
             try {
               listener(facade.getState());
             } catch {
-              /* el snapshot inicial es informativo */
+              /* the initial snapshot is informational */
             }
             return () => top.removeEventListener('nitro-wraith:state', handler);
           },
@@ -15556,11 +15600,11 @@ function dayCurveAt(at = Date.now()) {
       }
     }
   } catch {
-    /* otro origen: la API local sigue disponible en el marco */
+    /* cross-origin: the local API stays available in the frame */
   }
 
-  // Contrato con la ventana de arriba: un resumen pequeño del estado, para que
-  // la cola no pulse "Race Again" mientras el tipador esta trabajando.
+  // Contract with the parent window: a small status summary, so the queue does
+  // not press "Race Again" while the typer is working.
   function publishState() {
     publishWraithState();
     try {
@@ -15574,23 +15618,23 @@ function dayCurveAt(at = Date.now()) {
         typing: session.typing,
         breakUntil: session.breakUntil,
         chars: session.chars,
-        standby: standbyActive(), // otra copia lleva el teclado
+        standby: standbyActive(), // another copy holds the keyboard
         instance: INSTANCE_ID,   // dos ids alternando = dos tipadores vivos
         at: Date.now(),
       };
     } catch {
-      /* marco inaccesible: la cola se queda sin señal y no actua */
+      /* inaccessible frame: the queue gets no signal and does not act */
     }
   }
 
   /* --------------------------------------------------------------------------
    * Season tracker
    *
-   * La pagina /season renderiza el tier activo en React. El estado no viaja en
-   * el HTML (es un shell), asi que la foto se toma ALLI, donde el DOM ya esta
-   * hidratado, y se guarda para que el panel de la carrera la lea despues. El
-   * XP exacto sale de las props del componente; si React cambia de forma, el
-   * parser se queda con el tier y el porcentaje visibles en vez de inventar.
+   * The /season page renders the active tier in React. The state does not
+   * travel in the HTML (it is a shell), so the snapshot is taken THERE, where
+   * the DOM is already hydrated, and saved so the race panel reads it later.
+   * The exact XP comes from the component props; if React changes shape, the
+   * parser keeps the visible tier and percentage instead of inventing them.
    * ------------------------------------------------------------------------ */
   function seasonClean(value) {
     return String(value || '').replace(/\s+/g, ' ').trim();
@@ -15675,8 +15719,8 @@ function dayCurveAt(at = Date.now()) {
       source: 'page',
       seasonID,
       seasonName,
-      // El premio seleccionado es el SIGUIENTE, no el tier actual: con 76.701
-      // XP la pagina marca T7 a 90.000 y el nivel actual es T6 (70.000).
+      // The selected prize is NEXT, not the current tier: with 76,701
+      // XP the page marks T7 at 90,000 and the current level is T6 (70,000).
       tier: computed ? computed.tier : Math.max(1, tier - 1),
       nextTier: computed ? computed.nextTier : tier,
       progress: computed
@@ -15703,9 +15747,9 @@ function dayCurveAt(at = Date.now()) {
   };
   let seasonUserAt = 0;
 
-  // La config de niveles y la temporada activa ya vienen en el bootstrap de
-  // cualquier pagina de Nitro Type. El marco de la carrera tambien lo tiene,
-  // asi que no hace falta abrir /season para conocer los umbrales.
+  // The level config and the active season already come in the bootstrap of
+  // any Nitro Type page. The race framework also has it,
+  // so there is no need to open /season to know the thresholds.
   function seasonBoot() {
     try {
       if (typeof window.NTBOOTSTRAP !== 'function') return {};
@@ -15724,8 +15768,8 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // XP del umbral de un nivel. Con la config real: 1=0, 2=10k, 3=20k, 4=30k,
-  // 5=50k, 6=70k, 7=90k... que es exactamente lo que pinta la pagina.
+  // XP of the threshold of a level. With the actual config: 1=0, 2=10k, 3=20k, 4=30k,
+  // 5=50k, 6=70k, 7=90k... which is exactly what the page says.
   function seasonLevelXp(level, levels = SEASON_LEVELS_DEFAULT) {
     const start = Math.max(1, Math.floor(Number(levels.startingLevels) || 3));
     const startCost = Math.max(0, Number(levels.experiencePerStartingLevel) || 10000);
@@ -15760,14 +15804,13 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // El XP de temporada que el juego persiste en `persist:nt`. No es
-  // playerExperience (de por vida): es el `experience` que el servidor usa
-  // para el premio activo. Puede venir como objeto o como JSON anidado en
-  // `user`.
-  // `persist:nt` es el estado entero del sitio (decenas o cientos de KB). Un
-  // JSON.parse cada 5 s se nota en el hilo principal y el panel solo necesita
-  // saber si el XP cambio. Se cachea por el texto crudo, igual que la foto de
-  // temporada: si el juego escribe otra vez, el texto cambia y se relee.
+  // The season XP the game persists in `persist:nt`. It is not
+  // playerExperience (lifetime): this is the `experience` the server uses for the
+  // active prize. It can come as an object or as JSON nested in `user`.
+  // `persist:nt` is the whole site state (tens or hundreds of KB). A JSON.parse
+  // every 5 s is noticeable on the main thread, and the panel only needs to know
+  // whether XP changed. It searches the raw text, just like the Season snapshot:
+  // if the game writes again, the text changes and is reread.
   let userCacheRaw = null;
   let userCacheXp = null;
 
@@ -15782,16 +15825,15 @@ function dayCurveAt(at = Date.now()) {
       if (!value) continue;
       if (typeof value === 'string') {
         if (!/^[\[{]/.test(value.trim())) continue;
-        try { queue.push(JSON.parse(value)); } catch { /* no era JSON */ }
+        try { queue.push(JSON.parse(value)); } catch { /* was not JSON */ }
         continue;
       }
       if (typeof value !== 'object' || seen.has(value)) continue;
       seen.add(value);
 
-      // Solo un numero o una cadena numerica. Un booleano, una lista o un
-      // objeto vacio convierten a 0 con `Number` y pararian la busqueda en el
-      // primer nodo que los tenga, dejando la temporada en 0 XP con el dato
-      // real mas abajo.
+      // Just a number or a numeric string. A boolean, a list or an empty object
+      // becomes 0 with `Number` and would stop the search at the first node that has
+      // one, leaving the season at 0 XP with real data below.
       const experience = value.experience;
       const xp = typeof experience === 'number' ? experience
         : (typeof experience === 'string' && experience.trim() !== '' ? Number(experience) : NaN);
@@ -15813,9 +15855,9 @@ function dayCurveAt(at = Date.now()) {
     return userCacheXp;
   }
 
-  // La tarjeta se repinta cada 500 ms y esto hacia JSON.parse en cada tick. Se
-  // cachea por el texto crudo de localStorage: si la foto cambia (otra pestana,
-  // seasonRefreshFromUser) el texto cambia y se vuelve a leer sola.
+  // The card is repainted every 500 ms and this would run JSON.parse on every
+  // tick. There is a cache for the raw localStorage text: if the snapshot changes
+  // (another tab, seasonRefreshFromUser), the text changes and is read again.
   let seasonCacheRaw = null;
   let seasonCacheSnap = null;
 
@@ -15834,9 +15876,9 @@ function dayCurveAt(at = Date.now()) {
         return null;
       }
 
-      // Las fotos de 7.51.0 guardaban el tier del premio seleccionado (el
-      // siguiente). Se normalizan al nivel actual sin pedir otra visita, y la
-      // migracion se guarda para no repetir el calculo en cada tick.
+      // Snapshots from 7.51.0 saved the selected prize tier (the next one). They are
+      // normalized to the current level without another visit, and the migration is
+      // saved so the calculation does not repeat on every tick.
       let migrated = false;
       if (!Number.isFinite(Number(snap.nextTier)) && Number.isFinite(Number(snap.xp))) {
         const levels = snap.levels && typeof snap.levels === 'object'
@@ -15864,8 +15906,8 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Actualiza la tarjeta con el XP que el juego ya guarda tras cada carrera,
-  // sin iframe, sin pestaña y sin esperar a que alguien abra Season.
+  // Update the card with the XP the game already saves after each race, without
+  // an iframe, a tab, or waiting for someone to open Season.
   function seasonRefreshFromUser(force = false) {
     const now = Date.now();
     if (!force && now - seasonUserAt < 5000) return seasonRead();
@@ -15878,9 +15920,9 @@ function dayCurveAt(at = Date.now()) {
     const active = boot.active;
     let snap = seasonRead();
 
-    // Una temporada nueva resetea el XP: la foto vieja no puede mandar.
+    // A new season resets XP: the old snapshot cannot override it.
     if (snap && active && snap.seasonID && Number(snap.seasonID) !== Number(active.seasonID)) snap = null;
-    // Si el almacenamiento va por detras de la foto, no se retrocede el XP.
+    // If storage is newer than the snapshot, XP is not moved backwards.
     if (!force && snap && Number.isFinite(Number(snap.xp)) && xp < Number(snap.xp)) return snap;
 
     const levels = boot.levels || (snap && snap.levels) || SEASON_LEVELS_DEFAULT;
@@ -15929,7 +15971,7 @@ function dayCurveAt(at = Date.now()) {
     return Number.isFinite(Number(value)) ? Math.max(0, Math.round(Number(value))).toLocaleString() : '—';
   }
 
-  // "1.2k" / "950": el ritmo y la proyeccion caben en una fila del panel.
+  // "1.2k" / "950": Rhythm and projection fit in one row of the panel.
   function seasonXpShort(value) {
     const n = Math.max(0, Math.round(Number(value) || 0));
     if (n < 1000) return String(n);
@@ -15937,9 +15979,10 @@ function dayCurveAt(at = Date.now()) {
     return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`;
   }
 
-  // XP por dia activo de la ultima semana. El dia en curso no cuenta: a media
-  // tarde su XP esta a medias y hundiria la media. Solo si no hay ningun dia
-  // cerrado se usa el de hoy. Sin XP devuelve null y la fila no inventa nada.
+  // XP per active day over the last week. The current day does not count: a
+  // half-finished day has half its XP and would sink the average. Only when no day
+  // has closed is today used. Without XP it returns null and the row invents
+  // nothing.
   function seasonDailyXp(days = 7) {
     const cutoff = Date.now() - Math.max(1, days) * 86400000;
     const todayDate = todayKey();
@@ -15952,9 +15995,9 @@ function dayCurveAt(at = Date.now()) {
     }
     if (!byDate.size) {
       const today = todayRead();
-      // El dia en curso solo vale como dia completo si lleva al menos 4 h: con
-      // 10 minutos de carrera sobreestimaria el ritmo y diria que el premio
-      // esta mas cerca de lo que esta.
+      // The current day only counts as a full day if it lasts at least 4 hours:
+      // 10 minutes of running would overestimate the pace and claim the prize is
+      // closer than it is.
       const first = Number(today.firstAt) || 0;
       const age = first > 0 ? Date.now() - first : 0;
       if (Number(today.xp) > 0 && age >= 4 * 3600000) byDate.set(today.date, Number(today.xp));
@@ -15964,8 +16007,8 @@ function dayCurveAt(at = Date.now()) {
     return { days: byDate.size, xp: total, perDay: Math.round(total / byDate.size) };
   }
 
-  // Proyeccion al cierre de temporada con el ritmo real. `needed` es el XP
-  // diario minimo para llegar al siguiente premio antes de que acabe.
+  // Projection to the end of the season at the real pace. `needed` is the
+  // minimum daily XP to reach the next prize before it ends.
   function seasonPace(snap, now = Date.now()) {
     if (!snap || !Number.isFinite(Number(snap.xp)) || !Number.isFinite(Number(snap.nextXp))) return null;
     const left = Math.max(0, Number(snap.nextXp) - Number(snap.xp));
@@ -16001,8 +16044,8 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // XP medio por carrera de las ultimas diez: la unica base honesta para decir
-  // cuantas carreras faltan. Sin historial cae al resumen de hoy.
+  // XP average per race over the last ten: the only honest basis for "how many
+  // races are left?" Without history it falls back to today's summary.
   function seasonXpPerRace() {
     let list = [];
     try { list = JSON.parse(disk.get(KEYS.history, '[]')); } catch { list = []; }
@@ -16015,8 +16058,8 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
-  // Las mismas frases para la tarjeta y para el garaje: un solo sitio decide
-  // cuando hay prisa (tres dias o menos, menos de 5k XP o ritmo corto).
+  // The same phrases for the card and the garage: one place decides when there
+  // is a rush (three days or less, under 5k XP or a low pace).
   function seasonAlertText(snap) {
     if (!snap) return [];
     const alerts = [];
@@ -16045,10 +16088,10 @@ function dayCurveAt(at = Date.now()) {
   function paintSeason(force = false) {
     if (!panel.refs || !panel.refs.seasonName) return;
     const snap = seasonRead();
-    // La firma barata evita calcular el ritmo y leer el historial en cada tick
-    // del panel. Con datos iguales basta con refrescar cada 15 s (el ritmo
-    // diario no cambia de un tick a otro); si llega XP nuevo, `snap.at` cambia
-    // y la tarjeta se repinta en el acto.
+    // A cheap signature avoids calculating pace and reading history on every panel
+    // tick. With equal data it is enough to refresh every 15 s (the daily rate does
+    // not change from tick to tick); if new XP arrives, `snap.at` changes and the
+    // card is repainted immediately.
     const baseSig = snap
       ? `${snap.at}|${snap.tier}|${snap.nextTier}|${snap.progress}|${snap.xp}|${snap.nextXp}|${snap.endsAt}`
       : 'empty';
@@ -16107,8 +16150,8 @@ function dayCurveAt(at = Date.now()) {
       ? `${seasonXpText(left)} XP to go`
       : (nextXp !== null ? `at ${seasonXpText(nextXp)} XP` : '—'));
 
-    // Cuantas carreras caen a ese ritmo de XP, con la media de las ultimas
-    // diez. Sin historial no se inventa: deja un guion.
+    // How many races fit at that XP pace, using the average of the last ten.
+    // Without history it cannot invent: it shows a placeholder.
     setText(panel.refs.seasonRaces, racesLeft !== null ? `≈ ${racesLeft} races` : '—');
     if (panel.refs.seasonRaces) {
       setTitle(panel.refs.seasonRaces, racesLeft !== null
@@ -16116,8 +16159,8 @@ function dayCurveAt(at = Date.now()) {
         : 'Run a race to estimate how many races the next reward needs.');
     }
 
-    // El ritmo real de la semana, proyectado a los dias que quedan: dice si el
-    // siguiente premio esta al alcance y cuanto falta por dia si no lo esta.
+    // The actual pace of the week, projected over the remaining days: it says
+    // whether the next prize is within reach and how much is left per day if not.
     let paceText = '—';
     let paceTitle = 'No daily XP yet: run a few races to project the season.';
     if (pace && pace.status === 'done') {
@@ -16152,8 +16195,8 @@ function dayCurveAt(at = Date.now()) {
       if (panel.refs.seasonFill.style.transform !== scale) panel.refs.seasonFill.style.transform = scale;
     }
 
-    // Solo avisa cuando de verdad hay prisa: tres dias o menos de temporada,
-    // menos de 5.000 XP para el siguiente premio o un ritmo que no alcanza.
+    // It only warns when there is a real rush: three days or less of the season,
+    // less than 5,000 XP for the next prize or a pace that is not enough.
     const alerts = seasonAlertText(snap);
     if (panel.refs.seasonAlert) {
       panel.refs.seasonAlert.textContent = alerts.join(' · ');
@@ -16187,9 +16230,9 @@ function dayCurveAt(at = Date.now()) {
     setTimeout(() => clearInterval(timer), 12000);
   }
 
-  // El contexto es una derivacion del estado real, no un segundo motor. La
-  // precedencia importa: una cuenta bloqueada no debe parecer solo detenida y
-  // una carrera pausada manda sobre cualquier espera de garaje.
+  // Context is a derivation of the actual state, not a second driver.
+  // Precedence matters: a blocked account should not merely look stopped, and a
+  // break takes precedence over any garage wait.
   function derivePanelContext(input = {}) {
     const now = Number(input.now) || Date.now();
     if (input.banned) {
@@ -16256,8 +16299,8 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.contextPill, next.pill);
   }
 
-  // Lo unico visible con el panel plegado. El resto del panel se queda tal
-  // cual y se repinta entero al desplegarlo, no en cada latido.
+  // The only thing visible with the panel folded. The rest of the panel stays as
+  // is and is fully repainted when expanded, not on every beat.
   function paintPanelActions() {
     const pauseLeft = session.paused && session.pauseEndsAt
       ? Math.max(0, Math.ceil((session.pauseEndsAt - Date.now()) / 1000))
@@ -16282,30 +16325,26 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // En espera no hay una carrera que seguir: 2 s bastan para el reloj y el
-  // estado. Durante el tecleo se vuelve a 1 s para que el panel no pierda
-  // ningun cambio visible de la carrera. La lectura viva (WPM, precision,
-  // reloj y progreso) va aparte a 4 Hz: estos dos segundos son para las
-  // tarjetas completas, no para el marcador.
+  // While waiting there is no race to follow: 2 s is enough for the clock and the
+  // state. During typing it returns to 1 s so the panel does not miss a visible
+  // race change. Live reading (WPM, accuracy, clock and progress) runs separately
+  // at 4 Hz: these two seconds are for the full cards, not the scoreboard.
   function panelPaintEveryMs() {
     return session.typing ? 1000 : 2000;
   }
 
-  // -------------------------------------------------------------------------
-  // Lectura viva: lo que se mira durante la carrera, a 4 Hz.
-  // -------------------------------------------------------------------------
-  // Ventana corta de caracteres aceptados: mide el ritmo de AHORA, no la media
-  // acumulada de la carrera. Se muestrea desde el latido de 250 ms y nunca
-  // toca el estado del juego ni vuelve a leer el DOM.
+  // Short window of accepted characters: measures the pace of NOW, not the
+  // race average. It is sampled from the 250 ms heartbeat and never touches the
+  // game state or reads the DOM again.
   const LIVE_PACE_WINDOW_MS = 6000;
   const LIVE_PACE_MIN_MS = 3000;
   const LIVE_PACE_MIN_CHARS = 3;
   let liveRecentSamples = [];
   let liveRecentKey = '';
 
-  // Puro: las dos cifras salen de la misma ventana de muestras, asi que el WPM
-  // y la precision recientes siempre describen los mismos caracteres. La
-  // precision usa la formula del juego (errores / tecleados) y no la acumulada.
+  // Pure: the two figures come from the same sample window, so the WPM
+  // and recent accuracy always describe the same characters. The
+  // accuracy uses the game formula (errors / keystrokes) and not the accumulated one.
   function liveRecentFrom(samples) {
     if (!Array.isArray(samples) || samples.length < 2) return null;
     const first = samples[0];
@@ -16331,8 +16370,8 @@ function dayCurveAt(at = Date.now()) {
     }
     const typed = Math.max(0, session.chars - session.nitroChars);
     const errors = Math.max(0, Number(session.errors) || 0);
-    // Tras una pausa mas larga que la ventana no se arrastra la media vieja: la
-    // racha nueva empieza a medirse desde la primera tecla aceptada al volver.
+    // After a pause longer than the window the old sample does not drag: the new
+    // streak starts from the first key accepted when you return.
     if (liveRecentSamples.length
       && now - liveRecentSamples[liveRecentSamples.length - 1].at > LIVE_PACE_WINDOW_MS) {
       liveRecentSamples = [];
@@ -16352,9 +16391,9 @@ function dayCurveAt(at = Date.now()) {
     setGood(panel.refs.live, measured ? wpm >= sessionTargetWpm() * 0.95 : null);
     setGood(panel.refs.acc, measured ? acc >= sessionTargetAccuracy() : null);
 
-    // Frescura: cuanto hace que el juego acepto la ultima tecla. Si la carrera
-    // sigue viva pero los numeros no se mueven, se dice en ambar y las dos
-    // cifras recientes se tapan en vez de dejar que parezcan telemetria viva.
+    // Freshness: how long since the game accepted the last key. If the race is
+    // still alive but the numbers do not move, it is reported in amber and the two
+    // recent figures are hidden rather than shown as live telemetry.
     const racing = Boolean(session.typing && !session.endedAt);
     const acceptedAt = Number(session.lastAcceptedAt) || 0;
     const age = acceptedAt ? Math.max(0, Date.now() - acceptedAt) : null;
@@ -16394,12 +16433,12 @@ function dayCurveAt(at = Date.now()) {
   }
 
   /* --------------------------------------------------------------------------
-   * Foco de carrera y grafica de ritmo
+   * Race focus and rhythm chart
    * ------------------------------------------------------------------------ */
-  // La tira de foco responde a tres preguntas durante la carrera sin obligar a
-  // mirar la tabla: sigo en marcha, cuanto queda y que ritmo mantener. El
-  // aria-live vive en una region aparte y solo cambia por tramos (cuartos de
-  // carrera), para no soltar una frase por tecla aceptada.
+  // The focus strip answers three questions during the race without forcing you
+  // to look at the table: am I still going, how much is left, and what pace to
+  // hold. aria-live lives in a separate region and only changes in sections
+  // (quarters of the race), so it does not announce a phrase for every key.
   let focusAnnounceKey = '';
 
   function paintRaceFocus(measured, wpm, acc) {
@@ -16428,9 +16467,9 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Ritmo: una muestra por segundo de la velocidad reciente (no la media de la
-  // carrera) contra el objetivo, con una banda de +-2 wpm. La grafica no
-  // aparece hasta tener tres muestras y se vacia al empezar otra carrera.
+  // Pace: one sample per second of recent speed (not the race average) against
+  // the target, with a +-2 WPM band. The graph does not appear until there are
+  // three samples and is cleared when another race starts.
   const RHYTHM_MAX = 24;
   const RHYTHM_MIN = 3;
   let rhythmSamples = [];
@@ -16473,9 +16512,9 @@ function dayCurveAt(at = Date.now()) {
   function paintRhythm() {
     if (!panel.refs || !panel.refs.rhythmWrap) return;
     const wrap = panel.refs.rhythmWrap;
-    // El repintado completo corre a 1-2 Hz con las mismas muestras casi
-    // siempre. La firma incluye el nodo para que un panel remontado pinte una
-    // vez aunque las muestras no hayan cambiado.
+    // The full repaint runs at 1-2 Hz with almost the same samples every time.
+    // The signature includes the node so a remounted panel paints a timestamp even
+    // though the samples have not changed.
     const sig = `${rhythmSamples.length}:${rhythmSamples.join(',')}:${raceWpm()}`;
     if (wrap === rhythmPaintEl && sig === rhythmPaintSig) return;
     rhythmPaintEl = wrap;
@@ -16492,8 +16531,8 @@ function dayCurveAt(at = Date.now()) {
     const avg = Math.round(avgRaw);
     const planned = Number(raceWpm());
     const target = Number.isFinite(planned) && planned > 0 ? Math.round(planned) : avg;
-    // El eje se ajusta a lo que se esta viendo, con un minimo de 8 wpm para que
-    // una racha plana no se convierta en una linea que salta de borde a borde.
+    // The axis adjusts to what is shown, with a minimum of 8 WPM so a flat streak
+    // does not become a line that jumps from edge to edge.
     let min = Math.min(...rhythmSamples, target - 2);
     let max = Math.max(...rhythmSamples, target + 2);
     if (max - min < 8) {
@@ -16537,7 +16576,7 @@ function dayCurveAt(at = Date.now()) {
     const racePct = total > 0 ? progressPct(pos, total) : 0;
     setText(panel.refs.progress, total > 0 ? `${pos}/${total}` : '—');
     if (panel.refs.progFill) {
-      // scaleX en vez de width: el navegador anima el transform sin re-layout.
+      // scaleX instead of width: the browser animates the transform without re-layout.
       const scale = `scaleX(${(racePct / 100).toFixed(4)})`;
       if (panel.refs.progFill.style.transform !== scale) panel.refs.progFill.style.transform = scale;
     }
@@ -16552,8 +16591,8 @@ function dayCurveAt(at = Date.now()) {
   function paintLiveClock(measured, wpm, acc) {
     setText(panel.refs.footWpm, measured ? `${wpmInt(wpm)} wpm` : '— wpm');
     setText(panel.refs.footAcc, measured ? `${acc.toFixed(1)}%` : '— acc');
-    // El reloj se congela al cerrar la carrera: antes seguia sumando durante
-    // la pantalla de resultados y parecia que la carrera no habia acabado.
+    // The clock freezes at the end of the race: before it kept adding for
+    // the results screen and it seemed that the race was not over.
     const end = session.endedAt || Date.now();
     const raceSeconds = measured && session.startedAt
       ? Math.max(0, Math.round((end - session.startedAt) / 1000))
@@ -16578,9 +16617,9 @@ function dayCurveAt(at = Date.now()) {
     maybeSampleRhythm(measured, recent);
   }
 
-  // Un reto completado es un aviso, no un detalle de fondo: no espera al
-  // siguiente latido de 2 s. Se agrupa en un solo repintado para que dos retos
-  // que caen juntos no encolen dos actualizaciones.
+  // A completed challenge is a warning, not a background detail: it does not
+  // wait for the next 2 s beat. It is grouped into one repaint so two challenges
+  // that land together do not merge two updates.
   let panelRefreshTimer = 0;
   function schedulePanelRefresh() {
     if (panelRefreshTimer) return;
@@ -16592,20 +16631,21 @@ function dayCurveAt(at = Date.now()) {
 
   function updatePanel(force = false) {
     publishState();
-    // Un panel que ya no esta en el documento (React lo quito al navegar) no
-    // se sigue pintando: se reconstruye en el latido y hasta entonces cada
-    // escritura era basura para el GC.
+    // A panel that is no longer in the document (React removed it while browsing)
+    // stops being painted: it is rebuilt on the heartbeat, and until then every
+    // write was garbage for the GC.
     if (!panel.root || !panel.root.isConnected) return;
-    // Con la pestaña en segundo plano nadie ve el panel. El estado para la cola
-    // ya se publico arriba, asi que se puede saltar todo el DOM hasta volver.
+    // With the tab in the background no one sees the panel. The queue status was
+    // already published above, so the whole DOM update can be skipped until you
+    // come back.
     if (document.hidden && !force) return;
     perfCounters.panelPaints += 1;
 
     if (panel.refs.update) {
       paintUpdateBadge(panel.refs.update);
       paintUpdateHealth();
-      // La cuenta atras de auto-instalacion se rearma sola cuando vuelve a
-      // haber un hueco sin carrera; con el panel en segundo plano no corre.
+      // The auto-install countdown restarts when there is a gap without a race; it
+      // does not run while the panel is in the background.
       maybeArmAutoUpdate();
       paintAutoUpdate();
       if (panel.refs.update.dataset.bound !== '1') {
@@ -16615,13 +16655,13 @@ function dayCurveAt(at = Date.now()) {
           event.stopPropagation();
           openUpdateDownload();
         });
-        // La consulta y su tick son por ventana, no por nodo: remontar el panel
-        // no debe dejar un intervalo huerfano por cada montaje.
+        // The query and its tick are per window, not per node: going back to the panel
+        // should not leave an orphan interval for each mount.
         checkForUpdate();
         if (!updateTickerBound) {
           updateTickerBound = true;
-          // Tick corto: checkForUpdate no repite una comprobacion buena hasta
-          // los 5 min; al volver a la pestana tambien se pregunta sin esperar.
+          // Short tick: checkForUpdate does not repeat a successful check until 5 min;
+          // when you return to the tab it also checks without waiting.
           setInterval(checkForUpdate, UPDATE_RECHECK_MS);
         }
       }
@@ -16631,39 +16671,39 @@ function dayCurveAt(at = Date.now()) {
     const state = breaking ? 'break' : session.paused ? 'paused' : (session.typing ? 'running' : 'waiting');
     if (panel.root.dataset.state !== state) panel.root.dataset.state = state;
     if (panel.root.dataset.mode !== MODE) panel.root.dataset.mode = MODE;
-    // Parado es un estado visual mas: el chip y el LED lo dicen sin inventarse
-    // un tercer modo.
+    // Standing still is another visual state: the chip and the LED say it without inventing it
+    // a third way.
     const stoppedFlag = session.stopped ? '1' : '0';
     if (panel.root.dataset.stopped !== stoppedFlag) panel.root.dataset.stopped = stoppedFlag;
     paintPanelContext(currentPanelContext());
 
-    // Sin teclas todavia no hay medida: se muestra un guion y color neutro.
+    // Without keys there is still no measurement: a dash and neutral color are displayed.
     const measured = session.chars > 0;
     const wpm = measured ? wpmNow() : 0;
     const acc = measured ? accuracyNow() : 0;
 
     if (panel.root.dataset.pace !== session.pace) panel.root.dataset.pace = session.pace;
 
-    // Plegado solo queda la cabecera y los tres botones: no hay ninguna fila
-    // visible que actualizar. Se pinta lo minimo y se libera el hilo.
+    // When folded, only the header and the three buttons remain: there is no row
+    // visible to update. The minimum is painted and the thread is released.
     if (panel.root.dataset.collapsed === 'true' && !force) {
       paintPanelActions();
       return;
     }
 
-    // El chip dice el MODO, nunca un OFF que se parezca a NORMAL: AUTO siempre.
-    // Que este esperando lo dicen el LED, la barra de estado y el motivo, sin
-    // inventarse un tercer modo.
+    // The chip says MODE, never an OFF that looks like NORMAL: always AUTO. That
+    // it is waiting is said by the LED, the status bar and the reason, without
+    // inventing a third way.
     setText(panel.refs.mode, 'AUTO');
     paintPace();
     seasonRefreshFromUser();
     paintSeason();
-    // El objetivo que se pinta es el de ESTA carrera (curva del dia y desvio
-    // incluidos); el centro de la tanda sigue en la tarjeta de la cuenta.
+    // The objective that is painted is THIS race (curve of the day and drift
+    // included); the center of the session remains on the count card.
     setText(panel.refs.target, `${raceWpm()} · ${raceAccuracyGoal().toFixed(1)}%`);
-    // Los dos numeros grandes golpean la escala cuando cambian de verdad (parte
-    // entera), que es lo que se mira durante la carrera. El mismo pintado corre
-    // a 4 Hz entre repintados completos (updateLiveReadout).
+    // The two big numbers pulse when they really change (integer part), which is
+    // what you look at during the race. The same painting runs at 4 Hz between full
+    // repaints (updateLiveReadout).
     paintLiveNumbers(measured, wpm, acc);
     paintRaceFocus(measured, wpm, acc);
     paintRhythm();
@@ -16671,9 +16711,9 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.races, session.raceLimit
       ? `${session.races} / ${session.raceLimit}`
       : String(session.races));
-    // Racha limpia: teclas correctas seguidas en la carrera viva. Cada 25 se
-    // celebra una vez con un pulso corto; una tecla erronea la devuelve a cero
-    // y esconde la fila.
+    // Clean streak: consecutive correct keys in the live race. Every 25 it
+    // celebrates once with a short pulse; a wrong key returns it to zero and hides
+    // the row.
     if (panel.refs.streakRow) {
       const streak = session.cleanStreak | 0;
       const showStreak = Boolean(session.typing) && !session.endedAt && streak > 0;
@@ -16685,14 +16725,14 @@ function dayCurveAt(at = Date.now()) {
         if (showStreak && pulseAt) pulseOnce(panel.refs.streak, 'nt-pulse');
       }
     }
-    // XP del dia, el mismo que suma la tarjeta de 7 dias: aqui se ve sin
-    // cambiar de vista, mientras la sesion corre. Sin XP no se inventa un 0.
+    // XP for the day, the same as the 7-day card: visible here without switching
+    // views while the session runs. Without XP it does not invent a 0.
     if (panel.refs.dayXp) {
       const dayXp = todayRead().xp;
       setText(panel.refs.dayXp, dayXp > 0 ? `${dayXp.toLocaleString()} XP` : '—');
     }
-    // Presupuesto del dia: consumo contra el tope, con aviso al 80%. Es lo
-    // unico que no se reinicia al abrir una tanda nueva.
+    // Daily budget: consumption against the limit, with a notice at 80%. It is
+    // the only one that does not restart when a new session opens.
     if (panel.refs.dailyRaces) {
       const daily = dailyCaps();
       const racePct = daily.raceCap > 0 ? daily.races / daily.raceCap : 0;
@@ -16722,8 +16762,8 @@ function dayCurveAt(at = Date.now()) {
       paintDailyRaceSlider();
       paintDailyXpSlider();
     }
-    // Ventana de horas: el rango, el estado de ahora y cuanto queda para que
-    // abra o cierre. Se calcula en cada tick para que el reloj no se congele.
+    // Hours window: the range, the current status and how much is left until
+    // open or close. It is calculated on each tick so that the clock does not freeze.
     if (panel.refs.activeState) {
       const win = activeWindow();
       const range = `${win.startText}–${win.endText}`;
@@ -16757,9 +16797,9 @@ function dayCurveAt(at = Date.now()) {
       setTitle(panel.refs.activeStartRow, `Start: ${win.startText}. Click +1 hour; Shift+click −1 hour. Same start and end means all day.`);
       setTitle(panel.refs.activeEndRow, `End: ${win.endText}. Click +1 hour; Shift+click −1 hour. An end before the start crosses midnight; the same hour as the start means all day.`);
     }
-    // Ritmo de XP de la tanda: lo que llevaria en una hora a este paso. Se
-    // mide desde la primera carrera, no desde que se abrio el panel, y no
-    // inventa cifra con menos de un minuto o sin XP acumulado.
+    // XP pace of the session: what it would earn in an hour at this pace. It is
+    // measured from the first race, not from when the panel opened, and does not
+    // invent a figure with less than a minute or without accumulated XP.
     if (panel.refs.rate) {
       const elapsed = session.tandaStartedAt ? Date.now() - session.tandaStartedAt : 0;
       const xp = Number(session.xp) || 0;
@@ -16772,9 +16812,9 @@ function dayCurveAt(at = Date.now()) {
           + ` (${xp.toLocaleString()} XP in ${Math.max(1, Math.round(elapsed / 60000))}m).`);
     }
     paintNitroPreview();
-    // Nitro de la tanda: cuantas carreras lo gastaron, cuantos caracteres
-    // regalo el juego y lo que habrian tardado al ritmo objetivo. La ultima
-    // carrera va en el tooltip para no perder el detalle por carrera.
+    // Nitro this session: how many races used it, how many characters it typed for
+    // the game and how long they would have taken at the target pace. The last race
+    // stays in the tooltip so the per-race details are not lost.
     if (panel.refs.nitro) {
       const uses = Math.max(0, Number(session.nitroRaces) || 0);
       const chars = Math.max(0, Number(session.nitroCharsTotal) || 0);
@@ -16796,9 +16836,9 @@ function dayCurveAt(at = Date.now()) {
         setTitle(panel.refs.nitro, 'Nitro this session: none used yet, or the races ended before the nitro could be spent.');
       }
     }
-    // Comprobacion de WPM: media de las carreras con nitro contra las que no
-    // lo usaron. Es una observacion de las ultimas 10 medidas; si sale
-    // positiva, el panel lo marca en ambar en vez de esconderlo.
+    // Nitro WPM check: average of races with nitro versus those without it. It is
+    // an observation from the last 10 measurements; if positive, the panel marks it
+    // in amber instead of hiding it.
     if (panel.refs.nitroDelta) {
       const stats = nitroWpmStats(raceHistory);
       if (stats) {
@@ -16816,8 +16856,8 @@ function dayCurveAt(at = Date.now()) {
         setTitle(panel.refs.nitroDelta, 'Nitro WPM check: needs at least one measured race with nitro and one without in the last 10.');
       }
     }
-    // Hueco entre carreras: mediana y mejor de los ultimos 20 huecos normales.
-    // Es el tiempo que no se ve en el WPM pero se paga en XP por hora.
+    // Gap between races: average and best of the last 20 normal gaps.
+    // It is the time that is not seen in WPM but is paid in XP per hour.
     if (panel.refs.cycle) {
       const gaps = Array.isArray(session.gapSamples)
         ? session.gapSamples.filter((ms) => Number.isFinite(ms) && ms > 0)
@@ -16838,8 +16878,8 @@ function dayCurveAt(at = Date.now()) {
           + ` Gaps over ${GAP_MAX_MS / 1000} s (breaks, pauses, guard waits) are left out.`);
       }
     }
-    // Desglose del XP de la ultima carrera con las tablas del juego: puesto,
-    // velocidad y tramo de precision. Lo que sobra es bonus de sesion u otros.
+    // Breakdown of the last race's XP with the game tables: place, speed and
+    // accuracy. The rest is session bonuses or others.
     if (panel.refs.xpBreak) {
       const split = xpBreakdown(raceHistory[raceHistory.length - 1]);
       if (split) {
@@ -16868,8 +16908,8 @@ function dayCurveAt(at = Date.now()) {
         ? Math.abs((tandaAvg.wpm - tandaAvg.target) / tandaAvg.target) * 100 <= 2
         : null);
     }
-    // Ultima tanda cerrada: su media y su desvio, aqui mismo. El registro
-    // completo (fecha, motivo, DQ) esta en el tooltip y la tabla en la consola.
+    // Last closed session: its average and its deviation, right here. The full
+    // record (date, reason, DQ) is in the tooltip and the table in the console.
     if (panel.refs.prevRow) {
       const previous = tandaLog.length ? tandaLog[tandaLog.length - 1] : null;
       const show = Boolean(previous && previous.races >= 1);
@@ -16883,7 +16923,7 @@ function dayCurveAt(at = Date.now()) {
         setText(panel.refs.prev, `${previous.races} · ${Number.isFinite(previous.wpm) ? wpmInt(previous.wpm) : '—'}`
           + (dev === null ? '' : ` · ${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%`));
         setGood(panel.refs.prev, dev === null ? null : Math.abs(dev) <= 2);
-        // La etiqueta delata cual es: la tanda que acaba de cerrar o la anterior.
+        // The label reveals which it is: the session that has just closed or the previous one.
         setText(panel.refs.prevLabel, session.closed ? 'last' : 'prev');
 
         const bits = [
@@ -16909,8 +16949,8 @@ function dayCurveAt(at = Date.now()) {
         : 'free');
       paintLimitSlider();
 
-      // Tope por tiempo: la misma tarjeta, otro reloj. La fila solo se pinta
-      // cuando hay un tope puesto, para no llenar la tarjeta de guiones.
+      // Time limit: same card, different clock. The row is only painted
+      // when there is a limit in place, so as not to fill the script card.
       setText(panel.refs.timeLimit, limitMinutesText(session.timeLimit));
       paintTimeSlider();
 
@@ -16926,9 +16966,9 @@ function dayCurveAt(at = Date.now()) {
         }
       }
 
-      // Tope por XP: lo que el juego ha pagado en la tanda, contra el tope. Si
-      // el premio de una carrera no llega (pantalla de resultados perdida), ese
-      // XP no se inventa: la fila se queda corta y el tope tarda mas en saltar.
+      // XP cap: what the game has paid this session, against the cap. If a race's
+      // prize never arrives (results screen lost), that XP is not invented: the line
+      // falls short and the stop takes longer to trigger.
       setText(panel.refs.xpLimit, limitXpText(session.xpLimit));
       paintXpSlider();
 
@@ -16950,15 +16990,15 @@ function dayCurveAt(at = Date.now()) {
         }
       }
 
-      // La fila `left` de la tarjeta del tope: lo que queda, en claro.
+      // The row `left` of the top card: what remains, clear.
       if (panel.refs.etaLeft) {
         setText(panel.refs.etaLeft, eta
           ? `≈ ${eta.minutes} min · ${eta.remaining} race${eta.remaining === 1 ? '' : 's'}${eta.breaks ? ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}` : ''}`
           : (session.raceLimit ? 'done' : 'no limit'));
       }
 
-      // El tooltip dice de donde sale la estimacion: sin eso el numero parece
-      // magia. Se reescribe solo cuando cambia, que esto corre en cada tick.
+      // The tooltip says where the estimate comes from: without that the number
+      // seems magic. It is rewritten only when it changes, not on every tick.
       if (panel.refs.raceLimitRow) {
         let title;
         if (!session.raceLimit) {
@@ -16982,31 +17022,31 @@ function dayCurveAt(at = Date.now()) {
     if (panel.root.dataset.limit !== limitMode) panel.root.dataset.limit = limitMode;
     paintPanelActions();
 
-    // Avance de la carrera: numero de letras aceptadas y barra fina debajo del
-    // marcador. Sin leccion cargada (resultados, descanso) se muestra un guion.
+    // Race progress: number of accepted characters and a thin bar below the
+    // marker. Without a loaded lesson (results, break), a placeholder is shown.
     paintRaceProgress();
 
     if (breaking) {
       const left = Math.max(0, Math.ceil((session.breakUntil - Date.now()) / 1000));
       setText(panel.refs.breakLeft, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
     } else {
-      // Fuera del descanso la fila dice cuantas carreras faltan para el
-      // siguiente: antes solo aparecia cuando ya estabas dentro de el.
+      // Outside the break the line says how many races remain until the next one:
+      // before, it only appeared once you were already in the break.
       const untilBreak = CONFIG.breaks.enabled && session.blockTarget > 0
         ? Math.max(0, session.blockTarget - session.blockRaces)
         : 0;
       setText(panel.refs.breakLeft, untilBreak > 0 ? `in ${untilBreak}` : '—');
     }
 
-    // El autocalibrado solo se muestra cuando ya se ha movido: si esta a 1.00
-    // no aporta nada y ocupa una fila.
+    // Autocalibration is only shown once it has moved: at 1.00 it contributes
+    // nothing and takes a row.
     const trimmed = Math.abs(session.trim - 1) >= 0.005;
     setDisplay(panel.refs.trimRow, trimmed);
     if (trimmed) setText(panel.refs.trim, `x${session.trim.toFixed(2)}`);
 
 
-    // Racha de descalificaciones: solo aparece cuando hay alguna. Es la razon
-    // por la que el bot se para solo a las dos seguidas.
+    // Disqualification streak: only appears when there is one. It is the reason
+    // the bot stops only after two in a row.
     const dqStreak = session.dqStreak | 0;
     setDisplay(panel.refs.dqRow, dqStreak > 0);
     if (dqStreak > 0) setText(panel.refs.dq, `×${dqStreak}`);
@@ -17027,11 +17067,10 @@ function dayCurveAt(at = Date.now()) {
       if (panel.root.dataset.capHit !== capHit) panel.root.dataset.capHit = capHit;
     }
 
-    // Si el Worker del reloj no se pudo crear (CSP del sitio), la cadencia cae a
-    // los temporizadores de la pagina: con la pestana en segundo plano el
-    // navegador los frena a 1 tecla/s y la carrera termina en DQ por inactividad.
-    // Es el fallo que ya paso una vez, asi que se avisa aqui en vez de dejarlo
-    // escondido en el informe de diagnostico.
+    // If the clock Worker could not be created (site CSP), cadence falls back to
+    // page timers: with the tab in the background the browser slows them to 1 key/s
+    // and the race ends in a DQ for inactivity. That failure has happened before,
+    // so it is reported here instead of being hidden in the diagnostic report.
     if (panel.refs.clockRow) {
       const slowClock = preciseClockKind !== 'worker';
       setDisplay(panel.refs.clockRow, slowClock);
@@ -17041,15 +17080,15 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // Resultado de la ultima carrera (puesto y premio): solo cuando el juego lo
-    // publico. Sale del evento `update` del servidor de la carrera; si el sitio
-    // no lo manda, la fila se queda oculta en vez de inventar un numero.
+    // Result of the last race (place and prize): only when the game publishes it.
+    // It comes from the race server `update` event; if the site does not send it,
+    // the line stays hidden instead of inventing a number.
     if (panel.refs.resultRow) {
       const lastResult = raceHistory[raceHistory.length - 1];
       const hasResult = Boolean(lastResult && (lastResult.place || lastResult.cash || lastResult.xp));
-      // Destello de cierre: una carrera nueva (o el primer premio que llega
-      // tarde para la ultima fila) enciende la fila una vez. El arranque con
-      // historico guardado no destella: panel.resultSig empieza sin definir.
+      // Closing flash: a new race (or the first prize that arrives late for the last
+      // row) lights the row once. A start with saved history does not flash:
+      // panel.resultSig starts undefined.
       const sig = hasResult
         ? `${raceHistory.length}:${lastResult.at || 0}:${lastResult.place || 0}:${lastResult.cash || 0}:${lastResult.xp || 0}`
         : '';
@@ -17074,14 +17113,14 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // Fila guard: solo aparece cuando hay algo que explicar (copia esperando,
-    // hueco del guardia o bloqueo del sitio). El resto del tiempo sonaba a ruido.
+    // Wait row: only appears when there is something to explain (copy waiting,
+    // guard hole or site block). The rest of the time it was noise.
     if (panel.refs.guardRow) {
       let guardText = '';
 
-      // Atasco con las recargas ya gastadas (lo deja la cola en localStorage
-      // cuando no puede salir solo): es lo primero que hay que ver, porque es el
-      // unico caso en el que el bot necesita que lo desatasques tu.
+      // Stuck with recharges already spent (the queue leaves it in localStorage when
+      // it cannot get out alone): it is the first thing to see, because it is the
+      // only case where the bot needs you to unblock it.
       let stuck = null;
       try {
         stuck = JSON.parse(disk.get(STUCK_STATE, 'null'));
@@ -17106,9 +17145,9 @@ function dayCurveAt(at = Date.now()) {
       if (panel.root.dataset.standby !== standby) panel.root.dataset.standby = standby;
     }
 
-    // Fila watch: la foto en vivo. El panel puede decir "waiting" mientras la
-    // carrera ya esta en cuenta atras; aqui se ve la fase real, quien tiene el
-    // lease y cuanto lleva el juego sin contar una tecla.
+    // Watch row: the live snapshot. The panel may say "waiting" while the race is
+    // already in countdown; here you see the real phase, who holds the lease and how
+    // long the game has gone without counting a key.
     if (panel.refs.watchRow) {
       const live = liveSituation();
       const owner = live.lease.mine ? 'this tab' : live.lease.owner ? 'other tab' : 'no lease';
@@ -17121,8 +17160,8 @@ function dayCurveAt(at = Date.now()) {
       setTitle(panel.refs.watchRow, `Real-time watchdog: ${live.phase}; typing lease ${owner}${live.lease.expiresInMs ? ` (${Math.ceil(live.lease.expiresInMs / 1000)} s left)` : ''}; last accepted key ${live.acceptedAgeMs ? `${(live.acceptedAgeMs / 1000).toFixed(1)} s ago` : 'not yet'}; last sent key ${live.sentAgeMs ? `${(live.sentAgeMs / 1000).toFixed(1)} s ago` : 'not yet'}.`);
     }
 
-    // Resumen del dia: carreras, media real frente a la media objetivo, cajas y
-    // DQ. Se lee de lo guardado hoy, asi que sobrevive a las recargas del marco.
+    // Summary of the day: races, actual average versus target average, boxes and
+    // DQ. It is read from what was saved today, so it survives frame reloads.
     if (panel.refs.todayRow) {
       const day = todayRead();
       const parts = [];
@@ -17141,8 +17180,8 @@ function dayCurveAt(at = Date.now()) {
       setDisplay(panel.refs.todayRow, parts.length > 0);
       if (parts.length) setText(panel.refs.today, parts.join(' · '));
 
-      // El detalle del dia va en el tooltip (la fila es corta a proposito):
-      // mejor carrera, racha limpia, horario y ultima DQ.
+      // The detail of the day is in the tooltip (the row is short on purpose):
+      // best race, clean streak, time and last DQ.
       const detail = [];
       if (day.races > 0) {
         detail.push(`${day.races} measured race${day.races === 1 ? '' : 's'}`);
@@ -17164,9 +17203,9 @@ function dayCurveAt(at = Date.now()) {
     // hand out the next one, so the panel can show it without asking the site.
     const boxNext = Number(disk.get(BOX_STATE_NEXT)) || 0;
     const boxLast = Number(disk.get(BOX_STATE_LAST)) || 0;
-    // Una fecha local absurda (version anterior) no se pinta como "en 100000 h";
-    // se ignora para la cuenta atras y el estado cae a "ready", igual que
-    // boxDue decide si toca reclamarla.
+    // An absurd local date (from a previous version) is not painted as "in 100000
+    // h"; it is ignored for the countdown and the status falls to "ready",
+    // matching boxDue's decision.
     const saneBoxNext = (() => {
       const now = Date.now();
       return boxNext > now && boxNext <= now + CONFIG.mysteryBox.retryAfterMs + 3600000 ? boxNext : 0;
@@ -17176,13 +17215,13 @@ function dayCurveAt(at = Date.now()) {
     try {
       const parsed = JSON.parse(boxLogRaw || '[]');
       boxLog = Array.isArray(parsed) ? parsed.filter((item) => item && item.at) : [];
-    } catch { /* historial corrupto: se ignora */ }
+    } catch { /* corrupt history: ignored */ }
 
-    // La hora que da el propio sitio manda sobre la estimacion local, pero solo
-    // si es creible y viene como epoch; un valor raro se ignora.
-    // Dentro de carrera el panel se pinta dos veces por segundo y este JSON
-    // puede ser grande. La cuenta atras de la caja no necesita refrescarse tan
-    // a menudo como el WPM: se lee como mucho una vez cada 15 s.
+    // The time given by the site itself controls the local estimate, but only if
+    // it is credible and comes as an epoch; a rare value is ignored. During the
+    // race the panel is painted twice per second and this JSON can be large. The
+    // claim countdown does not need refreshing as often as WPM: read it at most
+    // every 15 s.
     const siteProfile = siteUser(15000);
     const countdownRaw = Number(siteProfile && siteProfile.rewardCountdown);
     const site = countdownRaw > 0
@@ -17190,9 +17229,9 @@ function dayCurveAt(at = Date.now()) {
       : null;
     const siteWait = site && !site.bad ? site.wait : 0;
     const siteBoxAt = siteWait > 0 ? Date.now() + siteWait : 0;
-    // El garaje anuncia aqui que ha visto el Claim Now!: la tarjeta manda
-    // sobre una espera local o del sitio que ya no es cierta. Caduca sola y
-    // no se pisa si el cobro acaba de terminar.
+    // The garage announces here that it has seen Claim Now!: the card clears a
+    // local or site wait that is no longer true. It expires on its own and is not
+    // overwritten if the claim just ended.
     const boxReadyAt = Number(disk.get(BOX_STATE_READY, 0)) || 0;
     const boxSettled = boxLast && Date.now() - boxLast < CONFIG.mysteryBox.claimSettleMs;
     const boxReadySynced = boxReadyAt > 0 && Date.now() - boxReadyAt < BOX_STATE_READY_MS && !boxSettled;
@@ -17200,8 +17239,8 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.boxRow) {
       setDisplay(panel.refs.boxRow, Boolean(boxLast || saneBoxNext || siteBoxAt || boxReadySynced));
 
-      // El tooltip lleva la ultima reclamacion completa (premio y cuando): es el
-      // unico sitio donde cabe sin cargar la fila.
+      // The tooltip has the last complete claim (prize and time): it is the only
+      // place it fits without loading the row.
       const last = boxLog[0];
       setTitle(panel.refs.boxRow, boxReadySynced
         ? `Claim Now! seen in the garage; the box is ready.${last ? ` Last claim: ${last.text} · ${elapsedText(last.at)}.` : ''}`
@@ -17226,8 +17265,8 @@ function dayCurveAt(at = Date.now()) {
       if (panel.root.dataset.box !== boxState) panel.root.dataset.box = boxState;
     }
 
-    // La sesion del sitio, para verla tambien mientras corre la carrera. Si el
-    // token no se puede leer, la fila se queda fuera en vez de mentir.
+    // The site session, also visible while the race runs. If the token cannot be
+    // read, the row is left out instead of lying.
     if (panel.refs.sessionRow) {
       const exp = sessionExpiryAt();
       setDisplay(panel.refs.sessionRow, Boolean(exp));
@@ -17247,18 +17286,17 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // --- v7: cabecera, barra de estado y listas del registro --------------
-    // La barra de abajo es la linea que se lee de un vistazo: LED, estado, modo,
-    // WPM vivo, techo y la pista de teclas.
+    // --- v7: header, status bar and log lists --------------
+    // The bar below is the line that can be read at a glance: LED, status, mode,
+    // WPM live, ceiling and track keys.
     const off = session.stopped;
-    // La barra del panel de carrera tambien tiene que decir por que esta parado:
-    // antes decia "resumes itself" incluso despues de un Stop manual. La marca
-    // compartida trae el motivo y la retencion, asi que las dos ventanas cuentan
-    // la misma historia.
+    // The race panel bar also has to say why you are stopped: before, it said
+    // "resumes itself" even after a manual Stop. The shared mark carries the reason
+    // and the remaining time, so both windows tell the same story.
     const activeStop = off ? lastStopInfo() : null;
     const stopLeft = activeStop ? Math.max(0, activeStop.endAt - Date.now()) : 0;
-    // Un baneo terminal no tiene cuenta atras: sigue parado hasta que se borre
-    // a mano, aunque la retencion de 24 h ya haya vencido.
+    // A terminal ban has no countdown: it remains stopped until it is deleted
+    // by hand, even if the 24-hour hold has already expired.
     const terminalStop = Boolean(activeStop && !activeStop.clearedAt && activeStop.terminal);
     const stoppedNow = terminalStop || Boolean(activeStop && !activeStop.clearedAt && stopLeft > 0);
     const stopKind = stoppedNow ? stopReasonKind(activeStop.reason) : null;
@@ -17266,23 +17304,23 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.footState, stateText);
     setText(panel.refs.footMode, MODE);
     setText(panel.refs.footCap, Number.isFinite(CONFIG.wpm.hardCap) ? `cap ${CONFIG.wpm.hardCap}` : 'no cap');
-    // El reloj tiene su propio hueco: en compacto se quedan WPM, precision y
-    // reloj, y el modo, el techo y la pista desaparecen. Alt+M lo recorre.
+    // The watch has its own niche: WPM stays compact, accuracy and clock remain,
+    // and mode, cap and ticker disappear. Alt+M cycles through it.
     paintLiveClock(measured, wpm, acc);
     setText(panel.refs.footHint, off
       ? (terminalStop ? 'ban · until cleared'
         : stoppedNow ? `${stopKind.label} · ${stopWaitText(stopLeft)} left` : 'Alt+A resume')
       : session.paused ? 'resume' : 'Alt+S stop');
-    // `off` ya ES session.stopped, asi que la rama que volvia a mirarlo nunca
-    // se alcanzaba: el descanso se pintaba como "waiting" y no como "break".
+    // `off` already is session.stopped, so the branch that checked it again was
+    // never reached: the break was painted as "waiting", not as "break".
     setText(panel.refs.liveTag, off
       ? (terminalStop ? 'stopped · ban'
         : stoppedNow ? `stopped · ${stopKind.label}` : 'stopped · Alt+A resume')
       : session.typing ? 'racing' : breaking ? 'break' : 'waiting');
 
-    // El registro ocupa una vista entera y solo se ve al abrir LOG. Mientras
-    // tanto basta con leer los retos para contarlos; las listas se pintan al
-    // montar la vista, no en cada tick del arranque.
+    // The record takes up an entire view and is only visible when LOG is opened.
+    // The summary is enough to read the challenges; lists are painted when the
+    // view mounts, not on every boot tick.
     if (!panel.mountedViews || panel.mountedViews.has('log')) {
       paintLogLists();
       paintChallengeList();
@@ -17290,7 +17328,7 @@ function dayCurveAt(at = Date.now()) {
       readChallengeProgress();
     }
 
-    // Solo se repinta cuando entra una carrera nueva, no en cada tick.
+    // It is only repainted when a new race comes in, not every tick.
     const last = raceHistory[raceHistory.length - 1];
     const signature = `${raceHistory.length}:${last ? last.at : 0}`;
     if (panel.historySig !== signature) {
@@ -17299,8 +17337,8 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Tablas de recompensa de Nitro Type. El puesto paga 480/460/440/420 (400
-  // desde el quinto), la velocidad paga 2 x WPM y la precision va por tramos.
+  // Nitro Type reward tables. The position pays 480/460/440/420 (400
+  // from the fifth), the speed pays 2 x WPM and the accuracy goes in sections.
   const XP_BASE_BY_PLACE = { 1: 480, 2: 460, 3: 440, 4: 420 };
 
   function xpBaseForPlace(place) {
@@ -17327,11 +17365,11 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
-  // Desglose del premio real. `session` es el resto: bonus de sesion, retos,
-  // cajas o cualquier extra que el paquete de la carrera incluya.
-  // Las tablas base/velocidad/precision son las del parche actual: si el juego
-  // las cambia (evento, temporada o bonus), hay que revisar XP_BASE_BY_PLACE y
-  // xpAccuracyTier antes de fiarse de esta fila.
+  // Breakdown of the actual prize. `session` is the rest: session bonuses, challenges,
+  // boxes or any extra that the race package includes.
+  // The base/speed/accuracy tables are those of the current patch: if the game
+  // changes them (event, season or bonus), you have to check XP_BASE_BY_PLACE and
+  // xpAccuracyTier before trusting this row.
   function xpBreakdown(row) {
     if (!row) return null;
     const total = Number(row.xp);
@@ -17359,8 +17397,8 @@ function dayCurveAt(at = Date.now()) {
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
-    // Las filas se construyen con nodos: el historial sale de datos guardados y
-    // no necesita pasar por innerHTML ni escapar atributos a mano.
+    // Rows are built with nodes: history comes from saved data and
+    // you don't need to go through innerHTML or escape attributes by hand.
     const ownerDoc = box.ownerDocument;
 
     if (!raceHistory.length) {
@@ -17369,7 +17407,7 @@ function dayCurveAt(at = Date.now()) {
       empty.textContent = 'no races yet';
       box.replaceChildren(empty);
 
-      // Al vaciar el historial el pie no puede quedarse con la media de antes.
+      // When you clear the history, the footer cannot keep the average it had before.
       if (panel.refs.foot) {
         panel.refs.foot.style.display = 'none';
         setText(panel.refs.avg, '—');
@@ -17378,15 +17416,15 @@ function dayCurveAt(at = Date.now()) {
       return;
     }
 
-    // La mas reciente arriba. La hora y el puesto son lo que se mira al volver:
-    // el indice de antiguedad no decia nada y el XP se perdia en el reporte.
+    // Most recent first. Time and place are what you look at when you return: the
+    // age column said nothing and the XP was lost in the report.
     const frag = ownerDoc.createDocumentFragment();
     raceHistory
       .slice()
       .reverse()
       .forEach((item) => {
-        // Desvio frente al objetivo de esa carrera. Verde si cae dentro de +-2%,
-        // que es donde el autocalibrado deberia mantenerlo.
+        // Deviation from that race's target. Green if it falls within +-2%, which is
+        // where autocalibration should keep it.
         const dev = Number.isFinite(item.target) && item.target > 0
           ? ((item.wpm - item.target) / item.target) * 100
           : null;
@@ -17397,10 +17435,10 @@ function dayCurveAt(at = Date.now()) {
         const xp = Number(item.xp);
         const xpText = Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) : '—';
         const cash = Number(item.cash);
-        // WPM oficial del paquete de meta (reloj del servidor). `wpm` ya es el
-        // oficial cuando el paquete lo trajo; el del modelo se apila debajo en
-        // la misma celda: al lado no cabe en la columna y empujaba la
-        // desviacion fuera de la tarjeta.
+        // Official WPM meta package (server watch). `wpm` is already the official
+        // value when the package carries it; the model value is stacked below in the
+        // same cell: next to it there is no room in the column, and it pushed the
+        // deviation off the card.
         const model = Number(item.modelWpm);
         const modelText = Number.isFinite(model) && model > 0 ? 'model ' + model.toFixed(1) : '';
         const server = Number(item.serverWpm);
@@ -17463,8 +17501,8 @@ function dayCurveAt(at = Date.now()) {
       });
     box.replaceChildren(frag);
 
-    // Media y mejor de las que se estan viendo: dice de un vistazo si va en
-    // tendencia o si la ultima fue un pico suelto.
+    // Average and best of what is shown: at a glance, whether it is on trend or
+    // the last race was a loose peak.
     const stats = historyStats(raceHistory);
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
@@ -17476,19 +17514,19 @@ function dayCurveAt(at = Date.now()) {
   }
 
   /* ==========================================================================
-   * 12.B TEMA DEL PANEL Y PUENTES DE ALMACENAMIENTO
+   * 12.B PANEL THEME AND STORAGE BRIDGES
    * ========================================================================== */
-  // El tema (pintar, fijar, ciclar) y los cinco puentes de storage que avisan a
-  // la otra ventana del garaje cuando algo cambia en el iframe de la carrera.
-  // Vive aparte de 80-panel.js para que ese archivo se lea como estructura del
-  // panel; el orden en MODULES lo deja despues, porque los try de abajo corren
-  // al evaluar el modulo y para entonces `panel` ya existe.
+  // The theme (paint, set, cycle) and the five storage bridges that warn the
+  // other garage window when something changes in the race iframe. It lives apart
+  // from 80-panel.js so that file reads as structure; its order in MODULES is
+  // later, because the try blocks below run while the module evaluates and by
+  // then `panel` already exists.
   /* --------------------------------------------------------------------------
-   * Tema del panel
+   * Panel theme
    * ------------------------------------------------------------------------ */
-  // La piel la manda data-theme en el nodo raiz; el CSS deriva bordes, halos y
-  // rellenos del acento. Aqui solo se cambia el atributo, se marca la muestra
-  // activa y se guarda la eleccion.
+  // The skin is sent by data-theme on the root node; the CSS derives edges,
+  // halos and accent fills. Here only the attribute changes, the sample is marked
+  // active and the choice is saved.
   function applyVisualTheme(root) {
     if (!root || !root.style) return;
     const speed = Number(visualPrefs.rgbSpeed) || 1;
@@ -17510,8 +17548,8 @@ function dayCurveAt(at = Date.now()) {
   }
 
   function paintTheme() {
-    // En la pagina del garaje no existe el panel grande: el pequeno se pinta
-    // igual, sin depender de `panel.root`.
+    // On the garage page there is no large panel: the small one is painted
+    // the same, without depending on `panel.root`.
     if (panel.root) {
       if (panel.root.dataset.theme !== panelTheme) panel.root.dataset.theme = panelTheme;
       applyVisualTheme(panel.root);
@@ -17529,22 +17567,22 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
-    // El panel pequeno del garaje usa la misma piel: se sincroniza en caliente
-    // para que cambiar de tema no obligue a recargar la pagina.
+    // The small garage panel uses the same skin, with live sync so changing the
+    // theme does not force a page reload.
     try {
       const host = document.getElementById('nt-queue-panel');
       const small = host && host.shadowRoot ? host.shadowRoot.querySelector('.p') : null;
       if (small && small.dataset.theme !== panelTheme) small.dataset.theme = panelTheme;
       applyVisualTheme(small);
-      // La fila `theme` del garaje tambien dice cual esta activo; sin esto el
-      // ciclo cambiaba la piel pero la etiqueta se quedaba en la anterior.
+      // The garage row `theme` also tells which one is active; without this the
+      // cycle changed the skin but the label remained on the previous one.
       const label = host && host.shadowRoot ? host.shadowRoot.querySelector('[data-f="theme"]') : null;
       if (label) {
         const name = THEME_LABELS[panelTheme] || panelTheme;
         label.textContent = name;
         label.setAttribute('aria-label', `Panel theme: ${name}. Activate to cycle.`);
       }
-    } catch { /* el panel del garaje todavia no existe */ }
+    } catch { /* the garage panel does not exist yet */ }
   }
 
   function setTheme(name, options = {}) {
@@ -17557,16 +17595,16 @@ function dayCurveAt(at = Date.now()) {
     return true;
   }
 
-  // Alt+T y el control del garaje comparten este ciclo: el orden es el de la
-  // rejilla de TUNE y el de siempre, sin una segunda lista que se pueda desfasar.
+  // Alt+T and the garage control share this cycle: the order is TUNE's grid
+  // order, the usual one, with no second list that could go stale.
   function cycleTheme() {
     const index = Math.max(0, THEMES.indexOf(panelTheme));
     return setTheme(THEMES[(index + 1) % THEMES.length]);
   }
 
-  // El panel del garaje vive en la ventana de arriba y el selector en el iframe
-  // de la carrera: el aviso de storage es el puente entre los dos. Tambien
-  // cubre otra pestaña abierta con el mismo perfil.
+  // The garage panel lives in the window above and the selector in the iframe
+  // of the race: the storage notice is the bridge between the two. Also
+  // covers another open tab with the same profile.
   try {
     addEventListener('storage', (event) => {
       if (event.key !== KEYS.panelTheme || !THEMES.includes(event.newValue)) return;
@@ -17588,11 +17626,11 @@ function dayCurveAt(at = Date.now()) {
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // AFK farming y su keep-alive se cambian desde TUNE (iframe) o desde el boton
-  // del garaje (ventana superior). Sin este puente, CONFIG.queue.backgroundFarm
-  // se quedaba con el valor del arranque en la otra ventana y el interruptor
-  // parecia no hacer nada hasta recargar. El evento storage llega a la otra
-  // ventana y a otras pestanas del mismo perfil.
+  // AFK farming and its keep-alive are changed from TUNE (iframe) or from the
+  // garage button (parent window). Without this bridge, CONFIG.queue.backgroundFarm
+  // kept the boot value in the other window and the switch seemed to do nothing
+  // until reload. The storage event reaches the other window and other tabs with
+  // the same profile.
   try {
     addEventListener('storage', (event) => {
       if (event.key !== KEYS.prefs || !event.newValue) return;
@@ -17632,9 +17670,9 @@ function dayCurveAt(at = Date.now()) {
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // Los topes y las horas viven en localStorage y se editan en el panel de la
-  // carrera. El aviso storage los lleva a la otra ventana (garaje/cola) sin
-  // recargar, para que la cola no abra una carrera con un tope viejo.
+  // Caps and times live in localStorage and are edited in the race dashboard.
+  // The storage notice carries them to the other window (garage/queue) without a
+  // reload, so the queue does not open a race with a stale limit.
   try {
     addEventListener('storage', (event) => {
       const key = event.key;
@@ -17677,8 +17715,8 @@ function dayCurveAt(at = Date.now()) {
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // Las caches cortas del arranque no pueden sobrevivir a un cambio hecho en
-  // otra ventana. Este evento las invalida antes de que el siguiente tick lea.
+  // Short boot caches cannot survive a change made to
+  // another window. This event invalidates them before the next tick reads.
   try {
     addEventListener('storage', (event) => {
       const key = event.key;
@@ -17689,9 +17727,9 @@ function dayCurveAt(at = Date.now()) {
         return;
       }
       if (key === 'persist:nt') clearPersistRaw();
-      // Otra pestana entro con otra cuenta: no se puede seguir tecleando con
-      // el rango de la anterior. Al recargar, el arranque limpia la calibracion
-      // y la vuelve a leer de la cuenta nueva.
+      // Another tab signed in with another account: it cannot keep typing with the
+      // previous range. On reload, boot clears calibration and reads it again from
+      // the new account.
       if (key === 'persist:nt' || key === 'player_token') {
         const id = readAccountIdentity();
         const stored = disk.get(KEYS.calibrationAccount, '');
@@ -17705,8 +17743,8 @@ function dayCurveAt(at = Date.now()) {
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // La foto de temporada la escribe la pestana /season y la lee el panel de la
-  // carrera. El evento storage es el puente entre las dos, sin recargar.
+  // The season snapshot is written by the /season tab and read by the race page.
+  // The storage event bridges the two without a reload.
   try {
     addEventListener('storage', (event) => {
       if (event.key === KEYS.ntUser) {
@@ -17717,23 +17755,23 @@ function dayCurveAt(at = Date.now()) {
     });
   } catch { /* almacenamiento bloqueado */ }
   /* ==========================================================================
-   * 12.C RAIL DEL PANEL Y RELLENO DE LOS DESLIZADORES
+   * 12.C PANEL RAIL AND SLIDER FILL
    * ========================================================================== */
-  // El orden de las pestanas, el cambio de vista y el relleno verde de los cinco
-  // deslizadores (carreras, minutos, XP y ventana activa). TAB_ORDER se va con
-  // su unico consumidor, showTab: nadie mas lo lee, asi que no hay orden que se
-  // pueda desfasar entre dos archivos.
+  // The order of the tabs, the change of view and the green filling of the five
+  // sliders (races, minutes, XP and active window). TAB_ORDER leaves with
+  // its only consumer, showTab: no one else reads it, so there is no order that
+  // can drift between two files.
   /* --------------------------------------------------------------------------
-   * Pestañas del rail
+   * Rail tabs
    * ------------------------------------------------------------------------ */
   const TAB_ORDER = ['stats', 'tune', 'log', 'info'];
 
-  // El rail cambia de vista y la vista de ajustes ES el cajon (⚙): asi el boton
-  // de siempre sigue significando "ajustes" y no hay dos mecanicas peleandose
-  // por el mismo espacio.
-  // Una vista inactiva se monta la primera vez que se abre. Sus campos ya
-  // existen dentro del <template>, asi que los repintados de fondo no se
-  // pierden: al mover el contenido al DOM aparece con los datos al dia.
+  // The rail changes view and the settings view is the drawer (⚙): this way
+  // the button still always means "settings" and there are no two mechanisms
+  // fighting for the same space. An inactive view mounts the first time it is
+  // opened. Its fields already exist inside the <template>, so background
+  // overrides are not lost: when the content moves to the DOM it appears with
+  // current data.
   function hydrateView(name) {
     if (!panel.host || !panel.host.shadowRoot || !panel.mountedViews) return false;
     if (panel.mountedViews.has(name)) return false;
@@ -17766,8 +17804,8 @@ function dayCurveAt(at = Date.now()) {
       if (panel.refs.rail.dataset.index !== String(index)) {
         panel.refs.rail.dataset.index = String(index);
       }
-      // El rail se anuncia como tablist: solo la pestaña activa entra en el
-      // orden de tabulacion. Las flechas mueven entre vistas sin usar el raton.
+      // The rail is announced as a tablist: only the active tab enters the tab
+      // order. Arrow keys move between views without using the mouse.
       for (const button of panel.refs.rail.querySelectorAll('[data-tab-btn]')) {
         const active = button.dataset.tabBtn === name;
         const selected = active ? 'true' : 'false';
@@ -17790,8 +17828,8 @@ function dayCurveAt(at = Date.now()) {
     if (tune) paintConfig();
   }
 
-  // El relleno verde del deslizador no lo pone el navegador: se calcula a mano
-  // con --fill, que es lo que lee el degradado del carril.
+  // The green fill of the slider is not set by the browser: it is calculated by hand
+  // with --fill, which is what the rail gradient reads.
   function paintLimitSlider() {
     const input = panel.refs && panel.refs.limitSlider;
     if (!input) return;
@@ -17807,7 +17845,7 @@ function dayCurveAt(at = Date.now()) {
     if (input.title !== title) input.title = title;
   }
 
-  // El mismo relleno, para el deslizador de minutos.
+  // The same filling, for the minute slider.
   function paintTimeSlider() {
     const input = panel.refs && panel.refs.timeSlider;
     if (!input) return;
@@ -17822,7 +17860,7 @@ function dayCurveAt(at = Date.now()) {
     if (input.title !== title) input.title = title;
   }
 
-  // Y el mismo relleno, para el deslizador de XP.
+  // And the same filling, for the XP slider.
   function paintXpSlider() {
     const input = panel.refs && panel.refs.xpSlider;
     if (!input) return;
@@ -17878,14 +17916,14 @@ function dayCurveAt(at = Date.now()) {
     if (input.title !== title) input.title = title;
   }
   /* ==========================================================================
-   * 12.D PLANTILLA DEL PANEL
+   * 12.D PANEL TEMPLATE
    * ========================================================================== */
-  // Las 485 lineas de HTML del shadow root, fuera de createPanel para que esa
-  // funcion se lea como lo que hace (cablear eventos) y no como una plantilla.
-  // Diferido y memoizado igual que la hoja: un garaje que nunca monta panel no
-  // paga el parseo de este texto. Interpola tres constantes de modulo
-  // (panelCss(), CHANNEL y las dos URLs de actualizacion), ninguna variable
-  // local, asi que el texto viaja tal cual.
+  // The 485 HTML lines of the shadow root, outside createPanel so that
+  // function reads as what it does (wiring events), not as a template.
+  // Deferred and memoized like the sheet: a garage that never mounts a panel
+  // does not pay to parse this text. It interpolates three module constants
+  // (panelCss(), CHANNEL and the two update URLs), no local variables, so the
+  // text passes through unchanged.
   let panelHtmlCache = '';
   function panelHtml() {
     if (panelHtmlCache) return panelHtmlCache;
@@ -18473,12 +18511,12 @@ function dayCurveAt(at = Date.now()) {
    * ==========================================================================
   */
 
-  // Lo que `runQueue` usa y no lee nada suyo. Salieron de dentro de la cola
-  // porque `node tools/panel-map.js 90-queue.js --nested` los marcaba con cero
-  // cierres: no tocan ni una variable de `runQueue`, solo cosas de modulo
-  // (`CONFIG`, `normalize`, `siteUser`, `disk`). Al vivir fuera, cualquier otro
-  // modulo puede usarlos y la cola se queda sin 200 lineas de ancho sin cambiar
-  // una linea de comportamiento.
+  // Helpers `runQueue` uses without reading its scope. They moved out of the
+  // queue because `node tools/panel-map.js 90-queue.js --nested` flagged them
+  // with zero closures: they touch no `runQueue` variable, only module things
+  // (`CONFIG`, `normalize`, `siteUser`, `disk`). Living outside, other modules
+  // can use them and the queue loses 200 lines of width without changing a line
+  // of behavior.
   function usable(el) {
     if (!el || el.disabled === true || el.getAttribute('aria-disabled') === 'true') return false;
     if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
@@ -18490,9 +18528,9 @@ function dayCurveAt(at = Date.now()) {
       && style.pointerEvents !== 'none';
   }
 
-  // La meta diaria sobrevive a una recarga y a cerrar el panel. Vive aqui y no
-  // dentro de la cola porque el atajo del panel (80) tambien la escribe, y las
-  // dos puertas tienen que ver la misma clave.
+  // The daily goal survives a reload and closing the panel. It lives here, not
+  // inside the queue, because the panel shortcut (80) also writes it, and both
+  // doors must see the same key.
   const GOAL_KEY = 'ntQueue:raceGoal';
 
   function goalValue() {
@@ -18509,9 +18547,10 @@ function dayCurveAt(at = Date.now()) {
     return goal;
   }
 
-  // El panel se estira como una ventana: el tirador mueve ancho y alto y el
-  // tamano se guarda. El clamp vive aqui, puro, para que tests/unit lo pruebe
-  // sin DOM y el panel de carrera y el garaje compartan los mismos limites.
+  // The panel stretches like a window: the grip moves width and height, and the
+  // size is saved. The clamp lives here, pure, so tests/unit can check it
+  // without the DOM and both the race panel and the garage share the same
+  // limits.
   const PANEL_SIZE_MIN_WIDTH = 260;
   const PANEL_SIZE_MIN_HEIGHT = 180;
 
@@ -18524,8 +18563,8 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // La etiqueta del tirador es texto ASCII y puro: el arrastre y el teclado
-  // muestran el mismo "340 x 260" sin leer el DOM.
+  // The grip label is plain ASCII: dragging and the keyboard show the same
+  // "340 x 260" without reading the DOM.
   function panelSizeLabel(width, height) {
     const w = Math.max(0, Math.round(Number(width) || 0));
     const h = Math.max(0, Math.round(Number(height) || 0));
@@ -18546,9 +18585,9 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Un solo tirador para los dos paneles: el puntero y el teclado pasan por el
-  // mismo clamp. Cada panel solo dice que elemento mueve y como guarda, asi no
-  // hay dos copias que se puedan separar.
+  // One grip for both panels: pointer and keyboard go through the same clamp.
+  // Each panel only says which element it moves and how it saves, so there are
+  // no two copies that can drift apart.
   function bindPanelResize(grip, options) {
     if (!grip || !options || typeof options.panel !== 'function') return;
     let resizing = false;
@@ -18558,8 +18597,8 @@ function dayCurveAt(at = Date.now()) {
     let startY = 0;
     let hideTimer = 0;
 
-    // La medida es un atributo del propio tirador: el CSS la pinta mientras
-    // dura el arrastre y no hay nodos nuevos que puedan romper el panel.
+    // The size is an attribute on the grip itself: CSS paints it while dragging
+    // and no new nodes can break the panel.
     const hideSize = (after = 0) => {
       if (hideTimer) clearTimeout(hideTimer);
       hideTimer = 0;
@@ -18669,10 +18708,10 @@ function dayCurveAt(at = Date.now()) {
     return el ? normalize(el.textContent) : '';
   }
 
-  // Un dato ausente o ilegible no puede acabar en la pantalla como «NaN»: un
-  // premio sin importe o una espera sin plazo se leen como lo que son. El resto
-  // del script ya deja vacio lo que falta; esto es la misma regla que usa el
-  // CSV (absentValue en 20-utils), aplicada al texto del panel.
+  // A missing or unreadable value must not reach the screen as "NaN": a reward
+  // without an amount or a wait without a deadline reads as what it is. The
+  // rest of the script already leaves missing values empty; this is the same
+  // rule the CSV uses (absentValue in 20-utils), applied to panel text.
   function readableNumber(value) {
     if (absentValue(value)) return null;
     const number = Number(value);
@@ -18697,9 +18736,8 @@ function dayCurveAt(at = Date.now()) {
     return `${Math.round(min / 60)} h`;
   }
 
-  // Tiempo que le queda al token de sesion. Sale del mismo `exp` que usa la
-  // renovacion proactiva, asi que lo que dice el panel y lo que hace la cola
-  // no pueden discrepar.
+  // Time left on the session token. It comes from the same `exp` the proactive
+  // renewal uses, so the panel and the queue cannot disagree.
   function sessionClockText(ms) {
     // A clock without a readable deadline says "0s", not "NaNs": `Infinity` used
     // to print "Infinityh NaNm" and a missing value "NaNs" on the panel.
@@ -18713,9 +18751,9 @@ function dayCurveAt(at = Date.now()) {
     return `${seconds}s`;
   }
 
-  // Portapapeles: `navigator.clipboard` necesita gesto y puede fallar dentro de
-  // marcos; el respaldo con textarea funciona en cualquier sitio. Si tampoco,
-  // el informe queda igualmente en la consola.
+  // Clipboard: `navigator.clipboard` needs a gesture and can fail inside frames;
+  // the textarea fallback works anywhere. If that fails too, the report is still
+  // in the console.
   function fallbackCopy(text) {
     try {
       const area = document.createElement('textarea');
@@ -18737,9 +18775,9 @@ function dayCurveAt(at = Date.now()) {
     return path === '/' || path === '/garage' || path.startsWith('/garage/');
   }
 
-  // Amigos y Equipo comparten el panel pequeno, pero en modo de solo lectura.
-  // La ruta se mantiene separada de garagePanelRoute(): solo el garaje puede
-  // armar la cola o pulsar «Race Now».
+  // Friends and Team share the small panel, but in read-only mode. The route
+  // stays separate from garagePanelRoute(): only the garage can arm the queue
+  // or press "Race Now".
   function socialPanelRoute() {
     const path = location.pathname;
     return path === '/friends' || path.startsWith('/friends/')
@@ -18751,8 +18789,8 @@ function dayCurveAt(at = Date.now()) {
     return path === '/team' || path.startsWith('/team/') ? 'team' : 'friends';
   }
 
-  // El perfil que el sitio ya guardo es el respaldo inmediato: el panel tiene
-  // algo que enseñar antes de que contesten las tres peticiones de lectura.
+  // The profile the site already saved is the immediate fallback: the panel has
+  // something to show before the three read requests answer.
   function persistedSocial() {
     const user = siteUser(0) || {};
     const listed = Array.isArray(user.friends)
@@ -18771,27 +18809,27 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // El sitio guarda la sesion en un JWT (`player_token` en localStorage) y la
-  // app lo valida por su `exp`: cuando vence, la pantalla que aparece es
-  // /login. El aviso "Yes, I'm here!" solo recarga la pagina para que el
-  // servidor emita otro token, asi que se hace lo mismo un poco antes, y solo
-  // entre carreras: recargar con el tipador vivo es justo lo que se quiere
-  // evitar. Si el token no esta o no trae `exp`, no se toca nada.
+  // The site stores the session in a JWT (`player_token` in localStorage) and
+  // the app checks its `exp`: when it expires, the next screen is /login. The
+  // "Yes, I'm here!" notice only reloads the page so the server issues another
+  // token, so the same is done slightly earlier, and only between races:
+  // reloading with the typer alive is exactly what should be avoided. If the
+  // token is missing or has no `exp`, nothing is touched.
   function tokenExpiryAt() {
     const claims = jwtClaims();
     const exp = Number(claims && claims.exp);
     return Number.isFinite(exp) && exp > 0 ? exp * 1000 : 0;
   }
 
-  // El SSO puede venir como <button>, <a> o <input type="button|submit">.
-  // `textContent` de un input esta vacio: su etiqueta es `value`.
+  // SSO can be a <button>, <a> or <input type="button|submit">. An input's
+  // `textContent` is empty: its label is `value`.
   function controlLabel(el) {
     if (!el) return '';
     return normalize(el.tagName === 'INPUT' ? el.value : el.textContent);
   }
 
-  // El hash de timeout trae varios numeros: #timeout-1800-<inicio>-<fin>.
-  // Para el LOG solo importa el motivo, no los timestamps.
+  // The timeout hash carries several numbers: #timeout-1800-<start>-<end>.
+  // The LOG only needs the reason, not the timestamps.
   function loginReasonFromHash(hash) {
     let raw = String(hash || '').replace(/^#/, '');
     try { raw = decodeURIComponent(raw); } catch { /* conserva el hash crudo */ }
@@ -18801,35 +18839,35 @@ function dayCurveAt(at = Date.now()) {
     return raw.replace(/-[0-9]+$/, '');
   }
 
-  // Castigo por racha de DQ ("Too Many Disqualifications … wait a few
-  // minutes"): ni el garaje ni «Race Now» lo arreglan, y cada vuelta gasta un
-  // intento de los que el sitio cuenta. Vive en la cola porque este aviso sale
-  // en la ventana principal: el vigilante del tipador solo ve el iframe de la
-  // carrera. La espera dobla con cada bloqueo seguido (15 -> 30 -> 60 -> 90
-  // min) y una carrera que llega al final la devuelve al minimo.
+  // Punishment for a DQ streak ("Too Many Disqualifications … wait a few
+  // minutes"): neither the garage nor "Race Now" fixes it, and every retry
+  // spends one of the attempts the site counts. It lives in the queue because
+  // this notice appears in the top window: the typer watcher only sees the race
+  // iframe. The wait doubles with each consecutive block (15 -> 30 -> 60 -> 90
+  // min), and a race that reaches the end resets it to the minimum.
   function blockUntil() {
     return Number(disk.get(DQ_BLOCK_UNTIL, 0)) || 0;
   }
 
   function stoppedRecently() {
-    // Un baneo terminal no prescribe: el garaje no puede rearmarse solo al
-    // vencer las 24 h, y el vigilante tampoco debe intentar desatascarlo.
+    // A terminal ban does not expire: the garage must not rearm itself after
+    // 24 h, and the watcher must not try to unstick it either.
     if (terminalBanActive()) return true;
     const saved = stoppedInfo();
     if (!saved) return false;
-    // Una parada manual no prescribe: solo Resume/Alt+A la borra.
+    // A manual stop does not expire: only Resume/Alt+A clears it.
     if (saved.manual) return true;
-    // Una parada de emergencia (racha de DQ) trae su propia retencion: mas
-    // larga que la de un tope normal, para no reanudar sola en mitad de una
-    // ausencia y regalar la quinta DQ.
+    // An emergency stop (DQ streak) brings its own hold: longer than a normal
+    // cap, so it does not resume by itself during an absence and give away the
+    // fifth DQ.
     const hold = Math.min(Number(saved.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
     return Date.now() - saved.at < hold;
   }
   // These helpers are used inside runQueue but read nothing of its scope:
   // a reader finds them here instead of 3,000 lines into one function.
-  // El iframe publica un resumen de su estado en window.top.__ntaFrame en
-  // cada tick del panel. Si no hay publicacion reciente (recarga, iframe
-  // nuevo) se mira dentro de los marcos accesibles.
+  // The iframe publishes a state summary in window.top.__ntaFrame on every
+  // panel tick. If there is no recent publication (reload, new iframe), the
+  // accessible frames are checked.
   function typerState() {
     const direct = window.__ntaFrame;
     if (direct && Date.now() - direct.at < 5000) return direct;
@@ -18839,17 +18877,18 @@ function dayCurveAt(at = Date.now()) {
         const state = frame.contentWindow && frame.contentWindow.__ntaFrame;
         if (state && Date.now() - state.at < 5000) return state;
       } catch {
-        /* iframe de otro origen (anuncios) */
+        /* cross-origin iframe (ads) */
       }
     }
     return null;
   }
 
-  // Markup actual del garaje (ga.js): la caja lista lleva `.mysteryBox.is-here`
-  // y su boton es un `.btn` con el texto "Claim Now!" dentro de
-  // `.mysteryBox-action`; `.mysteryBox-btn.is-disabled` es el contador, no se
-  // pulsa. El selector viejo (`button.mysteryBox-btn:not(.is-disabled)`) ya no
-  // existe en el sitio, y por eso la caja no se reclamaba nunca sola.
+  // Current garage markup (ga.js): the ready box has `.mysteryBox.is-here`
+  // and its button is a `.btn` with the text "Claim Now!" inside
+  // `.mysteryBox-action`; `.mysteryBox-btn.is-disabled` is the counter, not a
+  // click target. The old selector (`button.mysteryBox-btn:not(.is-disabled)`)
+  // no longer exists on the site, which is why the box was never claimed
+  // automatically.
   function boxButton() {
     const selectors = [
       '.mysteryBox.is-here .mysteryBox-action button',
@@ -18862,9 +18901,9 @@ function dayCurveAt(at = Date.now()) {
       if (button && usable(button)) return button;
     }
 
-    // El sitio tambien ofrece la caja en el menu del jugador: se acepta un
-    // boton visible de reclamar dentro de la cabecera, un menu o la propia
-    // caja, pero no un "claim" suelto de otra tarjeta.
+    // The site also offers the box in the player menu: a visible claim button
+    // inside the header, a menu or the box itself is accepted, but not a stray
+    // "claim" from another card.
     const claimLabel = /^(claim( now| box| reward| the box)?!?|open box)$/;
     const scope = 'header, nav, [role="menu"], [class*="menu"], [class*="Menu"], '
       + '[class*="dropdown"], [class*="Dropdown"], [class*="mystery"], [class*="Mystery"]';
@@ -18875,9 +18914,9 @@ function dayCurveAt(at = Date.now()) {
       if (usable(el)) return el;
     }
 
-    // Ultimo recurso: si el sitio cambia la clase de la tarjeta, se busca un
-    // contenedor visible con el texto de la caja y se pulsa su boton. Se
-    // limita el tamano para no confundir la pagina entera con la tarjeta.
+    // Last resort: if the site changes the card class, a visible container
+    // with the box text is found and its button is clicked. Size is limited so
+    // the whole page is not mistaken for the card.
     const claimText = /^(claim( now| box| reward| the box)?!?|open box)$/i;
     for (const card of document.querySelectorAll('[class*="mystery" i], [class*="reward" i], [class*="daily" i], [id*="mystery" i], [id*="reward" i]')) {
       if (card.closest('.is-coming, .is-disabled')) continue;
@@ -18901,14 +18940,14 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
-  // El tipador deja esta marca al pararse a proposito (tope de la tanda, Esc).
-  // El garaje la respeta: abrir una carrera solo para que nadie escriba es una
-  // descalificacion por inactividad regalada. Caduca sola y el MODE la borra.
-  // La clave es la misma STOP_MARK del tipador (una sola constante).
-  // El watchdog de acreditacion se retiro: su parada de 24 h no puede
-  // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
-  // existe. Se borra al leer la marca (aqui y en lastStopInfo, el otro lector),
-  // su aviso y su clave, y sus paradas del historial de 7 dias.
+  // The typer leaves this mark when it stops on purpose (run cap, Esc). The
+  // garage respects it: opening a race with nobody typing is a free inactivity
+  // DQ. It expires on its own and MODE clears it. The key is the typer's own
+  // STOP_MARK (one constant).
+  // The credit watchdog was removed: its 24 h stop cannot survive the update
+  // or hold the queue for a reason that no longer exists. It is deleted when
+  // the mark is read (here and in lastStopInfo, the other reader), along with
+  // its notice and key, and its stops from the 7-day history.
   function clearRetiredCreditStop() {
     const retired = (value) => /not crediting races/i.test(String(value || ''));
     try {
@@ -18930,7 +18969,7 @@ function dayCurveAt(at = Date.now()) {
       }
       localStorage.removeItem('autoTyperAccountCredit');
     } catch {
-      /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
+      /* blocked storage or broken JSON: nothing to clean */
     }
   }
 
@@ -18939,8 +18978,8 @@ function dayCurveAt(at = Date.now()) {
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
       if (!saved || !Number.isFinite(saved.at)) return null;
-      // Una parada vieja por la pantalla de resultados no debe retener la
-      // cola durante horas: ese fallo ya se resuelve yendo al garaje.
+      // An old stop for the results page must not hold the queue for hours:
+      // that failure is already solved by going to the garage.
       if (/results page will not open another race/i.test(saved.reason || '')
         && Number(saved.holdMs) > 2 * 60000) {
         saved.holdMs = 2 * 60000;
@@ -18951,10 +18990,10 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  // Se ESPERA la escritura antes de decir "Copied": la API moderna rechaza la
-  // promesa cuando no hay gesto o falta permiso, y anunciar exito antes de
-  // saberlo dejaba al usuario pegando nada. Si falla, se intenta el respaldo y
-  // el informe ya esta en la consola en cualquier caso.
+  // The write is AWAITED before saying "Copied": the modern API rejects the
+  // promise without a gesture or permission, and announcing success before
+  // knowing left the user pasting nothing. On failure it tries the fallback,
+  // and the report is in the console either way.
   async function copyText(text) {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -18962,7 +19001,7 @@ function dayCurveAt(at = Date.now()) {
         return true;
       }
     } catch {
-      /* sin gesto, sin permiso o sin API: se prueba el respaldo */
+      /* no gesture, permission or API: try the fallback */
     }
     return fallbackCopy(text);
   }
@@ -18971,9 +19010,9 @@ function dayCurveAt(at = Date.now()) {
     return garagePanelRoute() || socialPanelRoute();
   }
 
-  // La cache social no puede sobrevivir a un cambio de cuenta sin recargar:
-  // los contadores del usuario anterior no son del usuario nuevo. El token
-  // cubre el caso en el que el perfil aun no se ha escrito en persist:nt.
+  // The social cache must not survive an account switch without a reload: the
+  // previous user's counters are not the new user's. The token covers the case
+  // where the profile has not been written to persist:nt yet.
   function socialOwner(profile = persistedSocial()) {
     if (profile.owner) return profile.owner;
     const claims = jwtClaims();
@@ -18993,38 +19032,37 @@ function dayCurveAt(at = Date.now()) {
     return Boolean(field && usable(field));
   }
 
-  // El modal de la descalificacion se cierra SIEMPRE, y hacia el garaje: desde
-  // ahi se abre la siguiente carrera. Funciona tambien con el tipador parado,
-  // que era el otro final sin salida.
+  // The disqualification modal ALWAYS closes, and goes to the garage: the next
+  // race starts from there. It also works with the typer stopped, which was the
+  // other dead end.
   //
-  // El clic se confirma, no se da por hecho: el juego repinta el modal (React
-  // lo desmonta y lo vuelve a pintar) y el boton que se guardo al programar la
-  // pulsacion puede estar ya fuera del documento. Con el pestillo de antes,
-  // ese fallo en silencio dejaba la pagina clavada en el modal para siempre
-  // (y el vigilante lo contaba como progreso, asi que tampoco recargaba).
-  // Ahora se busca el boton otra vez en el momento de pulsar y, si el modal
-  // sigue en pantalla, se reintenta con respiro; tras unos intentos se sale
-  // por el garaje, que siempre esta.
+  // The click is confirmed, not assumed: the game repaints the modal (React
+  // unmounts and repaints it) and the button saved when scheduling the press
+  // may already be out of the document. With the old latch, that silent
+  // failure left the page stuck on the modal forever (and the watcher counted
+  // it as progress, so it never reloaded either). Now the button is looked up
+  // again at press time and, if the modal is still on screen, retried after a
+  // pause; after a few attempts it exits through the garage, which is always
+  // there.
   function dqButton() {
-    // La etiqueta real puede ser «Garage» a secas; exigir «your garage» hacia
-    // que el modal se quedara abierto y acabara navegando por timeout.
+    // The real label may be just "Garage"; requiring "your garage" kept the
+    // modal open until it navigated away by timeout.
     const garage = findButton((label) => /garage/.test(label));
     const again = findButton((label) => /race again|play again|next race/.test(label));
     return garage || again;
   }
 
-// El garaje es un documento HTML/CSS estatico con una sola interpolacion: el
-// tema guardado. Vive en su propio fragmento, como el panel de carrera en
-// 83-panel-html.js, para que runQueue() sea logica de cola y no 400 lineas de
-// marcado.
+// The garage is a static HTML/CSS document with one interpolation: the saved
+// theme. It lives in its own fragment, like the race panel in 83-panel-html.js,
+// so runQueue() stays queue logic instead of 400 lines of markup.
 function garagePanelHtml(panelTheme) {
   return `
         <style>
           * { box-sizing: border-box; }
 
-          /* La misma piel que el panel grande: carbon con un verde de fondo,
-             lineas de un pixel, numeros en mono y un filo de luz arriba. Los dos
-             paneles se reconocen como la misma herramienta. */
+          /* Same skin as the large panel: charcoal with a green base, one-pixel
+             lines, mono numbers and a light edge on top. Both panels read as the
+             same tool. */
           .p {
             --acc: #35ea86;
             --acc-2: #9bf7c5;
@@ -19069,7 +19107,7 @@ function garagePanelHtml(panelTheme) {
             to   { opacity: 1; transform: none; }
           }
 
-          /* Tirador de esquina: agranda y achica el garaje como una ventana. */
+          /* Corner grip: resizes the garage like a window. */
           .grip {
             position: absolute;
             right: 2px; bottom: 2px;
@@ -19085,7 +19123,7 @@ function garagePanelHtml(panelTheme) {
           .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
           .p[data-fold="1"] .grip { display: none; }
 
-          /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+          /* Live size while dragging: ASCII text beside the grip. */
           .grip[data-size]::after {
             content: attr(data-size);
             position: absolute;
@@ -19115,8 +19153,8 @@ function garagePanelHtml(panelTheme) {
           }
           .h:hover { background: rgba(255, 255, 255, .035); }
           .h:active { cursor: grabbing; }
-          /* Plegado: la cabecera queda como una pastilla y el garaje recupera
-             la pantalla. El estado se guarda, no se pierde al recargar. */
+          /* Folded: the header becomes a pill and the garage gives the screen
+             back. The state is saved and survives a reload. */
           .p[data-fold="1"] .rows,
           .p[data-fold="1"] .season,
           .p[data-fold="1"] .why,
@@ -19141,7 +19179,8 @@ function garagePanelHtml(panelTheme) {
                       filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 55%, transparent)); }
           .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px;
                        box-shadow: 0 0 0 2px var(--bg-hi), 0 0 6px color-mix(in srgb, var(--acc) 70%, transparent); }
-          /* El LED dice si corre o espera; el chip ya no tiene estado OFF. */
+          /* The LED shows running or waiting; the chip no longer has an OFF
+             state. */
           .p[data-armed="1"] .dot { background: var(--acc);
                  box-shadow: 0 0 0 3px var(--acc-dim), 0 0 9px color-mix(in srgb, var(--acc) 75%, transparent); }
           .p[data-armed="0"] .dot { background: var(--warn);
@@ -19169,8 +19208,8 @@ function garagePanelHtml(panelTheme) {
           .fold:hover { color: var(--acc-2); background: var(--acc-dim); border-color: var(--line-strong); }
           .fold:active { transform: scale(.92); }
           .fold:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-          /* Acceso compacto al update cuando el panel esta plegado. No ocupa
-             sitio en la cabecera normal porque ahi ya manda el boton grande. */
+          /* Compact update access while the panel is folded. It takes no space
+             in the normal header because the large button owns that spot. */
           .hupd { all: unset; flex: none; display: none; place-items: center;
                   width: 22px; height: 22px; border-radius: 7px; cursor: pointer;
                   color: var(--acc-2); background: var(--acc-dim);
@@ -19228,15 +19267,15 @@ function garagePanelHtml(panelTheme) {
                color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
           .r:last-child { border-bottom: 0; }
           .r > span { flex: 0 0 auto; letter-spacing: .05em; }
-          /* El valor puede ser largo ("next check in 21 h"): se le deja encoger y
-             partir en dos lineas en vez de salirse por el borde del panel. */
+          /* The value can be long ("next check in 21 h"): it may shrink and
+             wrap instead of running past the panel edge. */
           .r b { flex: 1 1 auto; min-width: 0; font: 600 11px/1.45 var(--font-mono);
                  font-variant-numeric: tabular-nums; color: var(--ink-2); text-align: right;
                  overflow-wrap: break-word; }
           .r b.race { cursor: pointer; }
           .r b.race[data-cancel="1"] { color: var(--warn); text-decoration: underline dotted; }
-          /* La cuenta atras de Race Now, dibujada sobre el borde de la fila:
-             dice cuanto falta sin añadir otra barra ni otro numero. */
+          /* The Race Now countdown drawn on the row border: it shows the wait
+             without adding another bar or number. */
           .r[data-f="raceRow"] { position: relative; }
           .r[data-f="raceRow"]::after {
             content: '';
@@ -19254,16 +19293,16 @@ function garagePanelHtml(panelTheme) {
           .r b[data-warn="1"] { color: var(--warn); }
           .r b[data-warn="2"] { color: var(--bad); }
 
-          /* Aviso de temporada, el mismo de la tarjeta Season: una franja al
-             pie para no tener que abrir una carrera para verlo. */
+          /* Season notice, the same as the Season card: a strip at the bottom
+             so no race has to be opened to see it. */
           .season { margin: 2px 12px 8px; padding: 6px 8px; border-radius: 8px;
                     font-weight: 600; font-size: 9.5px; line-height: 1.35; color: var(--warn);
                     background: color-mix(in srgb, var(--warn) 8%, transparent);
                     border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); }
           .season[hidden] { display: none; }
 
-          /* La fila de tema es un control, no una metrica: se ve clicable y
-             lleva un punto del acento para reconocer la piel activa. */
+          /* The theme row is a control, not a metric: it looks clickable and
+             carries an accent dot to identify the active skin. */
           .r .theme { all: unset; flex: 1 1 auto; min-width: 0; cursor: pointer;
                font: 600 11px/1.45 var(--font-mono);
                font-variant-numeric: tabular-nums; color: var(--acc); text-align: right;
@@ -19274,8 +19313,8 @@ function garagePanelHtml(panelTheme) {
           .r .theme:hover { text-decoration: underline dotted; }
           .r .theme:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-          /* Las mismas seis pieles, otra vez: cada shadow root tiene su propio
-             CSS y no hereda la paleta del panel grande. */
+          /* The same six skins again: each shadow root has its own CSS and does
+             not inherit the large panel's palette. */
           .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
           .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }
@@ -19316,8 +19355,8 @@ function garagePanelHtml(panelTheme) {
             pointer-events: none;
           }
 
-          /* El mismo titulo arcoiris que el panel grande, para que el garaje no
-             parezca otra herramienta cuando el tema es RGB. */
+          /* The same rainbow title as the large panel, so the garage does not
+             look like another tool in the RGB theme. */
           .p[data-theme="rgb"] .t {
             background: linear-gradient(90deg, var(--nt-rgb-a, #ff5f6d), #ffc371, #47ffa1, #5ad1ff, var(--nt-rgb-b, #b06bff), var(--nt-rgb-a, #ff5f6d));
             background-size: 300% 100%;
@@ -19337,15 +19376,15 @@ function garagePanelHtml(panelTheme) {
             animation-play-state: paused;
           }
 
-          /* La espera no es una metrica: es la respuesta a «por que no corre».
-             Va en ambar y se separa de la lista, no compite con ella. */
+          /* The wait is not a metric: it answers "why is it not racing". It is
+             amber and separate from the list, not competing with it. */
           .r[data-f="waitRow"] { margin: 4px 0; padding: 5px 8px; border-radius: 8px;
                border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent);
                background: color-mix(in srgb, var(--warn) 8%, transparent); color: var(--ink-warn); font-size: 10px; }
           .r[data-f="waitRow"] b { font-size: 10px; color: var(--warn); }
 
-          /* Pie: el motivo, con la misma linea de separacion que el panel grande
-             usa para su barra de estado. */
+          /* Footer: the reason, with the same separator line the large panel
+             uses for its status bar. */
           .why { margin-top: 2px; padding: 8px 12px 0; border-top: 1px solid var(--line);
                  font-weight: 500; font-size: 9.5px; line-height: 1.35; color: var(--dim); }
           .why b { font-weight: 500; color: color-mix(in srgb, var(--ink) 88%, var(--dim)); }
@@ -19367,17 +19406,17 @@ function garagePanelHtml(panelTheme) {
                          box-shadow: 0 0 20px -10px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .14); }
           .act.primary:hover:not(:disabled) { box-shadow: 0 0 24px -8px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .16); }
           .act:active:not(:disabled) { transform: translateY(1px); }
-          /* Deshabilitado se lee: el color propio del boton se queda, baja el
-             peso y se apaga el brillo. Texto gris a .38 hacia que "RACE NOW"
-             pareciera roto en vez de en espera. */
+          /* Disabled still reads: the button keeps its own color, drops weight
+             and loses its glow. Gray text at .38 made "RACE NOW" look broken
+             instead of waiting. */
           .act:disabled { opacity: .55; cursor: not-allowed;
                  background: rgba(255, 255, 255, .02); border-color: var(--line); box-shadow: none; }
           .act.ghost { color: var(--ink-2); background: rgba(255, 255, 255, .045);
                  border-color: var(--line); box-shadow: none; }
           .act.ghost:hover:not(:disabled) { color: var(--acc); background: var(--acc-dim);
                  border-color: var(--line-strong); }
-          /* Stop comparte sitio con las acciones normales, pero su color no
-             invita a pulsarlo: parar es una salida, no el siguiente paso. */
+          /* Stop shares space with normal actions, but its color does not invite
+             a click: stopping is an exit, not the next step. */
           .act.danger { color: var(--ink-bad);
                  background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 18%, transparent), color-mix(in srgb, var(--bad) 8%, transparent));
                  border-color: color-mix(in srgb, var(--bad) 32%, transparent);
@@ -19386,12 +19425,12 @@ function garagePanelHtml(panelTheme) {
                  background: color-mix(in srgb, var(--bad) 22%, transparent);
                  border-color: color-mix(in srgb, var(--bad) 55%, transparent);
                  box-shadow: 0 0 20px -9px var(--bad), inset 0 1px 0 rgba(255, 255, 255, .12); }
-          /* «Copy» es una herramienta, no una accion de carrera: se queda
-             compacto para no apretar los dos botones que se usan de verdad. */
+          /* "Copy" is a tool, not a race action: it stays compact so it does not
+             crowd the two buttons that are actually used. */
           .act.tool { flex: 0 0 auto; padding: 9px 12px; color: var(--dim); }
           .act.tool:hover:not(:disabled) { color: var(--acc); }
-          /* Update lleva su propio icono y el numero de version: se centra en
-             una linea y no se deja partir cuando el panel esta estrecho. */
+          /* Update has its own icon and version number: it stays on one line
+             and does not wrap when the panel is narrow. */
           .act.update { display: inline-flex; align-items: center; justify-content: center;
                  gap: 6px; white-space: nowrap; }
           .act.update svg { width: 12px; height: 12px; flex: none; }
@@ -19402,8 +19441,8 @@ function garagePanelHtml(panelTheme) {
             .p, .p *, .p::before, .p::after { animation: none !important; transition: none !important; }
           }
 
-          /* En 300 px la linea de estado ya no cabe: se deja envolver en dos
-             lineas antes que recortar la frase. */
+          /* At 300 px the status line no longer fits: it wraps to two lines
+             rather than truncating the sentence. */
           @media (max-width: 360px) {
             .gc-copy > span { white-space: normal; }
           }
@@ -19480,14 +19519,14 @@ function garagePanelHtml(panelTheme) {
   /* ==========================================================================
    * 14. QUEUE AND RECOVERY (TOP WINDOW ONLY)
    * ========================================================================== */
-  // Antes era el userscript "Auto Redirect". Ahora es la mitad de arriba del
-  // mismo archivo y su unico trabajo es que el bot no se quede colgado: entrar
-  // desde el garaje, resolver el modal de "ya estas en una carrera", volver a
-  // /race si el CAPTCHA lo pide y salir de una pagina atascada.
+  // Before this was the "Auto Redirect" userscript. Now it is the top half of the
+  // same file and its only job is to keep the bot from hanging: enter
+  // from the garage, resolve the "you are already in a race" modal, go back to
+  // /race if the CAPTCHA asks, and leave a stuck page.
   //
-  // Lo que NO hace: abrir carreras con el tipador apagado (serian carreras a
-  // 0 WPM en el historial) ni tocar "Race Again" mientras el tipador vive,
-  // porque ahi manda el iframe con su reloj y sus descansos.
+  // What it does NOT do: open races with the typer off (those would be races at
+  // 0 WPM in the history) or touch "Race Again" while the typer is alive,
+  // because the iframe rules there with its clock and its breaks.
   function runQueue() {
     if (!CONFIG.queue.enabled) return;
 
@@ -19496,10 +19535,10 @@ function garagePanelHtml(panelTheme) {
     const queueLog = (...args) =>
       console.log('%c[NTAuto · queue]', 'color:#4ea1ff;font-weight:bold', ...args);
 
-    // Motivo de la ultima decision que movio la pagina o apago la cola. La
-    // consola no sirve para esto: cuando el panel se pinta ya se ha cambiado de
-    // documento y el log se fue con el anterior. Vive en sessionStorage, asi que
-    // sobrevive a la navegacion dentro de la pestana y no se mezcla con otras.
+    // Reason for the last decision that moved the page or turned the queue off. The
+    // console is no use here: by the time the panel paints, the document has already
+    // changed and the log went with the previous one. It lives in sessionStorage, so
+    // it survives navigation inside the tab and does not mix with other tabs.
     const WHY = 'why';
 
     const store = {
@@ -19512,25 +19551,25 @@ function garagePanelHtml(panelTheme) {
         }
       },
       set(key, value) {
-        try { sessionStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch { /* bloqueado */ }
+        try { sessionStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch { /* blocked */ }
       },
       remove(key) {
-        try { sessionStorage.removeItem(PREFIX + key); } catch { /* bloqueado */ }
+        try { sessionStorage.removeItem(PREFIX + key); } catch { /* blocked */ }
       },
     };
 
-    // Igual que queueLog, pero ademas deja el motivo donde el panel lo puede
-    // leer despues de navegar.
+    // Like queueLog, but it also leaves the reason where the panel can read it.
+    // read after navigating.
     function queueWhy(text) {
       queueLog(text);
-      try { store.set(WHY, { text: String(text), at: Date.now() }); } catch { /* bloqueado */ }
+      try { store.set(WHY, { text: String(text), at: Date.now() }); } catch { /* blocked */ }
     }
 
-    // Ultimo FALLO de verdad: que se rompio, con que detalle y a que hora. No es
-    // lo mismo que `why` (la ultima decision, que casi siempre es rutina: "a la
-    // caja", "a la carrera"). Esto solo se escribe cuando algo se tuerce, y vive
-    // en localStorage porque el fallo mas util es justo el que provoca una
-    // recarga o un re-login: en sessionStorage se perderia con la pestana.
+    // Last real FAILURE: what broke, with what detail and at what time. It is not
+    // the same as `why` (the last decision, which is almost always routine: "to the
+    // box", "to the race"). It is written only when something goes wrong, and it lives
+    // in localStorage because the most useful failure is exactly the one that causes
+    // a reload or re-login: in sessionStorage it would be lost with the tab.
     const LAST_FAIL = 'ntQueue:lastFail';
     const LAST_FAIL_TTL_MS = 12 * 3600000;
 
@@ -19541,7 +19580,7 @@ function garagePanelHtml(panelTheme) {
           detail: String(detail || '').slice(0, 140),
           at: Date.now(),
         }));
-      } catch { /* almacenamiento bloqueado: el informe solo perdera esta fila */ }
+      } catch { /* storage blocked: the report loses only this row */ }
     }
 
     function lastFailure() {
@@ -19550,7 +19589,7 @@ function garagePanelHtml(panelTheme) {
         const saved = raw ? JSON.parse(raw) : null;
         if (!saved || !saved.kind || !Number.isFinite(Number(saved.at))) return null;
         const at = Number(saved.at);
-        // Un fallo de anteayer no explica nada de lo que pasa ahora.
+        // A failure from two days ago explains nothing about what is happening now.
         if (Date.now() - at > LAST_FAIL_TTL_MS) return null;
         return { kind: String(saved.kind), detail: String(saved.detail || ''), at };
       } catch {
@@ -19559,16 +19598,16 @@ function garagePanelHtml(panelTheme) {
     }
 
     let redirecting = false;
-    // Estado del cierre del modal de DQ. No hay pestillo permanente: el juego
-    // repinta el modal solo, asi que un clic que no aterriza tiene que poder
-    // reintentarse en vez de dejar la pagina clavada para siempre.
-    let dqPressAt = 0;          // cuando se intento cerrar por ultima vez
-    let dqPressTries = 0;       // intentos seguidos con el modal en pantalla
-    let dqPressTimer = null;    // cierre programado (el boton se busca al pulsar)
-    let dqBlockReloaded = false; // una comprobacion por carga de pagina, pase lo que pase
-    const DQ_RETRY_MS = 3500;   // espera entre intentos mientras el modal siga ahi
+    // State of the DQ modal close. There is no permanent latch: the game
+    // repaints the modal by itself, so a click that does not land must be able to
+    // retry instead of leaving the page stuck forever.
+    let dqPressAt = 0;          // last close attempt time
+    let dqPressTries = 0;       // consecutive attempts with the modal on screen
+    let dqPressTimer = null;    // scheduled close (the button is looked up on press)
+    let dqBlockReloaded = false; // one check per page load, whatever happens
+    const DQ_RETRY_MS = 3500;   // wait between attempts while the modal remains
     let standbyNoted = false;   // the duplicate-copy notice is printed once
-    let tabStandbyNoted = false; // otra pestaña tiene el lease (aviso una vez)
+    let tabStandbyNoted = false; // another tab has the lease (noticed once)
     let queueId = null;         // this queue copy in the window registry
     let queueSince = 0;         // when it registered (election tie-break)
     let queuePrimary = true;    // false = another queue copy owns this window
@@ -19578,38 +19617,38 @@ function garagePanelHtml(panelTheme) {
     let idleTimer = null;
     let continueTimer = null;
     let raceNowTimer = null;
-    let raceNowAt = 0;          // cuando toca pulsar «Race Now» (0 = nada programado)
-    let raceNowDelay = 0;       // retardo sorteado, para la barra de cuenta atras
-    let raceNowHoldUntil = 0;   // cancelado a mano: no reprogramar hasta pasar este rato
-    let bounceNoted = false;    // «Race Now» sin carrera: aviso dado una vez
-    let activeClosedNoted = false; // ventana de horas cerrada: aviso dado una vez
-    let assetWarned = false;    // ficheros del juego que no cargan: aviso dado una vez
-    let loginHumanAt = 0;       // ultimo clic/tecla de verdad en /login (0 = pantalla del bot)
+    let raceNowAt = 0;          // when "Race Now" should be pressed (0 = nothing scheduled)
+    let raceNowDelay = 0;       // randomized delay for the countdown bar
+    let raceNowHoldUntil = 0;   // cancelled by hand: do not reschedule until this time passes
+    let bounceNoted = false;    // "Race Now" without a race: notice given once
+    let activeClosedNoted = false; // hours window closed: notice given once
+    let assetWarned = false;    // game files that do not load: notice given once
+    let loginHumanAt = 0;       // last real click/key on /login (0 = bot screen)
     let loggedOutNoted = false;
     let loginReasonNoted = null;
     let reloginTimer = null;
     let reloginGaveUp = false;
-    let reloginManualNoted = false; // ultimo login manual: no se pulsa SSO solo
-    let loginSeenAt = 0;            // primera vez que esta carga vio /login
-    let loginReloadTimer = null;    // recarga programada de un login atascado
-    let loginReloadAt = 0;          // cuando dispara la recarga programada
-    let loginReloadGaveUp = false;  // presupuesto de recargas agotado
-    let loginRetryTimer = null;     // reintento desatendido del login
-    let loginRetryAt = 0;           // cuando dispara ese reintento
-    let loginRecoveryCleared = false; // sesion buena: presupuesto ya saldado
-    let loginTimeoutHash = '';      // hash #timeout-... ya retirado en esta carga
-    let loginRefreshBadge = null;   // aviso pequeno mientras se recarga el login
-    let loginRefreshTick = null;    // reloj de la cuenta atras del aviso
-    let loginCancelledNotice = null; // confirmacion breve tras Cancel
-    let loginCancelledTimer = null;  // retira esa confirmacion
-    let loginManualHold = false;    // el humano cancelo el refresco en esta carga
+    let reloginManualNoted = false; // last manual login: no SSO pressed by itself
+    let loginSeenAt = 0;            // first time this load saw /login
+    let loginReloadTimer = null;    // scheduled reload for a stuck login
+    let loginReloadAt = 0;          // when the scheduled reload fires
+    let loginReloadGaveUp = false;  // reload budget spent
+    let loginRetryTimer = null;     // unattended login retry
+    let loginRetryAt = 0;           // when that retry fires
+    let loginRecoveryCleared = false; // good session: budget already settled
+    let loginTimeoutHash = '';      // hash #timeout-... already removed this load
+    let loginRefreshBadge = null;   // small notice while the login reloads
+    let loginRefreshTick = null;    // countdown clock for the notice
+    let loginCancelledNotice = null; // brief confirmation after Cancel
+    let loginCancelledTimer = null;  // removes that confirmation
+    let loginManualHold = false;    // human cancelled the refresh this load
     let lastUrl = location.href;
-    let armedCache = null;      // ultimo valor pasado a setArmed (para no escribir cada tick)
+    let armedCache = null;      // last value passed to setArmed (avoid writing every tick)
     const lastPress = Object.create(null);
 
-    // Que se acaba de pulsar en /login: un SSO de un clic o el formulario. Se
-    // guarda con su hora para repetir el mismo camino si la sesion cae sola.
-    // Pulsar el logo, un enlace cualquiera o un boton de "Sign up" no cuenta.
+    // What was just pressed on /login: a one-click SSO or the form. It is
+    // saved with its time so the same path can be repeated if the session drops by itself.
+    // Pressing the logo, any link or a "Sign up" button does not count.
     const LOGIN_PROVIDERS = ['google', 'classlink', 'clever', 'facebook'];
 
     function loginMethodFromNode(node) {
@@ -19645,7 +19684,7 @@ function garagePanelHtml(panelTheme) {
         if (text.includes(method) && /log ?in|sign ?in/.test(text)) return method;
       }
 
-      // El boton del formulario de usuario/contrasena: solo ese formulario.
+      // The username/password form button: only that form.
       const type = String(target.type || '').toLowerCase();
       if (type === 'submit' && target.form && target.form.querySelector('input[type="password"]')) return 'manual';
       return null;
@@ -19653,8 +19692,8 @@ function garagePanelHtml(panelTheme) {
 
     function rememberLoginMethod(method) {
       const saved = savedLogin();
-      // localStorage, no sessionStorage: el recuerdo tiene que sobrevivir al
-      // cierre de la pestaña para el proximo dia de carreras.
+      // localStorage, not sessionStorage: the memory has to survive closing
+      // the tab for the next racing day.
       disk.set(LOGIN_MEMORY_KEY, JSON.stringify({ method, at: Date.now() }));
       if (saved && saved.method === method) return;
       queueLog(method === 'manual'
@@ -19662,22 +19701,22 @@ function garagePanelHtml(panelTheme) {
         : `Login: remembered ${SSO_LABEL[method]}; that is the provider the bot will press next time.`);
     }
 
-    // Un clic o una tecla de verdad (isTrusted) en /login: la pantalla es del
-    // humano y el bot no pulsa nada en ella. El clic sintetico del bot no cuenta.
+    // A real click or key (isTrusted) on /login: the screen belongs to the
+    // human and the bot presses nothing there. The bot synthetic click does not count.
     const noteHumanLogin = (event) => {
       if (!event.isTrusted) return;
       if (!location.pathname.startsWith('/login')) return;
-      // Los botones del aviso son parte del bot: no cuentan como un toque
-      // humano que retire el aviso antes de que su click llegue a ejecutarse.
+      // The notice buttons are part of the bot: they do not count as a human
+      // touch that removes the notice before its click gets to run.
       if (event.target instanceof Element && event.target.closest('[data-nta-login-refresh]')) return;
       loginHumanAt = Date.now();
-      // Si el humano toma la pantalla, el aviso de recarga ya no aplica: el
-      // temporizador vera el toque y no recargara encima de el.
+      // If the human takes the screen, the reload notice no longer applies: the
+      // timer will see the touch and will not reload on top of it.
       hideLoginRefreshBadge();
 
       let method = loginMethodFromNode(event.target);
-      // Enviar el formulario con Enter no es un clic en el boton: se mira la
-      // tecla sobre un campo de contrasena.
+      // Submitting the form with Enter is not a click on the button: the
+      // key on a password field.
       if (!method && event.type === 'keydown' && event.key === 'Enter') {
         const field = event.target instanceof Element ? event.target.closest('input') : null;
         if (field && field.form && field.form.querySelector('input[type="password"]')) method = 'manual';
@@ -19687,21 +19726,21 @@ function garagePanelHtml(panelTheme) {
     document.addEventListener('pointerdown', noteHumanLogin, true);
     document.addEventListener('keydown', noteHumanLogin, true);
 
-    // Ganchos inertes para el banco: leer el recuerdo y clasificar un nodo sin
-    // abrir una pantalla de login real.
+    // Inert hooks for the bench: read the memory and classify a node without
+    // opening a real login screen.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.loginMethodFor = (node) => loginMethodFromNode(node);
     window.__ntaDebug.autoSsoProvider = () => autoSsoProvider();
 
     const pageText = () => (document.body ? normalize(document.body.innerText) : '');
 
-    /* ---- contrato con el iframe de la carrera ---- */
+    /* ---- contract with the race iframe ---- */
 
 
-    // El descanso del tipador (DQ, guardia, pausa humana) se guarda en sus
-    // contadores, pero su marco desaparece al salir de la carrera. Sin leer esa
-    // copia, el garaje abria otra carrera en pleno descanso y el servidor la
-    // descalificaba por inactividad: asi se llegaba a cinco DQ seguidas.
+    // The typer break (DQ, guard, human pause) is saved in its counters,
+    // but its frame disappears when leaving the race. Without reading that
+    // copy, the garage opened another race in the middle of a break and the server
+    // disqualified for inactivity: that is how five DQs in a row were reached.
     function savedBreakUntil() {
       try {
         const saved = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
@@ -19743,12 +19782,12 @@ function garagePanelHtml(panelTheme) {
       typerId = state.instance;
       typerSeenAt = now;
 
-      // El que acaba de publicar es el que sigue escribiendo y al otro se le pide
-      // el turno. Es un aviso con caducidad -se refresca mientras dure la
-      // alternancia-, no una parada: el bot no se apaga, solo deja de mandar
-      // teclas duplicadas. La version anterior paraba el bot entero, y esa parada
-      // dejaba la carrera en curso sin teclas (DQ por inactividad) y al bot mudo
-      // hasta recargar la pagina.
+      // The one that just published is the one still typing, and the other is asked
+      // for the turn. It is a notice with an expiry -it refreshes while the
+      // alternation lasts-, not a stop: the bot is not turned off, it only stops sending
+      // duplicate keys. The previous version stopped the whole bot, and that stop
+      // left the race in progress without keys (DQ for inactivity) and the bot mute
+      // until the page was reloaded.
       if (typerAlts < CONFIG.guard.typerFlips) return false;
 
       requestStandby(state.instance, 'two typer copies publishing at the same time');
@@ -19761,8 +19800,8 @@ function garagePanelHtml(panelTheme) {
       return false;
     }
 
-    // Eleccion de copia de la cola en esta ventana: dos colas pulsando a la vez
-    // es el mismo fallo que dos tipadores. La que no manda no toca nada.
+    // Choice of queue copy in this window: two queues pressing at once
+    // is the same failure as two typers. The one that is not in charge touches nothing.
     function refreshQueueRole() {
       const { count, primary } = electInstance(
         '__ntaQueueInstances',
@@ -19784,20 +19823,20 @@ function garagePanelHtml(panelTheme) {
       return primary;
     }
 
-    // Mientras el tipador este vivo (no parado), abrir y cerrar carreras es
-    // cosa suya: es el unico que conoce los descansos y el reloj del semaforo.
+    // While the typer is alive (not stopped), opening and closing races is
+    // its business: it is the only one that knows the breaks and the light clock.
     function typerOwnsRaces() {
       const state = typerState();
       return Boolean(state) && !state.stopped;
     }
 
-    // armedAt es un LATIDO, no la duracion de la tanda: mientras el tipador se
-    // deje ver se renueva, y armedTtlMs sigue significando lo mismo (diez
-    // minutos sin verlo = no abrir nada). Antes solo se escribia al CAMBIAR el
-    // valor, y esa guarda dejaba la cola clavada a los 10 min con el tipador
-    // vivo: isArmed() pasaba a false, la cola dejaba de pulsar Continue y «Race
-    // Now» y de reclamar la caja, y re-armarla no servia porque setArmed(true)
-    // volvia a salir por la guarda. Hasta recargar la pagina, nada.
+    // armedAt is a HEARTBEAT, not the length of the run: while the typer lets
+    // itself be seen it is renewed, and armedTtlMs still means the same (ten
+    // minutes without seeing it = open nothing). It used to be written only when the
+    // value CHANGED, and that guard left the queue stuck at 10 min with the typer
+    // alive: isArmed() went false, the queue stopped pressing Continue and "Race Now"
+    // and claiming the box, and re-arming did nothing because setArmed(true)
+    // exited again through the guard. Until the page was reloaded, nothing.
     let lastArmedWrite = 0;
 
     function setArmed(on) {
@@ -19816,12 +19855,12 @@ function garagePanelHtml(panelTheme) {
       store.set('armedAt', now);
     }
 
-    // Rebotes de «Race Now» que vuelven al garaje sin carrera. Caducan solos:
-    // uno de hace media hora no describe lo que pasa ahora (pudo ser el
-    // servidor). LA caducidad vive aqui y no dentro del programador de «Race
-    // Now», porque el programador no corre sin la cola armada: era justo la
-    // puerta que el contador tenia que despejar, asi que un rebote viejo dejaba
-    // el garaje sin armar hasta pulsar MODE. Un solo lector para las dos mitades.
+    // Bounces of "Race Now" that return to the garage without a race. They expire by
+    // themselves: one from half an hour ago does not describe what is happening now (it may have been the
+    // server). The expiry lives here and not inside the "Race Now" scheduler,
+    // because the scheduler does not run when the queue is disarmed: it was exactly the
+    // door the counter had to clear, so an old bounce left the
+    // garage unarmed until MODE was pressed. One reader for both halves.
     function raceNowBounces() {
       const n = Number(store.get('raceNowBounces', 0)) || 0;
       if (n <= 0) return 0;
@@ -19835,10 +19874,10 @@ function garagePanelHtml(panelTheme) {
       return n;
     }
 
-    // Puertas que hoy pueden tener la cola quieta, con lo que les queda. Vive
-    // aqui, y no repartido por los sitios que deciden, para que el panel no
-    // cuente una historia distinta de la que de verdad frena al bot. Todas
-    // caducan solas: la lista es "que me esta esperando", no "que hay roto".
+    // Doors that can currently keep the queue quiet, with what remains. It lives
+    // here, and not spread across the places that decide, so the panel does not
+    // tell a different story from the one that actually stops the bot. All of them
+    // expire by themselves: the list is "what is waiting for me", not "what is broken".
     function activeGates() {
       const now = Date.now();
       const gates = [];
@@ -19894,38 +19933,38 @@ function garagePanelHtml(panelTheme) {
         });
       }
 
-      // La mas larga primero: es la que explica de verdad la espera.
+      // The longest first: it is the one that really explains the wait.
       return gates.filter((gate) => gate.left > 0).sort((a, b) => b.left - a.left);
     }
 
-    // Sin haber visto al tipador activo no se abre ninguna carrera: si el bot
-    // esta apagado (Esc), encadenar carreras solo llenaria el historial de
-    // carreras a 0 WPM.
+    // Without having seen the typer active, no race is opened: if the bot
+    // is off (Esc), chaining races would only fill the history with
+    // races at 0 WPM.
     function isArmed() {
       const at = store.get('armedAt', 0);
       return Boolean(at) && Date.now() - at < CONFIG.queue.armedTtlMs;
     }
 
-    /* ---- sesion del sitio ---- */
+    /* ---- site session ---- */
 
-    // ¿Hay una sesion con la que jugar? El token manda; el «Log In» que el sitio
-    // pinta en la cabecera es la prueba de que no la hay. Sin esta puerta, el
-    // garaje de invitado se armaba solo, pulsaba «Race Now» y el sitio devolvia
-    // la misma pagina cada pocos segundos (se veia como recargas) mientras el
-    // boton de entrar no hacia nada.
+    // Is there a session to play with? The token decides; the "Log In" that the site
+    // paints in the header is the proof that there is none. Without this door, the
+    // guest garage armed itself, pressed "Race Now" and the site returned
+    // the same page every few seconds (it looked like reloads) while the
+    // login button did nothing.
     let signedCacheAt = 0;
     let signedCacheValue = true;
     let signedOutNoted = false;
 
     function signedIn() {
-      // El token es la prueba fuerte y no cuesta DOM.
+      // The token is the strong proof and costs no DOM.
       if (readToken()) return true;
 
       const now = Date.now();
       if (now - signedCacheAt < 1500) return signedCacheValue;
 
-      // Sin token solo se afirma "invitado" si el sitio ensena «Log In» y no hay
-      // jugador guardado: un cambio de marcado no puede apagar el bot.
+      // Without a token, "guest" is asserted only if the site shows "Log In" and there is no
+      // saved player: a markup change cannot turn the bot off.
       const user = siteUser();
       const hasUser = Boolean(user && (user.username || user.userID || user.id));
       const logIn = hasUser ? null : findButton((label) => label === 'log in' || label === 'login' || label === 'sign in');
@@ -19948,12 +19987,12 @@ function garagePanelHtml(panelTheme) {
     }
 
 
-    // Secuencia completa: hay frameworks que escuchan pointerdown o mouseup en
-    // vez de click, y otros exigen foco previo.
+    // Full sequence: some frameworks listen for pointerdown or mouseup on
+    // instead of click, and others require prior focus.
     function dispatchClick(el) {
-      // Cualquier clic real es movimiento: cuenta para el vigilante anti-atasco
-      // (antes solo `press` lo hacia, y una caja reclamada o un Continue podian
-      // dejar el reloj de "nada se mueve" corriendo sin motivo).
+      // Any real click is movement: it counts for the anti-stuck watchdog
+      // (before, only `press` did it, and a claimed box or a Continue could
+      // leave the "nothing moves" clock running for no reason).
       noteProgress();
       try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch { /* noop */ }
       fire(el, 'pointerover', 0);
@@ -19963,8 +20002,8 @@ function garagePanelHtml(panelTheme) {
       if (typeof el.focus === 'function') {
         try { el.focus({ preventScroll: true }); } catch { /* noop */ }
       }
-      // Un clic real no mantiene el puntero quieto: un movimiento con el boton
-      // pulsado separa la secuencia de un down/up instantaneo.
+      // A real click does not keep the pointer still: a movement with the button
+      // pressed separates the sequence from an instant down/up.
       fire(el, 'pointermove', 1);
       fire(el, 'mousemove', 1);
       fire(el, 'pointerup', 0);
@@ -19975,8 +20014,8 @@ function garagePanelHtml(panelTheme) {
     /* ---- acciones ---- */
 
     function queuePress(key, el) {
-      // Con el farmeo AFK la cola tambien pulsa en segundo plano; solo se frena
-      // si el modo esta apagado (ahi abrir una carrera oculta es regalar una DQ).
+      // With AFK farming the queue also presses in the background; it only stops
+      // if the mode is off (there, opening a hidden race is giving away a DQ).
       if (hiddenBlocked()) return false;
 
       const now = Date.now();
@@ -19990,22 +20029,22 @@ function garagePanelHtml(panelTheme) {
 
     /* ---- vigilante anti-atasco ---- */
 
-    // Con el bot armado, sin carrera viva, sin descanso y sin un solo clic en
-    // CONFIG.queue.stuckMs, algo que el script no entiende esta en pantalla: un
-    // modal nuevo, un marco muerto o un cargando eterno. Es el caso que dejaba la
-    // pestana clavada pidiendo un F5 a mano. Lo hace el solo, con tope de
-    // recargas por ventana para que no pueda convertirse en un bucle.
+    // With the bot armed, no live race, no break and not a single click in
+    // CONFIG.queue.stuckMs, something the script does not understand is on screen: a
+    // new modal, a dead frame or an endless loading. It is the case that left the
+    // tab stuck asking for a manual F5. It does it alone, with a cap on
+    // reloads per window so it cannot become a loop.
     let lastProgressAt = Date.now();
     let stuckWarned = false;
 
     function noteProgress() {
       lastProgressAt = Date.now();
 
-      // Cualquier movimiento real desmiente el atasco: se borra la marca que
-      // pinta el panel y el aviso puede volver a darse la proxima vez.
+      // Any real movement disproves the stuck state: the mark painted by the
+      // panel is cleared and the notice can be given again next time.
       if (stuckWarned) {
         stuckWarned = false;
-        try { localStorage.removeItem(STUCK_STATE); } catch { /* modo privado */ }
+        try { localStorage.removeItem(STUCK_STATE); } catch { /* private mode */ }
       }
     }
 
@@ -20019,35 +20058,35 @@ function garagePanelHtml(panelTheme) {
     }
 
     function watchStuck() {
-      // El interlock AFK puede mantener la cola quieta a proposito: no es un
-      // marco muerto. Recargar aqui solo gastaria el presupuesto de recargas y
-      // volveria a abrir la carrera oculta que se acaba de bloquear.
+      // The AFK interlock can keep the queue quiet on purpose: it is not a
+      // dead frame. Reloading here would only spend the reload budget and
+      // would open again the hidden race that was just blocked.
       if (hiddenBlocked()) {
         noteProgress();
         return;
       }
-      // «Clear ban» deja la cola pausada a proposito: no es un marco muerto ni
-      // un atasco que haya que recargar. Solo un Resume/Alt+A manual la arma.
+      // "Clear ban" leaves the queue paused on purpose: it is not a dead frame or
+      // a stuck state that needs a reload. Only a manual Resume/Alt+A arms it.
       if (banClearHeld()) {
         noteProgress();
         return;
       }
       if (!isArmed()) {
-        // Desarmado a proposito (parada reciente, tope de tanda): no hay nada
-        // que desatascar y el vigilante calla.
+        // Disarmed on purpose (recent stop, run cap): there is nothing
+        // to unstick and the watchdog stays quiet.
         if (stoppedRecently() || limitReached()) {
           noteProgress();
           return;
         }
-        // Desarmado solo porque el latido del tipador caduco (armedTtlMs): eso
-        // no es una decision, es un marco muerto. Antes el vigilante se apagaba
-        // en silencio a los 10 min y la pestana se quedaba clavada sin aviso ni
-        // recarga; ahora sigue mirando.
+        // Disarmed only because the typer heartbeat expired (armedTtlMs): that
+        // is not a decision, it is a dead frame. The watchdog used to turn off
+        // silently at 10 min and the tab stayed stuck with no notice or
+        // reload; now it keeps watching.
       }
       if (Date.now() - lastProgressAt < CONFIG.queue.stuckMs) return;
 
-      // Cualquier cosa que expliques la espera cuenta como progreso: una carrera
-      // en curso, un descanso, una pulsacion programada o el propio modal de DQ.
+      // Anything that explains the wait counts as progress: a race
+      // in progress, a break, a scheduled press or the DQ modal itself.
       const state = typerState();
       if (state && (state.typing || state.chars > 0 || state.breakUntil > Date.now())) {
         noteProgress();
@@ -20057,16 +20096,16 @@ function garagePanelHtml(panelTheme) {
         noteProgress();
         return;
       }
-      // La espera por el castigo del sitio (15-90 min) es una espera deliberada,
-      // no un atasco: el garaje se queda quieto a proposito. Sin esto el
-      // vigilante recargaba la pagina cada `stuckMs` durante todo el bloqueo,
-      // gastaba el presupuesto de 3 recargas y luego avisaba de que el bot estaba
-      // atascado cuando solo estaba aguantando el castigo. Peor: el presupuesto
-      // quedaba gastado para un atasco de verdad en la misma ventana.
+      // The wait for the site punishment (15-90 min) is a deliberate wait,
+      // not a stuck state: the garage stays quiet on purpose. Without this the
+      // watchdog reloaded the page every `stuckMs` for the whole block,
+      // spent the 3-reload budget and then warned that the bot was
+      // stuck when it was only enduring the punishment. Worse: the budget
+      // was spent for a real stuck state in the same window.
       //
-      // La pestana oculta se trata aparte: con AFK apagado `hiddenBlocked()`
-      // detiene la cola antes de abrir carrera; con AFK encendido se usa el reloj
-      // Worker y esta espera no debe recargar la pagina.
+      // The hidden tab is handled separately: with AFK off `hiddenBlocked()`
+      // stops the queue before opening a race; with AFK on the Worker clock is used
+      // and this wait must not reload the page.
       if (blockUntil() > Date.now()) {
         noteProgress();
         return;
@@ -20075,23 +20114,23 @@ function garagePanelHtml(panelTheme) {
         noteProgress();
         return;
       }
-      // Un arranque cancelado a mano tambien explica la espera: sin esto el
-      // vigilante recargaba la pagina en mitad del margen y el garaje volvia a
-      // arrancar solo, que es justo lo que se acaba de cancelar.
+      // A start cancelled by hand also explains the wait: without this the
+      // watchdog reloaded the page in the middle of the margin and the garage started
+      // by itself again, which is exactly what was just cancelled.
       if (Date.now() < raceNowHoldUntil) {
         noteProgress();
         return;
       }
-      // El modal de DQ explica la espera solo mientras su cierre esta en marcha;
-      // si ya se agotaron los intentos, no es progreso: el vigilante tiene que
-      // poder recargar (con su presupuesto) para salir del pozo.
+      // The DQ modal explains the wait only while its close is in progress;
+      // if the attempts are already exhausted, it is not progress: the watchdog must
+      // be able to reload (with its budget) to get out of the hole.
       if (looksDisqualified(modalText()) && dqPressTries < 3) {
         noteProgress();
         return;
       }
 
-      // Nunca mientras el turno es del humano: recargar el login (o el CAPTCHA)
-      // borraria lo que este escribiendo.
+      // Never while the turn belongs to the human: reloading the login (or the CAPTCHA)
+      // would erase what they are typing.
       if (location.pathname.startsWith('/login') || captchaHandled) {
         noteProgress();
         return;
@@ -20099,16 +20138,16 @@ function garagePanelHtml(panelTheme) {
 
       const budget = reloadBudget();
 
-      // Presupuesto de recargas gastado: el bot ya no sabe desatascarse solo. En
-      // vez de quedarse callado -que era justo lo que te dejaba la pestana
-      // clavada sin saber por que- se avisa una vez: suena (si el sonido esta
-      // encendido) y se deja la marca que el panel pinta como "stuck".
+      // Reload budget spent: the bot no longer knows how to unstick itself. Instead
+      // of staying quiet -which was exactly what left the tab
+      // stuck without knowing why- it warns once: it sounds (if sound is
+      // on) and leaves the mark that the panel paints as "stuck".
       if (budget.n >= CONFIG.queue.reloadMax) {
         if (!stuckWarned) {
           stuckWarned = true;
           try {
             localStorage.setItem(STUCK_STATE, JSON.stringify({ at: Date.now(), reloads: budget.n }));
-          } catch { /* modo privado */ }
+          } catch { /* private mode */ }
           noteFailure('reload', 'nothing moved and the reload budget is spent');
           queueLog('Nothing has moved and the reload budget is spent: press F5 or check the page.');
           storeNotice('The bot is stuck (reloads spent): press F5.');
@@ -20135,8 +20174,8 @@ function garagePanelHtml(panelTheme) {
         scheduleActiveResume();
         return;
       }
-      // Descanso pendiente aunque el tipador ya no tenga marco: no se abre otra
-      // carrera (el boton de resultados arrancaria una carrera sin manos).
+      // Break pending even though the typer no longer has a frame: another race
+      // is not opened (the results button would start a race without hands).
       if (savedBreakUntil()) return;
       const now = Date.now();
       if (now - (lastPress.continue || 0) < CONFIG.queue.actionCooldownMs) return;
@@ -20193,8 +20232,8 @@ function garagePanelHtml(panelTheme) {
       }
     }
 
-    // Solo se usa como red de seguridad: si en /race no hay carrera viva ni
-    // tipador, mejor volver al garaje que quedarse mirando la nada.
+    // Only used as a safety net: if there is no live race and no typer on /race,
+    // better to return to the garage than stare at nothing.
     function startIdleTimer() {
       if (idleTimer) return;
       idleTimer = later(() => {
@@ -20217,8 +20256,8 @@ function garagePanelHtml(panelTheme) {
 
     function navigate(path) {
       if (redirecting) return;
-      // `location.assign` a la misma URL es una recarga: si ya estas donde iba,
-      // no se toca nada (era otra forma de "solo se recarga la pagina").
+      // `location.assign` to the same URL is a reload: if you are already where it
+      // was going, nothing is touched (that was another way of "only the page reloads").
       if (location.pathname + location.search === path) {
         queueLog(`Already at ${path}; not reloading.`);
         return;
@@ -20231,7 +20270,7 @@ function garagePanelHtml(panelTheme) {
       queueLog(`Redirecting to ${path}…`);
       location.assign(path);
 
-      // Si la navegacion no ocurre, no dejamos el bucle congelado.
+      // If navigation does not happen, we do not leave the loop frozen.
       later(() => {
         if (location.href === before) {
           redirecting = false;
@@ -20240,11 +20279,11 @@ function garagePanelHtml(panelTheme) {
       }, CONFIG.queue.navWatchdogMs);
     }
 
-    /* ---- reglas por estado de la pagina ---- */
+    /* ---- rules by page state ---- */
 
-    // Presupuesto del aviso de ficheros que no cargan. Si el CDN esta caido,
-    // garaje -> Race Now -> error es un bucle: a la cuarta se deja de pulsar y se
-    // dice por que, en vez de dar vueltas. Una carrera que arranca lo limpia.
+    // Budget for the warning about files that do not load. If the CDN is down,
+    // garage -> Race Now -> error is a loop: on the fourth it stops pressing and
+    // it says why, instead of spinning. A race that starts clears it.
     function assetFailures() {
       const now = Date.now();
       const saved = store.get('assetFailAt', 0) || 0;
@@ -20252,8 +20291,8 @@ function garagePanelHtml(panelTheme) {
       return { at: stale ? now : Number(saved), n: stale ? 0 : Number(store.get('assetFails', 0)) || 0 };
     }
 
-    // Gasta un intento del presupuesto y deja el log. Devuelve false cuando ya
-    // no queda: entonces solo avisa (una vez) y no se toca nada mas.
+    // Spends one attempt from the budget and writes the log. Returns false when
+    // none is left: then it only warns (once) and touches nothing else.
     function noteAssetFailure(what) {
       const budget = assetFailures();
       if (budget.n >= CONFIG.queue.assetErrorMax) {
@@ -20286,11 +20325,11 @@ function garagePanelHtml(panelTheme) {
       return true;
     }
 
-    // Puente con el marco de la carrera. Dentro del marco, pulsar un boton que
-    // lleva al garaje solo navega EL MARCO: queda un garaje incrustado en /race
-    // con la pagina de arriba creyendo que sigue en la carrera, y el bot
-    // esperando minutos a que el temporizador de inactividad la saque. El
-    // tipador avisa por aqui y la cola hace la navegacion de verdad.
+    // Bridge to the race frame. Inside the frame, pressing a button that
+    // leads to the garage only navigates THE FRAME: an embedded garage is left on /race
+    // with the top page believing it is still in the race, and the bot
+    // waiting minutes for the inactivity timer to pull it out. The
+    // typer reports here and the queue does the real navigation.
     let lastNeedGarageAt = 0;
     let lastNeedLoginAt = 0;
 
@@ -20303,13 +20342,13 @@ function garagePanelHtml(panelTheme) {
           if (window.frames[i] === source) { fromFrame = true; break; }
         }
       } catch {
-        /* marco de otro origen */
+        /* cross-origin frame */
       }
       if (!fromFrame) return false;
 
-      // El panel del garaje vive en esta ventana, pero quien cambia el AFK o
-      // recupera el foco puede estar en el marco de la carrera. Un aviso minimo
-      // basta para repintarlo sin compartir el scope de runQueue.
+      // The garage panel lives in this window, but whoever changes AFK or
+      // recovers focus may be in the race frame. A minimal notice is
+      // enough to repaint it without sharing the runQueue scope.
       if (data.__ntaPaintGarage === true) {
         paintGaragePanel();
         return true;
@@ -20335,10 +20374,10 @@ function garagePanelHtml(panelTheme) {
         return true;
       }
 
-      // El marco acabo en /login: ahi no hay carrera posible y desde dentro no
-      // se puede entrar. Se lleva la ventana entera a la pantalla de login con el
-      // motivo que ella ya sabe leer (#expired), asi el SSO se reintenta por el
-      // camino de siempre y no se espera al vigilante de 4 minutos.
+      // The frame ended on /login: no race is possible there and from inside
+      // it cannot log in. The whole window is taken to the login screen with the
+      // reason it already knows how to read (#expired), so SSO retries by the
+      // usual path and does not wait for the 4-minute watchdog.
       if (data.__ntaNeedLogin === true) {
         const now = Date.now();
         if (now - lastNeedLoginAt < 10000) return true;
@@ -20350,10 +20389,10 @@ function garagePanelHtml(panelTheme) {
         return true;
       }
 
-      // CAPTCHA visto DENTRO del marco. El barrido de la cola es del documento
-      // de arriba, asi que sin este aviso el vigilante recargaba la pagina a los
-      // 4 minutos justo mientras lo estabas resolviendo. Con la marca puesta,
-      // la cola se queda quieta y lo deja en tus manos.
+      // CAPTCHA seen INSIDE the frame. The queue scan belongs to the top
+      // document, so without this notice the watchdog reloaded the page at
+      // 4 minutes just while you were solving it. With the mark set,
+      // the queue stays quiet and leaves it in your hands.
       if (data.__ntaCaptcha === true) {
         if (!captchaHandled) {
           captchaHandled = true;
@@ -20389,19 +20428,19 @@ function garagePanelHtml(panelTheme) {
     }
 
     function handleModal(modalBody) {
-      // Cuenta cerrada: ni siquiera se busca un boton en el modal. Cualquier
-      // clic aqui solo puede empeorar el estado de la pagina.
+      // Account closed: not even a button is looked for in the modal. Any
+      // clicking here can only make the page state worse.
       if (noteTerminalBan(modalBody)) return true;
 
-      // El castigo por racha se atiende antes que cualquier boton del modal:
-      // no se pulsa «Try Again» ni se navega por detras del aviso.
+      // The streak punishment is handled before any modal button:
+      // it does not press "Try Again" or navigate behind the notice.
       if (looksDqBlocked(modalBody)) {
         noteDqBlock();
         return true;
       }
 
-      // El servidor de la carrera cerro la conexion. Si el aviso se pinta en
-      // esta ventana, se toma su salida; el marco avisa por `__ntaNeedGarage`.
+      // The race server closed the connection. If the notice is painted in
+      // this window, its exit is taken; the frame reports through `__ntaNeedGarage`.
       if (looksLikeConnectionError(modalBody)) {
         const target = findButton((label) => label.includes('garage'))
           || findButton((label) => label.includes('try again'));
@@ -20417,9 +20456,9 @@ function garagePanelHtml(panelTheme) {
         return true;
       }
 
-      // Aviso del juego cuando sus ficheros no cargan. Antes no se reconocia:
-      // el marco se quedaba muerto y la unica salida era que el vigilante
-      // recargara la pagina a los 4 minutos.
+      // Game notice when its files do not load. It used to go unrecognized:
+      // the frame stayed dead and the only exit was for the watchdog to
+      // reload the page after 4 minutes.
       if (/game file failed to load|problem loading game files/i.test(modalBody)) {
         return handleAssetError();
       }
@@ -20428,13 +20467,13 @@ function garagePanelHtml(panelTheme) {
     }
 
     function handleCaptcha(bodyText) {
-      // Un baneo permanente puede venir en el texto de la pagina y no dentro
-      // de `.modal`; este barrido ya existe para la CAPTCHA, asi que se reutiliza
-      // sin anadir otro `innerText` al latido.
+      // A permanent ban may come in the page text and not inside
+      // `.modal`; this scan already exists for the CAPTCHA, so it is reused
+      // without adding another `innerText` to the heartbeat.
       if (noteTerminalBan(bodyText)) return true;
       if (!bodyText.includes('captcha is not resolved')) return false;
 
-      // Ya estamos donde hay que resolverlo: es cosa del humano.
+      // We are already where it must be solved: it is the human business.
       if (location.pathname === '/race') {
         if (!captchaHandled) {
           captchaHandled = true;
@@ -20452,12 +20491,12 @@ function garagePanelHtml(panelTheme) {
         return true;
       }
 
-      // El contador de intentos solo se borraba al ver «Validated! Play on.», y
-      // esa pantalla navega sola en cuanto la pulsas: la cola muchas veces no
-      // llega a verla y el contador se quedaba a tope. Entonces, en el CAPTCHA
-      // siguiente (otro dia, misma pestana) se negaba a llevar la pagina a
-      // /race —donde unico se puede resolver— sin nada que resolver delante.
-      // Caduca con el tiempo, como el resto de contadores.
+      // The attempt counter was cleared only when seeing "Validated! Play on.", and
+      // that screen navigates by itself as soon as you press it: the queue often does not
+      // get to see it and the counter stayed at max. Then, on the next CAPTCHA
+      // (another day, same tab) it refused to take the page to
+      // /race -where it can only be solved- with nothing to solve in front.
+      // It expires with time, like the other counters.
       const lastCaptchaAt = Number(store.get('captchaAt', 0)) || 0;
       let attempts = Number(store.get('captchaAttempts', 0)) || 0;
       if (attempts > 0 && now - lastCaptchaAt > CONFIG.queue.captchaAttemptsResetMs) {
@@ -20480,15 +20519,15 @@ function garagePanelHtml(panelTheme) {
     }
 
     function handleRacePage() {
-      // Mientras dura el castigo no se toca ningun boton de carrera ni se
-      // borra la marca: un /race con el aviso encima no es una carrera buena.
+      // While the punishment lasts no race button is touched and the
+      // mark is not cleared: a /race with the notice on top is not a good race.
       if (blockUntil() > Date.now()) {
         clearContinue();
         return;
       }
 
-      // Solo cuenta si el modal se ve: un nodo oculto con el texto validado
-      // mandaba a /garage y la cola volvia a /race en bucle.
+      // It counts only if the modal is visible: a hidden node with the validated text
+      // sent to /garage and the queue returned to /race in a loop.
       const validated = [...document.querySelectorAll('.tc-i')]
         .find((el) => /validated!\s*play on/i.test(el.textContent || '') && isVisible(el));
 
@@ -20500,25 +20539,25 @@ function garagePanelHtml(panelTheme) {
         return;
       }
 
-      // El tipador esta vivo: la siguiente carrera la abre el, con sus
-      // descansos. Aqui solo se le deja trabajar.
+      // The typer is alive: it opens the next race, with its
+      // breaks. Here it is only left to work.
       if (typerOwnsRaces()) {
-        // La carrera existe: el ultimo «Race Now» si funciono.
-        // La carrera demuestra que «Race Now» si lleva a alguna parte: el
-        // contador vuelve a cero sin preguntar cuanto valia.
+        // The race exists: the last "Race Now" did work.
+        // The race proves that "Race Now" does lead somewhere: the
+        // counter goes back to zero without asking what it was worth.
         store.remove('raceNowBounces');
         store.remove('raceNowBounceAt');
         bounceNoted = false;
-        // Y los ficheros del juego cargaron: el presupuesto del aviso vuelve a
-        // cero, para que un fallo suelto de dentro de dos horas tenga los cuatro
-        // intentos otra vez.
+        // And the game files loaded: the warning budget goes back to
+        // zero, so a stray failure two hours from now has the four
+        // attempts again.
         if (store.get('assetFails', 0)) {
           store.remove('assetFails');
           store.remove('assetFailAt');
           assetWarned = false;
         }
-        // Y si el sitio habia bloqueado la cuenta, esta carrera demuestra que el
-        // castigo ya paso: la proxima espera vuelve a los 15 min de base.
+        // And if the site had blocked the account, this race proves that the
+        // punishment has passed: the next wait returns to the 15 min base.
         if (blockUntil()) {
           disk.remove(DQ_BLOCK_UNTIL);
           disk.remove(DQ_BLOCK_CHECKED_AT);
@@ -20540,20 +20579,20 @@ function garagePanelHtml(panelTheme) {
     function handleGaragePage() {
       if (!isArmed()) return;
 
-      // Con el farmeo AFK se programa tambien en segundo plano; apagado, el
-      // temporizador despertaria justo al volver y abriria una carrera sin manos.
+      // With AFK farming it is also scheduled in the background; when off, the
+      // timer would wake right when you return and open a race without hands.
       if (hiddenBlocked()) return;
 
-      // Castigo por racha de DQ en curso: abrir otra carrera solo repite el
-      // aviso y gasta un intento mas de los que el sitio cuenta. Se cancela
-      // tambien el «Race Now» que ya estuviera programado antes del aviso.
+      // DQ streak punishment in progress: opening another race only repeats the
+      // notice and spends one more attempt than the site counts. The "Race Now"
+      // already scheduled before the notice is also cancelled.
       if (blockUntil() > Date.now()) {
         clearRaceNow();
         return;
       }
 
-      // Fuera de la ventana de horas no se programa «Race Now». El latido de la
-      // cola vuelve a pasar por aqui; al abrir, la carrera sale sola.
+      // Outside the hours window "Race Now" is not scheduled. The queue
+      // heartbeat passes here again; when it opens, the race starts by itself.
       const hours = activeGate();
       if (hours) {
         clearRaceNow();
@@ -20570,12 +20609,12 @@ function garagePanelHtml(panelTheme) {
         queueLog('Active hours open; the queue resumes.');
       }
 
-      // «Race Now» que devuelve al garaje sin carrera (sesion caida, cuenta sin
-      // acceso, servidor que lo rechaza): tras N vueltas se deja de pulsar en vez
-      // de recargar la pagina en bucle.
+      // "Race Now" that returns to the garage without a race (dropped session, account without
+      // access, server rejecting it): after N rounds it stops pressing instead
+      // to reload the page in a loop.
       const bounces = raceNowBounces();
-      // Con el contador caducado, el proximo rebote vuelve a avisar: si no, el
-      // aviso se daba una vez por pagina y luego se paraba en silencio.
+      // Once the counter expires, the next bounce warns again: otherwise the
+      // notice was given once per page and then stopped silently.
       if (!bounces) bounceNoted = false;
       if (bounces >= CONFIG.queue.raceNowBounceMax) {
         clearRaceNow();
@@ -20590,18 +20629,18 @@ function garagePanelHtml(panelTheme) {
         return;
       }
 
-      // Hueco del tipador en curso (descanso normal, racha de DQ o guardia): no
-      // se abre carrera hasta que termina. El tipador lo reanuda solo, pero su
-      // marco no existe entre carreras: se lee tambien la copia guardada o el
-      // garaje abriria una carrera en pleno descanso (DQ por inactividad).
+      // Typer gap in progress (normal break, DQ streak or guard): no
+      // a race is opened until it ends. The typer resumes it by itself, but its
+      // frame does not exist between races: the saved copy is read too or the
+      // garage would open a race in the middle of a break (DQ for inactivity).
       const state = typerState();
       if (state && state.breakUntil > Date.now()) return;
       if (savedBreakUntil()) return;
 
-      // "Race Now" no se pulsa al aterrizar en el garaje: una persona mira la
-      // pantalla un momento antes de abrir carrera. El retardo tambien cubre la
-      // vuelta del aviso de sesion, que recarga la app y dejaba el encadenado
-      // demasiado instantaneo.
+      // "Race Now" is not pressed when landing in the garage: a person looks at the
+      // screen for a moment before opening a race. The delay also covers the
+      // return from the session notice, which reloads the app and left the chain
+      // too instant.
       if (raceNowTimer) return;
       if (Date.now() < raceNowHoldUntil) return;
       if (Date.now() - (lastPress.raceNow || 0) < CONFIG.queue.raceNowCooldownMs) return;
@@ -20610,8 +20649,8 @@ function garagePanelHtml(panelTheme) {
         || findButton((label) => label.includes('race now'));
       if (!button) return;
 
-      // Otra pestaña puede reclamar el turno durante el retardo: el clic final
-      // vuelve a validarlo dentro del lock corto de acciones.
+      // Another tab may claim the turn during the delay: the final click
+      // validates it again inside the short action lock.
       const delay = humanDelay(CONFIG.queue.raceNowDelayMs);
       raceNowDelay = delay;
       raceNowAt = Date.now() + delay;
@@ -20621,8 +20660,8 @@ function garagePanelHtml(panelTheme) {
           if (hiddenBlocked()) return false;
           if (blockUntil() > Date.now()) return false;
           if (queuePress('raceNow', button)) {
-            // Se suma sobre el contador ya caducado: si el ultimo rebote es viejo,
-            // este empieza de uno en vez de arrastrar una racha que ya no aplica.
+            // It adds to the already expired counter: if the last bounce is old,
+            // this one starts at one instead of carrying a streak that no longer applies.
             store.set('raceNowBounces', raceNowBounces() + 1);
             store.set('raceNowBounceAt', Date.now());
           }
@@ -20646,17 +20685,17 @@ function garagePanelHtml(panelTheme) {
       raceNowDelay = 0;
     }
 
-    // Cancelar desde el panel no apaga el bot: la cola sigue armada (y con ella
-    // la Mystery Box), solo se retrasa este arranque. Pasado el margen vuelve a
-    // ofrecerlo, asi que un clic de mas no deja el garaje mudo para siempre.
+    // Cancelling from the panel does not turn the bot off: the queue stays armed (and with it
+    // the Mystery Box), only this start is delayed. After the margin it offers
+    // it again, so one extra click does not leave the garage mute forever.
     function cancelRaceNow() {
       if (!raceNowTimer) return false;
 
       clearRaceNow();
       raceNowHoldUntil = Date.now() + CONFIG.queue.raceNowCancelHoldMs;
-      // Cancelar es una accion tuya: si no contara como progreso, el vigilante
-      // anti-atasco podia recargar la pagina para desatascar un bot que ya
-      // estabas controlando tu.
+      // Cancelling is your action: if it did not count as progress, the anti-stuck
+      // watchdog could reload the page to unstick a bot that was already
+      // you were controlling.
       noteProgress();
       queueLog(`Garage: «Race Now» cancelled; the bot stays armed and offers it again in ${Math.round(CONFIG.queue.raceNowCancelHoldMs / 1000)} s.`);
       return true;
@@ -20672,16 +20711,16 @@ function garagePanelHtml(panelTheme) {
     const BOX_NEXT = 'ntQueue:boxNextAt';
     const BOX_LAST = 'ntQueue:boxLastAt';
     const BOX_TRY = 'ntQueue:boxTriedAt';
-    // Momento del ultimo intento fallido: un boton que el sitio dejo en el DOM
-    // no se vuelve a pulsar en la misma pagina (era un bucle de "already
-    // checked" cada 45 s), pero si en la siguiente visita.
+    // Time of the last failed attempt: a button the site left in the DOM
+    // is not pressed again on the same page (it was an "already
+    // checked" loop every 45 s), but it is on the next visit.
     const BOX_FAIL = 'ntQueue:boxFailAt';
 
     let boxTimer = null;
-    let boxCountdownLogged = null;   // ultimo rewardCountdown no creible ya avisado
+    let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
 
-    // Una reclamacion por linea: fecha y premio, para que el panel pueda decir
-    // cuanto cayo la ultima vez sin abrir la consola.
+    // One claim per line: date and reward, so the panel can say
+    // how much dropped last time without opening the console.
     function boxRecord(text) {
       const entry = { at: Date.now(), text: String(text || 'reward received') };
 
@@ -20693,23 +20732,23 @@ function garagePanelHtml(panelTheme) {
       return entry;
     }
 
-    // El premio lo dice el modal que abre el sitio; se lee antes de cerrarlo.
-    // El modal de la caja, no el primero de la pagina: puede haber otro abierto
-    // (aviso de sesion, DQ) y leer su texto daria un premio falso.
+    // The reward is reported by the modal the site opens; it is read before closing it.
+    // The box modal, not the first one on the page: another one may be open
+    // (session notice, DQ) and reading its text would give a false reward.
     function boxModal() {
-      // Mismos selectores que modalText: si el sitio migra los modales a ARIA,
-      // el aviso de sesion y la caja no pueden ver cosas distintas.
+      // Same selectors as modalText: if the site migrates the modals to ARIA,
+      // the session notice and the box cannot see different things.
       const seen = new Set();
       for (const modal of document.querySelectorAll('.modal, [role="dialog"], [role="alertdialog"]')) {
         if (seen.has(modal)) continue;
         seen.add(modal);
         if (modal.closest('[hidden], [aria-hidden="true"]')) continue;
-        // Un modal cerrado puede seguir en el DOM (el de la recompensa del garaje
-        // nace con display:none): no se lee ni se cierra hasta que se ve.
+        // A closed modal can stay in the DOM (the garage reward
+        // is born with display:none): it is not read or closed until it is visible.
         if (!isVisible(modal)) continue;
         const text = normalize(modal.innerText);
-        // Un modal de error, DQ o sesion no es la caja: antes bastaba con que
-        // dijera "error" o "reward" y se leia (y cerraba) el equivocado.
+        // An error, DQ or session modal is not the box: it used to be enough that
+        // said "error" or "reward" and the wrong one was read (and closed).
         if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
         if (/mystery|claim/i.test(text)) return modal;
         if (/reward/i.test(text) && /box|collect|checked/i.test(text)) return modal;
@@ -20717,8 +20756,8 @@ function garagePanelHtml(panelTheme) {
       return null;
     }
 
-    // Gancho de pruebas (inerte): deja comprobar que un modal de error no se
-    // confunde con la caja sin abrir una caja real.
+    // Test hook (inert): lets you check that an error modal does not
+    // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
@@ -20755,32 +20794,32 @@ function garagePanelHtml(panelTheme) {
     function boxDue() {
       const now = Date.now();
 
-      // El perfil del sitio manda: `rewardCountdown` es la hora (epoch, en
-      // segundos) en la que la caja vuelve a estar lista. Si aun falta, no se
-      // toca; si ya paso, no se espera a la estimacion local.
+      // The site profile rules: `rewardCountdown` is the time (epoch, in
+      // seconds) when the box is ready again. If it is still missing, it is not
+      // touched; if it has passed, the local estimate is not waited for.
       const profile = siteUser();
       const countdownRaw = Number(profile && profile.rewardCountdown);
       const site = countdownRaw > 0
         ? boxWaitFromNext(countdownRaw, CONFIG.mysteryBox.retryAfterMs, { pastMeansReady: true, epochOnly: true })
         : null;
-      // Un valor no creible se avisa una vez por valor crudo, no en cada latido.
+      // An implausible value warns once per raw value, not on every heartbeat.
       if (site && site.bad && site.bad !== 'past' && boxCountdownLogged !== countdownRaw) {
         boxCountdownLogged = countdownRaw;
         queueLog(`Mystery Box: rewardCountdown ${site.bad} (${JSON.stringify(countdownRaw)}); ignoring it.`);
       }
-      // Solo bloquea un epoch creible: el respaldo de `boxWaitFromNext` no es
-      // una espera real que deba repetirse en cada latido.
+      // It only blocks a plausible epoch: the `boxWaitFromNext` fallback is not
+      // a real wait that should be repeated on every heartbeat.
       if (site && !site.bad && site.wait > 0) return false;
       if (now - (Number(boxStore.get(BOX_TRY, 0)) || 0) < CONFIG.mysteryBox.minGapMs) return false;
 
-      // Un reclamo pedido a mano (o la vuelta al garaje ya decidida) salta la
-      // estimacion local, no lo que dice el propio sitio: la cuenta atras de
-      // `rewardCountdown` se respeta siempre.
+      // A manually requested claim (or the return to the garage already decided) skips the
+      // local estimate, not what the site itself says: its countdown
+      // `rewardCountdown` is always respected.
       if (boxForcePending()) return true;
 
       const next = Number(boxStore.get(BOX_NEXT, 0)) || 0;
-      // Una fecha local absurdamente lejana (una version anterior sumaba los
-      // segundos epoch al reloj) no debe bloquear la caja para siempre.
+      // An absurdly distant local date (an earlier version added the
+      // epoch seconds to the clock) must not block the box forever.
       if (next > now && next <= now + CONFIG.mysteryBox.retryAfterMs + 3600000) return false;
       return true;
     }
@@ -20789,8 +20828,8 @@ function garagePanelHtml(panelTheme) {
       boxStore.set(BOX_NEXT, Date.now() + ms);
     }
 
-    // Un intento = una linea en consola + el objeto que lee diagnosticReport
-    // (campo `box.attempt`). `next` se guarda crudo, como llego del sitio.
+    // One attempt = one console line + the object read by diagnosticReport
+    // (field `box.attempt`). `next` is saved raw, as it came from the site.
     function boxAttempt(entry) {
       const at = Date.now();
       const scheduledAt = Number(entry.scheduledAt) || 0;
@@ -20824,12 +20863,12 @@ function garagePanelHtml(panelTheme) {
 
 
 
-    // La caja se puede reclamar aunque la cola no este armada: es el premio
-    // diario del garaje, no una carrera, y no escribe nada. `requireArmed` lo
-    // vuelve a exigir si se activa en CONFIG.
+    // The box can be claimed even if the queue is not armed: it is the daily
+    // garage reward, not a race, and it writes nothing. `requireArmed`
+    // demands it again if enabled in CONFIG.
     function claimBoxByClick(button) {
-      // El boton del panel llama aqui directamente: si la cola ya tiene un
-      // intento en marcha, el segundo temporizador pisaria al primero.
+      // The panel button calls here directly: if the queue already has an
+      // attempt running, the second timer would step on the first.
       if (boxTimer) return;
 
       const delay = humanDelay(CONFIG.mysteryBox.delayMs);
@@ -20880,8 +20919,8 @@ function garagePanelHtml(panelTheme) {
 
           const close = boxCloseModal(modal);
 
-          // El sitio contesta con un modal de error si la caja ya no estaba:
-          // entonces no se cuenta ni se bloquea 21 h.
+          // The site answers with an error modal if the box was no longer there:
+          // then it is neither counted nor blocked for 21 h.
           if (/already checked|there was an error|try again/i.test(text)) {
             if (close) dispatchClick(close);
             boxStore.set(BOX_FAIL, Date.now());
@@ -20901,8 +20940,8 @@ function garagePanelHtml(panelTheme) {
           const reward = boxRewardFromModal();
           if (close) dispatchClick(close);
 
-          // El sitio actualiza su propio `rewardCountdown` al reclamar; se lee
-          // sin cache para programar con su dato, no con una estimacion.
+          // The site updates its own `rewardCountdown` when claiming; it is read
+          // without cache to schedule with its data, not with an estimate.
           const profile = siteUser(0);
           const rawNext = Number(profile && profile.rewardCountdown) || 0;
           const next = rawNext > 0
@@ -20958,8 +20997,8 @@ function garagePanelHtml(panelTheme) {
           let body = null;
           try { body = await response.json(); } catch { /* 200 without a body */ }
 
-          // El sitio resuelve `data` (o `results`) y exige `reward: true` para
-          // darlo por bueno; un 200 sin premio significa "todavia no".
+          // The site resolves `data` (or `results`) and requires `reward: true` to
+          // accept it; a 200 without a reward means "not yet".
           const data = (body && (body.data || body.results)) || body || null;
           const rawNext = data && data.next !== undefined
             ? data.next
@@ -20974,10 +21013,10 @@ function garagePanelHtml(panelTheme) {
               scheduledAt: Date.now() + wait,
               reason: `${note}HTTP ${status} without reward:true`,
             });
-            // La visita ya se hizo: la API contesto, aunque no hubiera premio.
-            // Si la marca se queda puesta, el tipador retiene "Race Again" y la
-            // cola vuelve al garaje tras CADA carrera durante 15 min a por una
-            // caja que no esta.
+            // The visit already happened: the API answered, even if there was no reward.
+            // If the mark stays set, the typer holds "Race Again" and the
+            // queue returns to the garage after EVERY race for 15 min for a
+            // a box that is not there.
             setBoxVisit(false);
             return false;
           }
@@ -21024,8 +21063,8 @@ function garagePanelHtml(panelTheme) {
             reason: `${note}${cookieNote}HTTP ${status}`,
           });
         }
-        // Igual que arriba: el intento quedo saldado y no hay que seguir
-        // reteniendo el arranque de carreras por una visita que ya ocurrio.
+        // Same as above: the attempt was settled and there is no need to keep
+        // holding the race start for a visit that already happened.
         setBoxVisit(false);
         return false;
       } catch (error) {
@@ -21048,33 +21087,33 @@ function garagePanelHtml(panelTheme) {
     // not press "Race Now" in the same breath.
     async function handleMysteryBox() {
       if (!CONFIG.mysteryBox.enabled) return false;
-      // Sin red el intento solo gasta el boton y deja una espera artificial.
+      // Without network the attempt only spends the button and leaves an artificial wait.
       if (!onlineNow()) return false;
-      // Interruptor explicito: por defecto la caja se reclama aunque el bot no
-      // este armado; con requireArmed = true vuelve a exigir cola armada.
+      // Explicit switch: by default the box is claimed even if the bot is not
+      // armed; with requireArmed = true it demands an armed queue again.
       if (CONFIG.mysteryBox.requireArmed && !isArmed()) return false;
-      // En /login no hay sesion util: pedir el premio solo gasta un intento.
+      // On /login there is no useful session: asking for the reward only spends an attempt.
       if (location.pathname === '/login' || location.pathname.startsWith('/login/')) return false;
-      // Invitado: la API contestaria 401 y el boton del garaje no existe.
+      // Guest: the API would answer 401 and the garage button does not exist.
       if (!signedIn()) return false;
       if (boxTimer) return true;
 
-      // El boton del sitio manda sobre la estimacion local: un intento fallido
-      // dejaba 30 min (o 21 h) de espera con la caja ahi delante. Pero el boton
-      // puede seguir en el DOM un momento despues de reclamar, asi que este
-      // camino respeta el mismo respiro minimo que el resto.
+      // The site button rules over the local estimate: a failed attempt
+      // left 30 min (or 21 h) of waiting with the box right there. But the button
+      // may stay in the DOM for a moment after claiming, so this
+      // path respects the same minimum rest as the rest.
       const button = boxButton();
       if (button) {
         const now = Date.now();
         const lastTry = Number(boxStore.get(BOX_TRY, 0)) || 0;
         const lastClaim = Number(boxStore.get(BOX_LAST, 0)) || 0;
         if (now - Math.max(lastTry, lastClaim) < CONFIG.mysteryBox.minGapMs) return false;
-        // Una tarjeta que sobrevive a la reclamacion (el sitio tarda en
-        // repintarla) no es una caja nueva: sin esto se volvia a pulsar a los
-        // 45 s y el sitio contestaba "already checked" todo el dia.
+        // A card that survives the claim (the site takes time to
+        // repaint it) is not a new box: without this it was pressed again at
+        // 45 s and the site answered "already checked" all day.
         if (lastClaim && now - lastClaim < CONFIG.mysteryBox.claimSettleMs) return false;
-        // Un intento fallido en esta misma pagina ya tiene respuesta del sitio;
-        // la siguiente visita lo vuelve a probar y el boton del panel lo fuerza.
+        // A failed attempt on this same page already has a site answer;
+        // the next visit tries it again and the panel button forces it.
         const lastFail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
         if (lastFail > 0 && lastFail >= PAGE_AT && !boxForcePending()) return false;
 
@@ -21089,17 +21128,17 @@ function garagePanelHtml(panelTheme) {
       }
 
       const state = typerState();
-      // Solo vale un estado fresco: la pantalla de resultados se convierte en la
-      // carrera siguiente en cuanto el tipador pulsa, y navegar a mitad de una
-      // cuenta atras seria una DQ regalada.
+      // Only a fresh state counts: the results screen becomes the
+      // next race as soon as the typer presses, and navigating mid-
+      // countdown would be a free DQ.
       const fresh = Boolean(state) && Date.now() - (Number(state.at) || 0) < 2000;
       const racing = Boolean(fresh && !state.stopped && state.typing);
       const results = Boolean(fresh && !state.stopped && !state.typing && state.chars > 0);
       const onGarage = location.pathname === '/garage' || location.pathname.startsWith('/garage/');
       const wantGarage = boxVisitPending() || boxDue();
 
-      // Carrera viva: la unica via que no abandona la carrera es la API. Se deja
-      // ademas la marca de vuelta, porque el boton de verdad esta en el garaje.
+      // Live race: the only path that does not abandon the race is the API. The
+      // return mark is also left, because the real button is in the garage.
       if (racing) {
         if (!boxDue()) return false;
         return runTabAction('mystery box', () => {
@@ -21111,9 +21150,9 @@ function garagePanelHtml(panelTheme) {
         });
       }
 
-      // Fuera de la carrera la caja se reclama donde el sitio la pone: el
-      // garaje. Si el bot esta en la home (o en los resultados, que van a abrir
-      // otra carrera), se va alli, en vez de esperar a que la API quiera.
+      // Outside the race the box is claimed where the site puts it: the
+      // garage. If the bot is on the home page (or in the results, which will open
+      // another race), it goes there, instead of waiting for the API to agree.
       if (wantGarage && !onGarage && (results || !state)) {
         return runTabAction('mystery box', () => {
           if (!boxDue()) return false;
@@ -21125,8 +21164,8 @@ function garagePanelHtml(panelTheme) {
         });
       }
 
-      // Una carrera viva sin resultados (el bot esta parado a mitad) no se
-      // abandona por la caja: navegar ahi seria una descalificacion regalada.
+      // A live race without results (the bot is stopped halfway) is not
+      // abandoned for the box: navigating there would be a free disqualification.
       if (state && !results) return false;
 
       if (!boxDue()) {
@@ -21135,8 +21174,8 @@ function garagePanelHtml(panelTheme) {
       }
 
       // Garage on screen with the box still on cooldown: read its banner and come
-      // back later instead of hammering the page. El sitio acaba de decir que no
-      // toca, asi que un reclamo a mano tampoco tiene nada que pulsar.
+      // back later instead of hammering the page. The site just said no
+      // yet, so a manual claim has nothing to press either.
       if (document.querySelector('.mysteryBox')) {
         const banner = boxBanner();
         boxSchedule(CONFIG.mysteryBox.readyCheckMs);
@@ -21150,8 +21189,8 @@ function garagePanelHtml(panelTheme) {
         if (!boxDue()) return false;
         boxStore.set(BOX_TRY, Date.now());
 
-        // Caja marcada como lista pero sin un boton reconocible (markup nuevo):
-        // la API del sitio sigue siendo una via valida para no perder el premio.
+        // Box marked ready but with no recognizable button (new markup):
+        // the site API is still a valid path so the reward is not lost.
         if (document.querySelector('.mysteryBox.is-here')) {
           if (CONFIG.mysteryBox.apiFallback) {
             claimBoxByApi('markup: claim button not recognized');
@@ -21167,9 +21206,9 @@ function garagePanelHtml(panelTheme) {
           return true;
         }
 
-        // Peticion lanzada: se toma como tarea hecha para que este mismo latido
-        // no abra ademas una carrera con el premio en el aire (el siguiente, ya
-        // con el intento apuntado, deja paso al garaje).
+        // Request launched: it is taken as done for this same heartbeat
+        // so it does not also open a race with the reward in the air (the next
+        // one, with the attempt recorded, lets the garage through).
         if (CONFIG.mysteryBox.apiFallback) {
           claimBoxByApi();
           return true;
@@ -21178,13 +21217,13 @@ function garagePanelHtml(panelTheme) {
       });
     }
 
-    /* ---- panel del garaje ---- */
+    /* ---- garage panel ---- */
 
-    // El tipador vive dentro del iframe de la carrera, asi que en el garaje (que
-    // es donde esta la Mystery Box) no habia ni panel ni forma de saber si la
-    // cola estaba viva: la caja parecia no reclamarse nunca. Este panel pequeno
-    // vive en la ventana de arriba, solo en la home y el garaje, y da lo justo:
-    // estado, estado de la caja y los dos botones que se usan aqui.
+    // The typer lives inside the race iframe, so in the garage (where
+    // the Mystery Box is) there was no panel and no way to know if the
+    // queue was alive: the box seemed to never be claimed. This small panel
+    // lives in the top window, only on the home page and the garage, and gives the basics:
+    // state, box state and the two buttons used here.
     const QPANEL_ID = 'nt-queue-panel';
 
     let qpanel = null;
@@ -21202,20 +21241,20 @@ function garagePanelHtml(panelTheme) {
       const last = Number(boxStore.get(BOX_LAST, 0)) || 0;
       const fail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
 
-      // Lo que acaba de pasar manda sobre una tarjeta que el sitio aun no ha
-      // repintado.
+      // What just happened rules over a card the site has not yet
+      // repainted.
       if (last && now - last < CONFIG.mysteryBox.claimSettleMs) return 'claimed just now';
-      // Un fallo de esta pagina tiene su propia espera; no se disfraza de listo.
+      // A failure on this page has its own wait; it is not disguised as ready.
       if (fail > 0 && fail >= PAGE_AT && now - fail < CONFIG.mysteryBox.retryAfterErrorMs) {
         return `retry in ${boxWaitText(CONFIG.mysteryBox.retryAfterErrorMs - (now - fail))}`;
       }
 
-      // La tarjeta visible es la verdad del garaje: si dice "Claim Now!", la
-      // caja esta lista aunque `rewardCountdown` o `boxNextAt` sean viejos.
+      // The visible card is the garage truth: if it says "Claim Now!", the
+      // box is ready even if `rewardCountdown` or `boxNextAt` are old.
       if (boxButton()) return 'ready now';
 
-      // Sin tarjeta, el epoch del sitio es la mejor cuenta atras; el respaldo
-      // local se etiqueta como "check" para no confundirlo con la caja real.
+      // Without a card, the site epoch is the best countdown; the local
+      // fallback is labeled "check" so it is not confused with the real box.
       const profile = siteUser();
       const countdownRaw = Number(profile && profile.rewardCountdown);
       const site = countdownRaw > 0
@@ -21224,7 +21263,7 @@ function garagePanelHtml(panelTheme) {
       const siteWait = site && !site.bad ? site.wait : 0;
       if (siteWait > 0) return `in ${boxWaitText(siteWait)}`;
       if (site && !site.bad) return 'ready now';
-      // Una fecha local absurda (version anterior) no se pinta como un siglo.
+      // An absurd local date (earlier version) is not painted as a century.
       if (next > now && next <= now + CONFIG.mysteryBox.retryAfterMs + 3600000) {
         return `check in ${boxWaitText(next - now)}`;
       }
@@ -21234,8 +21273,8 @@ function garagePanelHtml(panelTheme) {
     }
 
     function raceNowText() {
-      // La cuenta atras es la respuesta a "por que se ha abierto una carrera de
-      // repente": se ve el segundo exacto y se puede cancelar sin tocar el MODE.
+      // The countdown is the answer to "why did a race open
+      // suddenly": the exact second is visible and can be cancelled without touching MODE.
       if (raceNowTimer) {
         const left = Math.max(0, Math.ceil((raceNowAt - Date.now()) / 1000));
         return left > 0 ? `in ${left} s` : 'pressing…';
@@ -21248,8 +21287,8 @@ function garagePanelHtml(panelTheme) {
       return '—';
     }
 
-    // Se puede arrastrar (y doble clic la devuelve a su esquina): el garaje tiene
-    // su propio chat y su publicidad abajo a la derecha.
+    // It can be dragged (and double click returns it to its corner): the garage has
+    // its own chat and its advertising at the bottom right.
     const QPANEL_POS = 'ntQueue:garagePanelPos';
     const QPANEL_SIZE = 'ntQueue:garagePanelSize';
 
@@ -21278,20 +21317,20 @@ function garagePanelHtml(panelTheme) {
           left: Math.round(parseFloat(qpanel.host.style.left) || 0),
           top: Math.round(parseFloat(qpanel.host.style.top) || 0),
         }));
-      } catch { /* almacenamiento bloqueado */ }
+      } catch { /* storage blocked */ }
     }
 
     function resetQPanelPos() {
-      try { localStorage.removeItem(QPANEL_POS); } catch { /* bloqueado */ }
+      try { localStorage.removeItem(QPANEL_POS); } catch { /* blocked */ }
       qpanel.host.style.left = 'auto';
       qpanel.host.style.top = 'auto';
       qpanel.host.style.right = '16px';
       qpanel.host.style.bottom = '16px';
     }
 
-    // Tamano del garaje: se guarda, se recorta al viewport y el doble clic en
-    // el tirador vuelve al tamano automatico. El clamp es el mismo del panel
-    // de carrera (panelSizeClamp en 85).
+    // Garage size: it is saved, clipped to the viewport and double click on
+    // the handle returns to automatic size. The clamp is the same as the panel
+    // race panel (panelSizeClamp in 85).
     function applyQPanelSize(size) {
       const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
         && qpanel.host.shadowRoot.querySelector('.p'));
@@ -21319,11 +21358,11 @@ function garagePanelHtml(panelTheme) {
       if (!rect.width || !rect.height) return;
       const size = panelSizeClamp(rect.width, rect.height, innerWidth, innerHeight);
       applyQPanelSize(size);
-      try { localStorage.setItem(QPANEL_SIZE, JSON.stringify(size)); } catch { /* bloqueado */ }
+      try { localStorage.setItem(QPANEL_SIZE, JSON.stringify(size)); } catch { /* blocked */ }
     }
 
     function resetQPanelSize() {
-      try { localStorage.removeItem(QPANEL_SIZE); } catch { /* bloqueado */ }
+      try { localStorage.removeItem(QPANEL_SIZE); } catch { /* blocked */ }
       applyQPanelSize(null);
     }
 
@@ -21358,7 +21397,7 @@ function garagePanelHtml(panelTheme) {
         offsetX = event.clientX - rect.left;
         offsetY = event.clientY - rect.top;
         placeQPanel(rect.left, rect.top);
-        try { handle.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+        try { handle.setPointerCapture?.(event.pointerId); } catch { /* synthetic pointer */ }
         handle.style.cursor = 'grabbing';
         event.preventDefault();
       });
@@ -21380,10 +21419,10 @@ function garagePanelHtml(panelTheme) {
 
       handle.addEventListener('dblclick', resetQPanelPos);
 
-      // La cabecera tambien es un control de teclado, como la del panel de
-      // carrera: flechas mueven 8 px, Shift 24 y Home devuelve el panel a su
-      // esquina. placeQPanel recorta y saveQPanelPos persiste, asi que puntero
-      // y teclado no pueden acabar en dos posiciones distintas.
+      // The header is also a keyboard control, like the race
+      // panel header: arrows move 8 px, Shift 24 and Home returns the panel to its
+      // corner. placeQPanel clips and saveQPanelPos persists, so pointer
+      // and keyboard cannot end in two different positions.
       handle.addEventListener('keydown', (event) => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
         if (event.target !== handle && event.target.closest
@@ -21410,9 +21449,9 @@ function garagePanelHtml(panelTheme) {
       });
     }
 
-    // Plegar no es ocultar el panel: la cabecera, el LED y el chip AUTO se
-    // quedan a la vista; solo se van las filas y los botones. El estado viaja a
-    // localStorage para que el garaje no vuelva a abrirse entero en cada visita.
+    // Collapsing is not hiding the panel: the header, the LED and the AUTO chip
+    // stay visible; only the rows and buttons go away. The state travels to
+    // localStorage so the garage does not reopen fully on every visit.
     function applyGarageFold(folded, options = {}) {
       const next = Boolean(folded);
       if (options.persist !== false) disk.set(KEYS.garageFolded, next ? '1' : '0');
@@ -21518,9 +21557,9 @@ function garagePanelHtml(panelTheme) {
         updateCompact: garageCompactUpdateNode,
       };
 
-      // Ciclo de tema desde el garaje: el selector grande vive en el iframe de
-      // la carrera, pero volver alli solo para cambiar la piel no tiene sentido.
-      // setTheme guarda la eleccion y el storage event la lleva al otro panel.
+      // Theme cycle from the garage: the large selector lives in the race
+      // iframe, but going back there only to change the skin makes no sense.
+      // setTheme saves the choice and the storage event carries it to the other panel.
       refs.theme.addEventListener('click', (event) => {
         event.stopPropagation();
         cycleTheme();
@@ -21535,9 +21574,9 @@ function garagePanelHtml(panelTheme) {
         openUpdateDownload();
       });
 
-    // La meta diaria es su propia fila: un clic sube al siguiente escalon
-    // (off, 5, 10, 15, 20, 25, off) y lo guarda, asi se enciende sin
-    // abrir la consola.
+    // The daily goal is its own row: one click moves to the next step
+    // (off, 5, 10, 15, 20, 25, off) and saves it, so it turns on without
+    // open the console.
     refs.goal.addEventListener('click', (event) => {
       event.preventDefault();
       const next = goalWrite(goalNext(goalValue()));
@@ -21558,10 +21597,10 @@ function garagePanelHtml(panelTheme) {
         setTimeout(() => { refs.diagBtn.textContent = label; }, 1600);
       });
 
-      // La caja se pide a mano y se recoge igual que cuando la pilla la cola
-      // sola: mismo boton del sitio, mismo modal y mismo registro. Si el boton
-      // del sitio no esta en esta pagina, se marca el reclamo y la cola va al
-      // garaje sola: un boton que no hace nada es peor que no tenerlo.
+      // The box is requested by hand and collected the same way as when the queue
+      // catches it by itself: same site button, same modal and same record. If the
+      // site button is not on this page, the claim is marked and the queue goes to
+      // the garage by itself: a button that does nothing is worse than not having it.
       refs.boxBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         if (!onlineNow()) {
@@ -21569,8 +21608,8 @@ function garagePanelHtml(panelTheme) {
           paintGaragePanel();
           return;
         }
-        // Sin sesion no hay caja que reclamar: se dice, en vez de dejar el boton
-        // mudo.
+        // Without a session there is no box to claim: it says so, instead of leaving the button
+        // mute.
         if (!signedIn()) {
           queueLog('Mystery Box: log in first; the box belongs to the account.');
           paintGaragePanel();
@@ -21585,8 +21624,8 @@ function garagePanelHtml(panelTheme) {
             return true;
           }
 
-          // El sitio ya dijo que falta (o el respiro minimo no ha pasado): no se
-          // navega para nada, se dice por que en el log.
+          // The site already said it is missing (or the minimum rest has not passed): it does not
+          // navigate for nothing, it says why in the log.
           if (!boxDue()) {
             setBoxForce(false);
             queueLog('Mystery Box: the site has not handed it out yet; nothing to claim.');
@@ -21606,9 +21645,9 @@ function garagePanelHtml(panelTheme) {
         paintGaragePanel();
       });
 
-      // AFK se puede cambiar sin entrar a una carrera. El cambio se guarda y el
-      // evento storage lo lleva al iframe y a las demas pestanas; la cola de
-      // arriba ya lo tiene en su propio CONFIG.
+      // AFK can be changed without entering a race. The change is saved and the
+      // storage event carries it to the iframe and the other tabs; the top
+      // queue already has it in its own CONFIG.
       if (refs.afkBtn) {
         refs.afkBtn.addEventListener('click', (event) => {
           event.stopPropagation();
@@ -21622,9 +21661,9 @@ function garagePanelHtml(panelTheme) {
         });
       }
 
-      // El boton abre carrera ya: si habia una cuenta atras en marcha se borra
-      // antes de pulsar, para que no quede un segundo clic programado sobre un
-      // boton que ya no existe (o sobre la carrera siguiente).
+      // The button opens a race now: if a countdown was running it is cleared
+      // before pressing, so no second click is left scheduled on a
+      // button that no longer exists (or on the next race).
       refs.raceBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         if (!onlineNow()) {
@@ -21655,10 +21694,10 @@ function garagePanelHtml(panelTheme) {
         paintGaragePanel();
       });
 
-      // Parar desde el garaje: con un tipador vivo se reenvia Alt+S, que deja
-      // terminar la carrera en curso antes de apagar (cortarla seria una DQ).
-      // Sin marco vivo no hay a quien mandar la tecla: se desarma la cola y se
-      // deja la marca de parada, que es la que impide abrir otra carrera sola.
+      // Stop from the garage: with a live typer Alt+S is sent again, which lets
+      // the race in progress finish before turning off (cutting it would be a DQ).
+      // Without a live frame there is no one to send the key to: the queue is disarmed and
+      // the stop mark is left, which is what prevents opening another race by itself.
       refs.stopBtn.addEventListener('click', (event) => {
         event.stopPropagation();
 
@@ -21680,11 +21719,11 @@ function garagePanelHtml(panelTheme) {
         paintGaragePanel();
       });
 
-      // Reanudar desde el garaje sin recordar Alt+A. Con un tipador vivo se le
-      // manda la misma tecla y decide el marco (tope diario, horas, tanda): la
-      // marca de parada no se toca aqui, para que un rechazo no la borre. Sin
-      // tipador no hay marco que escuche, asi que se borra la marca y se arma
-      // la cola; «Race Now» conserva su retardo humano.
+      // Resume from the garage without remembering Alt+A. With a live typer the
+      // same key is sent and the frame decides (daily cap, hours, run): the
+      // stop mark is not touched here, so a rejection does not clear it. Without
+      // a typer there is no frame listening, so the mark is cleared and the
+      // queue is armed; "Race Now" keeps its human delay.
       refs.resumeBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         if (!signedIn()) {
@@ -21693,9 +21732,9 @@ function garagePanelHtml(panelTheme) {
           return;
         }
 
-        // Un baneo terminal no se reanuda por accidente. El boton cambia a
-        // «Clear ban» y solo borra la parada: la cuenta sigue baneada hasta que
-        // el sitio diga lo contrario, y despues hay que armar la cola a mano.
+        // A terminal ban is not resumed by accident. The button changes to
+        // "Clear ban" and only clears the stop: the account stays banned until
+        // the site says otherwise, and afterwards the queue must be armed by hand.
         if (terminalBanActive()) {
           clearStopped();
           setArmed(false);
@@ -21729,9 +21768,9 @@ function garagePanelHtml(panelTheme) {
         paintGaragePanel();
       });
 
-      // La cuenta atras se cancela desde la propia fila, sin apagar el bot.
-      // Adelanta la cita de login con el mismo SSO recordado. No cambia de
-      // proveedor ni escribe credenciales; las guardas viven en retryLoginNow.
+      // The countdown is cancelled from the row itself, without turning the bot off.
+      // It moves the login appointment forward with the same remembered SSO. It does not change
+      // provider nor writes credentials; the guards live in retryLoginNow.
       refs.retryBtn.addEventListener('click', (event) => {
         event.stopPropagation();
         retryLoginNow();
@@ -21745,9 +21784,9 @@ function garagePanelHtml(panelTheme) {
       });
 
       qpanel = refs;
-      // Al volver a la pestaña se fuerza una lectura: el latido puede haber
-      // estado frenado en segundo plano y los contadores sociales no deben
-      // quedarse viejos justo cuando el usuario mira.
+      // When returning to the tab a read is forced: the heartbeat may have
+      // state slowed in the background and the social counters must not
+      // gone stale right when the user is looking.
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) socialWake();
       });
@@ -21767,10 +21806,10 @@ function garagePanelHtml(panelTheme) {
         window.addEventListener('resize', scheduleQPanelReclamp);
       }
 
-      // El garaje es donde suele estar el usuario cuando espera una version
-      // nueva. La comprobacion es la misma que usa el panel de carrera y el
-      // intervalo se apoya en su marca de tiempo: si ya se comprobo hace poco,
-      // no vuelve a pedir el meta. Al recuperar el foco se pregunta otra vez.
+      // The garage is where the user usually is when waiting for a new
+      // version. The check is the same one used by the race panel and the
+      // interval relies on its timestamp: if it was checked recently,
+      // it does not request the meta again. On regaining focus it asks again.
       checkForUpdate();
       setInterval(checkForUpdate, UPDATE_RECHECK_MS);
       window.addEventListener('focus', () => checkForUpdate());
@@ -21778,8 +21817,8 @@ function garagePanelHtml(panelTheme) {
         if (!document.hidden) checkForUpdate();
       });
 
-      // Si la ventana se encoge, el panel guardado puede quedar fuera de la
-      // pantalla: se vuelve a meter con la misma posicion.
+      // If the window shrinks, the saved panel may end up off
+      // screen: it is moved back in with the same position.
       addEventListener('resize', () => {
         if (!qpanel || !qpanel.host.style.left) return;
         placeQPanel(parseFloat(qpanel.host.style.left) || 0, parseFloat(qpanel.host.style.top) || 0);
@@ -21791,8 +21830,8 @@ function garagePanelHtml(panelTheme) {
     function sessionInfo() {
       const exp = tokenExpiryAt();
       if (!exp) {
-        // Sin token no se distingue "caducado" de "invitado"; el «Log In» de la
-        // cabecera si lo dice.
+        // Without a token "expired" cannot be distinguished from "guest"; the "Log In" in the
+        // header if it says so.
         if (!signedIn()) {
           return {
             text: 'signed out',
@@ -21829,10 +21868,10 @@ function garagePanelHtml(panelTheme) {
       };
     }
 
-    // Informe corto para pegar en un chat cuando el bot "no hace nada": modo y
-    // armado, estado, puertas activas con su tiempo, ultima decision, resumen del
-    // dia y presupuestos. Sale de las mismas funciones que deciden, no de una
-    // copia, para que no pueda contar otra historia que la del panel.
+    // Short report to paste in a chat when the bot "does nothing": mode and
+    // armed state, state, active doors with their time, last decision, day
+    // summary and budgets. It comes from the same functions that decide, not from a
+    // copy, so it cannot tell a different story from the panel.
     function queueDiagnostic() {
       const gates = activeGates();
       const day = todayRead();
@@ -21841,7 +21880,7 @@ function garagePanelHtml(panelTheme) {
       const files = assetFailures();
       const why = store.get(WHY, null);
       const fail = lastFailure();
-      // No se llama `session`: tapaba el objeto de sesion del modulo.
+      // It is not called `session`: it shadowed the module session object.
       const info = sessionInfo();
       const stop = stoppedInfo();
       const avg = day.races > 0 ? (day.sumWpm / day.races).toFixed(1) : null;
@@ -21866,12 +21905,12 @@ function garagePanelHtml(panelTheme) {
 
 
 
-    // El estado del garaje, en una sola frase. Vive fuera del pintado porque el
-    // diagnostico que se copia tiene que decir exactamente lo mismo: dos copias
-    // de esta cadena acabarian contando historias distintas.
-    // El indicador AFK no inventa un segundo estado: traduce las mismas
-    // puertas que usa la cola. "on" solo cuando hay sesion y la cola esta
-    // armada; si hay un reintento de login, esa cita manda sobre el resto.
+    // The garage state, in one sentence. It lives outside painting because the
+    // diagnostic that is copied must say exactly the same: two copies
+    // of this chain would end up telling different stories.
+    // The AFK indicator does not invent a second state: it translates the same
+    // doors the queue uses. "on" only when there is a session and the queue is
+    // armed; if there is a login retry, that appointment rules over the rest.
     function afkStatus() {
       const retryLeft = Math.max(0, loginRetryAt - Date.now());
       const signed = signedIn();
@@ -21933,10 +21972,10 @@ function garagePanelHtml(panelTheme) {
           title: '«Race Now» is not sticking; the queue is waiting for the site to recover.',
         };
       }
-      // La fila `afk` dice el modo, no solo que la cola este armada. Antes
-      // decia «on» incluso con AFK apagado, que es justo lo contrario de lo que
-      // el usuario acaba de configurar. Cuando esta encendido, `hidden` avisa
-      // de que la cola sigue sin depender de que la pestana se vea.
+      // The `afk` row says the mode, not just that the queue is armed. It used
+      // to say "on" even with AFK off, which is exactly the opposite of what
+      // the user just configured. When it is on, `hidden` warns
+      // that the queue still does not depend on the tab being visible.
       if (!backgroundFarm()) {
         return {
           text: 'off',
@@ -21978,18 +22017,18 @@ function garagePanelHtml(panelTheme) {
       if (activeGate()) return 'waiting · active hours';
       if (armed) return 'on · armed';
       if (stop) {
-        // El motivo y la cuenta atras ya los pinta la fila ambar ("waiting on"),
-        // que sale de activeGates. Repetir «limit 30 races · back in 8 min» en
-        // las dos filas era ruido y partia el texto en dos lineas.
+        // The reason and the countdown are already painted by the amber row ("waiting on"),
+        // that comes out of activeGates. Repeating "limit 30 races · back in 8 min" in
+        // two rows was noise and split the text into two lines.
         return 'waiting';
       }
       if (raceNowBounces() >= CONFIG.queue.raceNowBounceMax) return 'waiting · «Race Now» not sticking';
       return 'waiting · starts by itself';
     }
 
-    // El contexto y el boton primario del garaje son puros y viven en
-    // 36-queue-policy.js, donde `tests/unit` los cubre sin navegador. El banco
-    // conserva este atajo porque recibe el parche entero y ya conoce el estado.
+    // The garage context and primary button are pure and live in
+    // 36-queue-policy.js, where `tests/unit` covers them without a browser. The bench
+    // keeps this shortcut because it receives the whole patch and already knows the state.
     window.__ntaDebug.garageActionFor = (patch = {}) => {
       const context = deriveGarageContext(patch);
       return {
@@ -22022,9 +22061,9 @@ function garagePanelHtml(panelTheme) {
         qpanel.panel.dataset.social = social ? '1' : '0';
       }
       setText(qpanel.sub, social ? `${socialPageLabel()} · read-only` : 'garage · queue');
-      // Nada de OFF: el chip dice AUTO siempre y el LED dice si esta corriendo
-      // o esperando. En Amigos/Equipo el chip dice READ: ahi no hay acciones
-      // sociales ni cola que armar.
+      // No OFF: the chip always says AUTO and the LED says whether it is running
+      // or waiting. In Friends/Team the chip says READ: there are no actions
+      // social nor a queue to arm.
       if (qpanel.panel.dataset.mode !== 'auto') qpanel.panel.dataset.mode = 'auto';
       const armedFlag = armed ? '1' : '0';
       if (qpanel.panel.dataset.armed !== armedFlag) qpanel.panel.dataset.armed = armedFlag;
@@ -22044,8 +22083,8 @@ function garagePanelHtml(panelTheme) {
       setText(qpanel.state, social ? 'read-only' : garageStateText());
       paintSocialRows(social);
 
-      // Indicador AFK y cuenta atras real del reintento de login. La fecha vive
-      // en sessionStorage, asi que no se pierde al recargar ni al navegar.
+      // AFK indicator and real login-retry countdown. The date lives
+      // in sessionStorage, so it is not lost on reload or navigation.
       const afk = afkStatus();
       setText(qpanel.afk, afk.text);
       setWarn(qpanel.afk, String(afk.warn));
@@ -22082,8 +22121,8 @@ function garagePanelHtml(panelTheme) {
           + ' The same remembered provider is used.');
       }
 
-      // Que login usara el bot si la sesion cae, leido del mismo recuerdo que
-      // decide el re-login. Asi se ve si mandara Google, el formulario o CONFIG.
+      // Which login the bot will use if the session drops, read from the same memory that
+      // decides the re-login. This shows whether it will send Google, the form or CONFIG.
       const saved = savedLogin();
       const remembered = lastLoginMethod();
       if (remembered === 'manual') {
@@ -22103,24 +22142,24 @@ function garagePanelHtml(panelTheme) {
 
       const boxText = boxStateText();
       setText(qpanel.box, boxText);
-      // Puente al panel de carrera: mientras el garaje vea el Claim Now!, la
-      // otra ventana no debe pintar una espera vieja. Se retira al cobrar o
-      // cuando el garaje deja de verlo; el TTL cubre el cambio de pagina.
+      // Bridge to the race panel: while the garage sees Claim Now!, the
+      // other window must not paint an old wait. It is removed on collection or
+      // when the garage stops seeing it; the TTL covers the page change.
       const readyAt = Number(boxStore.get(BOX_STATE_READY, 0)) || 0;
       if (signed && boxText === 'ready now' && boxButton()) {
         boxStore.set(BOX_STATE_READY, Date.now());
       } else if (!boxTimer && readyAt) {
         boxStore.set(BOX_STATE_READY, 0);
       }
-      // La tarjeta visible manda: el panel tambien dispara el reclamo, para que
-      // una cola parada o atascada no deje la caja sin cobrar. handleMysteryBox
-      // ya tiene sus guardas (boxTimer, minGap, lease) contra duplicados.
+      // The visible card rules: the panel also triggers the claim, so a
+      // stopped or stuck queue does not leave the box unclaimed. handleMysteryBox
+      // already has its guards (boxTimer, minGap, lease) against duplicates.
       if (signed && CONFIG.mysteryBox.enabled && !boxTimer && boxButton()) {
-        handleMysteryBox().catch(() => { /* el siguiente latido reintenta */ });
+        handleMysteryBox().catch(() => { /* the next heartbeat retries */ });
       }
-      // Nunca se desactiva: sin boton del sitio en pantalla, el clic lleva al
-      // garaje y reclama alli (antes quedaba muerto fuera del garaje, que es lo
-      // que hacia que la caja "no se reclamara nunca" a mano).
+      // It is never disabled: without the site button on screen, the click leads to
+      // the garage and claims there (it used to be dead outside the garage, which is what
+      // made the box "never be claimed" by hand).
       qpanel.boxBtn.disabled = false;
       setTitle(qpanel.boxBtn, !signed
         ? 'Sign in first: the Mystery Box belongs to the account'
@@ -22137,11 +22176,11 @@ function garagePanelHtml(panelTheme) {
             ? 'Clear the stop and start now; with a live race this sends the same Alt+A'
             : 'Send Alt+A to a live race, or re-arm the queue from the garage')));
 
-      // El Stop no es un interruptor: una vez parado, Resume es la salida. Se
-      // desactiva para que dos clics seguidos no confundan la parada con un
-      // arranque ni dejen la marca a medias. Con una carrera viva manda su
-      // estado, no la marca vieja: si se reanudo a mano, el boton debe poder
-      // pararla otra vez.
+      // Stop is not a switch: once stopped, Resume is the way out. It is
+      // disabled so two quick clicks do not confuse the stop with a
+      // start or leave the mark half-done. With a live race its state rules,
+      // not the old mark: if it was resumed by hand, the button must be able to
+      // stop it again.
       const liveTyper = typerState();
       const alreadyStopped = liveTyper ? Boolean(liveTyper.stopped) : stoppedRecently();
       if (qpanel.stopBtn.disabled !== alreadyStopped) qpanel.stopBtn.disabled = alreadyStopped;
@@ -22149,15 +22188,15 @@ function garagePanelHtml(panelTheme) {
         ? 'Already stopped; use Resume or Alt+A to start again'
         : 'Stop the bot; mid-race it waits for the current race to end (same as Alt+S)');
 
-      // Resumen de la noche: lo que el dia lleva sumado (carreras, media, cajas
-      // y DQ). Vive en localStorage y lo escriben las dos mitades, asi que
-      // sobrevive a recargas y re-logins sin llevar cuentas paralelas.
+      // Night summary: what the day has added up (races, average, boxes
+      // and DQ). It lives in localStorage and both halves write it, so
+      // survives reloads and re-logins without keeping parallel counts.
       const day = todayRead();
       const hasDay = day.races > 0 || day.boxes > 0 || day.dq > 0;
 
-      // Los tres Daily Challenges, en el garaje: es donde se decide empezar o
-      // seguir. La tarjeta de LOG ya los mostraba, pero habia que abrir el
-      // panel grande. Se leen de persist:nt/NTGLOBALS; no se reclama nada.
+      // The three Daily Challenges, in the garage: it is where starting or
+      // continuing is decided. The LOG card already showed them, but it had to be opened
+      // big panel. They are read from persist:nt/NTGLOBALS; nothing is claimed.
       const challengeList = readChallengeProgress();
       const challengesDone = challengeList.filter((item) => item.goal > 0 && item.progress >= item.goal).length;
       setHidden(qpanel.challengeRow, challengeList.length === 0);
@@ -22170,8 +22209,8 @@ function garagePanelHtml(panelTheme) {
           + (resetLeft > 0 ? ` Resets in ${shortWait(resetLeft)} (00:00 ET).` : ''));
       }
 
-      // El reto incompleto con mayor porcentaje de avance: es el que decide si
-      // merece la pena seguir o parar. Sin datos suficientes, la fila se oculta.
+      // The incomplete challenge with the highest progress percentage: it decides whether
+      // it is worth continuing or stopping. Without enough data, the row is hidden.
       const pendingChallenges = challengeList
         .filter((item) => item.goal > 0 && item.progress < item.goal)
         .sort((a, b) => (b.progress / b.goal) - (a.progress / a.goal));
@@ -22184,8 +22223,8 @@ function garagePanelHtml(panelTheme) {
           + (chResetAt > Date.now() ? ` Resets in ${shortWait(chResetAt - Date.now())} (00:00 ET).` : ''));
       }
 
-      // Atasco con las recargas gastadas: si sigue fresco, es el aviso mas
-      // importante del panel, por encima del recuento de DQ.
+      // Stuck with the reloads spent: if it is still fresh, it is the most
+      // important warning on the panel, above the DQ count.
       let stuck = null;
       try { stuck = JSON.parse(localStorage.getItem(STUCK_STATE) || 'null'); } catch { stuck = null; }
       const stuckFresh = Boolean(stuck && Number.isFinite(stuck.at) && Date.now() - stuck.at < 600000);
@@ -22194,9 +22233,9 @@ function garagePanelHtml(panelTheme) {
       setHidden(qpanel.boxesRow, !hasDay);
       setHidden(qpanel.alertsRow, !(hasDay || stuckFresh));
 
-      // Ritmo de la ultima hora: carreras por hora y minutos sin carrera con
-      // la cola armada. La fila solo sale cuando hay una hora medida con al
-      // menos una carrera: sin datos, no hay numero que enseñar.
+      // Pace of the last hour: races per hour and minutes without a race with
+      // the queue armed. The row appears only when there is a measured hour with at
+      // least one race: without data, there is no number to show.
       const paceNow = racePaceFor(racePaceLog(), {
         armedAt: armed ? Number(store.get('armedAt')) || Date.now() : 0,
         at: Date.now(),
@@ -22228,8 +22267,8 @@ function garagePanelHtml(panelTheme) {
           : 'No Mystery Box claimed since midnight.');
       }
 
-      // Meta diaria: una fila sola, solo con la meta encendida y la cola
-      // armada; apagada no ocupa sitio en el garaje.
+      // Daily goal: a single row, only with the goal on and the queue
+      // armed; off it takes no space in the garage.
       const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
       setHidden(qpanel.goalRow, !goalArmed);
@@ -22242,9 +22281,9 @@ function garagePanelHtml(panelTheme) {
           : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25.');
       }
 
-      // Presupuesto diario restante, tambien en el garaje: desde aqui se abre
-      // la carrera y antes habia que entrar al panel grande para saber cuanto
-      // quedaba del dia. Se pinta solo si hay algun tope diario encendido.
+      // Remaining daily budget, also in the garage: from here a
+      // race is opened and before you had to enter the big panel to know how much
+      // was left in the day. It is painted only if some daily cap is on.
       const daily = dailyCaps();
       const hasBudget = daily.raceCap > 0 || daily.xpCap > 0;
       setHidden(qpanel.budgetRow, !hasBudget);
@@ -22277,9 +22316,9 @@ function garagePanelHtml(panelTheme) {
         }
       }
 
-      // Aviso de temporada tambien en el garaje: llegar aqui y no ver que
-      // quedan dos dias para el premio era la unica senal que solo existia
-      // dentro de una carrera. Sale de la misma funcion que la tarjeta Season.
+      // Season warning also in the garage: arriving here and not seeing that
+      // two days were left for the prize was the only signal that existed only
+      // inside a race. It comes from the same function as the Season card.
       const season = seasonRead();
       const seasonAlerts = seasonAlertText(season);
       setHidden(qpanel.seasonRow, seasonAlerts.length === 0);
@@ -22288,8 +22327,8 @@ function garagePanelHtml(panelTheme) {
         setTitle(qpanel.seasonRow, `Season ${season.seasonName || ''} · T${season.tier} · ${Number(season.xp || 0).toLocaleString()} XP. ${seasonAlerts.join('. ')}.`);
       }
 
-      // Que puerta te tiene quieto y cuanto le queda. Es la respuesta corta a
-      // "por que no corre": la larga (el motivo) ya esta en la fila de abajo.
+      // Which door keeps you quiet and how long it has left. It is the short answer to
+      // "why is it not running": the long one (the reason) is already in the row below.
       const gates = activeGates();
       setHidden(qpanel.waitRow, gates.length === 0);
       if (gates.length) {
@@ -22300,9 +22339,9 @@ function garagePanelHtml(panelTheme) {
           .join(' · ')}. Each one clears by itself.`);
       }
 
-      // Parada actual: el reloj que de verdad frena la cola. La marca activa
-      // caduca; despues la misma fila pasa a "last stop" durante 24 h para
-      // reconstruir que paso sin confundirlo con una parada en curso.
+      // Current stop: the clock that really stops the queue. The active mark
+      // expires; afterwards the same row becomes "last stop" for 24 h to
+      // reconstruct what happened without confusing it with a stop in progress.
       const lastStop = lastStopInfo();
       const stopLeft = lastStop ? Math.max(0, lastStop.endAt - Date.now()) : 0;
       const terminalStop = Boolean(lastStop && !lastStop.clearedAt && lastStop.terminal);
@@ -22334,9 +22373,9 @@ function garagePanelHtml(panelTheme) {
           + (kind.label === 'ban' ? ' · the account is blocked; it will not retry.' : ''));
       }
 
-      // Reparto de las ultimas paradas, no solo la ultima: DQ, limite y manual
-      // son las tres causas que se mezclan al decidir si se puede volver a
-      // correr. La ventana corta evita que un dia viejo pinte la noche de hoy.
+      // Breakdown of the last stops, not just the last one: DQ, limit and manual
+      // are the three causes that mix when deciding whether one can run
+      // again. The short window keeps an old day from painting tonight.
       const stopMix = stopHistorySummary();
       const stopMixParts = ['DQ', 'limit', 'manual', 'ban', 'results']
         .filter((kind) => stopMix.counts[kind] > 0)
@@ -22349,9 +22388,9 @@ function garagePanelHtml(panelTheme) {
           + '. Local history, kept only in this browser.');
       }
 
-      // Ultima decision de la cola: el salto al garaje solo se explicaba en la
-      // consola, que desaparece al navegar. Quince minutos es lo que tarda uno
-      // en volver a la pestana y preguntarse que paso.
+      // Last queue decision: the jump to the garage was explained only in the
+      // console, which disappears on navigation. Fifteen minutes is how long it takes
+      // to return to the tab and wonder what happened.
       const why = store.get(WHY, null);
       const whyFresh = Boolean(why && why.text && Number.isFinite(why.at) && Date.now() - why.at < 900000);
       setHidden(qpanel.whyRow, !whyFresh);
@@ -22360,7 +22399,7 @@ function garagePanelHtml(panelTheme) {
         setTitle(qpanel.whyRow, `${why.text} (${clockText(why.at)})`);
       }
 
-      // `info`, no `session`: este ultimo es el objeto de la tanda del modulo.
+      // `info`, not `session`: the latter is the module run object.
       const info = sessionInfo();
       setText(qpanel.session, info.text);
       setTitle(qpanel.session, info.title);
@@ -22374,9 +22413,9 @@ function garagePanelHtml(panelTheme) {
         setTitle(qpanel.renewed, `Last automatic renewal: ${new Date(renewedAt).toLocaleTimeString()} (kept for this tab only).`);
       }
 
-      // El garaje vive en un shadow root: findButton busca en document y no
-      // lo ve, asi que «Race Now» salia siempre deshabilitado y sin ser la
-      // accion primaria. El boton del panel es el de esta pagina.
+      // The garage lives in a shadow root: findButton searches document and does not
+      // sees it, so "Race Now" always came out disabled and without being the
+      // primary action. The panel button is the one on this page.
       const raceButton = qpanel.raceBtn || findButton((label) => label.includes('race now'));
       const context = deriveGarageContext({
         social,
@@ -22410,8 +22449,8 @@ function garagePanelHtml(panelTheme) {
           : primary === 'retry' ? qpanel.retryBtn
             : primary === 'race' ? qpanel.raceBtn
               : null;
-      // Quitar y volver a poner la clase en el mismo boton era una escritura
-      // de DOM por latido con el panel quieto; solo se toca a quien cambia.
+      // Removing and re-adding the class on the same button was one DOM
+      // write per heartbeat with the panel still; only the one that changes is touched.
       for (const button of [qpanel.afkBtn, qpanel.boxBtn, qpanel.raceBtn, qpanel.stopBtn, qpanel.resumeBtn, qpanel.retryBtn]) {
         if (button && button !== primaryButton && button.classList.contains('primary')) {
           button.classList.remove('primary');
@@ -22436,30 +22475,30 @@ function garagePanelHtml(panelTheme) {
       if (qpanel.raceBtn.disabled !== raceDisabled) qpanel.raceBtn.disabled = raceDisabled;
     }
 
-    // Ya existe el panel: desde aqui el resto del script puede pedir su
-    // repintado sin volver a montarlo ni conocer los refs internos.
+    // The panel already exists: from here the rest of the script can request its
+    // repaint without mounting it again or knowing the internal refs.
     paintGarageHook = paintGaragePanel;
 
-    // La ventana superior no siempre expone la API de depuracion del marco,
-    // pero si recibe los storage events del panel de carrera. Este segundo
-    // puente mantiene los topes y las horas al dia sin recargar.
+    // The top window does not always expose the frame debug API,
+    // but it does receive the race panel storage events. This second
+    // bridge keeps the caps and hours up to date without reloading.
     addEventListener('storage', (event) => {
       const key = event.key;
       if (!key || !event.newValue) return;
       if (key === KEYS.prefs) {
-        // El cambio de AFK/keep-alive llega desde el iframe u otra pestana. El
-        // listener principal ya actualizo CONFIG; aqui se repinta el garaje y,
-        // si la pestana esta oculta, se arranca el latido por Worker sin esperar
-        // al setInterval frenado.
+        // The AFK/keep-alive change arrives from the iframe or another tab. The
+        // main listener already updated CONFIG; here the garage is repainted and,
+        // if the tab is hidden, the Worker heartbeat starts without waiting
+        // the slowed setInterval.
         let saved = null;
         try { saved = JSON.parse(event.newValue); } catch { return; }
         if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean')) {
           paintGaragePanel();
           syncKeepAlive();
-          // La ventana superior sobrevive a las recargas del iframe de carrera:
-          // si ya tenia activacion por un clic anterior, su AudioContext es el
-          // que mantiene la pestana despierta cuando el marco se recarga. Sin
-          // activacion queda suspendido y el siguiente clic lo desbloquea.
+          // The top window survives race iframe reloads:
+          // if it already had activation from an earlier click, its AudioContext is the
+          // one that keeps the tab awake when the frame reloads. Without
+          // activation it stays suspended and the next click unlocks it.
           if (CONFIG.queue.keepAlive === true && backgroundFarm()) primeKeepAlive();
           if (saved.backgroundFarm && document.visibilityState === 'hidden') loop();
         }
@@ -22502,11 +22541,11 @@ function garagePanelHtml(panelTheme) {
       if (session.activeOn) scheduleActiveResume();
     });
 
-    // El banco y la consola pueden repintar sin esperar al latido de la cola.
+    // The bench and the console can repaint without waiting for the queue heartbeat.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.garagePaint = () => paintGaragePanel();
-    // El banco comprueba la prioridad del modal de DQ sin abrir una carrera:
-    // Garage tiene que ganar aunque "Try Again" aparezca antes en el DOM.
+    // The bench checks the DQ modal priority without opening a race:
+    // Garage must win even if "Try Again" appears earlier in the DOM.
     window.__ntaDebug.dqTarget = () => {
       const button = dqButton();
       return button ? normalize(button.textContent) : '';
@@ -22524,9 +22563,9 @@ function garagePanelHtml(panelTheme) {
     let socialCache = { at: 0, data: null, pending: null, failedAt: 0, owner: '' };
     let socialRouteSeen = '';
     let socialWakeAt = 0;
-    // Lectura social: no es informacion que cambie al segundo y son tres GET
-    // por refresco. Dos minutos de cache bajan el trafico sin dejar la vista
-    // congelada; al abrir la pestana social se fuerza una lectura fresca.
+    // Social read: it is not information that changes by the second and it is three GETs
+    // per refresh. Two minutes of cache reduce traffic without leaving the view
+    // frozen; opening the social tab forces a fresh read.
     const SOCIAL_TTL_MS = 120000;
     const SOCIAL_RETRY_MS = 120000;
     const SOCIAL_TIMEOUT_MS = 12000;
@@ -22551,8 +22590,8 @@ function garagePanelHtml(panelTheme) {
       const profile = persistedSocial();
       const owner = socialOwner(profile);
       const current = socialCache.owner === owner;
-      // Si la cuenta cambio, se enseña el respaldo del perfil nuevo y se
-      // ignoran los contadores de la cuenta anterior hasta la siguiente GET.
+      // If the account changed, the new profile fallback is shown and the
+      // previous account counters are ignored until the next GET.
       const cached = current ? (socialCache.data || {}) : {};
       return {
         current,
@@ -22611,21 +22650,21 @@ function garagePanelHtml(panelTheme) {
         `Last read status for the three GET requests. ${status}`);
     }
 
-    // Tres GET sin efectos: total de amigos, amigos online y solicitudes. El
-    // panel no tiene ningun camino hacia accept/deny/invite/send. Si una
-    // peticion falla, se conserva el respaldo del perfil y se reintenta luego.
+    // Three GETs without side effects: total friends, online friends and requests. The
+    // panel has no path to accept/deny/invite/send. If a
+    // request fails, the profile fallback is kept and retried later.
     async function refreshSocial(force = false) {
       if (!socialPanelRoute()) return;
-      // Las tres GET se reintentan al volver online; offline solo llenarian
-      // la cache de fallos y dejarian el panel en «retry» sin motivo.
+      // The three GETs are retried when back online; offline they would only fill
+      // the failure cache and leave the panel in "retry" for no reason.
       if (!onlineNow()) return;
       const now = Date.now();
       const profile = persistedSocial();
       const owner = socialOwner(profile);
       if (socialCache.owner !== owner) {
-        // La peticion vieja puede seguir viva, pero su resultado se descarta
-        // al ver que el owner ya no coincide. Se suelta el pending para que
-        // la cuenta nueva no espere los 12 s de la anterior.
+        // The old request may still be alive, but its result is discarded
+        // when the owner no longer matches. The pending is released so
+        // the new account does not wait the previous one 12 s.
         socialCache = { at: 0, data: null, pending: null, failedAt: 0, owner };
       }
       if (document.hidden && !force) return;
@@ -22639,7 +22678,7 @@ function garagePanelHtml(panelTheme) {
 
       const pending = (async () => {
         const token = readToken();
-        // Un GET colgado no puede dejar el panel en «refreshing» para siempre.
+        // A hung GET cannot leave the panel in "refreshing" forever.
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), SOCIAL_TIMEOUT_MS) : null;
         const headers = { accept: 'application/json, text/plain, */*' };
@@ -22690,8 +22729,8 @@ function garagePanelHtml(panelTheme) {
           return Number.isFinite(total) ? total : null;
         };
 
-        // Una respuesta de una cuenta que ya no esta activa no puede
-        // reemplazar los contadores de la cuenta nueva.
+        // A response from an account that is no longer active cannot
+        // replace the new account counters.
         if (socialCache.owner !== owner) return;
 
         const next = {
@@ -22712,8 +22751,8 @@ function garagePanelHtml(panelTheme) {
       try {
         await pending;
       } catch {
-        // Un error inesperado no debe quedar como rechazo sin manejar en una
-        // llamada fire-and-forget desde el latido.
+        // An unexpected error must not remain as an unhandled rejection in a
+        // fire-and-forget call from the heartbeat.
         if (socialCache.owner === owner) socialCache.failedAt = Date.now();
       } finally {
         if (socialCache.pending === pending) socialCache.pending = null;
@@ -22731,9 +22770,9 @@ function garagePanelHtml(panelTheme) {
       if (!qpanel) buildGaragePanel();
       qpanel.host.style.display = '';
 
-      // Amigos/Equipo: se pinta el mismo panel, pero no se toca la cola. Sin
-      // este corte, entrar en /friends podria armar AUTO y abrir una carrera
-      // desde una pantalla que solo debia enseñar datos.
+      // Friends/Team: the same panel is painted, but the queue is not touched. Without
+      // this cut, entering /friends could arm AUTO and open a race
+      // from a screen that was only supposed to show data.
       if (!garagePanelRoute()) {
         if (socialRouteSeen !== location.pathname) {
           socialRouteSeen = location.pathname;
@@ -22746,20 +22785,20 @@ function garagePanelHtml(panelTheme) {
       }
       socialRouteSeen = '';
 
-      // El garaje es el unico sitio desde el que la cola abre carrera, y el bot
-      // parado tras una redireccion (DQ, recarga, vuelta del garaje) no debia
-      // quedarse mudo sin que se viera el motivo. Se entra en AUTO una vez por
-      // visita: el chip MODE sigue pudiendo apagarlo y se respeta hasta que
-      // vuelvas a entrar. El arranque no es instantaneo: "Race Now" conserva su
-      // retardo humano de CONFIG.queue.raceNowDelayMs (2,6-7 s).
-      // La retencion tras una parada ya prescribio y el modo sigue en AUTO: se
-      // vuelve a evaluar el armado. La marca de "ya mirado" duraba lo que la
-      // pagina, asi que pasados los 10 min de retencion el garaje se quedaba
-      // apagado hasta que recargaras tu, por mucho que el cooldown hubiera
-      // prescrito. Los rebotes de «Race Now» siguen frenandolo.
-      // Un tipador vivo que sigue diciendo "parado" tambien frena el rearme: si
-      // el marco sobrevive a la navegacion, armar aqui abriria una carrera que
-      // nadie va a teclear (DQ por inactividad, la que esto evitaba).
+      // The garage is the only place from which the queue opens a race, and the bot
+      // stopped after a redirect (DQ, reload, return from the garage) should not
+      // stay mute without the reason being visible. AUTO is entered once per
+      // visit: the MODE chip can still turn it off and is respected until
+      // you enter again. The start is not instant: "Race Now" keeps its
+      // human delay of CONFIG.queue.raceNowDelayMs (2.6-7 s).
+      // The retention after a stop has already expired and the mode is still AUTO:
+      // arming is evaluated again. The "already looked" mark lasted as long as the
+      // page, so after the 10 min retention the garage stayed
+      // off until you reloaded, no matter how expired the cooldown was.
+      // expired. "Race Now" bounces still slow it.
+      // A live typer that still says "stopped" also stops re-arming: if
+      // the frame survives navigation, arming here would open a race that
+      // nobody is going to type (DQ for inactivity, the one this avoided).
       const liveTyper = typerState();
 
       if (garageAutoDone && !isArmed() && signedIn()
@@ -22771,8 +22810,8 @@ function garagePanelHtml(panelTheme) {
       if (!garageAutoDone) {
         garageAutoDone = true;
 
-        // Invitado: armarse aqui solo servia para pulsar «Race Now» y volver a
-        // la misma pagina en bucle, encima de la pantalla de login.
+        // Guest: arming here only served to press "Race Now" and return to
+        // the same page in a loop, on top of the login screen.
         if (!signedIn()) {
           setArmed(false);
           signedOutNoted = true;
@@ -22785,18 +22824,18 @@ function garagePanelHtml(panelTheme) {
             setArmed(false);
             queueWhy('Garage: terminal ban stop cleared; the queue stays paused until you press Resume.');
           } else if (stoppedRecently()) {
-            // Se paro a proposito hace un momento (tope de tanda o Esc): se
-            // respeta la retencion y se rearma solo al vencer. Sin esto, el
-            // garaje abriria otra carrera al instante y el servidor la
-            // descalificaria por inactividad.
+            // Stopped on purpose a moment ago (run cap or Esc): it
+            // respects the retention and re-arms by itself when it expires. Without this, the
+            // garage would open another race instantly and the server would
+            // would disqualify for inactivity.
             setArmed(false);
             const stop = stoppedInfo();
             const hold = Math.min(Number(stop && stop.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
             const left = stop ? Math.max(0, stop.at + hold - Date.now()) : 0;
             queueWhy(`Garage: stopped${stop && stop.reason ? ` (${stop.reason})` : ''} · ${shortWait(left)} left. Press Resume or Alt+A to start now.`);
           } else if (!isArmed()) {
-            // Con «Race Now» rebotando ya no se arma: volver a encenderlo solo
-            // repetia el clic que no lleva a ninguna carrera.
+            // With "Race Now" bouncing it no longer arms: turning it on again only
+            // repeated the click that leads to no race.
             if (raceNowBounces() >= CONFIG.queue.raceNowBounceMax) {
               queueWhy('Garage: «Race Now» is not sticking; the queue waits until you press Alt+A.');
             } else {
@@ -22817,14 +22856,14 @@ function garagePanelHtml(panelTheme) {
       }
     }
 
-    /* ---- renovacion proactiva del token ---- */
+    /* ---- proactive token renewal ---- */
 
     function refreshSessionBeforeExpiry() {
       if (!CONFIG.queue.sessionRefreshBeforeMs) return false;
 
-      // Solo en home y garaje. Recargar /race durante la cuenta atras (sin
-      // teclas aun, sin carrera "live") abortaria la carrera, y en /login no hay
-      // sesion que renovar. Alli la red de seguridad es el aviso del sitio.
+      // Only on home and garage. Reloading /race during the countdown (without
+      // keys yet, without a "live" race) would abort the race, and on /login there is no
+      // session to renew. There the safety net is the site notice.
       const path = location.pathname;
       if (!(path === '/' || path === '/garage' || path.startsWith('/garage/'))) return false;
 
@@ -22834,16 +22873,16 @@ function garagePanelHtml(panelTheme) {
       const left = exp - Date.now();
       if (left <= 0 || left > CONFIG.queue.sessionRefreshBeforeMs) return false;
 
-      // Una recarga por token: si el servidor no emitio uno nuevo, insistir en
-      // cada latido recargaria la pagina en bucle.
+      // One reload per token: if the server did not issue a new one, insisting on
+      // every heartbeat would reload the page in a loop.
       if (store.get('refreshExp', 0) === exp) return false;
 
       const state = typerState();
       if (state && !state.stopped && (state.typing || state.chars > 0)) return false;
 
       store.set('refreshExp', exp);
-      // El panel muestra esta marca como "renewed …": es la ultima vez que la
-      // propia cola recargo la pagina para refrescar el token.
+      // The panel shows this mark as "renewed …": it is the last time the
+      // queue itself reloaded the page to refresh the token.
       store.set('refreshAt', Date.now());
       queueLog(`Session token expires in ${Math.round(left / 1000)} s: reloading to renew it (no race on screen).`);
       storeNotice('Session renewed a moment before it expired (page reload).');
@@ -22856,12 +22895,12 @@ function garagePanelHtml(panelTheme) {
     function onNavigate() {
       if (location.href === lastUrl) return;
       lastUrl = location.href;
-      // La pagina nueva puede traer un CAPTCHA: no se espera al siguiente ciclo
-      // de 3 s para mirarla.
+      // The new page may bring a CAPTCHA: the next cycle is not waited for
+      // 3 s to look at it.
       captchaScanAt = 0;
       queueLog(`Route: ${location.pathname}`);
-      // Cada visita al garaje vuelve a entrar en AUTO: si el bot venia apagado de
-      // una pantalla anterior, aqui tiene que poder arrancar solo.
+      // Every garage visit enters AUTO again: if the bot came from
+      // a previous screen turned off, here it must be able to start by itself.
       garageAutoDone = false;
       captchaHandled = false;
       redirecting = false;
@@ -22879,8 +22918,8 @@ function garagePanelHtml(panelTheme) {
       clearContinue();
       clearRaceNow();
       clearRelogin();
-      // La cita del login no se pierde al navegar: si sigue pendiente se
-      // restaura en esta pagina y, al vencer, vuelve a /login sola.
+      // The login appointment is not lost on navigation: if it is still pending it is
+      // restored on this page and, when it expires, it goes back to /login by itself.
       restoreLoginRetry();
       for (const key of Object.keys(lastPress)) delete lastPress[key];
     }
@@ -22903,8 +22942,8 @@ function garagePanelHtml(panelTheme) {
 
     /* ---- bucle ---- */
 
-    // Sin sesion no hay nada que automatizar: se desarma para que la cola no
-    // intente abrir carreras si vuelves al garaje sin entrar.
+    // Without a session there is nothing to automate: it is disarmed so the queue does not
+    // try to open races if you return to the garage without logging in.
     function noteLoggedOut() {
       if (loggedOutNoted) return;
       loggedOutNoted = true;
@@ -22912,17 +22951,17 @@ function garagePanelHtml(panelTheme) {
       queueLog('Session closed (timeout): you need to sign in again.');
     }
 
-    /* ---- re-login automatico (SSO de un clic) ---- */
-    // Cuando el aviso de sesion caduca de verdad, la app deja la pestana en
-    // /login con #timeout-... y el bot se quedaba mirando la pantalla: la tanda
-    // moria ahi. Si el bot estaba trabajando en ese momento, se pulsa el boton
-    // del proveedor configurado (ClassLink por defecto: "Log In with ClassLink") y,
-    // al volver, la cola retoma las carreras.
+    /* ---- automatic re-login (one-click SSO) ---- */
+    // When the session notice really expires, the app leaves the tab on
+    // /login with #timeout-... and the bot was left staring at the screen: the run
+    // died there. If the bot was working at that moment, the button of the
+    // configured provider is pressed (ClassLink by default: "Log In with ClassLink") and,
+    // on return, the queue resumes the races.
     //
-    // Solo se pulsa el proveedor configurado y nunca usuario/contrasena: entrar
-    // por otro SSO podria abrir una cuenta distinta, y escribir credenciales
-    // desde un userscript no es algo que este script haga. Si el proveedor pide
-    // algo (elegir cuenta, contrasena, captcha), se deja la pantalla tal cual.
+    // Only the configured provider is pressed and never username/password: logging in
+    // through another SSO could open a different account, and writing credentials
+    // from a userscript is not something this script does. If the provider asks
+    // for something (choose account, password, captcha), the screen is left as is.
 
     const SSO_LABEL = {
       google: 'Google',
@@ -22931,8 +22970,8 @@ function garagePanelHtml(panelTheme) {
       facebook: 'Facebook',
     };
 
-    // Cuanto dura el recuerdo del ultimo login. Pasado ese plazo se vuelve al
-    // proveedor de CONFIG: una costumbre vieja no debe decidir para siempre.
+    // How long the last login is remembered. After that time it returns to
+    // the CONFIG provider: an old habit must not decide forever.
     const LAST_LOGIN_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
     const LOGIN_MEMORY_KEY = 'ntQueue:lastLogin';
 
@@ -22960,7 +22999,7 @@ function garagePanelHtml(panelTheme) {
       return SSO_LABEL[wanted] ? wanted : 'google';
     }
 
-    // null = el ultimo login fue manual: no se pulsa ningun SSO solo.
+    // null = the last login was manual: no SSO is pressed by itself.
     function autoSsoProvider() {
       const remembered = lastLoginMethod();
       if (remembered === 'manual') return null;
@@ -22981,8 +23020,8 @@ function garagePanelHtml(panelTheme) {
     const isSignUpLabel = (text) => /sign ?up|register/.test(text);
 
 
-    // Solo el boton de entrar: si la pantalla tuviera tambien "Sign up with
-    // Google", pulsar ese abriria otra cuenta.
+    // Only the login button: if the screen also had "Sign up with
+    // Google", pressing that would open another account.
     function findLoginButton(name) {
       const button = findButton((text) => !isSignUpLabel(text) && text.includes(name) && text.includes('log in'))
         || findButton((text) => !isSignUpLabel(text) && text.includes(name));
@@ -22996,11 +23035,11 @@ function garagePanelHtml(panelTheme) {
       return null;
     }
 
-    // Proveedor y boton que se usarian ahora. Si hay un SSO recordado, manda
-    // ese y NUNCA se cambia por otro: pulsar un proveedor distinto podria abrir
-    // una cuenta que no es la tuya. Si su boton no esta, se espera y se recarga.
-    // CONFIG solo decide cuando no hay recuerdo (primer uso o recuerdo
-    // caducado) o cuando el ultimo login fue el formulario.
+    // Provider and button that would be used now. If there is a remembered SSO, that
+    // one rules and is NEVER changed for another: pressing a different provider could open
+    // an account that is not yours. If its button is not there, it waits and reloads.
+    // CONFIG decides only when there is no memory (first use or expired
+    // memory) or when the last login was the form.
     function resolveLoginTarget() {
       const provider = autoSsoProvider();
       if (!provider) return { provider: null, manual: true, button: null, label: null };
@@ -23015,9 +23054,9 @@ function garagePanelHtml(panelTheme) {
 
 
     const LOGIN_RELOAD_KEY = 'loginReloads';
-    // La fecha del reintento vive en sessionStorage: sobrevive a una recarga de
-    // la misma pestaña y permite que el panel del garaje enseñe la cuenta atrás
-    // real aunque la cola haya navegado fuera de /login.
+    // The retry date lives in sessionStorage: it survives a reload of
+    // the same tab and lets the garage panel show the real
+    // countdown even if the queue has navigated away from /login.
     const LOGIN_RETRY_KEY = 'loginRetryAt';
 
     function loginReloadBudget() {
@@ -23032,10 +23071,10 @@ function garagePanelHtml(panelTheme) {
       return loginReloadBudget().length < CONFIG.queue.loginReloadMax;
     }
 
-    // Aviso pequeno en la esquina de /login mientras el bot recarga una
-    // pantalla caducada. Solo los botones capturan el puntero; el resto del
-    // aviso deja pasar los clics a la pagina. `Cancel` devuelve la pantalla al
-    // humano hasta que navegue, y `Reload now` no espera el respiro.
+    // Small notice in the corner of /login while the bot reloads an
+    // expired screen. Only the buttons capture the pointer; the rest of the
+    // notice lets clicks through to the page. `Cancel` returns the screen to the
+    // human until it navigates, and `Reload now` does not wait for the rest.
     function hideLoginCancelledNotice() {
       if (loginCancelledTimer) {
         clearLater(loginCancelledTimer);
@@ -23103,8 +23142,8 @@ function garagePanelHtml(panelTheme) {
       queueLog('Login: automatic refresh cancelled; the login screen is yours until you leave it.');
     }
 
-    // Cancel no deja un hueco mudo: el aviso desaparece, pero queda unos
-    // segundos la confirmacion de que el bot no va a recargar ni pulsar SSO.
+    // Cancel does not leave a mute gap: the notice disappears, but the
+    // confirmation that the bot will not reload or press SSO stays for a few seconds.
     function showLoginCancelledNotice(
       text = 'Auto-refresh off. Sign in manually; the bot will wait on this screen.',
       marker = 'cancelled',
@@ -23223,10 +23262,10 @@ function garagePanelHtml(panelTheme) {
     }
 
 
-    // El presupuesto corto evita un bucle de recargas, pero no debe convertir
-    // el login en una parada definitiva: pasados unos minutos se vuelve a
-    // intentar el mismo SSO recordado, sin escribir credenciales ni cambiar de
-    // proveedor. Asi una caida de red o un SSO lento no exige que estes delante.
+    // The short budget prevents a reload loop, but must not turn
+    // login into a definitive stop: after a few minutes the same remembered SSO
+    // is tried again, without writing credentials or changing
+    // provider. So a network drop or a slow SSO does not require you to be there.
     function clearLoginRetry() {
       if (loginRetryTimer) {
         clearLater(loginRetryTimer);
@@ -23236,9 +23275,9 @@ function garagePanelHtml(panelTheme) {
       store.remove(LOGIN_RETRY_KEY);
     }
 
-    // Se ejecuta cuando vence la espera. Si la pestaña ya no esta en /login,
-    // vuelve a entrar en ella: el SSO solo se puede pulsar alli. Es una
-    // navegacion normal, no un clic ni una credencial.
+    // It runs when the wait expires. If the tab is no longer on /login,
+    // it enters it again: SSO can only be pressed there. It is a
+    // normal navigation, not a click or a credential.
     function fireLoginRetry() {
       store.remove(LOGIN_RETRY_KEY);
       if (loginManualHold) return;
@@ -23251,8 +23290,8 @@ function garagePanelHtml(panelTheme) {
         return;
       }
 
-      // Se vuelve a dar margen al SSO. El pendiente se renueva para que la
-      // vuelta correcta tambien rearme la cola.
+      // The SSO is given margin again. The pending is renewed so the
+      // correct return also re-arms the queue.
       store.remove(LOGIN_RELOAD_KEY);
       store.set('reloginAttempts', 0);
       store.set('reloginPending', { at: Date.now(), afk: true });
@@ -23263,9 +23302,9 @@ function garagePanelHtml(panelTheme) {
 
       const label = SSO_LABEL[ssoProvider()];
       if (!location.pathname.startsWith('/login')) {
-        // `navigate` ignora la orden si ya hay otra redireccion en vuelo. La
-        // cita no se puede perder por eso: se reprograma corta y se reintenta
-        // cuando el navegador este libre.
+        // `navigate` ignores the order if another redirect is already in flight. The
+        // appointment cannot be lost because of that: it is rescheduled short and retried
+        // when the browser is free.
         if (redirecting) {
           queueLog('Login: retry due while another redirect is in flight; retrying in 1 min.');
           scheduleLoginRetry(60000);
@@ -23282,9 +23321,9 @@ function garagePanelHtml(panelTheme) {
       handleLoginPage();
     }
 
-    // Adelanta la cita desde el panel del garaje. Con sesion viva solo retira
-    // la cita; con una redireccion en vuelo, fireLoginRetry la reprograma. El
-    // proveedor recordado no se toca y nunca se escriben credenciales.
+    // Moves the appointment forward from the garage panel. With a live session it only
+    // removes the appointment; with a redirect in flight, fireLoginRetry reschedules it.
+    // remembered provider is not touched and credentials are never written.
     function retryLoginNow() {
       if (!loginRetryAt) return false;
       if (signedIn()) {
@@ -23302,8 +23341,8 @@ function garagePanelHtml(panelTheme) {
       return true;
     }
 
-    // `at` permite restaurar una fecha guardada tras una recarga; sin el se
-    // programa la espera completa de CONFIG.queue.loginRetryMs.
+    // `at` allows restoring a saved date after a reload; without it the
+    // schedules the full CONFIG.queue.loginRetryMs wait.
     function scheduleLoginRetry(delayMs = CONFIG.queue.loginRetryMs, at = 0) {
       if (loginRetryTimer || loginManualHold) return false;
       if (!(CONFIG.queue.loginRetryMs > 0) && !at) return false;
@@ -23325,8 +23364,8 @@ function garagePanelHtml(panelTheme) {
       return true;
     }
 
-    // Una recarga o una navegacion no deben perder la cita. Si la fecha ya
-    // vencio, el trabajador la dispara de inmediato.
+    // A reload or navigation must not lose the appointment. If the date already
+    // expired, the worker fires it immediately.
     function restoreLoginRetry() {
       if (loginRetryTimer || loginManualHold) return false;
       const at = Number(store.get(LOGIN_RETRY_KEY, 0)) || 0;
@@ -23348,9 +23387,9 @@ function garagePanelHtml(panelTheme) {
     };
     window.__ntaDebug.loginRetryNow = () => retryLoginNow();
 
-    // Un login atascado (sin boton, o que vuelve a /login tras pulsar el SSO)
-    // se recarga solo. El presupuesto vive en sessionStorage, asi que sobrevive
-    // a la recarga y no puede convertirse en un bucle.
+    // A stuck login (no button, or returning to /login after pressing SSO)
+    // reloads itself. The budget lives in sessionStorage, so it survives
+    // the reload and cannot become a loop.
     function reloadLoginPage(why) {
       if (loginReloadTimer) return;
 
@@ -23440,10 +23479,10 @@ function garagePanelHtml(panelTheme) {
       if (store.get('reloginAttempts', 0) !== 0) store.set('reloginAttempts', 0);
     }
 
-    // Una sesion confirmada salda el presupuesto de un login atascado: los
-    // intentos, las recargas y el aviso de rendicion. Si la sesion vuelve a
-    // caer dentro de los 30 min, el bot tiene margen otra vez en vez de pedir
-    // ayuda con el contador ya gastado. Se hace una sola vez por carga.
+    // A confirmed session settles the stuck-login budget: the
+    // attempts, reloads and surrender notice. If the session drops again
+    // within 30 min, the bot has margin again instead of asking
+    // for help with the counter already spent. It is done once per load.
     function clearLoginRecovery() {
       if (loginRecoveryCleared) return;
       loginRecoveryCleared = true;
@@ -23471,18 +23510,18 @@ function garagePanelHtml(panelTheme) {
     };
 
     function handleLoginPage() {
-      // Cancelar el aviso es una orden para esta carga: no se vuelve a
-      // recargar ni a pulsar un SSO hasta que el humano navegue.
+      // Cancelling the notice is an order for this load: it does not reload
+      // or press an SSO again until the human navigates.
       if (loginManualHold) return;
 
       if (!loginSeenAt) {
         loginSeenAt = Date.now();
-        // Un login nuevo vuelve a habilitar la limpieza al confirmar la sesion.
+        // A new login enables cleanup again when the session is confirmed.
         loginRecoveryCleared = false;
       }
 
-      // El motivo viene en el hash (#timeout-2, #expired...): una linea en el
-      // log explica por que aparecio esta pantalla sin tener que adivinarlo.
+      // The reason comes in the hash (#timeout-2, #expired...): one line in the
+      // log explains why this screen appeared without having to guess.
       const reason = loginReasonFromHash(location.hash);
       if (reason && reason !== loginReasonNoted) {
         loginReasonNoted = reason;
@@ -23492,13 +23531,13 @@ function garagePanelHtml(panelTheme) {
         queueLog('Login page: no expiry marker; the bot still tries the last sign-in when you are not touching it.');
       }
 
-      // Vuelta del SSO (code/state en la URL): la sesion se esta creando. No se
-      // pulsa nada aqui para no interrumpir el callback con un segundo intento.
+      // SSO return (code/state in the URL): the session is being created. Nothing
+      // is pressed here so the callback is not interrupted with a second attempt.
       if (/[?&](code|state)=/.test(location.search)) return;
 
-      // "Siempre": ya no se exige el hash de caducidad ni que el bot estuviera
-      // armado. Si has tocado la pantalla hace poco se te deja terminar; pasado
-      // el respiro, el bot toma el relevo y prueba el ultimo login.
+      // "Always": the expiry hash is no longer required, nor that the bot was
+      // armed. If you touched the screen recently you are left to finish; after
+      // the rest, the bot takes over and tries the last login.
       if (loginHumanAt && Date.now() - loginHumanAt < CONFIG.queue.loginHumanHoldMs) return;
 
       const target = resolveLoginTarget();
@@ -23511,29 +23550,29 @@ function garagePanelHtml(panelTheme) {
         return;
       }
 
-      // El sitio deja /login#timeout-... cuando la sesion ya no vale. Pulsar
-      // el SSO sobre esa pantalla muerta no devuelve sesion: primero se quita
-      // el hash y se recarga; el pase siguiente ya entra limpio y pulsa el SSO.
+      // The site leaves /login#timeout-... when the session is no longer valid. Pressing
+      // SSO on that dead screen does not return a session: first the
+      // hash is removed and the page reloads; the next pass enters clean and presses SSO.
       if (/^#timeout\b/i.test(location.hash)) {
         if (location.hash !== loginTimeoutHash) {
           loginTimeoutHash = location.hash;
           queueLog(`Login: timeout page; refreshing before trying ${label}.`);
-          try { history.replaceState(null, '', location.pathname + location.search); } catch { /* url bloqueada */ }
+          try { history.replaceState(null, '', location.pathname + location.search); } catch { /* URL blocked */ }
         }
         if (!loginReloadTimer) reloadLoginPage('the login page carried a timeout marker');
         if (loginReloadTimer) {
           showLoginRefreshBadge(label);
           return;
         }
-        // Sin presupuesto de recargas: se intenta el SSO en esta pantalla y el
-        // aviso de presupuesto agotado se queda visible mientras tanto.
+        // Without reload budget: SSO is tried on this screen and the
+        // budget-spent notice stays visible meanwhile.
       }
 
       if (manualLast) {
         noteLoggedOut();
         noteManualRelogin();
-        // Un formulario roto (sin campo de contrasena) no se puede enviar:
-        // recargarlo es lo unico que puede desatascarlo.
+        // A broken form (without a password field) cannot be submitted:
+        // reloading it is the only thing that can unstick it.
         if (!loginFormPresent()) reloadLoginPage('the login form is missing');
         return;
       }
@@ -23556,8 +23595,8 @@ function garagePanelHtml(panelTheme) {
 
       const button = target.button;
       if (!button) {
-        // La pagina no pinta el boton (marco a medias, marcado nuevo): se
-        // recarga para desatascarla, con presupuesto para no entrar en bucle.
+        // The page does not paint the button (half frame, new markup): it
+        // reloads to unstick it, with a budget so it does not loop.
         if (Date.now() - loginSeenAt >= CONFIG.queue.loginNoButtonMs) {
           reloadLoginPage(`the ${label} sign-in button is missing`);
         }
@@ -23567,7 +23606,7 @@ function garagePanelHtml(panelTheme) {
       const attempts = store.get('reloginAttempts', 0);
       if (attempts >= CONFIG.queue.reloginMaxAttempts) {
         if (canReloadLogin()) {
-          // El SSO no devolvio sesion: recargar y reintentar en vez de rendirse.
+          // SSO did not return a session: reload and retry instead of giving up.
           store.set('reloginAttempts', 0);
           reloadLoginPage(`${label} did not return a session after ${attempts} attempts`);
         } else if (!reloginGaveUp) {
@@ -23575,8 +23614,8 @@ function garagePanelHtml(panelTheme) {
           queueLog(`${label} did not return a session after ${attempts} attempts and the login reloads are spent; sign in yourself and the bot carries on.`);
           storeNotice(`${label} did not return a session: sign in yourself and the bot resumes on its own.`);
         }
-        // Tras el margen corto, otro intento desatendido. No cambia de SSO: si
-        // el recordado no esta o no devuelve sesion, esto no inventa acceso.
+        // After the short margin, another unattended attempt. It does not change SSO: if
+        // the remembered one is not there or does not return a session, this invents no access.
         scheduleLoginRetry();
         return;
       }
@@ -23599,17 +23638,17 @@ function garagePanelHtml(panelTheme) {
       queueLog(`Login: pressing «${controlLabel(button)}» in ${(delay / 1000).toFixed(1)}s.`);
     }
 
-    // Vuelta de un re-login automatico: si el bot estaba en marcha cuando cayo
-    // la sesion, se vuelve a armar para que la cola retome las carreras sola.
+    // Return from an automatic re-login: if the bot was running when the
+    // session dropped, it is armed again so the queue resumes races by itself.
     function resumeAfterRelogin() {
       const pending = store.get('reloginPending', null);
       if (!pending) return;
 
       const attempts = store.get('reloginAttempts', 0);
       store.remove('reloginPending');
-      // Un login manual puede llegar mucho despues de que el bot se rindiera:
-      // se rearma la cola igualmente dentro de un margen razonable. La ventana
-      // corta sigue midiendo los intentos automaticos, no la vuelta del humano.
+      // A manual login can arrive long after the bot gave up:
+      // the queue is re-armed anyway within a reasonable margin. The short
+      // window still measures the automatic attempts, not the human return.
       if (Date.now() - pending.at > CONFIG.queue.reloginResumeMs) return;
 
       clearReloginAttempts();
@@ -23623,18 +23662,18 @@ function garagePanelHtml(panelTheme) {
       loginReloadAt = 0;
       loginManualHold = false;
       hideLoginRefreshBadge();
-      // Recuperar la sesion no salta una parada terminal ni la pausa manual
-      // que deja «Clear ban»: la cola sigue quieta hasta un Resume explicito.
+      // Recovering the session does not skip a terminal stop or the manual pause
+      // left by "Clear ban": the queue stays quiet until an explicit Resume.
       const resumeQueue = !stoppedRecently() && !banClearHeld();
       if (resumeQueue) setArmed(true);
       clearLoginRetry();
 
-      // El aviso cambia segun lo que paso de verdad: si se llego a pulsar el
-      // SSO, se dice; si la sesion simplemente seguia viva (la app reboto de
-      // /login sola), no se atribuye nada al proveedor.
+      // The notice changes with what really happened: if SSO was
+      // pressed, it says so; if the session simply stayed alive (the app bounced
+      // back from /login by itself), nothing is attributed to the provider.
       const provider = ssoProvider();
-      // Un re-login automatico correcto renueva el recuerdo: la proxima caida
-      // vuelve a usar el mismo proveedor aunque hayan pasado semanas.
+      // A correct automatic re-login renews the memory: the next drop
+      // uses the same provider again even if weeks have passed.
       if (attempts > 0) disk.set(LOGIN_MEMORY_KEY, JSON.stringify({ method: provider, at: Date.now() }));
       const label = SSO_LABEL[provider];
       const via = attempts > 0 ? ` through ${label}` : '';
@@ -23647,9 +23686,9 @@ function garagePanelHtml(panelTheme) {
 
 
     function noteDqBlock() {
-      // Un «Race Now» ya programado dispara por detras del aviso (el modal no
-      // bloquea el clic, solo tapa): la carrera se abre, vuelve el modal y el
-      // rebote suma. Se cancela aqui, que es donde se sabe que hay castigo.
+      // An already scheduled "Race Now" fires behind the notice (the modal does not
+      // block the click, it only covers it): the race opens, the modal returns and the
+      // bounce adds up. It is cancelled here, which is where it is known that there is a punishment.
       clearRaceNow();
       if (dqPressTimer) {
         clearLater(dqPressTimer);
@@ -23661,20 +23700,20 @@ function garagePanelHtml(panelTheme) {
       const until = blockUntil();
       if (until > Date.now()) return until;
 
-      // La espera ya vencio y el aviso sigue en pantalla. Puede que el castigo
-      // este levantado y lo que quede sea la pantalla vieja: se recarga una vez
-      // para mirar ANTES de doblar la espera. Sin esto el aviso se relee
-      // identico en cada vuelta, la espera dobla sola (15 -> 30 -> 60 -> 90) y
-      // la cuenta se queda aguantando un castigo que ya no existe sin llegar a
-      // comprobarlo nunca.
+      // The wait has expired and the notice is still on screen. The punishment may
+      // be lifted and what remains may be the old screen: it reloads once
+      // to check BEFORE doubling the wait. Without this the notice is read
+      // identically on every round, the wait doubles by itself (15 -> 30 -> 60 -> 90) and
+      // the account is left enduring a punishment that no longer exists without
+      // checking it never.
       const checkedAt = Number(disk.get(DQ_BLOCK_CHECKED_AT, 0)) || 0;
 
-      // Una comprobacion vale solo para la espera en la que se hizo: se hace con
-      // la espera ya vencida, asi que su hora queda por delante de `until`. Una
-      // marca de un bloqueo anterior no cuenta, y por eso no hace falta borrarla
-      // por tiempo: aquel borrado a los 60 s se llevaba por delante la etapa con
-      // el castigo todavia vivo (basta con quedarse en el garaje, donde el aviso
-      // no se pinta).
+      // A check counts only for the wait in which it was made: it is done with
+      // the wait already expired, so its time is ahead of `until`. A
+      // mark from a previous block does not count, and that is why it need not be cleared
+      // by time: that 60 s clear took away the stage with
+      // the punishment still alive (staying in the garage is enough, where the notice
+      // is not painted).
       const alreadyChecked = until > 0 && checkedAt >= until;
 
       if (until && !alreadyChecked && !dqBlockReloaded) {
@@ -23686,14 +23725,14 @@ function garagePanelHtml(panelTheme) {
         return until;
       }
 
-      // La comprobacion es de hace un momento: la esta haciendo otra pestana (o
-      // esta pagina acaba de recargar y aun no pinto el aviso). Escalar aqui era
-      // duplicar el castigo por detras de una recarga ajena.
+      // The check is from a moment ago: another tab is doing it (or
+      // this page just reloaded and has not painted the notice yet). Escalating here was
+      // duplicating the punishment behind someone else reload.
 
-      // La espera vencio, se miro y el aviso sigue ahi: se dobla. La etapa va en
-      // localStorage porque el tipador la lee y la escribe tambien (con
-      // sessionStorage cada mitad llevaba su propia cuenta y los dos paneles
-      // ensenaban esperas distintas).
+      // The wait expired, it was checked and the notice is still there: it doubles. The stage goes in
+      // localStorage because the typer reads and writes it too (with
+      // sessionStorage each half kept its own count and the two panels
+      // showed different waits).
       if (alreadyChecked && Date.now() - checkedAt < 8000) return until;
 
       const stage = Math.max(0, Number(disk.get(DQ_BLOCK_STAGE, 0)) || 0);
@@ -23714,8 +23753,8 @@ function garagePanelHtml(panelTheme) {
     function clearDqModal(cachedText) {
       if (!document.body) return false;
 
-      // El tick lee el modal una vez y comparte el texto con handleModal: leer
-      // dos veces los mismos nodos fuerza dos veces el layout de la pagina.
+      // The tick reads the modal once and shares the text with handleModal: reading
+      // the same nodes twice forces the page layout twice.
       const text = cachedText === undefined ? modalText() : cachedText;
       if (!looksDisqualified(text)) {
         dqPressAt = 0;
@@ -23723,9 +23762,9 @@ function garagePanelHtml(panelTheme) {
         return false;
       }
 
-      // Castigo por racha: no se pulsa nada hasta que pase. Antes se cerraba el
-      // modal yendo al garaje, y el garaje abria otra carrera que volvia al
-      // mismo aviso: una vuelta cada pocos segundos durante todo el castigo.
+      // Streak punishment: nothing is pressed until it passes. It used to close the
+      // modal by going to the garage, and the garage opened another race that returned to the
+      // same notice: one round every few seconds for the whole punishment.
       if (looksDqBlocked(text)) {
         noteDqBlock();
         return true;
@@ -23733,10 +23772,10 @@ function garagePanelHtml(panelTheme) {
 
       const target = dqButton();
 
-      // Modal aun sin botones (esta pintandose): se reintenta en el proximo tick.
+      // Modal still without buttons (it is painting): it retries on the next tick.
       if (!target) return true;
 
-      // Ya se intento cerrar varias veces y sigue ahi: se sale por el garaje.
+      // Closing has been tried several times and it is still there: it exits through the garage.
       if (dqPressTries >= 3 && !location.pathname.startsWith('/garage')) {
         queueWhy('The disqualification modal will not close: going to the garage.');
         navigate('/garage');
@@ -23754,14 +23793,14 @@ function garagePanelHtml(panelTheme) {
 
       dqPressTimer = later(() => {
         dqPressTimer = null;
-        // El aviso puede haber cambiado a «Too Many Disqualifications» mientras
-        // esperabamos: ese cierre ya no vale y no se pulsa nada.
+        // The notice may have changed to "Too Many Disqualifications" while
+        // we waited: that close is no longer valid and nothing is pressed.
         if (blockUntil() > Date.now()) return;
-        // El modal puede haberse repintado mientras se esperaba: se busca de
-        // nuevo, en vez de pulsar el nodo viejo (que ya no esta en el documento).
+        // The modal may have repainted while waiting: it is looked up
+        // again, instead of pressing the old node (which is no longer in the document).
         const fresh = dqButton();
         if (!fresh) {
-          dqPressAt = 0;   // desaparecio o se esta repintando: siguiente latido
+          dqPressAt = 0;   // disappeared or repainting: next heartbeat
           return;
         }
         queuePress('dqModal', fresh);
@@ -23771,26 +23810,26 @@ function garagePanelHtml(panelTheme) {
     }
 
     async function tick() {
-      // Eleccion de copia en esta ventana: la que no manda no pulsa nada.
+      // Choice of copy in this window: the one not in charge presses nothing.
       if (!refreshQueueRole()) return;
 
-      // Offline no se pulsa nada que dependa del servidor (ni Race Now, ni
-      // Continue, ni la caja). El estado visible lo explica y el evento online
-      // vuelve a llamar a loop() sin esperar al latido frenado.
+      // Offline nothing that depends on the server is pressed (neither Race Now, nor
+      // Continue, nor the box). The visible state explains it and the online event
+      // calls loop() again without waiting for the slowed heartbeat.
       if (!onlineNow()) {
         clearContinue();
         clearRaceNow();
         return;
       }
 
-      // Una cuenta cerrada no tiene nada que automatizar: no se pulsa ningun
-      // boton del modal, ni se abre una carrera para volver a chocar.
+      // A closed account has nothing to automate: no modal button is
+      // pressed, nor is a race opened to crash again.
       if (terminalBanNoted) return;
 
-      // Farmeo AFK: la cola sigue trabajando con la pestana oculta (el reloj
-      // Worker evita el clamp de 1 s). Solo con el modo apagado se limita a la
-      // sesion: el aviso de caducidad y la renovacion del token no pueden
-      // esperar a que vuelvas, y sin carrera viva una recarga no rompe nada.
+      // AFK farming: the queue keeps working with the tab hidden (the Worker
+      // clock avoids the 1 s clamp). Only with the mode off is it limited to the
+      // session: the expiry notice and token renewal cannot
+      // wait for you to return, and without a live race a reload breaks nothing.
       if (hiddenBlocked()) {
         const hiddenState = typerState();
         const racing = Boolean(hiddenState && !hiddenState.stopped
@@ -23802,73 +23841,73 @@ function garagePanelHtml(panelTheme) {
         return;
       }
 
-      // El modal de DQ se atiende antes que nada: es lo que dejaba la pagina
-      // clavada cuando el tipador estaba parado o de descanso. El texto se lee
-      // una sola vez por tick y se reutiliza al final.
+      // The DQ modal is handled before anything else: it is what left the page
+      // stuck when the typer was stopped or on a break. The text is read
+      // once per tick and reused at the end.
       const modal = modalText();
       if (handleTerminalBan(modal)) return;
       if (clearDqModal(modal)) return;
 
-      // El popup de Daily Challenge tambien cae en esta ventana: es el garaje
-      // quien lo ve al volver de la carrera.
+      // The Daily Challenge popup also falls in this window: the garage
+      // is what sees it when returning from the race.
       if (closeChallengePopup()) return;
 
       if (redirecting || !document.body) return;
 
-      // Aviso de sesion ("Logout Warning"): pulsarlo recarga la app y renueva
-      // la sesion. Mientras esta en pantalla, lo demas sobra.
+      // Session notice ("Logout Warning"): pressing it reloads the app and renews
+      // the session. While it is on screen, everything else is excess.
       if (handleSessionWarning()) return;
 
-      // Sin aviso, el token se renueva un poco antes de vencer: entre carreras
-      // una recarga es inocua y evita que la sesion caiga a mitad de la tanda.
+      // Without a notice, the token is renewed a little before expiring: between races
+      // a reload is harmless and prevents the session from dropping mid-run.
       if (refreshSessionBeforeExpiry()) return;
 
-      // Sin sesion no hay nada que automatizar: ni «Race Now», ni caja, ni
-      // navegaciones, ni recargas del vigilante. Antes el garaje de invitado se
-      // armaba solo y el sitio devolvia la misma pagina cada pocos segundos (se
-      // veia como recargas); encima, el boton de entrar no hacia nada porque el
-      // SSO se pulsaba dos veces. En /login manda handleLoginPage.
+      // Without a session there is nothing to automate: no "Race Now", no box, no
+      // navigations, no watchdog reloads. The guest garage used to
+      // arm itself and the site returned the same page every few seconds (it
+      // looked like reloads); on top of that, the login button did nothing because the
+      // SSO was pressed twice. On /login handleLoginPage rules.
       if (!location.pathname.startsWith('/login') && !signedIn()) {
         handleSignedOut();
         return;
       }
       signedOutNoted = false;
 
-      // Captcha resuelto: el modal espera un Continue que recarga la app. Se
-      // atiende antes que nada para no navegar por detras del modal.
+      // Captcha solved: the modal waits for a Continue that reloads the app. It is
+      // handled before anything else so it does not navigate behind the modal.
       if (clickCaptchaContinue(document)) return;
 
       const state = typerState();
       if (state) {
-        // En el garaje manda syncGaragePanel, no esta linea: un tipador parado
-        // que sigue publicando su estado desarmaba justo despues de que el
-        // garaje armara, y los dos se turnaban cada segundo (arma/desarma sin
-        // parar, con el panel parpadeando y sin abrir nunca carrera). Fuera de
-        // /race el boton de parar es del garaje.
+        // In the garage syncGaragePanel rules, not this line: a stopped typer
+        // that kept publishing its state disarmed right after the
+        // garage armed, and the two took turns every second (arm/disarm without
+        // stopping, with the panel blinking and never opening a race). Outside
+        // /race the stop button belongs to the garage.
         const racePage = location.pathname === '/race' || location.pathname.startsWith('/race/');
         if (terminalBanActive() || banClearHeld()) {
-          // Un baneo terminal (o su pausa manual) manda sobre el estado vivo
-          // del tipador: una pestana de carrera no puede rearmar la cola sola.
+          // A terminal ban (or its manual pause) rules over the live typer
+          // state: a race tab cannot re-arm the queue by itself.
           setArmed(false);
         } else if (racePage || !state.stopped) {
-          // Parado es parado: ya no hay un modo NORMAL que mirar aparte.
+          // Stopped is stopped: there is no NORMAL mode to look at separately.
           setArmed(!state.stopped);
         }
         if (state.typing || state.chars > 0) noteProgress();
       }
       if (noteTyperPublisher(state)) return;
 
-      // La captcha es la excepcion: su frase no consta en el bundle y puede
-      // venir fuera de un modal, asi que conserva el barrido completo del body.
-      // En una carrera viva el tipador ya vigila el CAPTCHA desde su marco. Leer
-      // `body.innerText` aqui cada segundo fuerza layout en la ventana padre y
-      // se nota como tirones justo mientras el juego esta pintando la carrera.
+      // The captcha is the exception: its phrase is not in the bundle and may
+      // come outside a modal, so it keeps the full body scan.
+      // In a live race the typer already watches the CAPTCHA from its frame. Reading
+      // `body.innerText` here every second forces layout in the parent window and
+      // is felt as jank right while the game is painting the race.
       const liveRace = Boolean(state && !state.stopped
         && (state.typing || state.chars > 0)
         && (location.pathname === '/race' || location.pathname.startsWith('/race/')));
       if (!liveRace) {
-        // `innerText` recorre el body y fuerza layout. La frase del CAPTCHA no
-        // cambia sola: una lectura cada 3 s basta y deja respirar al garaje.
+        // `innerText` walks the body and forces layout. The CAPTCHA phrase does not
+        // change by itself: one read every 3 s is enough and lets the garage breathe.
         const scanAt = Date.now();
         if (scanAt - captchaScanAt >= 3000) {
           captchaScanAt = scanAt;
@@ -23877,10 +23916,10 @@ function garagePanelHtml(panelTheme) {
         }
       }
 
-      // Otra pestaña tiene el lease: esta cola no abre carreras ni reclama la
-      // caja. Sigue atendiendo sesion, DQ y CAPTCHA, que son cosas de la pagina
-      // y no duplican una carrera. El lease caduca solo, asi que esta pestaña
-      // retoma el trabajo cuando la otra desaparezca.
+      // Another tab has the lease: this queue opens no races and claims no
+      // box. It keeps handling session, DQ and CAPTCHA, which are page things
+      // and do not duplicate a race. The lease expires by itself, so this tab
+      // resumes work when the other disappears.
       if (tabLeaseHeldByOther()) {
         if (!tabStandbyNoted) {
           tabStandbyNoted = true;
@@ -23894,10 +23933,10 @@ function garagePanelHtml(panelTheme) {
         queueLog('This tab has the turn again.');
       }
 
-      // El vigilante va despues de la sesion y de la captcha: un aviso de sesion
-      // o un CAPTCHA no son "nada se mueve" y no deben provocar una recarga que
-      // borre lo que hay en pantalla. El modal de "currently in a race" se deja
-      // para despues, como antes, para que su recuperacion siga siendo la ultima.
+      // The watchdog runs after the session and the captcha: a session notice
+      // or a CAPTCHA are not "nothing moves" and must not cause a reload that
+      // erases what is on screen. The "currently in a race" modal is left
+      // for later, as before, so its recovery stays last.
       watchStuck();
 
       if (handleModal(modal)) return;
@@ -23909,18 +23948,18 @@ function garagePanelHtml(panelTheme) {
       }
       loginSeenAt = 0;
 
-      // Fuera del login con el tipador trabajando: la sesion esta viva, asi que
-      // un re-login anterior queda saldado y el proximo cierre podra intentarlo
-      // de nuevo. Esto NO se hace estando en /login: alli el contador de
-      // intentos tiene que aguantar para no reintentar en bucle.
+      // Outside login with the typer working: the session is alive, so
+      // a previous re-login is settled and the next close can try it
+      // again. This is NOT done while on /login: there the attempt counter
+      // must hold so it does not retry in a loop.
       if (state && !state.stopped) clearReloginAttempts();
 
-      // Vuelta de un re-login automatico: si el bot estaba en marcha cuando
-      // cayo la sesion, se vuelve a armar y retoma las carreras solo.
+      // Return from an automatic re-login: if the bot was running when
+      // the session dropped, it is armed again and resumes races by itself.
       resumeAfterRelogin();
 
-      // Un login manual correcto tambien salda el presupuesto: la proxima
-      // caida no empieza con las recargas de la anterior ya gastadas.
+      // A correct manual login also settles the budget: the next
+      // drop does not start with the previous reloads already spent.
       clearLoginRecovery();
 
       // Daily Mystery Box: handled before anything else so a claim and a "Race
@@ -23941,15 +23980,15 @@ function garagePanelHtml(panelTheme) {
     async function loop() {
       if (loopRunning) return;
       loopRunning = true;
-      // Un nodo inesperado del sitio no puede tumbar el latido entero ni dejar
-      // de programar el siguiente ciclo oculto. El error queda en la consola y
-      // el proximo tick vuelve a intentarlo con la pagina ya repintada.
+      // An unexpected site node cannot bring down the whole heartbeat or stop
+      // scheduling the next hidden cycle. The error stays in the console and
+      // the next tick tries again with the page already repainted.
       try {
         onNavigate();
         syncGaragePanel();
         await tick();
-        // Si AFK y el keep-alive estan encendidos, se reintenta el audio
-        // suspendido sin esperar a otro clic; el throttle interno evita spam.
+        // If AFK and keep-alive are on, suspended audio is retried
+        // without waiting for another click; the internal throttle prevents spam.
         syncKeepAlive();
       } catch (error) {
         queueLog('Queue tick failed; retrying on the next beat.', error);
@@ -23957,9 +23996,9 @@ function garagePanelHtml(panelTheme) {
         loopRunning = false;
       }
 
-      // En segundo plano setInterval se clampa a 1/min: el reloj Worker mantiene
-      // el latido de la cola al ritmo normal para abrir la siguiente carrera a
-      // tiempo. Se reprograma solo mientras la pestana siga oculta.
+      // In the background setInterval is clamped to 1/min: the Worker clock keeps
+      // the queue heartbeat at the normal pace to open the next race on
+      // time. It reschedules itself while the tab stays hidden.
       if (backgroundFarm() && document.visibilityState === 'hidden' && !hiddenLoopQueued) {
         hiddenLoopQueued = true;
         preciseSleep(CONFIG.queue.tickMs).then(() => {
@@ -23969,12 +24008,12 @@ function garagePanelHtml(panelTheme) {
       }
     }
 
-    // Los atajos de mando viven en el tipador, dentro del marco de la carrera, y
-    // el teclado solo llega al documento que tiene el foco. Sin este puente habia
-    // que hacer clic DENTRO del iframe para que Alt+A/M/N hicieran algo: desde la
-    // pantalla de resultados o desde la pagina alrededor parecian muertos. Se
-    // reenvian a los marcos del mismo origen; Escape no se toca (cerrar dialogos
-    // del navegador no puede apagar el bot).
+    // The command shortcuts live in the typer, inside the race frame, and
+    // the keyboard only reaches the document that has focus. Without this bridge
+    // you had to click INSIDE the iframe for Alt+A/M/N to do anything: from the
+    // results screen or the page around it they seemed dead. They are
+    // forwarded to frames of the same origin; Escape is not touched (closing browser
+    // dialogs cannot turn the bot off).
     function forwardHotkeyToFrames(code, key) {
       const payload = {
         __ntaHotkey: true,
@@ -23990,10 +24029,10 @@ function garagePanelHtml(panelTheme) {
         const win = frame.contentWindow;
         if (!win) continue;
         try {
-          win.postMessage(payload, location.origin);   // solo mismo origen
+          win.postMessage(payload, location.origin);   // same origin only
           sent = true;
         } catch {
-          /* marco ajeno: no se toca */
+          /* foreign frame: not touched */
         }
       }
       return sent;
@@ -24008,8 +24047,8 @@ function garagePanelHtml(panelTheme) {
         return;
       }
 
-      // Alt+T y Alt+G viven en la ventana de arriba: el tema es global y el
-      // garaje solo existe aqui. No se reenvian al iframe.
+      // Alt+T and Alt+G live in the top window: the theme is global and the
+      // garage only exists here. They are not forwarded to the iframe.
       if (event.code === 'KeyT') {
         cycleTheme();
         event.preventDefault();
@@ -24024,13 +24063,13 @@ function garagePanelHtml(panelTheme) {
       if (forwardHotkeyToFrames(event.code, event.key)) event.preventDefault();
     }, true);
 
-    // Al pasar a segundo plano se cancelan las pulsaciones ya programadas: si no,
-    // el primer temporizador que sobrevive abre carrera nada mas volver (o antes)
-    // y esa carrera empieza sin manos. Al volver se reprograma todo con su pausa
-    // humana normal; el rato oculto tampoco cuenta como atasco.
-    // La red se trata como una puerta mas: al caer se cancelan los clics ya
-    // programados; al volver se despierta la cola de inmediato, sin esperar al
-    // intervalo que el navegador pueda tener frenado.
+    // When going to the background, already scheduled presses are cancelled: otherwise
+    // the first timer that survives opens a race right on return (or before)
+    // and that race starts without hands. On return everything is rescheduled with its normal
+    // human pause; the hidden time does not count as stuck either.
+    // The network is treated as one more door: when it drops, already
+    // scheduled clicks are cancelled; on return the queue wakes immediately, without waiting
+    // for the interval the browser may have slowed.
     addEventListener('offline', () => {
       clearContinue();
       clearRaceNow();
@@ -24047,8 +24086,8 @@ function garagePanelHtml(panelTheme) {
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
-        // Con el farmeo AFK las pulsaciones programadas se mantienen: si se
-        // cancelaran, cada cambio de pestana cortaria el encadenado.
+        // With AFK farming the scheduled presses are kept: if they were
+        // cancelled, every tab change would cut the chain.
         if (backgroundFarm()) return;
         clearContinue();
         clearRaceNow();
@@ -24062,8 +24101,8 @@ function garagePanelHtml(panelTheme) {
         return;
       }
       noteProgress();
-      // Al volver, el latido periodico puede venir frenado hasta un minuto:
-      // este tick inmediato reprograma las pulsaciones con su pausa normal.
+      // On return, the periodic heartbeat may be slowed by up to a minute:
+      // this immediate tick reschedules the presses with their normal pause.
       loop();
     });
 
@@ -24078,10 +24117,10 @@ function garagePanelHtml(panelTheme) {
   /* ==========================================================================
    * 15. STICKERS (INSIDE THE RACE)
    * ========================================================================== */
-  // Un sticker por carrera, con el reloj corriendo y una sola vez. `chance`
-  // queda en 100 por peticion expresa; el reto diario ya no necesita boost,
-  // pero se conserva para cuentas que tengan una configuracion antigua.
-  // Si el chat no esta montado cuando toca, el siguiente tick reintenta.
+  // One sticker per race, with the clock running and only once. `chance`
+  // stays at 100 by explicit request; the daily challenge no longer needs a
+  // boost, but it is kept for accounts with an old configuration. If the chat
+  // is not mounted when the time comes, the next tick retries.
   function stickerChallengePending() {
     if (CONFIG.stickers.challengeBoost === false) return null;
     try {
@@ -24094,12 +24133,12 @@ function garagePanelHtml(panelTheme) {
     }
   }
 
-  // El garaje puede tardar en escribir `user.challenges`; mientras tanto el
-  // contador se queda en 0 aunque el reto ya tenga carreras. Sin un tope, el
-  // boost mandaria stickers en todas las carreras del dia. El libro vive en la
-  // ventana de arriba (sobrevive a la recarga de cada carrera) y apunta el
-  // progreso visto al empezar y los envios hechos: al llegar a la meta se
-  // apaga aunque el progreso siga a 0.
+  // The garage can be slow to write `user.challenges`; meanwhile the counter
+  // stays at 0 even if the challenge already has races. Without a cap, the
+  // boost would send stickers in every race of the day. The ledger lives in
+  // the top window (it survives each race reload) and records the progress
+  // seen at the start and the sends made: at the goal it turns off even if
+  // progress is still 0.
   const localStickerBoost = {};
 
   function stickerBoostLedger() {
@@ -24109,7 +24148,7 @@ function garagePanelHtml(panelTheme) {
         top.__ntaStickerBoost = {};
       }
       if (top && top.__ntaStickerBoost) return top.__ntaStickerBoost;
-    } catch { /* otro origen */ }
+    } catch { /* cross-origin */ }
     return localStickerBoost;
   }
 
@@ -24152,8 +24191,8 @@ function garagePanelHtml(panelTheme) {
     let pending = false;
     let challengeNoted = false;
 
-    // El chat puede estar cerrado: si hay opciones visibles se usan esas y, si
-    // no, las ocultas (que es lo que hacia el script original).
+    // The chat may be closed: visible options are used when present, otherwise
+    // the hidden ones (which is what the original script did).
     const options = () => {
       const all = [...document.querySelectorAll('.raceChat-pickerOpt')];
       if (!all.length) return [];
@@ -24164,7 +24203,7 @@ function garagePanelHtml(panelTheme) {
     let lastIndex = -1;
 
     function send() {
-      // La espera pudo terminar con el turno ya cedido a otra copia.
+      // The wait may end after the turn was already handed to another copy.
       if (standbyActive()) return false;
       const opts = options();
       if (!opts.length) return false;
@@ -24175,8 +24214,8 @@ function garagePanelHtml(panelTheme) {
       } else {
         index = Math.floor(Math.random() * opts.length);
 
-        // Repetir el mismo sticker dos carreras seguidas canta mas que variar:
-        // con mas de una opcion se evita el anterior.
+        // Repeating the same sticker two races in a row stands out more than
+        // varying: with more than one option, the previous one is avoided.
         if (opts.length > 1 && index === lastIndex) {
           index = (index + 1 + Math.floor(Math.random() * (opts.length - 1))) % opts.length;
         }
@@ -24190,15 +24229,15 @@ function garagePanelHtml(panelTheme) {
     }
 
     setInterval(() => {
-      // Los stickers son automatizacion: parado no se manda nada, y apagarlos
-      // en TUNE debe surtir efecto sin recargar la pagina.
+      // Stickers are automation: nothing is sent while stopped, and turning
+      // them off in TUNE must take effect without reloading the page.
       if (!CONFIG.stickers.enabled) return;
       if (session.stopped) return;
-      // Otra copia lleva el teclado: un sticker desde la copia en espera es una
-      // accion duplicada y delata que hay dos instancias.
+      // Another copy holds the keyboard: a sticker from the standby copy is a
+      // duplicate action and reveals that two instances exist.
       if (standbyActive()) return;
 
-      // Carrera nueva: la sesion vuelve a cero y se permite otro sticker.
+      // New race: the session returns to zero and another sticker is allowed.
       if (session.chars === 0) {
         sentThisRace = false;
         return;
@@ -24206,9 +24245,9 @@ function garagePanelHtml(panelTheme) {
       if (sentThisRace || pending) return;
       if (!options().length) return;
 
-      // Se decide una sola vez por carrera, no en cada tick. `sentThisRace`
-      // solo se marca cuando el clic salio de verdad: si el chat aun no estaba
-      // montado, el siguiente tick reintenta en vez de perder la carrera.
+      // It is decided once per race, not on every tick. `sentThisRace` is only
+      // set when the click really happened: if the chat was not mounted yet,
+      // the next tick retries instead of losing the race.
       const challenge = stickerChallengePending();
       const plan = challenge ? stickerBoostPlan(challenge) : null;
       const boost = Boolean(plan && plan.boost);
@@ -24238,34 +24277,34 @@ function garagePanelHtml(panelTheme) {
 
 
   /* ==========================================================================
-   * 12.B GUARDIA: WPM IMPOSIBLE E INSTANCIAS DUPLICADAS
+   * 12.B GUARD: IMPOSSIBLE WPM AND DUPLICATE INSTANCES
    * ========================================================================== */
-  // Los dos fallos que no tienen red, y los dos salieron de la misma prueba: con
-  // dos copias del script inyectadas en la misma pestana, las dos mandaban teclas
-  // a la vez y el contador del juego se fue a 6696 WPM. Ese numero es justo lo
-  // que mira un anti-cheat.
+  // The two failures with no safety net, both from the same test: with two
+  // copies of the script injected into the same tab, both sent keys at once and
+  // the game counter jumped to 6696 WPM. That number is exactly what an
+  // anti-cheat looks at.
   //
-  //  - WPM imposible: se vigilan el HUD del juego (.dash-metrics, el numero que
-  //    se lleva el anti-cheat), el avance real de la carrera y lo que ha tecleado
-  //    esta copia. Si el que se dispara es el HUD mientras la medida propia es
-  //    normal, el aviso apunta a otra copia escribiendo. Si se dispara la medida
-  //    propia, la carrera se suelta y se abre un hueco largo (CONFIG.guard).
-  //  - Copias duplicadas: cada instancia deja un latido en el window del
-  //    documento y la eleccion decide cual escribe (electInstance). Las demas
-  //    esperan en silencio y toman el relevo si la primera desaparece. No hay
-  //    parada: antes dos copias se apagaban la una a la otra y una parada a mitad
-  //    de carrera dejaba la leccion sin teclas (DQ por inactividad).
+  //  - Impossible WPM: watch the game HUD (.dash-metrics, the number the
+  //    anti-cheat reads), the race's real progress and what this copy typed. If
+  //    the HUD spikes while this copy's own measure is normal, the warning points
+  //    at another copy typing. If the own measure spikes, the race is released and
+  //    a long gap opens (CONFIG.guard).
+  //  - Duplicate copies: every instance leaves a heartbeat in the document
+  //    window and the election decides which one writes (electInstance). The
+  //    others wait silently and take over if the first disappears. There is no
+  //    stop: two copies used to turn each other off and a mid-race stop left the
+  //    lesson without keys (inactivity DQ).
   //
-  // El turno entre tipadores vivos de distintos marcos lo pide la cola con
-  // window.top.__ntaStandby: es un prestamo con caducidad, no un apagon.
+  // The turn between live typers in different frames is requested by the queue
+  // through window.top.__ntaStandby: a loan with an expiry, not a shutdown.
 
   const INSTANCE_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const GUARD_REGISTRY = '__ntaInstances';
   const GUARD_STANDBY = '__ntaStandby';
   const TAB_LEASE = 'nta:tabLease';
   const TAB_LEASE_LOCK = 'nta:tab-lease';
-  // Un lease recien reclamado no es un lease de garaje: se le da un latido
-  // para marcarse como 'typing' antes de que otra carrera viva lo tome.
+  // A freshly claimed lease is not a garage lease: give it one heartbeat to be
+  // marked as 'typing' before another live race takes it.
   const TAB_TAKEOVER_GRACE_MS = 2500;
   const TAB_NAME_PREFIX = 'nta-tab:';
   const TYPING_LOCK = 'nta:typing';
@@ -24275,41 +24314,41 @@ function garagePanelHtml(panelTheme) {
   const TAB_ACTION_LOCK_WAIT_MS = 2000;
   const TAB_ACTION_LOCK_RETRY_MS = 20;
   const TAB_ACTION_LOCK_PASSES = Math.ceil(TAB_ACTION_LOCK_WAIT_MS / TAB_ACTION_LOCK_RETRY_MS);
-  let tabId = null;            // identidad de ESTE documento/pestaña
-  let typingLockHeld = false;  // esta pestaña tiene el Web Lock de tecleo
+  let tabId = null;            // identity of THIS document/tab
+  let typingLockHeld = false;  // this tab holds the typing Web Lock
   let typingLockRelease = null;
   let typingLockPending = null;
   let typingLockEpoch = 0;
-  let tabPrimary = false;      // false = el lease aun no se ha reclamado o es de otra pestaña
-  let typingRescueUntil = 0;   // ventana en la que una carrera viva recupera el teclado
-  let typingRescueAt = 0;      // ultimo rescate, para no repetir el aviso cada tick
+  let tabPrimary = false;      // false = the lease is not claimed yet or belongs to another tab
+  let typingRescueUntil = 0;   // window in which a live race recovers the keyboard
+  let typingRescueAt = 0;      // last rescue, to avoid repeating the notice every tick
   let tabRoleNoted = false;
-  let tabLeaseNoted = false;   // esta pestaña estuvo en espera por el lease
-  let guardId = null;          // id de esta copia en el registro del documento
-  let guardSince = 0;          // cuando se registro (desempate de la eleccion)
-  let guardReleased = false;   // solto el mando al pararse; al volver entra como nueva
-  let guardLeader = null;      // entrada con el turno ahora mismo (id, since, penSince)
-  let penSince = 0;            // cuando esta copia tomo el turno (0 = no lo tiene)
-  let primaryRole = true;      // false = otra copia de la misma pagina manda
-  let peerCount = 1;           // copias del script vivas en esta pagina
-  let roleCheckedAt = 0;       // ultima eleccion consultada (cada 250 ms)
-  let hudWarnedAt = 0;         // ultimo aviso de "el HUD no cuadra con lo mio"
-  let abandonRace = false;     // el guardia manda: esta carrera se suelta
-  let guardLastCheckAt = 0;    // el guardia mira como mucho cada 500 ms
-  let guardPaceAtStart = null; // ritmo con el que empezo la carrera en curso
-  const guardSamples = [];     // ultimas lecturas de WPM (techo sostenido)
+  let tabLeaseNoted = false;   // this tab was waiting for the lease
+  let guardId = null;          // this copy's id in the document registry
+  let guardSince = 0;          // when it registered (election tiebreak)
+  let guardReleased = false;   // released command on stop; on return it joins as new
+  let guardLeader = null;      // entry holding the turn right now (id, since, penSince)
+  let penSince = 0;            // when this copy took the turn (0 = it does not have it)
+  let primaryRole = true;      // false = another copy of the same page leads
+  let peerCount = 1;           // live script copies in this page
+  let roleCheckedAt = 0;       // last election check (every 250 ms)
+  let hudWarnedAt = 0;         // last warning that "the HUD does not match mine"
+  let abandonRace = false;     // the guard commands: release this race
+  let guardLastCheckAt = 0;    // the guard checks at most every 500 ms
+  let guardPaceAtStart = null; // pace the current race started at
+  const guardSamples = [];     // latest WPM readings (sustained ceiling)
 
-  // Identidad de la pestaña. NO se usa sessionStorage como fuente: Chrome
-  // copia su contenido al duplicar una pestaña, asi que dos pestañas podian
-  // compartir el mismo id y creerse las dos dueñas del lease. `window.name`
-  // sobrevive a la navegacion dentro de la pestaña pero no se copia al
-  // duplicarla; el iframe de la carrera comparte el id por window.top.
+  // Tab identity. sessionStorage is NOT used as the source: Chrome copies its
+  // contents when a tab is duplicated, so two tabs could share the same id and
+  // both believe they owned the lease. `window.name` survives navigation inside
+  // the tab but is not copied on duplicate; the race iframe shares the id through
+  // window.top.
   function newTabId() {
     try {
       if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
         return crypto.randomUUID();
       }
-    } catch { /* contexto sin crypto */ }
+    } catch { /* context without crypto */ }
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   }
 
@@ -24319,56 +24358,56 @@ function garagePanelHtml(panelTheme) {
     let id = '';
     try {
       if (window.top && window.top.__ntaTabId) id = String(window.top.__ntaTabId);
-    } catch { /* top de otro origen */ }
+    } catch { /* cross-origin top */ }
 
     if (!id && window.top === window) {
       try {
         const name = String(window.name || '');
         if (name.startsWith(TAB_NAME_PREFIX)) id = name.slice(TAB_NAME_PREFIX.length);
-      } catch { /* window.name bloqueado */ }
+      } catch { /* window.name blocked */ }
     }
     if (!id) id = newTabId();
 
     tabId = id;
-    try { if (window.top) window.top.__ntaTabId = id; } catch { /* top de otro origen */ }
+    try { if (window.top) window.top.__ntaTabId = id; } catch { /* cross-origin top */ }
     try {
       if (window.top === window) window.name = TAB_NAME_PREFIX + id;
     } catch { /* window.name bloqueado */ }
     return tabId;
   }
 
-  // El token es la prueba de que el lease sigue siendo de esta pestaña. Sin
-  // el, dos pestañas pueden leer el mismo hueco y creerse dueñas; con el, la
-  // que pierde la carrera atomica ve un token distinto y se aparta.
+  // The token is proof the lease still belongs to this tab. Without it, two tabs
+  // can read the same gap and both believe they own it; with it, the loser of the
+  // atomic race sees a different token and steps aside.
   function newLeaseToken() {
     try {
       if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
         return crypto.randomUUID();
       }
-    } catch { /* contexto sin crypto */ }
+    } catch { /* context without crypto */ }
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   }
 
-  // Las dos mitades de una pestaña (cola y iframe) comparten el token por el
-  // top, igual que comparten tabId. Dos pestañas distintas no lo comparten.
+  // Both halves of a tab (queue and iframe) share the token through the top,
+  // just as they share tabId. Two different tabs do not share it.
   function tabLeaseTokenForTab() {
     if (tabLeaseToken) return tabLeaseToken;
     try {
       if (window.top && window.top.__ntaLeaseToken) {
         tabLeaseToken = String(window.top.__ntaLeaseToken);
       }
-    } catch { /* top de otro origen */ }
+    } catch { /* cross-origin top */ }
     if (!tabLeaseToken) tabLeaseToken = newLeaseToken();
     try {
       if (window.top) window.top.__ntaLeaseToken = tabLeaseToken;
-    } catch { /* top de otro origen */ }
+    } catch { /* cross-origin top */ }
     return tabLeaseToken;
   }
 
-  // Web Locks es la exclusion real entre pestañas: localStorage solo sirve de
-  // estado visible y puede perder una carrera read-check-write. El lock se
-  // mantiene mientras esta promesa siga pendiente y se libera solo si la
-  // pestaña se cierra. Las pestañas que no lo consiguen no mandan teclas.
+  // Web Locks is the real cross-tab exclusion: localStorage only serves as
+  // visible state and can lose a read-check-write race. The lock is held while
+  // this promise stays pending and is released only if the tab closes. Tabs that
+  // do not get it send no keys.
   function typingLocksAvailable() {
     return Boolean(typeof navigator !== 'undefined' && navigator.locks
       && typeof navigator.locks.request === 'function');
@@ -24380,9 +24419,9 @@ function garagePanelHtml(panelTheme) {
     if (typingLockHeld) return Promise.resolve(true);
     if (typingLockPending) {
       if (!steal) return typingLockPending;
-      // Un intento normal que no ha vuelto no puede bloquear el rescate: se
-      // invalida y se pide el lock con steal. El callback viejo, si despierta,
-      // se suelta solo porque su epoch ya no coincide.
+      // A normal attempt that has not returned cannot block the rescue: it is
+      // invalidated and the lock is requested with steal. The old callback, if it
+      // wakes, releases itself because its epoch no longer matches.
       typingLockEpoch++;
       typingLockPending = null;
     }
@@ -24399,10 +24438,10 @@ function garagePanelHtml(panelTheme) {
 
       try {
         navigator.locks.request(TYPING_LOCK, steal ? { steal: true } : { ifAvailable: true }, async (lock) => {
-          // Un release() durante la peticion invalida esta adquisicion: al
-          // volver del callback el lock se suelta y no se toca el estado. Hay
-          // que resolver la promesa pendiente; si no, raceOnce quedaria
-          // esperando para siempre tras un panic/freeze en mitad del request.
+          // A release() during the request invalidates this acquisition: on
+          // return from the callback the lock is released and state is untouched.
+          // The pending promise must resolve; otherwise raceOnce would wait
+          // forever after a panic/freeze in the middle of the request.
           if (epoch !== typingLockEpoch) {
             finish(false);
             return;
@@ -24433,12 +24472,12 @@ function garagePanelHtml(panelTheme) {
     typingLockRelease = null;
     typingLockHeld = false;
     typingLockPending = null;
-    try { if (release) release(); } catch { /* ya liberado */ }
+    try { if (release) release(); } catch { /* already released */ }
   }
 
-  // El lease vive en localStorage porque es lo unico que ven todas las
-  // pestañas del perfil. No sustituye a la eleccion del window: la complementa.
-  // Un tipador de la pestaña A no puede mandar teclas si la pestaña B lo tiene.
+  // The lease lives in localStorage because it is all the profile's tabs can
+  // see. It does not replace the window election: it complements it. A typer in
+  // tab A cannot send keys while tab B holds it.
   let tabLeaseStorageError = false;
   let tabLeaseToken = '';
   function readTabLease() {
@@ -24463,9 +24502,9 @@ function garagePanelHtml(panelTheme) {
     return Boolean(lease && String(lease.tab) !== tabIdentity());
   }
 
-  // Un lease solo vale mientras su token siga siendo el de esta pestaña. La
-  // lectura puede ser vieja; el token es lo que impide que una copia que perdio
-  // la carrera siga actuando con el lease de la otra.
+  // A lease is valid only while its token still belongs to this tab. The read
+  // can be old; the token is what stops a copy that lost the race from acting on
+  // the other's lease.
   function tabLeaseOwned() {
     const lease = readTabLease();
     if (tabLeaseStorageError || !lease) return false;
@@ -24474,11 +24513,11 @@ function garagePanelHtml(panelTheme) {
       && String(lease.token || '') === tabLeaseToken;
   }
 
-  // true = esta pestaña puede actuar. El Web Lock es el punto de decision, no
-  // localStorage: dos pestañas pueden leer la misma clave vacia, pero solo una
-  // puede estar dentro de este callback. `ifAvailable` es deliberado: una
-  // accion que no consigue el turno ahora se salta y la cola la reintenta, en
-  // vez de esperar detras de una pestaña que puede estar ocupada.
+  // true = this tab may act. The Web Lock is the decision point, not
+  // localStorage: two tabs can read the same empty key, but only one can be
+  // inside this callback. `ifAvailable` is deliberate: an action that does not
+  // get the turn now is skipped and the queue retries it, instead of waiting
+  // behind a tab that may be busy.
   function claimTabLeaseAtomic(reason = '', force = false) {
     if (!typingLocksAvailable()) return Promise.resolve(false);
     let request;
@@ -24490,28 +24529,28 @@ function garagePanelHtml(panelTheme) {
           const tab = tabIdentity();
           const lease = readTabLease();
           if (tabLeaseStorageError) return false;
-          // Una carrera viva puede recuperar el turno de una pestaña de garaje
-          // que lo tenia sin estar escribiendo. No se pisa a otra pestaña que ya
-          // esta escribiendo (reason 'typing') salvo con force, que es el rescate
-          // explicito de una carrera que se quedo sin teclas.
+          // A live race can recover the turn from a garage tab that held it
+          // without typing. Do not override another tab that is already typing
+          // (reason 'typing') unless force is set, the explicit rescue of a race
+          // left without keys.
           if (lease && String(lease.tab) !== tab && !force) return false;
 
-          // Las dos mitades de esta pestaña comparten token. Una toma forzada
-          // desde otra pestaña recibe uno nuevo para invalidar al dueño anterior.
+          // Both halves of this tab share the token. A forced takeover from
+          // another tab gets a new one to invalidate the previous owner.
           let token = tabLeaseTokenForTab();
           if (lease && String(lease.tab) === tab && lease.token && !force) {
             token = String(lease.token);
             tabLeaseToken = token;
-            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top bloqueado */ }
+            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top blocked */ }
           } else if (force) {
             token = newLeaseToken();
             tabLeaseToken = token;
-            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top bloqueado */ }
+            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top blocked */ }
           }
 
-          // Un clic de cola no borra la marca de que esta pestaña es la que
-          // teclea: si lo hiciera, otra pestaña con carrera viva podria tomar el
-          // lease como si fuera una pestaña de garaje.
+          // A queue click does not erase the mark that this tab is the one
+          // typing: if it did, another tab with a live race could take the lease
+          // as if it were a garage tab.
           const nextReason = lease && String(lease.tab) === tab
             && String(lease.reason || '') === 'typing'
             ? 'typing'
@@ -24521,7 +24560,7 @@ function garagePanelHtml(panelTheme) {
           }));
           return true;
         } catch {
-          // Sin localStorage no se puede coordinar: no se actua ni se escribe.
+          // Without localStorage there is no coordination: do not act or write.
           return false;
         }
       });
@@ -24531,8 +24570,8 @@ function garagePanelHtml(panelTheme) {
     return request.catch(() => false);
   }
 
-  // Vista sincrona para diagnostico y para el check fail-closed. No concede
-  // nada: solo claimTabLeaseAtomic() escribe un lease nuevo.
+  // Synchronous view for diagnostics and the fail-closed check. It grants
+  // nothing: only claimTabLeaseAtomic() writes a new lease.
   function claimTabLease() {
     return tabLeaseOwned();
   }
@@ -24573,38 +24612,37 @@ function garagePanelHtml(panelTheme) {
     return false;
   }
 
-  // El lease nombra una PESTAÑA, no una mitad: la cola de arriba y el tipador
-  // del marco comparten tabId, y cualquiera de las dos puede soltarlo al parar
-  // o al cerrarse la pestaña. Antes solo lo borraba la mitad que lo habia
-  // escrito; si lo tenia la otra, la pestaña se iba con el lease puesto y la
-  // siguiente esperaba los 15 s de caducidad. `force` sigue existiendo para el
-  // debug: sin el, una pestaña nunca puede borrar el lease de otra.
+  // The lease names a TAB, not a half: the top queue and the frame typer share
+  // tabId, and either can release it on stop or when the tab closes. It used to
+  // be deleted only by the half that wrote it; if the other half held it, the tab
+  // left with the lease set and the next one waited out the 15 s expiry. `force`
+  // still exists for debug: without it, one tab can never delete another's lease.
   function releaseTabLease(force = false) {
     try {
       const raw = localStorage.getItem(TAB_LEASE);
       if (!raw) return false;
       const lease = JSON.parse(raw);
       if (!lease) return false;
-      // La otra mitad de la misma pestaña puede soltar el lease sin token (una
-      // instalacion vieja o el harness) o con el token compartido. Una copia
-      // parada que ya limpio su token no puede borrar el lease que acaba de
-      // reclamar la copia viva de la misma pestaña.
+      // The other half of the same tab can release the lease without a token (an
+      // old install or the harness) or with the shared token. A stopped copy that
+      // already cleared its token cannot delete the lease the live copy of the
+      // same tab has just claimed.
       if (!force) {
         if (String(lease.tab) !== tabIdentity()) return false;
         if (lease.token && String(lease.token) !== tabLeaseToken) return false;
       }
       localStorage.removeItem(TAB_LEASE);
       tabLeaseToken = '';
-      try { if (window.top) delete window.top.__ntaLeaseToken; } catch { /* top bloqueado */ }
+      try { if (window.top) delete window.top.__ntaLeaseToken; } catch { /* top blocked */ }
       return true;
     } catch {
       return false;
     }
   }
 
-  // Renueva el vencimiento sin cambiar de titular: conserva el `id` de la mitad
-  // que reclamo el turno y solo mueve `at`. No crea un lease nuevo, asi que una
-  // pestaña parada no se queda el turno, y nunca toca el de otra pestaña.
+  // Renew the expiry without changing holders: keep the `id` of the half that
+  // claimed the turn and move only `at`. It creates no new lease, so a stopped
+  // tab does not keep the turn, and it never touches another tab's.
   function renewTabLease() {
     try {
       if (!tabLeaseOwned()) return false;
@@ -24630,27 +24668,27 @@ function garagePanelHtml(panelTheme) {
       mine: Boolean(lease && String(lease.tab) === tab),
       owned: tabLeaseOwned(),
       at: lease ? Number(lease.at) : 0,
-      // Tiempo que le queda al titular antes de que otra pestaña pueda tomar
-      // el relevo. Negativo o 0 = ya caducado (readTabLease lo ignora).
+      // Time left for the holder before another tab can take over. Negative or
+      // 0 = already expired (readTabLease ignores it).
       expiresInMs: lease
         ? Math.max(0, CONFIG.guard.tabLeaseStaleMs - (Date.now() - Number(lease.at)))
         : 0,
     };
   }
 
-  // Latido del lease por el reloj Worker. El `setInterval` del panel se frena a
-  // 1/min cuando la pestaña lleva un rato oculta y el lease caduca a los 15 s:
-  // el farmeo AFK perdia el turno frente a otra pestaña abierta aunque siguiera
-  // corriendo. Este latido no se frena; solo renueva el lease que ya es de esta
-  // pestaña (ver `renewTabLease`), asi que parada no lo resucita.
+  // Lease heartbeat on the Worker clock. The panel `setInterval` slows to 1/min
+  // once the tab has been hidden for a while and the lease expires after 15 s:
+  // AFK farming lost the turn to another open tab even while it kept running.
+  // This beat is not throttled; it renews only the lease this tab already owns
+  // (see `renewTabLease`), so a stopped tab cannot revive it.
   let leaseBeatQueued = false;
   function leaseBeat() {
     if (leaseBeatQueued) return;
     leaseBeatQueued = true;
     preciseSleep(4000).then(() => {
       leaseBeatQueued = false;
-      // Una copia parada no reclama el turno: su refreshRole ya lo solto y el
-      // latido no debe resucitarlo mientras la copia viva sigue escribiendo.
+      // A stopped copy does not claim the turn: its refreshRole already released
+      // it and the beat must not revive it while the live copy keeps typing.
       if (!session.stopped) {
         if (tabLeaseOwned()) renewTabLease();
         else claimTabLeaseAtomic('lease beat', false);
@@ -24659,11 +24697,11 @@ function garagePanelHtml(panelTheme) {
     });
   }
 
-  // Eleccion entre copias de la misma pagina: una escribe, las demas esperan.
+  // Election among copies of the same page: one writes, the rest wait.
   function refreshRole() {
-    // Una copia parada no retiene el mando: se borra del registro y la que
-    // sigue viva toma el relevo en su siguiente latido. Al volver entra como
-    // la mas nueva, para no quitarle el turno a la que ya estaba escribiendo.
+    // A stopped copy does not keep command: it is removed from the registry and
+    // the live one takes over on its next heartbeat. On return it joins as the
+    // newest, so it does not take the turn from the one already typing.
     if (session.stopped) {
       guardReleased = true;
       try {
@@ -24681,9 +24719,9 @@ function garagePanelHtml(panelTheme) {
       return false;
     }
 
-    // Volver de una parada no devuelve el mando por antiguedad: esta copia
-    // entra como la mas nueva y la que ya escribia lo conserva. Solo lo retoma
-    // cuando la otra desaparece o envejece.
+    // Returning from a stop does not restore command by seniority: this copy
+    // joins as the newest and the one already typing keeps it. It only retakes it
+    // when the other disappears or ages out.
     if (guardReleased) {
       guardReleased = false;
       guardSince = Date.now();
@@ -24698,15 +24736,15 @@ function garagePanelHtml(panelTheme) {
     );
     peerCount = count;
 
-    // Turno entre pestañas: la eleccion local decide QUE copia de esta pestaña
-    // escribe; el lease decide SI esta pestaña puede escribir. Las dos mitades
-    // de una misma pestaña comparten tabIdentity, asi que no compiten aqui.
+    // Turn between tabs: the local election decides WHICH copy of this tab
+    // writes; the lease decides WHETHER this tab may write. Both halves of one tab
+    // share tabIdentity, so they do not compete here.
     const wasTabPrimary = tabPrimary;
     const lease = readTabLease();
     const ownLease = tabLeaseOwned();
-    // Una pestaña con carrera viva manda sobre una pestaña de garaje que solo
-    // tiene el lease por haber pulsado Resume/Race Now. Si la otra pestaña ya
-    // esta escribiendo, no se toca: solo hay un teclado.
+    // A tab with a live race outranks a garage tab that holds the lease only
+    // because it pressed Resume/Race Now. If the other tab is already typing, it
+    // is not touched: there is only one keyboard.
     const leaseAge = lease ? Date.now() - Number(lease.at) : Infinity;
     const liveTakeover = Boolean(primary && !ownLease && raceIsLive()
       && String((lease && lease.reason) || '') !== 'typing'
@@ -24714,10 +24752,10 @@ function garagePanelHtml(panelTheme) {
     let tabTurn = false;
     if (primary) {
       tabTurn = ownLease;
-      // El claim es atomico y asincrono; el siguiente latido ve el token. Hasta
-      // entonces esta copia no teclea ni pulsa nada. Si el lease es nuestro pero
-      // un clic de cola le cambio el motivo, se vuelve a marcar como 'typing'
-      // para que otra pestaña no lo tome por un lease de garaje.
+      // The claim is atomic and asynchronous; the next heartbeat sees the token.
+      // Until then this copy types and clicks nothing. If the lease is ours but a
+      // queue click changed its reason, mark it as 'typing' again so another tab
+      // does not take it for a garage lease.
       if (!tabTurn || String((lease && lease.reason) || '') !== 'typing') {
         requestTabLeaseClaim('typing', liveTakeover);
       }
@@ -24730,10 +24768,10 @@ function garagePanelHtml(panelTheme) {
       tabLeaseNoted = false;
       log(`Pen: this copy #${shortId(guardId || INSTANCE_ID)} takes the turn.`);
     }
-    // El lock de tecleo pertenece al rol que acaba de decidir esta funcion. Si
-    // el turno se fue a otra copia/pestaña, se suelta aqui mismo: esperar al
-    // siguiente await del bucle dejaba una ventana en la que la pestaña en
-    // standby retenia el lock y la nueva dueña no podia escribir.
+    // The typing lock belongs to the role this function just decided. If the turn
+    // went to another copy/tab, release it here: waiting for the loop's next await
+    // left a window where the standby tab held the lock and the new owner could
+    // not type.
     if ((!primary || !tabTurn) && typingLockHeld) releaseTypingLock();
     if (liveTakeover && tabTurn) {
       log('A live race takes the typing turn from the other tab.');
@@ -24764,8 +24802,8 @@ function garagePanelHtml(panelTheme) {
 
     }
 
-    // El turno se cuenta desde que esta copia lo tomo, no desde que arranco:
-    // una copia vieja que vuelve no puede decir que lleva media hora mandando.
+    // The turn counts from when this copy took it, not from when it started: an
+    // old copy that returns cannot claim it has been leading for half an hour.
     if (primary && tabTurn) {
       if (!penSince) penSince = Date.now();
     } else {
@@ -24773,24 +24811,24 @@ function garagePanelHtml(panelTheme) {
     }
     guardLeader = leader || null;
 
-    // Se publica en la entrada propia para que la otra copia pueda decir
-    // "desde cuando" sin adivinar.
+    // Published in this copy's own entry so the other copy can say "since when"
+    // without guessing.
     try {
       const list = Array.isArray(window[GUARD_REGISTRY]) ? window[GUARD_REGISTRY] : [];
       const mine = list.find((item) => item && item.id === (guardId || INSTANCE_ID));
       if (mine) mine.penSince = penSince;
-    } catch { /* sin registro */ }
+    } catch { /* no registry */ }
 
     return primary;
   }
 
-  // El final del id identifica la copia sin llenar la fila con un UUID.
+  // The end of the id identifies the copy without filling the row with a UUID.
   function shortId(id) {
     return String(id || '').slice(-4) || '????';
   }
 
-  // "this #a1b2 · 5s": que copia tiene el turno y desde cuando. El id corto es
-  // el final de INSTANCE_ID; `this` es la copia que pinta el panel.
+  // "this #a1b2 · 5s": which copy holds the turn and since when. The short id is
+  // the end of INSTANCE_ID; `this` is the copy painting the panel.
   function penLabel() {
     if (!guardLeader) return '';
 
@@ -24803,22 +24841,22 @@ function garagePanelHtml(panelTheme) {
     return `${who} #${short}${age ? ` · ${age}` : ''}`;
   }
 
-  // Turno pedido por la cola cuando ve dos publicadores alternando en la misma
-  // pestana (dos tipadores vivos = las teclas se mandan dos veces). Es un aviso
-  // con caducidad, no una parada: el que sigue publicando manda, el otro espera,
-  // y en cuanto el aviso deja de refrescarse la copia en espera vuelve sola.
+  // Turn requested by the queue when it sees two publishers alternating in the
+  // same tab (two live typers = keys sent twice). It is a notice with an expiry,
+  // not a stop: the one still publishing leads, the other waits, and as soon as
+  // the notice stops refreshing the waiting copy returns on its own.
   function standbyOrder() {
     try {
       const flag = window[GUARD_STANDBY];
       if (flag && Date.now() - flag.at < CONFIG.guard.standbyHoldMs) return flag;
-    } catch { /* sin acceso */ }
+    } catch { /* no access */ }
 
     try {
       if (window.top !== window) {
         const flag = window.top[GUARD_STANDBY];
         if (flag && Date.now() - flag.at < CONFIG.guard.standbyHoldMs) return flag;
       }
-    } catch { /* marco inaccesible */ }
+    } catch { /* inaccessible frame */ }
 
     return null;
   }
@@ -24829,9 +24867,9 @@ function garagePanelHtml(panelTheme) {
     try { if (window.top !== window) window.top[GUARD_STANDBY] = flag; } catch { /* sin acceso */ }
   }
 
-  // Una carrera viva no puede quedarse esperando a una copia que no escribe.
-  // Se reclama el lease y se pide el turno para esta copia durante unos segundos;
-  // si la otra copia siguiera tecleando, el indice avanzaria y no se llega aqui.
+  // A live race cannot wait for a copy that does not type. Claim the lease and
+  // request the turn for this copy for a few seconds; if the other copy were
+  // still typing, the index would advance and this path would not be reached.
   function takeTypingTurn(reason) {
     const now = Date.now();
     if (now - typingRescueAt < 1000) return false;
@@ -24843,35 +24881,35 @@ function garagePanelHtml(panelTheme) {
         const flag = { keep: INSTANCE_ID, reason: reason || 'live race rescue', at: Date.now() };
         window[GUARD_STANDBY] = flag;
         if (window.top !== window) window.top[GUARD_STANDBY] = flag;
-      } catch { /* sin acceso */ }
-      // No se adelanta tabPrimary: el rescate ya desbloquea standbySnapshot y
-      // refreshRole debe ver la transicion para anunciar el relevo en el log.
+      } catch { /* no access */ }
+      // tabPrimary is not advanced: the rescue already unblocks standbySnapshot
+      // and refreshRole must see the transition to announce the takeover in the log.
       log('The live race had no keys for a few seconds; taking the typing turn back.');
     });
     return true;
   }
 
-  // Reclama el lease sin bloquear el latido. Si otro claim de esta pestaña ya
-  // esta en vuelo, se comparte; si el lock esta ocupado, el siguiente latido
-  // vuelve a intentarlo.
+  // Claim the lease without blocking the heartbeat. If another claim from this
+  // tab is already in flight, it is shared; if the lock is busy, the next
+  // heartbeat retries.
   function requestTabLeaseClaim(reason, force) {
-    // No se pinta el rol desde aqui: refreshRole debe ver la transicion
-    // false -> true en su siguiente latido para anunciar el relevo. Adelantar
-    // tabPrimary borraba el aviso "takes the turn" y dejaba el panel mudo.
+    // Do not paint the role from here: refreshRole must see the false -> true
+    // transition on its next heartbeat to announce the takeover. Advancing
+    // tabPrimary erased the "takes the turn" notice and left the panel mute.
     return claimTabLeaseAtomic(reason, force);
   }
 
-  // Esta copia no manda teclas: o la eleccion de esta ventana ha dado el mando a
-  // otra copia, o la cola ha pedido el turno para el publicador que sigue vivo.
-  // Se vuelve a mirar como mucho cada 250 ms: lo justo para que dos copias
-  // recien inyectadas no manden teclas a la vez ni un instante de mas.
-  // Lectura pura del estado de standby, sin refreshRole/claimTabLease. La usan
-  // el panel y el diagnostico: observar no debe cambiar el rol de la pestaña.
+  // This copy sends no keys: either this window's election gave command to
+  // another copy, or the queue requested the turn for the publisher still alive.
+  // It is checked at most every 250 ms: just enough that two freshly injected
+  // copies never send keys together for even an instant.
+  // Pure read of standby state, without refreshRole/claimTabLease. Used by the
+  // panel and diagnostics: observing must not change the tab's role.
   function standbySnapshot() {
     const now = Date.now();
 
-    // Un rescate reciente manda sobre el lease y sobre el aviso de la cola: la
-    // carrera ya esta en marcha y quedarse sin teclas es una DQ segura.
+    // A recent rescue overrides the lease and the queue notice: the race is
+    // already running and losing its keys is a guaranteed DQ.
     if (typingRescueUntil > now && raceIsLive()) return false;
 
     if (!primaryRole || !tabPrimary) return true;
@@ -24891,23 +24929,22 @@ function garagePanelHtml(panelTheme) {
     return standbySnapshot();
   }
 
-  // WPM que el propio juego pinta en el HUD de la carrera: es el numero que se
-  // lleva el anti-cheat, asi que es el que manda. El HUD es .dash-metrics, con
-  // un list-item por metrica (rotulo en un span y valor en un span.h4); el
-  // rotulo es "WPM" (o "PPM" en NITROMATH).
+  // WPM the game itself paints in the race HUD: the number the anti-cheat reads,
+  // so it is the one that rules. The HUD is .dash-metrics, with one list-item per
+  // metric (label in a span and value in a span.h4); the label is "WPM" (or
+  // "PPM" in NITROMATH).
   //
-  // Hay mas de un .dash-metrics en la pagina: el overlay .race-results de la
-  // carrera anterior sigue en el DOM (oculto) con su WPM final. Quedarse con el
-  // primero leia ese numero viejo mientras el HUD vivo marcaba otro. Se busca
-  // el visible, fuera de resultados y, si existe, dentro del arbol de carrera.
-  // El HUD del juego se refresca una vez por segundo y esta funcion fuerza
-  // layout (querySelectorAll + getBoundingClientRect + getComputedStyle). Se
-  // llamaba hasta cuatro veces por segundo entre el panel y el guardia: ahora
-  // la primera lectura del tick vale para todas. La clave incluye el arranque y
-  // el cierre de la carrera, asi que un cambio de carrera invalida el memo sin
-  // tocar `resetRaceState` (que vive antes en el archivo).
-  // El HUD del juego se refresca una vez por segundo. Leerlo con mas frecuencia
-  // solo fuerza layout en la carrera sin traer un numero nuevo.
+  // There is more than one .dash-metrics on the page: the .race-results overlay
+  // from the previous race stays in the DOM (hidden) with its final WPM. Taking
+  // the first one read that old number while the live HUD showed another. Look
+  // for the visible one, outside results and, if it exists, inside the race
+  // tree. The game HUD refreshes once per second and this function forces layout
+  // (querySelectorAll + getBoundingClientRect + getComputedStyle). It used to be
+  // called up to four times per second between the panel and the guard: now the
+  // first read of the tick serves all. The key includes race start and end, so a
+  // race change invalidates the memo without touching `resetRaceState` (which
+  // lives earlier in the file). The game HUD refreshes once per second. Reading
+  // it more often only forces layout in the race without bringing a new number.
   const HUD_TTL_MS = 1000;
   let hudCacheAt = 0;
   let hudCacheKey = '';
@@ -24951,19 +24988,19 @@ function garagePanelHtml(panelTheme) {
     return null;
   }
 
-  // La calibracion del reloj necesita pares (hud, typed) del mismo instante:
-  // con el memo de 600 ms y el guardia cada 500 ms, la mitad de las muestras
-  // llegarian con el HUD de hace medio segundo y un `typed` fresco, corriendo
-  // el arranque estimado. Mientras queden muestras se lee el DOM de verdad; en
-  // cuanto `clockDone` se pone, vuelve el memo como en el panel.
+  // Clock calibration needs (hud, typed) pairs from the same instant: with the
+  // 600 ms memo and the guard every 500 ms, half the samples would arrive with a
+  // half-second-old HUD and a fresh `typed`, skewing the estimated start. While
+  // samples remain, read the DOM for real; once `clockDone` is set, the memo
+  // comes back as in the panel.
   function hudForGuard(typed) {
     return hudWpm(!session.clockDone && Number(typed) >= 50 && !session.endedAt);
   }
 
-  // El reloj del juego arranca en el semaforo; el nuestro, en la primera tecla
-  // aceptada. Cuando el bot tarda en arrancar, el panel marca 5-8% de mas. Con
-  // varias lecturas del HUD se estima el arranque real y se corrige una sola
-  // vez por carrera. Se aplica la mediana para que un HUD rezagado no mande.
+  // The game clock starts at the lights; ours at the first accepted key. When the
+  // bot starts late, the panel reads 5-8% high. Several HUD readings estimate the
+  // real start and correct it once per race. The median is used so a lagging HUD
+  // does not dominate.
   function calibrateRaceClock(now, hud, typed) {
     if (session.clockDone || !session.startedAt || session.endedAt) return;
     if (!Number.isFinite(hud) || hud < 40 || hud > 220) return;
@@ -24984,32 +25021,32 @@ function garagePanelHtml(panelTheme) {
     if (Math.abs(median) < 150) return;
 
     session.startedAt += median;
-    // Marca para que el gobernador sepa que el arranque cambio mientras podia
-    // estar esperando: el bucle de teclas recalcula su recorte al despertar.
+    // Mark so the governor knows the start changed while it may have been
+    // waiting: the key loop recalculates its trim when it wakes.
     session.clockShiftAt = Date.now();
     log(`Race clock aligned to the game: ${median > 0 ? '+' : ''}${Math.round(median)} ms (game ${Math.round(hud)} WPM).`);
   }
 
-  // Techo de WPM: una marca humana dura. Con la 5.0.0 no hay ningun ritmo que
-  // pueda superarlo por diseno, asi que este numero es solo una red de
-  // seguridad (carrera rota, copia duplicada, contador desbocado).
+  // WPM ceiling: a hard human mark. With 5.0.0 no pace can exceed it by design,
+  // so this number is only a safety net (broken race, duplicate copy, runaway
+  // counter).
   function wpmCeiling() {
     return CONFIG.guard.maxWpmLegit;
   }
 
-  // El guardia no puede dejar la carrera viva sin teclas: eso es una DQ segura.
-  // Marca el hueco y la carrera se termina al ritmo normal (mas lento por
-  // carefulRaces); despues el bucle espera el descanso. Antes ponia
-  // abandonRace=true y volvia sin teclear, justo el fallo que buscabamos.
+  // The guard cannot leave a live race without keys: that is a guaranteed DQ.
+  // It marks the gap and the race finishes at normal pace (slower through
+  // carefulRaces); then the loop waits out the break. It used to set
+  // abandonRace=true and return without typing, exactly the failure being hunted.
   function guardStop(reason) {
-    if (session.breakUntil > Date.now()) return;   // ya hay un hueco abierto
+    if (session.breakUntil > Date.now()) return;   // a gap is already open
 
     guardCooldown(reason);
     log('Race flagged by the guard: finishing it at a careful pace, then the break starts.');
   }
 
-  // Cooldown del guardia: se termina la carrera en curso -dejarla sin teclas
-  // seria una DQ- y se alarga el hueco entre carreras. Nunca para el bot.
+  // Guard cooldown: finish the current race (leaving it without keys would be a
+  // DQ) and lengthen the gap between races. It never stops the bot.
   function guardCooldown(reason) {
     if (session.breakUntil > Date.now()) return;
 
@@ -25027,38 +25064,38 @@ function garagePanelHtml(panelTheme) {
   function guardCheck() {
     if (!CONFIG.guard.enabled) return;
 
-    // El guardia no necesita mas de dos lecturas por segundo: el HUD del juego
-    // se refresca una vez por segundo.
+    // The guard needs no more than two reads per second: the game HUD refreshes
+    // once per second.
     const now = Date.now();
     if (now - guardLastCheckAt < 500) return;
     guardLastCheckAt = now;
 
-    // La orden de espera de la cola (dos publicadores alternando) se aplica en el
-    // bucle: aqui no se corta nada, solo se deja de contar la carrera mientras el
-    // HUD venga de otra copia.
+    // The queue's standby order (two publishers alternating) is applied in the
+    // loop: nothing is cut here, the race is just not counted while the HUD comes
+    // from another copy.
     if (standbyActive()) {
       guardSamples.length = 0;
       return;
     }
 
-    // Parado el script no escribe: no hay nada que vigilar.
+    // A stopped script does not write: there is nothing to watch.
     if (session.stopped) {
       guardSamples.length = 0;
       guardPaceAtStart = null;
       return;
     }
 
-    // Dos copias en la misma pagina: la eleccion decide (una escribe, la otra
-    // espera en silencio). Aqui no se para nada; el aviso lo da refreshRole().
+    // Two copies on the same page: the election decides (one writes, the other
+    // waits silently). Nothing is stopped here; refreshRole() gives the notice.
     if (!refreshRole()) {
       guardSamples.length = 0;
       guardPaceAtStart = null;
       return;
     }
 
-    // El guardia juzga lo TECLEADO por esta copia. El nitro regala caracteres
-    // que no salieron de aqui: contarlos disparaba la media muy por encima del
-    // techo y abortaba una carrera buena justo despues de usarlo.
+    // The guard judges what THIS copy TYPED. Nitro gives away characters that did
+    // not come from here: counting them pushed the average far above the ceiling
+    // and aborted a good race right after using it.
     const typed = Math.max(0, session.chars - session.nitroChars);
 
     if (!session.startedAt || typed <= 0) {
@@ -25078,11 +25115,10 @@ function garagePanelHtml(panelTheme) {
       return;
     }
 
-    // Ritmo cambiado a mitad de carrera: la media del juego arrastra el ritmo
-    // anterior y el HUD se queda por las nubes un buen rato, asi que el guardia
-    // no juzga esa carrera. Con un solo ritmo ya no se cambia, pero la
-    // proteccion se queda: si algun dia vuelve a haber mas de uno, esto evita
-    // un falso positivo.
+    // Pace changed mid-race: the game average carries the previous pace and the
+    // HUD stays sky-high for a while, so the guard does not judge that race. With
+    // a single pace it no longer changes, but the protection stays: if there is
+    // ever more than one again, this avoids a false positive.
     if (guardPaceAtStart === null) guardPaceAtStart = session.pace;
     if (guardPaceAtStart !== session.pace) {
       guardSamples.length = 0;
@@ -25091,17 +25127,16 @@ function garagePanelHtml(panelTheme) {
 
     const minutes = (now - session.startedAt) / 60000;
 
-    // Lo que ha tecleado ESTA copia desde que arranco el reloj. El indice de la
-    // leccion no vale: tras una recarga en mitad de carrera arranca por el medio
-    // y dividir ese indice por un tiempo de dos segundos daba un WPM de cinco
-    // cifras (fue lo que disparaba el guardia nada mas empezar). Ademas se acota
-    // a las teclas que esta copia ha mandado de verdad: la leccion la puede
-    // estar moviendo otra copia y eso no es nuestro WPM.
+    // What THIS copy has typed since the clock started. The lesson index is no
+    // good: after a mid-race reload it starts in the middle and dividing that
+    // index by a two-second time gave a five-figure WPM (what set the guard off
+    // right at the start). It is also capped to the keys this copy actually sent:
+    // another copy may be moving the lesson and that is not our WPM.
     const elapsedIdx = clamp(session.pos - (session.startIndex | 0), 0, typed);
     const posWpm = minutes > 0.02 && elapsedIdx > 0 ? (elapsedIdx / 5) / minutes : 0;
     const typedWpm = minutes > 0.02 ? ((session.correct - session.nitroChars) / 5) / minutes : 0;
-    // Lo que el HUD puede marcar por encima de nosotros sin que haya otra copia:
-    // los caracteres del nitro son del juego y tambien entran en su media.
+    // What the HUD can show above ours without another copy: nitro characters
+    // belong to the game and also enter its average.
     const nitroWpm = minutes > 0.02 ? (session.nitroChars / 5) / minutes : 0;
 
     const own = Math.max(typedWpm, posWpm);
@@ -25127,13 +25162,13 @@ function garagePanelHtml(panelTheme) {
       };
     }
 
-    // El HUD del juego muy por encima del techo con la medida propia dentro: el
-    // numero que sube no son las teclas de esta copia. El margen es ancho a
-    // proposito: el HUD redondea y arranca su reloj en el semaforo, asi que 121
-    // con 112 reales es normal y avisar de eso solo asustaria. Se avisa (una vez
-    // cada medio minuto) y se sigue: las teclas de aqui son legales y estan
-    // capadas, y cortar la carrera solo dejaria la leccion a medias. Las copias
-    // duplicadas de verdad las resuelve la eleccion y el aviso de la cola.
+    // The game HUD far above the ceiling while our own measure is inside: the
+    // rising number is not this copy's keys. The margin is wide on purpose: the
+    // HUD rounds and starts its clock at the lights, so 121 against a real 112 is
+    // normal and warning about it would only scare. Warn (once every half minute)
+    // and continue: the keys here are legal and capped, and cutting the race would
+    // only leave the lesson half done. Real duplicate copies are resolved by the
+    // election and the queue notice.
     if (hud !== null && hud > Math.max(ceiling, own + nitroWpm) * 1.15 && own <= ceiling) {
       if (now - hudWarnedAt > 30000) {
         hudWarnedAt = now;
@@ -25143,16 +25178,15 @@ function garagePanelHtml(panelTheme) {
       return;
     }
 
-    // Lo que se juzga son las cuentas de ESTA copia. El HUD del juego redondea
-    // y arranca su reloj en el semaforo, asi que marca 1-3 WPM por encima del
-    // trabajo real: usarlo aqui paraba carreras buenas (121 en pantalla con
-    // 118 medidos y el techo en 120). El HUD queda para el aviso de arriba, que
-    // es donde de verdad aporta.
+    // What is judged is THIS copy's numbers. The game HUD rounds and starts its
+    // clock at the lights, so it reads 1-3 WPM above the real work: using it here
+    // stopped good races (121 on screen with 118 measured and the ceiling at 120).
+    // The HUD stays for the warning above, where it truly helps.
     guardSamples.push(own);
     if (guardSamples.length > CONFIG.guard.samples) guardSamples.shift();
 
-    // Un valor disparatado del propio reloj para en seco; uno por encima del
-    // techo tiene que repetirse en las ultimas muestras.
+    // A wild value from our own clock stops at once; one above the ceiling must
+    // repeat across the latest samples.
     if (own >= ceiling * CONFIG.guard.absurdFactor) {
       guardStop(`${own.toFixed(0)} WPM during the race (ceiling ${Math.round(ceiling)} · pace ${session.pace.toUpperCase()})`);
       return;
@@ -25168,18 +25202,18 @@ function garagePanelHtml(panelTheme) {
    * 13. BOOT
    * ========================================================================== */
   function boot() {
-    // El registro de instancias se monta antes de repartir el trabajo: las dos
-    // mitades del script lo necesitan para saber cuantas copias hay y cual manda.
+    // The instance registry is set up before work is split: both halves of the
+    // script need it to know how many copies exist and which one leads.
     guardId = INSTANCE_ID;
     guardSince = Date.now();
 
-    // El keep-alive es opt-in: si estaba activado en la sesion anterior, se
-    // intenta arrancar ya. Sin gesto el AudioContext queda suspendido y el
-    // primer clic (capturado por bindKeepAliveGesture) lo desbloquea.
+    // Keep-alive is opt-in: if it was on in the previous session, try to start
+    // it now. Without a gesture AudioContext stays suspended and the first
+    // click (captured by bindKeepAliveGesture) unlocks it.
     syncKeepAlive();
 
-    // Auto-update: una comprobacion al arrancar, otra al recuperar red y otra
-    // al volver a la pestana. La comprobacion periodica sigue en el panel.
+    // Auto-update: one check at boot, one when the network returns and one
+    // when the tab regains focus. The periodic check still lives in the panel.
     if (!window.__ntaDryProbe && window.top === window) {
       checkForUpdate();
       addEventListener('online', () => checkForUpdate(true));
@@ -25189,48 +25223,48 @@ function garagePanelHtml(panelTheme) {
       });
     }
 
-    // El turno se renueva tambien por el reloj Worker, no solo por el latido del
-    // panel: oculta, la pestaña sigue farmeando y el lease no puede caducar.
+    // The turn is also renewed by the Worker clock, not only by the panel
+    // heartbeat: while hidden, the tab keeps farming and the lease cannot expire.
     if (!window.__ntaDryProbe) leaseBeat();
 
-    // El aviso de sesion se vigila en la ventana de arriba y en el marco de la
-    // carrera, nunca en los anuncios: ahi no hay sesion que renovar y sus
-    // documentos no son los del juego.
+    // The session notice is watched in the top window and the race frame,
+    // never in ads: there is no session to renew there and their documents do
+    // not belong to the game.
     const inRaceFrame = /^\/race(\/|$)/.test(location.pathname);
     if (window.top === window || inRaceFrame) startSessionWatcher();
 
-    // Ventana de arriba: solo cola y recuperacion. El tipado vive dentro del
-    // iframe de la carrera, asi que aqui no se crea panel ni se toca el teclado.
+    // Top window: queue and recovery only. Typing lives inside the race iframe,
+    // so no panel is created here and the keyboard is left alone.
     if (window.top === window) {
-      // El garaje ya tiene el XP de la cuenta y el bootstrap de la temporada:
-      // deja la tarjeta lista antes de que el iframe de la carrera la lea.
+      // The garage already has the account XP and season bootstrap: get the
+      // card ready before the race iframe reads it.
       seasonRefreshFromUser(true);
       setTimeout(() => seasonRefreshFromUser(true), 2000);
 
-      // /season no tiene cola ni panel: solo se toma la foto de temporada y se
-      // guarda para que la lea el panel de la carrera.
+      // /season has no queue or panel: take the season snapshot and save it
+      // for the race panel to read.
       if (/^\/season(\/|$)/.test(location.pathname)) {
         captureSeasonPage();
         return;
       }
-      // Sonda del dry-run: comprobar la version sin armar la cola ni pulsar
-      // Race Now. Solo la activa `npm run live -- --dry-run --inject`.
+      // Dry-run probe: check the version without arming the queue or pressing
+      // Race Now. Only `npm run live -- --dry-run --inject` turns it on.
       if (!window.__ntaDryProbe) runQueue();
       return;
     }
 
-    // Un marco que acaba en /login significa que la sesion murio para el: aqui
-    // no hay juego que esperar y la pantalla de entrar no se resuelve desde
-    // dentro. Se avisa a la ventana de arriba ANTES de descartar el marco; si no,
-    // este se descarta en silencio y la pagina se queda en /race sin carrera
-    // hasta que la recarga el vigilante.
+    // A frame that ends at /login means its session died: there is no game to
+    // wait for here and the login screen cannot be resolved from inside. Tell
+    // the top window BEFORE discarding the frame; otherwise it is dropped
+    // silently and the page stays at /race with no race until the watcher
+    // reloads it.
     if (/^\/login(\/|$)/.test(location.pathname)) {
       notifyTopNeedLogin();
       return;
     }
 
-    // La app de la carrera es el unico marco que navega como /race; el resto
-    // son anuncios y no tienen nada que hacer aqui.
+    // The race app is the only frame that navigates to /race; the rest are ads
+    // and have nothing to do here.
     if (!/^\/race(\/|$)/.test(location.pathname)) return;
 
     log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${sessionTargetWpm()} WPM · ramp from ${wpmInt(sessionPaceStart())} over ${CONFIG.calibration.rampRaces} races · accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (session ${sessionTargetAccuracy().toFixed(1)}%) · hard cap ${CONFIG.wpm.hardCap} WPM`);
@@ -25245,34 +25279,34 @@ function garagePanelHtml(panelTheme) {
     createPanel();
     armAfkAudioOnGesture();
 
-    // Al volver de segundo plano se pinta una vez aunque el latido venga
-    // frenado; mientras esta oculto updatePanel no toca el DOM.
+    // On return from the background, paint once even if the heartbeat is
+    // throttled; while hidden updatePanel does not touch the DOM.
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         updatePanel(true);
-        // El resumen AFK cambia justo al volver (visible -> hidden y el estado
-        // real del keep-alive); TUNE solo se repinta al abrirse si no se fuerza.
+        // The AFK summary changes right on return (visible -> hidden and the
+        // real keep-alive state); TUNE only repaints on open unless forced.
         if (typeof paintConfig === 'function') paintConfig();
         checkForUpdate();
-        // Si el API fallo, al volver a la pestana se reintenta sin esperar al
-        // latido ni a la ventana normal de 30 minutos.
+        // If the API failed, returning to the tab retries without waiting for
+        // the heartbeat or the normal 30-minute window.
         maybeCalibrate();
       }
     });
     window.addEventListener('focus', () => checkForUpdate());
     window.addEventListener('online', () => {
-      // Volver la conexion no debe dejar el objetivo con la foto vieja hasta
-      // media hora: se pide la cuenta en cuanto el navegador esta online, pero
-      // sin saltarse la sonda de un minuto ni el backoff de un fallo reciente.
+      // Restoring the connection must not leave the target on an old snapshot
+      // for half an hour: read the account as soon as the browser is online,
+      // but keep the one-minute probe and the backoff after a recent failure.
       maybeCalibrate();
     });
 
-    // Un latido no puede llevarse por delante a los demas. Si `watchRaceResults`
-    // tropieza con un DOM a medio montar (React remontando la carrera), sin esto
-    // se dejaban de pintar el panel, de pulsar el CAPTCHA y de contestar al
-    // aviso de sesion, y el fallo se repetia cada medio segundo hasta recargar.
-    // Cada paso va aislado y el primero de cada clase se cuenta una sola vez en
-    // la consola, para no inundarla mientras dure.
+    // One heartbeat must not take down the others. If `watchRaceResults` hits a
+    // half-built DOM (React remounting the race), without this the panel stops
+    // painting, the CAPTCHA stops being clicked and the session notice goes
+    // unanswered, and the failure repeats every half second until reload. Each
+    // step is isolated and the first of each kind is logged once, so the console
+    // is not flooded while it lasts.
     const heartErrors = new Set();
     const heart = (label, fn) => {
       try {
@@ -25288,16 +25322,16 @@ function garagePanelHtml(panelTheme) {
     let lastResultsWatchAt = 0;
 
     setInterval(() => {
-      // Eleccion de copia en este marco: una escribe, las demas esperan. Se
-      // refresca en cada latido del panel, que es el unico que corre siempre.
+      // Copy election in this frame: one writes, the rest wait. It refreshes on
+      // every panel heartbeat, the only one that always runs.
       heart('role', refreshRole);
       heart('supervise', superviseLive);
       heart('panel', () => {
         if (!document.getElementById(PANEL_ID)) createPanel();
       });
-      // Con un listener ya suscrito no hace falta recorrer el arbol de React dos
-      // veces por segundo: el juego tarda ~25 s en cerrar una carrera y un segundo
-      // de retraso no pierde el paquete. Sin listener se sigue mirando a 2 Hz.
+      // With a listener already subscribed there is no need to walk the React
+      // tree twice a second: the game takes ~25 s to close a race and one second
+      // of delay does not lose the packet. Without a listener it still polls at 2 Hz.
       heart('results', () => {
         const now = Date.now();
         if (resultServerObj && now - lastResultsWatchAt < 1000) return;
@@ -25305,10 +25339,10 @@ function garagePanelHtml(panelTheme) {
         perfCounters.resultsWatches += 1;
         watchRaceResults();
       });
-      // Un panel en espera o en carrera no necesita 2 Hz: sus relojes cambian
-      // como mucho una vez por segundo y los eventos que importan ya llaman a
-      // updatePanel(). Se pinta en el siguiente latido y se libera el hilo
-      // justo cuando la app esta procesando las teclas.
+      // A waiting or racing panel does not need 2 Hz: its clocks change once a
+      // second at most and the events that matter already call updatePanel().
+      // It paints on the next heartbeat and frees the thread just as the app is
+      // processing keys.
       heart('paint', () => {
         const now = Date.now();
         if (now - lastPanelPaintAt < panelPaintEveryMs()) return;
@@ -25321,15 +25355,15 @@ function garagePanelHtml(panelTheme) {
 
     }, 500);
 
-    // Lectura viva a 4 Hz: el marcador, la precision, el progreso y el reloj
-    // cambian entre los repintados completos. updateLiveReadout se sale solo
-    // cuando la pestaña esta oculta o el panel esta plegado.
+    // Live readout at 4 Hz: score, accuracy, progress and clock change between
+    // full repaints. updateLiveReadout returns early when the tab is hidden or
+    // the panel is folded.
     setInterval(() => heart('readout', updateLiveReadout), 250);
 
-    // Vigilante de descalificacion: deja marcado cuando el modal esta en
-    // pantalla para que el bucle cierre la carrera en vez de teclear al aire.
-    // Aqui tambien vive el guardia (WPM imposible y copias duplicadas): es el
-    // unico latido que sigue vivo en todos los modos.
+    // Disqualification watcher: marks when the modal is on screen so the loop
+    // closes the race instead of typing into nothing. The guard also lives
+    // here (impossible WPM and duplicate copies): it is the only heartbeat that
+    // stays alive in every mode.
     setInterval(() => {
       if (!document.body) return;
       if (terminalBanNoted) return;
@@ -25338,9 +25372,9 @@ function garagePanelHtml(panelTheme) {
       const text = modalText();
       if (handleTerminalBan(text)) return;
 
-      // Castigo por racha del propio sitio: ni una carrera mas hasta que pase.
-      // No se para el bot (una parada pegajosa era la que dejaba al script mudo
-      // para siempre): se abre un hueco largo y el bucle vuelve solo.
+      // The site's own streak penalty: no more races until it passes. Do not
+      // stop the bot (a sticky stop was what left the script mute forever): open
+      // a long gap and the loop comes back on its own.
       if (looksDqBlocked(text)) {
         const until = siteBlockedUntil();
         if (!until || until > Date.now()) {
@@ -25351,8 +25385,8 @@ function garagePanelHtml(panelTheme) {
           return;
         }
 
-        // La espera vencio: se abandona el aviso por el garaje para que el
-        // siguiente intento sea una carrera nueva, no un clic sobre el modal.
+        // The wait is over: leave the notice for the garage so the next attempt
+        // is a new race, not a click on the modal.
         if (clickByText(['go to your garage', 'view garage', 'your garage'])) notifyTopNeedGarage();
         return;
       }
@@ -25362,15 +25396,14 @@ function garagePanelHtml(panelTheme) {
       if (looksLikeConnectionError(text)) connErrorSeenAt = Date.now();
     }, 1000);
 
-    // Al salir de la pagina se deja de teclear: un marco a medio descargar que
-    // sigue mandando teclas es lo ultimo que se quiere. Pero `pagehide` no
-    // siempre destruye el documento: si el navegador lo guarda en la cache de
-    // ida y vuelta (bfcache), el mismo JS revive con `pageshow` y la sesion tal
-    // y como estaba... con la parada dentro. El bot quedaba mudo al volver con
-    // el boton Atras y el panel decia "waiting" sin motivo aparente. Se apunta
-    // si la parada la puso ESTE manejador, para deshacerla solo en ese caso:
-    // una parada pedida por el usuario (Esc, Alt+N, el tope de tanda) se
-    // respeta y no se reanuda sola.
+    // Leaving the page stops typing: a half-unloaded frame still sending keys
+    // is the last thing wanted. But `pagehide` does not always destroy the
+    // document: if the browser keeps it in the back-forward cache (bfcache), the
+    // same JS revives with `pageshow` and the session as it was... with the stop
+    // inside. The bot went mute when returning with the Back button and the
+    // panel said "waiting" for no clear reason. Record whether THIS handler set
+    // the stop, so it is undone only in that case: a user-requested stop (Esc,
+    // Alt+N, the session cap) is respected and does not resume by itself.
     let stoppedByPageHide = false;
     let frozenAt = 0;
 
@@ -25382,11 +25415,11 @@ function garagePanelHtml(panelTheme) {
       stoppedByPageHide = true;
     });
 
-    // Chrome puede congelar una pestaña oculta (Energy Saver, memoria, bfcache)
-    // y con ella sus timers y sus workers. El freeze se avisa ANTES de suspender
-    // el documento: se suelta el Web Lock para que otra pestaña pueda relevar y
-    // se deja constancia. Al volver, el bucle vuelve a pedir el lock antes de
-    // mandar una tecla; si la carrera ya murio, el DQ modal la cierra.
+    // Chrome can freeze a hidden tab (Energy Saver, memory, bfcache) and its
+    // timers and workers with it. The freeze is announced BEFORE the document is
+    // suspended: release the Web Lock so another tab can take over and record it.
+    // On return, the loop asks for the lock again before sending a key; if the
+    // race already died, the DQ modal closes it.
     document.addEventListener('freeze', () => {
       frozenAt = Date.now();
       noteAfkFreeze();
@@ -25429,9 +25462,9 @@ function garagePanelHtml(panelTheme) {
   }
 
   boot();
-  // Fuera de localhost (y sin el interruptor manual) los ganchos se van antes
-  // de devolver el hilo: el objeto se creo durante el arranque sincrono, asi
-  // que ninguna pagina pudo usarlo mientras tanto.
+  // Outside localhost (and without the manual switch) the hooks are removed
+  // before yielding: the object was created during synchronous boot, so no page
+  // could have used it in the meantime.
   if (!DEBUG_HOOKS && window.__ntaDebug) delete window.__ntaDebug;
   BOOT_READY_AT = performance.now();
 })();

@@ -1,10 +1,9 @@
-  // Audio keep-alive opcional para AFK. Chrome exime del congelado profundo a
-  // las pestanas que estan reproduciendo audio; una fuente constante a un
-  // nivel casi inaudible mantiene la pagina despierta sin tono audible. No es
-  // una garantia: el usuario puede silenciar la pestana, el navegador puede
-  // bloquear el AudioContext antes del primer gesto o el sistema puede
-  // suspenderlo. Por eso el ajuste viene apagado y el estado se muestra tal
-  // cual, sin prometer que el freeze desaparece.
+  // Optional keep-alive audio for AFK. Chrome exempts tabs that are playing audio
+  // from deep freezing; a constant source at an almost inaudible level keeps the
+  // page awake without audible tone. It is not a guarantee: the user can mute the
+  // tab, the browser can block the AudioContext before the first gesture, or the
+  // system can suspend it. That is why the setting is off by default and the
+  // status is shown as it is, without promising the freeze disappears.
   let keepAliveCtx = null;
   let keepAliveSource = null;
   let keepAliveGain = null;
@@ -13,16 +12,16 @@
   let keepAliveResumeAt = 0;
   let keepAliveGestureBound = false;
   const KEEPALIVE_SHARED_KEY = 'nta:keepAliveState';
-  // El latido se escribe cada 15 s; oculto, Chrome puede frenarlo a ~1 min.
-  // Dos minutos de margen evitan que el garaje muestre «blocked» con el audio
-  // aun corriendo durante una carrera larga.
+  // The heartbeat is written every 15 s; hidden, Chrome can slow it down to ~1 min.
+  // Two minutes of margin prevents the garage from showing "blocked" with the audio
+  // even running during a long race.
   const KEEPALIVE_SHARED_TTL = 120000;
   let keepAliveReportAt = 0;
   let keepAliveHeartbeat = 0;
 
-  // El audio vive en la ventana que recibio el gesto (el iframe o el garaje).
-  // Este latido comparte solo el estado para que TUNE y el garaje no digan
-  // «blocked» cuando otra ventana ya tiene el contexto en `running`.
+  // The audio lives in the window that received the gesture (the iframe or the garage).
+  // This heartbeat shares only the state so that TUNE and the garage don't say
+  // "blocked" when another window already has the context in `running`.
   function keepAliveShared() {
     try {
       const saved = JSON.parse(localStorage.getItem(KEEPALIVE_SHARED_KEY) || 'null');
@@ -53,7 +52,7 @@
         return;
       }
       if (state !== 'running' && shared && shared.state === 'running' && shared.owner !== INSTANCE_ID) {
-        // Otra ventana ya mantiene la pestana despierta: no se degrada el aviso.
+        // Another window already keeps the tab awake: the notice is not degraded.
         return;
       }
       if (now - keepAliveReportAt < 5000 && shared && shared.owner === INSTANCE_ID && shared.state === state) return;
@@ -168,9 +167,9 @@
     };
   }
 
-  // Resumen corto para TUNE: no promete que una pestana oculta este a salvo si
-  // el keep-alive esta apagado, bloqueado o pendiente de gesto. Los freezes se
-  // cuentan con el evento Page Lifecycle y se guardan en este navegador.
+  // Short summary for TUNE: it does not promise that a hidden tab is safe when
+  // keep-alive is off, blocked or waiting for a gesture. Freezes are counted from
+  // the Page Lifecycle event and saved in this browser.
   function afkHealthInfo() {
     const keep = keepAliveInfo();
     const freeze = refreshAfkFreezeStats();
@@ -208,9 +207,9 @@
     };
   }
 
-  // Avisos del sistema: opcionales y con permiso explicito. Se deduplican por
-  // etiqueta porque la misma DQ puede verla el iframe y el garaje; sin esto
-  // sonarian dos notificaciones por un solo evento.
+  // System notices: optional and with explicit permission. They are deduplicated
+  // by tag because the iframe and the garage can both see the same DQ; without
+  // this, two notifications would fire for one event.
   function notificationSupported() {
     return typeof window.Notification === 'function';
   }
@@ -239,15 +238,15 @@
       const last = Number(localStorage.getItem(key)) || 0;
       if (Date.now() - last < 20000) return false;
       localStorage.setItem(key, String(Date.now()));
-    } catch { /* modo privado: se avisa igual */ }
+    } catch { /* private mode: still reported */ }
     try {
       const notice = new Notification(String(title || 'Nitro Wraith'), {
         body: String(body || '').slice(0, 220),
         tag: String(tag || 'event'),
       });
       notice.onclick = () => {
-        try { window.focus(); } catch { /* ventana sin foco */ }
-        try { notice.close(); } catch { /* ya cerrada */ }
+        try { window.focus(); } catch { /* unfocused window */ }
+        try { notice.close(); } catch { /* already closed */ }
       };
       noteFlight('notify', `${tag}: ${title}`);
       return true;
@@ -288,8 +287,8 @@
       return apply();
     }
 
-    // El clic del interruptor es el gesto que exige el navegador para pedir
-    // permiso. Si se rechaza, el interruptor se queda apagado.
+    // The click of the switch is the gesture that the browser requires to request
+    // permission. If rejected, the switch remains off.
     try {
       Notification.requestPermission().then((permission) => {
         if (permission === 'granted') apply();
@@ -304,11 +303,10 @@
     return true;
   }
 
-  // Una instalacion que ya hacia AFK sin audio no debe quedarse sin carreras
-  // ocultas al estrenar el interlock: al arrancar se arma la preferencia y se
-  // intenta el audio. Si el navegador lo deja suspendido, el primer clic en la
-  // pagina (el gesto que exige) lo arranca; mientras tanto se espera en vez de
-  // arriesgar la carrera.
+  // A setup that already ran AFK without audio should not lose hidden races when
+  // the interlock ships: on startup the preference is armed and audio is tried.
+  // If the browser leaves it suspended, the first click on the page (the gesture
+  // it requires) starts it; meanwhile it waits instead of risking the race.
   function armAfkAudioOnGesture() {
     if (!backgroundFarm()) return false;
     if (CONFIG.queue.afkRequireKeepAlive !== true) return false;
@@ -331,8 +329,8 @@
       if (CONFIG.queue.keepAlive !== true || !backgroundFarm()) return;
       primeKeepAlive();
       syncKeepAlive();
-      // El primer gesto puede pasar el audio de `ready` a `on`: el resumen AFK
-      // debe reflejarlo en el mismo clic, no en el siguiente repintado.
+      // The first gesture can move audio from `ready` to `on`: the AFK summary
+      // should reflect that on the same click, not on the next repaint.
       if (typeof paintConfig === 'function') paintConfig();
       requestGaragePaint();
     };
@@ -340,7 +338,7 @@
       addEventListener('pointerdown', unlock, true);
       addEventListener('keydown', unlock, true);
       addEventListener('touchstart', unlock, { capture: true, passive: true });
-    } catch { /* navegador sin eventos */ }
+    } catch { /* browser without events */ }
   }
 
   function primeKeepAlive() {
@@ -356,9 +354,9 @@
         const Ctx = window.AudioContext || window.webkitAudioContext;
         const ctx = new Ctx();
         const gain = ctx.createGain();
-        // El mismo nivel que usan los keep-alive silenciosos conocidos: un DC
-        // constante a 0.001 no produce tono audible, pero el navegador ve
-        // actividad de audio.
+        // The same level used by known silent keep-alives: a DC
+        // constant at 0.001 produces no audible tone, but the browser sees
+        // audio activity.
         gain.gain.value = 0.001;
         let source;
         if (typeof ctx.createConstantSource === 'function') {
@@ -406,9 +404,9 @@
             resumed.then(() => {
               reportKeepAlive('running');
               if (typeof paintConfig === 'function') paintConfig();
-            }).catch(() => { /* el proximo gesto lo reintenta */ });
+            }).catch(() => { /* the next gesture retries it */ });
           }
-        } catch { /* sin gesto valido */ }
+        } catch { /* no valid gesture */ }
       }
     }
     if (keepAliveCtx.state === 'running') reportKeepAlive('running');
@@ -417,14 +415,14 @@
 
   function stopKeepAlive() {
     if (keepAliveSource) {
-      try { keepAliveSource.stop(); } catch { /* ya parado */ }
+      try { keepAliveSource.stop(); } catch { /* already stopped */ }
     }
     if (keepAliveCtx) {
       keepAliveCtx.onstatechange = null;
       try {
         const closed = keepAliveCtx.close();
         if (closed && typeof closed.catch === 'function') closed.catch(() => {});
-      } catch { /* ya cerrado */ }
+      } catch { /* already closed */ }
     }
     keepAliveCtx = null;
     keepAliveSource = null;
@@ -440,8 +438,9 @@
       if (keepAliveCtx) stopKeepAlive();
       return false;
     }
-    // No se crea un AudioContext desde un latido: sin gesto quedaria suspendido
-    // y llenaria la consola de avisos. El primer clic lo crea y lo desbloquea.
+    // An AudioContext is not created from a heartbeat: without a gesture it would
+    // be suspended and fill the console with warnings. The first click creates it
+    // and unlocks it.
     bindKeepAliveGesture();
     if (!keepAliveCtx) return false;
     return primeKeepAlive();
@@ -455,9 +454,8 @@
       (value) => { CONFIG.queue.keepAlive = value; },
       options.persist === false ? null : () => saveKeepAlivePref(next), paintConfig)) return false;
     if (next) {
-      // El click del interruptor es el gesto que Chrome exige para el audio.
-      // Sin AFK no se crea: la opcion queda guardada y espera a que AFK se
-      // encienda.
+      // The switch click is the gesture Chrome requires for audio. Without AFK it is
+      // not created: the option is saved and waits for AFK to be turned on.
       if (backgroundFarm()) primeKeepAlive();
       syncKeepAlive();
     } else {
@@ -470,9 +468,9 @@
     return true;
   }
 
-  // AFK farming es el unico interruptor que puede provocar un DQ sin que el
-  // bucle tenga un fallo: una pestana oculta puede congelarse y entonces no hay
-  // teclas posibles. Por eso viene apagado y el aviso es explicito.
+  // AFK farming is the only switch that can cause a DQ without the loop having
+  // a bug: a hidden tab can freeze and then no keys are possible. That is why it
+  // is off by default and the warning is explicit.
   function setBackgroundFarm(on, options = {}) {
     const next = on === true;
     if (CONFIG.queue.backgroundFarm === next) return false;
@@ -480,11 +478,11 @@
     if (!applyPersistedToggle('AFK farming', CONFIG.queue.backgroundFarm, next,
       (value) => { CONFIG.queue.backgroundFarm = value; },
       options.persist === false ? null : () => saveBackgroundFarmPref(next), paintConfig)) return false;
-    // Un solo interruptor: AFK sin audio es la forma mas facil de perder una
-    // carrera por un freeze. El clic de AFK en este panel es el gesto que el
-    // navegador exige para el AudioContext, asi que enciende el keep-alive y el
-    // interlock en el mismo gesto. Una aplicacion remota (persist:false, otra
-    // pestana) no toca ajustes ajenos ni crea audio sin gesto: solo sincroniza.
+    // A single switch: AFK without audio is the easiest way to lose a race to a
+    // freeze. The AFK click on this panel is the gesture the browser requires for
+    // AudioContext, so it turns on keep-alive and the interlock in the same gesture.
+    // A remote app (persist:false, another tab) does not touch foreign settings or
+    // create audio without a gesture: it only synchronizes.
     if (next && options.persist !== false) {
       if (CONFIG.queue.keepAlive !== true) setKeepAlive(true);
       if (CONFIG.queue.afkRequireKeepAlive !== true) setAfkRequireKeepAlive(true);

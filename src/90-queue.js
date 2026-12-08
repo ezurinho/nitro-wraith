@@ -2,14 +2,14 @@
   /* ==========================================================================
    * 14. QUEUE AND RECOVERY (TOP WINDOW ONLY)
    * ========================================================================== */
-  // Antes era el userscript "Auto Redirect". Ahora es la mitad de arriba del
-  // mismo archivo y su unico trabajo es que el bot no se quede colgado: entrar
-  // desde el garaje, resolver el modal de "ya estas en una carrera", volver a
-  // /race si el CAPTCHA lo pide y salir de una pagina atascada.
+  // Before this was the "Auto Redirect" userscript. Now it is the top half of the
+  // same file and its only job is to keep the bot from hanging: enter
+  // from the garage, resolve the "you are already in a race" modal, go back to
+  // /race if the CAPTCHA asks, and leave a stuck page.
   //
-  // Lo que NO hace: abrir carreras con el tipador apagado (serian carreras a
-  // 0 WPM en el historial) ni tocar "Race Again" mientras el tipador vive,
-  // porque ahi manda el iframe con su reloj y sus descansos.
+  // What it does NOT do: open races with the typer off (those would be races at
+  // 0 WPM in the history) or touch "Race Again" while the typer is alive,
+  // because the iframe rules there with its clock and its breaks.
   function runQueue() {
     if (!CONFIG.queue.enabled) return;
 
@@ -18,10 +18,10 @@
     const queueLog = (...args) =>
       console.log('%c[NTAuto · queue]', 'color:#4ea1ff;font-weight:bold', ...args);
 
-    // Motivo de la ultima decision que movio la pagina o apago la cola. La
-    // consola no sirve para esto: cuando el panel se pinta ya se ha cambiado de
-    // documento y el log se fue con el anterior. Vive en sessionStorage, asi que
-    // sobrevive a la navegacion dentro de la pestana y no se mezcla con otras.
+    // Reason for the last decision that moved the page or turned the queue off. The
+    // console is no use here: by the time the panel paints, the document has already
+    // changed and the log went with the previous one. It lives in sessionStorage, so
+    // it survives navigation inside the tab and does not mix with other tabs.
     const WHY = 'why';
 
     const store = {
@@ -34,25 +34,25 @@
         }
       },
       set(key, value) {
-        try { sessionStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch { /* bloqueado */ }
+        try { sessionStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch { /* blocked */ }
       },
       remove(key) {
-        try { sessionStorage.removeItem(PREFIX + key); } catch { /* bloqueado */ }
+        try { sessionStorage.removeItem(PREFIX + key); } catch { /* blocked */ }
       },
     };
 
-    // Igual que queueLog, pero ademas deja el motivo donde el panel lo puede
-    // leer despues de navegar.
+    // Like queueLog, but it also leaves the reason where the panel can read it.
+    // read after navigating.
     function queueWhy(text) {
       queueLog(text);
-      try { store.set(WHY, { text: String(text), at: Date.now() }); } catch { /* bloqueado */ }
+      try { store.set(WHY, { text: String(text), at: Date.now() }); } catch { /* blocked */ }
     }
 
-    // Ultimo FALLO de verdad: que se rompio, con que detalle y a que hora. No es
-    // lo mismo que `why` (la ultima decision, que casi siempre es rutina: "a la
-    // caja", "a la carrera"). Esto solo se escribe cuando algo se tuerce, y vive
-    // en localStorage porque el fallo mas util es justo el que provoca una
-    // recarga o un re-login: en sessionStorage se perderia con la pestana.
+    // Last real FAILURE: what broke, with what detail and at what time. It is not
+    // the same as `why` (the last decision, which is almost always routine: "to the
+    // box", "to the race"). It is written only when something goes wrong, and it lives
+    // in localStorage because the most useful failure is exactly the one that causes
+    // a reload or re-login: in sessionStorage it would be lost with the tab.
     const LAST_FAIL = 'ntQueue:lastFail';
     const LAST_FAIL_TTL_MS = 12 * 3600000;
 
@@ -63,7 +63,7 @@
           detail: String(detail || '').slice(0, 140),
           at: Date.now(),
         }));
-      } catch { /* almacenamiento bloqueado: el informe solo perdera esta fila */ }
+      } catch { /* storage blocked: the report loses only this row */ }
     }
 
     function lastFailure() {
@@ -72,7 +72,7 @@
         const saved = raw ? JSON.parse(raw) : null;
         if (!saved || !saved.kind || !Number.isFinite(Number(saved.at))) return null;
         const at = Number(saved.at);
-        // Un fallo de anteayer no explica nada de lo que pasa ahora.
+        // A failure from two days ago explains nothing about what is happening now.
         if (Date.now() - at > LAST_FAIL_TTL_MS) return null;
         return { kind: String(saved.kind), detail: String(saved.detail || ''), at };
       } catch {
@@ -81,16 +81,16 @@
     }
 
     let redirecting = false;
-    // Estado del cierre del modal de DQ. No hay pestillo permanente: el juego
-    // repinta el modal solo, asi que un clic que no aterriza tiene que poder
-    // reintentarse en vez de dejar la pagina clavada para siempre.
-    let dqPressAt = 0;          // cuando se intento cerrar por ultima vez
-    let dqPressTries = 0;       // intentos seguidos con el modal en pantalla
-    let dqPressTimer = null;    // cierre programado (el boton se busca al pulsar)
-    let dqBlockReloaded = false; // una comprobacion por carga de pagina, pase lo que pase
-    const DQ_RETRY_MS = 3500;   // espera entre intentos mientras el modal siga ahi
+    // State of the DQ modal close. There is no permanent latch: the game
+    // repaints the modal by itself, so a click that does not land must be able to
+    // retry instead of leaving the page stuck forever.
+    let dqPressAt = 0;          // last close attempt time
+    let dqPressTries = 0;       // consecutive attempts with the modal on screen
+    let dqPressTimer = null;    // scheduled close (the button is looked up on press)
+    let dqBlockReloaded = false; // one check per page load, whatever happens
+    const DQ_RETRY_MS = 3500;   // wait between attempts while the modal remains
     let standbyNoted = false;   // the duplicate-copy notice is printed once
-    let tabStandbyNoted = false; // otra pestaña tiene el lease (aviso una vez)
+    let tabStandbyNoted = false; // another tab has the lease (noticed once)
     let queueId = null;         // this queue copy in the window registry
     let queueSince = 0;         // when it registered (election tie-break)
     let queuePrimary = true;    // false = another queue copy owns this window
@@ -100,38 +100,38 @@
     let idleTimer = null;
     let continueTimer = null;
     let raceNowTimer = null;
-    let raceNowAt = 0;          // cuando toca pulsar «Race Now» (0 = nada programado)
-    let raceNowDelay = 0;       // retardo sorteado, para la barra de cuenta atras
-    let raceNowHoldUntil = 0;   // cancelado a mano: no reprogramar hasta pasar este rato
-    let bounceNoted = false;    // «Race Now» sin carrera: aviso dado una vez
-    let activeClosedNoted = false; // ventana de horas cerrada: aviso dado una vez
-    let assetWarned = false;    // ficheros del juego que no cargan: aviso dado una vez
-    let loginHumanAt = 0;       // ultimo clic/tecla de verdad en /login (0 = pantalla del bot)
+    let raceNowAt = 0;          // when "Race Now" should be pressed (0 = nothing scheduled)
+    let raceNowDelay = 0;       // randomized delay for the countdown bar
+    let raceNowHoldUntil = 0;   // cancelled by hand: do not reschedule until this time passes
+    let bounceNoted = false;    // "Race Now" without a race: notice given once
+    let activeClosedNoted = false; // hours window closed: notice given once
+    let assetWarned = false;    // game files that do not load: notice given once
+    let loginHumanAt = 0;       // last real click/key on /login (0 = bot screen)
     let loggedOutNoted = false;
     let loginReasonNoted = null;
     let reloginTimer = null;
     let reloginGaveUp = false;
-    let reloginManualNoted = false; // ultimo login manual: no se pulsa SSO solo
-    let loginSeenAt = 0;            // primera vez que esta carga vio /login
-    let loginReloadTimer = null;    // recarga programada de un login atascado
-    let loginReloadAt = 0;          // cuando dispara la recarga programada
-    let loginReloadGaveUp = false;  // presupuesto de recargas agotado
-    let loginRetryTimer = null;     // reintento desatendido del login
-    let loginRetryAt = 0;           // cuando dispara ese reintento
-    let loginRecoveryCleared = false; // sesion buena: presupuesto ya saldado
-    let loginTimeoutHash = '';      // hash #timeout-... ya retirado en esta carga
-    let loginRefreshBadge = null;   // aviso pequeno mientras se recarga el login
-    let loginRefreshTick = null;    // reloj de la cuenta atras del aviso
-    let loginCancelledNotice = null; // confirmacion breve tras Cancel
-    let loginCancelledTimer = null;  // retira esa confirmacion
-    let loginManualHold = false;    // el humano cancelo el refresco en esta carga
+    let reloginManualNoted = false; // last manual login: no SSO pressed by itself
+    let loginSeenAt = 0;            // first time this load saw /login
+    let loginReloadTimer = null;    // scheduled reload for a stuck login
+    let loginReloadAt = 0;          // when the scheduled reload fires
+    let loginReloadGaveUp = false;  // reload budget spent
+    let loginRetryTimer = null;     // unattended login retry
+    let loginRetryAt = 0;           // when that retry fires
+    let loginRecoveryCleared = false; // good session: budget already settled
+    let loginTimeoutHash = '';      // hash #timeout-... already removed this load
+    let loginRefreshBadge = null;   // small notice while the login reloads
+    let loginRefreshTick = null;    // countdown clock for the notice
+    let loginCancelledNotice = null; // brief confirmation after Cancel
+    let loginCancelledTimer = null;  // removes that confirmation
+    let loginManualHold = false;    // human cancelled the refresh this load
     let lastUrl = location.href;
-    let armedCache = null;      // ultimo valor pasado a setArmed (para no escribir cada tick)
+    let armedCache = null;      // last value passed to setArmed (avoid writing every tick)
     const lastPress = Object.create(null);
 
-    // Que se acaba de pulsar en /login: un SSO de un clic o el formulario. Se
-    // guarda con su hora para repetir el mismo camino si la sesion cae sola.
-    // Pulsar el logo, un enlace cualquiera o un boton de "Sign up" no cuenta.
+    // What was just pressed on /login: a one-click SSO or the form. It is
+    // saved with its time so the same path can be repeated if the session drops by itself.
+    // Pressing the logo, any link or a "Sign up" button does not count.
     const LOGIN_PROVIDERS = ['google', 'classlink', 'clever', 'facebook'];
 
     function loginMethodFromNode(node) {
@@ -167,7 +167,7 @@
         if (text.includes(method) && /log ?in|sign ?in/.test(text)) return method;
       }
 
-      // El boton del formulario de usuario/contrasena: solo ese formulario.
+      // The username/password form button: only that form.
       const type = String(target.type || '').toLowerCase();
       if (type === 'submit' && target.form && target.form.querySelector('input[type="password"]')) return 'manual';
       return null;
@@ -175,8 +175,8 @@
 
     function rememberLoginMethod(method) {
       const saved = savedLogin();
-      // localStorage, no sessionStorage: el recuerdo tiene que sobrevivir al
-      // cierre de la pestaña para el proximo dia de carreras.
+      // localStorage, not sessionStorage: the memory has to survive closing
+      // the tab for the next racing day.
       disk.set(LOGIN_MEMORY_KEY, JSON.stringify({ method, at: Date.now() }));
       if (saved && saved.method === method) return;
       queueLog(method === 'manual'
@@ -184,22 +184,22 @@
         : `Login: remembered ${SSO_LABEL[method]}; that is the provider the bot will press next time.`);
     }
 
-    // Un clic o una tecla de verdad (isTrusted) en /login: la pantalla es del
-    // humano y el bot no pulsa nada en ella. El clic sintetico del bot no cuenta.
+    // A real click or key (isTrusted) on /login: the screen belongs to the
+    // human and the bot presses nothing there. The bot synthetic click does not count.
     const noteHumanLogin = (event) => {
       if (!event.isTrusted) return;
       if (!location.pathname.startsWith('/login')) return;
-      // Los botones del aviso son parte del bot: no cuentan como un toque
-      // humano que retire el aviso antes de que su click llegue a ejecutarse.
+      // The notice buttons are part of the bot: they do not count as a human
+      // touch that removes the notice before its click gets to run.
       if (event.target instanceof Element && event.target.closest('[data-nta-login-refresh]')) return;
       loginHumanAt = Date.now();
-      // Si el humano toma la pantalla, el aviso de recarga ya no aplica: el
-      // temporizador vera el toque y no recargara encima de el.
+      // If the human takes the screen, the reload notice no longer applies: the
+      // timer will see the touch and will not reload on top of it.
       hideLoginRefreshBadge();
 
       let method = loginMethodFromNode(event.target);
-      // Enviar el formulario con Enter no es un clic en el boton: se mira la
-      // tecla sobre un campo de contrasena.
+      // Submitting the form with Enter is not a click on the button: the
+      // key on a password field.
       if (!method && event.type === 'keydown' && event.key === 'Enter') {
         const field = event.target instanceof Element ? event.target.closest('input') : null;
         if (field && field.form && field.form.querySelector('input[type="password"]')) method = 'manual';
@@ -209,21 +209,21 @@
     document.addEventListener('pointerdown', noteHumanLogin, true);
     document.addEventListener('keydown', noteHumanLogin, true);
 
-    // Ganchos inertes para el banco: leer el recuerdo y clasificar un nodo sin
-    // abrir una pantalla de login real.
+    // Inert hooks for the bench: read the memory and classify a node without
+    // opening a real login screen.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.loginMethodFor = (node) => loginMethodFromNode(node);
     window.__ntaDebug.autoSsoProvider = () => autoSsoProvider();
 
     const pageText = () => (document.body ? normalize(document.body.innerText) : '');
 
-    /* ---- contrato con el iframe de la carrera ---- */
+    /* ---- contract with the race iframe ---- */
 
 
-    // El descanso del tipador (DQ, guardia, pausa humana) se guarda en sus
-    // contadores, pero su marco desaparece al salir de la carrera. Sin leer esa
-    // copia, el garaje abria otra carrera en pleno descanso y el servidor la
-    // descalificaba por inactividad: asi se llegaba a cinco DQ seguidas.
+    // The typer break (DQ, guard, human pause) is saved in its counters,
+    // but its frame disappears when leaving the race. Without reading that
+    // copy, the garage opened another race in the middle of a break and the server
+    // disqualified for inactivity: that is how five DQs in a row were reached.
     function savedBreakUntil() {
       try {
         const saved = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
@@ -265,12 +265,12 @@
       typerId = state.instance;
       typerSeenAt = now;
 
-      // El que acaba de publicar es el que sigue escribiendo y al otro se le pide
-      // el turno. Es un aviso con caducidad -se refresca mientras dure la
-      // alternancia-, no una parada: el bot no se apaga, solo deja de mandar
-      // teclas duplicadas. La version anterior paraba el bot entero, y esa parada
-      // dejaba la carrera en curso sin teclas (DQ por inactividad) y al bot mudo
-      // hasta recargar la pagina.
+      // The one that just published is the one still typing, and the other is asked
+      // for the turn. It is a notice with an expiry -it refreshes while the
+      // alternation lasts-, not a stop: the bot is not turned off, it only stops sending
+      // duplicate keys. The previous version stopped the whole bot, and that stop
+      // left the race in progress without keys (DQ for inactivity) and the bot mute
+      // until the page was reloaded.
       if (typerAlts < CONFIG.guard.typerFlips) return false;
 
       requestStandby(state.instance, 'two typer copies publishing at the same time');
@@ -283,8 +283,8 @@
       return false;
     }
 
-    // Eleccion de copia de la cola en esta ventana: dos colas pulsando a la vez
-    // es el mismo fallo que dos tipadores. La que no manda no toca nada.
+    // Choice of queue copy in this window: two queues pressing at once
+    // is the same failure as two typers. The one that is not in charge touches nothing.
     function refreshQueueRole() {
       const { count, primary } = electInstance(
         '__ntaQueueInstances',
@@ -306,20 +306,20 @@
       return primary;
     }
 
-    // Mientras el tipador este vivo (no parado), abrir y cerrar carreras es
-    // cosa suya: es el unico que conoce los descansos y el reloj del semaforo.
+    // While the typer is alive (not stopped), opening and closing races is
+    // its business: it is the only one that knows the breaks and the light clock.
     function typerOwnsRaces() {
       const state = typerState();
       return Boolean(state) && !state.stopped;
     }
 
-    // armedAt es un LATIDO, no la duracion de la tanda: mientras el tipador se
-    // deje ver se renueva, y armedTtlMs sigue significando lo mismo (diez
-    // minutos sin verlo = no abrir nada). Antes solo se escribia al CAMBIAR el
-    // valor, y esa guarda dejaba la cola clavada a los 10 min con el tipador
-    // vivo: isArmed() pasaba a false, la cola dejaba de pulsar Continue y «Race
-    // Now» y de reclamar la caja, y re-armarla no servia porque setArmed(true)
-    // volvia a salir por la guarda. Hasta recargar la pagina, nada.
+    // armedAt is a HEARTBEAT, not the length of the run: while the typer lets
+    // itself be seen it is renewed, and armedTtlMs still means the same (ten
+    // minutes without seeing it = open nothing). It used to be written only when the
+    // value CHANGED, and that guard left the queue stuck at 10 min with the typer
+    // alive: isArmed() went false, the queue stopped pressing Continue and "Race Now"
+    // and claiming the box, and re-arming did nothing because setArmed(true)
+    // exited again through the guard. Until the page was reloaded, nothing.
     let lastArmedWrite = 0;
 
     function setArmed(on) {
@@ -338,12 +338,12 @@
       store.set('armedAt', now);
     }
 
-    // Rebotes de «Race Now» que vuelven al garaje sin carrera. Caducan solos:
-    // uno de hace media hora no describe lo que pasa ahora (pudo ser el
-    // servidor). LA caducidad vive aqui y no dentro del programador de «Race
-    // Now», porque el programador no corre sin la cola armada: era justo la
-    // puerta que el contador tenia que despejar, asi que un rebote viejo dejaba
-    // el garaje sin armar hasta pulsar MODE. Un solo lector para las dos mitades.
+    // Bounces of "Race Now" that return to the garage without a race. They expire by
+    // themselves: one from half an hour ago does not describe what is happening now (it may have been the
+    // server). The expiry lives here and not inside the "Race Now" scheduler,
+    // because the scheduler does not run when the queue is disarmed: it was exactly the
+    // door the counter had to clear, so an old bounce left the
+    // garage unarmed until MODE was pressed. One reader for both halves.
     function raceNowBounces() {
       const n = Number(store.get('raceNowBounces', 0)) || 0;
       if (n <= 0) return 0;
@@ -357,10 +357,10 @@
       return n;
     }
 
-    // Puertas que hoy pueden tener la cola quieta, con lo que les queda. Vive
-    // aqui, y no repartido por los sitios que deciden, para que el panel no
-    // cuente una historia distinta de la que de verdad frena al bot. Todas
-    // caducan solas: la lista es "que me esta esperando", no "que hay roto".
+    // Doors that can currently keep the queue quiet, with what remains. It lives
+    // here, and not spread across the places that decide, so the panel does not
+    // tell a different story from the one that actually stops the bot. All of them
+    // expire by themselves: the list is "what is waiting for me", not "what is broken".
     function activeGates() {
       const now = Date.now();
       const gates = [];
@@ -416,38 +416,38 @@
         });
       }
 
-      // La mas larga primero: es la que explica de verdad la espera.
+      // The longest first: it is the one that really explains the wait.
       return gates.filter((gate) => gate.left > 0).sort((a, b) => b.left - a.left);
     }
 
-    // Sin haber visto al tipador activo no se abre ninguna carrera: si el bot
-    // esta apagado (Esc), encadenar carreras solo llenaria el historial de
-    // carreras a 0 WPM.
+    // Without having seen the typer active, no race is opened: if the bot
+    // is off (Esc), chaining races would only fill the history with
+    // races at 0 WPM.
     function isArmed() {
       const at = store.get('armedAt', 0);
       return Boolean(at) && Date.now() - at < CONFIG.queue.armedTtlMs;
     }
 
-    /* ---- sesion del sitio ---- */
+    /* ---- site session ---- */
 
-    // ¿Hay una sesion con la que jugar? El token manda; el «Log In» que el sitio
-    // pinta en la cabecera es la prueba de que no la hay. Sin esta puerta, el
-    // garaje de invitado se armaba solo, pulsaba «Race Now» y el sitio devolvia
-    // la misma pagina cada pocos segundos (se veia como recargas) mientras el
-    // boton de entrar no hacia nada.
+    // Is there a session to play with? The token decides; the "Log In" that the site
+    // paints in the header is the proof that there is none. Without this door, the
+    // guest garage armed itself, pressed "Race Now" and the site returned
+    // the same page every few seconds (it looked like reloads) while the
+    // login button did nothing.
     let signedCacheAt = 0;
     let signedCacheValue = true;
     let signedOutNoted = false;
 
     function signedIn() {
-      // El token es la prueba fuerte y no cuesta DOM.
+      // The token is the strong proof and costs no DOM.
       if (readToken()) return true;
 
       const now = Date.now();
       if (now - signedCacheAt < 1500) return signedCacheValue;
 
-      // Sin token solo se afirma "invitado" si el sitio ensena «Log In» y no hay
-      // jugador guardado: un cambio de marcado no puede apagar el bot.
+      // Without a token, "guest" is asserted only if the site shows "Log In" and there is no
+      // saved player: a markup change cannot turn the bot off.
       const user = siteUser();
       const hasUser = Boolean(user && (user.username || user.userID || user.id));
       const logIn = hasUser ? null : findButton((label) => label === 'log in' || label === 'login' || label === 'sign in');
@@ -470,12 +470,12 @@
     }
 
 
-    // Secuencia completa: hay frameworks que escuchan pointerdown o mouseup en
-    // vez de click, y otros exigen foco previo.
+    // Full sequence: some frameworks listen for pointerdown or mouseup on
+    // instead of click, and others require prior focus.
     function dispatchClick(el) {
-      // Cualquier clic real es movimiento: cuenta para el vigilante anti-atasco
-      // (antes solo `press` lo hacia, y una caja reclamada o un Continue podian
-      // dejar el reloj de "nada se mueve" corriendo sin motivo).
+      // Any real click is movement: it counts for the anti-stuck watchdog
+      // (before, only `press` did it, and a claimed box or a Continue could
+      // leave the "nothing moves" clock running for no reason).
       noteProgress();
       try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch { /* noop */ }
       fire(el, 'pointerover', 0);
@@ -485,8 +485,8 @@
       if (typeof el.focus === 'function') {
         try { el.focus({ preventScroll: true }); } catch { /* noop */ }
       }
-      // Un clic real no mantiene el puntero quieto: un movimiento con el boton
-      // pulsado separa la secuencia de un down/up instantaneo.
+      // A real click does not keep the pointer still: a movement with the button
+      // pressed separates the sequence from an instant down/up.
       fire(el, 'pointermove', 1);
       fire(el, 'mousemove', 1);
       fire(el, 'pointerup', 0);
@@ -497,8 +497,8 @@
     /* ---- acciones ---- */
 
     function queuePress(key, el) {
-      // Con el farmeo AFK la cola tambien pulsa en segundo plano; solo se frena
-      // si el modo esta apagado (ahi abrir una carrera oculta es regalar una DQ).
+      // With AFK farming the queue also presses in the background; it only stops
+      // if the mode is off (there, opening a hidden race is giving away a DQ).
       if (hiddenBlocked()) return false;
 
       const now = Date.now();
@@ -512,22 +512,22 @@
 
     /* ---- vigilante anti-atasco ---- */
 
-    // Con el bot armado, sin carrera viva, sin descanso y sin un solo clic en
-    // CONFIG.queue.stuckMs, algo que el script no entiende esta en pantalla: un
-    // modal nuevo, un marco muerto o un cargando eterno. Es el caso que dejaba la
-    // pestana clavada pidiendo un F5 a mano. Lo hace el solo, con tope de
-    // recargas por ventana para que no pueda convertirse en un bucle.
+    // With the bot armed, no live race, no break and not a single click in
+    // CONFIG.queue.stuckMs, something the script does not understand is on screen: a
+    // new modal, a dead frame or an endless loading. It is the case that left the
+    // tab stuck asking for a manual F5. It does it alone, with a cap on
+    // reloads per window so it cannot become a loop.
     let lastProgressAt = Date.now();
     let stuckWarned = false;
 
     function noteProgress() {
       lastProgressAt = Date.now();
 
-      // Cualquier movimiento real desmiente el atasco: se borra la marca que
-      // pinta el panel y el aviso puede volver a darse la proxima vez.
+      // Any real movement disproves the stuck state: the mark painted by the
+      // panel is cleared and the notice can be given again next time.
       if (stuckWarned) {
         stuckWarned = false;
-        try { localStorage.removeItem(STUCK_STATE); } catch { /* modo privado */ }
+        try { localStorage.removeItem(STUCK_STATE); } catch { /* private mode */ }
       }
     }
 
@@ -541,35 +541,35 @@
     }
 
     function watchStuck() {
-      // El interlock AFK puede mantener la cola quieta a proposito: no es un
-      // marco muerto. Recargar aqui solo gastaria el presupuesto de recargas y
-      // volveria a abrir la carrera oculta que se acaba de bloquear.
+      // The AFK interlock can keep the queue quiet on purpose: it is not a
+      // dead frame. Reloading here would only spend the reload budget and
+      // would open again the hidden race that was just blocked.
       if (hiddenBlocked()) {
         noteProgress();
         return;
       }
-      // «Clear ban» deja la cola pausada a proposito: no es un marco muerto ni
-      // un atasco que haya que recargar. Solo un Resume/Alt+A manual la arma.
+      // "Clear ban" leaves the queue paused on purpose: it is not a dead frame or
+      // a stuck state that needs a reload. Only a manual Resume/Alt+A arms it.
       if (banClearHeld()) {
         noteProgress();
         return;
       }
       if (!isArmed()) {
-        // Desarmado a proposito (parada reciente, tope de tanda): no hay nada
-        // que desatascar y el vigilante calla.
+        // Disarmed on purpose (recent stop, run cap): there is nothing
+        // to unstick and the watchdog stays quiet.
         if (stoppedRecently() || limitReached()) {
           noteProgress();
           return;
         }
-        // Desarmado solo porque el latido del tipador caduco (armedTtlMs): eso
-        // no es una decision, es un marco muerto. Antes el vigilante se apagaba
-        // en silencio a los 10 min y la pestana se quedaba clavada sin aviso ni
-        // recarga; ahora sigue mirando.
+        // Disarmed only because the typer heartbeat expired (armedTtlMs): that
+        // is not a decision, it is a dead frame. The watchdog used to turn off
+        // silently at 10 min and the tab stayed stuck with no notice or
+        // reload; now it keeps watching.
       }
       if (Date.now() - lastProgressAt < CONFIG.queue.stuckMs) return;
 
-      // Cualquier cosa que expliques la espera cuenta como progreso: una carrera
-      // en curso, un descanso, una pulsacion programada o el propio modal de DQ.
+      // Anything that explains the wait counts as progress: a race
+      // in progress, a break, a scheduled press or the DQ modal itself.
       const state = typerState();
       if (state && (state.typing || state.chars > 0 || state.breakUntil > Date.now())) {
         noteProgress();
@@ -579,16 +579,16 @@
         noteProgress();
         return;
       }
-      // La espera por el castigo del sitio (15-90 min) es una espera deliberada,
-      // no un atasco: el garaje se queda quieto a proposito. Sin esto el
-      // vigilante recargaba la pagina cada `stuckMs` durante todo el bloqueo,
-      // gastaba el presupuesto de 3 recargas y luego avisaba de que el bot estaba
-      // atascado cuando solo estaba aguantando el castigo. Peor: el presupuesto
-      // quedaba gastado para un atasco de verdad en la misma ventana.
+      // The wait for the site punishment (15-90 min) is a deliberate wait,
+      // not a stuck state: the garage stays quiet on purpose. Without this the
+      // watchdog reloaded the page every `stuckMs` for the whole block,
+      // spent the 3-reload budget and then warned that the bot was
+      // stuck when it was only enduring the punishment. Worse: the budget
+      // was spent for a real stuck state in the same window.
       //
-      // La pestana oculta se trata aparte: con AFK apagado `hiddenBlocked()`
-      // detiene la cola antes de abrir carrera; con AFK encendido se usa el reloj
-      // Worker y esta espera no debe recargar la pagina.
+      // The hidden tab is handled separately: with AFK off `hiddenBlocked()`
+      // stops the queue before opening a race; with AFK on the Worker clock is used
+      // and this wait must not reload the page.
       if (blockUntil() > Date.now()) {
         noteProgress();
         return;
@@ -597,23 +597,23 @@
         noteProgress();
         return;
       }
-      // Un arranque cancelado a mano tambien explica la espera: sin esto el
-      // vigilante recargaba la pagina en mitad del margen y el garaje volvia a
-      // arrancar solo, que es justo lo que se acaba de cancelar.
+      // A start cancelled by hand also explains the wait: without this the
+      // watchdog reloaded the page in the middle of the margin and the garage started
+      // by itself again, which is exactly what was just cancelled.
       if (Date.now() < raceNowHoldUntil) {
         noteProgress();
         return;
       }
-      // El modal de DQ explica la espera solo mientras su cierre esta en marcha;
-      // si ya se agotaron los intentos, no es progreso: el vigilante tiene que
-      // poder recargar (con su presupuesto) para salir del pozo.
+      // The DQ modal explains the wait only while its close is in progress;
+      // if the attempts are already exhausted, it is not progress: the watchdog must
+      // be able to reload (with its budget) to get out of the hole.
       if (looksDisqualified(modalText()) && dqPressTries < 3) {
         noteProgress();
         return;
       }
 
-      // Nunca mientras el turno es del humano: recargar el login (o el CAPTCHA)
-      // borraria lo que este escribiendo.
+      // Never while the turn belongs to the human: reloading the login (or the CAPTCHA)
+      // would erase what they are typing.
       if (location.pathname.startsWith('/login') || captchaHandled) {
         noteProgress();
         return;
@@ -621,16 +621,16 @@
 
       const budget = reloadBudget();
 
-      // Presupuesto de recargas gastado: el bot ya no sabe desatascarse solo. En
-      // vez de quedarse callado -que era justo lo que te dejaba la pestana
-      // clavada sin saber por que- se avisa una vez: suena (si el sonido esta
-      // encendido) y se deja la marca que el panel pinta como "stuck".
+      // Reload budget spent: the bot no longer knows how to unstick itself. Instead
+      // of staying quiet -which was exactly what left the tab
+      // stuck without knowing why- it warns once: it sounds (if sound is
+      // on) and leaves the mark that the panel paints as "stuck".
       if (budget.n >= CONFIG.queue.reloadMax) {
         if (!stuckWarned) {
           stuckWarned = true;
           try {
             localStorage.setItem(STUCK_STATE, JSON.stringify({ at: Date.now(), reloads: budget.n }));
-          } catch { /* modo privado */ }
+          } catch { /* private mode */ }
           noteFailure('reload', 'nothing moved and the reload budget is spent');
           queueLog('Nothing has moved and the reload budget is spent: press F5 or check the page.');
           storeNotice('The bot is stuck (reloads spent): press F5.');
@@ -657,8 +657,8 @@
         scheduleActiveResume();
         return;
       }
-      // Descanso pendiente aunque el tipador ya no tenga marco: no se abre otra
-      // carrera (el boton de resultados arrancaria una carrera sin manos).
+      // Break pending even though the typer no longer has a frame: another race
+      // is not opened (the results button would start a race without hands).
       if (savedBreakUntil()) return;
       const now = Date.now();
       if (now - (lastPress.continue || 0) < CONFIG.queue.actionCooldownMs) return;
@@ -715,8 +715,8 @@
       }
     }
 
-    // Solo se usa como red de seguridad: si en /race no hay carrera viva ni
-    // tipador, mejor volver al garaje que quedarse mirando la nada.
+    // Only used as a safety net: if there is no live race and no typer on /race,
+    // better to return to the garage than stare at nothing.
     function startIdleTimer() {
       if (idleTimer) return;
       idleTimer = later(() => {
@@ -739,8 +739,8 @@
 
     function navigate(path) {
       if (redirecting) return;
-      // `location.assign` a la misma URL es una recarga: si ya estas donde iba,
-      // no se toca nada (era otra forma de "solo se recarga la pagina").
+      // `location.assign` to the same URL is a reload: if you are already where it
+      // was going, nothing is touched (that was another way of "only the page reloads").
       if (location.pathname + location.search === path) {
         queueLog(`Already at ${path}; not reloading.`);
         return;
@@ -753,7 +753,7 @@
       queueLog(`Redirecting to ${path}…`);
       location.assign(path);
 
-      // Si la navegacion no ocurre, no dejamos el bucle congelado.
+      // If navigation does not happen, we do not leave the loop frozen.
       later(() => {
         if (location.href === before) {
           redirecting = false;
@@ -762,11 +762,11 @@
       }, CONFIG.queue.navWatchdogMs);
     }
 
-    /* ---- reglas por estado de la pagina ---- */
+    /* ---- rules by page state ---- */
 
-    // Presupuesto del aviso de ficheros que no cargan. Si el CDN esta caido,
-    // garaje -> Race Now -> error es un bucle: a la cuarta se deja de pulsar y se
-    // dice por que, en vez de dar vueltas. Una carrera que arranca lo limpia.
+    // Budget for the warning about files that do not load. If the CDN is down,
+    // garage -> Race Now -> error is a loop: on the fourth it stops pressing and
+    // it says why, instead of spinning. A race that starts clears it.
     function assetFailures() {
       const now = Date.now();
       const saved = store.get('assetFailAt', 0) || 0;
@@ -774,8 +774,8 @@
       return { at: stale ? now : Number(saved), n: stale ? 0 : Number(store.get('assetFails', 0)) || 0 };
     }
 
-    // Gasta un intento del presupuesto y deja el log. Devuelve false cuando ya
-    // no queda: entonces solo avisa (una vez) y no se toca nada mas.
+    // Spends one attempt from the budget and writes the log. Returns false when
+    // none is left: then it only warns (once) and touches nothing else.
     function noteAssetFailure(what) {
       const budget = assetFailures();
       if (budget.n >= CONFIG.queue.assetErrorMax) {
@@ -808,11 +808,11 @@
       return true;
     }
 
-    // Puente con el marco de la carrera. Dentro del marco, pulsar un boton que
-    // lleva al garaje solo navega EL MARCO: queda un garaje incrustado en /race
-    // con la pagina de arriba creyendo que sigue en la carrera, y el bot
-    // esperando minutos a que el temporizador de inactividad la saque. El
-    // tipador avisa por aqui y la cola hace la navegacion de verdad.
+    // Bridge to the race frame. Inside the frame, pressing a button that
+    // leads to the garage only navigates THE FRAME: an embedded garage is left on /race
+    // with the top page believing it is still in the race, and the bot
+    // waiting minutes for the inactivity timer to pull it out. The
+    // typer reports here and the queue does the real navigation.
     let lastNeedGarageAt = 0;
     let lastNeedLoginAt = 0;
 
@@ -825,13 +825,13 @@
           if (window.frames[i] === source) { fromFrame = true; break; }
         }
       } catch {
-        /* marco de otro origen */
+        /* cross-origin frame */
       }
       if (!fromFrame) return false;
 
-      // El panel del garaje vive en esta ventana, pero quien cambia el AFK o
-      // recupera el foco puede estar en el marco de la carrera. Un aviso minimo
-      // basta para repintarlo sin compartir el scope de runQueue.
+      // The garage panel lives in this window, but whoever changes AFK or
+      // recovers focus may be in the race frame. A minimal notice is
+      // enough to repaint it without sharing the runQueue scope.
       if (data.__ntaPaintGarage === true) {
         paintGaragePanel();
         return true;
@@ -857,10 +857,10 @@
         return true;
       }
 
-      // El marco acabo en /login: ahi no hay carrera posible y desde dentro no
-      // se puede entrar. Se lleva la ventana entera a la pantalla de login con el
-      // motivo que ella ya sabe leer (#expired), asi el SSO se reintenta por el
-      // camino de siempre y no se espera al vigilante de 4 minutos.
+      // The frame ended on /login: no race is possible there and from inside
+      // it cannot log in. The whole window is taken to the login screen with the
+      // reason it already knows how to read (#expired), so SSO retries by the
+      // usual path and does not wait for the 4-minute watchdog.
       if (data.__ntaNeedLogin === true) {
         const now = Date.now();
         if (now - lastNeedLoginAt < 10000) return true;
@@ -872,10 +872,10 @@
         return true;
       }
 
-      // CAPTCHA visto DENTRO del marco. El barrido de la cola es del documento
-      // de arriba, asi que sin este aviso el vigilante recargaba la pagina a los
-      // 4 minutos justo mientras lo estabas resolviendo. Con la marca puesta,
-      // la cola se queda quieta y lo deja en tus manos.
+      // CAPTCHA seen INSIDE the frame. The queue scan belongs to the top
+      // document, so without this notice the watchdog reloaded the page at
+      // 4 minutes just while you were solving it. With the mark set,
+      // the queue stays quiet and leaves it in your hands.
       if (data.__ntaCaptcha === true) {
         if (!captchaHandled) {
           captchaHandled = true;
@@ -911,19 +911,19 @@
     }
 
     function handleModal(modalBody) {
-      // Cuenta cerrada: ni siquiera se busca un boton en el modal. Cualquier
-      // clic aqui solo puede empeorar el estado de la pagina.
+      // Account closed: not even a button is looked for in the modal. Any
+      // clicking here can only make the page state worse.
       if (noteTerminalBan(modalBody)) return true;
 
-      // El castigo por racha se atiende antes que cualquier boton del modal:
-      // no se pulsa «Try Again» ni se navega por detras del aviso.
+      // The streak punishment is handled before any modal button:
+      // it does not press "Try Again" or navigate behind the notice.
       if (looksDqBlocked(modalBody)) {
         noteDqBlock();
         return true;
       }
 
-      // El servidor de la carrera cerro la conexion. Si el aviso se pinta en
-      // esta ventana, se toma su salida; el marco avisa por `__ntaNeedGarage`.
+      // The race server closed the connection. If the notice is painted in
+      // this window, its exit is taken; the frame reports through `__ntaNeedGarage`.
       if (looksLikeConnectionError(modalBody)) {
         const target = findButton((label) => label.includes('garage'))
           || findButton((label) => label.includes('try again'));
@@ -939,9 +939,9 @@
         return true;
       }
 
-      // Aviso del juego cuando sus ficheros no cargan. Antes no se reconocia:
-      // el marco se quedaba muerto y la unica salida era que el vigilante
-      // recargara la pagina a los 4 minutos.
+      // Game notice when its files do not load. It used to go unrecognized:
+      // the frame stayed dead and the only exit was for the watchdog to
+      // reload the page after 4 minutes.
       if (/game file failed to load|problem loading game files/i.test(modalBody)) {
         return handleAssetError();
       }
@@ -950,13 +950,13 @@
     }
 
     function handleCaptcha(bodyText) {
-      // Un baneo permanente puede venir en el texto de la pagina y no dentro
-      // de `.modal`; este barrido ya existe para la CAPTCHA, asi que se reutiliza
-      // sin anadir otro `innerText` al latido.
+      // A permanent ban may come in the page text and not inside
+      // `.modal`; this scan already exists for the CAPTCHA, so it is reused
+      // without adding another `innerText` to the heartbeat.
       if (noteTerminalBan(bodyText)) return true;
       if (!bodyText.includes('captcha is not resolved')) return false;
 
-      // Ya estamos donde hay que resolverlo: es cosa del humano.
+      // We are already where it must be solved: it is the human business.
       if (location.pathname === '/race') {
         if (!captchaHandled) {
           captchaHandled = true;
@@ -974,12 +974,12 @@
         return true;
       }
 
-      // El contador de intentos solo se borraba al ver «Validated! Play on.», y
-      // esa pantalla navega sola en cuanto la pulsas: la cola muchas veces no
-      // llega a verla y el contador se quedaba a tope. Entonces, en el CAPTCHA
-      // siguiente (otro dia, misma pestana) se negaba a llevar la pagina a
-      // /race —donde unico se puede resolver— sin nada que resolver delante.
-      // Caduca con el tiempo, como el resto de contadores.
+      // The attempt counter was cleared only when seeing "Validated! Play on.", and
+      // that screen navigates by itself as soon as you press it: the queue often does not
+      // get to see it and the counter stayed at max. Then, on the next CAPTCHA
+      // (another day, same tab) it refused to take the page to
+      // /race -where it can only be solved- with nothing to solve in front.
+      // It expires with time, like the other counters.
       const lastCaptchaAt = Number(store.get('captchaAt', 0)) || 0;
       let attempts = Number(store.get('captchaAttempts', 0)) || 0;
       if (attempts > 0 && now - lastCaptchaAt > CONFIG.queue.captchaAttemptsResetMs) {
@@ -1002,15 +1002,15 @@
     }
 
     function handleRacePage() {
-      // Mientras dura el castigo no se toca ningun boton de carrera ni se
-      // borra la marca: un /race con el aviso encima no es una carrera buena.
+      // While the punishment lasts no race button is touched and the
+      // mark is not cleared: a /race with the notice on top is not a good race.
       if (blockUntil() > Date.now()) {
         clearContinue();
         return;
       }
 
-      // Solo cuenta si el modal se ve: un nodo oculto con el texto validado
-      // mandaba a /garage y la cola volvia a /race en bucle.
+      // It counts only if the modal is visible: a hidden node with the validated text
+      // sent to /garage and the queue returned to /race in a loop.
       const validated = [...document.querySelectorAll('.tc-i')]
         .find((el) => /validated!\s*play on/i.test(el.textContent || '') && isVisible(el));
 
@@ -1022,25 +1022,25 @@
         return;
       }
 
-      // El tipador esta vivo: la siguiente carrera la abre el, con sus
-      // descansos. Aqui solo se le deja trabajar.
+      // The typer is alive: it opens the next race, with its
+      // breaks. Here it is only left to work.
       if (typerOwnsRaces()) {
-        // La carrera existe: el ultimo «Race Now» si funciono.
-        // La carrera demuestra que «Race Now» si lleva a alguna parte: el
-        // contador vuelve a cero sin preguntar cuanto valia.
+        // The race exists: the last "Race Now" did work.
+        // The race proves that "Race Now" does lead somewhere: the
+        // counter goes back to zero without asking what it was worth.
         store.remove('raceNowBounces');
         store.remove('raceNowBounceAt');
         bounceNoted = false;
-        // Y los ficheros del juego cargaron: el presupuesto del aviso vuelve a
-        // cero, para que un fallo suelto de dentro de dos horas tenga los cuatro
-        // intentos otra vez.
+        // And the game files loaded: the warning budget goes back to
+        // zero, so a stray failure two hours from now has the four
+        // attempts again.
         if (store.get('assetFails', 0)) {
           store.remove('assetFails');
           store.remove('assetFailAt');
           assetWarned = false;
         }
-        // Y si el sitio habia bloqueado la cuenta, esta carrera demuestra que el
-        // castigo ya paso: la proxima espera vuelve a los 15 min de base.
+        // And if the site had blocked the account, this race proves that the
+        // punishment has passed: the next wait returns to the 15 min base.
         if (blockUntil()) {
           disk.remove(DQ_BLOCK_UNTIL);
           disk.remove(DQ_BLOCK_CHECKED_AT);
@@ -1062,20 +1062,20 @@
     function handleGaragePage() {
       if (!isArmed()) return;
 
-      // Con el farmeo AFK se programa tambien en segundo plano; apagado, el
-      // temporizador despertaria justo al volver y abriria una carrera sin manos.
+      // With AFK farming it is also scheduled in the background; when off, the
+      // timer would wake right when you return and open a race without hands.
       if (hiddenBlocked()) return;
 
-      // Castigo por racha de DQ en curso: abrir otra carrera solo repite el
-      // aviso y gasta un intento mas de los que el sitio cuenta. Se cancela
-      // tambien el «Race Now» que ya estuviera programado antes del aviso.
+      // DQ streak punishment in progress: opening another race only repeats the
+      // notice and spends one more attempt than the site counts. The "Race Now"
+      // already scheduled before the notice is also cancelled.
       if (blockUntil() > Date.now()) {
         clearRaceNow();
         return;
       }
 
-      // Fuera de la ventana de horas no se programa «Race Now». El latido de la
-      // cola vuelve a pasar por aqui; al abrir, la carrera sale sola.
+      // Outside the hours window "Race Now" is not scheduled. The queue
+      // heartbeat passes here again; when it opens, the race starts by itself.
       const hours = activeGate();
       if (hours) {
         clearRaceNow();
@@ -1092,12 +1092,12 @@
         queueLog('Active hours open; the queue resumes.');
       }
 
-      // «Race Now» que devuelve al garaje sin carrera (sesion caida, cuenta sin
-      // acceso, servidor que lo rechaza): tras N vueltas se deja de pulsar en vez
-      // de recargar la pagina en bucle.
+      // "Race Now" that returns to the garage without a race (dropped session, account without
+      // access, server rejecting it): after N rounds it stops pressing instead
+      // to reload the page in a loop.
       const bounces = raceNowBounces();
-      // Con el contador caducado, el proximo rebote vuelve a avisar: si no, el
-      // aviso se daba una vez por pagina y luego se paraba en silencio.
+      // Once the counter expires, the next bounce warns again: otherwise the
+      // notice was given once per page and then stopped silently.
       if (!bounces) bounceNoted = false;
       if (bounces >= CONFIG.queue.raceNowBounceMax) {
         clearRaceNow();
@@ -1112,18 +1112,18 @@
         return;
       }
 
-      // Hueco del tipador en curso (descanso normal, racha de DQ o guardia): no
-      // se abre carrera hasta que termina. El tipador lo reanuda solo, pero su
-      // marco no existe entre carreras: se lee tambien la copia guardada o el
-      // garaje abriria una carrera en pleno descanso (DQ por inactividad).
+      // Typer gap in progress (normal break, DQ streak or guard): no
+      // a race is opened until it ends. The typer resumes it by itself, but its
+      // frame does not exist between races: the saved copy is read too or the
+      // garage would open a race in the middle of a break (DQ for inactivity).
       const state = typerState();
       if (state && state.breakUntil > Date.now()) return;
       if (savedBreakUntil()) return;
 
-      // "Race Now" no se pulsa al aterrizar en el garaje: una persona mira la
-      // pantalla un momento antes de abrir carrera. El retardo tambien cubre la
-      // vuelta del aviso de sesion, que recarga la app y dejaba el encadenado
-      // demasiado instantaneo.
+      // "Race Now" is not pressed when landing in the garage: a person looks at the
+      // screen for a moment before opening a race. The delay also covers the
+      // return from the session notice, which reloads the app and left the chain
+      // too instant.
       if (raceNowTimer) return;
       if (Date.now() < raceNowHoldUntil) return;
       if (Date.now() - (lastPress.raceNow || 0) < CONFIG.queue.raceNowCooldownMs) return;
@@ -1132,8 +1132,8 @@
         || findButton((label) => label.includes('race now'));
       if (!button) return;
 
-      // Otra pestaña puede reclamar el turno durante el retardo: el clic final
-      // vuelve a validarlo dentro del lock corto de acciones.
+      // Another tab may claim the turn during the delay: the final click
+      // validates it again inside the short action lock.
       const delay = humanDelay(CONFIG.queue.raceNowDelayMs);
       raceNowDelay = delay;
       raceNowAt = Date.now() + delay;
@@ -1143,8 +1143,8 @@
           if (hiddenBlocked()) return false;
           if (blockUntil() > Date.now()) return false;
           if (queuePress('raceNow', button)) {
-            // Se suma sobre el contador ya caducado: si el ultimo rebote es viejo,
-            // este empieza de uno en vez de arrastrar una racha que ya no aplica.
+            // It adds to the already expired counter: if the last bounce is old,
+            // this one starts at one instead of carrying a streak that no longer applies.
             store.set('raceNowBounces', raceNowBounces() + 1);
             store.set('raceNowBounceAt', Date.now());
           }
@@ -1168,17 +1168,17 @@
       raceNowDelay = 0;
     }
 
-    // Cancelar desde el panel no apaga el bot: la cola sigue armada (y con ella
-    // la Mystery Box), solo se retrasa este arranque. Pasado el margen vuelve a
-    // ofrecerlo, asi que un clic de mas no deja el garaje mudo para siempre.
+    // Cancelling from the panel does not turn the bot off: the queue stays armed (and with it
+    // the Mystery Box), only this start is delayed. After the margin it offers
+    // it again, so one extra click does not leave the garage mute forever.
     function cancelRaceNow() {
       if (!raceNowTimer) return false;
 
       clearRaceNow();
       raceNowHoldUntil = Date.now() + CONFIG.queue.raceNowCancelHoldMs;
-      // Cancelar es una accion tuya: si no contara como progreso, el vigilante
-      // anti-atasco podia recargar la pagina para desatascar un bot que ya
-      // estabas controlando tu.
+      // Cancelling is your action: if it did not count as progress, the anti-stuck
+      // watchdog could reload the page to unstick a bot that was already
+      // you were controlling.
       noteProgress();
       queueLog(`Garage: «Race Now» cancelled; the bot stays armed and offers it again in ${Math.round(CONFIG.queue.raceNowCancelHoldMs / 1000)} s.`);
       return true;
@@ -1194,16 +1194,16 @@
     const BOX_NEXT = 'ntQueue:boxNextAt';
     const BOX_LAST = 'ntQueue:boxLastAt';
     const BOX_TRY = 'ntQueue:boxTriedAt';
-    // Momento del ultimo intento fallido: un boton que el sitio dejo en el DOM
-    // no se vuelve a pulsar en la misma pagina (era un bucle de "already
-    // checked" cada 45 s), pero si en la siguiente visita.
+    // Time of the last failed attempt: a button the site left in the DOM
+    // is not pressed again on the same page (it was an "already
+    // checked" loop every 45 s), but it is on the next visit.
     const BOX_FAIL = 'ntQueue:boxFailAt';
 
     let boxTimer = null;
-    let boxCountdownLogged = null;   // ultimo rewardCountdown no creible ya avisado
+    let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
 
-    // Una reclamacion por linea: fecha y premio, para que el panel pueda decir
-    // cuanto cayo la ultima vez sin abrir la consola.
+    // One claim per line: date and reward, so the panel can say
+    // how much dropped last time without opening the console.
     function boxRecord(text) {
       const entry = { at: Date.now(), text: String(text || 'reward received') };
 
@@ -1215,23 +1215,23 @@
       return entry;
     }
 
-    // El premio lo dice el modal que abre el sitio; se lee antes de cerrarlo.
-    // El modal de la caja, no el primero de la pagina: puede haber otro abierto
-    // (aviso de sesion, DQ) y leer su texto daria un premio falso.
+    // The reward is reported by the modal the site opens; it is read before closing it.
+    // The box modal, not the first one on the page: another one may be open
+    // (session notice, DQ) and reading its text would give a false reward.
     function boxModal() {
-      // Mismos selectores que modalText: si el sitio migra los modales a ARIA,
-      // el aviso de sesion y la caja no pueden ver cosas distintas.
+      // Same selectors as modalText: if the site migrates the modals to ARIA,
+      // the session notice and the box cannot see different things.
       const seen = new Set();
       for (const modal of document.querySelectorAll('.modal, [role="dialog"], [role="alertdialog"]')) {
         if (seen.has(modal)) continue;
         seen.add(modal);
         if (modal.closest('[hidden], [aria-hidden="true"]')) continue;
-        // Un modal cerrado puede seguir en el DOM (el de la recompensa del garaje
-        // nace con display:none): no se lee ni se cierra hasta que se ve.
+        // A closed modal can stay in the DOM (the garage reward
+        // is born with display:none): it is not read or closed until it is visible.
         if (!isVisible(modal)) continue;
         const text = normalize(modal.innerText);
-        // Un modal de error, DQ o sesion no es la caja: antes bastaba con que
-        // dijera "error" o "reward" y se leia (y cerraba) el equivocado.
+        // An error, DQ or session modal is not the box: it used to be enough that
+        // said "error" or "reward" and the wrong one was read (and closed).
         if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
         if (/mystery|claim/i.test(text)) return modal;
         if (/reward/i.test(text) && /box|collect|checked/i.test(text)) return modal;
@@ -1239,8 +1239,8 @@
       return null;
     }
 
-    // Gancho de pruebas (inerte): deja comprobar que un modal de error no se
-    // confunde con la caja sin abrir una caja real.
+    // Test hook (inert): lets you check that an error modal does not
+    // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
@@ -1277,32 +1277,32 @@
     function boxDue() {
       const now = Date.now();
 
-      // El perfil del sitio manda: `rewardCountdown` es la hora (epoch, en
-      // segundos) en la que la caja vuelve a estar lista. Si aun falta, no se
-      // toca; si ya paso, no se espera a la estimacion local.
+      // The site profile rules: `rewardCountdown` is the time (epoch, in
+      // seconds) when the box is ready again. If it is still missing, it is not
+      // touched; if it has passed, the local estimate is not waited for.
       const profile = siteUser();
       const countdownRaw = Number(profile && profile.rewardCountdown);
       const site = countdownRaw > 0
         ? boxWaitFromNext(countdownRaw, CONFIG.mysteryBox.retryAfterMs, { pastMeansReady: true, epochOnly: true })
         : null;
-      // Un valor no creible se avisa una vez por valor crudo, no en cada latido.
+      // An implausible value warns once per raw value, not on every heartbeat.
       if (site && site.bad && site.bad !== 'past' && boxCountdownLogged !== countdownRaw) {
         boxCountdownLogged = countdownRaw;
         queueLog(`Mystery Box: rewardCountdown ${site.bad} (${JSON.stringify(countdownRaw)}); ignoring it.`);
       }
-      // Solo bloquea un epoch creible: el respaldo de `boxWaitFromNext` no es
-      // una espera real que deba repetirse en cada latido.
+      // It only blocks a plausible epoch: the `boxWaitFromNext` fallback is not
+      // a real wait that should be repeated on every heartbeat.
       if (site && !site.bad && site.wait > 0) return false;
       if (now - (Number(boxStore.get(BOX_TRY, 0)) || 0) < CONFIG.mysteryBox.minGapMs) return false;
 
-      // Un reclamo pedido a mano (o la vuelta al garaje ya decidida) salta la
-      // estimacion local, no lo que dice el propio sitio: la cuenta atras de
-      // `rewardCountdown` se respeta siempre.
+      // A manually requested claim (or the return to the garage already decided) skips the
+      // local estimate, not what the site itself says: its countdown
+      // `rewardCountdown` is always respected.
       if (boxForcePending()) return true;
 
       const next = Number(boxStore.get(BOX_NEXT, 0)) || 0;
-      // Una fecha local absurdamente lejana (una version anterior sumaba los
-      // segundos epoch al reloj) no debe bloquear la caja para siempre.
+      // An absurdly distant local date (an earlier version added the
+      // epoch seconds to the clock) must not block the box forever.
       if (next > now && next <= now + CONFIG.mysteryBox.retryAfterMs + 3600000) return false;
       return true;
     }
@@ -1311,8 +1311,8 @@
       boxStore.set(BOX_NEXT, Date.now() + ms);
     }
 
-    // Un intento = una linea en consola + el objeto que lee diagnosticReport
-    // (campo `box.attempt`). `next` se guarda crudo, como llego del sitio.
+    // One attempt = one console line + the object read by diagnosticReport
+    // (field `box.attempt`). `next` is saved raw, as it came from the site.
     function boxAttempt(entry) {
       const at = Date.now();
       const scheduledAt = Number(entry.scheduledAt) || 0;
@@ -1346,12 +1346,12 @@
 
 
 
-    // La caja se puede reclamar aunque la cola no este armada: es el premio
-    // diario del garaje, no una carrera, y no escribe nada. `requireArmed` lo
-    // vuelve a exigir si se activa en CONFIG.
+    // The box can be claimed even if the queue is not armed: it is the daily
+    // garage reward, not a race, and it writes nothing. `requireArmed`
+    // demands it again if enabled in CONFIG.
     function claimBoxByClick(button) {
-      // El boton del panel llama aqui directamente: si la cola ya tiene un
-      // intento en marcha, el segundo temporizador pisaria al primero.
+      // The panel button calls here directly: if the queue already has an
+      // attempt running, the second timer would step on the first.
       if (boxTimer) return;
 
       const delay = humanDelay(CONFIG.mysteryBox.delayMs);
@@ -1402,8 +1402,8 @@
 
           const close = boxCloseModal(modal);
 
-          // El sitio contesta con un modal de error si la caja ya no estaba:
-          // entonces no se cuenta ni se bloquea 21 h.
+          // The site answers with an error modal if the box was no longer there:
+          // then it is neither counted nor blocked for 21 h.
           if (/already checked|there was an error|try again/i.test(text)) {
             if (close) dispatchClick(close);
             boxStore.set(BOX_FAIL, Date.now());
@@ -1423,8 +1423,8 @@
           const reward = boxRewardFromModal();
           if (close) dispatchClick(close);
 
-          // El sitio actualiza su propio `rewardCountdown` al reclamar; se lee
-          // sin cache para programar con su dato, no con una estimacion.
+          // The site updates its own `rewardCountdown` when claiming; it is read
+          // without cache to schedule with its data, not with an estimate.
           const profile = siteUser(0);
           const rawNext = Number(profile && profile.rewardCountdown) || 0;
           const next = rawNext > 0
@@ -1480,8 +1480,8 @@
           let body = null;
           try { body = await response.json(); } catch { /* 200 without a body */ }
 
-          // El sitio resuelve `data` (o `results`) y exige `reward: true` para
-          // darlo por bueno; un 200 sin premio significa "todavia no".
+          // The site resolves `data` (or `results`) and requires `reward: true` to
+          // accept it; a 200 without a reward means "not yet".
           const data = (body && (body.data || body.results)) || body || null;
           const rawNext = data && data.next !== undefined
             ? data.next
@@ -1496,10 +1496,10 @@
               scheduledAt: Date.now() + wait,
               reason: `${note}HTTP ${status} without reward:true`,
             });
-            // La visita ya se hizo: la API contesto, aunque no hubiera premio.
-            // Si la marca se queda puesta, el tipador retiene "Race Again" y la
-            // cola vuelve al garaje tras CADA carrera durante 15 min a por una
-            // caja que no esta.
+            // The visit already happened: the API answered, even if there was no reward.
+            // If the mark stays set, the typer holds "Race Again" and the
+            // queue returns to the garage after EVERY race for 15 min for a
+            // a box that is not there.
             setBoxVisit(false);
             return false;
           }
@@ -1546,8 +1546,8 @@
             reason: `${note}${cookieNote}HTTP ${status}`,
           });
         }
-        // Igual que arriba: el intento quedo saldado y no hay que seguir
-        // reteniendo el arranque de carreras por una visita que ya ocurrio.
+        // Same as above: the attempt was settled and there is no need to keep
+        // holding the race start for a visit that already happened.
         setBoxVisit(false);
         return false;
       } catch (error) {
@@ -1570,33 +1570,33 @@
     // not press "Race Now" in the same breath.
     async function handleMysteryBox() {
       if (!CONFIG.mysteryBox.enabled) return false;
-      // Sin red el intento solo gasta el boton y deja una espera artificial.
+      // Without network the attempt only spends the button and leaves an artificial wait.
       if (!onlineNow()) return false;
-      // Interruptor explicito: por defecto la caja se reclama aunque el bot no
-      // este armado; con requireArmed = true vuelve a exigir cola armada.
+      // Explicit switch: by default the box is claimed even if the bot is not
+      // armed; with requireArmed = true it demands an armed queue again.
       if (CONFIG.mysteryBox.requireArmed && !isArmed()) return false;
-      // En /login no hay sesion util: pedir el premio solo gasta un intento.
+      // On /login there is no useful session: asking for the reward only spends an attempt.
       if (location.pathname === '/login' || location.pathname.startsWith('/login/')) return false;
-      // Invitado: la API contestaria 401 y el boton del garaje no existe.
+      // Guest: the API would answer 401 and the garage button does not exist.
       if (!signedIn()) return false;
       if (boxTimer) return true;
 
-      // El boton del sitio manda sobre la estimacion local: un intento fallido
-      // dejaba 30 min (o 21 h) de espera con la caja ahi delante. Pero el boton
-      // puede seguir en el DOM un momento despues de reclamar, asi que este
-      // camino respeta el mismo respiro minimo que el resto.
+      // The site button rules over the local estimate: a failed attempt
+      // left 30 min (or 21 h) of waiting with the box right there. But the button
+      // may stay in the DOM for a moment after claiming, so this
+      // path respects the same minimum rest as the rest.
       const button = boxButton();
       if (button) {
         const now = Date.now();
         const lastTry = Number(boxStore.get(BOX_TRY, 0)) || 0;
         const lastClaim = Number(boxStore.get(BOX_LAST, 0)) || 0;
         if (now - Math.max(lastTry, lastClaim) < CONFIG.mysteryBox.minGapMs) return false;
-        // Una tarjeta que sobrevive a la reclamacion (el sitio tarda en
-        // repintarla) no es una caja nueva: sin esto se volvia a pulsar a los
-        // 45 s y el sitio contestaba "already checked" todo el dia.
+        // A card that survives the claim (the site takes time to
+        // repaint it) is not a new box: without this it was pressed again at
+        // 45 s and the site answered "already checked" all day.
         if (lastClaim && now - lastClaim < CONFIG.mysteryBox.claimSettleMs) return false;
-        // Un intento fallido en esta misma pagina ya tiene respuesta del sitio;
-        // la siguiente visita lo vuelve a probar y el boton del panel lo fuerza.
+        // A failed attempt on this same page already has a site answer;
+        // the next visit tries it again and the panel button forces it.
         const lastFail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
         if (lastFail > 0 && lastFail >= PAGE_AT && !boxForcePending()) return false;
 
@@ -1611,17 +1611,17 @@
       }
 
       const state = typerState();
-      // Solo vale un estado fresco: la pantalla de resultados se convierte en la
-      // carrera siguiente en cuanto el tipador pulsa, y navegar a mitad de una
-      // cuenta atras seria una DQ regalada.
+      // Only a fresh state counts: the results screen becomes the
+      // next race as soon as the typer presses, and navigating mid-
+      // countdown would be a free DQ.
       const fresh = Boolean(state) && Date.now() - (Number(state.at) || 0) < 2000;
       const racing = Boolean(fresh && !state.stopped && state.typing);
       const results = Boolean(fresh && !state.stopped && !state.typing && state.chars > 0);
       const onGarage = location.pathname === '/garage' || location.pathname.startsWith('/garage/');
       const wantGarage = boxVisitPending() || boxDue();
 
-      // Carrera viva: la unica via que no abandona la carrera es la API. Se deja
-      // ademas la marca de vuelta, porque el boton de verdad esta en el garaje.
+      // Live race: the only path that does not abandon the race is the API. The
+      // return mark is also left, because the real button is in the garage.
       if (racing) {
         if (!boxDue()) return false;
         return runTabAction('mystery box', () => {
@@ -1633,9 +1633,9 @@
         });
       }
 
-      // Fuera de la carrera la caja se reclama donde el sitio la pone: el
-      // garaje. Si el bot esta en la home (o en los resultados, que van a abrir
-      // otra carrera), se va alli, en vez de esperar a que la API quiera.
+      // Outside the race the box is claimed where the site puts it: the
+      // garage. If the bot is on the home page (or in the results, which will open
+      // another race), it goes there, instead of waiting for the API to agree.
       if (wantGarage && !onGarage && (results || !state)) {
         return runTabAction('mystery box', () => {
           if (!boxDue()) return false;
@@ -1647,8 +1647,8 @@
         });
       }
 
-      // Una carrera viva sin resultados (el bot esta parado a mitad) no se
-      // abandona por la caja: navegar ahi seria una descalificacion regalada.
+      // A live race without results (the bot is stopped halfway) is not
+      // abandoned for the box: navigating there would be a free disqualification.
       if (state && !results) return false;
 
       if (!boxDue()) {
@@ -1657,8 +1657,8 @@
       }
 
       // Garage on screen with the box still on cooldown: read its banner and come
-      // back later instead of hammering the page. El sitio acaba de decir que no
-      // toca, asi que un reclamo a mano tampoco tiene nada que pulsar.
+      // back later instead of hammering the page. The site just said no
+      // yet, so a manual claim has nothing to press either.
       if (document.querySelector('.mysteryBox')) {
         const banner = boxBanner();
         boxSchedule(CONFIG.mysteryBox.readyCheckMs);
@@ -1672,8 +1672,8 @@
         if (!boxDue()) return false;
         boxStore.set(BOX_TRY, Date.now());
 
-        // Caja marcada como lista pero sin un boton reconocible (markup nuevo):
-        // la API del sitio sigue siendo una via valida para no perder el premio.
+        // Box marked ready but with no recognizable button (new markup):
+        // the site API is still a valid path so the reward is not lost.
         if (document.querySelector('.mysteryBox.is-here')) {
           if (CONFIG.mysteryBox.apiFallback) {
             claimBoxByApi('markup: claim button not recognized');
@@ -1689,9 +1689,9 @@
           return true;
         }
 
-        // Peticion lanzada: se toma como tarea hecha para que este mismo latido
-        // no abra ademas una carrera con el premio en el aire (el siguiente, ya
-        // con el intento apuntado, deja paso al garaje).
+        // Request launched: it is taken as done for this same heartbeat
+        // so it does not also open a race with the reward in the air (the next
+        // one, with the attempt recorded, lets the garage through).
         if (CONFIG.mysteryBox.apiFallback) {
           claimBoxByApi();
           return true;
@@ -1700,13 +1700,13 @@
       });
     }
 
-    /* ---- panel del garaje ---- */
+    /* ---- garage panel ---- */
 
-    // El tipador vive dentro del iframe de la carrera, asi que en el garaje (que
-    // es donde esta la Mystery Box) no habia ni panel ni forma de saber si la
-    // cola estaba viva: la caja parecia no reclamarse nunca. Este panel pequeno
-    // vive en la ventana de arriba, solo en la home y el garaje, y da lo justo:
-    // estado, estado de la caja y los dos botones que se usan aqui.
+    // The typer lives inside the race iframe, so in the garage (where
+    // the Mystery Box is) there was no panel and no way to know if the
+    // queue was alive: the box seemed to never be claimed. This small panel
+    // lives in the top window, only on the home page and the garage, and gives the basics:
+    // state, box state and the two buttons used here.
     const QPANEL_ID = 'nt-queue-panel';
 
     let qpanel = null;
@@ -1724,20 +1724,20 @@
       const last = Number(boxStore.get(BOX_LAST, 0)) || 0;
       const fail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
 
-      // Lo que acaba de pasar manda sobre una tarjeta que el sitio aun no ha
-      // repintado.
+      // What just happened rules over a card the site has not yet
+      // repainted.
       if (last && now - last < CONFIG.mysteryBox.claimSettleMs) return 'claimed just now';
-      // Un fallo de esta pagina tiene su propia espera; no se disfraza de listo.
+      // A failure on this page has its own wait; it is not disguised as ready.
       if (fail > 0 && fail >= PAGE_AT && now - fail < CONFIG.mysteryBox.retryAfterErrorMs) {
         return `retry in ${boxWaitText(CONFIG.mysteryBox.retryAfterErrorMs - (now - fail))}`;
       }
 
-      // La tarjeta visible es la verdad del garaje: si dice "Claim Now!", la
-      // caja esta lista aunque `rewardCountdown` o `boxNextAt` sean viejos.
+      // The visible card is the garage truth: if it says "Claim Now!", the
+      // box is ready even if `rewardCountdown` or `boxNextAt` are old.
       if (boxButton()) return 'ready now';
 
-      // Sin tarjeta, el epoch del sitio es la mejor cuenta atras; el respaldo
-      // local se etiqueta como "check" para no confundirlo con la caja real.
+      // Without a card, the site epoch is the best countdown; the local
+      // fallback is labeled "check" so it is not confused with the real box.
       const profile = siteUser();
       const countdownRaw = Number(profile && profile.rewardCountdown);
       const site = countdownRaw > 0
@@ -1746,7 +1746,7 @@
       const siteWait = site && !site.bad ? site.wait : 0;
       if (siteWait > 0) return `in ${boxWaitText(siteWait)}`;
       if (site && !site.bad) return 'ready now';
-      // Una fecha local absurda (version anterior) no se pinta como un siglo.
+      // An absurd local date (earlier version) is not painted as a century.
       if (next > now && next <= now + CONFIG.mysteryBox.retryAfterMs + 3600000) {
         return `check in ${boxWaitText(next - now)}`;
       }
@@ -1756,8 +1756,8 @@
     }
 
     function raceNowText() {
-      // La cuenta atras es la respuesta a "por que se ha abierto una carrera de
-      // repente": se ve el segundo exacto y se puede cancelar sin tocar el MODE.
+      // The countdown is the answer to "why did a race open
+      // suddenly": the exact second is visible and can be cancelled without touching MODE.
       if (raceNowTimer) {
         const left = Math.max(0, Math.ceil((raceNowAt - Date.now()) / 1000));
         return left > 0 ? `in ${left} s` : 'pressing…';
@@ -1770,8 +1770,8 @@
       return '—';
     }
 
-    // Se puede arrastrar (y doble clic la devuelve a su esquina): el garaje tiene
-    // su propio chat y su publicidad abajo a la derecha.
+    // It can be dragged (and double click returns it to its corner): the garage has
+    // its own chat and its advertising at the bottom right.
     const QPANEL_POS = 'ntQueue:garagePanelPos';
     const QPANEL_SIZE = 'ntQueue:garagePanelSize';
 
@@ -1800,20 +1800,20 @@
           left: Math.round(parseFloat(qpanel.host.style.left) || 0),
           top: Math.round(parseFloat(qpanel.host.style.top) || 0),
         }));
-      } catch { /* almacenamiento bloqueado */ }
+      } catch { /* storage blocked */ }
     }
 
     function resetQPanelPos() {
-      try { localStorage.removeItem(QPANEL_POS); } catch { /* bloqueado */ }
+      try { localStorage.removeItem(QPANEL_POS); } catch { /* blocked */ }
       qpanel.host.style.left = 'auto';
       qpanel.host.style.top = 'auto';
       qpanel.host.style.right = '16px';
       qpanel.host.style.bottom = '16px';
     }
 
-    // Tamano del garaje: se guarda, se recorta al viewport y el doble clic en
-    // el tirador vuelve al tamano automatico. El clamp es el mismo del panel
-    // de carrera (panelSizeClamp en 85).
+    // Garage size: it is saved, clipped to the viewport and double click on
+    // the handle returns to automatic size. The clamp is the same as the panel
+    // race panel (panelSizeClamp in 85).
     function applyQPanelSize(size) {
       const panel = qpanel.panel || (qpanel.host && qpanel.host.shadowRoot
         && qpanel.host.shadowRoot.querySelector('.p'));
@@ -1841,11 +1841,11 @@
       if (!rect.width || !rect.height) return;
       const size = panelSizeClamp(rect.width, rect.height, innerWidth, innerHeight);
       applyQPanelSize(size);
-      try { localStorage.setItem(QPANEL_SIZE, JSON.stringify(size)); } catch { /* bloqueado */ }
+      try { localStorage.setItem(QPANEL_SIZE, JSON.stringify(size)); } catch { /* blocked */ }
     }
 
     function resetQPanelSize() {
-      try { localStorage.removeItem(QPANEL_SIZE); } catch { /* bloqueado */ }
+      try { localStorage.removeItem(QPANEL_SIZE); } catch { /* blocked */ }
       applyQPanelSize(null);
     }
 
@@ -1880,7 +1880,7 @@
         offsetX = event.clientX - rect.left;
         offsetY = event.clientY - rect.top;
         placeQPanel(rect.left, rect.top);
-        try { handle.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+        try { handle.setPointerCapture?.(event.pointerId); } catch { /* synthetic pointer */ }
         handle.style.cursor = 'grabbing';
         event.preventDefault();
       });
@@ -1902,10 +1902,10 @@
 
       handle.addEventListener('dblclick', resetQPanelPos);
 
-      // La cabecera tambien es un control de teclado, como la del panel de
-      // carrera: flechas mueven 8 px, Shift 24 y Home devuelve el panel a su
-      // esquina. placeQPanel recorta y saveQPanelPos persiste, asi que puntero
-      // y teclado no pueden acabar en dos posiciones distintas.
+      // The header is also a keyboard control, like the race
+      // panel header: arrows move 8 px, Shift 24 and Home returns the panel to its
+      // corner. placeQPanel clips and saveQPanelPos persists, so pointer
+      // and keyboard cannot end in two different positions.
       handle.addEventListener('keydown', (event) => {
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
         if (event.target !== handle && event.target.closest
@@ -1932,9 +1932,9 @@
       });
     }
 
-    // Plegar no es ocultar el panel: la cabecera, el LED y el chip AUTO se
-    // quedan a la vista; solo se van las filas y los botones. El estado viaja a
-    // localStorage para que el garaje no vuelva a abrirse entero en cada visita.
+    // Collapsing is not hiding the panel: the header, the LED and the AUTO chip
+    // stay visible; only the rows and buttons go away. The state travels to
+    // localStorage so the garage does not reopen fully on every visit.
     function applyGarageFold(folded, options = {}) {
       const next = Boolean(folded);
       if (options.persist !== false) disk.set(KEYS.garageFolded, next ? '1' : '0');
@@ -2040,9 +2040,9 @@
         updateCompact: garageCompactUpdateNode,
       };
 
-      // Ciclo de tema desde el garaje: el selector grande vive en el iframe de
-      // la carrera, pero volver alli solo para cambiar la piel no tiene sentido.
-      // setTheme guarda la eleccion y el storage event la lleva al otro panel.
+      // Theme cycle from the garage: the large selector lives in the race
+      // iframe, but going back there only to change the skin makes no sense.
+      // setTheme saves the choice and the storage event carries it to the other panel.
       refs.theme.addEventListener('click', (event) => {
         event.stopPropagation();
         cycleTheme();
@@ -2057,9 +2057,9 @@
         openUpdateDownload();
       });
 
-    // La meta diaria es su propia fila: un clic sube al siguiente escalon
-    // (off, 5, 10, 15, 20, 25, off) y lo guarda, asi se enciende sin
-    // abrir la consola.
+    // The daily goal is its own row: one click moves to the next step
+    // (off, 5, 10, 15, 20, 25, off) and saves it, so it turns on without
+    // open the console.
     refs.goal.addEventListener('click', (event) => {
       event.preventDefault();
       const next = goalWrite(goalNext(goalValue()));
@@ -2080,10 +2080,10 @@
         setTimeout(() => { refs.diagBtn.textContent = label; }, 1600);
       });
 
-      // La caja se pide a mano y se recoge igual que cuando la pilla la cola
-      // sola: mismo boton del sitio, mismo modal y mismo registro. Si el boton
-      // del sitio no esta en esta pagina, se marca el reclamo y la cola va al
-      // garaje sola: un boton que no hace nada es peor que no tenerlo.
+      // The box is requested by hand and collected the same way as when the queue
+      // catches it by itself: same site button, same modal and same record. If the
+      // site button is not on this page, the claim is marked and the queue goes to
+      // the garage by itself: a button that does nothing is worse than not having it.
       refs.boxBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         if (!onlineNow()) {
@@ -2091,8 +2091,8 @@
           paintGaragePanel();
           return;
         }
-        // Sin sesion no hay caja que reclamar: se dice, en vez de dejar el boton
-        // mudo.
+        // Without a session there is no box to claim: it says so, instead of leaving the button
+        // mute.
         if (!signedIn()) {
           queueLog('Mystery Box: log in first; the box belongs to the account.');
           paintGaragePanel();
@@ -2107,8 +2107,8 @@
             return true;
           }
 
-          // El sitio ya dijo que falta (o el respiro minimo no ha pasado): no se
-          // navega para nada, se dice por que en el log.
+          // The site already said it is missing (or the minimum rest has not passed): it does not
+          // navigate for nothing, it says why in the log.
           if (!boxDue()) {
             setBoxForce(false);
             queueLog('Mystery Box: the site has not handed it out yet; nothing to claim.');
@@ -2128,9 +2128,9 @@
         paintGaragePanel();
       });
 
-      // AFK se puede cambiar sin entrar a una carrera. El cambio se guarda y el
-      // evento storage lo lleva al iframe y a las demas pestanas; la cola de
-      // arriba ya lo tiene en su propio CONFIG.
+      // AFK can be changed without entering a race. The change is saved and the
+      // storage event carries it to the iframe and the other tabs; the top
+      // queue already has it in its own CONFIG.
       if (refs.afkBtn) {
         refs.afkBtn.addEventListener('click', (event) => {
           event.stopPropagation();
@@ -2144,9 +2144,9 @@
         });
       }
 
-      // El boton abre carrera ya: si habia una cuenta atras en marcha se borra
-      // antes de pulsar, para que no quede un segundo clic programado sobre un
-      // boton que ya no existe (o sobre la carrera siguiente).
+      // The button opens a race now: if a countdown was running it is cleared
+      // before pressing, so no second click is left scheduled on a
+      // button that no longer exists (or on the next race).
       refs.raceBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         if (!onlineNow()) {
@@ -2177,10 +2177,10 @@
         paintGaragePanel();
       });
 
-      // Parar desde el garaje: con un tipador vivo se reenvia Alt+S, que deja
-      // terminar la carrera en curso antes de apagar (cortarla seria una DQ).
-      // Sin marco vivo no hay a quien mandar la tecla: se desarma la cola y se
-      // deja la marca de parada, que es la que impide abrir otra carrera sola.
+      // Stop from the garage: with a live typer Alt+S is sent again, which lets
+      // the race in progress finish before turning off (cutting it would be a DQ).
+      // Without a live frame there is no one to send the key to: the queue is disarmed and
+      // the stop mark is left, which is what prevents opening another race by itself.
       refs.stopBtn.addEventListener('click', (event) => {
         event.stopPropagation();
 
@@ -2202,11 +2202,11 @@
         paintGaragePanel();
       });
 
-      // Reanudar desde el garaje sin recordar Alt+A. Con un tipador vivo se le
-      // manda la misma tecla y decide el marco (tope diario, horas, tanda): la
-      // marca de parada no se toca aqui, para que un rechazo no la borre. Sin
-      // tipador no hay marco que escuche, asi que se borra la marca y se arma
-      // la cola; «Race Now» conserva su retardo humano.
+      // Resume from the garage without remembering Alt+A. With a live typer the
+      // same key is sent and the frame decides (daily cap, hours, run): the
+      // stop mark is not touched here, so a rejection does not clear it. Without
+      // a typer there is no frame listening, so the mark is cleared and the
+      // queue is armed; "Race Now" keeps its human delay.
       refs.resumeBtn.addEventListener('click', async (event) => {
         event.stopPropagation();
         if (!signedIn()) {
@@ -2215,9 +2215,9 @@
           return;
         }
 
-        // Un baneo terminal no se reanuda por accidente. El boton cambia a
-        // «Clear ban» y solo borra la parada: la cuenta sigue baneada hasta que
-        // el sitio diga lo contrario, y despues hay que armar la cola a mano.
+        // A terminal ban is not resumed by accident. The button changes to
+        // "Clear ban" and only clears the stop: the account stays banned until
+        // the site says otherwise, and afterwards the queue must be armed by hand.
         if (terminalBanActive()) {
           clearStopped();
           setArmed(false);
@@ -2251,9 +2251,9 @@
         paintGaragePanel();
       });
 
-      // La cuenta atras se cancela desde la propia fila, sin apagar el bot.
-      // Adelanta la cita de login con el mismo SSO recordado. No cambia de
-      // proveedor ni escribe credenciales; las guardas viven en retryLoginNow.
+      // The countdown is cancelled from the row itself, without turning the bot off.
+      // It moves the login appointment forward with the same remembered SSO. It does not change
+      // provider nor writes credentials; the guards live in retryLoginNow.
       refs.retryBtn.addEventListener('click', (event) => {
         event.stopPropagation();
         retryLoginNow();
@@ -2267,9 +2267,9 @@
       });
 
       qpanel = refs;
-      // Al volver a la pestaña se fuerza una lectura: el latido puede haber
-      // estado frenado en segundo plano y los contadores sociales no deben
-      // quedarse viejos justo cuando el usuario mira.
+      // When returning to the tab a read is forced: the heartbeat may have
+      // state slowed in the background and the social counters must not
+      // gone stale right when the user is looking.
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) socialWake();
       });
@@ -2289,10 +2289,10 @@
         window.addEventListener('resize', scheduleQPanelReclamp);
       }
 
-      // El garaje es donde suele estar el usuario cuando espera una version
-      // nueva. La comprobacion es la misma que usa el panel de carrera y el
-      // intervalo se apoya en su marca de tiempo: si ya se comprobo hace poco,
-      // no vuelve a pedir el meta. Al recuperar el foco se pregunta otra vez.
+      // The garage is where the user usually is when waiting for a new
+      // version. The check is the same one used by the race panel and the
+      // interval relies on its timestamp: if it was checked recently,
+      // it does not request the meta again. On regaining focus it asks again.
       checkForUpdate();
       setInterval(checkForUpdate, UPDATE_RECHECK_MS);
       window.addEventListener('focus', () => checkForUpdate());
@@ -2300,8 +2300,8 @@
         if (!document.hidden) checkForUpdate();
       });
 
-      // Si la ventana se encoge, el panel guardado puede quedar fuera de la
-      // pantalla: se vuelve a meter con la misma posicion.
+      // If the window shrinks, the saved panel may end up off
+      // screen: it is moved back in with the same position.
       addEventListener('resize', () => {
         if (!qpanel || !qpanel.host.style.left) return;
         placeQPanel(parseFloat(qpanel.host.style.left) || 0, parseFloat(qpanel.host.style.top) || 0);
@@ -2313,8 +2313,8 @@
     function sessionInfo() {
       const exp = tokenExpiryAt();
       if (!exp) {
-        // Sin token no se distingue "caducado" de "invitado"; el «Log In» de la
-        // cabecera si lo dice.
+        // Without a token "expired" cannot be distinguished from "guest"; the "Log In" in the
+        // header if it says so.
         if (!signedIn()) {
           return {
             text: 'signed out',
@@ -2351,10 +2351,10 @@
       };
     }
 
-    // Informe corto para pegar en un chat cuando el bot "no hace nada": modo y
-    // armado, estado, puertas activas con su tiempo, ultima decision, resumen del
-    // dia y presupuestos. Sale de las mismas funciones que deciden, no de una
-    // copia, para que no pueda contar otra historia que la del panel.
+    // Short report to paste in a chat when the bot "does nothing": mode and
+    // armed state, state, active doors with their time, last decision, day
+    // summary and budgets. It comes from the same functions that decide, not from a
+    // copy, so it cannot tell a different story from the panel.
     function queueDiagnostic() {
       const gates = activeGates();
       const day = todayRead();
@@ -2363,7 +2363,7 @@
       const files = assetFailures();
       const why = store.get(WHY, null);
       const fail = lastFailure();
-      // No se llama `session`: tapaba el objeto de sesion del modulo.
+      // It is not called `session`: it shadowed the module session object.
       const info = sessionInfo();
       const stop = stoppedInfo();
       const avg = day.races > 0 ? (day.sumWpm / day.races).toFixed(1) : null;
@@ -2388,12 +2388,12 @@
 
 
 
-    // El estado del garaje, en una sola frase. Vive fuera del pintado porque el
-    // diagnostico que se copia tiene que decir exactamente lo mismo: dos copias
-    // de esta cadena acabarian contando historias distintas.
-    // El indicador AFK no inventa un segundo estado: traduce las mismas
-    // puertas que usa la cola. "on" solo cuando hay sesion y la cola esta
-    // armada; si hay un reintento de login, esa cita manda sobre el resto.
+    // The garage state, in one sentence. It lives outside painting because the
+    // diagnostic that is copied must say exactly the same: two copies
+    // of this chain would end up telling different stories.
+    // The AFK indicator does not invent a second state: it translates the same
+    // doors the queue uses. "on" only when there is a session and the queue is
+    // armed; if there is a login retry, that appointment rules over the rest.
     function afkStatus() {
       const retryLeft = Math.max(0, loginRetryAt - Date.now());
       const signed = signedIn();
@@ -2455,10 +2455,10 @@
           title: '«Race Now» is not sticking; the queue is waiting for the site to recover.',
         };
       }
-      // La fila `afk` dice el modo, no solo que la cola este armada. Antes
-      // decia «on» incluso con AFK apagado, que es justo lo contrario de lo que
-      // el usuario acaba de configurar. Cuando esta encendido, `hidden` avisa
-      // de que la cola sigue sin depender de que la pestana se vea.
+      // The `afk` row says the mode, not just that the queue is armed. It used
+      // to say "on" even with AFK off, which is exactly the opposite of what
+      // the user just configured. When it is on, `hidden` warns
+      // that the queue still does not depend on the tab being visible.
       if (!backgroundFarm()) {
         return {
           text: 'off',
@@ -2500,18 +2500,18 @@
       if (activeGate()) return 'waiting · active hours';
       if (armed) return 'on · armed';
       if (stop) {
-        // El motivo y la cuenta atras ya los pinta la fila ambar ("waiting on"),
-        // que sale de activeGates. Repetir «limit 30 races · back in 8 min» en
-        // las dos filas era ruido y partia el texto en dos lineas.
+        // The reason and the countdown are already painted by the amber row ("waiting on"),
+        // that comes out of activeGates. Repeating "limit 30 races · back in 8 min" in
+        // two rows was noise and split the text into two lines.
         return 'waiting';
       }
       if (raceNowBounces() >= CONFIG.queue.raceNowBounceMax) return 'waiting · «Race Now» not sticking';
       return 'waiting · starts by itself';
     }
 
-    // El contexto y el boton primario del garaje son puros y viven en
-    // 36-queue-policy.js, donde `tests/unit` los cubre sin navegador. El banco
-    // conserva este atajo porque recibe el parche entero y ya conoce el estado.
+    // The garage context and primary button are pure and live in
+    // 36-queue-policy.js, where `tests/unit` covers them without a browser. The bench
+    // keeps this shortcut because it receives the whole patch and already knows the state.
     window.__ntaDebug.garageActionFor = (patch = {}) => {
       const context = deriveGarageContext(patch);
       return {
@@ -2544,9 +2544,9 @@
         qpanel.panel.dataset.social = social ? '1' : '0';
       }
       setText(qpanel.sub, social ? `${socialPageLabel()} · read-only` : 'garage · queue');
-      // Nada de OFF: el chip dice AUTO siempre y el LED dice si esta corriendo
-      // o esperando. En Amigos/Equipo el chip dice READ: ahi no hay acciones
-      // sociales ni cola que armar.
+      // No OFF: the chip always says AUTO and the LED says whether it is running
+      // or waiting. In Friends/Team the chip says READ: there are no actions
+      // social nor a queue to arm.
       if (qpanel.panel.dataset.mode !== 'auto') qpanel.panel.dataset.mode = 'auto';
       const armedFlag = armed ? '1' : '0';
       if (qpanel.panel.dataset.armed !== armedFlag) qpanel.panel.dataset.armed = armedFlag;
@@ -2566,8 +2566,8 @@
       setText(qpanel.state, social ? 'read-only' : garageStateText());
       paintSocialRows(social);
 
-      // Indicador AFK y cuenta atras real del reintento de login. La fecha vive
-      // en sessionStorage, asi que no se pierde al recargar ni al navegar.
+      // AFK indicator and real login-retry countdown. The date lives
+      // in sessionStorage, so it is not lost on reload or navigation.
       const afk = afkStatus();
       setText(qpanel.afk, afk.text);
       setWarn(qpanel.afk, String(afk.warn));
@@ -2604,8 +2604,8 @@
           + ' The same remembered provider is used.');
       }
 
-      // Que login usara el bot si la sesion cae, leido del mismo recuerdo que
-      // decide el re-login. Asi se ve si mandara Google, el formulario o CONFIG.
+      // Which login the bot will use if the session drops, read from the same memory that
+      // decides the re-login. This shows whether it will send Google, the form or CONFIG.
       const saved = savedLogin();
       const remembered = lastLoginMethod();
       if (remembered === 'manual') {
@@ -2625,24 +2625,24 @@
 
       const boxText = boxStateText();
       setText(qpanel.box, boxText);
-      // Puente al panel de carrera: mientras el garaje vea el Claim Now!, la
-      // otra ventana no debe pintar una espera vieja. Se retira al cobrar o
-      // cuando el garaje deja de verlo; el TTL cubre el cambio de pagina.
+      // Bridge to the race panel: while the garage sees Claim Now!, the
+      // other window must not paint an old wait. It is removed on collection or
+      // when the garage stops seeing it; the TTL covers the page change.
       const readyAt = Number(boxStore.get(BOX_STATE_READY, 0)) || 0;
       if (signed && boxText === 'ready now' && boxButton()) {
         boxStore.set(BOX_STATE_READY, Date.now());
       } else if (!boxTimer && readyAt) {
         boxStore.set(BOX_STATE_READY, 0);
       }
-      // La tarjeta visible manda: el panel tambien dispara el reclamo, para que
-      // una cola parada o atascada no deje la caja sin cobrar. handleMysteryBox
-      // ya tiene sus guardas (boxTimer, minGap, lease) contra duplicados.
+      // The visible card rules: the panel also triggers the claim, so a
+      // stopped or stuck queue does not leave the box unclaimed. handleMysteryBox
+      // already has its guards (boxTimer, minGap, lease) against duplicates.
       if (signed && CONFIG.mysteryBox.enabled && !boxTimer && boxButton()) {
-        handleMysteryBox().catch(() => { /* el siguiente latido reintenta */ });
+        handleMysteryBox().catch(() => { /* the next heartbeat retries */ });
       }
-      // Nunca se desactiva: sin boton del sitio en pantalla, el clic lleva al
-      // garaje y reclama alli (antes quedaba muerto fuera del garaje, que es lo
-      // que hacia que la caja "no se reclamara nunca" a mano).
+      // It is never disabled: without the site button on screen, the click leads to
+      // the garage and claims there (it used to be dead outside the garage, which is what
+      // made the box "never be claimed" by hand).
       qpanel.boxBtn.disabled = false;
       setTitle(qpanel.boxBtn, !signed
         ? 'Sign in first: the Mystery Box belongs to the account'
@@ -2659,11 +2659,11 @@
             ? 'Clear the stop and start now; with a live race this sends the same Alt+A'
             : 'Send Alt+A to a live race, or re-arm the queue from the garage')));
 
-      // El Stop no es un interruptor: una vez parado, Resume es la salida. Se
-      // desactiva para que dos clics seguidos no confundan la parada con un
-      // arranque ni dejen la marca a medias. Con una carrera viva manda su
-      // estado, no la marca vieja: si se reanudo a mano, el boton debe poder
-      // pararla otra vez.
+      // Stop is not a switch: once stopped, Resume is the way out. It is
+      // disabled so two quick clicks do not confuse the stop with a
+      // start or leave the mark half-done. With a live race its state rules,
+      // not the old mark: if it was resumed by hand, the button must be able to
+      // stop it again.
       const liveTyper = typerState();
       const alreadyStopped = liveTyper ? Boolean(liveTyper.stopped) : stoppedRecently();
       if (qpanel.stopBtn.disabled !== alreadyStopped) qpanel.stopBtn.disabled = alreadyStopped;
@@ -2671,15 +2671,15 @@
         ? 'Already stopped; use Resume or Alt+A to start again'
         : 'Stop the bot; mid-race it waits for the current race to end (same as Alt+S)');
 
-      // Resumen de la noche: lo que el dia lleva sumado (carreras, media, cajas
-      // y DQ). Vive en localStorage y lo escriben las dos mitades, asi que
-      // sobrevive a recargas y re-logins sin llevar cuentas paralelas.
+      // Night summary: what the day has added up (races, average, boxes
+      // and DQ). It lives in localStorage and both halves write it, so
+      // survives reloads and re-logins without keeping parallel counts.
       const day = todayRead();
       const hasDay = day.races > 0 || day.boxes > 0 || day.dq > 0;
 
-      // Los tres Daily Challenges, en el garaje: es donde se decide empezar o
-      // seguir. La tarjeta de LOG ya los mostraba, pero habia que abrir el
-      // panel grande. Se leen de persist:nt/NTGLOBALS; no se reclama nada.
+      // The three Daily Challenges, in the garage: it is where starting or
+      // continuing is decided. The LOG card already showed them, but it had to be opened
+      // big panel. They are read from persist:nt/NTGLOBALS; nothing is claimed.
       const challengeList = readChallengeProgress();
       const challengesDone = challengeList.filter((item) => item.goal > 0 && item.progress >= item.goal).length;
       setHidden(qpanel.challengeRow, challengeList.length === 0);
@@ -2692,8 +2692,8 @@
           + (resetLeft > 0 ? ` Resets in ${shortWait(resetLeft)} (00:00 ET).` : ''));
       }
 
-      // El reto incompleto con mayor porcentaje de avance: es el que decide si
-      // merece la pena seguir o parar. Sin datos suficientes, la fila se oculta.
+      // The incomplete challenge with the highest progress percentage: it decides whether
+      // it is worth continuing or stopping. Without enough data, the row is hidden.
       const pendingChallenges = challengeList
         .filter((item) => item.goal > 0 && item.progress < item.goal)
         .sort((a, b) => (b.progress / b.goal) - (a.progress / a.goal));
@@ -2706,8 +2706,8 @@
           + (chResetAt > Date.now() ? ` Resets in ${shortWait(chResetAt - Date.now())} (00:00 ET).` : ''));
       }
 
-      // Atasco con las recargas gastadas: si sigue fresco, es el aviso mas
-      // importante del panel, por encima del recuento de DQ.
+      // Stuck with the reloads spent: if it is still fresh, it is the most
+      // important warning on the panel, above the DQ count.
       let stuck = null;
       try { stuck = JSON.parse(localStorage.getItem(STUCK_STATE) || 'null'); } catch { stuck = null; }
       const stuckFresh = Boolean(stuck && Number.isFinite(stuck.at) && Date.now() - stuck.at < 600000);
@@ -2716,9 +2716,9 @@
       setHidden(qpanel.boxesRow, !hasDay);
       setHidden(qpanel.alertsRow, !(hasDay || stuckFresh));
 
-      // Ritmo de la ultima hora: carreras por hora y minutos sin carrera con
-      // la cola armada. La fila solo sale cuando hay una hora medida con al
-      // menos una carrera: sin datos, no hay numero que enseñar.
+      // Pace of the last hour: races per hour and minutes without a race with
+      // the queue armed. The row appears only when there is a measured hour with at
+      // least one race: without data, there is no number to show.
       const paceNow = racePaceFor(racePaceLog(), {
         armedAt: armed ? Number(store.get('armedAt')) || Date.now() : 0,
         at: Date.now(),
@@ -2750,8 +2750,8 @@
           : 'No Mystery Box claimed since midnight.');
       }
 
-      // Meta diaria: una fila sola, solo con la meta encendida y la cola
-      // armada; apagada no ocupa sitio en el garaje.
+      // Daily goal: a single row, only with the goal on and the queue
+      // armed; off it takes no space in the garage.
       const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
       setHidden(qpanel.goalRow, !goalArmed);
@@ -2764,9 +2764,9 @@
           : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25.');
       }
 
-      // Presupuesto diario restante, tambien en el garaje: desde aqui se abre
-      // la carrera y antes habia que entrar al panel grande para saber cuanto
-      // quedaba del dia. Se pinta solo si hay algun tope diario encendido.
+      // Remaining daily budget, also in the garage: from here a
+      // race is opened and before you had to enter the big panel to know how much
+      // was left in the day. It is painted only if some daily cap is on.
       const daily = dailyCaps();
       const hasBudget = daily.raceCap > 0 || daily.xpCap > 0;
       setHidden(qpanel.budgetRow, !hasBudget);
@@ -2799,9 +2799,9 @@
         }
       }
 
-      // Aviso de temporada tambien en el garaje: llegar aqui y no ver que
-      // quedan dos dias para el premio era la unica senal que solo existia
-      // dentro de una carrera. Sale de la misma funcion que la tarjeta Season.
+      // Season warning also in the garage: arriving here and not seeing that
+      // two days were left for the prize was the only signal that existed only
+      // inside a race. It comes from the same function as the Season card.
       const season = seasonRead();
       const seasonAlerts = seasonAlertText(season);
       setHidden(qpanel.seasonRow, seasonAlerts.length === 0);
@@ -2810,8 +2810,8 @@
         setTitle(qpanel.seasonRow, `Season ${season.seasonName || ''} · T${season.tier} · ${Number(season.xp || 0).toLocaleString()} XP. ${seasonAlerts.join('. ')}.`);
       }
 
-      // Que puerta te tiene quieto y cuanto le queda. Es la respuesta corta a
-      // "por que no corre": la larga (el motivo) ya esta en la fila de abajo.
+      // Which door keeps you quiet and how long it has left. It is the short answer to
+      // "why is it not running": the long one (the reason) is already in the row below.
       const gates = activeGates();
       setHidden(qpanel.waitRow, gates.length === 0);
       if (gates.length) {
@@ -2822,9 +2822,9 @@
           .join(' · ')}. Each one clears by itself.`);
       }
 
-      // Parada actual: el reloj que de verdad frena la cola. La marca activa
-      // caduca; despues la misma fila pasa a "last stop" durante 24 h para
-      // reconstruir que paso sin confundirlo con una parada en curso.
+      // Current stop: the clock that really stops the queue. The active mark
+      // expires; afterwards the same row becomes "last stop" for 24 h to
+      // reconstruct what happened without confusing it with a stop in progress.
       const lastStop = lastStopInfo();
       const stopLeft = lastStop ? Math.max(0, lastStop.endAt - Date.now()) : 0;
       const terminalStop = Boolean(lastStop && !lastStop.clearedAt && lastStop.terminal);
@@ -2856,9 +2856,9 @@
           + (kind.label === 'ban' ? ' · the account is blocked; it will not retry.' : ''));
       }
 
-      // Reparto de las ultimas paradas, no solo la ultima: DQ, limite y manual
-      // son las tres causas que se mezclan al decidir si se puede volver a
-      // correr. La ventana corta evita que un dia viejo pinte la noche de hoy.
+      // Breakdown of the last stops, not just the last one: DQ, limit and manual
+      // are the three causes that mix when deciding whether one can run
+      // again. The short window keeps an old day from painting tonight.
       const stopMix = stopHistorySummary();
       const stopMixParts = ['DQ', 'limit', 'manual', 'ban', 'results']
         .filter((kind) => stopMix.counts[kind] > 0)
@@ -2871,9 +2871,9 @@
           + '. Local history, kept only in this browser.');
       }
 
-      // Ultima decision de la cola: el salto al garaje solo se explicaba en la
-      // consola, que desaparece al navegar. Quince minutos es lo que tarda uno
-      // en volver a la pestana y preguntarse que paso.
+      // Last queue decision: the jump to the garage was explained only in the
+      // console, which disappears on navigation. Fifteen minutes is how long it takes
+      // to return to the tab and wonder what happened.
       const why = store.get(WHY, null);
       const whyFresh = Boolean(why && why.text && Number.isFinite(why.at) && Date.now() - why.at < 900000);
       setHidden(qpanel.whyRow, !whyFresh);
@@ -2882,7 +2882,7 @@
         setTitle(qpanel.whyRow, `${why.text} (${clockText(why.at)})`);
       }
 
-      // `info`, no `session`: este ultimo es el objeto de la tanda del modulo.
+      // `info`, not `session`: the latter is the module run object.
       const info = sessionInfo();
       setText(qpanel.session, info.text);
       setTitle(qpanel.session, info.title);
@@ -2896,9 +2896,9 @@
         setTitle(qpanel.renewed, `Last automatic renewal: ${new Date(renewedAt).toLocaleTimeString()} (kept for this tab only).`);
       }
 
-      // El garaje vive en un shadow root: findButton busca en document y no
-      // lo ve, asi que «Race Now» salia siempre deshabilitado y sin ser la
-      // accion primaria. El boton del panel es el de esta pagina.
+      // The garage lives in a shadow root: findButton searches document and does not
+      // sees it, so "Race Now" always came out disabled and without being the
+      // primary action. The panel button is the one on this page.
       const raceButton = qpanel.raceBtn || findButton((label) => label.includes('race now'));
       const context = deriveGarageContext({
         social,
@@ -2932,8 +2932,8 @@
           : primary === 'retry' ? qpanel.retryBtn
             : primary === 'race' ? qpanel.raceBtn
               : null;
-      // Quitar y volver a poner la clase en el mismo boton era una escritura
-      // de DOM por latido con el panel quieto; solo se toca a quien cambia.
+      // Removing and re-adding the class on the same button was one DOM
+      // write per heartbeat with the panel still; only the one that changes is touched.
       for (const button of [qpanel.afkBtn, qpanel.boxBtn, qpanel.raceBtn, qpanel.stopBtn, qpanel.resumeBtn, qpanel.retryBtn]) {
         if (button && button !== primaryButton && button.classList.contains('primary')) {
           button.classList.remove('primary');
@@ -2958,30 +2958,30 @@
       if (qpanel.raceBtn.disabled !== raceDisabled) qpanel.raceBtn.disabled = raceDisabled;
     }
 
-    // Ya existe el panel: desde aqui el resto del script puede pedir su
-    // repintado sin volver a montarlo ni conocer los refs internos.
+    // The panel already exists: from here the rest of the script can request its
+    // repaint without mounting it again or knowing the internal refs.
     paintGarageHook = paintGaragePanel;
 
-    // La ventana superior no siempre expone la API de depuracion del marco,
-    // pero si recibe los storage events del panel de carrera. Este segundo
-    // puente mantiene los topes y las horas al dia sin recargar.
+    // The top window does not always expose the frame debug API,
+    // but it does receive the race panel storage events. This second
+    // bridge keeps the caps and hours up to date without reloading.
     addEventListener('storage', (event) => {
       const key = event.key;
       if (!key || !event.newValue) return;
       if (key === KEYS.prefs) {
-        // El cambio de AFK/keep-alive llega desde el iframe u otra pestana. El
-        // listener principal ya actualizo CONFIG; aqui se repinta el garaje y,
-        // si la pestana esta oculta, se arranca el latido por Worker sin esperar
-        // al setInterval frenado.
+        // The AFK/keep-alive change arrives from the iframe or another tab. The
+        // main listener already updated CONFIG; here the garage is repainted and,
+        // if the tab is hidden, the Worker heartbeat starts without waiting
+        // the slowed setInterval.
         let saved = null;
         try { saved = JSON.parse(event.newValue); } catch { return; }
         if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean')) {
           paintGaragePanel();
           syncKeepAlive();
-          // La ventana superior sobrevive a las recargas del iframe de carrera:
-          // si ya tenia activacion por un clic anterior, su AudioContext es el
-          // que mantiene la pestana despierta cuando el marco se recarga. Sin
-          // activacion queda suspendido y el siguiente clic lo desbloquea.
+          // The top window survives race iframe reloads:
+          // if it already had activation from an earlier click, its AudioContext is the
+          // one that keeps the tab awake when the frame reloads. Without
+          // activation it stays suspended and the next click unlocks it.
           if (CONFIG.queue.keepAlive === true && backgroundFarm()) primeKeepAlive();
           if (saved.backgroundFarm && document.visibilityState === 'hidden') loop();
         }
@@ -3024,11 +3024,11 @@
       if (session.activeOn) scheduleActiveResume();
     });
 
-    // El banco y la consola pueden repintar sin esperar al latido de la cola.
+    // The bench and the console can repaint without waiting for the queue heartbeat.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.garagePaint = () => paintGaragePanel();
-    // El banco comprueba la prioridad del modal de DQ sin abrir una carrera:
-    // Garage tiene que ganar aunque "Try Again" aparezca antes en el DOM.
+    // The bench checks the DQ modal priority without opening a race:
+    // Garage must win even if "Try Again" appears earlier in the DOM.
     window.__ntaDebug.dqTarget = () => {
       const button = dqButton();
       return button ? normalize(button.textContent) : '';
@@ -3046,9 +3046,9 @@
     let socialCache = { at: 0, data: null, pending: null, failedAt: 0, owner: '' };
     let socialRouteSeen = '';
     let socialWakeAt = 0;
-    // Lectura social: no es informacion que cambie al segundo y son tres GET
-    // por refresco. Dos minutos de cache bajan el trafico sin dejar la vista
-    // congelada; al abrir la pestana social se fuerza una lectura fresca.
+    // Social read: it is not information that changes by the second and it is three GETs
+    // per refresh. Two minutes of cache reduce traffic without leaving the view
+    // frozen; opening the social tab forces a fresh read.
     const SOCIAL_TTL_MS = 120000;
     const SOCIAL_RETRY_MS = 120000;
     const SOCIAL_TIMEOUT_MS = 12000;
@@ -3073,8 +3073,8 @@
       const profile = persistedSocial();
       const owner = socialOwner(profile);
       const current = socialCache.owner === owner;
-      // Si la cuenta cambio, se enseña el respaldo del perfil nuevo y se
-      // ignoran los contadores de la cuenta anterior hasta la siguiente GET.
+      // If the account changed, the new profile fallback is shown and the
+      // previous account counters are ignored until the next GET.
       const cached = current ? (socialCache.data || {}) : {};
       return {
         current,
@@ -3133,21 +3133,21 @@
         `Last read status for the three GET requests. ${status}`);
     }
 
-    // Tres GET sin efectos: total de amigos, amigos online y solicitudes. El
-    // panel no tiene ningun camino hacia accept/deny/invite/send. Si una
-    // peticion falla, se conserva el respaldo del perfil y se reintenta luego.
+    // Three GETs without side effects: total friends, online friends and requests. The
+    // panel has no path to accept/deny/invite/send. If a
+    // request fails, the profile fallback is kept and retried later.
     async function refreshSocial(force = false) {
       if (!socialPanelRoute()) return;
-      // Las tres GET se reintentan al volver online; offline solo llenarian
-      // la cache de fallos y dejarian el panel en «retry» sin motivo.
+      // The three GETs are retried when back online; offline they would only fill
+      // the failure cache and leave the panel in "retry" for no reason.
       if (!onlineNow()) return;
       const now = Date.now();
       const profile = persistedSocial();
       const owner = socialOwner(profile);
       if (socialCache.owner !== owner) {
-        // La peticion vieja puede seguir viva, pero su resultado se descarta
-        // al ver que el owner ya no coincide. Se suelta el pending para que
-        // la cuenta nueva no espere los 12 s de la anterior.
+        // The old request may still be alive, but its result is discarded
+        // when the owner no longer matches. The pending is released so
+        // the new account does not wait the previous one 12 s.
         socialCache = { at: 0, data: null, pending: null, failedAt: 0, owner };
       }
       if (document.hidden && !force) return;
@@ -3161,7 +3161,7 @@
 
       const pending = (async () => {
         const token = readToken();
-        // Un GET colgado no puede dejar el panel en «refreshing» para siempre.
+        // A hung GET cannot leave the panel in "refreshing" forever.
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), SOCIAL_TIMEOUT_MS) : null;
         const headers = { accept: 'application/json, text/plain, */*' };
@@ -3212,8 +3212,8 @@
           return Number.isFinite(total) ? total : null;
         };
 
-        // Una respuesta de una cuenta que ya no esta activa no puede
-        // reemplazar los contadores de la cuenta nueva.
+        // A response from an account that is no longer active cannot
+        // replace the new account counters.
         if (socialCache.owner !== owner) return;
 
         const next = {
@@ -3234,8 +3234,8 @@
       try {
         await pending;
       } catch {
-        // Un error inesperado no debe quedar como rechazo sin manejar en una
-        // llamada fire-and-forget desde el latido.
+        // An unexpected error must not remain as an unhandled rejection in a
+        // fire-and-forget call from the heartbeat.
         if (socialCache.owner === owner) socialCache.failedAt = Date.now();
       } finally {
         if (socialCache.pending === pending) socialCache.pending = null;
@@ -3253,9 +3253,9 @@
       if (!qpanel) buildGaragePanel();
       qpanel.host.style.display = '';
 
-      // Amigos/Equipo: se pinta el mismo panel, pero no se toca la cola. Sin
-      // este corte, entrar en /friends podria armar AUTO y abrir una carrera
-      // desde una pantalla que solo debia enseñar datos.
+      // Friends/Team: the same panel is painted, but the queue is not touched. Without
+      // this cut, entering /friends could arm AUTO and open a race
+      // from a screen that was only supposed to show data.
       if (!garagePanelRoute()) {
         if (socialRouteSeen !== location.pathname) {
           socialRouteSeen = location.pathname;
@@ -3268,20 +3268,20 @@
       }
       socialRouteSeen = '';
 
-      // El garaje es el unico sitio desde el que la cola abre carrera, y el bot
-      // parado tras una redireccion (DQ, recarga, vuelta del garaje) no debia
-      // quedarse mudo sin que se viera el motivo. Se entra en AUTO una vez por
-      // visita: el chip MODE sigue pudiendo apagarlo y se respeta hasta que
-      // vuelvas a entrar. El arranque no es instantaneo: "Race Now" conserva su
-      // retardo humano de CONFIG.queue.raceNowDelayMs (2,6-7 s).
-      // La retencion tras una parada ya prescribio y el modo sigue en AUTO: se
-      // vuelve a evaluar el armado. La marca de "ya mirado" duraba lo que la
-      // pagina, asi que pasados los 10 min de retencion el garaje se quedaba
-      // apagado hasta que recargaras tu, por mucho que el cooldown hubiera
-      // prescrito. Los rebotes de «Race Now» siguen frenandolo.
-      // Un tipador vivo que sigue diciendo "parado" tambien frena el rearme: si
-      // el marco sobrevive a la navegacion, armar aqui abriria una carrera que
-      // nadie va a teclear (DQ por inactividad, la que esto evitaba).
+      // The garage is the only place from which the queue opens a race, and the bot
+      // stopped after a redirect (DQ, reload, return from the garage) should not
+      // stay mute without the reason being visible. AUTO is entered once per
+      // visit: the MODE chip can still turn it off and is respected until
+      // you enter again. The start is not instant: "Race Now" keeps its
+      // human delay of CONFIG.queue.raceNowDelayMs (2.6-7 s).
+      // The retention after a stop has already expired and the mode is still AUTO:
+      // arming is evaluated again. The "already looked" mark lasted as long as the
+      // page, so after the 10 min retention the garage stayed
+      // off until you reloaded, no matter how expired the cooldown was.
+      // expired. "Race Now" bounces still slow it.
+      // A live typer that still says "stopped" also stops re-arming: if
+      // the frame survives navigation, arming here would open a race that
+      // nobody is going to type (DQ for inactivity, the one this avoided).
       const liveTyper = typerState();
 
       if (garageAutoDone && !isArmed() && signedIn()
@@ -3293,8 +3293,8 @@
       if (!garageAutoDone) {
         garageAutoDone = true;
 
-        // Invitado: armarse aqui solo servia para pulsar «Race Now» y volver a
-        // la misma pagina en bucle, encima de la pantalla de login.
+        // Guest: arming here only served to press "Race Now" and return to
+        // the same page in a loop, on top of the login screen.
         if (!signedIn()) {
           setArmed(false);
           signedOutNoted = true;
@@ -3307,18 +3307,18 @@
             setArmed(false);
             queueWhy('Garage: terminal ban stop cleared; the queue stays paused until you press Resume.');
           } else if (stoppedRecently()) {
-            // Se paro a proposito hace un momento (tope de tanda o Esc): se
-            // respeta la retencion y se rearma solo al vencer. Sin esto, el
-            // garaje abriria otra carrera al instante y el servidor la
-            // descalificaria por inactividad.
+            // Stopped on purpose a moment ago (run cap or Esc): it
+            // respects the retention and re-arms by itself when it expires. Without this, the
+            // garage would open another race instantly and the server would
+            // would disqualify for inactivity.
             setArmed(false);
             const stop = stoppedInfo();
             const hold = Math.min(Number(stop && stop.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
             const left = stop ? Math.max(0, stop.at + hold - Date.now()) : 0;
             queueWhy(`Garage: stopped${stop && stop.reason ? ` (${stop.reason})` : ''} · ${shortWait(left)} left. Press Resume or Alt+A to start now.`);
           } else if (!isArmed()) {
-            // Con «Race Now» rebotando ya no se arma: volver a encenderlo solo
-            // repetia el clic que no lleva a ninguna carrera.
+            // With "Race Now" bouncing it no longer arms: turning it on again only
+            // repeated the click that leads to no race.
             if (raceNowBounces() >= CONFIG.queue.raceNowBounceMax) {
               queueWhy('Garage: «Race Now» is not sticking; the queue waits until you press Alt+A.');
             } else {
@@ -3339,14 +3339,14 @@
       }
     }
 
-    /* ---- renovacion proactiva del token ---- */
+    /* ---- proactive token renewal ---- */
 
     function refreshSessionBeforeExpiry() {
       if (!CONFIG.queue.sessionRefreshBeforeMs) return false;
 
-      // Solo en home y garaje. Recargar /race durante la cuenta atras (sin
-      // teclas aun, sin carrera "live") abortaria la carrera, y en /login no hay
-      // sesion que renovar. Alli la red de seguridad es el aviso del sitio.
+      // Only on home and garage. Reloading /race during the countdown (without
+      // keys yet, without a "live" race) would abort the race, and on /login there is no
+      // session to renew. There the safety net is the site notice.
       const path = location.pathname;
       if (!(path === '/' || path === '/garage' || path.startsWith('/garage/'))) return false;
 
@@ -3356,16 +3356,16 @@
       const left = exp - Date.now();
       if (left <= 0 || left > CONFIG.queue.sessionRefreshBeforeMs) return false;
 
-      // Una recarga por token: si el servidor no emitio uno nuevo, insistir en
-      // cada latido recargaria la pagina en bucle.
+      // One reload per token: if the server did not issue a new one, insisting on
+      // every heartbeat would reload the page in a loop.
       if (store.get('refreshExp', 0) === exp) return false;
 
       const state = typerState();
       if (state && !state.stopped && (state.typing || state.chars > 0)) return false;
 
       store.set('refreshExp', exp);
-      // El panel muestra esta marca como "renewed …": es la ultima vez que la
-      // propia cola recargo la pagina para refrescar el token.
+      // The panel shows this mark as "renewed …": it is the last time the
+      // queue itself reloaded the page to refresh the token.
       store.set('refreshAt', Date.now());
       queueLog(`Session token expires in ${Math.round(left / 1000)} s: reloading to renew it (no race on screen).`);
       storeNotice('Session renewed a moment before it expired (page reload).');
@@ -3378,12 +3378,12 @@
     function onNavigate() {
       if (location.href === lastUrl) return;
       lastUrl = location.href;
-      // La pagina nueva puede traer un CAPTCHA: no se espera al siguiente ciclo
-      // de 3 s para mirarla.
+      // The new page may bring a CAPTCHA: the next cycle is not waited for
+      // 3 s to look at it.
       captchaScanAt = 0;
       queueLog(`Route: ${location.pathname}`);
-      // Cada visita al garaje vuelve a entrar en AUTO: si el bot venia apagado de
-      // una pantalla anterior, aqui tiene que poder arrancar solo.
+      // Every garage visit enters AUTO again: if the bot came from
+      // a previous screen turned off, here it must be able to start by itself.
       garageAutoDone = false;
       captchaHandled = false;
       redirecting = false;
@@ -3401,8 +3401,8 @@
       clearContinue();
       clearRaceNow();
       clearRelogin();
-      // La cita del login no se pierde al navegar: si sigue pendiente se
-      // restaura en esta pagina y, al vencer, vuelve a /login sola.
+      // The login appointment is not lost on navigation: if it is still pending it is
+      // restored on this page and, when it expires, it goes back to /login by itself.
       restoreLoginRetry();
       for (const key of Object.keys(lastPress)) delete lastPress[key];
     }
@@ -3425,8 +3425,8 @@
 
     /* ---- bucle ---- */
 
-    // Sin sesion no hay nada que automatizar: se desarma para que la cola no
-    // intente abrir carreras si vuelves al garaje sin entrar.
+    // Without a session there is nothing to automate: it is disarmed so the queue does not
+    // try to open races if you return to the garage without logging in.
     function noteLoggedOut() {
       if (loggedOutNoted) return;
       loggedOutNoted = true;
@@ -3434,17 +3434,17 @@
       queueLog('Session closed (timeout): you need to sign in again.');
     }
 
-    /* ---- re-login automatico (SSO de un clic) ---- */
-    // Cuando el aviso de sesion caduca de verdad, la app deja la pestana en
-    // /login con #timeout-... y el bot se quedaba mirando la pantalla: la tanda
-    // moria ahi. Si el bot estaba trabajando en ese momento, se pulsa el boton
-    // del proveedor configurado (ClassLink por defecto: "Log In with ClassLink") y,
-    // al volver, la cola retoma las carreras.
+    /* ---- automatic re-login (one-click SSO) ---- */
+    // When the session notice really expires, the app leaves the tab on
+    // /login with #timeout-... and the bot was left staring at the screen: the run
+    // died there. If the bot was working at that moment, the button of the
+    // configured provider is pressed (ClassLink by default: "Log In with ClassLink") and,
+    // on return, the queue resumes the races.
     //
-    // Solo se pulsa el proveedor configurado y nunca usuario/contrasena: entrar
-    // por otro SSO podria abrir una cuenta distinta, y escribir credenciales
-    // desde un userscript no es algo que este script haga. Si el proveedor pide
-    // algo (elegir cuenta, contrasena, captcha), se deja la pantalla tal cual.
+    // Only the configured provider is pressed and never username/password: logging in
+    // through another SSO could open a different account, and writing credentials
+    // from a userscript is not something this script does. If the provider asks
+    // for something (choose account, password, captcha), the screen is left as is.
 
     const SSO_LABEL = {
       google: 'Google',
@@ -3453,8 +3453,8 @@
       facebook: 'Facebook',
     };
 
-    // Cuanto dura el recuerdo del ultimo login. Pasado ese plazo se vuelve al
-    // proveedor de CONFIG: una costumbre vieja no debe decidir para siempre.
+    // How long the last login is remembered. After that time it returns to
+    // the CONFIG provider: an old habit must not decide forever.
     const LAST_LOGIN_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
     const LOGIN_MEMORY_KEY = 'ntQueue:lastLogin';
 
@@ -3482,7 +3482,7 @@
       return SSO_LABEL[wanted] ? wanted : 'google';
     }
 
-    // null = el ultimo login fue manual: no se pulsa ningun SSO solo.
+    // null = the last login was manual: no SSO is pressed by itself.
     function autoSsoProvider() {
       const remembered = lastLoginMethod();
       if (remembered === 'manual') return null;
@@ -3503,8 +3503,8 @@
     const isSignUpLabel = (text) => /sign ?up|register/.test(text);
 
 
-    // Solo el boton de entrar: si la pantalla tuviera tambien "Sign up with
-    // Google", pulsar ese abriria otra cuenta.
+    // Only the login button: if the screen also had "Sign up with
+    // Google", pressing that would open another account.
     function findLoginButton(name) {
       const button = findButton((text) => !isSignUpLabel(text) && text.includes(name) && text.includes('log in'))
         || findButton((text) => !isSignUpLabel(text) && text.includes(name));
@@ -3518,11 +3518,11 @@
       return null;
     }
 
-    // Proveedor y boton que se usarian ahora. Si hay un SSO recordado, manda
-    // ese y NUNCA se cambia por otro: pulsar un proveedor distinto podria abrir
-    // una cuenta que no es la tuya. Si su boton no esta, se espera y se recarga.
-    // CONFIG solo decide cuando no hay recuerdo (primer uso o recuerdo
-    // caducado) o cuando el ultimo login fue el formulario.
+    // Provider and button that would be used now. If there is a remembered SSO, that
+    // one rules and is NEVER changed for another: pressing a different provider could open
+    // an account that is not yours. If its button is not there, it waits and reloads.
+    // CONFIG decides only when there is no memory (first use or expired
+    // memory) or when the last login was the form.
     function resolveLoginTarget() {
       const provider = autoSsoProvider();
       if (!provider) return { provider: null, manual: true, button: null, label: null };
@@ -3537,9 +3537,9 @@
 
 
     const LOGIN_RELOAD_KEY = 'loginReloads';
-    // La fecha del reintento vive en sessionStorage: sobrevive a una recarga de
-    // la misma pestaña y permite que el panel del garaje enseñe la cuenta atrás
-    // real aunque la cola haya navegado fuera de /login.
+    // The retry date lives in sessionStorage: it survives a reload of
+    // the same tab and lets the garage panel show the real
+    // countdown even if the queue has navigated away from /login.
     const LOGIN_RETRY_KEY = 'loginRetryAt';
 
     function loginReloadBudget() {
@@ -3554,10 +3554,10 @@
       return loginReloadBudget().length < CONFIG.queue.loginReloadMax;
     }
 
-    // Aviso pequeno en la esquina de /login mientras el bot recarga una
-    // pantalla caducada. Solo los botones capturan el puntero; el resto del
-    // aviso deja pasar los clics a la pagina. `Cancel` devuelve la pantalla al
-    // humano hasta que navegue, y `Reload now` no espera el respiro.
+    // Small notice in the corner of /login while the bot reloads an
+    // expired screen. Only the buttons capture the pointer; the rest of the
+    // notice lets clicks through to the page. `Cancel` returns the screen to the
+    // human until it navigates, and `Reload now` does not wait for the rest.
     function hideLoginCancelledNotice() {
       if (loginCancelledTimer) {
         clearLater(loginCancelledTimer);
@@ -3625,8 +3625,8 @@
       queueLog('Login: automatic refresh cancelled; the login screen is yours until you leave it.');
     }
 
-    // Cancel no deja un hueco mudo: el aviso desaparece, pero queda unos
-    // segundos la confirmacion de que el bot no va a recargar ni pulsar SSO.
+    // Cancel does not leave a mute gap: the notice disappears, but the
+    // confirmation that the bot will not reload or press SSO stays for a few seconds.
     function showLoginCancelledNotice(
       text = 'Auto-refresh off. Sign in manually; the bot will wait on this screen.',
       marker = 'cancelled',
@@ -3745,10 +3745,10 @@
     }
 
 
-    // El presupuesto corto evita un bucle de recargas, pero no debe convertir
-    // el login en una parada definitiva: pasados unos minutos se vuelve a
-    // intentar el mismo SSO recordado, sin escribir credenciales ni cambiar de
-    // proveedor. Asi una caida de red o un SSO lento no exige que estes delante.
+    // The short budget prevents a reload loop, but must not turn
+    // login into a definitive stop: after a few minutes the same remembered SSO
+    // is tried again, without writing credentials or changing
+    // provider. So a network drop or a slow SSO does not require you to be there.
     function clearLoginRetry() {
       if (loginRetryTimer) {
         clearLater(loginRetryTimer);
@@ -3758,9 +3758,9 @@
       store.remove(LOGIN_RETRY_KEY);
     }
 
-    // Se ejecuta cuando vence la espera. Si la pestaña ya no esta en /login,
-    // vuelve a entrar en ella: el SSO solo se puede pulsar alli. Es una
-    // navegacion normal, no un clic ni una credencial.
+    // It runs when the wait expires. If the tab is no longer on /login,
+    // it enters it again: SSO can only be pressed there. It is a
+    // normal navigation, not a click or a credential.
     function fireLoginRetry() {
       store.remove(LOGIN_RETRY_KEY);
       if (loginManualHold) return;
@@ -3773,8 +3773,8 @@
         return;
       }
 
-      // Se vuelve a dar margen al SSO. El pendiente se renueva para que la
-      // vuelta correcta tambien rearme la cola.
+      // The SSO is given margin again. The pending is renewed so the
+      // correct return also re-arms the queue.
       store.remove(LOGIN_RELOAD_KEY);
       store.set('reloginAttempts', 0);
       store.set('reloginPending', { at: Date.now(), afk: true });
@@ -3785,9 +3785,9 @@
 
       const label = SSO_LABEL[ssoProvider()];
       if (!location.pathname.startsWith('/login')) {
-        // `navigate` ignora la orden si ya hay otra redireccion en vuelo. La
-        // cita no se puede perder por eso: se reprograma corta y se reintenta
-        // cuando el navegador este libre.
+        // `navigate` ignores the order if another redirect is already in flight. The
+        // appointment cannot be lost because of that: it is rescheduled short and retried
+        // when the browser is free.
         if (redirecting) {
           queueLog('Login: retry due while another redirect is in flight; retrying in 1 min.');
           scheduleLoginRetry(60000);
@@ -3804,9 +3804,9 @@
       handleLoginPage();
     }
 
-    // Adelanta la cita desde el panel del garaje. Con sesion viva solo retira
-    // la cita; con una redireccion en vuelo, fireLoginRetry la reprograma. El
-    // proveedor recordado no se toca y nunca se escriben credenciales.
+    // Moves the appointment forward from the garage panel. With a live session it only
+    // removes the appointment; with a redirect in flight, fireLoginRetry reschedules it.
+    // remembered provider is not touched and credentials are never written.
     function retryLoginNow() {
       if (!loginRetryAt) return false;
       if (signedIn()) {
@@ -3824,8 +3824,8 @@
       return true;
     }
 
-    // `at` permite restaurar una fecha guardada tras una recarga; sin el se
-    // programa la espera completa de CONFIG.queue.loginRetryMs.
+    // `at` allows restoring a saved date after a reload; without it the
+    // schedules the full CONFIG.queue.loginRetryMs wait.
     function scheduleLoginRetry(delayMs = CONFIG.queue.loginRetryMs, at = 0) {
       if (loginRetryTimer || loginManualHold) return false;
       if (!(CONFIG.queue.loginRetryMs > 0) && !at) return false;
@@ -3847,8 +3847,8 @@
       return true;
     }
 
-    // Una recarga o una navegacion no deben perder la cita. Si la fecha ya
-    // vencio, el trabajador la dispara de inmediato.
+    // A reload or navigation must not lose the appointment. If the date already
+    // expired, the worker fires it immediately.
     function restoreLoginRetry() {
       if (loginRetryTimer || loginManualHold) return false;
       const at = Number(store.get(LOGIN_RETRY_KEY, 0)) || 0;
@@ -3870,9 +3870,9 @@
     };
     window.__ntaDebug.loginRetryNow = () => retryLoginNow();
 
-    // Un login atascado (sin boton, o que vuelve a /login tras pulsar el SSO)
-    // se recarga solo. El presupuesto vive en sessionStorage, asi que sobrevive
-    // a la recarga y no puede convertirse en un bucle.
+    // A stuck login (no button, or returning to /login after pressing SSO)
+    // reloads itself. The budget lives in sessionStorage, so it survives
+    // the reload and cannot become a loop.
     function reloadLoginPage(why) {
       if (loginReloadTimer) return;
 
@@ -3962,10 +3962,10 @@
       if (store.get('reloginAttempts', 0) !== 0) store.set('reloginAttempts', 0);
     }
 
-    // Una sesion confirmada salda el presupuesto de un login atascado: los
-    // intentos, las recargas y el aviso de rendicion. Si la sesion vuelve a
-    // caer dentro de los 30 min, el bot tiene margen otra vez en vez de pedir
-    // ayuda con el contador ya gastado. Se hace una sola vez por carga.
+    // A confirmed session settles the stuck-login budget: the
+    // attempts, reloads and surrender notice. If the session drops again
+    // within 30 min, the bot has margin again instead of asking
+    // for help with the counter already spent. It is done once per load.
     function clearLoginRecovery() {
       if (loginRecoveryCleared) return;
       loginRecoveryCleared = true;
@@ -3993,18 +3993,18 @@
     };
 
     function handleLoginPage() {
-      // Cancelar el aviso es una orden para esta carga: no se vuelve a
-      // recargar ni a pulsar un SSO hasta que el humano navegue.
+      // Cancelling the notice is an order for this load: it does not reload
+      // or press an SSO again until the human navigates.
       if (loginManualHold) return;
 
       if (!loginSeenAt) {
         loginSeenAt = Date.now();
-        // Un login nuevo vuelve a habilitar la limpieza al confirmar la sesion.
+        // A new login enables cleanup again when the session is confirmed.
         loginRecoveryCleared = false;
       }
 
-      // El motivo viene en el hash (#timeout-2, #expired...): una linea en el
-      // log explica por que aparecio esta pantalla sin tener que adivinarlo.
+      // The reason comes in the hash (#timeout-2, #expired...): one line in the
+      // log explains why this screen appeared without having to guess.
       const reason = loginReasonFromHash(location.hash);
       if (reason && reason !== loginReasonNoted) {
         loginReasonNoted = reason;
@@ -4014,13 +4014,13 @@
         queueLog('Login page: no expiry marker; the bot still tries the last sign-in when you are not touching it.');
       }
 
-      // Vuelta del SSO (code/state en la URL): la sesion se esta creando. No se
-      // pulsa nada aqui para no interrumpir el callback con un segundo intento.
+      // SSO return (code/state in the URL): the session is being created. Nothing
+      // is pressed here so the callback is not interrupted with a second attempt.
       if (/[?&](code|state)=/.test(location.search)) return;
 
-      // "Siempre": ya no se exige el hash de caducidad ni que el bot estuviera
-      // armado. Si has tocado la pantalla hace poco se te deja terminar; pasado
-      // el respiro, el bot toma el relevo y prueba el ultimo login.
+      // "Always": the expiry hash is no longer required, nor that the bot was
+      // armed. If you touched the screen recently you are left to finish; after
+      // the rest, the bot takes over and tries the last login.
       if (loginHumanAt && Date.now() - loginHumanAt < CONFIG.queue.loginHumanHoldMs) return;
 
       const target = resolveLoginTarget();
@@ -4033,29 +4033,29 @@
         return;
       }
 
-      // El sitio deja /login#timeout-... cuando la sesion ya no vale. Pulsar
-      // el SSO sobre esa pantalla muerta no devuelve sesion: primero se quita
-      // el hash y se recarga; el pase siguiente ya entra limpio y pulsa el SSO.
+      // The site leaves /login#timeout-... when the session is no longer valid. Pressing
+      // SSO on that dead screen does not return a session: first the
+      // hash is removed and the page reloads; the next pass enters clean and presses SSO.
       if (/^#timeout\b/i.test(location.hash)) {
         if (location.hash !== loginTimeoutHash) {
           loginTimeoutHash = location.hash;
           queueLog(`Login: timeout page; refreshing before trying ${label}.`);
-          try { history.replaceState(null, '', location.pathname + location.search); } catch { /* url bloqueada */ }
+          try { history.replaceState(null, '', location.pathname + location.search); } catch { /* URL blocked */ }
         }
         if (!loginReloadTimer) reloadLoginPage('the login page carried a timeout marker');
         if (loginReloadTimer) {
           showLoginRefreshBadge(label);
           return;
         }
-        // Sin presupuesto de recargas: se intenta el SSO en esta pantalla y el
-        // aviso de presupuesto agotado se queda visible mientras tanto.
+        // Without reload budget: SSO is tried on this screen and the
+        // budget-spent notice stays visible meanwhile.
       }
 
       if (manualLast) {
         noteLoggedOut();
         noteManualRelogin();
-        // Un formulario roto (sin campo de contrasena) no se puede enviar:
-        // recargarlo es lo unico que puede desatascarlo.
+        // A broken form (without a password field) cannot be submitted:
+        // reloading it is the only thing that can unstick it.
         if (!loginFormPresent()) reloadLoginPage('the login form is missing');
         return;
       }
@@ -4078,8 +4078,8 @@
 
       const button = target.button;
       if (!button) {
-        // La pagina no pinta el boton (marco a medias, marcado nuevo): se
-        // recarga para desatascarla, con presupuesto para no entrar en bucle.
+        // The page does not paint the button (half frame, new markup): it
+        // reloads to unstick it, with a budget so it does not loop.
         if (Date.now() - loginSeenAt >= CONFIG.queue.loginNoButtonMs) {
           reloadLoginPage(`the ${label} sign-in button is missing`);
         }
@@ -4089,7 +4089,7 @@
       const attempts = store.get('reloginAttempts', 0);
       if (attempts >= CONFIG.queue.reloginMaxAttempts) {
         if (canReloadLogin()) {
-          // El SSO no devolvio sesion: recargar y reintentar en vez de rendirse.
+          // SSO did not return a session: reload and retry instead of giving up.
           store.set('reloginAttempts', 0);
           reloadLoginPage(`${label} did not return a session after ${attempts} attempts`);
         } else if (!reloginGaveUp) {
@@ -4097,8 +4097,8 @@
           queueLog(`${label} did not return a session after ${attempts} attempts and the login reloads are spent; sign in yourself and the bot carries on.`);
           storeNotice(`${label} did not return a session: sign in yourself and the bot resumes on its own.`);
         }
-        // Tras el margen corto, otro intento desatendido. No cambia de SSO: si
-        // el recordado no esta o no devuelve sesion, esto no inventa acceso.
+        // After the short margin, another unattended attempt. It does not change SSO: if
+        // the remembered one is not there or does not return a session, this invents no access.
         scheduleLoginRetry();
         return;
       }
@@ -4121,17 +4121,17 @@
       queueLog(`Login: pressing «${controlLabel(button)}» in ${(delay / 1000).toFixed(1)}s.`);
     }
 
-    // Vuelta de un re-login automatico: si el bot estaba en marcha cuando cayo
-    // la sesion, se vuelve a armar para que la cola retome las carreras sola.
+    // Return from an automatic re-login: if the bot was running when the
+    // session dropped, it is armed again so the queue resumes races by itself.
     function resumeAfterRelogin() {
       const pending = store.get('reloginPending', null);
       if (!pending) return;
 
       const attempts = store.get('reloginAttempts', 0);
       store.remove('reloginPending');
-      // Un login manual puede llegar mucho despues de que el bot se rindiera:
-      // se rearma la cola igualmente dentro de un margen razonable. La ventana
-      // corta sigue midiendo los intentos automaticos, no la vuelta del humano.
+      // A manual login can arrive long after the bot gave up:
+      // the queue is re-armed anyway within a reasonable margin. The short
+      // window still measures the automatic attempts, not the human return.
       if (Date.now() - pending.at > CONFIG.queue.reloginResumeMs) return;
 
       clearReloginAttempts();
@@ -4145,18 +4145,18 @@
       loginReloadAt = 0;
       loginManualHold = false;
       hideLoginRefreshBadge();
-      // Recuperar la sesion no salta una parada terminal ni la pausa manual
-      // que deja «Clear ban»: la cola sigue quieta hasta un Resume explicito.
+      // Recovering the session does not skip a terminal stop or the manual pause
+      // left by "Clear ban": the queue stays quiet until an explicit Resume.
       const resumeQueue = !stoppedRecently() && !banClearHeld();
       if (resumeQueue) setArmed(true);
       clearLoginRetry();
 
-      // El aviso cambia segun lo que paso de verdad: si se llego a pulsar el
-      // SSO, se dice; si la sesion simplemente seguia viva (la app reboto de
-      // /login sola), no se atribuye nada al proveedor.
+      // The notice changes with what really happened: if SSO was
+      // pressed, it says so; if the session simply stayed alive (the app bounced
+      // back from /login by itself), nothing is attributed to the provider.
       const provider = ssoProvider();
-      // Un re-login automatico correcto renueva el recuerdo: la proxima caida
-      // vuelve a usar el mismo proveedor aunque hayan pasado semanas.
+      // A correct automatic re-login renews the memory: the next drop
+      // uses the same provider again even if weeks have passed.
       if (attempts > 0) disk.set(LOGIN_MEMORY_KEY, JSON.stringify({ method: provider, at: Date.now() }));
       const label = SSO_LABEL[provider];
       const via = attempts > 0 ? ` through ${label}` : '';
@@ -4169,9 +4169,9 @@
 
 
     function noteDqBlock() {
-      // Un «Race Now» ya programado dispara por detras del aviso (el modal no
-      // bloquea el clic, solo tapa): la carrera se abre, vuelve el modal y el
-      // rebote suma. Se cancela aqui, que es donde se sabe que hay castigo.
+      // An already scheduled "Race Now" fires behind the notice (the modal does not
+      // block the click, it only covers it): the race opens, the modal returns and the
+      // bounce adds up. It is cancelled here, which is where it is known that there is a punishment.
       clearRaceNow();
       if (dqPressTimer) {
         clearLater(dqPressTimer);
@@ -4183,20 +4183,20 @@
       const until = blockUntil();
       if (until > Date.now()) return until;
 
-      // La espera ya vencio y el aviso sigue en pantalla. Puede que el castigo
-      // este levantado y lo que quede sea la pantalla vieja: se recarga una vez
-      // para mirar ANTES de doblar la espera. Sin esto el aviso se relee
-      // identico en cada vuelta, la espera dobla sola (15 -> 30 -> 60 -> 90) y
-      // la cuenta se queda aguantando un castigo que ya no existe sin llegar a
-      // comprobarlo nunca.
+      // The wait has expired and the notice is still on screen. The punishment may
+      // be lifted and what remains may be the old screen: it reloads once
+      // to check BEFORE doubling the wait. Without this the notice is read
+      // identically on every round, the wait doubles by itself (15 -> 30 -> 60 -> 90) and
+      // the account is left enduring a punishment that no longer exists without
+      // checking it never.
       const checkedAt = Number(disk.get(DQ_BLOCK_CHECKED_AT, 0)) || 0;
 
-      // Una comprobacion vale solo para la espera en la que se hizo: se hace con
-      // la espera ya vencida, asi que su hora queda por delante de `until`. Una
-      // marca de un bloqueo anterior no cuenta, y por eso no hace falta borrarla
-      // por tiempo: aquel borrado a los 60 s se llevaba por delante la etapa con
-      // el castigo todavia vivo (basta con quedarse en el garaje, donde el aviso
-      // no se pinta).
+      // A check counts only for the wait in which it was made: it is done with
+      // the wait already expired, so its time is ahead of `until`. A
+      // mark from a previous block does not count, and that is why it need not be cleared
+      // by time: that 60 s clear took away the stage with
+      // the punishment still alive (staying in the garage is enough, where the notice
+      // is not painted).
       const alreadyChecked = until > 0 && checkedAt >= until;
 
       if (until && !alreadyChecked && !dqBlockReloaded) {
@@ -4208,14 +4208,14 @@
         return until;
       }
 
-      // La comprobacion es de hace un momento: la esta haciendo otra pestana (o
-      // esta pagina acaba de recargar y aun no pinto el aviso). Escalar aqui era
-      // duplicar el castigo por detras de una recarga ajena.
+      // The check is from a moment ago: another tab is doing it (or
+      // this page just reloaded and has not painted the notice yet). Escalating here was
+      // duplicating the punishment behind someone else reload.
 
-      // La espera vencio, se miro y el aviso sigue ahi: se dobla. La etapa va en
-      // localStorage porque el tipador la lee y la escribe tambien (con
-      // sessionStorage cada mitad llevaba su propia cuenta y los dos paneles
-      // ensenaban esperas distintas).
+      // The wait expired, it was checked and the notice is still there: it doubles. The stage goes in
+      // localStorage because the typer reads and writes it too (with
+      // sessionStorage each half kept its own count and the two panels
+      // showed different waits).
       if (alreadyChecked && Date.now() - checkedAt < 8000) return until;
 
       const stage = Math.max(0, Number(disk.get(DQ_BLOCK_STAGE, 0)) || 0);
@@ -4236,8 +4236,8 @@
     function clearDqModal(cachedText) {
       if (!document.body) return false;
 
-      // El tick lee el modal una vez y comparte el texto con handleModal: leer
-      // dos veces los mismos nodos fuerza dos veces el layout de la pagina.
+      // The tick reads the modal once and shares the text with handleModal: reading
+      // the same nodes twice forces the page layout twice.
       const text = cachedText === undefined ? modalText() : cachedText;
       if (!looksDisqualified(text)) {
         dqPressAt = 0;
@@ -4245,9 +4245,9 @@
         return false;
       }
 
-      // Castigo por racha: no se pulsa nada hasta que pase. Antes se cerraba el
-      // modal yendo al garaje, y el garaje abria otra carrera que volvia al
-      // mismo aviso: una vuelta cada pocos segundos durante todo el castigo.
+      // Streak punishment: nothing is pressed until it passes. It used to close the
+      // modal by going to the garage, and the garage opened another race that returned to the
+      // same notice: one round every few seconds for the whole punishment.
       if (looksDqBlocked(text)) {
         noteDqBlock();
         return true;
@@ -4255,10 +4255,10 @@
 
       const target = dqButton();
 
-      // Modal aun sin botones (esta pintandose): se reintenta en el proximo tick.
+      // Modal still without buttons (it is painting): it retries on the next tick.
       if (!target) return true;
 
-      // Ya se intento cerrar varias veces y sigue ahi: se sale por el garaje.
+      // Closing has been tried several times and it is still there: it exits through the garage.
       if (dqPressTries >= 3 && !location.pathname.startsWith('/garage')) {
         queueWhy('The disqualification modal will not close: going to the garage.');
         navigate('/garage');
@@ -4276,14 +4276,14 @@
 
       dqPressTimer = later(() => {
         dqPressTimer = null;
-        // El aviso puede haber cambiado a «Too Many Disqualifications» mientras
-        // esperabamos: ese cierre ya no vale y no se pulsa nada.
+        // The notice may have changed to "Too Many Disqualifications" while
+        // we waited: that close is no longer valid and nothing is pressed.
         if (blockUntil() > Date.now()) return;
-        // El modal puede haberse repintado mientras se esperaba: se busca de
-        // nuevo, en vez de pulsar el nodo viejo (que ya no esta en el documento).
+        // The modal may have repainted while waiting: it is looked up
+        // again, instead of pressing the old node (which is no longer in the document).
         const fresh = dqButton();
         if (!fresh) {
-          dqPressAt = 0;   // desaparecio o se esta repintando: siguiente latido
+          dqPressAt = 0;   // disappeared or repainting: next heartbeat
           return;
         }
         queuePress('dqModal', fresh);
@@ -4293,26 +4293,26 @@
     }
 
     async function tick() {
-      // Eleccion de copia en esta ventana: la que no manda no pulsa nada.
+      // Choice of copy in this window: the one not in charge presses nothing.
       if (!refreshQueueRole()) return;
 
-      // Offline no se pulsa nada que dependa del servidor (ni Race Now, ni
-      // Continue, ni la caja). El estado visible lo explica y el evento online
-      // vuelve a llamar a loop() sin esperar al latido frenado.
+      // Offline nothing that depends on the server is pressed (neither Race Now, nor
+      // Continue, nor the box). The visible state explains it and the online event
+      // calls loop() again without waiting for the slowed heartbeat.
       if (!onlineNow()) {
         clearContinue();
         clearRaceNow();
         return;
       }
 
-      // Una cuenta cerrada no tiene nada que automatizar: no se pulsa ningun
-      // boton del modal, ni se abre una carrera para volver a chocar.
+      // A closed account has nothing to automate: no modal button is
+      // pressed, nor is a race opened to crash again.
       if (terminalBanNoted) return;
 
-      // Farmeo AFK: la cola sigue trabajando con la pestana oculta (el reloj
-      // Worker evita el clamp de 1 s). Solo con el modo apagado se limita a la
-      // sesion: el aviso de caducidad y la renovacion del token no pueden
-      // esperar a que vuelvas, y sin carrera viva una recarga no rompe nada.
+      // AFK farming: the queue keeps working with the tab hidden (the Worker
+      // clock avoids the 1 s clamp). Only with the mode off is it limited to the
+      // session: the expiry notice and token renewal cannot
+      // wait for you to return, and without a live race a reload breaks nothing.
       if (hiddenBlocked()) {
         const hiddenState = typerState();
         const racing = Boolean(hiddenState && !hiddenState.stopped
@@ -4324,73 +4324,73 @@
         return;
       }
 
-      // El modal de DQ se atiende antes que nada: es lo que dejaba la pagina
-      // clavada cuando el tipador estaba parado o de descanso. El texto se lee
-      // una sola vez por tick y se reutiliza al final.
+      // The DQ modal is handled before anything else: it is what left the page
+      // stuck when the typer was stopped or on a break. The text is read
+      // once per tick and reused at the end.
       const modal = modalText();
       if (handleTerminalBan(modal)) return;
       if (clearDqModal(modal)) return;
 
-      // El popup de Daily Challenge tambien cae en esta ventana: es el garaje
-      // quien lo ve al volver de la carrera.
+      // The Daily Challenge popup also falls in this window: the garage
+      // is what sees it when returning from the race.
       if (closeChallengePopup()) return;
 
       if (redirecting || !document.body) return;
 
-      // Aviso de sesion ("Logout Warning"): pulsarlo recarga la app y renueva
-      // la sesion. Mientras esta en pantalla, lo demas sobra.
+      // Session notice ("Logout Warning"): pressing it reloads the app and renews
+      // the session. While it is on screen, everything else is excess.
       if (handleSessionWarning()) return;
 
-      // Sin aviso, el token se renueva un poco antes de vencer: entre carreras
-      // una recarga es inocua y evita que la sesion caiga a mitad de la tanda.
+      // Without a notice, the token is renewed a little before expiring: between races
+      // a reload is harmless and prevents the session from dropping mid-run.
       if (refreshSessionBeforeExpiry()) return;
 
-      // Sin sesion no hay nada que automatizar: ni «Race Now», ni caja, ni
-      // navegaciones, ni recargas del vigilante. Antes el garaje de invitado se
-      // armaba solo y el sitio devolvia la misma pagina cada pocos segundos (se
-      // veia como recargas); encima, el boton de entrar no hacia nada porque el
-      // SSO se pulsaba dos veces. En /login manda handleLoginPage.
+      // Without a session there is nothing to automate: no "Race Now", no box, no
+      // navigations, no watchdog reloads. The guest garage used to
+      // arm itself and the site returned the same page every few seconds (it
+      // looked like reloads); on top of that, the login button did nothing because the
+      // SSO was pressed twice. On /login handleLoginPage rules.
       if (!location.pathname.startsWith('/login') && !signedIn()) {
         handleSignedOut();
         return;
       }
       signedOutNoted = false;
 
-      // Captcha resuelto: el modal espera un Continue que recarga la app. Se
-      // atiende antes que nada para no navegar por detras del modal.
+      // Captcha solved: the modal waits for a Continue that reloads the app. It is
+      // handled before anything else so it does not navigate behind the modal.
       if (clickCaptchaContinue(document)) return;
 
       const state = typerState();
       if (state) {
-        // En el garaje manda syncGaragePanel, no esta linea: un tipador parado
-        // que sigue publicando su estado desarmaba justo despues de que el
-        // garaje armara, y los dos se turnaban cada segundo (arma/desarma sin
-        // parar, con el panel parpadeando y sin abrir nunca carrera). Fuera de
-        // /race el boton de parar es del garaje.
+        // In the garage syncGaragePanel rules, not this line: a stopped typer
+        // that kept publishing its state disarmed right after the
+        // garage armed, and the two took turns every second (arm/disarm without
+        // stopping, with the panel blinking and never opening a race). Outside
+        // /race the stop button belongs to the garage.
         const racePage = location.pathname === '/race' || location.pathname.startsWith('/race/');
         if (terminalBanActive() || banClearHeld()) {
-          // Un baneo terminal (o su pausa manual) manda sobre el estado vivo
-          // del tipador: una pestana de carrera no puede rearmar la cola sola.
+          // A terminal ban (or its manual pause) rules over the live typer
+          // state: a race tab cannot re-arm the queue by itself.
           setArmed(false);
         } else if (racePage || !state.stopped) {
-          // Parado es parado: ya no hay un modo NORMAL que mirar aparte.
+          // Stopped is stopped: there is no NORMAL mode to look at separately.
           setArmed(!state.stopped);
         }
         if (state.typing || state.chars > 0) noteProgress();
       }
       if (noteTyperPublisher(state)) return;
 
-      // La captcha es la excepcion: su frase no consta en el bundle y puede
-      // venir fuera de un modal, asi que conserva el barrido completo del body.
-      // En una carrera viva el tipador ya vigila el CAPTCHA desde su marco. Leer
-      // `body.innerText` aqui cada segundo fuerza layout en la ventana padre y
-      // se nota como tirones justo mientras el juego esta pintando la carrera.
+      // The captcha is the exception: its phrase is not in the bundle and may
+      // come outside a modal, so it keeps the full body scan.
+      // In a live race the typer already watches the CAPTCHA from its frame. Reading
+      // `body.innerText` here every second forces layout in the parent window and
+      // is felt as jank right while the game is painting the race.
       const liveRace = Boolean(state && !state.stopped
         && (state.typing || state.chars > 0)
         && (location.pathname === '/race' || location.pathname.startsWith('/race/')));
       if (!liveRace) {
-        // `innerText` recorre el body y fuerza layout. La frase del CAPTCHA no
-        // cambia sola: una lectura cada 3 s basta y deja respirar al garaje.
+        // `innerText` walks the body and forces layout. The CAPTCHA phrase does not
+        // change by itself: one read every 3 s is enough and lets the garage breathe.
         const scanAt = Date.now();
         if (scanAt - captchaScanAt >= 3000) {
           captchaScanAt = scanAt;
@@ -4399,10 +4399,10 @@
         }
       }
 
-      // Otra pestaña tiene el lease: esta cola no abre carreras ni reclama la
-      // caja. Sigue atendiendo sesion, DQ y CAPTCHA, que son cosas de la pagina
-      // y no duplican una carrera. El lease caduca solo, asi que esta pestaña
-      // retoma el trabajo cuando la otra desaparezca.
+      // Another tab has the lease: this queue opens no races and claims no
+      // box. It keeps handling session, DQ and CAPTCHA, which are page things
+      // and do not duplicate a race. The lease expires by itself, so this tab
+      // resumes work when the other disappears.
       if (tabLeaseHeldByOther()) {
         if (!tabStandbyNoted) {
           tabStandbyNoted = true;
@@ -4416,10 +4416,10 @@
         queueLog('This tab has the turn again.');
       }
 
-      // El vigilante va despues de la sesion y de la captcha: un aviso de sesion
-      // o un CAPTCHA no son "nada se mueve" y no deben provocar una recarga que
-      // borre lo que hay en pantalla. El modal de "currently in a race" se deja
-      // para despues, como antes, para que su recuperacion siga siendo la ultima.
+      // The watchdog runs after the session and the captcha: a session notice
+      // or a CAPTCHA are not "nothing moves" and must not cause a reload that
+      // erases what is on screen. The "currently in a race" modal is left
+      // for later, as before, so its recovery stays last.
       watchStuck();
 
       if (handleModal(modal)) return;
@@ -4431,18 +4431,18 @@
       }
       loginSeenAt = 0;
 
-      // Fuera del login con el tipador trabajando: la sesion esta viva, asi que
-      // un re-login anterior queda saldado y el proximo cierre podra intentarlo
-      // de nuevo. Esto NO se hace estando en /login: alli el contador de
-      // intentos tiene que aguantar para no reintentar en bucle.
+      // Outside login with the typer working: the session is alive, so
+      // a previous re-login is settled and the next close can try it
+      // again. This is NOT done while on /login: there the attempt counter
+      // must hold so it does not retry in a loop.
       if (state && !state.stopped) clearReloginAttempts();
 
-      // Vuelta de un re-login automatico: si el bot estaba en marcha cuando
-      // cayo la sesion, se vuelve a armar y retoma las carreras solo.
+      // Return from an automatic re-login: if the bot was running when
+      // the session dropped, it is armed again and resumes races by itself.
       resumeAfterRelogin();
 
-      // Un login manual correcto tambien salda el presupuesto: la proxima
-      // caida no empieza con las recargas de la anterior ya gastadas.
+      // A correct manual login also settles the budget: the next
+      // drop does not start with the previous reloads already spent.
       clearLoginRecovery();
 
       // Daily Mystery Box: handled before anything else so a claim and a "Race
@@ -4463,15 +4463,15 @@
     async function loop() {
       if (loopRunning) return;
       loopRunning = true;
-      // Un nodo inesperado del sitio no puede tumbar el latido entero ni dejar
-      // de programar el siguiente ciclo oculto. El error queda en la consola y
-      // el proximo tick vuelve a intentarlo con la pagina ya repintada.
+      // An unexpected site node cannot bring down the whole heartbeat or stop
+      // scheduling the next hidden cycle. The error stays in the console and
+      // the next tick tries again with the page already repainted.
       try {
         onNavigate();
         syncGaragePanel();
         await tick();
-        // Si AFK y el keep-alive estan encendidos, se reintenta el audio
-        // suspendido sin esperar a otro clic; el throttle interno evita spam.
+        // If AFK and keep-alive are on, suspended audio is retried
+        // without waiting for another click; the internal throttle prevents spam.
         syncKeepAlive();
       } catch (error) {
         queueLog('Queue tick failed; retrying on the next beat.', error);
@@ -4479,9 +4479,9 @@
         loopRunning = false;
       }
 
-      // En segundo plano setInterval se clampa a 1/min: el reloj Worker mantiene
-      // el latido de la cola al ritmo normal para abrir la siguiente carrera a
-      // tiempo. Se reprograma solo mientras la pestana siga oculta.
+      // In the background setInterval is clamped to 1/min: the Worker clock keeps
+      // the queue heartbeat at the normal pace to open the next race on
+      // time. It reschedules itself while the tab stays hidden.
       if (backgroundFarm() && document.visibilityState === 'hidden' && !hiddenLoopQueued) {
         hiddenLoopQueued = true;
         preciseSleep(CONFIG.queue.tickMs).then(() => {
@@ -4491,12 +4491,12 @@
       }
     }
 
-    // Los atajos de mando viven en el tipador, dentro del marco de la carrera, y
-    // el teclado solo llega al documento que tiene el foco. Sin este puente habia
-    // que hacer clic DENTRO del iframe para que Alt+A/M/N hicieran algo: desde la
-    // pantalla de resultados o desde la pagina alrededor parecian muertos. Se
-    // reenvian a los marcos del mismo origen; Escape no se toca (cerrar dialogos
-    // del navegador no puede apagar el bot).
+    // The command shortcuts live in the typer, inside the race frame, and
+    // the keyboard only reaches the document that has focus. Without this bridge
+    // you had to click INSIDE the iframe for Alt+A/M/N to do anything: from the
+    // results screen or the page around it they seemed dead. They are
+    // forwarded to frames of the same origin; Escape is not touched (closing browser
+    // dialogs cannot turn the bot off).
     function forwardHotkeyToFrames(code, key) {
       const payload = {
         __ntaHotkey: true,
@@ -4512,10 +4512,10 @@
         const win = frame.contentWindow;
         if (!win) continue;
         try {
-          win.postMessage(payload, location.origin);   // solo mismo origen
+          win.postMessage(payload, location.origin);   // same origin only
           sent = true;
         } catch {
-          /* marco ajeno: no se toca */
+          /* foreign frame: not touched */
         }
       }
       return sent;
@@ -4530,8 +4530,8 @@
         return;
       }
 
-      // Alt+T y Alt+G viven en la ventana de arriba: el tema es global y el
-      // garaje solo existe aqui. No se reenvian al iframe.
+      // Alt+T and Alt+G live in the top window: the theme is global and the
+      // garage only exists here. They are not forwarded to the iframe.
       if (event.code === 'KeyT') {
         cycleTheme();
         event.preventDefault();
@@ -4546,13 +4546,13 @@
       if (forwardHotkeyToFrames(event.code, event.key)) event.preventDefault();
     }, true);
 
-    // Al pasar a segundo plano se cancelan las pulsaciones ya programadas: si no,
-    // el primer temporizador que sobrevive abre carrera nada mas volver (o antes)
-    // y esa carrera empieza sin manos. Al volver se reprograma todo con su pausa
-    // humana normal; el rato oculto tampoco cuenta como atasco.
-    // La red se trata como una puerta mas: al caer se cancelan los clics ya
-    // programados; al volver se despierta la cola de inmediato, sin esperar al
-    // intervalo que el navegador pueda tener frenado.
+    // When going to the background, already scheduled presses are cancelled: otherwise
+    // the first timer that survives opens a race right on return (or before)
+    // and that race starts without hands. On return everything is rescheduled with its normal
+    // human pause; the hidden time does not count as stuck either.
+    // The network is treated as one more door: when it drops, already
+    // scheduled clicks are cancelled; on return the queue wakes immediately, without waiting
+    // for the interval the browser may have slowed.
     addEventListener('offline', () => {
       clearContinue();
       clearRaceNow();
@@ -4569,8 +4569,8 @@
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
-        // Con el farmeo AFK las pulsaciones programadas se mantienen: si se
-        // cancelaran, cada cambio de pestana cortaria el encadenado.
+        // With AFK farming the scheduled presses are kept: if they were
+        // cancelled, every tab change would cut the chain.
         if (backgroundFarm()) return;
         clearContinue();
         clearRaceNow();
@@ -4584,8 +4584,8 @@
         return;
       }
       noteProgress();
-      // Al volver, el latido periodico puede venir frenado hasta un minuto:
-      // este tick inmediato reprograma las pulsaciones con su pausa normal.
+      // On return, the periodic heartbeat may be slowed by up to a minute:
+      // this immediate tick reschedules the presses with their normal pause.
       loop();
     });
 

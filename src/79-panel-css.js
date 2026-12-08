@@ -1,33 +1,30 @@
-  /* ==========================================================================
-   * 12.A HOJA DE ESTILOS DEL PANEL
-   * ========================================================================== */
-  // Las 767 lineas de CSS del panel, movidas fuera de 80-panel.js para que ese
-  // archivo se lea como estructura. El CSS no interpola nada: es el mismo texto
-  // que iba dentro del bloque de estilo del shadow root, byte por byte, y se
-  // inyecta igual
-  // cual. Si algun dia necesita un valor del JS, tiene que entrar por un
-  // custom property (los temas ya funcionan asi), no por plantilla.
-  // Diferido: la hoja solo se arma cuando existe un panel. En garaje (donde
-  // panelCssFrom no se llama nunca) el arranque no paga estos 767 renglones de
-  // plantilla; en carrera se arma una vez y se memoiza.
+        /* 12.A PANEL STYLESHEET */
+  // The panel's 767 CSS lines, moved out of 80-panel.js so that file reads as
+  // structure. The CSS interpolates nothing: it is the same text that used to
+  // live inside the shadow root style block, byte for byte, and it is injected
+  // the same way. If it ever needs a JS value, that must come through a custom
+  // property (themes already work this way), not through the template.
+  // Deferred: the sheet is only built when a panel exists. In the garage, where
+  // panelCssFrom is never called, startup does not pay for these 767 lines of
+  // template; in a race it is built once and memoized.
   let panelCssCache = '';
   function panelCss() {
     if (panelCssCache) return panelCssCache;
     panelCssCache = `
-        /* ====================================================================
-           Panel: una sola pieza de shadow DOM. Paleta de overlay de juego
-           (carbon casi negro + verde neon), tipografia pequena y animaciones
-           cortas: entrada, tarjetas escalonadas, rail con deslizador, muelle en
-           los interruptores y un parpadeo cuando un numero cambia.
-           Regla de oro de aqui abajo: el calcado de datos (filas, chips, cajon)
-           no cambia, solo la piel. Todo lo que el JS busca sigue existiendo.
-           ==================================================================== */
+        /*
+         * Panel: a single shadow DOM piece. Game overlay palette (near-black carbon +
+         * neon green), small type and short animations: entrance, staggered cards, rail
+         * with slider, spring switches, and a blink when a number changes. Rule below:
+         * the data markup (rows, chips, drawer) does not change, only the skin.
+         * Everything JS looks for still exists.
+         */
         * { box-sizing: border-box; }
 
-        /* Movimiento reducido (WCAG 2.3.3): quien lo pide en el sistema no
-           necesita ver la entrada del panel, el muelle del interruptor ni el
-           parpadeo de un numero. El panel se queda quieto y sigue funcionando
-           igual: nada de lo de abajo oculta ni retrasa datos. */
+        /*
+         * Reduced motion (WCAG 2.3.3): when the system asks for it, the panel entrance,
+         * switch spring and number blink are not needed. The panel stays still and keeps
+         * working the same: nothing below hides or delays data.
+         */
         @media (prefers-reduced-motion: reduce) {
           .panel *, .panel *::before, .panel *::after {
             animation-duration: .001ms !important;
@@ -38,11 +35,12 @@
         }
 
         .panel {
-          /* Una sola piel se cambia con data-theme: todo lo de abajo es el
-             contrato que comparten los seis temas. El acento tine estados,
-             pastillas y graficos; las lineas son neutras para que la estructura
-             no compita con el texto. Un tema nuevo solo declara su acento, su
-             segundo color y su fondo. */
+        /*
+         * One skin is changed with data-theme: everything below is the contract the six
+         * themes share. The accent tints states, pills and graphics; lines are neutral
+         * so structure does not compete with text. A new theme only declares its accent,
+         * second colour and background.
+         */
           --acc: #35ea86;
           --acc-2: #9bf7c5;
           --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
@@ -56,8 +54,7 @@
           --warn: #ffb340;
           --bad: #ff6f6f;
           --info: #63c8ff;
-          /* Tintas de estado: mezclas sobre --ink para que cada tema las entone.
-             Ninguna regla escribe un color de estado a mano. */
+        /* State inks: mixes over --ink so each theme tints them. No rule writes a state colour by hand. */
           --ink-warn: color-mix(in srgb, var(--warn) 30%, var(--ink));
           --ink-warn-hi: color-mix(in srgb, var(--warn) 58%, var(--ink));
           --ink-bad: color-mix(in srgb, var(--bad) 25%, var(--ink));
@@ -68,8 +65,10 @@
           --card: rgba(255, 255, 255, .028);
           --bg-hi: rgba(12, 17, 14, .985);
           --bg-lo: rgba(5, 8, 6, .995);
-          /* Unica declaracion de tipografia del panel: ninguna regla escribe una
-             pila de fuentes suelta, asi que un cambio de fuente es una linea. */
+        /*
+         * The panel's only typography declaration: no rule writes a loose font stack, so
+         * a font change is one line.
+         */
           --font-ui: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
           --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
           position: relative;
@@ -92,7 +91,7 @@
           to   { opacity: 1; transform: none; }
         }
 
-        /* Tirador de esquina: agranda y achica el panel como una ventana. */
+        /* Corner grip: grows and shrinks the panel like a window. */
         .grip {
           position: absolute;
           right: 2px; bottom: 2px;
@@ -108,7 +107,7 @@
         .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
         .panel[data-collapsed="true"] .grip { display: none; }
 
-        /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+        /* Live size while dragging: ASCII text next to the grip. */
         .grip[data-size]::after {
           content: attr(data-size);
           position: absolute;
@@ -124,12 +123,13 @@
           pointer-events: none;
         }
 
-        /* ---------- temas --------------------------------------------------- */
-        /* Carbon es la piel de siempre. Las demas solo mueven el acento y el
-           fondo: bordes, halos, rellenos y barras salen de --acc con color-mix,
-           asi que un tema nuevo no toca ni una regla mas. Los avisos (ambar) y
-           los errores (rojo) no cambian: el color sigue significando lo mismo
-           en cualquier tema. */
+        /* ---------- themes --------------------------------------------------- */
+        /*
+         * Carbon is the original skin. The others only move the accent and background:
+         * borders, halos, fills and bars come from --acc via color-mix, so a new theme
+         * touches no other rule. Warnings (amber) and errors (red) do not change: the
+         * colour means the same in every theme.
+         */
         .panel, .panel[data-theme="carbon"] { color-scheme: dark; }
         .panel[data-theme="aurora"] {
           --acc: #3fe0c5;
@@ -171,12 +171,13 @@
           --bg-hi: rgba(18, 11, 27, .985);
           --bg-lo: rgba(8, 5, 14, .995);
         }
-        /* RGB: el acento es un tono HSL registrado con @property, asi que el
-           navegador puede interpolarlo. El borde conico y el titulo giran con
-           el; sin @property se queda en rojo fijo, que sigue siendo legible.
-           La luminosidad es 72%, no 63%: el texto de acento mide 9-10 px y
-           al pasar por el azul caia a 3.37:1 sobre las tarjetas. A 72% el
-           peor tono mide 4.9:1 y el ciclo sigue vivo de punta a punta. */
+        /*
+         * RGB: the accent is an HSL hue registered with @property, so the browser can
+         * interpolate it. The conic border and title turn with it; without @property it
+         * stays fixed red, still legible. Lightness is 72%, not 63%: accent text is 9-10
+         * px and passing through blue fell to 3.37:1 on cards. At 72% the worst hue
+         * measures 4.9:1 and the cycle stays alive end to end.
+         */
         .panel[data-theme="rgb"] {
           --nt-hue: 0;
           --nt-angle: 0deg;
@@ -195,9 +196,11 @@
         @keyframes nt-rgb-hue { to { --nt-hue: 360; } }
         @keyframes nt-rgb-angle { to { --nt-angle: 360deg; } }
 
-        /* La politica de carrera separa el tinte, el borde y el titulo. Static
-           congela todo; border conserva solo el giro perimetral; full deja las
-           tres capas activas. El usuario decide el coste visual. */
+        /*
+         * Race policy separates the tint, border and title. Static freezes everything;
+         * border keeps only the perimeter rotation; full leaves all three layers active.
+         * The user chooses the visual cost.
+         */
         .panel[data-theme="rgb"][data-state="running"][data-rgb-race="static"],
         .panel[data-theme="rgb"][data-state="running"][data-rgb-race="static"]::after,
         .panel[data-theme="rgb"][data-state="running"][data-rgb-race="static"] .title,
@@ -209,8 +212,10 @@
           animation-play-state: paused;
         }
 
-        /* El marco arcoiris: una capa conica recortada a 1 px con mask. Solo se
-           enciende en RGB; en el resto queda transparente y no cuesta nada. */
+        /*
+         * Rainbow frame: a conic layer clipped to 1 px with mask. Only turns on in RGB;
+         * elsewhere it is transparent and costs nothing.
+         */
         .panel::after {
           content: '';
           position: absolute;
@@ -243,14 +248,15 @@
         }
         @keyframes nt-rgb-title { to { background-position: 300% 0; } }
 
-        /* ---------- movimiento ------------------------------------------------ */
-        /* Tres niveles en data-motion. full mantiene los bucles ambientales que
-           dan vida al panel sin tocar el layout: un escaner tenue en la cabecera
-           mientras se escribe, un anillo que late en el punto de estado, el
-           ecualizador de la tarjeta Live, el reflejo de la barra de carrera y
-           las muestras de tema. standard conserva entradas y hoveres pero apaga
-           esos bucles; calm solo deja cambios de color. Todo se apoya en
-           transform, opacity y background-position: nada de width/height/top. */
+        /* ---------- motion --------------------------------------------------- */
+        /*
+         * Three levels in data-motion. full keeps the ambient loops that give the panel
+         * life without touching layout: a faint scanner in the header while typing, a
+         * ring pulsing at the status dot, the Live card equalizer, the race bar
+         * reflection and the theme samples. standard keeps entrances and hovers but
+         * turns those loops off; calm leaves only colour changes. Everything relies on
+         * transform, opacity and background-position: no width/height/top.
+         */
         @keyframes nt-scan {
           from { transform: translateX(-120%); }
           to   { transform: translateX(340%); }
@@ -271,22 +277,27 @@
           0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 0%, transparent); }
           50%      { box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 28%, transparent); }
         }
-        /* Hito de racha limpia: la cifra da un salto corto hacia el acento. */
+        /* Clean streak milestone: the number takes a short hop toward the accent. */
         @keyframes nt-streak {
           0%   { transform: scale(1); color: var(--acc-2); }
           35%  { transform: scale(1.28); color: var(--acc); }
           100% { transform: scale(1); color: var(--acc-2); }
         }
-        /* Destello de cierre: la fila de resultado enciende el acento un instante
-           cuando llega una carrera terminada. Solo transform y background. */
+        /*
+         * Close flash: the result row lights the accent for a moment when a finished
+         * race arrives. Only transform and background.
+         */
         @keyframes nt-flash {
           0%   { transform: translateY(2px); background: color-mix(in srgb, var(--acc) 0%, transparent); }
           40%  { transform: translateY(0); background: color-mix(in srgb, var(--acc) 24%, transparent); }
           100% { transform: translateY(0); background: color-mix(in srgb, var(--acc) 0%, transparent); }
         }
 
-        /* Escaner: una banda de luz cruza la cabecera solo mientras hay carrera.
-           Va en ::before (::after ya es la linea divisoria) y no captura clics. */
+        /*
+         * Scanner: a band of light crosses the header only while a race is running. It
+         * lives in ::before (::after is already the divider) and does not capture
+         * clicks.
+         */
         .head::before {
           content: '';
           position: absolute;
@@ -299,7 +310,7 @@
         }
         .panel[data-state="running"] .head::before { opacity: 1; animation: nt-scan 3.4s ease-in-out infinite; }
 
-        /* Anillo del punto de estado: late hacia fuera al ritmo del pulso. */
+        /* Status dot ring: pulses outward with the heartbeat. */
         .head .dot { position: relative; }
         .head .dot::after {
           content: '';
@@ -312,10 +323,10 @@
         }
         .panel[data-state="running"] .head .dot::after { animation: nt-ring 1.8s ease-out infinite; }
 
-        /* La marca respira: un halo que sube y baja muy despacio. */
+        /* The mark breathes: a halo that rises and falls very slowly. */
         .mark svg { animation: nt-glow 5.2s ease-in-out infinite; }
 
-        /* Ecualizador de la tarjeta Live: cinco barras que siguen al ritmo. */
+        /* Live card equalizer: five bars that follow the rhythm. */
         .livedots { display: inline-flex; align-items: flex-end; gap: 2px; height: 9px; margin-left: 2px; }
         .livedots i {
           width: 2px; height: 9px; border-radius: 1px;
@@ -331,7 +342,7 @@
         .panel[data-state="running"] .livedots i:nth-child(5) { animation-delay: -.18s; }
         .panel[data-state="paused"] .livedots i { color: var(--warn); }
 
-        /* Reflejo de la barra de carrera: ademas del brillo de la vista Live. */
+        /* Race bar reflection: in addition to the Live view glow. */
         .race-line { position: relative; }
         .race-line::after {
           content: '';
@@ -344,8 +355,10 @@
         }
         .panel[data-state="running"] .race-line::after { opacity: 1; animation: nt-sheen 1.9s ease-in-out infinite; }
 
-        /* Micro-feedback de puntero: sube un pixel y vuelve. Solo con hover real,
-           para que en tactil no se quede pegado. */
+        /*
+         * Pointer micro-feedback: rises one pixel and returns. Only on real hover, so it
+         * does not stick on touch.
+         */
         @media (hover: hover) {
           .card:hover { transform: translateY(-1px); }
           .act:hover, .toggle:hover, .rail-btn:hover, .gear:hover, .iconbtn:hover { transform: translateY(-1px); }
@@ -356,8 +369,7 @@
         }
         .act:active, .toggle:active, .rail-btn:active, .gear:active { transform: translateY(0) scale(.97); }
 
-        /* Un aviso de version pinta el borde de la tarjeta Updates; el
-           contador de instalacion lo enciende por completo. */
+        /* A version notice paints the Updates card border; the install counter lights it completely. */
         .panel[data-update="new"] .update-card { border-color: color-mix(in srgb, var(--acc) 40%, transparent); animation: nt-warm 2.4s ease-in-out infinite; }
         .panel[data-update="armed"] .update-card { border-color: var(--acc); box-shadow: 0 0 22px -12px var(--acc), inset 0 0 18px -14px var(--acc); }
         .row.up-auto-row { display: none; }
@@ -369,8 +381,10 @@
         .up-auto-row { cursor: pointer; }
         .up-auto-row:hover b { text-decoration: underline dotted; }
 
-        /* standard y calm apagan los bucles ambientales; calm apaga tambien las
-           entradas. Los tres respetan prefers-reduced-motion, que va aparte. */
+        /*
+         * standard and calm turn off the ambient loops; calm also turns off entrances.
+         * All three respect prefers-reduced-motion, which is handled separately.
+         */
         .panel[data-motion="standard"] .head::before,
         .panel[data-motion="standard"] .head .dot::after,
         .panel[data-motion="standard"] .mark svg,
@@ -388,7 +402,7 @@
         .panel[data-motion="calm"] .views .card,
         .panel[data-motion="calm"] .views .view { animation: none; }
 
-        /* ---------- cabecera ------------------------------------------------- */
+        /* ---------- header --------------------------------------------------- */
         .head { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 11px 8px; cursor: grab; touch-action: none; }
         .head::after {
           content: '';
@@ -399,8 +413,10 @@
         }
         .head:active { cursor: grabbing; }
         .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dim-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dim-2) 14%, transparent); transition: background .25s ease, box-shadow .25s ease; }
-        /* La marca: la W del hero, en un cuadrado de cristal. El punto de estado
-           sigue dentro, asi que no se pierde el LED al cambiar el icono. */
+        /*
+         * The mark: the hero W in a glass square. The status dot stays inside, so the
+         * LED is not lost when the icon changes.
+         */
         .mark { position: relative; flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 8px; color: var(--acc); background: linear-gradient(145deg, color-mix(in srgb, var(--acc) 13%, rgba(255, 255, 255, .04)), rgba(255, 255, 255, .015)); border: 1px solid var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 16px -9px var(--acc); }
         .mark svg { width: 18px; height: 18px; display: block; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 55%, transparent)); }
         .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; box-shadow: 0 0 0 2px var(--bg-hi), 0 0 6px color-mix(in srgb, var(--acc) 70%, transparent); }
@@ -429,10 +445,12 @@
         .iconbtn:focus-visible, .pace:focus-visible, .toggle:focus-visible, .stop:focus-visible, .gear:focus-visible, .rail-btn:focus-visible, .act:focus-visible, .sw:focus-visible, .seg-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
         .iconbtn svg { width: 13px; height: 13px; display: block; }
 
-        /* ---------- tira de chips ------------------------------------------- */
+        /* ---------- chips strip ---------------------------------------------- */
         .chips-row { display: flex; align-items: center; gap: 6px; padding: 0 11px 9px; }
-        /* Progreso de la carrera visible desde cualquier pestaña. Es una
-           linea compositada: scaleX no toca el layout ni el texto de al lado. */
+        /*
+         * Race progress visible from any tab. It is a composited line: scaleX does not
+         * touch layout or the text beside it.
+         */
         .race-line { height: 2px; margin: 0 11px; border-radius: 99px; background: rgba(255, 255, 255, .05); overflow: hidden; opacity: 0; transition: opacity .2s ease; }
         .panel[data-state="running"] .race-line, .panel[data-state="paused"] .race-line { opacity: 1; }
         .race-line i { display: block; height: 100%; transform: scaleX(var(--race-fill, 0)); transform-origin: left center; background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 95%, transparent), color-mix(in srgb, var(--acc-2) 95%, transparent)); box-shadow: 0 0 9px color-mix(in srgb, var(--acc) 55%, transparent); }
@@ -442,13 +460,15 @@
         .pace:active { transform: scale(.96); }
         .panel[data-pace-profile="soft"] .pace { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); border-color: color-mix(in srgb, var(--info) 32%, transparent); }
         .panel[data-pace-profile="fast"] .pace { color: var(--ink-warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 32%, transparent); }
-        /* El chip es un ESTADO, no un interruptor: el bot es siempre AUTO y la
-           cola se arma sola. Para parar esta Stop (o Esc / Alt+N). */
+        /*
+         * The chip is a STATUS, not a switch: the bot is always AUTO and the queue arms
+         * itself. Stop (or Esc / Alt+N) stops it.
+         */
         .mode { flex: none; padding: 4px 8px; border-radius: 999px; font: 700 9px/1 var(--font-ui); letter-spacing: .1em; color: var(--acc-2); background: var(--acc-dim); border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent); cursor: default; }
         .cap { flex: 1 1 auto; padding: 4px 8px; border-radius: 999px; text-align: center; font: 700 9px/1 var(--font-ui); letter-spacing: .1em; color: var(--ink-warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 26%, transparent); transition: color .2s ease, background .2s ease, border-color .2s ease; }
         .panel[data-cap-hit="1"] .cap { color: var(--ink-bad); background: color-mix(in srgb, var(--bad) 18%, transparent); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
 
-        /* ---------- contexto y accion principal ---------------------------- */
+        /* ---------- context and main action ---------------------------------- */
         .context-banner {
           --ctx: var(--acc);
           display: grid;
@@ -521,7 +541,7 @@
           outline-offset: 2px;
         }
 
-        /* ---------- cuerpo: rail + vistas ----------------------------------- */
+        /* ---------- body: rail + views --------------------------------------- */
         .main { display: flex; flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 0; border-top: 1px solid var(--line); }
         .head, .chips-row, .context-banner, .race-line, .foot, .actions { flex: none; }
         .rail { position: relative; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 9px 6px; border-right: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .02), transparent); }
@@ -529,11 +549,10 @@
         .rail-btn:hover { color: var(--acc-2); }
         .rail-btn:active { transform: scale(.9); }
         .rail-btn svg { width: 15px; height: 15px; display: block; }
-        /* Etiqueta flotante del rail: aparece solo al apuntar o enfocar, con
-           transform y opacity (nada de width ni filtros). */
+        /* Rail tooltip: appears only on hover or focus, with transform and opacity (no width or filters). */
         .rail-btn::after { content: attr(data-label); position: absolute; left: calc(100% + 7px); top: 50%; z-index: 6; padding: 4px 7px; border-radius: 6px; white-space: nowrap; pointer-events: none; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); background: var(--bg-hi); border: 1px solid var(--line-strong); box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .9); opacity: 0; transform: translate(-3px, -50%); transition: opacity .16s ease, transform .16s ease; }
         .rail-btn:hover::after, .rail-btn:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
-        /* El deslizador del rail: un cuadrado con glow que viaja con muelle. */
+        /* The rail slider: a square with glow that travels on a spring. */
         .rail-glide { position: absolute; left: 6px; top: 9px; width: 30px; height: 30px; border-radius: 9px; background: var(--acc-dim); border: 1px solid var(--line-strong); box-shadow: 0 0 16px -6px var(--acc), inset 0 0 12px -6px var(--acc); transition: transform .34s cubic-bezier(.34, 1.4, .5, 1); transition: transform .34s linear(0, 0.32 14%, 0.82 28%, 1.06 44%, 1.02 58%, 0.995 72%, 1); pointer-events: none; }
         .rail[data-index="1"] .rail-glide { transform: translateY(32px); }
         .rail[data-index="2"] .rail-glide { transform: translateY(64px); }
@@ -549,7 +568,7 @@
         .views::-webkit-scrollbar-track { background: transparent; }
         .views { scrollbar-gutter: stable; }
         .view { display: none; }
-        /* Cabecera corta de cada vista: dice donde estas sin ocupar una tarjeta. */
+        /* Short header for each view: says where you are without taking a card. */
         .view-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin: 0 1px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
         .view-head span { display: inline-flex; align-items: center; gap: 6px; font: 800 9px/1 var(--font-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--acc); }
         .view-head span::before { content: ''; width: 10px; height: 1px; border-radius: 99px; background: var(--acc); box-shadow: 0 0 7px var(--acc); }
@@ -559,13 +578,17 @@
         .panel[data-tab="log"] .v-log,
         .panel[data-tab="info"] .v-info { display: block; animation: nt-view .28s cubic-bezier(.2, .9, .25, 1) both; }
         @keyframes nt-view { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-        /* TUNE se lee en tres bloques: ritmo, limites y automatizacion. La
-           cabecera solo separa; las tarjetas y sus controles siguen igual. */
+        /*
+         * TUNE reads in three blocks: rhythm, limits and automation. The header only
+         * separates; cards and controls stay the same.
+         */
         .tune-sec { margin: 0 0 11px; }
         .tune-sec:last-child { margin-bottom: 0; }
-        /* TUNE tiene muchas filas; el filtro evita recorrerlas todas cuando ya
-           se sabe que ajuste se busca. Vive fuera de los bloques para seguir
-           visible aunque no quede ninguna tarjeta. */
+        /*
+         * TUNE has many rows; the filter avoids walking all of them when the setting is
+         * known. It lives outside the blocks so it stays visible even when no card
+         * remains.
+         */
         .tune-filter { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }
         .tune-search { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .22); transition: border-color .18s ease, box-shadow .18s ease; }
         .tune-search:focus-within { border-color: var(--line-strong); box-shadow: 0 0 16px -9px var(--acc); }
@@ -604,34 +627,43 @@
         .tune-sec[data-open="false"] .tune-sec-body { display: none; }
         .tune-sec-body { display: block; }
 
-        /* ---------- tarjetas ------------------------------------------------- */
+        /* ---------- cards ---------------------------------------------------- */
         .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease; }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
-        /* Marca de agua: se ve por detras de las filas de arriba, como el icono
-           fantasma del panel de referencia. Muy tenue a proposito. */
-        /* La tarjeta LIVE tambien lleva la marca de agua, pero apartada de la
-           edad: en la esquina el trazo fino se perdia debajo del texto. En el
-           hueco de la cabecera se lee como el resto de las tarjetas. */
+        /*
+         * Watermark: shows behind the top rows, like the ghost icon in the reference
+         * panel. Very faint on purpose.
+         */
+        /*
+         * The LIVE card also carries the watermark, but away from the age: in the corner
+         * the thin stroke was lost under text. In the header gap it reads like the other
+         * cards.
+         */
         .card > .ghost { position: absolute; right: 7px; top: 6px; width: 26px; height: 26px; color: var(--acc); opacity: .07; pointer-events: none; z-index: 0; }
         .card > .ghost svg { width: 100%; height: 100%; }
-        /* La edad de la tarjeta LIVE reserva su columna y el hueco de la marca
-           de agua queda a su izquierda: el adorno no depende del texto que
-           haya en cada momento. 72px cubre "stalled 1234s" (70.2px medido con
-           la mono de 9px); el texto mas largo que eso solo empuja la tinta. */
+        /*
+         * The LIVE card age reserves its column and the watermark gap stays to its left:
+         * the ornament does not depend on the text at each moment. 72px covers "stalled
+         * 1234s" (70.2px measured with the 9px mono); longer text only pushes the ink.
+         */
         .card.live-card > .ghost { right: calc(10px + var(--live-age-w) + 8px); }
-        /* Lo que se lee siempre por delante del adorno. */
+        /* What is read always comes before the ornament. */
         .card > *:not(.ghost) { position: relative; z-index: 1; }
-        /* El titulo manda y el subtitulo va pegado a el; la esquina derecha queda
-           libre para el icono fantasma, que si no cae debajo del texto. */
+        /*
+         * The title leads and the subtitle sits next to it; the right corner stays free
+         * for the ghost icon, which otherwise falls under the text.
+         */
         .card-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; margin-bottom: 7px; }
         .card-t { font: 800 9px/1 var(--font-ui); letter-spacing: .19em; text-transform: uppercase; color: var(--ink-2); }
         .card-s { font: 600 9px/1.2 var(--font-ui); letter-spacing: .05em; color: var(--dim-2); }
-        /* Edad del dato vivo: se actualiza cuatro veces por segundo y se pone
-           ambar cuando la carrera lleva un rato sin aceptar una tecla. */
+        /*
+         * Live data age: updates four times per second and turns amber when the race has
+         * gone a while without accepting a key.
+         */
         .card-age { margin-left: auto; min-width: var(--live-age-w, 0); text-align: right; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
         .card-age[data-good="0"] { color: var(--warn); }
-        /* El punto de la etiqueta live dice si la telemetria se esta moviendo. */
+        /* The live tag dot says whether telemetry is moving. */
         .v-stats .live-card .card-s[data-field="liveTag"] { display: inline-flex; align-items: center; gap: 5px; }
         .v-stats .live-card .card-s[data-field="liveTag"]::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .8; }
         .panel[data-state="running"] .v-stats .live-card .card-s[data-field="liveTag"] { color: var(--acc); }
@@ -639,14 +671,14 @@
         .panel[data-state="paused"] .v-stats .live-card .card-s[data-field="liveTag"] { color: var(--warn); }
         .panel[data-state="break"] .v-stats .live-card .card-s[data-field="liveTag"] { color: var(--info); }
 
-        /* Aparecen una tras otra, como si el panel se montara delante de ti. */
+        /* They appear one after another, as if the panel were assembling in front of you. */
         .panel[data-fresh="1"] .card { animation: nt-card .40s cubic-bezier(.2, .9, .25, 1) both; }
         .panel[data-fresh="1"] .card:nth-child(2) { animation-delay: .05s; }
         .panel[data-fresh="1"] .card:nth-child(3) { animation-delay: .1s; }
         .panel[data-fresh="1"] .card:nth-child(4) { animation-delay: .15s; }
         @keyframes nt-card { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-        /* ---------- marcador grande ----------------------------------------- */
+        /* ---------- large scoreboard ----------------------------------------- */
         .hero { display: grid; grid-template-columns: 1fr 1px 1fr; align-items: center; padding: 8px 2px 9px; }
         .stat { text-align: center; }
         .stat b { display: block; font: 700 26px/1 var(--font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 0 18px color-mix(in srgb, var(--acc) 28%, transparent); transition: color .25s ease, text-shadow .25s ease; }
@@ -666,12 +698,12 @@
         .season-card .season-alert { margin: 8px 2px 0; padding: 6px 8px; border-radius: 7px; font: 600 11px/1.35 var(--font-ui); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
         .season-card .season-actions { display: flex; gap: 6px; margin-top: 8px; }
         .season-card .season-actions .act { flex: 0 1 auto; padding: 5px 10px; }
-        /* Reflejo que barre la barra mientras escribe: vida sin ruido. */
+        /* Reflection that sweeps the bar while typing: life without noise. */
         .prog::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); transform: translateX(-100%); opacity: 0; }
         .panel[data-state="running"] .prog::after { opacity: 1; animation: nt-sheen 2.1s ease-in-out infinite; }
         @keyframes nt-sheen { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
 
-        /* ---------- filas ---------------------------------------------------- */
+        /* ---------- rows ----------------------------------------------------- */
         .auto-pace {
           display: flex; align-items: center; justify-content: center; gap: 6px;
           width: max-content; max-width: 100%; margin: 5px auto 0; padding: 3px 8px;
@@ -685,9 +717,11 @@
           background: var(--acc); box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 70%, transparent);
         }
         .rows { display: grid; gap: 1px; margin-top: 8px; }
-        /* La vista Live ensena lo que se mira de verdad. El resto sigue en el DOM
-           (y en los tooltips) para no romper el contrato del panel, pero no
-           convierte la tarjeta en una lista de telemetria. */
+        /*
+         * The Live view teaches what is actually watched. The rest stays in the DOM (and
+         * tooltips) to keep the panel contract, but does not turn the card into a
+         * telemetry list.
+         */
         .v-stats .live-card .rows .row.secondary { display: none; }
         .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2.5px 0; font: 500 10.5px/1.45 var(--font-ui); color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
         .row:last-child { border-bottom: 0; }
@@ -701,12 +735,14 @@
         .recent-pair i[data-good="1"] { color: var(--acc); }
         .recent-pair i[data-good="0"] { color: var(--warn); }
         .recent-pair i.bump { animation: nt-bump .32s cubic-bezier(.34, 1.4, .5, 1); }
-        /* Racha limpia: numeros corrientes en el acento suave; el hito de 25
-           solo late en standard y full, y calm se queda con el color. */
+        /*
+         * Clean streak: ordinary numbers in soft accent; the 25 milestone only pulses in
+         * standard and full, and calm keeps the colour.
+         */
         .row.streak-row b { color: var(--acc-2); }
         .panel[data-motion="standard"] .row.streak-row b.nt-pulse,
         .panel[data-motion="full"] .row.streak-row b.nt-pulse { animation: nt-streak .24s cubic-bezier(.34, 1.4, .5, 1); }
-        /* Cierre de carrera: el resultado parpadea una vez al entrar. */
+        /* Race close: the result blinks once on entry. */
         .panel[data-motion="standard"] .result-row.nt-flash,
         .panel[data-motion="full"] .result-row.nt-flash { animation: nt-flash .24s ease-out; }
         .row .num { width: 58px; flex: none; padding: 2px 5px; border-radius: 6px; border: 1px solid var(--line); background: rgba(0, 0, 0, .24); color: var(--ink-2); font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color-scheme: dark; }
@@ -747,7 +783,7 @@
         .today-row b { color: var(--acc); }
         .today-row b[data-good="0"] { color: var(--warn); }
 
-        /* ---------- historial ------------------------------------------------ */
+        /* ---------- history -------------------------------------------------- */
         .hist { margin-top: 8px; }
         .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim-2); }
@@ -761,10 +797,12 @@
         .hist-row .dev { font-size: 10px; color: var(--dim-2); }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
-        /* WPM oficial del paquete de meta, con el del modelo apilado debajo.
-           Solo aparece en las carreras que lo traen; las viejas no inventan el
-           dato. Al lado la etiqueta empujaba la desviacion fuera de la
-           tarjeta, asi que ocupa su propia linea dentro de la celda. */
+        /*
+         * Official WPM from the meta package, with the stacked model's below. It only
+         * appears in races that carry it; old races do not invent the value. Beside it
+         * the label pushed the deviation off the card, so it takes its own line inside
+         * the cell.
+         */
         .hist-row .wpm { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
         .hist-row .wpm .model { margin-top: 1px; font: 700 9px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--dim-2); }
         .hist-row:first-child .wpm .model { color: var(--acc-2); }
@@ -778,7 +816,7 @@
         .hist-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--acc) 14%, transparent); font: 700 9px/1.4 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--dim); }
         .hist-foot b { font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--acc-2); }
 
-        /* ---------- listas del registro -------------------------------------- */
+        /* ---------- log lists ------------------------------------------------ */
         .log-toolbar { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }
         .log-search { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 28px;
                       border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .22); }
@@ -810,7 +848,7 @@
         .notice-item i { font: 600 9px/1.4 var(--font-mono); color: var(--dim-2); font-style: normal; }
         .notice-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        /* ---------- interruptores y ajustes --------------------------------- */
+        /* ---------- switches and settings ------------------------------------ */
         .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, .03); }
         .set-row:last-child { border-bottom: 0; }
         .set-lbl { font: 600 10.5px/1.3 var(--font-ui); letter-spacing: .03em; color: var(--ink-2); }
@@ -830,9 +868,11 @@
         .set-val b[data-field="nitroPreview"] { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; color: var(--ink); }
         .set-val b[data-field="nitroPreview"][data-good="1"] { color: var(--acc); }
         .set-val b[data-field="nitroPreview"][data-good="0"] { color: var(--warn); }
-        /* En 320 px el rail deja la fila demasiado estrecha para la etiqueta y
-           la palabra a la vez: el valor baja a la segunda linea y se alinea a
-           la derecha, en vez de empujar el panel fuera del viewport. */
+        /*
+         * At 320 px the rail leaves the row too narrow for the label and the word at
+         * once: the value drops to the second line and aligns right instead of pushing
+         * the panel off the viewport.
+         */
         .set-row.nitro-target-row { flex-wrap: wrap; }
         .set-row.nitro-target-row .set-val { min-width: 0; max-width: 100%; margin-left: auto; }
         .set-row.nitro-strategy-row { flex-wrap: wrap; }
@@ -844,8 +884,10 @@
         .row.nitro-delta-row b[data-good="1"] { color: var(--acc); }
         .row.nitro-delta-row b[data-good="0"] { color: var(--warn); }
 
-        /* Interruptor tipo iOS con muelle: el muelle va en linear() y el
-           cubic-bezier queda de repuesto para navegadores viejos. */
+        /*
+         * iOS-style switch with spring: the spring is in linear() and cubic-bezier is
+         * the fallback for old browsers.
+         */
         .sw { all: unset; position: relative; flex: none; width: 34px; height: 18px; border-radius: 999px; cursor: pointer; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .12); transition: background .25s ease, border-color .25s ease, box-shadow .25s ease; }
         .sw::after { content: ''; position: absolute; top: 1px; left: 1px; width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(180deg, var(--ink), color-mix(in srgb, var(--ink) 76%, var(--dim))); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); transition: transform .32s cubic-bezier(.34, 1.4, .5, 1); transition: transform .32s linear(0, 0.3 14%, 0.84 30%, 1.07 46%, 1.02 60%, 0.998 74%, 1); }
         .sw[data-on="1"] { background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 90%, transparent), rgba(41, 196, 110, .85)); border-color: color-mix(in srgb, var(--acc) 55%, transparent); box-shadow: 0 0 14px -3px color-mix(in srgb, var(--acc) 80%, transparent), inset 0 0 8px -4px rgba(0, 0, 0, .6); }
@@ -860,8 +902,10 @@
         .seg-btn { all: unset; position: relative; z-index: 1; padding: 5px 0; text-align: center; border-radius: 7px; cursor: pointer; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); transition: color .2s ease; }
         .seg-btn:hover { color: var(--acc-2); }
         .seg[data-index="0"] .seg-btn[data-pace="soft"], .seg[data-index="1"] .seg-btn[data-pace="balanced"], .seg[data-index="2"] .seg-btn[data-pace="fast"] { color: var(--acc); }
-        /* Mismo segmentado para el nivel de movimiento; el indice mueve el
-           deslizador y el color marca el elegido. */
+        /*
+         * Same segmented control for the motion level; the index moves the slider and
+         * colour marks the choice.
+         */
         .seg.motion-seg { margin-top: 6px; }
         .set-lbl.motion-lbl { margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .03); }
         .seg.motion-seg[data-index="0"] .seg-btn[data-motion-btn="calm"],
@@ -893,7 +937,7 @@
         .about { font: 500 10px/1.5 var(--font-ui); color: var(--dim); }
         .about b { color: var(--acc-2); font-weight: 700; }
 
-        /* ---------- barra de estado y acciones ------------------------------ */
+        /* ---------- status bar and actions ----------------------------------- */
         .foot { padding: 7px 11px 8px; border-top: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .012), rgba(0, 0, 0, .22)); }
         .status { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 26px; margin-bottom: 6px; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
         .foot-bar { display: flex; align-items: center; flex-wrap: nowrap; min-width: 0; gap: 5px; overflow: hidden; white-space: nowrap; font: 600 9px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: .05em; text-transform: uppercase; color: var(--dim-2); }
@@ -912,14 +956,18 @@
         .panel[data-foot="compact"] .foot-bar .fsep { display: none; }
         .panel[data-foot="hidden"] .foot-bar { display: none; }
         .panel[data-standby="1"] .foot-bar .led { background: var(--info); box-shadow: 0 0 10px var(--info); }
-        /* Parado (sin modo NORMAL): ambar en la barra y en la etiqueta de la
-           tarjeta live. Es un estado, y se tiene que ver de un vistazo. */
+        /*
+         * Stopped (no NORMAL mode): amber in the bar and on the live card label. It is a
+         * state, and it must be visible at a glance.
+         */
         .panel[data-stopped="1"][data-mode="auto"] .foot-bar .led { background: var(--warn); box-shadow: 0 0 10px color-mix(in srgb, var(--warn) 75%, transparent); }
         .panel[data-stopped="1"][data-mode="auto"] .foot-bar b[data-field="footState"] { color: var(--ink-warn-hi); }
         .panel[data-stopped="1"][data-mode="auto"] .card-s[data-field="liveTag"] { color: var(--warn); }
 
-        /* Mini-grafica de model Δ: la linea de puntos es el cero; el area y la
-           linea usan el acento del tema y no necesitan ningun canvas. */
+        /*
+         * model Δ mini-chart: the dotted line is zero; area and line use the theme
+         * accent and need no canvas.
+         */
         .spark { display: block; width: calc(100% - 22px); height: 24px; margin: 0 11px 6px; overflow: visible; }
         .spark-line { fill: none; stroke: var(--acc); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; transition: opacity .2s ease; }
         .spark-area { fill: color-mix(in srgb, var(--acc) 16%, transparent); stroke: none; }
@@ -935,8 +983,7 @@
         .stop:hover { filter: brightness(1.16); box-shadow: 0 0 20px -9px var(--bad); }
         .stop:active { transform: translateY(1px); }
         .stop[data-pending="true"] { color: var(--ink-warn); background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 24%, transparent), color-mix(in srgb, var(--warn) 12%, transparent)); border-color: color-mix(in srgb, var(--warn) 42%, transparent); }
-        /* Parado no hay nada que parar: el boton se apaga en vez de cerrar una
-           tanda ya cerrada. */
+        /* Stopped has nothing to stop: the button dims instead of closing an already closed session. */
         .stop:disabled { opacity: .42; cursor: not-allowed; color: var(--dim); background: rgba(255, 255, 255, .03); border-color: var(--line); }
         .stop:disabled:hover, .stop:disabled:active { filter: none; box-shadow: none; transform: none; }
         .gear { all: unset; flex: none; display: grid; place-items: center; width: 32px; border-radius: 9px; cursor: pointer; color: var(--dim); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); transition: filter .15s ease, color .18s ease, background .18s ease, border-color .18s ease, transform .12s ease; }
@@ -945,10 +992,11 @@
         .gear[data-open="1"] { color: var(--acc); background: var(--acc-dim); border-color: var(--line-strong); box-shadow: 0 0 18px -8px var(--acc); }
         .gear svg { width: 14px; height: 14px; display: block; }
 
-        /* ---------- acabado simple ----------------------------------------- */
-        /* Una segunda pasada, plana y silenciosa: menos adornos, mas aire y una
-           sola jerarquia. Las vistas siguen siendo las mismas; solo cambia la
-           piel que las contiene. */
+        /* ---------- simple finish -------------------------------------------- */
+        /*
+         * A second pass, flat and quiet: fewer ornaments, more air and one hierarchy.
+         * The views stay the same; only the skin around them changes.
+         */
         .panel {
           width: 330px;
           background:
@@ -994,8 +1042,10 @@
         .auto-pace { margin-top: 3px; padding: 3px 7px; border-color: var(--line); background: transparent; color: var(--dim); font-size: 9px; letter-spacing: .05em; }
         .auto-pace::before { width: 4px; height: 4px; box-shadow: none; }
 
-        /* Las metricas de Live y Season se leen como una cuadricula, no como
-           una lista larga: dos columnas, etiqueta arriba y valor debajo. */
+        /*
+         * Live and Season metrics read as a grid, not a long list: two columns, label
+         * above and value below.
+         */
         .v-stats .live-card .rows,
         .v-stats .season-card .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 8px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--line); }
         .v-stats .season-card .rows { grid-template-columns: .9fr 1.1fr; }
@@ -1011,9 +1061,11 @@
         .v-stats .season-card .rows .row b { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .v-stats .live-card .rows .row.secondary { display: none; }
 
-        /* ---------- cuenta ------------------------------------------------- */
-        /* La vista Live ya no solo dice el target: ensena la cuenta que se leyo,
-           el historico usado y cuando fue la ultima lectura. */
+        /* ---------- account -------------------------------------------------- */
+        /*
+         * The Live view no longer only says the target: it shows the account that was
+         * read, the history used and when the last read happened.
+         */
         .account-card .acct-top { display: flex; align-items: center; justify-content: space-between; gap: 7px; margin: -1px 0 6px; }
         .account-card .acct-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 10px/1.2 var(--font-mono); color: var(--acc-2); }
         .account-card .acct-refresh { flex: 0 0 auto; padding: 4px 8px; font-size: 9px; }
@@ -1044,7 +1096,7 @@
         .act { border-radius: 7px; text-decoration: none; }
         .theme { border-radius: 7px; }
 
-        /* ---------- selector de tema ---------------------------------------- */
+        /* ---------- theme selector ------------------------------------------- */
         .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 2px; }
         .theme { all: unset; display: flex; flex-direction: column; gap: 4px; padding: 5px 5px 4px; border-radius: 8px; cursor: pointer; border: 1px solid var(--line); background: rgba(255, 255, 255, .022); transition: border-color .18s ease, background .18s ease, box-shadow .22s ease, transform .12s ease; }
         .theme:hover { border-color: var(--line-strong); transform: translateY(-1px); }
@@ -1055,7 +1107,7 @@
         .theme[aria-pressed="true"] { border-color: var(--line-strong); background: var(--acc-dim); box-shadow: 0 0 18px -9px var(--acc), inset 0 0 0 1px var(--line); }
         .theme[aria-pressed="true"] span { color: var(--acc); }
         .theme[aria-pressed="true"] i { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35), 0 0 12px -3px var(--acc); }
-        /* Las muestras no heredan el tema activo: cada tile ensena el suyo. */
+        /* Samples do not inherit the active theme: each tile shows its own. */
         .theme i.sw-carbon { background: linear-gradient(135deg, #0c110e, #35ea86 60%, #9bf7c5); }
         .theme i.sw-aurora { background: linear-gradient(135deg, #071314, #3fe0c5 55%, #a78bfa); }
         .theme i.sw-sunset { background: linear-gradient(135deg, #180c0b, #ff9a5c 55%, #ff77b0); }
@@ -1082,9 +1134,11 @@
         .rgb-mode select { min-width: 0; max-width: 58%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, .04); color: var(--ink-2); font: 600 9px/1 var(--font-ui); cursor: pointer; }
         .rgb-lab input:focus-visible, .rgb-lab button:focus-visible, .rgb-lab select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-        /* ---------- pantalla ------------------------------------------------- */
-        /* Densidad, escala, contraste y foco de carrera son atributos del nodo
-           raiz; el modelo vive en visualPrefs y el CSS hace el resto. */
+        /* ---------- screen --------------------------------------------------- */
+        /*
+         * Density, scale, contrast and race focus are root-node attributes; the model
+         * lives in visualPrefs and CSS does the rest.
+         */
         .focus-strip { display: none; align-items: center; gap: 7px; margin: 3px 0 7px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: color-mix(in srgb, var(--acc) 8%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
         .panel[data-state="running"][data-focus="on"] .focus-strip { display: flex; }
         .panel[data-state="running"][data-focus="on"] .account-card { display: none; }
@@ -1123,9 +1177,11 @@
         .panel[data-contrast="high"] .card-s,
         .panel[data-contrast="high"] .row > span { color: var(--ink-2); }
 
-        /* ---------- plegado -------------------------------------------------- */
-        /* Plegado: cabecera con el LED y el nombre, y los tres botones. Todo lo
-           demas fuera, que para eso esta el boton. */
+        /* ---------- collapsed ------------------------------------------------ */
+        /*
+         * Collapsed: header with the LED and name, and the three buttons. Everything
+         * else is gone; that is what the button is for.
+         */
         .panel[data-collapsed="true"] { width: auto; min-width: 210px; }
         .panel[data-collapsed="true"] .main,
         .panel[data-collapsed="true"] .foot,
@@ -1133,8 +1189,10 @@
         .panel[data-collapsed="true"] .head { padding-bottom: 9px; }
         .panel[data-collapsed="true"] .actions { padding-top: 0; }
 
-        /* En una ventana estrecha la cuenta ocupa el sitio del nombre. Se
-           retira antes de que el titulo empiece a cortarse. */
+        /*
+         * In a narrow window the account takes the name's place. It is removed before
+         * the title starts to clip.
+         */
         @media (max-width: 360px) {
           :host { left: 12px !important; }
           .panel {
@@ -1145,21 +1203,27 @@
           .context-banner { margin-inline: 9px; }
           .context-copy > span { white-space: normal; }
           .who { display: none; }
-          /* Con la columna estrecha la cabecera de LIVE puede envolver la edad:
-             el adorno se retira antes de quedar suelto encima de los puntos. */
+        /*
+         * With the narrow column the LIVE header can wrap the age: the ornament is
+         * removed before it floats above the dots.
+         */
           .card.live-card > .ghost { display: none; }
         }
 
-        /* Bajo 330 px la tarjeta de las ultimas carreras se queda corta para
-           cinco columnas: el titulo DEV quedaba cortado contra el borde de la
-           tarjeta. La cabecera ya anuncia solo place, xp y wpm. */
+        /*
+         * Below 330 px the last-races card is too short for five columns: the DEV title
+         * was clipped against the card edge. The header now announces only place, xp and
+         * wpm.
+         */
         @media (max-width: 330px) {
           .hist-head, .hist-row { grid-template-columns: 34px 34px 46px 1fr; }
           .hist-head > :nth-child(5), .hist-row > .dev { display: none; }
         }
 
-        /* En pantallas bajas el panel entero hace scroll interno: la cabecera
-           y las acciones nunca quedan fuera del viewport. */
+        /*
+         * On short screens the whole panel scrolls internally: the header and actions
+         * never leave the viewport.
+         */
         @media (max-height: 420px) {
           :host { bottom: 8px !important; }
           .panel { max-height: calc(100vh - 16px); }
@@ -1170,9 +1234,11 @@
           .actions { padding-bottom: 8px; }
         }
 
-        /* 160 CSS px (320 px fisicos al 200 %): el rail lateral y la columna
-           de botones ya no caben. El panel se vuelve una columna, el rail pasa
-           arriba y las vistas hacen scroll dentro de una altura maxima. */
+        /*
+         * 160 CSS px (320 physical px at 200%): the side rail and the button column no
+         * longer fit. The panel becomes one column, the rail moves to the top and views
+         * scroll inside a maximum height.
+         */
         @media (max-width: 200px) {
           :host { left: 8px !important; }
           .panel {
@@ -1215,10 +1281,11 @@
           .actions .stop { padding-left: 10px; padding-right: 10px; }
         }
 
-        /* Con el sistema pidiendo menos animacion se van las animaciones de
-           entrada (lo grande y decorativo) pero se quedan los cambios de estado
-           cortos: el muelle del interruptor y de los deslizadores es informacion
-           (dice si algo esta encendido), no adorno. */
+        /*
+         * When the system asks for less animation, entrance animations (large and
+         * decorative) are removed but short state changes remain: the switch and slider
+         * spring is information (it says whether something is on), not ornament.
+         */
         @media (prefers-reduced-motion: reduce) {
           .panel, .panel[data-fresh="1"] .card, .view, .stat b.bump, .recent-pair i.bump, .prog::after,
           .panel .dot, .panel .led, .theme i.sw-rgb, .panel[data-theme="rgb"] .title,

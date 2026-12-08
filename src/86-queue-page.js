@@ -1,8 +1,8 @@
   // These helpers are used inside runQueue but read nothing of its scope:
   // a reader finds them here instead of 3,000 lines into one function.
-  // El iframe publica un resumen de su estado en window.top.__ntaFrame en
-  // cada tick del panel. Si no hay publicacion reciente (recarga, iframe
-  // nuevo) se mira dentro de los marcos accesibles.
+  // The iframe publishes a state summary in window.top.__ntaFrame on every
+  // panel tick. If there is no recent publication (reload, new iframe), the
+  // accessible frames are checked.
   function typerState() {
     const direct = window.__ntaFrame;
     if (direct && Date.now() - direct.at < 5000) return direct;
@@ -12,17 +12,18 @@
         const state = frame.contentWindow && frame.contentWindow.__ntaFrame;
         if (state && Date.now() - state.at < 5000) return state;
       } catch {
-        /* iframe de otro origen (anuncios) */
+        /* cross-origin iframe (ads) */
       }
     }
     return null;
   }
 
-  // Markup actual del garaje (ga.js): la caja lista lleva `.mysteryBox.is-here`
-  // y su boton es un `.btn` con el texto "Claim Now!" dentro de
-  // `.mysteryBox-action`; `.mysteryBox-btn.is-disabled` es el contador, no se
-  // pulsa. El selector viejo (`button.mysteryBox-btn:not(.is-disabled)`) ya no
-  // existe en el sitio, y por eso la caja no se reclamaba nunca sola.
+  // Current garage markup (ga.js): the ready box has `.mysteryBox.is-here`
+  // and its button is a `.btn` with the text "Claim Now!" inside
+  // `.mysteryBox-action`; `.mysteryBox-btn.is-disabled` is the counter, not a
+  // click target. The old selector (`button.mysteryBox-btn:not(.is-disabled)`)
+  // no longer exists on the site, which is why the box was never claimed
+  // automatically.
   function boxButton() {
     const selectors = [
       '.mysteryBox.is-here .mysteryBox-action button',
@@ -35,9 +36,9 @@
       if (button && usable(button)) return button;
     }
 
-    // El sitio tambien ofrece la caja en el menu del jugador: se acepta un
-    // boton visible de reclamar dentro de la cabecera, un menu o la propia
-    // caja, pero no un "claim" suelto de otra tarjeta.
+    // The site also offers the box in the player menu: a visible claim button
+    // inside the header, a menu or the box itself is accepted, but not a stray
+    // "claim" from another card.
     const claimLabel = /^(claim( now| box| reward| the box)?!?|open box)$/;
     const scope = 'header, nav, [role="menu"], [class*="menu"], [class*="Menu"], '
       + '[class*="dropdown"], [class*="Dropdown"], [class*="mystery"], [class*="Mystery"]';
@@ -48,9 +49,9 @@
       if (usable(el)) return el;
     }
 
-    // Ultimo recurso: si el sitio cambia la clase de la tarjeta, se busca un
-    // contenedor visible con el texto de la caja y se pulsa su boton. Se
-    // limita el tamano para no confundir la pagina entera con la tarjeta.
+    // Last resort: if the site changes the card class, a visible container
+    // with the box text is found and its button is clicked. Size is limited so
+    // the whole page is not mistaken for the card.
     const claimText = /^(claim( now| box| reward| the box)?!?|open box)$/i;
     for (const card of document.querySelectorAll('[class*="mystery" i], [class*="reward" i], [class*="daily" i], [id*="mystery" i], [id*="reward" i]')) {
       if (card.closest('.is-coming, .is-disabled')) continue;
@@ -74,14 +75,14 @@
     return null;
   }
 
-  // El tipador deja esta marca al pararse a proposito (tope de la tanda, Esc).
-  // El garaje la respeta: abrir una carrera solo para que nadie escriba es una
-  // descalificacion por inactividad regalada. Caduca sola y el MODE la borra.
-  // La clave es la misma STOP_MARK del tipador (una sola constante).
-  // El watchdog de acreditacion se retiro: su parada de 24 h no puede
-  // sobrevivir a la actualizacion ni retener la cola por un motivo que ya no
-  // existe. Se borra al leer la marca (aqui y en lastStopInfo, el otro lector),
-  // su aviso y su clave, y sus paradas del historial de 7 dias.
+  // The typer leaves this mark when it stops on purpose (run cap, Esc). The
+  // garage respects it: opening a race with nobody typing is a free inactivity
+  // DQ. It expires on its own and MODE clears it. The key is the typer's own
+  // STOP_MARK (one constant).
+  // The credit watchdog was removed: its 24 h stop cannot survive the update
+  // or hold the queue for a reason that no longer exists. It is deleted when
+  // the mark is read (here and in lastStopInfo, the other reader), along with
+  // its notice and key, and its stops from the 7-day history.
   function clearRetiredCreditStop() {
     const retired = (value) => /not crediting races/i.test(String(value || ''));
     try {
@@ -103,7 +104,7 @@
       }
       localStorage.removeItem('autoTyperAccountCredit');
     } catch {
-      /* almacenamiento bloqueado o JSON roto: no hay nada que limpiar */
+      /* blocked storage or broken JSON: nothing to clean */
     }
   }
 
@@ -112,8 +113,8 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STOP_MARK) || 'null');
       if (!saved || !Number.isFinite(saved.at)) return null;
-      // Una parada vieja por la pantalla de resultados no debe retener la
-      // cola durante horas: ese fallo ya se resuelve yendo al garaje.
+      // An old stop for the results page must not hold the queue for hours:
+      // that failure is already solved by going to the garage.
       if (/results page will not open another race/i.test(saved.reason || '')
         && Number(saved.holdMs) > 2 * 60000) {
         saved.holdMs = 2 * 60000;
@@ -124,10 +125,10 @@
     }
   }
 
-  // Se ESPERA la escritura antes de decir "Copied": la API moderna rechaza la
-  // promesa cuando no hay gesto o falta permiso, y anunciar exito antes de
-  // saberlo dejaba al usuario pegando nada. Si falla, se intenta el respaldo y
-  // el informe ya esta en la consola en cualquier caso.
+  // The write is AWAITED before saying "Copied": the modern API rejects the
+  // promise without a gesture or permission, and announcing success before
+  // knowing left the user pasting nothing. On failure it tries the fallback,
+  // and the report is in the console either way.
   async function copyText(text) {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -135,7 +136,7 @@
         return true;
       }
     } catch {
-      /* sin gesto, sin permiso o sin API: se prueba el respaldo */
+      /* no gesture, permission or API: try the fallback */
     }
     return fallbackCopy(text);
   }
@@ -144,9 +145,9 @@
     return garagePanelRoute() || socialPanelRoute();
   }
 
-  // La cache social no puede sobrevivir a un cambio de cuenta sin recargar:
-  // los contadores del usuario anterior no son del usuario nuevo. El token
-  // cubre el caso en el que el perfil aun no se ha escrito en persist:nt.
+  // The social cache must not survive an account switch without a reload: the
+  // previous user's counters are not the new user's. The token covers the case
+  // where the profile has not been written to persist:nt yet.
   function socialOwner(profile = persistedSocial()) {
     if (profile.owner) return profile.owner;
     const claims = jwtClaims();
@@ -166,21 +167,21 @@
     return Boolean(field && usable(field));
   }
 
-  // El modal de la descalificacion se cierra SIEMPRE, y hacia el garaje: desde
-  // ahi se abre la siguiente carrera. Funciona tambien con el tipador parado,
-  // que era el otro final sin salida.
+  // The disqualification modal ALWAYS closes, and goes to the garage: the next
+  // race starts from there. It also works with the typer stopped, which was the
+  // other dead end.
   //
-  // El clic se confirma, no se da por hecho: el juego repinta el modal (React
-  // lo desmonta y lo vuelve a pintar) y el boton que se guardo al programar la
-  // pulsacion puede estar ya fuera del documento. Con el pestillo de antes,
-  // ese fallo en silencio dejaba la pagina clavada en el modal para siempre
-  // (y el vigilante lo contaba como progreso, asi que tampoco recargaba).
-  // Ahora se busca el boton otra vez en el momento de pulsar y, si el modal
-  // sigue en pantalla, se reintenta con respiro; tras unos intentos se sale
-  // por el garaje, que siempre esta.
+  // The click is confirmed, not assumed: the game repaints the modal (React
+  // unmounts and repaints it) and the button saved when scheduling the press
+  // may already be out of the document. With the old latch, that silent
+  // failure left the page stuck on the modal forever (and the watcher counted
+  // it as progress, so it never reloaded either). Now the button is looked up
+  // again at press time and, if the modal is still on screen, retried after a
+  // pause; after a few attempts it exits through the garage, which is always
+  // there.
   function dqButton() {
-    // La etiqueta real puede ser «Garage» a secas; exigir «your garage» hacia
-    // que el modal se quedara abierto y acabara navegando por timeout.
+    // The real label may be just "Garage"; requiring "your garage" kept the
+    // modal open until it navigated away by timeout.
     const garage = findButton((label) => /garage/.test(label));
     const again = findButton((label) => /race again|play again|next race/.test(label));
     return garage || again;
