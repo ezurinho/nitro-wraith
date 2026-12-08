@@ -69,11 +69,6 @@
     const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
     const target = raceWpm();
 
-    // One count per completed race, keyed by the local day. It survives a
-    // reload and a new tab because it is one localStorage map, and a new day
-    // starts at local midnight without a timer.
-    bumpDailyRaces();
-
     raceHistory.push({
       wpm: Math.round(shownWpm * 10) / 10,
       acc: Math.round(shownAcc),
@@ -209,6 +204,11 @@
       session.races++;
       session.blockRaces++;
       saveCounters();
+      // One count per measured race, keyed by the local day: it matches the day
+      // summary, survives a reload and a new tab, and a new day starts at local
+      // midnight without a timer. A disqualification is recorded separately and
+      // is not one of these.
+      bumpDailyRaces();
       updatePanel();   // the race row does not wait for the next beat
 
       // The account can change with every race, so its close asks for a new

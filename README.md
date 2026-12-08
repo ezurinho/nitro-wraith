@@ -39,7 +39,7 @@ Remove the userscript in Tampermonkey, then delete `%LOCALAPPDATA%\Nitro Wraith`
 
 ## Panel
 
-The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. Under them, one line counts races: today and the last seven days. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
+The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. Under them, one line counts measured races: today and the last seven days. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 
