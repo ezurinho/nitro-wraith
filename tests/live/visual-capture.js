@@ -281,7 +281,7 @@ async function captureGarageStates(cdp, appUrl) {
 
   await cdp.evaluate(`(() => {
     const now = ${VISUAL_FROZEN_AT};
-    const version = ${JSON.stringify(SCRIPT_VERSION)};
+    const version = '8.14.0';
     const frozen = new Date(now);
     const todayKey = frozen.getFullYear() + '-'
       + String(frozen.getMonth() + 1).padStart(2, '0') + '-'
@@ -606,7 +606,7 @@ async function capturePanelThemes(cdp, appUrl) {
     // con guiones donde deberia estar el XP real.
     if (${VISUAL_CAPTURE}) {
       const now = ${VISUAL_FROZEN_AT};
-      const version = ${JSON.stringify(SCRIPT_VERSION)};
+      const version = '8.14.0';
       // Las pruebas escriben dias, cajas y una calibracion con la hora real
       // antes de llegar aqui. La foto visual necesita el mismo juego de datos
       // en cada ejecucion, asi que se limpian esas claves y se siembran a mano.
