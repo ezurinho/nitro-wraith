@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.196 — 2026-12-08
+
+- Name the band the boot guard keeps and clear a stale rejection.
+
 ## 8.14.195 — 2026-12-08
 
 - Guard the saved profile at boot and never lower the reference.
