@@ -11840,16 +11840,6 @@ function dayCurveAt(at = Date.now()) {
           font: 500 9px/1.3 var(--font-ui);
           color: var(--dim);
         }
-        .context-pill {
-          padding: 3px 6px;
-          border-radius: 999px;
-          font: 800 9px/1 var(--font-ui);
-          letter-spacing: .1em;
-          text-transform: uppercase;
-          color: var(--ctx);
-          background: color-mix(in srgb, var(--ctx) 10%, transparent);
-          border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent);
-        }
         .context-banner[data-context="running"] { --ctx: var(--acc); }
         .context-banner[data-context="paused"] { --ctx: var(--warn); }
         .context-banner[data-context="break"] { --ctx: var(--info); }
@@ -14380,7 +14370,7 @@ function dayCurveAt(at = Date.now()) {
           const mid = document.createElement('span');
           const bits = [`${item.races} race${item.races === 1 ? '' : 's'}`];
           if (item.dq) bits.push(`${item.dq} DQ`);
-          bits.push(item.reason || 'closed');
+          bits.push(item.reason === 'manual stop' ? 'manual' : (item.reason || 'closed'));
           mid.textContent = bits.join(' · ');
           mid.title = `${item.races} races closed · by ${item.reason || 'hand'}${item.dq ? ` · ${item.dq} DQ` : ''}`;
 
@@ -14430,7 +14420,6 @@ function dayCurveAt(at = Date.now()) {
           if (day.chKeys && day.chKeys.length) {
             bits.push(`${day.chKeys.length} challenge${day.chKeys.length === 1 ? '' : 's'}`);
           }
-          if (day.xp) bits.push(`${day.xp.toLocaleString()} XP`);
 
           const mid = document.createElement('span');
           mid.textContent = bits.join(' · ');
@@ -15212,7 +15201,6 @@ function dayCurveAt(at = Date.now()) {
       contextBanner: pick('.context-banner'),
       contextTitle: pick('[data-field="contextTitle"]'),
       contextDetail: pick('[data-field="contextDetail"]'),
-      contextPill: pick('[data-field="contextPill"]'),
       hudRow: pick('.hud-row'),
       hud: pick('[data-field="hud"]'),
       clockRow: pick('.clock-row'),
@@ -16974,7 +16962,6 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.contextBanner.dataset.context !== next.key) panel.refs.contextBanner.dataset.context = next.key;
     setText(panel.refs.contextTitle, next.title);
     setText(panel.refs.contextDetail, next.detail);
-    setText(panel.refs.contextPill, next.pill);
   }
 
   // The only thing visible with the panel folded. The rest of the panel stays as
@@ -18684,7 +18671,6 @@ function dayCurveAt(at = Date.now()) {
             <b data-field="contextTitle">Ready when you are</b>
             <span data-field="contextDetail">The queue is waiting for the next race.</span>
           </span>
-          <span class="context-pill" data-field="contextPill">AUTO</span>
         </div>
         <div class="race-line" aria-hidden="true"><i></i></div>
         <div class="main">
