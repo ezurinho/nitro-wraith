@@ -159,8 +159,9 @@
   // an old preference on disk does not fall back to the default profile.
   // Panel themes. The order matches the TUNE grid and the first one is painted
   // on a new install.
-  const THEMES = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
+  const THEMES = ['paper', 'carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   const THEME_LABELS = {
+    paper: 'Paper',
     carbon: 'Carbon',
     aurora: 'Aurora',
     sunset: 'Sunset',
@@ -170,8 +171,15 @@
   };
 
   let panelTheme = (() => {
-    const saved = disk.get(KEYS.panelTheme, 'carbon');
-    return THEMES.includes(saved) ? saved : 'carbon';
+    const saved = disk.get(KEYS.panelTheme, 'paper');
+    // One-time move to the light default. A user who picks any theme later keeps
+    // it: the marker is written once, and only a saved Carbon is moved.
+    if (saved === 'carbon' && !disk.get('autoTyperThemePaper', '')) {
+      disk.set('autoTyperThemePaper', '1');
+      disk.set(KEYS.panelTheme, 'paper');
+      return 'paper';
+    }
+    return THEMES.includes(saved) ? saved : 'paper';
   })();
 
   const VISUAL_DEFAULTS = Object.freeze({

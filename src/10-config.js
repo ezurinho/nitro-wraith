@@ -886,6 +886,7 @@
     lifetimeWpm: 'autoTyperLifetimeWpm',
     knownPace: 'autoTyperKnownPace',
     paceRejected: 'autoTyperPaceRejected',
+    dailyRaces: 'autoTyperDailyRaces',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',

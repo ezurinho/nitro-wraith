@@ -1363,6 +1363,112 @@
           .panel .row.streak-row b, .panel .result-row,
           .panel[data-theme="rgb"], .panel[data-theme="rgb"]::after { animation: none !important; }
         }
+
+        /* ---------- paper: the light, calm default --------------------------- */
+        /*
+         * Warm white, one green ink, no glow, no gradient, no shadow. Five
+         * numbers and the race counts are the whole first screen.
+         */
+        .panel[data-theme="paper"] {
+          color-scheme: light;
+          --acc: #2f6b4f;
+          --acc-2: #23553e;
+          --acc-dim: #e6efe9;
+          --line: #e7e4db;
+          --line-strong: #d9d5c9;
+          --card-rule: #efede6;
+          --ink: #1d1f1c;
+          --ink-2: #333730;
+          --dim: #5e655b;
+          --dim-2: #6c7368;
+          --warn: #8a5200;
+          --bad: #a12a2a;
+          --info: #245d78;
+          --ink-warn: #6d4100;
+          --ink-warn-hi: #5a3600;
+          --ink-bad: #8c2323;
+          --ink-on-acc: #ffffff;
+          --card: #ffffff;
+          --bg-hi: #fbfaf6;
+          --bg-lo: #f2f0e8;
+          background: #f7f5ef;
+          border-color: #d9d5c9;
+        }
+        .panel[data-theme="paper"] *,
+        .panel[data-theme="paper"] *::before,
+        .panel[data-theme="paper"] *::after {
+          box-shadow: none !important;
+          text-shadow: none !important;
+          filter: none !important;
+          animation: none !important;
+        }
+        .panel[data-theme="paper"] .head::before,
+        .panel[data-theme="paper"] .head .dot::after,
+        .panel[data-theme="paper"] .ghost,
+        .panel[data-theme="paper"] .prog::after,
+        .panel[data-theme="paper"] .race-line::after { display: none; }
+        .panel[data-theme="paper"] .card { background: #fff; border-color: var(--line); }
+        .panel[data-theme="paper"] .rail { background: #faf9f4; }
+        .panel[data-theme="paper"] .row .num,
+        .panel[data-theme="paper"] .tune-search { background: #f5f3ec; }
+        .panel[data-theme="paper"] .theme i.sw-paper { background: linear-gradient(135deg, #f7f5ef, #2f6b4f); }
+
+        /* ---------- first screen: five numbers ------------------------------- */
+        .hero-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 7px;
+          margin: 2px 0 7px;
+        }
+        .hg {
+          min-width: 0;
+          padding: 8px 10px 9px;
+          border: 1px solid var(--line);
+          border-radius: 10px;
+          background: var(--card);
+        }
+        .hg b {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font: 650 26px/1.05 var(--font-ui);
+          letter-spacing: -.02em;
+          font-variant-numeric: tabular-nums;
+          color: var(--ink);
+        }
+        .hg span {
+          display: block;
+          margin-top: 3px;
+          font: 700 9px/1 var(--font-ui);
+          letter-spacing: .11em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .hg-live { grid-column: 1 / -1; }
+        .hg-live b { font-size: 40px; line-height: 1; color: var(--acc); }
+        .races-line {
+          display: flex;
+          align-items: baseline;
+          gap: 6px;
+          margin: 0 2px 8px;
+          font: 500 11px/1.3 var(--font-ui);
+          color: var(--dim);
+        }
+        .races-line span { white-space: nowrap; }
+        .races-line b { font: 700 12px/1 var(--font-ui); color: var(--ink); }
+
+        /* One screen, one card: the rest of the old telemetry is for the tabs. */
+        .v-stats .view-head,
+        .v-stats .hero,
+        .v-stats .focus-strip,
+        .v-stats .live-facts,
+        .v-stats .auto-pace,
+        .v-stats .prog,
+        .v-stats .rhythm,
+        .v-stats .spark,
+        .v-stats .live-card .rows,
+        .v-stats .card:not(.live-card) { display: none; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;

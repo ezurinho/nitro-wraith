@@ -18,6 +18,25 @@
     const number = Number(value);
     return Number.isFinite(number) ? Math.round(number) : 0;
   };
+  // Local calendar day key (YYYY-MM-DD). A new day starts at local midnight
+  // with no timer: every count is keyed by the day it happened in.
+  function dayKey(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Races today and over the last seven local days, from a day-keyed map.
+  function dailyRaceCounts(map, now) {
+    const at = now instanceof Date ? now : new Date(now == null ? Date.now() : now);
+    const counts = map && typeof map === 'object' ? map : {};
+    let week = 0;
+    for (let back = 0; back < 7; back += 1) {
+      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
+      week += Number(counts[dayKey(d)]) || 0;
+    }
+    return { today: Number(counts[dayKey(at)]) || 0, week };
+  }
+
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
