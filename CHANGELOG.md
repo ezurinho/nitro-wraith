@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.189 — 2026-12-08
+
+- Remove the duplicate AUTO pill and the XP line from the live panel.
+- Label a manual stop as manual instead of showing a second state.
+
 ## 8.14.188 — 2026-12-08
 
 - Keep sub-unit pass rows readable.
