@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.183 — 2026-12-08
+
+- Read the site result honestly and lower the ceiling it refuses.
+
 ## 8.14.182 — 2026-12-08
 
 - Make the race target the planned target.
