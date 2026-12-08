@@ -46,7 +46,17 @@
   const PANEL_SIZE_MIN_WIDTH = 260;
   const PANEL_SIZE_MIN_HEIGHT = 180;
 
-  function panelSizeClamp(width, height, innerWidth, innerHeight) {
+  // The live readout is a 4 Hz DOM pass while a race is running. Once the race
+// has ended the final values are already painted; repainting them four times a
+// second only burns the thread the results screen needs.
+function liveReadoutActive(session, hidden, collapsed) {
+  if (!session || hidden || collapsed) return false;
+  if (!session.startedAt && !session.chars) return false;
+  if (session.endedAt) return false;
+  return true;
+}
+
+function panelSizeClamp(width, height, innerWidth, innerHeight) {
     const maxWidth = Math.max(PANEL_SIZE_MIN_WIDTH, Math.floor(Number(innerWidth) || 0) - 16);
     const maxHeight = Math.max(PANEL_SIZE_MIN_HEIGHT, Math.floor(Number(innerHeight) || 0) - 16);
     return {

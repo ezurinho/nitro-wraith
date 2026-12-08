@@ -4584,9 +4584,7 @@
 
   function updateLiveReadout() {
     if (!panel.root || !panel.root.isConnected) return;
-    if (document.hidden) return;
-    if (panel.root.dataset.collapsed === 'true') return;
-    if (!session.startedAt && !session.chars) return;
+    if (!liveReadoutActive(session, document.hidden, panel.root.dataset.collapsed === 'true')) return;
     const measured = session.chars > 0;
     // The 4 Hz tick must obey the same rule as the full repaint: the site's
     // HUD is the headline whenever it is printing, and the engine estimate is
