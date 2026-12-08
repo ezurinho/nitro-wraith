@@ -17,7 +17,7 @@ two functions plus a few report and render helpers.
 
 | Line | Kind | Name | Lines to the next declaration |
 | --- | --- | --- | --- |
-| 2466 | fn | `createPanel` | 890 |
+| 2465 | fn | `createPanel` | 890 |
 | 4624 | fn | `updatePanel` | 741 |
 | 2005 | fn | `siteAcceptanceSnapshot` | 23 |
 | 2028 | fn | `diagnosticReport` | 238 |
