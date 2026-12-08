@@ -4404,7 +4404,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('a corrupt saved profile at boot keeps the saved band',
     parseInt(String(corruptBoot.range).split('-')[0], 10) >= 191
-      && !/^27 avg/.test(corruptBoot.account),
+      && !/27 WPM|27 avg/.test(corruptBoot.account),
     corruptBoot);
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
