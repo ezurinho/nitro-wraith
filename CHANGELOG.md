@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.184 — 2026-12-08
+
+- Capture the live card with site numbers only.
+
 ## 8.14.183 — 2026-12-08
 
 - Read the site result honestly and lower the ceiling it refuses.
