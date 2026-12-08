@@ -5080,10 +5080,21 @@ All of this only aims at believable statistics. It is your call and your risk.
   // more than a tenth of a point is no longer one race's noise.
   const LIVE_SPREAD_LIMIT = 0.10;
 
-  // One format for a model Δ figure: always signed with two decimals.
+  // Whole-number display for a value that may sit below one point. A value
+  // under one point is shown in integer hundredths so the comparison survives.
+  function wholeUnit(value) {
+    return Math.abs(value) < 1 ? `${Math.round(value * 100)}/100` : String(Math.round(value));
+  }
+
+  // One format for a model Δ figure: signed, whole, and explicit about zero.
   function signedPts(value) {
-    const sign = value >= 0 ? '+' : '-';
+    if (value === 0) return '+0';
+    const sign = value > 0 ? '+' : '-';
     return `${sign}${Math.abs(value) < 1 ? '<1' : Math.round(Math.abs(value))}`;
+  }
+
+  function bandText() {
+    return wholeUnit(LIVE_DRIFT_LIMIT);
   }
 
   // The latest pass against the mean of the earlier ones. Returns null when
@@ -5155,7 +5166,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (panel.refs.livePickRow) {
       panel.refs.livePickRow.title =
         `${livePassLabel(pair.a, false)} → ${livePassLabel(pair.b, false)}`
-        + ` · B − A = ${signedPts(pair.diff)} pts (band ±${LIVE_DRIFT_LIMIT})`;
+        + ` · B − A = ${signedPts(pair.diff)} pts (band ±${bandText()})`;
     }
   }
 
@@ -5397,7 +5408,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         setGood(panel.refs.liveDrift, Math.abs(trend.drift) <= LIVE_DRIFT_LIMIT);
         panel.refs.liveDriftRow.title = `Latest pass ${signedPts(trend.latest)} pts vs ${signedPts(trend.avg)} pts average`
           + ` of the previous ${trend.count} pass${trend.count === 1 ? '' : 'es'}`
-          + ` · drift ${Math.round(Math.abs(trend.drift))} pts (band ±${LIVE_DRIFT_LIMIT})`;
+          + ` · drift ${Math.round(Math.abs(trend.drift))} pts (band ±${bandText()})`;
       }
     }
 
@@ -5412,7 +5423,7 @@ All of this only aims at believable statistics. It is your call and your risk.
           : `${streak.count} in a row`);
         setGood(panel.refs.liveStreak, false);
         panel.refs.liveStreakRow.title = `${streak.count} passes in a row are off the average before them`
-          + ` (${streak.drifts.map((item) => signedPts(item.drift)).join(', ')} pts, band ±${LIVE_DRIFT_LIMIT})`
+          + ` (${streak.drifts.map((item) => signedPts(item.drift)).join(', ')} pts, band ±${bandText()})`
           + (streak.count >= 3
             ? '; sustained drift across three or more passes, check the model before the next block.'
             : '; the model is drifting, not one odd pass.');
@@ -5426,10 +5437,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       const high = Boolean(spread && spread.sd > LIVE_SPREAD_LIMIT);
       panel.refs.liveSpreadRow.style.display = high ? 'flex' : 'none';
       if (high) {
-        const sdText = spread.sd < 1 ? `${Math.round(spread.sd * 100)}/100` : String(Math.round(spread.sd));
+        const sdText = wholeUnit(spread.sd);
         setText(panel.refs.liveSpread, `sd ${sdText} · ${spread.races} races`);
         setGood(panel.refs.liveSpread, false);
-        const limitText = LIVE_SPREAD_LIMIT < 1 ? `${Math.round(LIVE_SPREAD_LIMIT * 100)}/100` : String(Math.round(LIVE_SPREAD_LIMIT));
+        const limitText = wholeUnit(LIVE_SPREAD_LIMIT);
         panel.refs.liveSpreadRow.title = `Latest ${spread.races}-race block: sd ${sdText} pts > ${limitText}`
           + ' · the block is too scattered';
       }
@@ -5447,7 +5458,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         panel.refs.liveCompareRow.title =
           `${String(pair.previous.at).slice(0, 16).replace('T', ' ')} ${signedPts(pair.previous.mean)} pts`
           + ` → ${String(pair.latest.at).slice(0, 16).replace('T', ' ')} ${signedPts(pair.latest.mean)} pts`
-          + ` · ${Math.round(Math.abs(pair.diff))} pts move (band ±${LIVE_DRIFT_LIMIT})`;
+          + ` · ${Math.round(Math.abs(pair.diff))} pts move (band ±${bandText()})`;
       }
     }
 
@@ -5503,18 +5514,18 @@ All of this only aims at believable statistics. It is your call and your risk.
 
       if (spread && spread.sd > LIVE_SPREAD_LIMIT) {
         log(`Live passes: the latest ${spread.races}-race block is too scattered`
-          + ` (sd ${Math.round(spread.sd)} pts > ${Math.round(LIVE_SPREAD_LIMIT)}); check the block before adding more races.`);
+          + ` (sd ${wholeUnit(spread.sd)} pts > ${wholeUnit(LIVE_SPREAD_LIMIT)}); check the block before adding more races.`);
       }
 
       if (streak) {
         log(`Live passes: ${streak.count} passes in a row are off the average before them`
-          + ` (${streak.drifts.map((item) => signedPts(item.drift)).join(', ')} pts, band ±${LIVE_DRIFT_LIMIT})`
+          + ` (${streak.drifts.map((item) => signedPts(item.drift)).join(', ')} pts, band ±${bandText()})`
           + (streak.count >= 3
             ? '; sustained drift, check the model before the next block.'
             : '; the model is drifting, not just one odd pass.'));
       } else if (trend && Math.abs(trend.drift) > LIVE_DRIFT_LIMIT) {
         log(`Live passes: the latest pass is ${signedPts(trend.drift)} pts off the previous average`
-          + ` (${signedPts(trend.latest)} vs ${signedPts(trend.avg)}, band ±${LIVE_DRIFT_LIMIT}); check the model.`);
+          + ` (${signedPts(trend.latest)} vs ${signedPts(trend.avg)}, band ±${bandText()}); check the model.`);
       }
       // The notice just entered the ring; paint it now instead of waiting for
       // the next panel heartbeat.
