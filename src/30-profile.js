@@ -566,14 +566,6 @@
     if (cap !== previous) {
       log(`Pace ceiling: ${previous} -> ${cap} WPM (account top ${wpmInt(best)}).`);
     }
-    const manual = customWpm();
-    if (manual) {
-      const bounded = clampManualTarget(manual, best);
-      if (bounded && bounded !== manual) {
-        CONFIG.calibration.customWpm = bounded;
-        savePrefs();
-      }
-    }
     const trimmed = cap < previous ? clampCalibratedRangeToCeiling() : null;
     return { cap, previous, changed: cap !== previous, trimmed };
   }
@@ -826,14 +818,8 @@
       // from the top was clipped and the account went back to typing at 119 on
       // reload.
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
-      let manual = customWpm();
+      const manual = customWpm();
       if (manual) {
-        const bounded = clampManualTarget(manual, persisted && persisted.bestWpm);
-        if (bounded && bounded !== manual) {
-          CONFIG.calibration.customWpm = bounded;
-          savePrefs();
-          manual = bounded;
-        }
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
         const pace = effectivePaceCenter(persisted);
@@ -1488,17 +1474,7 @@
     // Ceiling first: the center that comes from the top cannot be planned
     // against the previous account's ceiling.
     applyCeiling((stats && stats.bestWpm) || (stats && stats.recovery && stats.recovery.top));
-    let manualWpm = customWpm();
-    if (manualWpm) {
-      const bounded = clampManualTarget(manualWpm, stats && stats.bestWpm);
-      if (bounded && bounded !== manualWpm) {
-        log(`Custom WPM: ${manualWpm} is above the account top margin, so the saved target is ${bounded}.`);
-        CONFIG.calibration.customWpm = bounded;
-        savePrefs();
-        manualWpm = bounded;
-        paintConfig();
-      }
-    }
+    const manualWpm = customWpm();
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
     accountPaceAverage = pace.average || accountPaceAverage;

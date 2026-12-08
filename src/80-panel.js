@@ -433,16 +433,17 @@
       if (el.title !== title) el.title = title;
     };
     // The field shows the EFFECTIVE override, not the stored one: if the
-    // account ceiling trims 196 to 129, the field cannot keep saying 196.
-    setNumberValue(panel.refs.customWpm, customWpm());
+    // account ceiling trims 196 to 128, the field cannot keep saying 196.
+    const manualCeiling = clampManualTarget(
+      Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
+      accountStats && accountStats.bestWpm
+    );
+    setNumberValue(panel.refs.customWpm, customWpm() ? manualCeiling && Math.min(customWpm(), manualCeiling) : 0);
     setNumberValue(panel.refs.customAcc, CONFIG.calibration.customAccuracy);
     // The field maximum follows the ceiling: with a 230 top the input cannot keep
     // saying the manual target is 119.
     if (panel.refs.customWpm) {
-      const max = String(clampManualTarget(
-        Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
-        accountStats && accountStats.bestWpm
-      ));
+      const max = String(manualCeiling);
       if (panel.refs.customWpm.max !== max) panel.refs.customWpm.max = max;
       const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
       setTitle(panel.refs.customWpm, asked > Number(max)
