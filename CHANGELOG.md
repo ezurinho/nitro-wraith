@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.185 — 2026-12-08
+
+- Keep every visible pace number whole and refresh Windows baselines.
+- Keep visual baselines stable across releases.
+
 ## 8.14.184 — 2026-12-08
 
 - Capture the live card with site numbers only.
