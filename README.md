@@ -114,7 +114,9 @@ Automatic calibration has four rules:
   the recent pace and the lifetime average act as floors, so the bot never aims
   below what the account has already typed and a slow streak cannot pull the
   target down. The target is clamped above the average and at least two WPM
-  below the top.
+  below the top. When those two rules meet (a 228 average with a 230 top, for
+  example), the session holds the average instead of planning through the top
+  margin.
 - **It only goes up.** A lower average cannot replace a higher target that is
   already saved, and one read climbs at most 25% above the previous target
   (a 94 target moves to at most 118), so the account reaches its top in a few
@@ -150,8 +152,9 @@ higher of 85% of the top and 65% of the average-to-top gap, never a fixed 110.
 
 `TUNE` has optional **custom WPM** (15 up to one below the account ceiling)
 and **custom accuracy** (96–100)
-fields. Leave them empty or at 0 for automatic calibration. The values are saved
-with the rest of the configuration and included in exports. **AFK farming** is
+fields. Leave them empty or at 0 for automatic calibration. A custom WPM may go
+below the account average, but it is still bounded by the top safety margin.
+The values are saved with the rest of the configuration and included in exports. **AFK farming** is
 off by default: with it off, no new race starts while the tab is hidden, which
 removes the hidden-tab freeze DQ risk. It can be switched from `TUNE` or from
 the garage's **AFK off/on** button; the change reaches the race frame, the
