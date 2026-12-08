@@ -37,8 +37,12 @@ function build(overrides = {}) {
     'effectivePaceCenter',
     'sessionTargetBounds',
     'clampSessionTarget',
+    'clampManualTarget',
     'sessionTargetFor',
     'raceTargetFromRow',
+    'mistakeRate',
+    'typingMsForAccepted',
+    'acceptedMsForTyping',
     'climbedCenter',
     'paceRampTarget',
     'paceDriftFor',
@@ -130,6 +134,37 @@ test('the session target varies inside the average and the top margin', () => {
       assert.ok(new Set(targets).size >= 3, `targets are too flat: ${targets.join(',')}`);
     }
   }
+});
+
+test('a no-headroom account holds its average instead of crossing the top margin', () => {
+  const d = build();
+  assert.equal(d.sessionTargetFor(229, 228, 230, 228), 228);
+  assert.equal(d.sessionTargetFor(50, 49, 50, 49), 49);
+  assert.equal(d.clampSessionTarget(229, 228, 230), 228);
+  assert.equal(d.clampSessionTarget(50, 49, 50), 49);
+  const wide = d.sessionTargetBounds(228, 230);
+  assert.equal(wide.floor, 228);
+  assert.equal(wide.ceiling, 228);
+});
+
+test('a manual target takes the same account bound as an automatic one', () => {
+  const d = build();
+  assert.equal(d.sessionTargetFor(63, 45, 62, 57, 119), 60);
+  assert.equal(d.sessionTargetFor(196, 130, 230, 196, 119), 119);
+  assert.equal(d.sessionTargetFor(196, 130, 230, 196, 300), 223);
+  assert.equal(d.clampManualTarget(119, 62), 60);
+  assert.equal(d.clampManualTarget(119, 230), 119);
+});
+
+test('the accepted-time model round-trips for every plausible accuracy', () => {
+  const d = build();
+  for (const accuracy of [96, 97, 98, 99]) {
+    const typing = d.typingMsForAccepted(61.22, accuracy, 195);
+    const accepted = d.acceptedMsForTyping(typing, accuracy, 195);
+    assert.ok(Math.abs(accepted - 61.22) < 1e-9, `${accuracy}%: ${accepted}`);
+  }
+  assert.ok(d.mistakeRate(100) === 0);
+  assert.ok(Math.abs(d.mistakeRate(97) - 0.03) < 1e-12);
 });
 
 test('the finish path calibrates against the target saved on the race row', () => {

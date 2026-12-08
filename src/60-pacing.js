@@ -21,8 +21,8 @@
     // correction pause. With p mistakes per correct character, T = d(1 + p) + p*c,
     // hence d = (T - p*c) / (1 + p). Without this the measured WPM drops ~8% at
     // 97% accuracy, because the old discount was a flat 1%.
-    const p = clamp(1 - raceAccuracyGoal() / 100, 0, 0.3);
     const correction = average(CONFIG.humanize.correctionMs);
+    const typingBudget = typingMsForAccepted(correctMs, raceAccuracyGoal(), correction);
     // trim: auto-calibration factor (see autocalibrate). 1 = as configured.
     // Mismo suelo que en autocalibrate y por el mismo motivo: como el trim
     // multiplica el retardo, el valor que puede pasarse del techo es el BAJO
@@ -34,7 +34,7 @@
     // average out or the race runs slower than the target. The old fixed 8.8 ms
     // discount overcorrected every lesson; this one is measured on the lesson
     // being typed.
-    const motor = ((correctMs - p * correction) / (1 + p) - pausePerChar) * trim;
+    const motor = (typingBudget - pausePerChar) * trim;
     // Tras un susto (una DQ o un hueco del guardia) las siguientes carreras se
     // escriben un poco mas despacio: es lo que hace una persona a la que acaban
     // de descalificar, y ademas deja un margen extra bajo el techo.

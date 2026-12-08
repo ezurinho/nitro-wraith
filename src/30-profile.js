@@ -1138,7 +1138,7 @@
         log('Custom accuracy cleared; keeping the current automatic range.');
       }
     }
-    profile.accuracy = series(KEYS.accSeries, CONFIG.sessions, CONFIG.accuracy.min, CONFIG.accuracy.max);
+    profile.accuracy = accuracySeriesForProfile();
     paintConfig();
     paintCalibration();
     updatePanel();
@@ -1555,15 +1555,18 @@
       if (session.races === 0) {
         const average = pace.average || accountPaceAverage;
         if (average > 0) session.paceStartWpm = average;
-        const chosen = manualWpm || sessionTargetFor(
+        const chosen = sessionTargetFor(
           profile.targetWPM,
           average,
           stats && stats.bestWpm,
-          calibratedRange && calibratedRange.center
+          calibratedRange && calibratedRange.center,
+          manualWpm
         );
         if (chosen) session.paceTargetWpm = chosen;
       } else {
-        const bounded = clampSessionTarget(session.paceTargetWpm, accountPaceAverage, stats && stats.bestWpm);
+        const bounded = manualWpm
+          ? clampManualTarget(session.paceTargetWpm, stats && stats.bestWpm)
+          : clampSessionTarget(session.paceTargetWpm, accountPaceAverage, stats && stats.bestWpm);
         if (bounded) session.paceTargetWpm = bounded;
       }
       session.paceAccuracy = clamp(

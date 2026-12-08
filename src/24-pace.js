@@ -71,6 +71,11 @@
       avg > 0 ? Math.ceil(avg) + 1 : 0
     );
     const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
+    // No headroom means the safety margin sits at or below the average. The
+    // account cannot be aimed higher without breaking the top margin, so the
+    // only legal plan is the average itself. This is not a ramp target: the
+    // session holds where the account already is.
+    if (avg > 0 && ceiling <= avg) return { floor: avg, ceiling: avg };
     return { floor, ceiling: Math.max(floor, ceiling) };
   }
 
@@ -81,10 +86,27 @@
     return clamp(Math.round(target), bounds.floor, bounds.ceiling);
   }
 
+  // A manual target may go below the account average (that is the point of the
+  // override) but still cannot cross the top's safety margin.
+  function clampManualTarget(value, top) {
+    const target = Number(value);
+    if (!Number.isFinite(target) || target <= 0) return 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
+    const floor = wpmInt(CONFIG.calibration.minWpm) || 15;
+    const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
+    return clamp(Math.round(target), floor, Math.max(floor, ceiling));
+  }
+
   // One session target: the account formula decides the target, the saved
   // series only supplies a small deterministic offset (at most 3 WPM) so two
   // sessions do not aim at the same integer without leaving the account bounds.
-  function sessionTargetFor(seriesTarget, average, top, reference = 0) {
+  function sessionTargetFor(seriesTarget, average, top, reference = 0, manualTarget = 0) {
+    const manual = Number(manualTarget);
+    if (Number.isFinite(manual) && manual > 0) {
+      return clampManualTarget(manual, top);
+    }
     const bounds = sessionTargetBounds(average, top);
     const base = topPaceTarget(top, average);
     const anchor = Number(reference) > 0 ? Number(reference) : (base || 0);
@@ -97,6 +119,24 @@
   // The race row is written before `session.races` advances. Once the counter
   // moves, `raceWpm()` points at the next ramp step, so the finish path must
   // calibrate against the target saved on that row.
+  // One accuracy model for the engine and the live sample. `accuracy` is a
+  // percentage; `correctionMs` is the pause after a wrong key. The engine needs
+  // the typing interval that fits an accepted-character budget, the sample needs
+  // the accepted time that results from a measured typing interval.
+  function mistakeRate(accuracy) {
+    return clamp(1 - Number(accuracy) / 100, 0, 0.3);
+  }
+
+  function typingMsForAccepted(acceptedMs, accuracy, correctionMs) {
+    const mistakes = mistakeRate(accuracy);
+    return (Number(acceptedMs) - mistakes * Number(correctionMs)) / (1 + mistakes);
+  }
+
+  function acceptedMsForTyping(typingMs, accuracy, correctionMs) {
+    const mistakes = mistakeRate(accuracy);
+    return Number(typingMs) * (1 + mistakes) + mistakes * Number(correctionMs);
+  }
+
   function raceTargetFromRow(row, fallback) {
     const saved = Number(row && row.target);
     if (Number.isFinite(saved) && saved > 0) return Math.round(saved);
