@@ -884,6 +884,8 @@
     calibrationVersion: 'autoTyperCalibrationVersion',
     calibrationAccount: 'autoTyperCalibrationAccount',
     lifetimeWpm: 'autoTyperLifetimeWpm',
+    knownPace: 'autoTyperKnownPace',
+    paceRejected: 'autoTyperPaceRejected',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',

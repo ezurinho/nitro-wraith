@@ -700,6 +700,22 @@
   };
   window.__ntaDebug.setCustomAccuracy = (value) => setCustomAccuracy(value);
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
+  // The raw profile and the fields the reader picks, so a bad number can be
+  // traced to the exact field that produced it.
+  window.__ntaDebug.accountDump = () => {
+    let user = null;
+    try {
+      const raw = JSON.parse(persistRaw());
+      user = raw && raw.user ? JSON.parse(raw.user) : null;
+    } catch { /* unreadable profile */ }
+    return {
+      user,
+      picked: readPersistedUser(),
+      stats: accountStats ? { ...accountStats } : null,
+      known: readKnownPace(),
+      rejected: rejectedRead || readRejected(),
+    };
+  };
   // The pure ceiling and the one that results from a top, so that the harness checks the
   // formula without having to read a real account.
   window.__ntaDebug.ceilingFor = (top) => ceilingFor(top);
