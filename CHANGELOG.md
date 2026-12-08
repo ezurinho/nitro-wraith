@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.198 — 2026-12-08
+
+- Keep the panel motion levels on the paper skin.
+- Darken the paper secondary ink for contrast headroom.
+- A calm first screen with the account numbers and a daily race count.
+
 ## 8.14.197 — 2026-12-08
 
 - Do not show a rejected saved profile as the account average.
