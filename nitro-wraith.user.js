@@ -12951,7 +12951,7 @@ function dayCurveAt(at = Date.now()) {
           --ink: #1d1f1c;
           --ink-2: #333730;
           --dim: #5e655b;
-          --dim-2: #6c7368;
+          --dim-2: #666d62;
           --warn: #8a5200;
           --bad: #a12a2a;
           --info: #245d78;
