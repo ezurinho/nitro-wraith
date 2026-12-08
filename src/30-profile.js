@@ -315,6 +315,8 @@
   // repaints it once this is true, so the boot never touches panel bindings.
   let panelReady = false;
   let accountStats = null;
+  // The last rejected read, so the card can say so after a reload.
+  let rejectedRead = null;
   // Average the session ramp starts from. It is updated from the account read
   // and reset when the account changes; the race frame reads it through the
   // session snapshot, never from a constant.
@@ -1249,16 +1251,57 @@
           && Number(user[name]) >= min && Number(user[name]) <= max);
         return key ? Number(user[key]) : NaN;
       };
-      const bestWpm = pick(['highestSpeed', 'bestSpeed', 'highestWpm', 'bestWpm', 'topWpm', 'topSpeed'], 15, 400);
-      const avgWpm = pick(['avgSpeed', 'wpm', 'avgWpm', 'averageWpm', 'speed'], 15, 300);
+      // Only the fields that mean what they say. A bare `wpm`, `speed` or
+      // `topSpeed` can be a per-race value or a rate, and taking one is how a
+      // 135 average became 27.
+      const avgWpm = pick(['avgSpeed', 'averageSpeed', 'avgWpm', 'averageWpm'], 15, 300);
+      const bestWpm = usableTop(pick(['highestSpeed', 'bestSpeed'], 15, 400), avgWpm);
       const races = Number(user.racesPlayed !== undefined ? user.racesPlayed : user.races);
       return {
         wpm: Number.isFinite(avgWpm) && avgWpm >= 15 && avgWpm <= 300 ? avgWpm : null,
         accuracy: Number.isFinite(accuracy) && accuracy >= 50 && accuracy <= 100 ? accuracy : null,
-        bestWpm: Number.isFinite(bestWpm) && bestWpm >= 15 && bestWpm <= 400 ? bestWpm : null,
+        bestWpm: bestWpm || null,
         races: Number.isFinite(races) && races >= 0 ? Math.round(races) : null,
         source: 'persist:nt',
       };
+    } catch {
+      return null;
+    }
+  }
+
+  // The last average and top this browser accepted for this account. It seeds
+  // from the garage profile and the saved ceiling, so a corrupted read is
+  // rejected even on the first run after an update.
+  function readKnownPace(accountId = readAccountIdentity()) {
+    try {
+      const raw = JSON.parse(disk.get(KEYS.knownPace, 'null'));
+      if (raw && Number(raw.average) > 0 && (!raw.account || raw.account === accountId)) return raw;
+    } catch { /* fall through to the profile */ }
+    const persisted = readPersistedUser();
+    let ceiling = null;
+    try { ceiling = JSON.parse(disk.get(KEYS.wpmCeiling, 'null')); } catch { /* no saved ceiling */ }
+    const average = Number(persisted && persisted.wpm) || 0;
+    const top = Number(persisted && persisted.bestWpm) || Number(ceiling && ceiling.top) || 0;
+    if (!average && !top) return null;
+    return { account: accountId, average, top, at: 0, seeded: true };
+  }
+
+  function rememberKnownPace(average, top) {
+    const avg = Number(average);
+    if (!(avg > 0)) return;
+    const known = readKnownPace();
+    disk.set(KEYS.knownPace, JSON.stringify({
+      account: readAccountIdentity(),
+      average: Math.round(avg),
+      top: Math.round(Number(usableTop(top, avg)) || Number(known && known.top) || 0),
+      at: Date.now(),
+    }));
+  }
+
+  function readRejected() {
+    try {
+      const raw = JSON.parse(disk.get(KEYS.paceRejected, 'null'));
+      return raw && Number(raw.average) > 0 ? raw : null;
     } catch {
       return null;
     }
@@ -1431,12 +1474,14 @@
         data = (body && (body.data || body.results)) || body;
       }
 
-      const currentWpm = pickAccountStat(data, ['wpm', 'avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'speed'], 15, 300);
+      // `speed` was dropped: it can be a rate, not the average the profile
+      // paints. The bare `wpm` stays last because the summary has used it.
+      const currentWpm = pickAccountStat(data, ['avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'wpm'], 15, 300);
       const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100);
       // The summary has no stable public contract either. It looks for the
       // names the profile uses; if they are missing, persist:nt fills them in.
       const persisted = readPersistedUser();
-      const bestWpm = pickAccountStat(data, ['bestWpm', 'highestSpeed', 'highestWpm', 'bestSpeed', 'topWpm', 'topSpeed'], 15, 400)
+      let bestWpm = pickAccountStat(data, ['highestSpeed', 'bestWpm', 'bestSpeed'], 15, 400)
         || (persisted && persisted.bestWpm) || null;
       const races = pickAccountStat(data, ['racesPlayed', 'totalRaces', 'races'], 0, 100000000)
         || (persisted && persisted.races) || null;
@@ -1446,6 +1491,25 @@
       const wpm = Number(currentWpm) > 0 || Number(lifetimeWpm) > 0
         ? Math.max(Number(currentWpm) || 0, Number(lifetimeWpm) || 0)
         : null;
+      // A top under the average is not a ceiling.
+      bestWpm = usableTop(bestWpm, wpm) || null;
+      // A read that collapses far below the accepted average for this account
+      // is corruption: keep the last good pace and show the read as rejected.
+      const known = readKnownPace(accountId);
+      if (suspiciousAverage(wpm, known && known.average)) {
+        const rejected = {
+          average: Math.round(Number(wpm)),
+          top: Math.round(Number(bestWpm) || 0),
+          known: Math.round(Number(known.average)),
+          at: Date.now(),
+        };
+        disk.set(KEYS.paceRejected, JSON.stringify(rejected));
+        if (accountStats) accountStats.rejected = rejected;
+        rejectedRead = rejected;
+        return { wpm: null, accuracy: null, reason: 'read rejected', rejected };
+      }
+      rejectedRead = null;
+      disk.remove(KEYS.paceRejected);
       const pace = effectivePaceCenter({ wpm, currentWpm, lifetimeWpm, bestWpm });
       const targetWpm = pace.center || wpm;
       const recovery = {
@@ -1552,6 +1616,8 @@
         // row must show the target of the range actually typed, not the one
         // calculated before the step.
         if (accountStats) accountStats.targetWpm = range.center;
+        // The accepted numbers become the reference that rejects a collapse.
+        rememberKnownPace(pace.average, accountTop);
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
           const recent = Number(stats.currentWpm) || 0;
@@ -1704,6 +1770,14 @@
     try {
       const result = await fetchAccountStats(accountId);
       if (readAccountIdentity() !== accountId) return;
+      if (result.rejected) {
+        // One line, the rejected values, and no change to the pace the race
+        // actually uses.
+        log(`Account read rejected: ${result.rejected.average} WPM average is below 70% of the known ${result.rejected.known} for this account; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+        paintCalibration();
+        updatePanel();
+        return;
+      }
       if (result.wpm || result.accuracy) {
         applyCalibration(result, { reBase: versionChanged });
         return;
@@ -1755,12 +1829,14 @@
     const accountTop = Number(accountStats && accountStats.bestWpm) || 0;
     const accountRaised = accountTarget > 0 && accountAvg > 0
       && Math.abs(accountTarget - accountAvg) >= 0.5;
+    const rejected = (accountStats && accountStats.rejected) || rejectedRead || readRejected();
     const accountText = accountStats && (accountAvg || accountStats.accuracy)
       ? [
         accountAvg ? `${wpmInt(accountAvg)} ${accountRaised ? 'avg' : 'WPM'}` : '',
         accountRaised ? `${Math.round(accountTarget)} target` : '',
         accountRaised && accountTop > 0 ? `${Math.round(accountTop)} top` : '',
         accountStats.accuracy ? `${accInt(accountStats.accuracy)}%` : '',
+        rejected ? `${rejected.average} read rejected` : '',
       ].filter(Boolean).join(' · ')
       : '—';
 

@@ -39,6 +39,8 @@ function build(overrides = {}) {
     'clampSessionTarget',
     'finalTargetFor',
     'calibrationStep',
+    'suspiciousAverage',
+    'usableTop',
     'clampManualTarget',
     'boundRangeToTop',
     'sessionTargetFor',
@@ -233,6 +235,19 @@ test('a 135-average / 230-top account never aims under its average', () => {
   const range = d.wpmRangeFor(target);
   assert.equal(range.center, 197);
   assert.ok(range.min >= 135, `${range.min}-${range.max} must stay above 135`);
+});
+
+test('a collapsed read is rejected and a top under the average is ignored', () => {
+  const d = build({ wpm: { hardCap: 223 } });
+  // 27 against a known 135 is corruption; 96 is a normal move.
+  assert.equal(d.suspiciousAverage(27, 135), true);
+  assert.equal(d.suspiciousAverage(96, 135), false);
+  assert.equal(d.suspiciousAverage(27, 0), false, 'nothing known yet: accept the first read');
+  // A top under the average cannot act as a ceiling: that is how 27 became 18.
+  assert.equal(d.usableTop(20, 27), 0);
+  assert.equal(d.usableTop(230, 135), 230);
+  const step = d.calibrationStep(76, 61, 135, d.usableTop(230, 135));
+  assert.equal(step.target, 197);
 });
 
 test('a saved 61 band at startup paints 197 for a 135/230 account', () => {

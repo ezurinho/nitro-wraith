@@ -113,6 +113,25 @@
     return clamp(Math.round(wanted), Math.min(floor, bounds.ceiling), bounds.ceiling);
   }
 
+  // A read that collapses far below the last accepted average for the same
+  // account is corruption, not progress: a 135 WPM average does not become 27
+  // between two races. The threshold is the one the owner asked for.
+  function suspiciousAverage(average, knownAverage) {
+    const read = Number(average) > 0 ? Number(average) : 0;
+    const known = Number(knownAverage) > 0 ? Number(knownAverage) : 0;
+    return read > 0 && known > 0 && read < known * 0.7;
+  }
+
+  // A top below the average is corruption, not a ceiling. Trusting one held a
+  // 27 average at an 18 target because the top margin sat under the average.
+  function usableTop(top, average) {
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    if (!best) return 0;
+    if (avg > 0 && best < avg) return 0;
+    return best;
+  }
+
   // One decision for startup and for every account read: the target the
   // account numbers allow, the band it needs, and whether a saved band may be
   // re-based at once. A rise follows the account; a drop keeps the ratchet
