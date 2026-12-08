@@ -4269,6 +4269,25 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     accuracy.range && accuracy.min >= accuracy.range.min && accuracy.max <= accuracy.range.max,
     accuracy);
 
+  // A whole simulated race through rollError: the session label has to become
+  // the realized accuracy, and two different session goals have to separate.
+  const accuracyTrial = await cdp.evaluate(`(() => {
+    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+    const band = d.autoPace().accuracy || { min: 96, max: 98 };
+    const low = d.accuracyTrial(band.min, 4000, 4);
+    const mid = d.accuracyTrial((band.min + band.max) / 2, 4000, 4);
+    const high = d.accuracyTrial(band.max, 4000, 4);
+    return { band, low, mid, high };
+  })()`, true);
+  check('a simulated race realizes the session accuracy goal',
+    [accuracyTrial.low, accuracyTrial.mid, accuracyTrial.high]
+      .every((trial) => Math.abs(trial.realized - trial.goal) <= 0.75),
+    accuracyTrial);
+  check('different session accuracy goals produce different realized accuracy',
+    accuracyTrial.high.realized - accuracyTrial.low.realized
+      >= (accuracyTrial.band.max - accuracyTrial.band.min) * 0.6,
+    accuracyTrial);
+
   // Progreso de challenges: se siembra persist:nt y NTGLOBALS como los deja el
   // juego y se espera a que expire la cache de 5 s.
   const challenges = await cdp.evaluate(`(async () => {
@@ -4689,15 +4708,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const withModel = d.autocalibrate();
     const pending = JSON.parse(w.localStorage.getItem('autoTyperSessionCounters') || '{}');
 
-    // The queue advances the series at close and the next session opens with
-    // its own target; the official packet still corrects against the target of
-    // the race it belongs to.
-    let advanced = d.trimState().target;
-    for (let i = 0; i < 12 && advanced === before.target; i++) {
-      d.advanceSessions();
-      d.freshTanda('trim target test');
-      advanced = d.trimState().target;
-    }
+    // Move the live plan by hand: the session target is bounded to the
+    // account now, so two sessions can legitimately share the same target.
+    // The official packet still has to correct against the target of the race
+    // it belongs to, not the plan that is live when the packet arrives.
+    d.patchSession({
+      paceStartWpm: before.target + 40,
+      paceTargetWpm: before.target + 40,
+    });
+    const advanced = d.trimState().target;
 
     // Un oficial muy por encima del objetivo separa la correccion correcta de
     // la que usaria el objetivo nuevo.
@@ -9920,6 +9939,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const accountReset = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
+    // Seed both halves: the persisted keys the old check covered and the live
+    // copies that only exist in memory until this account switch.
+    d.seedHistory([{ wpm: 120, acc: 98, at: Date.now() }]);
+    d.seedTandaLog([{ at: Date.now(), races: 3 }]);
+    d.seedLivePasses([{ at: Date.now(), mean: 120, sd: 2 }]);
+    d.patchSession({ paceStartWpm: 120, paceTargetWpm: 196, paceAccuracy: 98 });
+    const beforeMemory = d.accountState();
     const runtimeKeys = [
       'autoTyperRaceHistory', 'autoTyperSessionCounters', 'autoTyperTandaLog',
       'dynamicWpmValues', 'dynamicAccuracies', 'typingWpmSessionCount',
@@ -9959,8 +9985,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.localStorage.setItem('autoTyperPaceProfile', 'soft');
       const changed = d.ensureCalibrationAccount();
       const state = d.autoPace();
+      const afterMemory = d.accountState();
       return {
         changed,
+        beforeMemory,
+        afterMemory,
         storedAccount: d.calibrationAccount(),
         calibrated: state.calibrated,
         accuracy: state.accuracy,
@@ -9978,6 +10007,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('switching accounts clears race state but preserves personal preferences',
     accountReset.changed === true
+      && accountReset.beforeMemory.history === 1
+      && accountReset.beforeMemory.tanda === 1
+      && accountReset.beforeMemory.passes === 1
+      && accountReset.beforeMemory.paceTarget === 196
+      && accountReset.afterMemory.history === 0
+      && accountReset.afterMemory.tanda === 0
+      && accountReset.afterMemory.passes === 0
+      && accountReset.afterMemory.paceStart === 0
+      && accountReset.afterMemory.paceTarget === 0
+      && accountReset.afterMemory.paceAccuracy === 0
       && accountReset.storedAccount === '555111'
       && accountReset.calibrated === null && accountReset.accuracy === null
       && accountReset.identity === '555111' && accountReset.needsRead === true
