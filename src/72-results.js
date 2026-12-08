@@ -260,7 +260,7 @@
       row.sitePaceNoted = true;
       row.siteLimit = 'keys-dropped';
       lowerSiteCap(site, target, 'keys-dropped');
-      log(`Site cap: it accepted ${accepted} of ${sent} keys (${(100 * accepted / sent).toFixed(0)}%); the engine ceiling is not the reason. Site result ${site.toFixed(1)} WPM.`);
+      log(`Site cap: it accepted ${accepted} of ${sent} keys (${(100 * accepted / sent).toFixed(0)}%); the engine ceiling is not the reason. Site result ${Math.round(site)} WPM.`);
       logAcceptanceWindow();
       return;
     }
@@ -270,7 +270,7 @@
       if (site > best) {
         session.fastestAcceptedWpm = site;
         session.fastestAcceptedRace = row.raceNumber;
-        log(`Site acceptance: ${accepted}/${sent} keys (100%); fastest sustained site pace ${site.toFixed(1)} WPM at race #${row.raceNumber}.`);
+        log(`Site acceptance: ${accepted}/${sent} keys (100%); fastest sustained site pace ${Math.round(site)} WPM at race #${row.raceNumber}.`);
       }
     }
 
@@ -299,14 +299,14 @@
     session.pendingSiteDelayScale = next;
     row.sitePaceNoted = true;
     row.sitePaceScale = Math.round(next * 1000) / 1000;
-    log(`Site pace: ${site.toFixed(1)} WPM against target ${target}; next race delay x${next.toFixed(2)} (was x${current.toFixed(2)}).`);
+    log(`Site pace: ${Math.round(site)} WPM against target ${target}; next race delay x${Math.round(next * 100)}% (was x${Math.round(current * 100)}%).`);
     if (next <= 0.66 && site < target * 0.95) {
       row.siteLimit = 'delay-floor';
       // A logged ceiling is not a fix: the next race plans what the site has
       // actually accepted, and the panel stops printing the refused target.
       const lowered = lowerSiteCap(site, target, 'delay-floor');
       if (!lowered) {
-        log(`Site ceiling: the delay is at the x0.65 floor and the site measured ${site.toFixed(1)} WPM against ${target}; the accepted ceiling already on record (${session.siteTargetCap} WPM) stands.`);
+        log(`Site ceiling: the delay is at the x0.65 floor and the site measured ${Math.round(site)} WPM against ${target}; the accepted ceiling already on record (${session.siteTargetCap} WPM) stands.`);
       }
     } else {
       const cap = Number(session.siteTargetCap) || 0;
@@ -350,7 +350,7 @@
     const tag = source || row.siteSource || (Number.isFinite(site) ? 'site' : 'engine fallback');
     log(`Race ${row.raceNumber || '?'} comparison: target ${wpmInt(row.plannedTarget ?? row.target)}`
       + ` · engine ${Number.isFinite(engine) ? wpmInt(engine) : '—'}`
-      + ` · site ${Number.isFinite(site) && site > 0 ? site.toFixed(1) + ' WPM' : 'unavailable'}`
+      + ` · site ${Number.isFinite(site) && site > 0 ? Math.round(site) + ' WPM' : 'unavailable'}`
       + ` · accuracy ${Number.isFinite(acc) ? Math.round(acc) : '—'}%`
       + ` (${tag})`);
   }
@@ -495,7 +495,7 @@
         try {
           localStorage.setItem(KEYS.trim, String(next));
         } catch { /* storage full or blocked */ }
-        log(`Pace trim x${next.toFixed(2)} from the official WPM (${last.serverWpm}).`);
+        log(`Pace trim x${Math.round(next * 100)}% from the official WPM (${last.serverWpm}).`);
         updatePanel();
       }
       saveCounters();
@@ -1222,7 +1222,7 @@
         if (capWait > session.capMaxWait) session.capMaxWait = Math.round(capWait);
         if (capWait >= 2000 && !session.capLogged) {
           session.capLogged = true;
-          log(`Hard cap: holding ${(capWait / 1000).toFixed(1)} s before the next key (${CONFIG.wpm.hardCap - 1} WPM ceiling).`);
+          log(`Hard cap: holding ${Math.round(capWait / 1000)} s before the next key (${CONFIG.wpm.hardCap - 1} WPM ceiling).`);
         }
         const shiftAt = session.clockShiftAt;
         await preciseSleep(capWait);

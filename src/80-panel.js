@@ -539,16 +539,16 @@
     }
 
     const avg = accDeltas.reduce((sum, n) => sum + n, 0) / accDeltas.length;
-    const last = accDeltas.slice(-5).map((n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`).join(' ');
+    const last = accDeltas.slice(-5).map((n) => `${n >= 0 ? '+' : ''}${Math.round(n)}`).join(' ');
     const range = accDeltas.length > 1 ? Math.max(...accDeltas) - Math.min(...accDeltas) : 0;
-    setText(panel.refs.calDelta, `${avg >= 0 ? '+' : ''}${avg.toFixed(1)} pts · n=${accDeltas.length}`);
+    setText(panel.refs.calDelta, `${avg >= 0 ? '+' : ''}${Math.round(avg)} pts · n=${accDeltas.length}`);
 
     // The tooltip carries what the row cannot fit: where the average comes from
     // and how it moves. That way a short streak is not mistaken for a trend.
-    setTitle(panel.refs.calDelta, `Model Δ (ours − game): avg ${avg >= 0 ? '+' : ''}${avg.toFixed(1)} pts`
+    setTitle(panel.refs.calDelta, `Model Δ (ours − game): avg ${avg >= 0 ? '+' : ''}${Math.round(avg)} pts`
       + ` over ${accDeltas.length} race${accDeltas.length === 1 ? '' : 's'}`
       + ` · last ${last}`
-      + `${accDeltas.length > 1 ? ` · range ${range.toFixed(1)}` : ''}`
+      + `${accDeltas.length > 1 ? ` · range ${Math.round(range)}` : ''}`
       + ' · Alt+Shift+C clears the trend.');
   }
 
@@ -1685,7 +1685,7 @@
             : null;
           const val = document.createElement('b');
           val.textContent = Number.isFinite(item.wpm)
-            ? `${wpmInt(item.wpm)}${dev === null ? '' : ` ${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%`}`
+            ? `${wpmInt(item.wpm)}${dev === null ? '' : ` ${dev >= 0 ? '+' : ''}${Math.round(dev)}%`}`
             : '—';
           if (dev !== null) val.dataset.good = Math.abs(dev) <= 2 ? '1' : '0';
 
@@ -3950,7 +3950,7 @@
     const n = Math.max(0, Math.round(Number(value) || 0));
     if (n < 1000) return String(n);
     const k = n / 1000;
-    return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`;
+    return `${Math.round(k)}k`;
   }
 
   // XP per active day over the last week. The current day does not count: a
@@ -4380,7 +4380,7 @@
     const acceptedAt = Number(session.lastAcceptedAt) || 0;
     const age = acceptedAt ? Math.max(0, Date.now() - acceptedAt) : null;
     const stale = racing && age !== null && age > 2500;
-    const frozenWarning = `No accepted key for ${(Math.max(0, age || 0) / 1000).toFixed(1)} s while the race is live: the readout is frozen, not current.`;
+    const frozenWarning = `No accepted key for ${Math.round(Math.max(0, age || 0) / 1000)} s while the race is live: the readout is frozen, not current.`;
 
     const recent = liveRecentNow();
     const recentPace = recent ? recent.pace : null;
@@ -4394,7 +4394,7 @@
       ? frozenWarning
       : recentPace === null
         ? `Recent pace: needs at least ${LIVE_PACE_MIN_MS / 1000} seconds and a few accepted keys inside the last ${LIVE_PACE_WINDOW_MS / 1000} seconds.`
-        : `Recent pace: ${recentPace.toFixed(1)} WPM over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys. The session row is the cumulative average.`);
+        : `Recent pace: ${Math.round(recentPace)} WPM over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys. The session row is the cumulative average.`);
     setTitle(panel.refs.liveNowAcc, stale
       ? frozenWarning
       : recentAcc === null
@@ -4404,7 +4404,7 @@
     let ageText = '—';
     if (session.endedAt) ageText = 'final';
     else if (age !== null && (racing || measured)) {
-      ageText = stale ? `stalled ${Math.round(age / 1000)}s` : `${(age / 1000).toFixed(1)}s`;
+      ageText = stale ? `stalled ${Math.round(age / 1000)}s` : `${Math.round(age / 1000)}s`;
     }
     setText(panel.refs.liveAge, ageText);
     setGood(panel.refs.liveAge, stale ? false : null);
@@ -4825,7 +4825,7 @@
       const xp = Number(session.xp) || 0;
       const rate = elapsed >= 60000 && xp > 0 ? xp / (elapsed / 3600000) : null;
       setText(panel.refs.rate, rate === null ? '—'
-        : rate >= 1000 ? `${(rate / 1000).toFixed(1)}k XP/h` : `${Math.round(rate)} XP/h`);
+        : rate >= 1000 ? `${Math.round(rate / 1000)}k XP/h` : `${Math.round(rate)} XP/h`);
       setTitle(panel.refs.rate, rate === null
         ? 'Session rate: needs at least a minute of measured races and some XP.'
         : `Session rate: ${Math.round(rate).toLocaleString()} XP/h at the current pace`
@@ -4843,9 +4843,9 @@
 
       if (chars > 0) {
         const secs = chars / 5 / (sessionTargetWpm() / 60);
-        setText(panel.refs.nitro, `${uses}/${races || uses} · ${chars} ch · ${secs.toFixed(1)}s`);
+        setText(panel.refs.nitro, `${uses}/${races || uses} · ${chars} ch · ${Math.round(secs)}s`);
         let title = `Nitro this session: ${uses} of ${races || uses} race${(races || uses) === 1 ? '' : 's'}`
-          + ` · ${chars} characters the game typed for you · about ${secs.toFixed(1)} s at the ${sessionTargetWpm()} WPM target.`
+          + ` · ${chars} characters the game typed for you · about ${Math.round(secs)} s at the ${sessionTargetWpm()} WPM target.`
           + ' It is not free speed: the planner pays it back over the remaining keys.';
         if (last && Number(last.nitroChars) > 0) {
           title += ` Last race: ${Number(last.nitroWords) || 1} word, ${Number(last.nitroChars)} characters.`;
@@ -4863,12 +4863,12 @@
       const stats = nitroWpmStats(raceHistory);
       if (stats) {
         const sign = stats.delta > 0 ? '+' : '';
-        setText(panel.refs.nitroDelta, `${sign}${stats.delta.toFixed(1)} wpm`);
+        setText(panel.refs.nitroDelta, `${sign}${Math.round(stats.delta)} wpm`);
         setGood(panel.refs.nitroDelta, stats.delta <= 0);
         setTitle(panel.refs.nitroDelta, `Nitro WPM check over the last ${stats.used + stats.plain} measured races:`
-          + ` ${stats.used} with nitro averaged ${stats.usedWpm.toFixed(1)} WPM;`
-          + ` ${stats.plain} without averaged ${stats.plainWpm.toFixed(1)} WPM.`
-          + ` Difference ${stats.delta >= 0 ? '+' : ''}${stats.delta.toFixed(1)} WPM; zero or below means no lift.`
+          + ` ${stats.used} with nitro averaged ${Math.round(stats.usedWpm)} WPM;`
+          + ` ${stats.plain} without averaged ${Math.round(stats.plainWpm)} WPM.`
+          + ` Difference ${stats.delta >= 0 ? '+' : ''}${Math.round(stats.delta)} WPM; zero or below means no lift.`
           + ' It is an observation, not a guarantee.');
       } else {
         setText(panel.refs.nitroDelta, '—');
@@ -4888,9 +4888,9 @@
         const mid = Math.floor(sorted.length / 2);
         const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
         const best = sorted[0];
-        setText(panel.refs.cycle, `${(median / 1000).toFixed(1)}s med · ${(best / 1000).toFixed(1)}s best`);
-        setTitle(panel.refs.cycle, `Dead time between races: median ${(median / 1000).toFixed(1)} s`
-          + ` over ${gaps.length} gap${gaps.length === 1 ? '' : 's'}, best ${(best / 1000).toFixed(1)} s.`
+        setText(panel.refs.cycle, `${Math.round(median / 1000)}s med · ${Math.round(best / 1000)}s best`);
+        setTitle(panel.refs.cycle, `Dead time between races: median ${Math.round(median / 1000)} s`
+          + ` over ${gaps.length} gap${gaps.length === 1 ? '' : 's'}, best ${Math.round(best / 1000)} s.`
           + ` Gaps over ${GAP_MAX_MS / 1000} s (breaks, pauses, guard waits) are left out.`);
       } else {
         setText(panel.refs.cycle, '—');
@@ -4941,7 +4941,7 @@
           : null;
 
         setText(panel.refs.prev, `${previous.races} · ${Number.isFinite(previous.wpm) ? wpmInt(previous.wpm) : '—'}`
-          + (dev === null ? '' : ` · ${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%`));
+          + (dev === null ? '' : ` · ${dev >= 0 ? '+' : ''}${Math.round(dev)}%`));
         setGood(panel.refs.prev, dev === null ? null : Math.abs(dev) <= 2);
         // The label reveals which it is: the session that has just closed or the previous one.
         setText(panel.refs.prevLabel, session.closed ? 'last' : 'prev');
@@ -4949,7 +4949,7 @@
         const bits = [
           `${previous.races} race${previous.races === 1 ? '' : 's'}`,
           Number.isFinite(previous.wpm) ? `avg ${wpmInt(previous.wpm)} WPM` : null,
-          Number.isFinite(previous.target) && previous.target > 0 ? `target ${previous.target.toFixed(1)}` : null,
+          Number.isFinite(previous.target) && previous.target > 0 ? `target ${Math.round(previous.target)}` : null,
           Number.isFinite(previous.acc) ? `${accInt(previous.acc)}% accuracy` : null,
           previous.dq ? `${previous.dq} DQ` : null,
           `closed ${clockText(previous.at)} (${elapsedText(previous.at)})`,
@@ -5062,7 +5062,7 @@
     // nothing and takes a row.
     const trimmed = Math.abs(session.trim - 1) >= 0.005;
     setDisplay(panel.refs.trimRow, trimmed);
-    if (trimmed) setText(panel.refs.trim, `x${session.trim.toFixed(2)}`);
+    if (trimmed) setText(panel.refs.trim, `x${Math.round(session.trim * 100)}%`);
 
 
     // Disqualification streak: only appears when there is one. It is the reason
@@ -5177,12 +5177,10 @@
       const live = liveSituation();
       const owner = live.lease.mine ? 'this tab' : live.lease.owner ? 'other tab' : 'no lease';
       const age = live.phase === 'racing' || live.phase === 'countdown'
-        ? ` · ${live.acceptedAgeMs < 10000
-          ? (live.acceptedAgeMs / 1000).toFixed(1)
-          : Math.round(live.acceptedAgeMs / 1000)}s`
+        ? ` · ${live.acceptedAgeMs < 1000 ? '<1' : Math.round(live.acceptedAgeMs / 1000)}s`
         : '';
       setText(panel.refs.watch, `${live.phase} · ${owner}${age}${live.rescue ? ' · rescue' : ''}`);
-      setTitle(panel.refs.watchRow, `Real-time watchdog: ${live.phase}; typing lease ${owner}${live.lease.expiresInMs ? ` (${Math.ceil(live.lease.expiresInMs / 1000)} s left)` : ''}; last accepted key ${live.acceptedAgeMs ? `${(live.acceptedAgeMs / 1000).toFixed(1)} s ago` : 'not yet'}; last sent key ${live.sentAgeMs ? `${(live.sentAgeMs / 1000).toFixed(1)} s ago` : 'not yet'}.`);
+      setTitle(panel.refs.watchRow, `Real-time watchdog: ${live.phase}; typing lease ${owner}${live.lease.expiresInMs ? ` (${Math.ceil(live.lease.expiresInMs / 1000)} s left)` : ''}; last accepted key ${live.acceptedAgeMs ? `${live.acceptedAgeMs < 1000 ? '<1' : Math.round(live.acceptedAgeMs / 1000)} s ago` : 'not yet'}; last sent key ${live.sentAgeMs ? `${Math.round(live.sentAgeMs / 1000)} s ago` : 'not yet'}.`);
     }
 
     // Summary of the day: races, actual average versus target average, boxes and
@@ -5210,7 +5208,7 @@
       const detail = [];
       if (day.races > 0) {
         detail.push(`${day.races} measured race${day.races === 1 ? '' : 's'}`);
-        if (day.best > 0) detail.push(`best ${day.best.toFixed(1)} WPM (${accInt(day.bestAcc || 0)}%)`);
+        if (day.best > 0) detail.push(`best ${Math.round(day.best)} WPM (${accInt(day.bestAcc || 0)}%)`);
         if (day.races > 0 && day.sumTarget > 0) detail.push(`average target ${(day.sumTarget / day.races).toFixed(0)}`);
         detail.push(`${day.clean} in a row without a DQ`);
         if (day.firstAt) detail.push(`${clockText(day.firstAt)}-${clockText(day.lastAt || Date.now())}`);
@@ -5303,7 +5301,7 @@
           setTitle(panel.refs.sessionRow, 'Session token expired: the queue logs in again from the login page.');
         } else {
           setText(panel.refs.sessionLeft, left >= 3600000
-            ? `${(left / 3600000).toFixed(1)}h`
+            ? `${Math.round(left / 3600000)}h`
             : `${Math.max(1, Math.round(left / 60000))}m`);
           setColor(panel.refs.sessionLeft, left <= 5 * 60000 ? 'var(--warn)' : '');
           setTitle(panel.refs.sessionRow, `Site session: expires in ${Math.max(1, Math.round(left / 60000))} min. The queue renews it on the garage, between races.`);
@@ -5465,7 +5463,7 @@
         // same cell: next to it there is no room in the column, and it pushed the
         // deviation off the card.
         const model = Number(item.modelWpm);
-        const modelText = Number.isFinite(model) && model > 0 ? 'model ' + model.toFixed(1) : '';
+        const modelText = Number.isFinite(model) && model > 0 ? 'model ' + Math.round(model) : '';
         const server = Number(item.serverWpm);
         const nitroChars = Number(item.nitroChars);
         const nitroWords = Number(item.nitroWords);
@@ -5475,7 +5473,7 @@
           Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) + ' xp' : null,
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
           accInt(item.acc) + '% acc',
-          'model ' + (Number.isFinite(model) && model > 0 ? model : item.wpm).toFixed(1) + ' wpm',
+          'model ' + Math.round(Number.isFinite(model) && model > 0 ? model : item.wpm) + ' wpm',
           Number.isFinite(server) && server > 0 ? 'server ' + Math.round(server) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
           Number.isFinite(item.target) ? 'target ' + item.target + ' wpm' : null,

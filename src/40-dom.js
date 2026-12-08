@@ -364,7 +364,7 @@
         button.click();
       }, delay);
 
-      log(`Session warning ("Logout Warning"): pressing it in ${(delay / 1000).toFixed(1)}s.`);
+      log(`Session warning ("Logout Warning"): pressing it in ${Math.round(delay / 1000)}s.`);
       return true;
     }
     return false;

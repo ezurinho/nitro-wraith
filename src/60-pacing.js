@@ -419,7 +419,7 @@
   function logStart() {
     log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
     log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${accInt(sessionTargetAccuracy())}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
-    log(`LEGIT pace · ${baseDelay().toFixed(1)} ms/char base · trim x${session.trim.toFixed(2)} · mode AUTO`);
+    log(`LEGIT pace · ${Math.round(baseDelay())} ms/char base · trim x${Math.round(session.trim * 100)}% · mode AUTO`);
   }
 
   function logProgress(force = false) {

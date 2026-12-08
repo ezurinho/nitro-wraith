@@ -909,7 +909,7 @@
     if (hud !== null && hud > Math.max(ceiling, own + nitroWpm) * 1.15 && own <= ceiling) {
       if (now - hudWarnedAt > 30000) {
         hudWarnedAt = now;
-        log(`The game shows ${Math.round(hud)} WPM (ceiling ${Math.round(ceiling)}) while this copy measures ${own.toFixed(1)}: those keys are not this copy's. Check for a second copy of the script.`);
+        log(`The game shows ${Math.round(hud)} WPM (ceiling ${Math.round(ceiling)}) while this copy measures ${Math.round(own)}: those keys are not this copy's. Check for a second copy of the script.`);
       }
       guardSamples.length = 0;
       return;

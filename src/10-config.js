@@ -1345,8 +1345,8 @@
     const minutes = Math.round(raw / 60000);
     if (minutes < 60) return `${minutes} min ago`;
     const hours = minutes / 60;
-    if (hours < 24) return `${hours.toFixed(1)} h ago`;
-    return `${(hours / 24).toFixed(1)} d ago`;
+    if (hours < 24) return `${Math.round(hours)} h ago`;
+    return `${Math.round(hours / 24)} d ago`;
   }
 
   // The box is claimed with the site button, in the garage. When it is ready

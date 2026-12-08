@@ -2258,9 +2258,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && seasonPace.onPace.races === '≈ 17 races'
       && seasonPace.onPace.display === 'none', seasonPace.onPace);
   check('season card says how much XP/day is missing when the pace falls short',
-    seasonPace.short.pace === '1k/day · 6.3k short'
+    seasonPace.short.pace === '1k/day · 6k short'
       && seasonPace.short.display !== 'none'
-      && /≈ 1\.9k XP\/day to reach T7/.test(seasonPace.short.alert), seasonPace.short);
+      && /≈ 2k XP\/day to reach T7/.test(seasonPace.short.alert), seasonPace.short);
 
   // El HUD vivo y el de la carrera anterior comparten clase: manda el visible.
   const hudPick = await cdp.evaluate(`(() => {
@@ -2588,12 +2588,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     liveCard.count === '3 stored · 2 accounts' && liveCard.stored === true, liveCard);
   check('live passes card compares the latest pass with the previous average',
     liveCard.driftShown !== 'none'
-      && liveCard.drift === '+1.10 pts vs +0.00 avg'
+      && liveCard.drift === '+1 pts vs +<1 avg'
       && liveCard.driftGood === '0',
     { drift: liveCard.drift, good: liveCard.driftGood, shown: liveCard.driftShown });
   check('live passes card compares the last two passes side by side',
     liveCard.compareShown !== 'none'
-      && liveCard.compare === '+0.20 → +1.10 · +0.90 pts',
+      && liveCard.compare === '+<1 → +1 · +<1 pts',
     { compare: liveCard.compare, shown: liveCard.compareShown });
   check('live passes card offers a picker for any two loaded passes',
     liveCard.pickShown === 'grid' && liveCard.pickOptions === 3
@@ -2604,7 +2604,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     liveCard.spreadShown === 'none' && liveCard.exportEnabled === true,
     { spread: liveCard.spreadShown, exportEnabled: liveCard.exportEnabled });
   check('live passes card warns in the log when the drift leaves the band',
-    /latest pass is \+1\.10 pts off the previous average/.test(liveCard.notices || ''),
+    /latest pass is \+1 pts off the previous average/.test(liveCard.notices || ''),
     liveCard.notices);
 
   const livePick = await cdp.evaluate(`(async () => {
@@ -2626,9 +2626,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
 
   check('live passes picker compares the two chosen passes',
-    livePick.result === '-0.20 → +1.10 · +1.30 pts' && livePick.good === '0'
+    livePick.result === '-<1 → +1 · +1 pts' && livePick.good === '0'
       && livePick.exportEnabled === true
-      && /B − A = \+1\.30 pts/.test(livePick.title),
+      && /B − A = \+1 pts/.test(livePick.title),
     livePick);
 
   const liveCompareCsv = await cdp.evaluate(`(() => {
@@ -2640,9 +2640,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('live passes A/B exports a CSV row with both passes and B minus A',
     compareCsvRows.length === 2
       && compareCsvRows[0] === 'generated_at,a_at,a_races,a_mean_pts,a_sd_pts,a_user,b_at,b_races,b_mean_pts,b_sd_pts,b_user,diff_pts,band_pts'
-      && compareCsvRows[1].includes('2026-11-02T09:00:00.000Z,4,-0.20,0.10,TestRacer')
-      && compareCsvRows[1].includes('2026-11-02T11:00:00.000Z,3,1.10,0.80,TestRacer')
-      && compareCsvRows[1].endsWith(',1.30,0.50'),
+      && compareCsvRows[1].includes('2026-11-02T09:00:00.000Z,4,0,0,TestRacer')
+      && compareCsvRows[1].includes('2026-11-02T11:00:00.000Z,3,1,1,TestRacer')
+      && compareCsvRows[1].endsWith(',1,1'),
     compareCsvRows);
 
   const liveClear = await cdp.evaluate(`(async () => {
@@ -2774,7 +2774,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
   check('live passes card loads the JSON report',
     liveJson.rows === 2 && liveJson.count === '2 stored · 2 accounts'
-      && /\+0\.10 pts/.test(liveJson.text) && /\+0\.90 pts/.test(liveJson.text)
+      && /\+0 pts/.test(liveJson.text) && /\+1 pts/.test(liveJson.text) && /sd 0/.test(liveJson.text)
       && /Ana/.test(liveJson.text) && /Bob/.test(liveJson.text)
       && liveJson.stored === true,
     liveJson);
@@ -2866,9 +2866,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
   check('live passes warns when a 10-race block sd exceeds 0.10',
     liveSpread.high.shown !== 'none'
-      && liveSpread.high.value === 'sd 0.14 · 10 races'
+      && liveSpread.high.value === 'sd 14/100 · 10 races'
       && liveSpread.high.good === '0'
-      && /sd 0\.14 pts > 0\.10/.test(liveSpread.high.title)
+      && /sd 14\/100 pts > 10\/100/.test(liveSpread.high.title)
       && /latest 10-race block is too scattered/.test(liveSpread.high.notices || ''),
     liveSpread.high);
   check('live passes hides the spread warning when the block is tight',
@@ -5046,7 +5046,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the completion packet keeps its fields for inspection',
     /(^|,)startStamp(,|$)/.test(serverWpm.progressKeys), serverWpm.progressKeys);
   check('the last-race card paints the official WPM with the model beside it',
-    serverWpm.rowModel === 'model 64.6' && serverWpm.rowWpm.startsWith('70')
+    serverWpm.rowModel === 'model 65' && serverWpm.rowWpm.startsWith('70')
       && /server 70 wpm \(packet clock\)/.test(serverWpm.rowTitle), serverWpm);
 
   // La mini-grafica vive en la tarjeta LIVE y se actualiza al mismo tiempo que
@@ -5314,28 +5314,28 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     /1,000 XP left/.test(caps.xpEtaTitle) && /3 races at 400 XP per race/.test(caps.xpEtaTitle),
     caps.xpEtaTitle);
   check('rate row shows the session XP per hour',
-    caps.rateText === '22.0k XP/h', caps.rateText);
+    caps.rateText === '22k XP/h', caps.rateText);
   check('rate tooltip explains the pace and the window',
     /22,000 XP\/h/.test(caps.rateTitle) && /11,000 XP in 30m/.test(caps.rateTitle),
     caps.rateTitle);
   check('nitro row counts the session races and characters it skipped',
-    /^3\/10 · 29 ch · [0-9]+\.[0-9]s$/.test(caps.nitroText), caps.nitroText);
+    /^3\/10 · 29 ch · [0-9]+s$/.test(caps.nitroText), caps.nitroText);
   check('nitro tooltip says the saved time is at the target pace and keeps the last race',
     /3 of 10 races/.test(caps.nitroTitle) && /29 characters/.test(caps.nitroTitle)
       && /at the \d+ WPM target/.test(caps.nitroTitle)
       && /Last race: 1 word, 11 characters/.test(caps.nitroTitle), caps.nitroTitle);
   check('nitro WPM delta compares races with and without nitro',
-    caps.nitroDeltaText === '-1.5 wpm' && caps.nitroDeltaGood === '1'
-      && /2 with nitro averaged 103.5 WPM/.test(caps.nitroDeltaTitle)
-      && /2 without averaged 105.0 WPM/.test(caps.nitroDeltaTitle)
-      && /Difference -1.5 WPM/.test(caps.nitroDeltaTitle), caps.nitroDeltaTitle);
+    caps.nitroDeltaText === '-1 wpm' && caps.nitroDeltaGood === '1'
+      && /2 with nitro averaged 104 WPM/.test(caps.nitroDeltaTitle)
+      && /2 without averaged 105 WPM/.test(caps.nitroDeltaTitle)
+      && /Difference -1 WPM/.test(caps.nitroDeltaTitle), caps.nitroDeltaTitle);
   check('nitro WPM delta is hidden until both kinds of race exist',
     caps.nitroDeltaMissing === '—', caps.nitroDeltaMissing);
   check('positive nitro WPM delta is shown as a warning',
-    caps.nitroDeltaRiseText === '+4.0 wpm' && caps.nitroDeltaRiseGood === '0',
+    caps.nitroDeltaRiseText === '+4 wpm' && caps.nitroDeltaRiseGood === '0',
     { text: caps.nitroDeltaRiseText, good: caps.nitroDeltaRiseGood });
   check('cycle row shows the median gap and the best gap',
-    caps.cycleText === '5.0s med · 4.0s best', caps.cycleText);
+    caps.cycleText === '5s med · 4s best', caps.cycleText);
   check('cycle tooltip says how many gaps and what is excluded',
     /3 gaps/.test(caps.cycleTitle) && /90 s/.test(caps.cycleTitle), caps.cycleTitle);
   check('xp/race row splits the last reward into its four parts',
@@ -5831,7 +5831,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const root = host && host.shadowRoot;
       const row = root && root.querySelector('[data-f="paceRow"]');
       const value = root && root.querySelector('[data-f="pace"]');
-      return Boolean(row && !row.hidden && value && /^[0-9]+[.][0-9][/]h · 6 idle min$/u.test(value.textContent));
+      return Boolean(row && !row.hidden && value && /^[0-9]+[/]h · 6 idle min$/u.test(value.textContent));
     })()`)), 8000, 'the garage pace row');
     const paceUi = await cdp.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
@@ -5844,7 +5844,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         title: row ? row.title : ''
       };
     })()`);
-    const paceRate = Number((paceUi.text.match(/^([0-9]+[.][0-9])[/]h/) || [])[1]);
+    const paceRate = Number((paceUi.text.match(/^([0-9]+)[/]h/) || [])[1]);
     check('the garage shows races per hour and idle minutes from local events',
       paceRate >= 28 && paceRate <= 32 && paceUi.label === 'pace'
         && /last 60 minutes/i.test(paceUi.title) && /breaks/i.test(paceUi.title),

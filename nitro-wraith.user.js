@@ -1829,8 +1829,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     const minutes = Math.round(raw / 60000);
     if (minutes < 60) return `${minutes} min ago`;
     const hours = minutes / 60;
-    if (hours < 24) return `${hours.toFixed(1)} h ago`;
-    return `${(hours / 24).toFixed(1)} d ago`;
+    if (hours < 24) return `${Math.round(hours)} h ago`;
+    return `${Math.round(hours / 24)} d ago`;
   }
 
   // The box is claimed with the site button, in the garage. When it is ready
@@ -4233,7 +4233,7 @@ All of this only aims at believable statistics. It is your call and your risk.
               : floor > profileAverage + 0.5
               ? `recovery floor from the ${Number(stats.bestWpm).toFixed(0)} WPM top (short average ${wpmInt(profileAverage)})`
               : lifetime > recent + 0.5
-                ? `lifetime ${lifetime.toFixed(1)}; short profile ${recent.toFixed(1)}`
+                ? `lifetime ${Math.round(lifetime)}; short profile ${Math.round(recent)}`
                 : 'account average';
           const count = Number(stats.races) > 0 ? `, ${Number(stats.races).toLocaleString()} races` : '';
           log(`Pace auto-calibrated: ${wpmInt(target)} WPM target (${source}${top}${provenance}${count}) -> ${range.min}-${range.max} under a ${CONFIG.wpm.hardCap} WPM ceiling.`);
@@ -5054,7 +5054,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       wpm: Number.isFinite(item.wpm) ? wpmInt(item.wpm) : '—',
       target: Number.isFinite(item.target) ? wpmInt(item.target) : '—',
       deviation: Number.isFinite(item.wpm) && Number.isFinite(item.target) && item.target > 0
-        ? `${item.wpm >= item.target ? '+' : ''}${(((item.wpm - item.target) / item.target) * 100).toFixed(1)}%`
+        ? `${item.wpm >= item.target ? '+' : ''}${Math.round(((item.wpm - item.target) / item.target) * 100)}%`
         : '—',
       accuracy: Number.isFinite(item.acc) ? accInt(item.acc) : '—',
       dq: item.dq,
@@ -5082,7 +5082,8 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   // One format for a model Δ figure: always signed with two decimals.
   function signedPts(value) {
-    return `${value >= 0 ? '+' : ''}${value.toFixed(2)}`;
+    const sign = value >= 0 ? '+' : '-';
+    return `${sign}${Math.abs(value) < 1 ? '<1' : Math.round(Math.abs(value))}`;
   }
 
   // The latest pass against the mean of the earlier ones. Returns null when
@@ -5176,16 +5177,16 @@ All of this only aims at believable statistics. It is your call and your risk.
         new Date().toISOString(),
         at(pair.a.at),
         pair.a.races,
-        Number.isFinite(pair.a.mean) ? pair.a.mean.toFixed(2) : '',
-        Number.isFinite(pair.a.sd) ? pair.a.sd.toFixed(2) : '',
+        Number.isFinite(pair.a.mean) ? Math.round(pair.a.mean) : '',
+        Number.isFinite(pair.a.sd) ? Math.round(pair.a.sd) : '',
         pair.a.user || '',
         at(pair.b.at),
         pair.b.races,
-        Number.isFinite(pair.b.mean) ? pair.b.mean.toFixed(2) : '',
-        Number.isFinite(pair.b.sd) ? pair.b.sd.toFixed(2) : '',
+        Number.isFinite(pair.b.mean) ? Math.round(pair.b.mean) : '',
+        Number.isFinite(pair.b.sd) ? Math.round(pair.b.sd) : '',
         pair.b.user || '',
-        pair.diff.toFixed(2),
-        LIVE_DRIFT_LIMIT.toFixed(2),
+        Math.round(pair.diff),
+        Math.round(LIVE_DRIFT_LIMIT),
       ],
     ];
     return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
@@ -5364,8 +5365,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       const bits = [];
       if (showAccount) bits.push(String(pass.user || '').trim() || 'unknown');
       bits.push(`${pass.races} race${pass.races === 1 ? '' : 's'}`);
-      if (Number.isFinite(pass.mean)) bits.push(`${pass.mean >= 0 ? '+' : ''}${pass.mean.toFixed(2)} pts`);
-      if (Number.isFinite(pass.sd)) bits.push(`sd ${pass.sd.toFixed(2)}`);
+      if (Number.isFinite(pass.mean)) bits.push(`${pass.mean >= 0 ? '+' : ''}${Math.round(pass.mean)} pts`);
+      if (Number.isFinite(pass.sd)) bits.push(`sd ${Math.round(pass.sd)}`);
       if (pass.outside) bits.push(`${pass.outside}/${pass.samples || '?'} outside`);
       mid.textContent = bits.join(' · ');
       if (pass.deltas) {
@@ -5396,7 +5397,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         setGood(panel.refs.liveDrift, Math.abs(trend.drift) <= LIVE_DRIFT_LIMIT);
         panel.refs.liveDriftRow.title = `Latest pass ${signedPts(trend.latest)} pts vs ${signedPts(trend.avg)} pts average`
           + ` of the previous ${trend.count} pass${trend.count === 1 ? '' : 'es'}`
-          + ` · drift ${Math.abs(trend.drift).toFixed(2)} pts (band ±${LIVE_DRIFT_LIMIT})`;
+          + ` · drift ${Math.round(Math.abs(trend.drift))} pts (band ±${LIVE_DRIFT_LIMIT})`;
       }
     }
 
@@ -5425,9 +5426,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       const high = Boolean(spread && spread.sd > LIVE_SPREAD_LIMIT);
       panel.refs.liveSpreadRow.style.display = high ? 'flex' : 'none';
       if (high) {
-        setText(panel.refs.liveSpread, `sd ${spread.sd.toFixed(2)} · ${spread.races} races`);
+        const sdText = spread.sd < 1 ? `${Math.round(spread.sd * 100)}/100` : String(Math.round(spread.sd));
+        setText(panel.refs.liveSpread, `sd ${sdText} · ${spread.races} races`);
         setGood(panel.refs.liveSpread, false);
-        panel.refs.liveSpreadRow.title = `Latest ${spread.races}-race block: sd ${spread.sd.toFixed(2)} pts > ${LIVE_SPREAD_LIMIT.toFixed(2)}`
+        const limitText = LIVE_SPREAD_LIMIT < 1 ? `${Math.round(LIVE_SPREAD_LIMIT * 100)}/100` : String(Math.round(LIVE_SPREAD_LIMIT));
+        panel.refs.liveSpreadRow.title = `Latest ${spread.races}-race block: sd ${sdText} pts > ${limitText}`
           + ' · the block is too scattered';
       }
     }
@@ -5444,7 +5447,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         panel.refs.liveCompareRow.title =
           `${String(pair.previous.at).slice(0, 16).replace('T', ' ')} ${signedPts(pair.previous.mean)} pts`
           + ` → ${String(pair.latest.at).slice(0, 16).replace('T', ' ')} ${signedPts(pair.latest.mean)} pts`
-          + ` · ${Math.abs(pair.diff).toFixed(2)} pts move (band ±${LIVE_DRIFT_LIMIT})`;
+          + ` · ${Math.round(Math.abs(pair.diff))} pts move (band ±${LIVE_DRIFT_LIMIT})`;
       }
     }
 
@@ -5500,7 +5503,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
       if (spread && spread.sd > LIVE_SPREAD_LIMIT) {
         log(`Live passes: the latest ${spread.races}-race block is too scattered`
-          + ` (sd ${spread.sd.toFixed(2)} pts > ${LIVE_SPREAD_LIMIT.toFixed(2)}); check the block before adding more races.`);
+          + ` (sd ${Math.round(spread.sd)} pts > ${Math.round(LIVE_SPREAD_LIMIT)}); check the block before adding more races.`);
       }
 
       if (streak) {
@@ -6330,7 +6333,7 @@ function dayCurveAt(at = Date.now()) {
         button.click();
       }, delay);
 
-      log(`Session warning ("Logout Warning"): pressing it in ${(delay / 1000).toFixed(1)}s.`);
+      log(`Session warning ("Logout Warning"): pressing it in ${Math.round(delay / 1000)}s.`);
       return true;
     }
     return false;
@@ -6755,7 +6758,7 @@ function dayCurveAt(at = Date.now()) {
         ? `${Math.round(daily.xp).toLocaleString()}/${daily.xpCap.toLocaleString()} XP`
         : '',
     ].filter(Boolean).join(' · ');
-    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${accInt(avg.acc)}%${dq}${day ? ` · today ${day}` : ''}`;
+    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${Math.round(dev)}%) · ${accInt(avg.acc)}%${dq}${day ? ` · today ${day}` : ''}`;
   }
 
   // A normal gap between races is a few seconds; more than 90 s is a break, a
@@ -7664,7 +7667,7 @@ function dayCurveAt(at = Date.now()) {
   function logStart() {
     log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
     log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${accInt(sessionTargetAccuracy())}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
-    log(`LEGIT pace · ${baseDelay().toFixed(1)} ms/char base · trim x${session.trim.toFixed(2)} · mode AUTO`);
+    log(`LEGIT pace · ${Math.round(baseDelay())} ms/char base · trim x${Math.round(session.trim * 100)}% · mode AUTO`);
   }
 
   function logProgress(force = false) {
@@ -7970,7 +7973,7 @@ function dayCurveAt(at = Date.now()) {
 
     if (silent >= 8000 && now - lastLiveWarnAt >= 8000) {
       lastLiveWarnAt = now;
-      log(`Live watchdog: ${phase} has gone ${(silent / 1000).toFixed(1)} s without an accepted key; the race loop is still in control.`);
+      log(`Live watchdog: ${phase} has gone ${Math.round(silent / 1000)} s without an accepted key; the race loop is still in control.`);
     }
 
     // Last safety net before the ~12 s cut: if the loop is still alive but stuck (a long wait,
@@ -7992,7 +7995,7 @@ function dayCurveAt(at = Date.now()) {
 
     if (!session.inactivityNoted) {
       session.inactivityNoted = true;
-      log(`Inactivity guard: ${(silent / 1000).toFixed(1)} s without an accepted key; sending one correct key to keep the race alive.`);
+      log(`Inactivity guard: ${Math.round(silent / 1000)} s without an accepted key; sending one correct key to keep the race alive.`);
     }
     if (press(app, content[index])) {
       session.lastKeyAt = Date.now();
@@ -9041,7 +9044,7 @@ function dayCurveAt(at = Date.now()) {
           session.siteClockOffsetMs = Math.round(estimate - siteStart);
           session.clockDone = true;
           if (Math.abs(session.siteClockOffsetMs) >= 500) {
-            log(`Race clock: site lights at ${new Date(siteStart).toLocaleTimeString()}, engine estimate was off by ${(session.siteClockOffsetMs / 1000).toFixed(1)} s; using the site clock.`);
+            log(`Race clock: site lights at ${new Date(siteStart).toLocaleTimeString()}, engine estimate was off by ${Math.round(session.siteClockOffsetMs / 1000)} s; using the site clock.`);
           }
         } else {
           session.startedAt = estimate;
@@ -9053,7 +9056,7 @@ function dayCurveAt(at = Date.now()) {
           && Math.abs(pendingScale - Number(session.siteDelayScale || 1)) > 0.005) {
           session.siteDelayScale = pendingScale;
           session.pendingSiteDelayScale = 0;
-          log(`Site pace correction active: delay x${pendingScale.toFixed(2)} (the site result, not the engine estimate, set it).`);
+          log(`Site pace correction active: delay x${Math.round(pendingScale * 100)}% (the site result, not the engine estimate, set it).`);
         }
         // Cycle measured from the start of the previous race: it is the basis of the estimate
         // of what remains of the block.
@@ -9624,7 +9627,7 @@ function dayCurveAt(at = Date.now()) {
       row.sitePaceNoted = true;
       row.siteLimit = 'keys-dropped';
       lowerSiteCap(site, target, 'keys-dropped');
-      log(`Site cap: it accepted ${accepted} of ${sent} keys (${(100 * accepted / sent).toFixed(0)}%); the engine ceiling is not the reason. Site result ${site.toFixed(1)} WPM.`);
+      log(`Site cap: it accepted ${accepted} of ${sent} keys (${(100 * accepted / sent).toFixed(0)}%); the engine ceiling is not the reason. Site result ${Math.round(site)} WPM.`);
       logAcceptanceWindow();
       return;
     }
@@ -9634,7 +9637,7 @@ function dayCurveAt(at = Date.now()) {
       if (site > best) {
         session.fastestAcceptedWpm = site;
         session.fastestAcceptedRace = row.raceNumber;
-        log(`Site acceptance: ${accepted}/${sent} keys (100%); fastest sustained site pace ${site.toFixed(1)} WPM at race #${row.raceNumber}.`);
+        log(`Site acceptance: ${accepted}/${sent} keys (100%); fastest sustained site pace ${Math.round(site)} WPM at race #${row.raceNumber}.`);
       }
     }
 
@@ -9663,14 +9666,14 @@ function dayCurveAt(at = Date.now()) {
     session.pendingSiteDelayScale = next;
     row.sitePaceNoted = true;
     row.sitePaceScale = Math.round(next * 1000) / 1000;
-    log(`Site pace: ${site.toFixed(1)} WPM against target ${target}; next race delay x${next.toFixed(2)} (was x${current.toFixed(2)}).`);
+    log(`Site pace: ${Math.round(site)} WPM against target ${target}; next race delay x${Math.round(next * 100)}% (was x${Math.round(current * 100)}%).`);
     if (next <= 0.66 && site < target * 0.95) {
       row.siteLimit = 'delay-floor';
       // A logged ceiling is not a fix: the next race plans what the site has
       // actually accepted, and the panel stops printing the refused target.
       const lowered = lowerSiteCap(site, target, 'delay-floor');
       if (!lowered) {
-        log(`Site ceiling: the delay is at the x0.65 floor and the site measured ${site.toFixed(1)} WPM against ${target}; the accepted ceiling already on record (${session.siteTargetCap} WPM) stands.`);
+        log(`Site ceiling: the delay is at the x0.65 floor and the site measured ${Math.round(site)} WPM against ${target}; the accepted ceiling already on record (${session.siteTargetCap} WPM) stands.`);
       }
     } else {
       const cap = Number(session.siteTargetCap) || 0;
@@ -9714,7 +9717,7 @@ function dayCurveAt(at = Date.now()) {
     const tag = source || row.siteSource || (Number.isFinite(site) ? 'site' : 'engine fallback');
     log(`Race ${row.raceNumber || '?'} comparison: target ${wpmInt(row.plannedTarget ?? row.target)}`
       + ` · engine ${Number.isFinite(engine) ? wpmInt(engine) : '—'}`
-      + ` · site ${Number.isFinite(site) && site > 0 ? site.toFixed(1) + ' WPM' : 'unavailable'}`
+      + ` · site ${Number.isFinite(site) && site > 0 ? Math.round(site) + ' WPM' : 'unavailable'}`
       + ` · accuracy ${Number.isFinite(acc) ? Math.round(acc) : '—'}%`
       + ` (${tag})`);
   }
@@ -9859,7 +9862,7 @@ function dayCurveAt(at = Date.now()) {
         try {
           localStorage.setItem(KEYS.trim, String(next));
         } catch { /* storage full or blocked */ }
-        log(`Pace trim x${next.toFixed(2)} from the official WPM (${last.serverWpm}).`);
+        log(`Pace trim x${Math.round(next * 100)}% from the official WPM (${last.serverWpm}).`);
         updatePanel();
       }
       saveCounters();
@@ -10586,7 +10589,7 @@ function dayCurveAt(at = Date.now()) {
         if (capWait > session.capMaxWait) session.capMaxWait = Math.round(capWait);
         if (capWait >= 2000 && !session.capLogged) {
           session.capLogged = true;
-          log(`Hard cap: holding ${(capWait / 1000).toFixed(1)} s before the next key (${CONFIG.wpm.hardCap - 1} WPM ceiling).`);
+          log(`Hard cap: holding ${Math.round(capWait / 1000)} s before the next key (${CONFIG.wpm.hardCap - 1} WPM ceiling).`);
         }
         const shiftAt = session.clockShiftAt;
         await preciseSleep(capWait);
@@ -13229,16 +13232,16 @@ function dayCurveAt(at = Date.now()) {
     }
 
     const avg = accDeltas.reduce((sum, n) => sum + n, 0) / accDeltas.length;
-    const last = accDeltas.slice(-5).map((n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`).join(' ');
+    const last = accDeltas.slice(-5).map((n) => `${n >= 0 ? '+' : ''}${Math.round(n)}`).join(' ');
     const range = accDeltas.length > 1 ? Math.max(...accDeltas) - Math.min(...accDeltas) : 0;
-    setText(panel.refs.calDelta, `${avg >= 0 ? '+' : ''}${avg.toFixed(1)} pts · n=${accDeltas.length}`);
+    setText(panel.refs.calDelta, `${avg >= 0 ? '+' : ''}${Math.round(avg)} pts · n=${accDeltas.length}`);
 
     // The tooltip carries what the row cannot fit: where the average comes from
     // and how it moves. That way a short streak is not mistaken for a trend.
-    setTitle(panel.refs.calDelta, `Model Δ (ours − game): avg ${avg >= 0 ? '+' : ''}${avg.toFixed(1)} pts`
+    setTitle(panel.refs.calDelta, `Model Δ (ours − game): avg ${avg >= 0 ? '+' : ''}${Math.round(avg)} pts`
       + ` over ${accDeltas.length} race${accDeltas.length === 1 ? '' : 's'}`
       + ` · last ${last}`
-      + `${accDeltas.length > 1 ? ` · range ${range.toFixed(1)}` : ''}`
+      + `${accDeltas.length > 1 ? ` · range ${Math.round(range)}` : ''}`
       + ' · Alt+Shift+C clears the trend.');
   }
 
@@ -14375,7 +14378,7 @@ function dayCurveAt(at = Date.now()) {
             : null;
           const val = document.createElement('b');
           val.textContent = Number.isFinite(item.wpm)
-            ? `${wpmInt(item.wpm)}${dev === null ? '' : ` ${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%`}`
+            ? `${wpmInt(item.wpm)}${dev === null ? '' : ` ${dev >= 0 ? '+' : ''}${Math.round(dev)}%`}`
             : '—';
           if (dev !== null) val.dataset.good = Math.abs(dev) <= 2 ? '1' : '0';
 
@@ -16640,7 +16643,7 @@ function dayCurveAt(at = Date.now()) {
     const n = Math.max(0, Math.round(Number(value) || 0));
     if (n < 1000) return String(n);
     const k = n / 1000;
-    return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`;
+    return `${Math.round(k)}k`;
   }
 
   // XP per active day over the last week. The current day does not count: a
@@ -17070,7 +17073,7 @@ function dayCurveAt(at = Date.now()) {
     const acceptedAt = Number(session.lastAcceptedAt) || 0;
     const age = acceptedAt ? Math.max(0, Date.now() - acceptedAt) : null;
     const stale = racing && age !== null && age > 2500;
-    const frozenWarning = `No accepted key for ${(Math.max(0, age || 0) / 1000).toFixed(1)} s while the race is live: the readout is frozen, not current.`;
+    const frozenWarning = `No accepted key for ${Math.round(Math.max(0, age || 0) / 1000)} s while the race is live: the readout is frozen, not current.`;
 
     const recent = liveRecentNow();
     const recentPace = recent ? recent.pace : null;
@@ -17084,7 +17087,7 @@ function dayCurveAt(at = Date.now()) {
       ? frozenWarning
       : recentPace === null
         ? `Recent pace: needs at least ${LIVE_PACE_MIN_MS / 1000} seconds and a few accepted keys inside the last ${LIVE_PACE_WINDOW_MS / 1000} seconds.`
-        : `Recent pace: ${recentPace.toFixed(1)} WPM over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys. The session row is the cumulative average.`);
+        : `Recent pace: ${Math.round(recentPace)} WPM over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys. The session row is the cumulative average.`);
     setTitle(panel.refs.liveNowAcc, stale
       ? frozenWarning
       : recentAcc === null
@@ -17094,7 +17097,7 @@ function dayCurveAt(at = Date.now()) {
     let ageText = '—';
     if (session.endedAt) ageText = 'final';
     else if (age !== null && (racing || measured)) {
-      ageText = stale ? `stalled ${Math.round(age / 1000)}s` : `${(age / 1000).toFixed(1)}s`;
+      ageText = stale ? `stalled ${Math.round(age / 1000)}s` : `${Math.round(age / 1000)}s`;
     }
     setText(panel.refs.liveAge, ageText);
     setGood(panel.refs.liveAge, stale ? false : null);
@@ -17515,7 +17518,7 @@ function dayCurveAt(at = Date.now()) {
       const xp = Number(session.xp) || 0;
       const rate = elapsed >= 60000 && xp > 0 ? xp / (elapsed / 3600000) : null;
       setText(panel.refs.rate, rate === null ? '—'
-        : rate >= 1000 ? `${(rate / 1000).toFixed(1)}k XP/h` : `${Math.round(rate)} XP/h`);
+        : rate >= 1000 ? `${Math.round(rate / 1000)}k XP/h` : `${Math.round(rate)} XP/h`);
       setTitle(panel.refs.rate, rate === null
         ? 'Session rate: needs at least a minute of measured races and some XP.'
         : `Session rate: ${Math.round(rate).toLocaleString()} XP/h at the current pace`
@@ -17533,9 +17536,9 @@ function dayCurveAt(at = Date.now()) {
 
       if (chars > 0) {
         const secs = chars / 5 / (sessionTargetWpm() / 60);
-        setText(panel.refs.nitro, `${uses}/${races || uses} · ${chars} ch · ${secs.toFixed(1)}s`);
+        setText(panel.refs.nitro, `${uses}/${races || uses} · ${chars} ch · ${Math.round(secs)}s`);
         let title = `Nitro this session: ${uses} of ${races || uses} race${(races || uses) === 1 ? '' : 's'}`
-          + ` · ${chars} characters the game typed for you · about ${secs.toFixed(1)} s at the ${sessionTargetWpm()} WPM target.`
+          + ` · ${chars} characters the game typed for you · about ${Math.round(secs)} s at the ${sessionTargetWpm()} WPM target.`
           + ' It is not free speed: the planner pays it back over the remaining keys.';
         if (last && Number(last.nitroChars) > 0) {
           title += ` Last race: ${Number(last.nitroWords) || 1} word, ${Number(last.nitroChars)} characters.`;
@@ -17553,12 +17556,12 @@ function dayCurveAt(at = Date.now()) {
       const stats = nitroWpmStats(raceHistory);
       if (stats) {
         const sign = stats.delta > 0 ? '+' : '';
-        setText(panel.refs.nitroDelta, `${sign}${stats.delta.toFixed(1)} wpm`);
+        setText(panel.refs.nitroDelta, `${sign}${Math.round(stats.delta)} wpm`);
         setGood(panel.refs.nitroDelta, stats.delta <= 0);
         setTitle(panel.refs.nitroDelta, `Nitro WPM check over the last ${stats.used + stats.plain} measured races:`
-          + ` ${stats.used} with nitro averaged ${stats.usedWpm.toFixed(1)} WPM;`
-          + ` ${stats.plain} without averaged ${stats.plainWpm.toFixed(1)} WPM.`
-          + ` Difference ${stats.delta >= 0 ? '+' : ''}${stats.delta.toFixed(1)} WPM; zero or below means no lift.`
+          + ` ${stats.used} with nitro averaged ${Math.round(stats.usedWpm)} WPM;`
+          + ` ${stats.plain} without averaged ${Math.round(stats.plainWpm)} WPM.`
+          + ` Difference ${stats.delta >= 0 ? '+' : ''}${Math.round(stats.delta)} WPM; zero or below means no lift.`
           + ' It is an observation, not a guarantee.');
       } else {
         setText(panel.refs.nitroDelta, '—');
@@ -17578,9 +17581,9 @@ function dayCurveAt(at = Date.now()) {
         const mid = Math.floor(sorted.length / 2);
         const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
         const best = sorted[0];
-        setText(panel.refs.cycle, `${(median / 1000).toFixed(1)}s med · ${(best / 1000).toFixed(1)}s best`);
-        setTitle(panel.refs.cycle, `Dead time between races: median ${(median / 1000).toFixed(1)} s`
-          + ` over ${gaps.length} gap${gaps.length === 1 ? '' : 's'}, best ${(best / 1000).toFixed(1)} s.`
+        setText(panel.refs.cycle, `${Math.round(median / 1000)}s med · ${Math.round(best / 1000)}s best`);
+        setTitle(panel.refs.cycle, `Dead time between races: median ${Math.round(median / 1000)} s`
+          + ` over ${gaps.length} gap${gaps.length === 1 ? '' : 's'}, best ${Math.round(best / 1000)} s.`
           + ` Gaps over ${GAP_MAX_MS / 1000} s (breaks, pauses, guard waits) are left out.`);
       } else {
         setText(panel.refs.cycle, '—');
@@ -17631,7 +17634,7 @@ function dayCurveAt(at = Date.now()) {
           : null;
 
         setText(panel.refs.prev, `${previous.races} · ${Number.isFinite(previous.wpm) ? wpmInt(previous.wpm) : '—'}`
-          + (dev === null ? '' : ` · ${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%`));
+          + (dev === null ? '' : ` · ${dev >= 0 ? '+' : ''}${Math.round(dev)}%`));
         setGood(panel.refs.prev, dev === null ? null : Math.abs(dev) <= 2);
         // The label reveals which it is: the session that has just closed or the previous one.
         setText(panel.refs.prevLabel, session.closed ? 'last' : 'prev');
@@ -17639,7 +17642,7 @@ function dayCurveAt(at = Date.now()) {
         const bits = [
           `${previous.races} race${previous.races === 1 ? '' : 's'}`,
           Number.isFinite(previous.wpm) ? `avg ${wpmInt(previous.wpm)} WPM` : null,
-          Number.isFinite(previous.target) && previous.target > 0 ? `target ${previous.target.toFixed(1)}` : null,
+          Number.isFinite(previous.target) && previous.target > 0 ? `target ${Math.round(previous.target)}` : null,
           Number.isFinite(previous.acc) ? `${accInt(previous.acc)}% accuracy` : null,
           previous.dq ? `${previous.dq} DQ` : null,
           `closed ${clockText(previous.at)} (${elapsedText(previous.at)})`,
@@ -17752,7 +17755,7 @@ function dayCurveAt(at = Date.now()) {
     // nothing and takes a row.
     const trimmed = Math.abs(session.trim - 1) >= 0.005;
     setDisplay(panel.refs.trimRow, trimmed);
-    if (trimmed) setText(panel.refs.trim, `x${session.trim.toFixed(2)}`);
+    if (trimmed) setText(panel.refs.trim, `x${Math.round(session.trim * 100)}%`);
 
 
     // Disqualification streak: only appears when there is one. It is the reason
@@ -17867,12 +17870,10 @@ function dayCurveAt(at = Date.now()) {
       const live = liveSituation();
       const owner = live.lease.mine ? 'this tab' : live.lease.owner ? 'other tab' : 'no lease';
       const age = live.phase === 'racing' || live.phase === 'countdown'
-        ? ` · ${live.acceptedAgeMs < 10000
-          ? (live.acceptedAgeMs / 1000).toFixed(1)
-          : Math.round(live.acceptedAgeMs / 1000)}s`
+        ? ` · ${live.acceptedAgeMs < 1000 ? '<1' : Math.round(live.acceptedAgeMs / 1000)}s`
         : '';
       setText(panel.refs.watch, `${live.phase} · ${owner}${age}${live.rescue ? ' · rescue' : ''}`);
-      setTitle(panel.refs.watchRow, `Real-time watchdog: ${live.phase}; typing lease ${owner}${live.lease.expiresInMs ? ` (${Math.ceil(live.lease.expiresInMs / 1000)} s left)` : ''}; last accepted key ${live.acceptedAgeMs ? `${(live.acceptedAgeMs / 1000).toFixed(1)} s ago` : 'not yet'}; last sent key ${live.sentAgeMs ? `${(live.sentAgeMs / 1000).toFixed(1)} s ago` : 'not yet'}.`);
+      setTitle(panel.refs.watchRow, `Real-time watchdog: ${live.phase}; typing lease ${owner}${live.lease.expiresInMs ? ` (${Math.ceil(live.lease.expiresInMs / 1000)} s left)` : ''}; last accepted key ${live.acceptedAgeMs ? `${live.acceptedAgeMs < 1000 ? '<1' : Math.round(live.acceptedAgeMs / 1000)} s ago` : 'not yet'}; last sent key ${live.sentAgeMs ? `${Math.round(live.sentAgeMs / 1000)} s ago` : 'not yet'}.`);
     }
 
     // Summary of the day: races, actual average versus target average, boxes and
@@ -17900,7 +17901,7 @@ function dayCurveAt(at = Date.now()) {
       const detail = [];
       if (day.races > 0) {
         detail.push(`${day.races} measured race${day.races === 1 ? '' : 's'}`);
-        if (day.best > 0) detail.push(`best ${day.best.toFixed(1)} WPM (${accInt(day.bestAcc || 0)}%)`);
+        if (day.best > 0) detail.push(`best ${Math.round(day.best)} WPM (${accInt(day.bestAcc || 0)}%)`);
         if (day.races > 0 && day.sumTarget > 0) detail.push(`average target ${(day.sumTarget / day.races).toFixed(0)}`);
         detail.push(`${day.clean} in a row without a DQ`);
         if (day.firstAt) detail.push(`${clockText(day.firstAt)}-${clockText(day.lastAt || Date.now())}`);
@@ -17993,7 +17994,7 @@ function dayCurveAt(at = Date.now()) {
           setTitle(panel.refs.sessionRow, 'Session token expired: the queue logs in again from the login page.');
         } else {
           setText(panel.refs.sessionLeft, left >= 3600000
-            ? `${(left / 3600000).toFixed(1)}h`
+            ? `${Math.round(left / 3600000)}h`
             : `${Math.max(1, Math.round(left / 60000))}m`);
           setColor(panel.refs.sessionLeft, left <= 5 * 60000 ? 'var(--warn)' : '');
           setTitle(panel.refs.sessionRow, `Site session: expires in ${Math.max(1, Math.round(left / 60000))} min. The queue renews it on the garage, between races.`);
@@ -18155,7 +18156,7 @@ function dayCurveAt(at = Date.now()) {
         // same cell: next to it there is no room in the column, and it pushed the
         // deviation off the card.
         const model = Number(item.modelWpm);
-        const modelText = Number.isFinite(model) && model > 0 ? 'model ' + model.toFixed(1) : '';
+        const modelText = Number.isFinite(model) && model > 0 ? 'model ' + Math.round(model) : '';
         const server = Number(item.serverWpm);
         const nitroChars = Number(item.nitroChars);
         const nitroWords = Number(item.nitroWords);
@@ -18165,7 +18166,7 @@ function dayCurveAt(at = Date.now()) {
           Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) + ' xp' : null,
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
           accInt(item.acc) + '% acc',
-          'model ' + (Number.isFinite(model) && model > 0 ? model : item.wpm).toFixed(1) + ' wpm',
+          'model ' + Math.round(Number.isFinite(model) && model > 0 ? model : item.wpm) + ' wpm',
           Number.isFinite(server) && server > 0 ? 'server ' + Math.round(server) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
           Number.isFinite(item.target) ? 'target ' + item.target + ' wpm' : null,
@@ -20905,7 +20906,7 @@ function garagePanelHtml(panelTheme) {
         CONFIG.queue.continueLongChance,
         CONFIG.queue.continueLongMs
       );
-      queueLog(`Button «${normalize(button.textContent)}»: pressing in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Button «${normalize(button.textContent)}»: pressing in ${Math.round(delay / 1000)}s.`);
 
       continueTimer = later(async () => {
         const pressed = await runTabAction('continue', () => {
@@ -21393,7 +21394,7 @@ function garagePanelHtml(panelTheme) {
         if (!pressed) queueLog('Another tab has the turn; the race waits.');
       }, delay);
 
-      queueLog(`Garage: «Race Now» in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Garage: «Race Now» in ${Math.round(delay / 1000)}s.`);
     }
 
     function clearRaceNow() {
@@ -22603,7 +22604,7 @@ function garagePanelHtml(panelTheme) {
       // It is not called `session`: it shadowed the module session object.
       const info = sessionInfo();
       const stop = stoppedInfo();
-      const avg = day.races > 0 ? (day.sumWpm / day.races).toFixed(1) : null;
+      const avg = day.races > 0 ? (day.sumWpm / day.races) : null;
 
       return [
         `Nitro Type autotyper ${VERSION} · queue diagnostic`,
@@ -22962,7 +22963,7 @@ function garagePanelHtml(panelTheme) {
       });
       setHidden(qpanel.paceRow, !armed || !paceNow.ready || paceNow.races === 0);
       if (paceNow.ready && paceNow.races > 0) {
-        setText(qpanel.pace, `${paceNow.racesPerHour.toFixed(1)}/h · ${Math.round(paceNow.idleMinutes)} idle min`);
+        setText(qpanel.pace, `${Math.round(paceNow.racesPerHour)}/h · ${Math.round(paceNow.idleMinutes)} idle min`);
         setTitle(qpanel.paceRow, `Last 60 minutes: ${paceNow.races} measured race${paceNow.races === 1 ? '' : 's'} and ${Math.round(paceNow.idleMinutes)} minutes not racing while the queue was armed. Breaks and waiting count as idle; local only.`);
       }
 
@@ -22971,12 +22972,12 @@ function garagePanelHtml(panelTheme) {
         const target = day.races > 0 ? day.sumTarget / day.races : 0;
 
         setText(qpanel.dayRaces, day.races > 0
-          ? `${day.races} · ${avg.toFixed(1)} wpm`
+          ? `${day.races} · ${Math.round(avg)} wpm`
           : 'no races yet');
         setTitle(qpanel.dayRow, [
           `Since midnight: ${day.races} race${day.races === 1 ? '' : 's'}`,
-          day.races > 0 ? `${avg.toFixed(1)} wpm avg (target ${Math.round(target)})` : null,
-          day.best > 0 ? `best ${day.best.toFixed(1)}` : null,
+          day.races > 0 ? `${Math.round(avg)} wpm avg (target ${Math.round(target)})` : null,
+          day.best > 0 ? `best ${Math.round(day.best)}` : null,
           day.cash > 0 ? `$${Math.round(day.cash).toLocaleString('en-US')} in race prizes` : null,
           day.firstAt ? `${clockText(day.firstAt)}–${clockText(day.lastAt)}` : null,
         ].filter(Boolean).join(' · ') + '.');
@@ -23187,7 +23188,7 @@ function garagePanelHtml(panelTheme) {
       const total = raceNowDelay || 1;
       const leftMs = Math.max(0, raceNowAt - Date.now());
       const progress = raceNowTimer ? Math.max(0, Math.min(100, (1 - leftMs / total) * 100)) : 0;
-      const progressText = progress.toFixed(1);
+      const progressText = String(Math.round(progress));
       if (qpanel.raceRow.style.getPropertyValue('--race-progress') !== progressText) {
         qpanel.raceRow.style.setProperty('--race-progress', progressText);
       }
@@ -23822,7 +23823,7 @@ function garagePanelHtml(panelTheme) {
       const remaining = Math.max(0, total - loginReloadBudget().length);
       const budget = `${remaining}/${total} reload${total === 1 ? '' : 's'} left`;
       return left > 0
-        ? `Reloading to sign in with ${label} in ${(left / 1000).toFixed(1)}s… · ${budget}`
+        ? `Reloading to sign in with ${label} in ${Math.round(left / 1000)}s… · ${budget}`
         : `Reloading to sign in with ${label}… · ${budget}`;
     }
 
@@ -24151,7 +24152,7 @@ function garagePanelHtml(panelTheme) {
         location.reload();
       }, delay);
 
-      queueLog(`Login: ${why}; reloading in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Login: ${why}; reloading in ${Math.round(delay / 1000)}s.`);
     }
 
     window.__ntaDebug.loginTarget = () => {
@@ -24355,7 +24356,7 @@ function garagePanelHtml(panelTheme) {
         dispatchClick(button);
       }, delay);
 
-      queueLog(`Login: pressing «${controlLabel(button)}» in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Login: pressing «${controlLabel(button)}» in ${Math.round(delay / 1000)}s.`);
     }
 
     // Return from an automatic re-login: if the bot was running when the
@@ -24509,7 +24510,7 @@ function garagePanelHtml(panelTheme) {
       dqPressTries += 1;
       const tries = dqPressTries;
       const delay = humanDelay(CONFIG.queue.dqModalDelayMs);
-      queueLog(`Disqualification modal: «${normalize(target.textContent)}» in ${(delay / 1000).toFixed(1)}s${tries > 1 ? ` (try ${tries})` : ''}.`);
+      queueLog(`Disqualification modal: «${normalize(target.textContent)}» in ${Math.round(delay / 1000)}s${tries > 1 ? ` (try ${tries})` : ''}.`);
 
       dqPressTimer = later(() => {
         dqPressTimer = null;
@@ -25906,7 +25907,7 @@ function garagePanelHtml(panelTheme) {
     if (hud !== null && hud > Math.max(ceiling, own + nitroWpm) * 1.15 && own <= ceiling) {
       if (now - hudWarnedAt > 30000) {
         hudWarnedAt = now;
-        log(`The game shows ${Math.round(hud)} WPM (ceiling ${Math.round(ceiling)}) while this copy measures ${own.toFixed(1)}: those keys are not this copy's. Check for a second copy of the script.`);
+        log(`The game shows ${Math.round(hud)} WPM (ceiling ${Math.round(ceiling)}) while this copy measures ${Math.round(own)}: those keys are not this copy's. Check for a second copy of the script.`);
       }
       guardSamples.length = 0;
       return;
@@ -26172,7 +26173,7 @@ function garagePanelHtml(panelTheme) {
       frozenAt = 0;
       noteAfkResume(frozenFor);
       noteFlight('resume', `${Math.round(frozenFor / 1000)} s frozen`);
-      log(`Browser resumed after ${(frozenFor / 1000).toFixed(1)} s frozen; rechecking the race.`);
+      log(`Browser resumed after ${Math.round(frozenFor / 1000)} s frozen; rechecking the race.`);
       syncKeepAlive();
       updatePanel();
       if (typeof paintConfig === 'function') paintConfig();

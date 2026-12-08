@@ -1547,7 +1547,7 @@
               : floor > profileAverage + 0.5
               ? `recovery floor from the ${Number(stats.bestWpm).toFixed(0)} WPM top (short average ${wpmInt(profileAverage)})`
               : lifetime > recent + 0.5
-                ? `lifetime ${lifetime.toFixed(1)}; short profile ${recent.toFixed(1)}`
+                ? `lifetime ${Math.round(lifetime)}; short profile ${Math.round(recent)}`
                 : 'account average';
           const count = Number(stats.races) > 0 ? `, ${Number(stats.races).toLocaleString()} races` : '';
           log(`Pace auto-calibrated: ${wpmInt(target)} WPM target (${source}${top}${provenance}${count}) -> ${range.min}-${range.max} under a ${CONFIG.wpm.hardCap} WPM ceiling.`);

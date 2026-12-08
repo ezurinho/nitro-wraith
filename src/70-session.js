@@ -291,7 +291,7 @@
 
     if (silent >= 8000 && now - lastLiveWarnAt >= 8000) {
       lastLiveWarnAt = now;
-      log(`Live watchdog: ${phase} has gone ${(silent / 1000).toFixed(1)} s without an accepted key; the race loop is still in control.`);
+      log(`Live watchdog: ${phase} has gone ${Math.round(silent / 1000)} s without an accepted key; the race loop is still in control.`);
     }
 
     // Last safety net before the ~12 s cut: if the loop is still alive but stuck (a long wait,
@@ -313,7 +313,7 @@
 
     if (!session.inactivityNoted) {
       session.inactivityNoted = true;
-      log(`Inactivity guard: ${(silent / 1000).toFixed(1)} s without an accepted key; sending one correct key to keep the race alive.`);
+      log(`Inactivity guard: ${Math.round(silent / 1000)} s without an accepted key; sending one correct key to keep the race alive.`);
     }
     if (press(app, content[index])) {
       session.lastKeyAt = Date.now();
@@ -1362,7 +1362,7 @@
           session.siteClockOffsetMs = Math.round(estimate - siteStart);
           session.clockDone = true;
           if (Math.abs(session.siteClockOffsetMs) >= 500) {
-            log(`Race clock: site lights at ${new Date(siteStart).toLocaleTimeString()}, engine estimate was off by ${(session.siteClockOffsetMs / 1000).toFixed(1)} s; using the site clock.`);
+            log(`Race clock: site lights at ${new Date(siteStart).toLocaleTimeString()}, engine estimate was off by ${Math.round(session.siteClockOffsetMs / 1000)} s; using the site clock.`);
           }
         } else {
           session.startedAt = estimate;
@@ -1374,7 +1374,7 @@
           && Math.abs(pendingScale - Number(session.siteDelayScale || 1)) > 0.005) {
           session.siteDelayScale = pendingScale;
           session.pendingSiteDelayScale = 0;
-          log(`Site pace correction active: delay x${pendingScale.toFixed(2)} (the site result, not the engine estimate, set it).`);
+          log(`Site pace correction active: delay x${Math.round(pendingScale * 100)}% (the site result, not the engine estimate, set it).`);
         }
         // Cycle measured from the start of the previous race: it is the basis of the estimate
         // of what remains of the block.
