@@ -1394,13 +1394,16 @@
           background: #f7f5ef;
           border-color: #d9d5c9;
         }
+        /*
+         * No glow, no gradient and no shadow in Paper. Motion stays on the
+         * panel's own three levels, so a milestone still pulses in full.
+         */
         .panel[data-theme="paper"] *,
         .panel[data-theme="paper"] *::before,
         .panel[data-theme="paper"] *::after {
           box-shadow: none !important;
           text-shadow: none !important;
           filter: none !important;
-          animation: none !important;
         }
         .panel[data-theme="paper"] .head::before,
         .panel[data-theme="paper"] .head .dot::after,
