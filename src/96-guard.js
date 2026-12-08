@@ -1,33 +1,33 @@
 
   /* ==========================================================================
-   * 12.B GUARDIA: WPM IMPOSIBLE E INSTANCIAS DUPLICADAS
+   * 12.B GUARD: IMPOSSIBLE WPM AND DUPLICATE INSTANCES
    * ========================================================================== */
-  // Los dos fallos que no tienen red, y los dos salieron de la misma prueba: con
-  // dos copias del script inyectadas en la misma pestana, las dos mandaban teclas
-  // a la vez y el contador del juego se fue a 6696 WPM. Ese numero es justo lo
-  // que mira un anti-cheat.
+  // The two failures with no safety net, both from the same test: with two
+  // copies of the script injected into the same tab, both sent keys at once and
+  // the game counter jumped to 6696 WPM. That number is exactly what an
+  // anti-cheat looks at.
   //
-  //  - WPM imposible: se vigilan el HUD del juego (.dash-metrics, el numero que
-  //    se lleva el anti-cheat), el avance real de la carrera y lo que ha tecleado
-  //    esta copia. Si el que se dispara es el HUD mientras la medida propia es
-  //    normal, el aviso apunta a otra copia escribiendo. Si se dispara la medida
-  //    propia, la carrera se suelta y se abre un hueco largo (CONFIG.guard).
-  //  - Copias duplicadas: cada instancia deja un latido en el window del
-  //    documento y la eleccion decide cual escribe (electInstance). Las demas
-  //    esperan en silencio y toman el relevo si la primera desaparece. No hay
-  //    parada: antes dos copias se apagaban la una a la otra y una parada a mitad
-  //    de carrera dejaba la leccion sin teclas (DQ por inactividad).
+  //  - Impossible WPM: watch the game HUD (.dash-metrics, the number the
+  //    anti-cheat reads), the race's real progress and what this copy typed. If
+  //    the HUD spikes while this copy's own measure is normal, the warning points
+  //    at another copy typing. If the own measure spikes, the race is released and
+  //    a long gap opens (CONFIG.guard).
+  //  - Duplicate copies: every instance leaves a heartbeat in the document
+  //    window and the election decides which one writes (electInstance). The
+  //    others wait silently and take over if the first disappears. There is no
+  //    stop: two copies used to turn each other off and a mid-race stop left the
+  //    lesson without keys (inactivity DQ).
   //
-  // El turno entre tipadores vivos de distintos marcos lo pide la cola con
-  // window.top.__ntaStandby: es un prestamo con caducidad, no un apagon.
+  // The turn between live typers in different frames is requested by the queue
+  // through window.top.__ntaStandby: a loan with an expiry, not a shutdown.
 
   const INSTANCE_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const GUARD_REGISTRY = '__ntaInstances';
   const GUARD_STANDBY = '__ntaStandby';
   const TAB_LEASE = 'nta:tabLease';
   const TAB_LEASE_LOCK = 'nta:tab-lease';
-  // Un lease recien reclamado no es un lease de garaje: se le da un latido
-  // para marcarse como 'typing' antes de que otra carrera viva lo tome.
+  // A freshly claimed lease is not a garage lease: give it one heartbeat to be
+  // marked as 'typing' before another live race takes it.
   const TAB_TAKEOVER_GRACE_MS = 2500;
   const TAB_NAME_PREFIX = 'nta-tab:';
   const TYPING_LOCK = 'nta:typing';
@@ -37,41 +37,41 @@
   const TAB_ACTION_LOCK_WAIT_MS = 2000;
   const TAB_ACTION_LOCK_RETRY_MS = 20;
   const TAB_ACTION_LOCK_PASSES = Math.ceil(TAB_ACTION_LOCK_WAIT_MS / TAB_ACTION_LOCK_RETRY_MS);
-  let tabId = null;            // identidad de ESTE documento/pestaña
-  let typingLockHeld = false;  // esta pestaña tiene el Web Lock de tecleo
+  let tabId = null;            // identity of THIS document/tab
+  let typingLockHeld = false;  // this tab holds the typing Web Lock
   let typingLockRelease = null;
   let typingLockPending = null;
   let typingLockEpoch = 0;
-  let tabPrimary = false;      // false = el lease aun no se ha reclamado o es de otra pestaña
-  let typingRescueUntil = 0;   // ventana en la que una carrera viva recupera el teclado
-  let typingRescueAt = 0;      // ultimo rescate, para no repetir el aviso cada tick
+  let tabPrimary = false;      // false = the lease is not claimed yet or belongs to another tab
+  let typingRescueUntil = 0;   // window in which a live race recovers the keyboard
+  let typingRescueAt = 0;      // last rescue, to avoid repeating the notice every tick
   let tabRoleNoted = false;
-  let tabLeaseNoted = false;   // esta pestaña estuvo en espera por el lease
-  let guardId = null;          // id de esta copia en el registro del documento
-  let guardSince = 0;          // cuando se registro (desempate de la eleccion)
-  let guardReleased = false;   // solto el mando al pararse; al volver entra como nueva
-  let guardLeader = null;      // entrada con el turno ahora mismo (id, since, penSince)
-  let penSince = 0;            // cuando esta copia tomo el turno (0 = no lo tiene)
-  let primaryRole = true;      // false = otra copia de la misma pagina manda
-  let peerCount = 1;           // copias del script vivas en esta pagina
-  let roleCheckedAt = 0;       // ultima eleccion consultada (cada 250 ms)
-  let hudWarnedAt = 0;         // ultimo aviso de "el HUD no cuadra con lo mio"
-  let abandonRace = false;     // el guardia manda: esta carrera se suelta
-  let guardLastCheckAt = 0;    // el guardia mira como mucho cada 500 ms
-  let guardPaceAtStart = null; // ritmo con el que empezo la carrera en curso
-  const guardSamples = [];     // ultimas lecturas de WPM (techo sostenido)
+  let tabLeaseNoted = false;   // this tab was waiting for the lease
+  let guardId = null;          // this copy's id in the document registry
+  let guardSince = 0;          // when it registered (election tiebreak)
+  let guardReleased = false;   // released command on stop; on return it joins as new
+  let guardLeader = null;      // entry holding the turn right now (id, since, penSince)
+  let penSince = 0;            // when this copy took the turn (0 = it does not have it)
+  let primaryRole = true;      // false = another copy of the same page leads
+  let peerCount = 1;           // live script copies in this page
+  let roleCheckedAt = 0;       // last election check (every 250 ms)
+  let hudWarnedAt = 0;         // last warning that "the HUD does not match mine"
+  let abandonRace = false;     // the guard commands: release this race
+  let guardLastCheckAt = 0;    // the guard checks at most every 500 ms
+  let guardPaceAtStart = null; // pace the current race started at
+  const guardSamples = [];     // latest WPM readings (sustained ceiling)
 
-  // Identidad de la pestaña. NO se usa sessionStorage como fuente: Chrome
-  // copia su contenido al duplicar una pestaña, asi que dos pestañas podian
-  // compartir el mismo id y creerse las dos dueñas del lease. `window.name`
-  // sobrevive a la navegacion dentro de la pestaña pero no se copia al
-  // duplicarla; el iframe de la carrera comparte el id por window.top.
+  // Tab identity. sessionStorage is NOT used as the source: Chrome copies its
+  // contents when a tab is duplicated, so two tabs could share the same id and
+  // both believe they owned the lease. `window.name` survives navigation inside
+  // the tab but is not copied on duplicate; the race iframe shares the id through
+  // window.top.
   function newTabId() {
     try {
       if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
         return crypto.randomUUID();
       }
-    } catch { /* contexto sin crypto */ }
+    } catch { /* context without crypto */ }
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   }
 
@@ -81,56 +81,56 @@
     let id = '';
     try {
       if (window.top && window.top.__ntaTabId) id = String(window.top.__ntaTabId);
-    } catch { /* top de otro origen */ }
+    } catch { /* cross-origin top */ }
 
     if (!id && window.top === window) {
       try {
         const name = String(window.name || '');
         if (name.startsWith(TAB_NAME_PREFIX)) id = name.slice(TAB_NAME_PREFIX.length);
-      } catch { /* window.name bloqueado */ }
+      } catch { /* window.name blocked */ }
     }
     if (!id) id = newTabId();
 
     tabId = id;
-    try { if (window.top) window.top.__ntaTabId = id; } catch { /* top de otro origen */ }
+    try { if (window.top) window.top.__ntaTabId = id; } catch { /* cross-origin top */ }
     try {
       if (window.top === window) window.name = TAB_NAME_PREFIX + id;
     } catch { /* window.name bloqueado */ }
     return tabId;
   }
 
-  // El token es la prueba de que el lease sigue siendo de esta pestaña. Sin
-  // el, dos pestañas pueden leer el mismo hueco y creerse dueñas; con el, la
-  // que pierde la carrera atomica ve un token distinto y se aparta.
+  // The token is proof the lease still belongs to this tab. Without it, two tabs
+  // can read the same gap and both believe they own it; with it, the loser of the
+  // atomic race sees a different token and steps aside.
   function newLeaseToken() {
     try {
       if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
         return crypto.randomUUID();
       }
-    } catch { /* contexto sin crypto */ }
+    } catch { /* context without crypto */ }
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   }
 
-  // Las dos mitades de una pestaña (cola y iframe) comparten el token por el
-  // top, igual que comparten tabId. Dos pestañas distintas no lo comparten.
+  // Both halves of a tab (queue and iframe) share the token through the top,
+  // just as they share tabId. Two different tabs do not share it.
   function tabLeaseTokenForTab() {
     if (tabLeaseToken) return tabLeaseToken;
     try {
       if (window.top && window.top.__ntaLeaseToken) {
         tabLeaseToken = String(window.top.__ntaLeaseToken);
       }
-    } catch { /* top de otro origen */ }
+    } catch { /* cross-origin top */ }
     if (!tabLeaseToken) tabLeaseToken = newLeaseToken();
     try {
       if (window.top) window.top.__ntaLeaseToken = tabLeaseToken;
-    } catch { /* top de otro origen */ }
+    } catch { /* cross-origin top */ }
     return tabLeaseToken;
   }
 
-  // Web Locks es la exclusion real entre pestañas: localStorage solo sirve de
-  // estado visible y puede perder una carrera read-check-write. El lock se
-  // mantiene mientras esta promesa siga pendiente y se libera solo si la
-  // pestaña se cierra. Las pestañas que no lo consiguen no mandan teclas.
+  // Web Locks is the real cross-tab exclusion: localStorage only serves as
+  // visible state and can lose a read-check-write race. The lock is held while
+  // this promise stays pending and is released only if the tab closes. Tabs that
+  // do not get it send no keys.
   function typingLocksAvailable() {
     return Boolean(typeof navigator !== 'undefined' && navigator.locks
       && typeof navigator.locks.request === 'function');
@@ -142,9 +142,9 @@
     if (typingLockHeld) return Promise.resolve(true);
     if (typingLockPending) {
       if (!steal) return typingLockPending;
-      // Un intento normal que no ha vuelto no puede bloquear el rescate: se
-      // invalida y se pide el lock con steal. El callback viejo, si despierta,
-      // se suelta solo porque su epoch ya no coincide.
+      // A normal attempt that has not returned cannot block the rescue: it is
+      // invalidated and the lock is requested with steal. The old callback, if it
+      // wakes, releases itself because its epoch no longer matches.
       typingLockEpoch++;
       typingLockPending = null;
     }
@@ -161,10 +161,10 @@
 
       try {
         navigator.locks.request(TYPING_LOCK, steal ? { steal: true } : { ifAvailable: true }, async (lock) => {
-          // Un release() durante la peticion invalida esta adquisicion: al
-          // volver del callback el lock se suelta y no se toca el estado. Hay
-          // que resolver la promesa pendiente; si no, raceOnce quedaria
-          // esperando para siempre tras un panic/freeze en mitad del request.
+          // A release() during the request invalidates this acquisition: on
+          // return from the callback the lock is released and state is untouched.
+          // The pending promise must resolve; otherwise raceOnce would wait
+          // forever after a panic/freeze in the middle of the request.
           if (epoch !== typingLockEpoch) {
             finish(false);
             return;
@@ -195,12 +195,12 @@
     typingLockRelease = null;
     typingLockHeld = false;
     typingLockPending = null;
-    try { if (release) release(); } catch { /* ya liberado */ }
+    try { if (release) release(); } catch { /* already released */ }
   }
 
-  // El lease vive en localStorage porque es lo unico que ven todas las
-  // pestañas del perfil. No sustituye a la eleccion del window: la complementa.
-  // Un tipador de la pestaña A no puede mandar teclas si la pestaña B lo tiene.
+  // The lease lives in localStorage because it is all the profile's tabs can
+  // see. It does not replace the window election: it complements it. A typer in
+  // tab A cannot send keys while tab B holds it.
   let tabLeaseStorageError = false;
   let tabLeaseToken = '';
   function readTabLease() {
@@ -225,9 +225,9 @@
     return Boolean(lease && String(lease.tab) !== tabIdentity());
   }
 
-  // Un lease solo vale mientras su token siga siendo el de esta pestaña. La
-  // lectura puede ser vieja; el token es lo que impide que una copia que perdio
-  // la carrera siga actuando con el lease de la otra.
+  // A lease is valid only while its token still belongs to this tab. The read
+  // can be old; the token is what stops a copy that lost the race from acting on
+  // the other's lease.
   function tabLeaseOwned() {
     const lease = readTabLease();
     if (tabLeaseStorageError || !lease) return false;
@@ -236,11 +236,11 @@
       && String(lease.token || '') === tabLeaseToken;
   }
 
-  // true = esta pestaña puede actuar. El Web Lock es el punto de decision, no
-  // localStorage: dos pestañas pueden leer la misma clave vacia, pero solo una
-  // puede estar dentro de este callback. `ifAvailable` es deliberado: una
-  // accion que no consigue el turno ahora se salta y la cola la reintenta, en
-  // vez de esperar detras de una pestaña que puede estar ocupada.
+  // true = this tab may act. The Web Lock is the decision point, not
+  // localStorage: two tabs can read the same empty key, but only one can be
+  // inside this callback. `ifAvailable` is deliberate: an action that does not
+  // get the turn now is skipped and the queue retries it, instead of waiting
+  // behind a tab that may be busy.
   function claimTabLeaseAtomic(reason = '', force = false) {
     if (!typingLocksAvailable()) return Promise.resolve(false);
     let request;
@@ -252,28 +252,28 @@
           const tab = tabIdentity();
           const lease = readTabLease();
           if (tabLeaseStorageError) return false;
-          // Una carrera viva puede recuperar el turno de una pestaña de garaje
-          // que lo tenia sin estar escribiendo. No se pisa a otra pestaña que ya
-          // esta escribiendo (reason 'typing') salvo con force, que es el rescate
-          // explicito de una carrera que se quedo sin teclas.
+          // A live race can recover the turn from a garage tab that held it
+          // without typing. Do not override another tab that is already typing
+          // (reason 'typing') unless force is set, the explicit rescue of a race
+          // left without keys.
           if (lease && String(lease.tab) !== tab && !force) return false;
 
-          // Las dos mitades de esta pestaña comparten token. Una toma forzada
-          // desde otra pestaña recibe uno nuevo para invalidar al dueño anterior.
+          // Both halves of this tab share the token. A forced takeover from
+          // another tab gets a new one to invalidate the previous owner.
           let token = tabLeaseTokenForTab();
           if (lease && String(lease.tab) === tab && lease.token && !force) {
             token = String(lease.token);
             tabLeaseToken = token;
-            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top bloqueado */ }
+            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top blocked */ }
           } else if (force) {
             token = newLeaseToken();
             tabLeaseToken = token;
-            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top bloqueado */ }
+            try { if (window.top) window.top.__ntaLeaseToken = token; } catch { /* top blocked */ }
           }
 
-          // Un clic de cola no borra la marca de que esta pestaña es la que
-          // teclea: si lo hiciera, otra pestaña con carrera viva podria tomar el
-          // lease como si fuera una pestaña de garaje.
+          // A queue click does not erase the mark that this tab is the one
+          // typing: if it did, another tab with a live race could take the lease
+          // as if it were a garage tab.
           const nextReason = lease && String(lease.tab) === tab
             && String(lease.reason || '') === 'typing'
             ? 'typing'
@@ -283,7 +283,7 @@
           }));
           return true;
         } catch {
-          // Sin localStorage no se puede coordinar: no se actua ni se escribe.
+          // Without localStorage there is no coordination: do not act or write.
           return false;
         }
       });
@@ -293,8 +293,8 @@
     return request.catch(() => false);
   }
 
-  // Vista sincrona para diagnostico y para el check fail-closed. No concede
-  // nada: solo claimTabLeaseAtomic() escribe un lease nuevo.
+  // Synchronous view for diagnostics and the fail-closed check. It grants
+  // nothing: only claimTabLeaseAtomic() writes a new lease.
   function claimTabLease() {
     return tabLeaseOwned();
   }
@@ -335,38 +335,37 @@
     return false;
   }
 
-  // El lease nombra una PESTAÑA, no una mitad: la cola de arriba y el tipador
-  // del marco comparten tabId, y cualquiera de las dos puede soltarlo al parar
-  // o al cerrarse la pestaña. Antes solo lo borraba la mitad que lo habia
-  // escrito; si lo tenia la otra, la pestaña se iba con el lease puesto y la
-  // siguiente esperaba los 15 s de caducidad. `force` sigue existiendo para el
-  // debug: sin el, una pestaña nunca puede borrar el lease de otra.
+  // The lease names a TAB, not a half: the top queue and the frame typer share
+  // tabId, and either can release it on stop or when the tab closes. It used to
+  // be deleted only by the half that wrote it; if the other half held it, the tab
+  // left with the lease set and the next one waited out the 15 s expiry. `force`
+  // still exists for debug: without it, one tab can never delete another's lease.
   function releaseTabLease(force = false) {
     try {
       const raw = localStorage.getItem(TAB_LEASE);
       if (!raw) return false;
       const lease = JSON.parse(raw);
       if (!lease) return false;
-      // La otra mitad de la misma pestaña puede soltar el lease sin token (una
-      // instalacion vieja o el harness) o con el token compartido. Una copia
-      // parada que ya limpio su token no puede borrar el lease que acaba de
-      // reclamar la copia viva de la misma pestaña.
+      // The other half of the same tab can release the lease without a token (an
+      // old install or the harness) or with the shared token. A stopped copy that
+      // already cleared its token cannot delete the lease the live copy of the
+      // same tab has just claimed.
       if (!force) {
         if (String(lease.tab) !== tabIdentity()) return false;
         if (lease.token && String(lease.token) !== tabLeaseToken) return false;
       }
       localStorage.removeItem(TAB_LEASE);
       tabLeaseToken = '';
-      try { if (window.top) delete window.top.__ntaLeaseToken; } catch { /* top bloqueado */ }
+      try { if (window.top) delete window.top.__ntaLeaseToken; } catch { /* top blocked */ }
       return true;
     } catch {
       return false;
     }
   }
 
-  // Renueva el vencimiento sin cambiar de titular: conserva el `id` de la mitad
-  // que reclamo el turno y solo mueve `at`. No crea un lease nuevo, asi que una
-  // pestaña parada no se queda el turno, y nunca toca el de otra pestaña.
+  // Renew the expiry without changing holders: keep the `id` of the half that
+  // claimed the turn and move only `at`. It creates no new lease, so a stopped
+  // tab does not keep the turn, and it never touches another tab's.
   function renewTabLease() {
     try {
       if (!tabLeaseOwned()) return false;
@@ -392,27 +391,27 @@
       mine: Boolean(lease && String(lease.tab) === tab),
       owned: tabLeaseOwned(),
       at: lease ? Number(lease.at) : 0,
-      // Tiempo que le queda al titular antes de que otra pestaña pueda tomar
-      // el relevo. Negativo o 0 = ya caducado (readTabLease lo ignora).
+      // Time left for the holder before another tab can take over. Negative or
+      // 0 = already expired (readTabLease ignores it).
       expiresInMs: lease
         ? Math.max(0, CONFIG.guard.tabLeaseStaleMs - (Date.now() - Number(lease.at)))
         : 0,
     };
   }
 
-  // Latido del lease por el reloj Worker. El `setInterval` del panel se frena a
-  // 1/min cuando la pestaña lleva un rato oculta y el lease caduca a los 15 s:
-  // el farmeo AFK perdia el turno frente a otra pestaña abierta aunque siguiera
-  // corriendo. Este latido no se frena; solo renueva el lease que ya es de esta
-  // pestaña (ver `renewTabLease`), asi que parada no lo resucita.
+  // Lease heartbeat on the Worker clock. The panel `setInterval` slows to 1/min
+  // once the tab has been hidden for a while and the lease expires after 15 s:
+  // AFK farming lost the turn to another open tab even while it kept running.
+  // This beat is not throttled; it renews only the lease this tab already owns
+  // (see `renewTabLease`), so a stopped tab cannot revive it.
   let leaseBeatQueued = false;
   function leaseBeat() {
     if (leaseBeatQueued) return;
     leaseBeatQueued = true;
     preciseSleep(4000).then(() => {
       leaseBeatQueued = false;
-      // Una copia parada no reclama el turno: su refreshRole ya lo solto y el
-      // latido no debe resucitarlo mientras la copia viva sigue escribiendo.
+      // A stopped copy does not claim the turn: its refreshRole already released
+      // it and the beat must not revive it while the live copy keeps typing.
       if (!session.stopped) {
         if (tabLeaseOwned()) renewTabLease();
         else claimTabLeaseAtomic('lease beat', false);
@@ -421,11 +420,11 @@
     });
   }
 
-  // Eleccion entre copias de la misma pagina: una escribe, las demas esperan.
+  // Election among copies of the same page: one writes, the rest wait.
   function refreshRole() {
-    // Una copia parada no retiene el mando: se borra del registro y la que
-    // sigue viva toma el relevo en su siguiente latido. Al volver entra como
-    // la mas nueva, para no quitarle el turno a la que ya estaba escribiendo.
+    // A stopped copy does not keep command: it is removed from the registry and
+    // the live one takes over on its next heartbeat. On return it joins as the
+    // newest, so it does not take the turn from the one already typing.
     if (session.stopped) {
       guardReleased = true;
       try {
@@ -443,9 +442,9 @@
       return false;
     }
 
-    // Volver de una parada no devuelve el mando por antiguedad: esta copia
-    // entra como la mas nueva y la que ya escribia lo conserva. Solo lo retoma
-    // cuando la otra desaparece o envejece.
+    // Returning from a stop does not restore command by seniority: this copy
+    // joins as the newest and the one already typing keeps it. It only retakes it
+    // when the other disappears or ages out.
     if (guardReleased) {
       guardReleased = false;
       guardSince = Date.now();
@@ -460,15 +459,15 @@
     );
     peerCount = count;
 
-    // Turno entre pestañas: la eleccion local decide QUE copia de esta pestaña
-    // escribe; el lease decide SI esta pestaña puede escribir. Las dos mitades
-    // de una misma pestaña comparten tabIdentity, asi que no compiten aqui.
+    // Turn between tabs: the local election decides WHICH copy of this tab
+    // writes; the lease decides WHETHER this tab may write. Both halves of one tab
+    // share tabIdentity, so they do not compete here.
     const wasTabPrimary = tabPrimary;
     const lease = readTabLease();
     const ownLease = tabLeaseOwned();
-    // Una pestaña con carrera viva manda sobre una pestaña de garaje que solo
-    // tiene el lease por haber pulsado Resume/Race Now. Si la otra pestaña ya
-    // esta escribiendo, no se toca: solo hay un teclado.
+    // A tab with a live race outranks a garage tab that holds the lease only
+    // because it pressed Resume/Race Now. If the other tab is already typing, it
+    // is not touched: there is only one keyboard.
     const leaseAge = lease ? Date.now() - Number(lease.at) : Infinity;
     const liveTakeover = Boolean(primary && !ownLease && raceIsLive()
       && String((lease && lease.reason) || '') !== 'typing'
@@ -476,10 +475,10 @@
     let tabTurn = false;
     if (primary) {
       tabTurn = ownLease;
-      // El claim es atomico y asincrono; el siguiente latido ve el token. Hasta
-      // entonces esta copia no teclea ni pulsa nada. Si el lease es nuestro pero
-      // un clic de cola le cambio el motivo, se vuelve a marcar como 'typing'
-      // para que otra pestaña no lo tome por un lease de garaje.
+      // The claim is atomic and asynchronous; the next heartbeat sees the token.
+      // Until then this copy types and clicks nothing. If the lease is ours but a
+      // queue click changed its reason, mark it as 'typing' again so another tab
+      // does not take it for a garage lease.
       if (!tabTurn || String((lease && lease.reason) || '') !== 'typing') {
         requestTabLeaseClaim('typing', liveTakeover);
       }
@@ -492,10 +491,10 @@
       tabLeaseNoted = false;
       log(`Pen: this copy #${shortId(guardId || INSTANCE_ID)} takes the turn.`);
     }
-    // El lock de tecleo pertenece al rol que acaba de decidir esta funcion. Si
-    // el turno se fue a otra copia/pestaña, se suelta aqui mismo: esperar al
-    // siguiente await del bucle dejaba una ventana en la que la pestaña en
-    // standby retenia el lock y la nueva dueña no podia escribir.
+    // The typing lock belongs to the role this function just decided. If the turn
+    // went to another copy/tab, release it here: waiting for the loop's next await
+    // left a window where the standby tab held the lock and the new owner could
+    // not type.
     if ((!primary || !tabTurn) && typingLockHeld) releaseTypingLock();
     if (liveTakeover && tabTurn) {
       log('A live race takes the typing turn from the other tab.');
@@ -526,8 +525,8 @@
 
     }
 
-    // El turno se cuenta desde que esta copia lo tomo, no desde que arranco:
-    // una copia vieja que vuelve no puede decir que lleva media hora mandando.
+    // The turn counts from when this copy took it, not from when it started: an
+    // old copy that returns cannot claim it has been leading for half an hour.
     if (primary && tabTurn) {
       if (!penSince) penSince = Date.now();
     } else {
@@ -535,24 +534,24 @@
     }
     guardLeader = leader || null;
 
-    // Se publica en la entrada propia para que la otra copia pueda decir
-    // "desde cuando" sin adivinar.
+    // Published in this copy's own entry so the other copy can say "since when"
+    // without guessing.
     try {
       const list = Array.isArray(window[GUARD_REGISTRY]) ? window[GUARD_REGISTRY] : [];
       const mine = list.find((item) => item && item.id === (guardId || INSTANCE_ID));
       if (mine) mine.penSince = penSince;
-    } catch { /* sin registro */ }
+    } catch { /* no registry */ }
 
     return primary;
   }
 
-  // El final del id identifica la copia sin llenar la fila con un UUID.
+  // The end of the id identifies the copy without filling the row with a UUID.
   function shortId(id) {
     return String(id || '').slice(-4) || '????';
   }
 
-  // "this #a1b2 · 5s": que copia tiene el turno y desde cuando. El id corto es
-  // el final de INSTANCE_ID; `this` es la copia que pinta el panel.
+  // "this #a1b2 · 5s": which copy holds the turn and since when. The short id is
+  // the end of INSTANCE_ID; `this` is the copy painting the panel.
   function penLabel() {
     if (!guardLeader) return '';
 
@@ -565,22 +564,22 @@
     return `${who} #${short}${age ? ` · ${age}` : ''}`;
   }
 
-  // Turno pedido por la cola cuando ve dos publicadores alternando en la misma
-  // pestana (dos tipadores vivos = las teclas se mandan dos veces). Es un aviso
-  // con caducidad, no una parada: el que sigue publicando manda, el otro espera,
-  // y en cuanto el aviso deja de refrescarse la copia en espera vuelve sola.
+  // Turn requested by the queue when it sees two publishers alternating in the
+  // same tab (two live typers = keys sent twice). It is a notice with an expiry,
+  // not a stop: the one still publishing leads, the other waits, and as soon as
+  // the notice stops refreshing the waiting copy returns on its own.
   function standbyOrder() {
     try {
       const flag = window[GUARD_STANDBY];
       if (flag && Date.now() - flag.at < CONFIG.guard.standbyHoldMs) return flag;
-    } catch { /* sin acceso */ }
+    } catch { /* no access */ }
 
     try {
       if (window.top !== window) {
         const flag = window.top[GUARD_STANDBY];
         if (flag && Date.now() - flag.at < CONFIG.guard.standbyHoldMs) return flag;
       }
-    } catch { /* marco inaccesible */ }
+    } catch { /* inaccessible frame */ }
 
     return null;
   }
@@ -591,9 +590,9 @@
     try { if (window.top !== window) window.top[GUARD_STANDBY] = flag; } catch { /* sin acceso */ }
   }
 
-  // Una carrera viva no puede quedarse esperando a una copia que no escribe.
-  // Se reclama el lease y se pide el turno para esta copia durante unos segundos;
-  // si la otra copia siguiera tecleando, el indice avanzaria y no se llega aqui.
+  // A live race cannot wait for a copy that does not type. Claim the lease and
+  // request the turn for this copy for a few seconds; if the other copy were
+  // still typing, the index would advance and this path would not be reached.
   function takeTypingTurn(reason) {
     const now = Date.now();
     if (now - typingRescueAt < 1000) return false;
@@ -605,35 +604,35 @@
         const flag = { keep: INSTANCE_ID, reason: reason || 'live race rescue', at: Date.now() };
         window[GUARD_STANDBY] = flag;
         if (window.top !== window) window.top[GUARD_STANDBY] = flag;
-      } catch { /* sin acceso */ }
-      // No se adelanta tabPrimary: el rescate ya desbloquea standbySnapshot y
-      // refreshRole debe ver la transicion para anunciar el relevo en el log.
+      } catch { /* no access */ }
+      // tabPrimary is not advanced: the rescue already unblocks standbySnapshot
+      // and refreshRole must see the transition to announce the takeover in the log.
       log('The live race had no keys for a few seconds; taking the typing turn back.');
     });
     return true;
   }
 
-  // Reclama el lease sin bloquear el latido. Si otro claim de esta pestaña ya
-  // esta en vuelo, se comparte; si el lock esta ocupado, el siguiente latido
-  // vuelve a intentarlo.
+  // Claim the lease without blocking the heartbeat. If another claim from this
+  // tab is already in flight, it is shared; if the lock is busy, the next
+  // heartbeat retries.
   function requestTabLeaseClaim(reason, force) {
-    // No se pinta el rol desde aqui: refreshRole debe ver la transicion
-    // false -> true en su siguiente latido para anunciar el relevo. Adelantar
-    // tabPrimary borraba el aviso "takes the turn" y dejaba el panel mudo.
+    // Do not paint the role from here: refreshRole must see the false -> true
+    // transition on its next heartbeat to announce the takeover. Advancing
+    // tabPrimary erased the "takes the turn" notice and left the panel mute.
     return claimTabLeaseAtomic(reason, force);
   }
 
-  // Esta copia no manda teclas: o la eleccion de esta ventana ha dado el mando a
-  // otra copia, o la cola ha pedido el turno para el publicador que sigue vivo.
-  // Se vuelve a mirar como mucho cada 250 ms: lo justo para que dos copias
-  // recien inyectadas no manden teclas a la vez ni un instante de mas.
-  // Lectura pura del estado de standby, sin refreshRole/claimTabLease. La usan
-  // el panel y el diagnostico: observar no debe cambiar el rol de la pestaña.
+  // This copy sends no keys: either this window's election gave command to
+  // another copy, or the queue requested the turn for the publisher still alive.
+  // It is checked at most every 250 ms: just enough that two freshly injected
+  // copies never send keys together for even an instant.
+  // Pure read of standby state, without refreshRole/claimTabLease. Used by the
+  // panel and diagnostics: observing must not change the tab's role.
   function standbySnapshot() {
     const now = Date.now();
 
-    // Un rescate reciente manda sobre el lease y sobre el aviso de la cola: la
-    // carrera ya esta en marcha y quedarse sin teclas es una DQ segura.
+    // A recent rescue overrides the lease and the queue notice: the race is
+    // already running and losing its keys is a guaranteed DQ.
     if (typingRescueUntil > now && raceIsLive()) return false;
 
     if (!primaryRole || !tabPrimary) return true;
@@ -653,23 +652,22 @@
     return standbySnapshot();
   }
 
-  // WPM que el propio juego pinta en el HUD de la carrera: es el numero que se
-  // lleva el anti-cheat, asi que es el que manda. El HUD es .dash-metrics, con
-  // un list-item por metrica (rotulo en un span y valor en un span.h4); el
-  // rotulo es "WPM" (o "PPM" en NITROMATH).
+  // WPM the game itself paints in the race HUD: the number the anti-cheat reads,
+  // so it is the one that rules. The HUD is .dash-metrics, with one list-item per
+  // metric (label in a span and value in a span.h4); the label is "WPM" (or
+  // "PPM" in NITROMATH).
   //
-  // Hay mas de un .dash-metrics en la pagina: el overlay .race-results de la
-  // carrera anterior sigue en el DOM (oculto) con su WPM final. Quedarse con el
-  // primero leia ese numero viejo mientras el HUD vivo marcaba otro. Se busca
-  // el visible, fuera de resultados y, si existe, dentro del arbol de carrera.
-  // El HUD del juego se refresca una vez por segundo y esta funcion fuerza
-  // layout (querySelectorAll + getBoundingClientRect + getComputedStyle). Se
-  // llamaba hasta cuatro veces por segundo entre el panel y el guardia: ahora
-  // la primera lectura del tick vale para todas. La clave incluye el arranque y
-  // el cierre de la carrera, asi que un cambio de carrera invalida el memo sin
-  // tocar `resetRaceState` (que vive antes en el archivo).
-  // El HUD del juego se refresca una vez por segundo. Leerlo con mas frecuencia
-  // solo fuerza layout en la carrera sin traer un numero nuevo.
+  // There is more than one .dash-metrics on the page: the .race-results overlay
+  // from the previous race stays in the DOM (hidden) with its final WPM. Taking
+  // the first one read that old number while the live HUD showed another. Look
+  // for the visible one, outside results and, if it exists, inside the race
+  // tree. The game HUD refreshes once per second and this function forces layout
+  // (querySelectorAll + getBoundingClientRect + getComputedStyle). It used to be
+  // called up to four times per second between the panel and the guard: now the
+  // first read of the tick serves all. The key includes race start and end, so a
+  // race change invalidates the memo without touching `resetRaceState` (which
+  // lives earlier in the file). The game HUD refreshes once per second. Reading
+  // it more often only forces layout in the race without bringing a new number.
   const HUD_TTL_MS = 1000;
   let hudCacheAt = 0;
   let hudCacheKey = '';
@@ -713,19 +711,19 @@
     return null;
   }
 
-  // La calibracion del reloj necesita pares (hud, typed) del mismo instante:
-  // con el memo de 600 ms y el guardia cada 500 ms, la mitad de las muestras
-  // llegarian con el HUD de hace medio segundo y un `typed` fresco, corriendo
-  // el arranque estimado. Mientras queden muestras se lee el DOM de verdad; en
-  // cuanto `clockDone` se pone, vuelve el memo como en el panel.
+  // Clock calibration needs (hud, typed) pairs from the same instant: with the
+  // 600 ms memo and the guard every 500 ms, half the samples would arrive with a
+  // half-second-old HUD and a fresh `typed`, skewing the estimated start. While
+  // samples remain, read the DOM for real; once `clockDone` is set, the memo
+  // comes back as in the panel.
   function hudForGuard(typed) {
     return hudWpm(!session.clockDone && Number(typed) >= 50 && !session.endedAt);
   }
 
-  // El reloj del juego arranca en el semaforo; el nuestro, en la primera tecla
-  // aceptada. Cuando el bot tarda en arrancar, el panel marca 5-8% de mas. Con
-  // varias lecturas del HUD se estima el arranque real y se corrige una sola
-  // vez por carrera. Se aplica la mediana para que un HUD rezagado no mande.
+  // The game clock starts at the lights; ours at the first accepted key. When the
+  // bot starts late, the panel reads 5-8% high. Several HUD readings estimate the
+  // real start and correct it once per race. The median is used so a lagging HUD
+  // does not dominate.
   function calibrateRaceClock(now, hud, typed) {
     if (session.clockDone || !session.startedAt || session.endedAt) return;
     if (!Number.isFinite(hud) || hud < 40 || hud > 220) return;
@@ -746,32 +744,32 @@
     if (Math.abs(median) < 150) return;
 
     session.startedAt += median;
-    // Marca para que el gobernador sepa que el arranque cambio mientras podia
-    // estar esperando: el bucle de teclas recalcula su recorte al despertar.
+    // Mark so the governor knows the start changed while it may have been
+    // waiting: the key loop recalculates its trim when it wakes.
     session.clockShiftAt = Date.now();
     log(`Race clock aligned to the game: ${median > 0 ? '+' : ''}${Math.round(median)} ms (game ${Math.round(hud)} WPM).`);
   }
 
-  // Techo de WPM: una marca humana dura. Con la 5.0.0 no hay ningun ritmo que
-  // pueda superarlo por diseno, asi que este numero es solo una red de
-  // seguridad (carrera rota, copia duplicada, contador desbocado).
+  // WPM ceiling: a hard human mark. With 5.0.0 no pace can exceed it by design,
+  // so this number is only a safety net (broken race, duplicate copy, runaway
+  // counter).
   function wpmCeiling() {
     return CONFIG.guard.maxWpmLegit;
   }
 
-  // El guardia no puede dejar la carrera viva sin teclas: eso es una DQ segura.
-  // Marca el hueco y la carrera se termina al ritmo normal (mas lento por
-  // carefulRaces); despues el bucle espera el descanso. Antes ponia
-  // abandonRace=true y volvia sin teclear, justo el fallo que buscabamos.
+  // The guard cannot leave a live race without keys: that is a guaranteed DQ.
+  // It marks the gap and the race finishes at normal pace (slower through
+  // carefulRaces); then the loop waits out the break. It used to set
+  // abandonRace=true and return without typing, exactly the failure being hunted.
   function guardStop(reason) {
-    if (session.breakUntil > Date.now()) return;   // ya hay un hueco abierto
+    if (session.breakUntil > Date.now()) return;   // a gap is already open
 
     guardCooldown(reason);
     log('Race flagged by the guard: finishing it at a careful pace, then the break starts.');
   }
 
-  // Cooldown del guardia: se termina la carrera en curso -dejarla sin teclas
-  // seria una DQ- y se alarga el hueco entre carreras. Nunca para el bot.
+  // Guard cooldown: finish the current race (leaving it without keys would be a
+  // DQ) and lengthen the gap between races. It never stops the bot.
   function guardCooldown(reason) {
     if (session.breakUntil > Date.now()) return;
 
@@ -789,38 +787,38 @@
   function guardCheck() {
     if (!CONFIG.guard.enabled) return;
 
-    // El guardia no necesita mas de dos lecturas por segundo: el HUD del juego
-    // se refresca una vez por segundo.
+    // The guard needs no more than two reads per second: the game HUD refreshes
+    // once per second.
     const now = Date.now();
     if (now - guardLastCheckAt < 500) return;
     guardLastCheckAt = now;
 
-    // La orden de espera de la cola (dos publicadores alternando) se aplica en el
-    // bucle: aqui no se corta nada, solo se deja de contar la carrera mientras el
-    // HUD venga de otra copia.
+    // The queue's standby order (two publishers alternating) is applied in the
+    // loop: nothing is cut here, the race is just not counted while the HUD comes
+    // from another copy.
     if (standbyActive()) {
       guardSamples.length = 0;
       return;
     }
 
-    // Parado el script no escribe: no hay nada que vigilar.
+    // A stopped script does not write: there is nothing to watch.
     if (session.stopped) {
       guardSamples.length = 0;
       guardPaceAtStart = null;
       return;
     }
 
-    // Dos copias en la misma pagina: la eleccion decide (una escribe, la otra
-    // espera en silencio). Aqui no se para nada; el aviso lo da refreshRole().
+    // Two copies on the same page: the election decides (one writes, the other
+    // waits silently). Nothing is stopped here; refreshRole() gives the notice.
     if (!refreshRole()) {
       guardSamples.length = 0;
       guardPaceAtStart = null;
       return;
     }
 
-    // El guardia juzga lo TECLEADO por esta copia. El nitro regala caracteres
-    // que no salieron de aqui: contarlos disparaba la media muy por encima del
-    // techo y abortaba una carrera buena justo despues de usarlo.
+    // The guard judges what THIS copy TYPED. Nitro gives away characters that did
+    // not come from here: counting them pushed the average far above the ceiling
+    // and aborted a good race right after using it.
     const typed = Math.max(0, session.chars - session.nitroChars);
 
     if (!session.startedAt || typed <= 0) {
@@ -840,11 +838,10 @@
       return;
     }
 
-    // Ritmo cambiado a mitad de carrera: la media del juego arrastra el ritmo
-    // anterior y el HUD se queda por las nubes un buen rato, asi que el guardia
-    // no juzga esa carrera. Con un solo ritmo ya no se cambia, pero la
-    // proteccion se queda: si algun dia vuelve a haber mas de uno, esto evita
-    // un falso positivo.
+    // Pace changed mid-race: the game average carries the previous pace and the
+    // HUD stays sky-high for a while, so the guard does not judge that race. With
+    // a single pace it no longer changes, but the protection stays: if there is
+    // ever more than one again, this avoids a false positive.
     if (guardPaceAtStart === null) guardPaceAtStart = session.pace;
     if (guardPaceAtStart !== session.pace) {
       guardSamples.length = 0;
@@ -853,17 +850,16 @@
 
     const minutes = (now - session.startedAt) / 60000;
 
-    // Lo que ha tecleado ESTA copia desde que arranco el reloj. El indice de la
-    // leccion no vale: tras una recarga en mitad de carrera arranca por el medio
-    // y dividir ese indice por un tiempo de dos segundos daba un WPM de cinco
-    // cifras (fue lo que disparaba el guardia nada mas empezar). Ademas se acota
-    // a las teclas que esta copia ha mandado de verdad: la leccion la puede
-    // estar moviendo otra copia y eso no es nuestro WPM.
+    // What THIS copy has typed since the clock started. The lesson index is no
+    // good: after a mid-race reload it starts in the middle and dividing that
+    // index by a two-second time gave a five-figure WPM (what set the guard off
+    // right at the start). It is also capped to the keys this copy actually sent:
+    // another copy may be moving the lesson and that is not our WPM.
     const elapsedIdx = clamp(session.pos - (session.startIndex | 0), 0, typed);
     const posWpm = minutes > 0.02 && elapsedIdx > 0 ? (elapsedIdx / 5) / minutes : 0;
     const typedWpm = minutes > 0.02 ? ((session.correct - session.nitroChars) / 5) / minutes : 0;
-    // Lo que el HUD puede marcar por encima de nosotros sin que haya otra copia:
-    // los caracteres del nitro son del juego y tambien entran en su media.
+    // What the HUD can show above ours without another copy: nitro characters
+    // belong to the game and also enter its average.
     const nitroWpm = minutes > 0.02 ? (session.nitroChars / 5) / minutes : 0;
 
     const own = Math.max(typedWpm, posWpm);
@@ -889,13 +885,13 @@
       };
     }
 
-    // El HUD del juego muy por encima del techo con la medida propia dentro: el
-    // numero que sube no son las teclas de esta copia. El margen es ancho a
-    // proposito: el HUD redondea y arranca su reloj en el semaforo, asi que 121
-    // con 112 reales es normal y avisar de eso solo asustaria. Se avisa (una vez
-    // cada medio minuto) y se sigue: las teclas de aqui son legales y estan
-    // capadas, y cortar la carrera solo dejaria la leccion a medias. Las copias
-    // duplicadas de verdad las resuelve la eleccion y el aviso de la cola.
+    // The game HUD far above the ceiling while our own measure is inside: the
+    // rising number is not this copy's keys. The margin is wide on purpose: the
+    // HUD rounds and starts its clock at the lights, so 121 against a real 112 is
+    // normal and warning about it would only scare. Warn (once every half minute)
+    // and continue: the keys here are legal and capped, and cutting the race would
+    // only leave the lesson half done. Real duplicate copies are resolved by the
+    // election and the queue notice.
     if (hud !== null && hud > Math.max(ceiling, own + nitroWpm) * 1.15 && own <= ceiling) {
       if (now - hudWarnedAt > 30000) {
         hudWarnedAt = now;
@@ -905,16 +901,15 @@
       return;
     }
 
-    // Lo que se juzga son las cuentas de ESTA copia. El HUD del juego redondea
-    // y arranca su reloj en el semaforo, asi que marca 1-3 WPM por encima del
-    // trabajo real: usarlo aqui paraba carreras buenas (121 en pantalla con
-    // 118 medidos y el techo en 120). El HUD queda para el aviso de arriba, que
-    // es donde de verdad aporta.
+    // What is judged is THIS copy's numbers. The game HUD rounds and starts its
+    // clock at the lights, so it reads 1-3 WPM above the real work: using it here
+    // stopped good races (121 on screen with 118 measured and the ceiling at 120).
+    // The HUD stays for the warning above, where it truly helps.
     guardSamples.push(own);
     if (guardSamples.length > CONFIG.guard.samples) guardSamples.shift();
 
-    // Un valor disparatado del propio reloj para en seco; uno por encima del
-    // techo tiene que repetirse en las ultimas muestras.
+    // A wild value from our own clock stops at once; one above the ceiling must
+    // repeat across the latest samples.
     if (own >= ceiling * CONFIG.guard.absurdFactor) {
       guardStop(`${own.toFixed(0)} WPM during the race (ceiling ${Math.round(ceiling)} · pace ${session.pace.toUpperCase()})`);
       return;
@@ -924,4 +919,4 @@
       guardStop(`sustained WPM of ${Math.round(Math.min(...guardSamples))}-${Math.round(own)} (ceiling ${Math.round(ceiling)} · pace ${session.pace.toUpperCase()})`);
     }
   }
-
+

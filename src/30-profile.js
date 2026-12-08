@@ -2,9 +2,9 @@
   /* ==========================================================================
    * 3. PROFILE: WPM AND ACCURACY PER SESSION
    * ========================================================================== */
-  // localStorage puede estar bloqueado (modo privado, politicas del sitio).
-  // Un getItem que lanza no puede tumbar el script entero: se degrada a
-  // memoria y todo lo que dependa de el se comporta como recien instalado.
+  // localStorage may be blocked (private mode, site policies).
+  // A getItem that throws cannot take down the whole script: it degrades to
+  // memory and everything depending on it behaves like a fresh install.
   let storageWriteWarned = false;
   function warnStorageWriteFailure() {
     if (storageWriteWarned) return;
@@ -52,17 +52,17 @@
     const hit = countReadCache.get(key);
     if (hit && now - hit.at < 500) return hit.value;
     const parsed = parseInt(disk.get(key, '') || '', 10);
-    // 0 es un valor valido: es el estado "sin ciclo" y hace que el primer
-    // advanceSessions empiece en 1. Un valor corrupto tambien cae a 0; devolver
-    // 1 retrasaba el reinicio de la serie hasta que el contador volvia a 1.
+    // 0 is a valid value: it is the "no cycle" state and makes the first
+    // advanceSessions start at 1. A corrupt value also falls back to 0; returning
+    // 1 delayed the series restart until the counter returned to 1.
     const value = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
     countReadCache.set(key, { at: now, value });
     return value;
   }
 
-  // Escribir de verdad, no preguntar si se puede: un almacenamiento bloqueado
-  // (modo privado, permisos) es lo primero que hay que descartar cuando la tanda
-  // se olvida de todo entre recarga y recarga. Va en el informe de diagnostico.
+  // Write for real, do not ask whether it is allowed: blocked storage
+  // (private mode, permissions) is the first thing to rule out when the session
+  // forgets everything between reloads. It goes in the diagnostic report.
   function storageUsable() {
     const probe = `${KEYS.session}:probe`;
     try {
@@ -75,19 +75,19 @@
     }
   }
 
-  // Datos que el propio sitio guarda del jugador en `localStorage.persist:nt`
-  // (redux-persist serializa `user` como texto). Los usa el script de
-  // estadisticas del juego y son de solo lectura: aqui sirven para el
-  // `rewardCountdown` de la Mystery Box y para el nombre/ID del corredor.
+  // Data the site itself stores for the player in `localStorage.persist:nt`
+  // (redux-persist serializes `user` as text). The game's stats script uses it
+  // and it is read-only here: it feeds the Mystery Box `rewardCountdown` and
+  // the racer name/ID.
   let siteUserAt = 0;
   let siteUserValue = null;
   let siteUserRaw = null;
 
-  // Lectura unica del JWT del sitio. `player_token` puede estar como JWT crudo,
-  // con comillas (la app lo guardo con JSON.stringify) o con el prefijo
-  // "Bearer": las tres formas se aceptan aqui y en ningun otro sitio. Antes se
-  // parseaba en tres funciones y la de la Mystery Box leia el valor crudo, asi
-  // que mandaba comillas en la cabecera Authorization.
+  // Single read of the site JWT. `player_token` may be a raw JWT, quoted (the
+  // app saved it with JSON.stringify) or prefixed with "Bearer": all three
+  // forms are accepted here and nowhere else. It used to be parsed in three
+  // functions and the Mystery Box one read the raw value, so it sent quotes in
+  // the Authorization header.
   function readToken() {
     const raw = disk.get('player_token', '');
     return String(raw || '').replace(/^"|"$/g, '').replace(/^Bearer\s+/i, '');
@@ -102,12 +102,12 @@
       const claims = JSON.parse(atob(padded));
       return claims && typeof claims === 'object' ? claims : null;
     } catch {
-      return null;   // token ilegible o almacenamiento bloqueado
+      return null;   // unreadable token or blocked storage
     }
   }
 
-  // Tiempo que le queda al token de sesion del sitio (`player_token`). Se cachea
-  // un segundo: el panel se repinta muchas veces por carrera y el JWT no cambia.
+  // Time left on the site session token (`player_token`). It is cached for one
+  // second: the panel repaints many times per race and the JWT does not change.
   let sessionExpAt = 0;
   let sessionExpReadAt = 0;
   function sessionExpiryAt() {
@@ -127,8 +127,8 @@
 
     try {
       const raw = persistRaw();
-      // `persist:nt` puede ser grande. Si el texto no cambio, el objeto cacheado
-      // sigue siendo valido: no hay que volver a parsearlo cada pocos segundos.
+      // `persist:nt` can be large. If the text did not change, the cached object
+      // is still valid: no need to parse it again every few seconds.
       if (raw === siteUserRaw) {
         siteUserAt = now;
         return siteUserValue;
@@ -149,16 +149,16 @@
   /* ==========================================================================
    * 3a. PERFIL DE RITMO Y PREFERENCIAS
    * ========================================================================== */
-  // Tres perfiles DENTRO del sobre legitimo: los tres gastan la misma cadencia
-  // humana y los tres quedan por debajo del techo duro. Lo unico que cambian es
-  // el rango del que se sortea el objetivo de cada sesion, para poder bajar el
-  // ritmo en una cuenta nueva (soft) o apretar un poco en la tuya (fast, topado a
-  // un WPM del techo). No es un modo rapido: el antiguo BLATANT sigue borrado.
-  // El perfil del medio se llama BALANCED: es el rango calibrado de la cuenta.
-  // Antes se llamaba «normal», y ese nombre se lee todavia como balanced para
-  // que una preferencia vieja en disco no caiga al perfil por defecto.
-  // Temas del panel. El orden es el de la rejilla de TUNE y el primero es el
-  // que se pinta en una instalacion nueva.
+  // Three profiles INSIDE the legitimate envelope: all three spend the same
+  // human cadence and all three stay under the hard ceiling. The only thing
+  // they change is the range the session target is drawn from, so a new account
+  // can run slower (soft) or a little tighter on yours (fast, capped one WPM
+  // under the ceiling). It is not a fast mode: the old BLATANT mode is still
+  // removed. The middle profile is BALANCED: the account's calibrated range.
+  // It used to be called "normal", and that name is still read as balanced so
+  // an old preference on disk does not fall back to the default profile.
+  // Panel themes. The order matches the TUNE grid and the first one is painted
+  // on a new install.
   const THEMES = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   const THEME_LABELS = {
     carbon: 'Carbon',
@@ -190,11 +190,10 @@
   const RGB_RACE_MODES = ['static', 'border', 'full'];
   const PANEL_DENSITIES = ['comfortable', 'compact'];
   const PANEL_SCALES = [100, 115];
-  // Tres niveles de movimiento: calm solo deja transiciones de color, standard
-  // conserva entradas y hoveres sin bucles, full anade los bucles ambientales
-  // (escáner de la cabecera, anillo del estado, ecualizador de la tarjeta Live).
-  // El sistema operativo manda por encima de los tres: prefers-reduced-motion
-  // apaga tambien full.
+  // Three motion levels: calm keeps only color transitions, standard keeps
+  // entries and hovers without loops, full adds the ambient loops (header
+  // scanner, status ring, Live card equalizer). The OS wins over all three:
+  // prefers-reduced-motion also turns full off.
   const PANEL_MOTIONS = ['calm', 'standard', 'full'];
 
   function normalizeVisualColor(value, fallback) {
@@ -249,10 +248,10 @@
     return true;
   }
 
-  // @property no se registra dentro de un shadow root: el navegador lo ignora
-  // y --nt-hue salta de 0 a 360 en seco, que es quedarse en rojo/amarillo.
-  // CSS.registerProperty lo registra en el documento y los dos paneles lo
-  // heredan; no depende de inyectar estilos ni del CSP de la pagina.
+  // @property is not registered inside a shadow root: the browser ignores it
+  // and --nt-hue jumps from 0 to 360 abruptly, which leaves it red/yellow.
+  // CSS.registerProperty registers it on the document and both panels inherit
+  // it; it does not depend on injected styles or the page CSP.
   function registerThemeProperties() {
     try {
       if (window.__ntaThemeProps || !window.CSS || typeof CSS.registerProperty !== 'function') return;
@@ -277,14 +276,14 @@
     const saved = disk.get(KEYS.paceProfile);
     const name = saved === 'normal' ? 'balanced' : saved;
     if (!PACE_PROFILES[name]) return 'balanced';
-    // La migracion se escribe: lo guardado con el nombre viejo no vuelve a
-    // aparecer en una exportacion de la configuracion.
+    // The migration is written: whatever was saved under the old name does not
+    // reappear in a config export.
     if (name !== saved) disk.set(KEYS.paceProfile, name);
     return name;
   })();
 
-  // Rango leido del API de stats. `null` = nunca se ha leido y manda el rango
-  // escrito a mano en PACE_PROFILES.balanced.
+  // Range read from the stats API. `null` = never read, so the range written
+  // by hand in PACE_PROFILES.balanced wins.
   let calibratedRange = (() => {
     try {
       const raw = JSON.parse(disk.get(KEYS.calibratedRange, 'null'));
@@ -302,8 +301,8 @@
     return null;
   })();
 
-  // Media de precision leida del API. `null` = nunca se ha leido y manda el
-  // 96-98 escrito a mano.
+  // Average accuracy read from the API. `null` = never read, so the hand-written
+  // 96-98 wins.
   // The profile is declared after the ceiling restore: the goal series can
   // only be reshuffled once it exists.
   let goalSeriesReady = false;
@@ -320,18 +319,18 @@
   // and reset when the account changes; the race frame reads it through the
   // session snapshot, never from a constant.
   let accountPaceAverage = 0;
-  // Una cuenta nueva debe leer su historico completo antes de la primera
-  // carrera; applyPrefs puede dejar un rango con la media corta de persist:nt,
-  // pero el mensual es el que demuestra si la cuenta es de 100 o de 50.
+  // A new account must read its full history before the first race; applyPrefs
+  // can leave a range from the short persist:nt average, but the monthly average
+  // is what shows whether the account is 100 or 50.
   let calibrationNeedsAccountRead = false;
-  // Estado de la ultima lectura de cuenta. Vive aqui, antes de applyPrefs:
-  // ensureCalibrationAccount puede limpiar el rango en el arranque.
+  // State of the last account read. It lives here, before applyPrefs:
+  // ensureCalibrationAccount can clear the range at boot.
   let calibrationError = '';
   let calibrationFailures = 0;
   let calibrationRetryAt = 0;
   let calibrationRaceMark = 0;
-  // El banco escribe localStorage a mano; la recarga por cambio de cuenta se
-  // puede silenciar unos segundos para no cortar una prueba a mitad.
+  // The bench writes localStorage by hand; the reload triggered by an account
+  // switch can be muted for a few seconds so it does not cut a test in half.
   let accountReloadMutedUntil = 0;
 
   let calibratedAccuracy = (() => {
@@ -351,14 +350,14 @@
     return null;
   })();
 
-  // La calibracion de localStorage es del navegador, no de la cuenta. Si en
-  // este navegador se entra con otra cuenta, el rango de la anterior no puede
-  // seguir mandando: se borra una vez y se vuelve a leer la cuenta actual.
+  // The localStorage calibration belongs to the browser, not the account. If
+  // another account signs in on this browser, the previous range cannot keep
+  // winning: it is cleared once and the current account is read again.
   function readAccountIdentity() {
     const user = siteUser(0) || {};
     const claims = jwtClaims() || {};
-    // El token es la sesion que el juego esta usando ahora; `persist:nt`
-    // puede seguir unos instantes con el usuario anterior tras un login.
+    // The token is the session the game is using now; `persist:nt` can still
+    // hold the previous user for a moment after login.
     const id = claims.sub ?? claims.userID ?? claims.userId ?? claims.username
       ?? user.userID ?? user.userId ?? user.user_id ?? user.id
       ?? user.username ?? user.userName;
@@ -410,8 +409,8 @@
     } catch {
       /* corrupt preferences: the automatic path below still applies */
     }
-    // El techo vuelve al historico: el de la cuenta anterior no puede seguir
-    // mandando sobre esta.
+    // The ceiling returns to the historical value: the previous account's
+    // ceiling cannot keep winning over this one.
     CONFIG.wpm.hardCap = Number(CONFIG.calibration.ceilingMin) || 120;
     CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
     accountStats = null;
@@ -468,16 +467,16 @@
     dayHistCacheAt = 0;
   }
 
-  // Devuelve true cuando la cuenta guardada no es la actual. En ese caso el
-  // arranque no puede aplicar el rango viejo; applyPrefs lee despues
-  // `persist:nt` de la cuenta nueva y crea el objetivo correcto.
+  // Returns true when the saved account is not the current one. In that case
+  // boot cannot apply the old range; applyPrefs then reads `persist:nt` for the
+  // new account and creates the correct target.
   function ensureCalibrationAccount() {
     const id = readAccountIdentity();
     if (!id) return false;
     const stored = disk.get(KEYS.calibrationAccount, '');
     if (stored === id) {
-      // Tras actualizar el userscript se vuelve a leer el historico completo
-      // antes de la siguiente carrera, no solo la media corta del perfil.
+      // After a userscript update the full history is read again before the
+      // next race, not just the short profile average.
       if (calibratedRange && disk.get(KEYS.calibrationVersion, '') !== VERSION) {
         calibrationNeedsAccountRead = true;
       }
@@ -495,16 +494,16 @@
     if (id) disk.set(KEYS.calibrationAccount, id);
   }
 
-  // El `avgSpeed` del perfil es una ventana corta. Cuando el bot ha corrido
-  // por debajo, esa ventana se queda en 30-40 aunque el top siga en 230. Un
-  // objetivo que solo mire esa media se retroalimenta: cada carrera baja la
-  // media y la media baja el objetivo. El techo duro nacia de una constante
-  // (120) y con el la calibracion era un adorno: `wpmRangeFor` recortaba el
-  // centro al techo y una cuenta de 230 escribia a 119 para siempre. Ahora el
-  // techo se deriva del top, justo por debajo de la marca de la propia cuenta,
-  // y sigue siendo un techo de verdad: el planificador no pasa de el, el
-  // gobernador frena la carrera que lo toque y el guardia aborta si el HUD del
-  // juego se pasa. Sin cuenta leida manda el 120 historico.
+  // The profile `avgSpeed` is a short window. When the bot has run below it,
+  // that window sits at 30-40 even if the top stays at 230. A target that only
+  // looks at that average feeds back on itself: every race lowers the average
+  // and the average lowers the target. The hard ceiling used to come from a
+  // constant (120) and calibration was decoration: `wpmRangeFor` clipped the
+  // center to the ceiling and a 230 account typed at 119 forever. Now the
+  // ceiling is derived from the top, just below the account's own mark, and it
+  // is still a real ceiling: the planner does not go above it, the governor
+  // slows a race that touches it and the guard aborts if the game HUD goes
+  // over. Without an account read the historical 120 wins.
   function ceilingFor(top) {
     const floor = clamp(wpmInt(CONFIG.calibration.ceilingMin) || 120, 120, 400);
     const max = Math.max(floor, wpmInt(CONFIG.calibration.ceilingMax) || 300);
@@ -514,9 +513,9 @@
     return clamp(Math.round(best * share), floor, max);
   }
 
-  // Aplica el techo y lo guarda con el top del que salio: al recargar se vuelve
-  // a derivar del mismo dato en vez de confiar en un numero suelto que pudo
-  // dejar otra cuenta.
+  // Applies the ceiling and saves it with the top it came from: on reload it is
+  // derived again from the same value instead of trusting a loose number
+  // another account may have left.
   // The ceiling is hard and wins over the ratchet: when the account top drops,
   // the saved range is trimmed to the new ceiling. Without this the panel kept
   // advertising 190-202 and a target of 196 while the governor typed ~130, so
@@ -560,8 +559,8 @@
     }
     const cap = ceilingFor(best);
     CONFIG.wpm.hardCap = cap;
-    // El guardia compara el HUD del juego con este numero: si el techo sube y el
-    // tripwire se queda en 120, la primera carrera rapida aborta sola.
+    // The guard compares the game HUD with this number: if the ceiling rises
+    // and the tripwire stays at 120, the first fast race aborts by itself.
     CONFIG.guard.maxWpmLegit = cap;
     disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(best), cap, at: Date.now() }));
     if (cap !== previous) {
@@ -571,8 +570,8 @@
     return { cap, previous, changed: cap !== previous, trimmed };
   }
 
-  // Arranque: el techo guardado se vuelve a derivar de su top. Si el tope cambio
-  // de formula, se recalcula; si no hay nada guardado, manda el 120.
+  // Boot: the saved ceiling is derived again from its top. If the ceiling
+  // formula changed it is recalculated; if nothing is saved, 120 wins.
   (function restoreCeiling() {
     try {
       const raw = JSON.parse(disk.get(KEYS.wpmCeiling, 'null'));
@@ -584,8 +583,9 @@
     } catch { /* sin techo guardado */ }
   })();
 
-  // El suelo del top solo puede subir el objetivo. Para bajarlo esta el custom
-  // o el reset explicito: asi una media corta nunca arrastra la calibracion.
+  // The top floor can only raise the target. Lowering it is what custom or an
+  // explicit reset is for: that way a short average never drags calibration
+  // down.
   function applyCalibratedRange(value, options = {}) {
     let range = wpmRangeFor(value);
     if (!range) return { applied: false, range: calibratedRange, blocked: false };
@@ -594,16 +594,16 @@
     if (options.allowLower !== true && previous !== null && range.center < previous - 0.5) {
       return { applied: false, range: calibratedRange, blocked: true };
     }
-    // Subida por pasos: pasar de 104 a 196 en una carrera pone en el historial
-    // de la cuenta un salto que ninguna persona hace. Cada calibracion (al
-    // cerrar una carrera o cada 5 min) puede subir hasta un 25%
-    // (`climbedCenter`), asi que la cuenta llega al objetivo del top en tres
-    // lecturas. El override manual va exacto: si el dueno lo escribe, es su
-    // decision.
+    // Step climb: going from 104 to 196 in one race puts a jump in the account
+    // history no person makes. Each calibration (at race close or every 5 min)
+    // can rise up to 25% (`climbedCenter`), so the account reaches the top
+    // target in three reads. A manual override goes exact: if the owner types
+    // it, that is their decision.
     if (options.allowLower !== true && previous !== null) {
       const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
       if (capped !== range.center) range = wpmRangeFor(capped) || range;
     }
+    range = boundRangeToTop(range, accountStats && accountStats.bestWpm);
     calibratedRange = range;
     disk.set(KEYS.calibratedRange, JSON.stringify(range));
     return { applied: true, range, blocked: false };
@@ -653,10 +653,10 @@
     const cap = Number.isFinite(CONFIG.wpm.hardCap) ? CONFIG.wpm.hardCap : 120;
     const floor = Math.max(1, Number(CONFIG.calibration.minWpm) || 15);
 
-    // Con una media de cuenta, los tres perfiles se mueven alrededor de ELLA:
-    // soft baja media anchura, fast sube media anchura y balanced se queda en
-    // el centro. Antes soft/fast eran 98-108/110-119 fijos: una cuenta de 43
-    // que tocara fast saltaba a 90+ y eso es justo lo que hay que evitar.
+    // With an account average, all three profiles move around IT: soft drops
+    // half a width, fast rises half a width and balanced stays at the center.
+    // soft/fast used to be fixed 98-108/110-119: an account at 43 that touched
+    // fast jumped to 90+ and that is exactly what must be avoided.
     if (CONFIG.calibration.auto && calibratedRange) {
       const width = Math.max(0, calibratedRange.max - calibratedRange.min);
       const shift = name === 'soft'
@@ -673,13 +673,13 @@
     return { min: Math.min(min, max), max };
   }
 
-  // Version del objeto autoTyperPrefs. La lectura sigue aceptando objetos sin
-  // `schema` (instalaciones antiguas): los campos nuevos se rellenan con su
-  // valor seguro y el siguiente guardado ya escribe la version actual.
+  // autoTyperPrefs object version. The reader still accepts objects without
+  // `schema` (old installs): new fields are filled with their safe value and
+  // the next save writes the current version.
   const PREFS_SCHEMA = 2;
 
-  // Interruptores que antes vivian solo en CONFIG: apagar uno desde el panel se
-  // perdia en la siguiente recarga. Ahora se guardan en autoTyperPrefs.
+  // Switches that used to live only in CONFIG: turning one off from the panel
+  // was lost on the next reload. They are now saved in autoTyperPrefs.
   function readPrefs() {
     let saved = null;
     try {
@@ -690,9 +690,9 @@
     if (!saved || typeof saved !== 'object') saved = {};
 
     const flag = (key) => (typeof saved[key] === 'boolean' ? saved[key] : true);
-    // Una instalacion vieja (schema 1) no tenia el interlock: se lee apagado,
-    // su comportamiento de antes, hasta su primer guardado. Desde schema 2 se
-    // estrena activado, porque solo retiene carreras ocultas sin audio.
+    // An old install (schema 1) had no interlock: it is read as off, its
+    // previous behavior, until its first save. From schema 2 it starts on,
+    // because it only holds back hidden races without audio.
     const schema = Math.max(1, Number(saved.schema) || 1);
     return {
       schema,
@@ -705,8 +705,8 @@
       afkRequireKeepAlive: schema >= 2
         ? saved.afkRequireKeepAlive !== false
         : saved.afkRequireKeepAlive === true,
-      // Ausente en instalaciones viejas: se estrena activado porque solo actua
-      // ante la correlacion freeze -> DQ, no en una carrera normal.
+      // Absent in old installs: it starts on because it only acts on the
+      // freeze -> DQ correlation, not in a normal race.
       afkFreezeGuard: saved.afkFreezeGuard !== false,
       notifications: saved.notifications === true,
       useNitro: flag('useNitro'),
@@ -753,9 +753,9 @@
     }));
   }
 
-  // AFK se cambia en el iframe de la carrera (TUNE) o en el garaje (ventana
-  // superior). El objeto de prefs puede tener otros ajustes que esta ventana no
-  // conoce; se fusiona solo esta clave para no pisarlos.
+  // AFK is changed in the race iframe (TUNE) or in the garage (top window).
+  // The prefs object can hold other settings this window does not know; only
+  // this key is merged so they are not overwritten.
   function saveQueuePref(key, next) {
     let saved = {};
     try {
@@ -764,8 +764,9 @@
     } catch {
       saved = {};
     }
-    // Se fusiona una sola clave para no pisar ajustes que la otra ventana
-    // conoce y esta no. El schema sube al guardar, sin tocar el resto.
+    // Only one key is merged so settings the other window knows and this one
+    // does not are not overwritten. The schema rises on save without touching
+    // the rest.
     saved.schema = PREFS_SCHEMA;
     saved[key] = next === true;
     try { return disk.set(KEYS.prefs, JSON.stringify(saved)); } catch { return false; }
@@ -781,8 +782,8 @@
     return saveQueuePref('keepAlive', next);
   }
 
-  // Se aplica ANTES de que se sortee la serie de WPM: el rango del perfil entra
-  // en la firma de la serie, asi que cambiarlo rehace los objetivos solo.
+  // Applied BEFORE the WPM series is drawn: the profile range is part of the
+  // series signature, so changing it remakes the targets by itself.
   ensureCalibrationAccount();
   (function applyPrefs() {
     const prefs = readPrefs();
@@ -798,22 +799,24 @@
     CONFIG.useNitro = prefs.useNitro;
     CONFIG.nitroStrategy = prefs.nitroStrategy;
     CONFIG.challenges.enabled = prefs.challenges;
-    // La calibracion no es un modo que se pueda apagar: el ritmo SIEMPRE sale
-    // de las estadisticas de la cuenta. Se ignora cualquier `false` viejo y se
-    // conserva el interruptor guardado solo por compatibilidad.
+    // Calibration is not a mode that can be turned off: pace ALWAYS comes from
+    // the account stats. Any old `false` is ignored and the saved switch is
+    // kept only for compatibility.
     CONFIG.calibration.auto = true;
     CONFIG.calibration.customWpm = prefs.customWpm;
     CONFIG.calibration.customAccuracy = prefs.customAccuracy;
     CONFIG.challenges.selector = disk.get(KEYS.challengeSelector, '') || '';
 
-    // Primera foto SIN esperar al fetch: el garaje ya dejo avgSpeed y
-    // highestSpeed en persist:nt. El override manual manda; si no hay, la
-    // media corta solo puede subir el rango, nunca pisar uno mas alto. Antes
-    // esta linea sobreescribia 110-116 con un avgSpeed de 38 en cada recarga.
+    // First snapshot WITHOUT waiting for the fetch: the garage already left
+    // avgSpeed and highestSpeed in persist:nt. The manual override wins; if
+    // there is none, the short average can only raise the range, never overwrite
+    // a higher one. Before, this line overwrote 110-116 with an avgSpeed of 38
+    // on every reload.
     const persisted = readPersistedUser();
     if (CONFIG.calibration.auto) {
-      // El techo va ANTES del rango: con el techo viejo (120) el centro que sale
-      // del top se recortaba y la cuenta volvia a escribir a 119 al recargar.
+      // The ceiling goes BEFORE the range: with the old ceiling (120) the center
+      // from the top was clipped and the account went back to typing at 119 on
+      // reload.
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
       const manual = customWpm();
       if (manual) {
@@ -821,12 +824,12 @@
       } else if (persisted) {
         const pace = effectivePaceCenter(persisted);
         accountPaceAverage = pace.average || persisted.wpm || 0;
-        // Sin media leida no hay objetivo que ensenar: el panel no inventa un
-        // target detras del que no hay ritmo.
+        // Without a read average there is no target to show: the panel does not
+        // invent a target the pace cannot back.
         if (pace.center) applyCalibratedRange(pace.center);
         if (!accountStats) accountStats = { ...persisted, targetWpm: pace.center || persisted.wpm };
-        // La misma coherencia al recargar: el target que se enseña es el del
-        // rango calibrado, no un centro que el trinquete pudo bloquear.
+        // Same consistency on reload: the target shown is the calibrated
+        // range's, not a center the ratchet may have blocked.
         if (accountStats && calibratedRange
           && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
           accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
@@ -845,9 +848,9 @@
   })();
 
   function series(key, count, min, max, pace = '') {
-    // El perfil forma parte de la firma: dos perfiles pueden compartir rango
-    // (balanced calibrado y otro futuro), y la serie no debe reutilizarse como
-    // si sus objetivos fueran del mismo ritmo.
+    // The profile is part of the signature: two profiles can share a range
+    // (calibrated balanced and some future one), and the series must not be
+    // reused as if its targets belonged to the same pace.
     const signature = `${pace}:${count}:${min}:${max}`;
     let stored = null;
     try {
@@ -952,10 +955,10 @@
 
   function sessionRampWpm(races = session ? session.races : 0) {
     const start = sessionPaceStart();
-    // A ratchet that saved a lower target must not make the first race slower
-    // than the account's own average. The target can only pull the session up
-    // from where the account already is.
-    const target = Math.max(Number(sessionTargetWpm()) || 0, start);
+    // The session target is already bounded by the account. A manual WPM below
+    // the average and a no-headroom account both need that lower value planned
+    // as-is; ramping up to `start` would paint a target the race never uses.
+    const target = Number(sessionTargetWpm()) || 0;
     return paceRampTarget(start, target, Number(races) + 1, CONFIG.calibration.rampRaces);
   }
 
@@ -1058,9 +1061,9 @@
     }
   }
 
-  // Cambio de perfil en caliente: reajusta el rango y vuelve a sortear la serie
-  // de objetivos (la firma guardada en disco deja de coincidir y series() la
-  // regenera sola). No toca la precision ni el historial.
+  // Hot profile switch: adjusts the range and draws the target series again
+  // (the signature saved on disk stops matching and series() regenerates it).
+  // It does not touch accuracy or history.
   function setPaceProfile(name, options = {}) {
     if (!PACE_PROFILES[name]) return false;
 
@@ -1069,8 +1072,9 @@
     const range = paceRange(name);
     CONFIG.wpm.min = range.min;
     CONFIG.wpm.max = range.max;
-    // El perfil va en la firma igual que en la declaracion y en advanceSessions:
-    // si no, la serie guardada de otro perfil con el mismo rango se reutilizaba.
+    // The profile goes in the signature just like in the declaration and
+    // advanceSessions: otherwise the saved series from another profile with the
+    // same range was reused.
     profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
     if (options.persist !== false) disk.set(KEYS.paceProfile, name);
 
@@ -1083,13 +1087,17 @@
     return true;
   }
 
-  // Overrides manuales: 0/empty vuelve a automatico. Un valor manual si puede
-  // bajar el objetivo; la calibracion automatica no, para que una media corta
-  // no arrastre el ritmo hacia abajo.
+  // Manual overrides: 0/empty returns to automatic. A manual value can lower
+  // the target; automatic calibration cannot, so a short average does not drag
+  // the pace down.
   function setCustomWpm(value, options = {}) {
     const raw = Number(value);
+    const top = accountStats && accountStats.bestWpm;
+    const ceiling = top
+      ? clampManualTarget(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1), top)
+      : Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1);
     const next = !Number.isFinite(raw) || raw <= 0
-      ? 0 : clamp(Math.round(raw), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
+      ? 0 : clamp(Math.round(raw), 15, ceiling);
     if (next === customWpm()) return false;
 
     CONFIG.calibration.customWpm = next;
@@ -1099,8 +1107,8 @@
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
       const asked = Math.round(raw);
-      if (asked > Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1)) {
-        log(`Custom WPM: ${asked} is above the ${wpmInt(CONFIG.wpm.hardCap)} WPM account ceiling, so the target stays at ${next}.`);
+      if (asked > ceiling) {
+        log(`Custom WPM: ${asked} is above the account top margin, so the target stays at ${next}.`);
       }
     } else {
       const source = accountStats || readPersistedUser();
@@ -1146,18 +1154,18 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Auto-calibracion del ritmo (API de stats)
+   * Pace auto-calibration (stats API)
    * ------------------------------------------------------------------------ */
-  // El API devuelve la media de la cuenta dentro de un objeto con varias capas
-  // (`data.stats.wpm`, `data.speed`, etc.). No hay contrato publico del JSON, asi
-  // que se busca la primera clave conocida con un valor plausible en vez de
-  // clavar una ruta que cambie con el proximo parche.
+  // The API returns the account average inside an object with several layers
+  // (`data.stats.wpm`, `data.speed`, etc.). There is no public JSON contract,
+  // so it looks for the first known key with a plausible value instead of
+  // pinning a path that changes with the next patch.
   function pickAccountStat(value, keys, min, max, depth = 0) {
     if (!value || typeof value !== 'object' || depth > 4) return null;
 
     for (const key of keys) {
       const number = Number(value[key]);
-      // El rango descarta velocidades de coche, niveles y porcentajes.
+      // The range discards car speeds, levels and percentages.
       if (Number.isFinite(number) && number >= min && number <= max) return number;
     }
 
@@ -1168,10 +1176,10 @@
     return null;
   }
 
-  // El resumen del API no siempre trae las medias: el juego las guarda en
-  // `persist:nt`, con el objeto `user` serializado otra vez. Es la misma cifra
-  // que el perfil pinta en el garaje, asi que sirve de respaldo cuando el API
-  // solo devuelve contadores de carreras.
+  // The API summary does not always include averages: the game stores them in
+  // `persist:nt`, with the `user` object serialized again. It is the same figure
+  // the profile paints in the garage, so it works as a fallback when the API
+  // only returns race counters.
   function readPersistedUser() {
     try {
       const raw = JSON.parse(persistRaw());
@@ -1221,8 +1229,9 @@
     try {
       const raw = JSON.parse(disk.get(KEYS.lifetimeWpm, 'null'));
       if (!raw || !Number.isFinite(raw.wpm) || !Number.isFinite(raw.at)) return null;
-      // Otra cuenta puede tener un total parecido; un cambio grande de carreras
-      // invalida la foto para no calibrar una cuenta con la media de otra.
+      // Another account can have a similar total; a large race count change
+      // invalidates the snapshot so one account is not calibrated with
+      // another's average.
       if (raw.races && races && Math.abs(raw.races - races) > Math.max(500, races * 0.2)) return null;
       return {
         ...raw,
@@ -1234,10 +1243,10 @@
     }
   }
 
-  // La media que pinta el perfil es una ventana corta: si el bot corre por
-  // debajo, sus propias carreras la empujan hacia abajo y la calibracion se
-  // retroalimenta. Los totales mensuales del mismo API dan la media de toda la
-  // cuenta; se usa como suelo, nunca como excusa para bajar el ritmo.
+  // The average the profile paints is a short window: if the bot runs below
+  // it, its own races push it down and calibration feeds back. The monthly
+  // totals from the same API give the whole-account average; it is used as a
+  // floor, never as an excuse to lower the pace.
   async function fetchLifetimeWpm(races, accountId = readAccountIdentity()) {
     const cached = readLifetimeCache(races);
     const cacheValue = cached ? {
@@ -1263,9 +1272,9 @@
     try {
       const headers = accountHeaders();
       for (let page = 0; page < 12; page++) {
-        // Una pagina que falla no invalida todo el historico: se reintenta una
-        // vez antes de rendirse. El reintento tambien cubre un corte breve de
-        // red; la lectura completa sigue siendo la unica que mueve el objetivo.
+        // A page that fails does not invalidate the whole history: it retries
+        // once before giving up. The retry also covers a brief network cut; only
+        // a complete read moves the target.
         let response = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -1307,8 +1316,8 @@
         if (rows.length < 30) break;
       }
 
-      // Una pagina que falla a mitad deja una foto parcial: usarla como
-      // historico bajaria el objetivo sin que el usuario haya empeorado.
+      // A page that fails halfway leaves a partial snapshot: using it as
+      // history would lower the target without the user getting worse.
       if (!complete) return cacheValue ? { ...cacheValue, stale: true } : null;
       if (!rowsSeen || typed <= 0 || secs <= 0) return cacheValue ? { ...cacheValue, stale: true } : null;
       const wpm = (typed / 5) / (secs / 60);
@@ -1361,8 +1370,8 @@
 
       const currentWpm = pickAccountStat(data, ['wpm', 'avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'speed'], 15, 300);
       const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100);
-      // El resumen tampoco tiene un contrato publico estable. Se buscan los
-      // nombres que usa el perfil; si faltan, persist:nt los completa.
+      // The summary has no stable public contract either. It looks for the
+      // names the profile uses; if they are missing, persist:nt fills them in.
       const persisted = readPersistedUser();
       const bestWpm = pickAccountStat(data, ['bestWpm', 'highestSpeed', 'highestWpm', 'bestSpeed', 'topWpm', 'topSpeed'], 15, 400)
         || (persisted && persisted.bestWpm) || null;
@@ -1436,19 +1445,19 @@
     }
   }
 
-  // Coloca el centro del rango balanced en la media real de la cuenta. El
-  // ancho lo decide wpmRangeFor; el techo duro se aplica alli. La calibracion
-  // automatica solo sube: una media corta no puede borrar un objetivo alto.
+  // Sets the balanced range center to the account's real average. wpmRangeFor
+  // decides the width; the hard ceiling is applied there. Automatic calibration
+  // only rises: a short average cannot erase a high target.
 
   function applyCalibration(stats, options = {}) {
-    // Una lectura completa borra el error anterior y el backoff de reintento.
+    // A full read clears the previous error and the retry backoff.
     calibrationError = '';
     calibrationFailures = 0;
     calibrationRetryAt = 0;
     const beforeWpm = { min: CONFIG.wpm.min, max: CONFIG.wpm.max };
     const beforeAcc = { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max };
-    // Primero el techo: el centro que sale del top no puede planificarse contra
-    // el techo de la cuenta anterior.
+    // Ceiling first: the center that comes from the top cannot be planned
+    // against the previous account's ceiling.
     applyCeiling((stats && stats.bestWpm) || (stats && stats.recovery && stats.recovery.top));
     const manualWpm = customWpm();
     const manualAcc = customAccuracy();
@@ -1460,18 +1469,18 @@
     const target = manualWpm || pace.center;
 
     if (target) {
-      // Una version nueva cambia la formula de calibracion: el rango guardado
-      // que dejo la formula vieja se re-basa entero en la primera lectura,
-      // sin esperar los pasos de subida. Con la misma version, el trinquete
-      // sigue igual: una media corta no baja un objetivo establecido.
+      // A new version changes the calibration formula: the saved range left by
+      // the old formula is re-based entirely on the first read, without waiting
+      // for the climb steps. With the same version, the ratchet stays the same:
+      // a short average does not lower an established target.
       const applied = applyCalibratedRange(target, {
         allowLower: manualWpm > 0 || options.reBase === true,
       });
       if (applied.range) {
         const range = applied.range;
-        // El trinquete de subida puede dejar el centro por debajo del que se
-        // pidio: la fila tiene que enseñar el target del rango que de verdad se
-        // teclea, no el que se calculo antes del paso.
+        // The climb ratchet can leave the center below the requested one: the
+        // row must show the target of the range actually typed, not the one
+        // calculated before the step.
         if (accountStats) accountStats.targetWpm = range.center;
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
@@ -1502,9 +1511,9 @@
       }
     }
 
-    // El target visible tiene que ser el del rango que de verdad se usa. Si el
-    // trinquete bloquea una bajada, dejar targetWpm en el centro nuevo hacia
-    // parecer que el bot apunta a 110 cuando sigue tecleando 117.
+    // The visible target must be the one from the range actually used. If the
+    // ratchet blocks a drop, leaving targetWpm at the new center made it look
+    // like the bot aimed at 110 while it still typed 117.
     if (!manualWpm && accountStats && calibratedRange
       && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
       accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
@@ -1517,9 +1526,9 @@
         log(`Accuracy set manually: ${manualAcc}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       }
     } else if (stats.accuracy) {
-      // 96% es el acantilado de la recompensa: por debajo se cobra $0. Se deja
-      // un punto arriba y otro abajo de la media, sin llegar nunca al 100% (que
-      // canta en una cuenta normal) ni bajar del suelo.
+      // 96% is the reward cliff: below it you earn $0. It stays one point above
+      // and one below the average, never reaching 100% (which stands out on a
+      // normal account) and never going below the floor.
       if (stats.accuracy < 96) {
         log(`Accuracy calibration skipped: account average ${stats.accuracy.toFixed(1)}% is under the 96% reward floor; keeping ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       } else {
@@ -1543,7 +1552,7 @@
     const moved = beforeWpm.min !== CONFIG.wpm.min || beforeWpm.max !== CONFIG.wpm.max
       || beforeAcc.min !== CONFIG.accuracy.min || beforeAcc.max !== CONFIG.accuracy.max;
     if (moved && session && session.races > 0) {
-      log(`Calibration changed the target mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The rest of this session uses the new range.`);
+      log(`Calibration moved the range mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The session target stays at ${sessionTargetWpm()} WPM; only the range and accuracy band changed.`);
     }
 
     // The session target is chosen once per session. A fresh account read may
@@ -1590,23 +1599,23 @@
 
   async function maybeCalibrate(force = false) {
     if (calibrating) return;
-    // No competir con una carrera viva: el fetch espera a que el tipador pare.
+    // Do not compete with a live race: the fetch waits for the typist to stop.
     if (session && session.typing) return;
 
-    // El latido llama aqui cada 500 ms; leer `calibrationAt` dos veces por
-    // segundo para descubrir que aun faltan 5 min es trabajo inutil. Esta
-    // sonda en memoria deja pasar una comprobacion por minuto como maximo.
+    // The heartbeat calls here every 500 ms; reading `calibrationAt` twice a
+    // second just to learn 5 min are still missing is wasted work. This
+    // in-memory probe allows at most one check per minute.
     const now = Date.now();
     if (!force && now - calibrationProbeAt < 60000) return;
     calibrationProbeAt = now;
 
-    // Al cambiar de version se vuelve a leer aunque la foto anterior sea
-    // reciente: asi una release nueva no sigue usando un rango viejo durante
-    // media hora. Tras un fallo, el reintento corto salta antes del refresco
-    // normal; solo se espera la ventana de 5 min cuando la lectura fue bien.
-    // El cierre de una carrera pasa `force`, pero el backoff manda para
-    // todos: con la API caida no puede salir un fetch por carrera. El unico
-    // que lo salta es el refresco manual, que limpia la espera antes.
+    // On a version change it reads again even if the previous snapshot is
+    // recent: that way a new release does not keep using an old range for half
+    // an hour. After a failure, the short retry fires before the normal
+    // refresh; the 5 min window is only waited when the read succeeded.
+    // Closing a race passes `force`, but the backoff wins for everyone: with the
+    // API down there cannot be one fetch per race. Only the manual refresh
+    // skips it, and it clears the wait first.
     const versionChanged = disk.get(KEYS.calibrationVersion, '') !== VERSION;
     const retryDue = calibrationRetryAt > 0 && now >= calibrationRetryAt;
     const last = calibrationStamp();
@@ -1624,17 +1633,17 @@
         applyCalibration(result, { reBase: versionChanged });
         return;
       }
-      // Un fallo tambien marca la hora: si no, el latido reintentaria cada
-      // 500 ms contra un API que no contesta. El backoff es corto las dos
-      // primeras veces y se relaja si el API sigue caido.
+      // A failure also marks the time: otherwise the heartbeat would retry
+      // every 500 ms against an API that is not answering. The backoff is short
+      // the first two times and relaxes if the API stays down.
       const reason = result.reason || 'no data';
       calibrationError = reason;
       calibrationFailures += 1;
       const retryMs = calibrationFailures >= 3 ? 15 * 60 * 1000 : 2 * 60 * 1000;
       calibrationRetryAt = Date.now() + retryMs;
       disk.set(KEYS.calibrationAt, String(Date.now()));
-      // Un aviso por fallo, no uno por carrera: la primera vez y cuando el
-      // backoff se relaja a 15 min. El refresco manual ya registra su linea.
+      // One notice per failure, not per race: the first time and when the
+      // backoff relaxes to 15 min. The manual refresh already logs its own line.
       if (calibrationFailures === 1 || retryMs >= 15 * 60 * 1000) {
         log(`Pace calibration: ${reason}; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Retrying in ${Math.round(retryMs / 60000)} min.`);
       }
@@ -1645,12 +1654,12 @@
     }
   }
 
-  // La calibracion es siempre automatica; este pequeño gesto solo adelanta la
-  // lectura. No existe un estado "off" que pueda dejar el ritmo congelado.
+  // Calibration is always automatic; this small gesture only brings the read
+  // forward. There is no "off" state that could freeze the pace.
   function refreshCalibration() {
     clearPersistRaw();
-    // El gesto del dueno es el unico que salta el backoff de un fallo: si
-    // pide el refresco, se intenta ya en vez de esperar los 2 o 15 minutos.
+    // The owner's gesture is the only one that skips a failure backoff: if they
+    // ask for the refresh, it is tried now instead of waiting 2 or 15 minutes.
     calibrationRetryAt = 0;
     calibrationFailures = 0;
     log('Pace auto-calibration: refreshing from the account stats.');
@@ -1662,10 +1671,10 @@
     if (!panel.refs || !panel.refs.cal) return;
 
     if (!accountStats) accountStats = readPersistedUser();
-    // Cuando el suelo de recuperacion empuja el objetivo por encima de la
-    // media corta, la fila lo dice con las tres cifras juntas. Antes solo
-    // enseñaba "38.0 WPM" al lado de un objetivo de 110 y parecia que el bot
-    // seguia calibrado a 38.
+    // When the recovery floor pushes the target above the short average, the
+    // row says so with all three figures together. It used to show "38.0 WPM"
+    // next to a 110 target and it looked like the bot was still calibrated to
+    // 38.
     const accountAvg = Number(accountStats && accountStats.wpm) || 0;
     const accountTarget = Number(accountStats && accountStats.targetWpm) || 0;
     const accountTop = Number(accountStats && accountStats.bestWpm) || 0;
@@ -1701,8 +1710,8 @@
       ? `${lifetimeInfo.rows} mo · ${lifetimeInfo.pages} pg${lifetimeInfo.stale ? ' · stale' : lifetimeInfo.cached ? ' · cached' : ''}`
       : accountStats ? 'profile only' : '—';
     const acctRead = at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'never';
-    // Calendario: el plan se pinta en la tarjeta de la cuenta y cambia con la
-    // hora (curva diurna), asi que entra en la firma.
+    // Calendar: the plan is painted on the account card and changes with the
+    // hour (day curve), so it is part of the signature.
     const planWin = activeWindow();
     const planCurve = dayCurveAt(at || Date.now());
     const planHours = !planWin.on || planWin.allDay
@@ -1726,9 +1735,9 @@
     setText(panel.refs.calAcc, accText);
     setText(panel.refs.calAccount, accountText);
 
-    // Tarjeta de cuenta de la vista Live: dice de donde salen el objetivo y el
-    // historico, no solo el numero final. El boton fuerza una lectura nueva sin
-    // tener que abrir TUNE.
+    // Live view account card: it says where the target and history come from,
+    // not just the final number. The button forces a new read without opening
+    // TUNE.
     setText(panel.refs.acctId, accountId ? `#${accountId}` : 'not signed in');
     setText(panel.refs.acctAvg, accountStats && Number(accountStats.wpm) > 0
       ? String(wpmInt(accountStats.wpm)) : '—');
@@ -1739,9 +1748,9 @@
     setText(panel.refs.acctHistory, acctHistory);
     setText(panel.refs.acctRange, wpmText === '—' ? '—' : `${wpmText} wpm`);
     setText(panel.refs.acctHours, planHours);
-    // La curva se ensena como desvio y como objetivo ya corregido: el centro de
-    // la tanda no se mueve, lo que se mueve es lo que se teclea a esta hora.
-    // Redondeado a por ciento: la curva cambia de a decimas y `−0%` es ruido.
+    // The curve is shown as a deviation and as the already corrected target: the
+    // session center does not move, what moves is what is typed at this hour.
+    // Rounded to percent: the curve changes by tenths and `−0%` is noise.
     const curvePct = Math.round((1 - planCurve) * 100);
     setText(panel.refs.acctCurve, curvePct <= 0
       ? `none · ${raceWpm()} wpm`
@@ -1774,9 +1783,9 @@
         : 'Read the account again now: profile and full monthly history.';
     }
 
-    // La chapa de la vista Live: el usuario ve de donde sale su objetivo sin
-    // abrir TUNE. Se muestra el target, no la media corta que puede estar
-    // hundida; el tooltip explica ambos numeros y el suelo de recuperacion.
+    // The Live view badge: the user sees where the target comes from without
+    // opening TUNE. It shows the target, not the short average that may be sunk;
+    // the tooltip explains both numbers and the recovery floor.
     if (panel.refs.paceSource) {
       const manualWpm = customWpm();
       const average = !manualWpm && accountStats && Number(accountStats.targetWpm) > 0
@@ -1812,9 +1821,9 @@
       panel.refs.paceSource.title = `Pace target ${wpmText} WPM${top ? `; account top ${top} WPM` : ''}. Automatic calibration only raises the target; a short average cannot lower it. Use custom WPM or custom accuracy in TUNE to override it.${source}`;
     }
 
-    // La tarjeta de la vista LOG: cuando se leyo y que rango dejo. Se pinta
-    // aqui porque este es el unico sitio que corre al calibrar y al crear el
-    // panel; no depende de que la pestana este abierta.
+    // The LOG view card: when it was read and what range it left. It is painted
+    // here because this is the only place that runs on calibration and on panel
+    // creation; it does not depend on the tab being open.
     setText(panel.refs.calLogWhen, at ? new Date(at).toLocaleString() : 'never');
     setText(panel.refs.calLogWpm, calibratedRange ? `${wpmText} WPM` : '—');
     setText(panel.refs.calLogAcc, calibratedAccuracy ? accText : '—');
@@ -1833,12 +1842,12 @@
   let challengeScanAt = 0;
   let challengeClosedAt = 0;
 
-  // El popup no tiene un HTML publico estable: se busca por lo que dice (la
-  // palabra "challenge" y el aviso de completado) y se pulsa el boton de
-  // siempre. Un selector puesto en TUNE manda y evita el barrido.
-  // La ventana de arriba no comparte `session.typing` con el iframe: el contrato
-  // `__ntaFrame` dice si hay tecleo vivo. Sirve para no barrer el DOM caro desde
-  // las dos ventanas a la vez.
+  // The popup has no stable public HTML: it is found by what it says (the word
+  // "challenge" and the completed notice) and the usual button is clicked. A
+  // selector set in TUNE wins and avoids the scan.
+  // The top window does not share `session.typing` with the iframe: the
+  // `__ntaFrame` contract says whether typing is live. It avoids scanning the
+  // expensive DOM from both windows at once.
   function typerIsTyping() {
     if (session.typing) return true;
     try {
@@ -1854,12 +1863,12 @@
   function closeChallengePopup() {
     if (CONFIG.challenges.enabled === false) return false;
     if (!document.body) return false;
-    // El popup aparece al cerrar la carrera; durante el tecleo no hay nada que
-    // cerrar y el barrido de selectores anchos solo compite con el juego.
+    // The popup appears when the race closes; during typing there is nothing to
+    // close and scanning broad selectors only competes with the game.
     if (typerIsTyping()) return false;
     if (Date.now() - challengeClosedAt < CONFIG.challenges.cooldownMs) return false;
-    // Sin tecleo, un barrido cada 1,2 s basta: el popup sigue visible varios
-    // segundos y no cambia de un tick a otro.
+    // Without typing, one scan every 1.2 s is enough: the popup stays visible
+    // for several seconds and does not change from one tick to the next.
     if (Date.now() - challengeScanAt < 1200) return false;
     challengeScanAt = Date.now();
     perfCounters.challengeScans += 1;
@@ -1890,9 +1899,9 @@
       const text = (root.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 500);
       if (!/challenge/i.test(text)) continue;
       if (!/(complete|completed|claim|collect|reward|earned)/i.test(text)) continue;
-      // Un modal de DQ o de sesion puede contener "challenge" en un texto
-      // secundario; cerrarlo antes de que clearDqModal lo vea seria peor que
-      // dejar el popup abierto un latido mas.
+      // A DQ or session modal can contain "challenge" in secondary text;
+      // closing it before clearDqModal sees it would be worse than leaving the
+      // popup open one more beat.
       if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
 
       const buttons = Array.from(root.querySelectorAll('button, [role="button"], a'))
@@ -1901,8 +1910,9 @@
           if (rect.width < 8 || rect.height < 8) return null;
           if (candidate.disabled || candidate.getAttribute('aria-disabled') === 'true') return null;
           const label = (candidate.textContent || candidate.getAttribute('aria-label') || '').trim();
-          // Cobrar manda: si el popup ofrece Collect y Continue, se pulsa
-          // Collect. Cerrar con el generico dejaria el premio sin reclamar.
+          // Collect wins: if the popup offers Collect and Continue, Collect is
+          // clicked. Closing with the generic button would leave the reward
+          // unclaimed.
           const claim = /^(collect|claim)\b/i.test(label);
           const close = /^(continue|ok|okay|close|next|nice|got it|awesome|great)\b/i.test(label);
           if (!claim && !close) return null;
@@ -1918,10 +1928,10 @@
         ? `Daily Challenge popup: claiming the reward (${pick.label}).`
         : `Daily Challenge popup: closing it (${pick.label}).`);
       const delay = randInt(CONFIG.challenges.clickDelayMs[0], CONFIG.challenges.clickDelayMs[1]);
-      // Con la pestana oculta el setTimeout se clampa; el reloj de fondo sigue
-      // el retardo real del humano.
+      // With the tab hidden setTimeout is clamped; the background clock follows
+      // the real human delay.
       preciseSleep(delay).then(() => {
-        try { pick.candidate.click(); } catch { /* el popup se repinta */ }
+        try { pick.candidate.click(); } catch { /* popup repaints */ }
       });
       return true;
     }
@@ -1942,8 +1952,9 @@
     }
   }
 
-  // El chip del encabezado: sigue diciendo LEGIT (no hay otro ritmo) y ahora
-  // lleva detras el perfil activo. Se pinta tambien al crear el panel.
+  // The header chip: it still says LEGIT (there is no other pace) and now
+  // carries the active profile behind it. It is also painted when the panel is
+  // created.
   function paintPace() {
     if (!panel.refs || !panel.refs.pace) return;
 

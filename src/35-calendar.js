@@ -1,18 +1,18 @@
 /* =============================================================================
  * 35. CALENDARIO
  *
- * Una cuenta que corre 24/7 durante semanas es una firma mas fuerte que un WPM
- * alto: los modelos de actividad humana tienen cola larga y picos periodicos
- * (docs/RESEARCH.md, seccion 4). Aqui solo vive la curva diurna, sin estado en
- * disco: un humano rinde menos de madrugada y algo menos por la noche; el rango
- * (menos del 5%) sale de la literatura de tecleo real, no de una corazonada.
+ * An account that runs 24/7 for weeks is a stronger signature than a high WPM:
+ * human activity models have a long tail and periodic peaks (docs/RESEARCH.md,
+ * section 4). Only the daytime curve lives here, with no disk state: a human
+ * performs worse at dawn and slightly worse at night; the range (under 5%)
+ * comes from real typing literature, not a guess.
  *
- * No hay dias de descanso: el calendario no puede detener la cola. La cola
- * decide, el calendario solo ajusta el ritmo a la hora.
+ * There are no rest days: the calendar cannot stop the queue. The queue
+ * decides; the calendar only adjusts the pace to the hour.
  * ========================================================================== */
 
-// Fecha local en formato YYYY-MM-DD. Local a proposito: el ritmo sigue el
-// calendario del que teclea, no UTC.
+// Local date as YYYY-MM-DD. Local on purpose: the pace follows the typer's
+// calendar, not UTC.
 function localDayKey(at = Date.now()) {
   const date = new Date(at);
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -20,9 +20,9 @@ function localDayKey(at = Date.now()) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-// Curva diurna, en coseno: 1 al mediodia temprano y 0.95 de madrugada. Los
-// extremos se tocan a las 13:30 y a la 01:30, que es donde la literatura situa
-// el mejor y el peor momento de tecleo.
+// Cosine daytime curve: 1 at early midday and 0.95 at dawn. The extremes are
+// at 13:30 and 01:30, where the literature places the best and worst typing
+// hours.
 function dayCurve(hour) {
   const hourOfDay = clamp(Number.isFinite(Number(hour)) ? Number(hour) : 12, 0, 24);
   const phase = (2 * Math.PI * (hourOfDay - 13.5)) / 24;

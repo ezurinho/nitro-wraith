@@ -1,12 +1,12 @@
   /* ==========================================================================
-   * 12.D PLANTILLA DEL PANEL
+   * 12.D PANEL TEMPLATE
    * ========================================================================== */
-  // Las 485 lineas de HTML del shadow root, fuera de createPanel para que esa
-  // funcion se lea como lo que hace (cablear eventos) y no como una plantilla.
-  // Diferido y memoizado igual que la hoja: un garaje que nunca monta panel no
-  // paga el parseo de este texto. Interpola tres constantes de modulo
-  // (panelCss(), CHANNEL y las dos URLs de actualizacion), ninguna variable
-  // local, asi que el texto viaja tal cual.
+  // The 485 HTML lines of the shadow root, outside createPanel so that
+  // function reads as what it does (wiring events), not as a template.
+  // Deferred and memoized like the sheet: a garage that never mounts a panel
+  // does not pay to parse this text. It interpolates three module constants
+  // (panelCss(), CHANNEL and the two update URLs), no local variables, so the
+  // text passes through unchanged.
   let panelHtmlCache = '';
   function panelHtml() {
     if (panelHtmlCache) return panelHtmlCache;

@@ -3,18 +3,18 @@
    * 13. BOOT
    * ========================================================================== */
   function boot() {
-    // El registro de instancias se monta antes de repartir el trabajo: las dos
-    // mitades del script lo necesitan para saber cuantas copias hay y cual manda.
+    // The instance registry is set up before work is split: both halves of the
+    // script need it to know how many copies exist and which one leads.
     guardId = INSTANCE_ID;
     guardSince = Date.now();
 
-    // El keep-alive es opt-in: si estaba activado en la sesion anterior, se
-    // intenta arrancar ya. Sin gesto el AudioContext queda suspendido y el
-    // primer clic (capturado por bindKeepAliveGesture) lo desbloquea.
+    // Keep-alive is opt-in: if it was on in the previous session, try to start
+    // it now. Without a gesture AudioContext stays suspended and the first
+    // click (captured by bindKeepAliveGesture) unlocks it.
     syncKeepAlive();
 
-    // Auto-update: una comprobacion al arrancar, otra al recuperar red y otra
-    // al volver a la pestana. La comprobacion periodica sigue en el panel.
+    // Auto-update: one check at boot, one when the network returns and one
+    // when the tab regains focus. The periodic check still lives in the panel.
     if (!window.__ntaDryProbe && window.top === window) {
       checkForUpdate();
       addEventListener('online', () => checkForUpdate(true));
@@ -24,48 +24,48 @@
       });
     }
 
-    // El turno se renueva tambien por el reloj Worker, no solo por el latido del
-    // panel: oculta, la pestaña sigue farmeando y el lease no puede caducar.
+    // The turn is also renewed by the Worker clock, not only by the panel
+    // heartbeat: while hidden, the tab keeps farming and the lease cannot expire.
     if (!window.__ntaDryProbe) leaseBeat();
 
-    // El aviso de sesion se vigila en la ventana de arriba y en el marco de la
-    // carrera, nunca en los anuncios: ahi no hay sesion que renovar y sus
-    // documentos no son los del juego.
+    // The session notice is watched in the top window and the race frame,
+    // never in ads: there is no session to renew there and their documents do
+    // not belong to the game.
     const inRaceFrame = /^\/race(\/|$)/.test(location.pathname);
     if (window.top === window || inRaceFrame) startSessionWatcher();
 
-    // Ventana de arriba: solo cola y recuperacion. El tipado vive dentro del
-    // iframe de la carrera, asi que aqui no se crea panel ni se toca el teclado.
+    // Top window: queue and recovery only. Typing lives inside the race iframe,
+    // so no panel is created here and the keyboard is left alone.
     if (window.top === window) {
-      // El garaje ya tiene el XP de la cuenta y el bootstrap de la temporada:
-      // deja la tarjeta lista antes de que el iframe de la carrera la lea.
+      // The garage already has the account XP and season bootstrap: get the
+      // card ready before the race iframe reads it.
       seasonRefreshFromUser(true);
       setTimeout(() => seasonRefreshFromUser(true), 2000);
 
-      // /season no tiene cola ni panel: solo se toma la foto de temporada y se
-      // guarda para que la lea el panel de la carrera.
+      // /season has no queue or panel: take the season snapshot and save it
+      // for the race panel to read.
       if (/^\/season(\/|$)/.test(location.pathname)) {
         captureSeasonPage();
         return;
       }
-      // Sonda del dry-run: comprobar la version sin armar la cola ni pulsar
-      // Race Now. Solo la activa `npm run live -- --dry-run --inject`.
+      // Dry-run probe: check the version without arming the queue or pressing
+      // Race Now. Only `npm run live -- --dry-run --inject` turns it on.
       if (!window.__ntaDryProbe) runQueue();
       return;
     }
 
-    // Un marco que acaba en /login significa que la sesion murio para el: aqui
-    // no hay juego que esperar y la pantalla de entrar no se resuelve desde
-    // dentro. Se avisa a la ventana de arriba ANTES de descartar el marco; si no,
-    // este se descarta en silencio y la pagina se queda en /race sin carrera
-    // hasta que la recarga el vigilante.
+    // A frame that ends at /login means its session died: there is no game to
+    // wait for here and the login screen cannot be resolved from inside. Tell
+    // the top window BEFORE discarding the frame; otherwise it is dropped
+    // silently and the page stays at /race with no race until the watcher
+    // reloads it.
     if (/^\/login(\/|$)/.test(location.pathname)) {
       notifyTopNeedLogin();
       return;
     }
 
-    // La app de la carrera es el unico marco que navega como /race; el resto
-    // son anuncios y no tienen nada que hacer aqui.
+    // The race app is the only frame that navigates to /race; the rest are ads
+    // and have nothing to do here.
     if (!/^\/race(\/|$)/.test(location.pathname)) return;
 
     log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${sessionTargetWpm()} WPM · ramp from ${wpmInt(sessionPaceStart())} over ${CONFIG.calibration.rampRaces} races · accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (session ${sessionTargetAccuracy().toFixed(1)}%) · hard cap ${CONFIG.wpm.hardCap} WPM`);
@@ -80,34 +80,34 @@
     createPanel();
     armAfkAudioOnGesture();
 
-    // Al volver de segundo plano se pinta una vez aunque el latido venga
-    // frenado; mientras esta oculto updatePanel no toca el DOM.
+    // On return from the background, paint once even if the heartbeat is
+    // throttled; while hidden updatePanel does not touch the DOM.
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         updatePanel(true);
-        // El resumen AFK cambia justo al volver (visible -> hidden y el estado
-        // real del keep-alive); TUNE solo se repinta al abrirse si no se fuerza.
+        // The AFK summary changes right on return (visible -> hidden and the
+        // real keep-alive state); TUNE only repaints on open unless forced.
         if (typeof paintConfig === 'function') paintConfig();
         checkForUpdate();
-        // Si el API fallo, al volver a la pestana se reintenta sin esperar al
-        // latido ni a la ventana normal de 30 minutos.
+        // If the API failed, returning to the tab retries without waiting for
+        // the heartbeat or the normal 30-minute window.
         maybeCalibrate();
       }
     });
     window.addEventListener('focus', () => checkForUpdate());
     window.addEventListener('online', () => {
-      // Volver la conexion no debe dejar el objetivo con la foto vieja hasta
-      // media hora: se pide la cuenta en cuanto el navegador esta online, pero
-      // sin saltarse la sonda de un minuto ni el backoff de un fallo reciente.
+      // Restoring the connection must not leave the target on an old snapshot
+      // for half an hour: read the account as soon as the browser is online,
+      // but keep the one-minute probe and the backoff after a recent failure.
       maybeCalibrate();
     });
 
-    // Un latido no puede llevarse por delante a los demas. Si `watchRaceResults`
-    // tropieza con un DOM a medio montar (React remontando la carrera), sin esto
-    // se dejaban de pintar el panel, de pulsar el CAPTCHA y de contestar al
-    // aviso de sesion, y el fallo se repetia cada medio segundo hasta recargar.
-    // Cada paso va aislado y el primero de cada clase se cuenta una sola vez en
-    // la consola, para no inundarla mientras dure.
+    // One heartbeat must not take down the others. If `watchRaceResults` hits a
+    // half-built DOM (React remounting the race), without this the panel stops
+    // painting, the CAPTCHA stops being clicked and the session notice goes
+    // unanswered, and the failure repeats every half second until reload. Each
+    // step is isolated and the first of each kind is logged once, so the console
+    // is not flooded while it lasts.
     const heartErrors = new Set();
     const heart = (label, fn) => {
       try {
@@ -123,16 +123,16 @@
     let lastResultsWatchAt = 0;
 
     setInterval(() => {
-      // Eleccion de copia en este marco: una escribe, las demas esperan. Se
-      // refresca en cada latido del panel, que es el unico que corre siempre.
+      // Copy election in this frame: one writes, the rest wait. It refreshes on
+      // every panel heartbeat, the only one that always runs.
       heart('role', refreshRole);
       heart('supervise', superviseLive);
       heart('panel', () => {
         if (!document.getElementById(PANEL_ID)) createPanel();
       });
-      // Con un listener ya suscrito no hace falta recorrer el arbol de React dos
-      // veces por segundo: el juego tarda ~25 s en cerrar una carrera y un segundo
-      // de retraso no pierde el paquete. Sin listener se sigue mirando a 2 Hz.
+      // With a listener already subscribed there is no need to walk the React
+      // tree twice a second: the game takes ~25 s to close a race and one second
+      // of delay does not lose the packet. Without a listener it still polls at 2 Hz.
       heart('results', () => {
         const now = Date.now();
         if (resultServerObj && now - lastResultsWatchAt < 1000) return;
@@ -140,10 +140,10 @@
         perfCounters.resultsWatches += 1;
         watchRaceResults();
       });
-      // Un panel en espera o en carrera no necesita 2 Hz: sus relojes cambian
-      // como mucho una vez por segundo y los eventos que importan ya llaman a
-      // updatePanel(). Se pinta en el siguiente latido y se libera el hilo
-      // justo cuando la app esta procesando las teclas.
+      // A waiting or racing panel does not need 2 Hz: its clocks change once a
+      // second at most and the events that matter already call updatePanel().
+      // It paints on the next heartbeat and frees the thread just as the app is
+      // processing keys.
       heart('paint', () => {
         const now = Date.now();
         if (now - lastPanelPaintAt < panelPaintEveryMs()) return;
@@ -156,15 +156,15 @@
 
     }, 500);
 
-    // Lectura viva a 4 Hz: el marcador, la precision, el progreso y el reloj
-    // cambian entre los repintados completos. updateLiveReadout se sale solo
-    // cuando la pestaña esta oculta o el panel esta plegado.
+    // Live readout at 4 Hz: score, accuracy, progress and clock change between
+    // full repaints. updateLiveReadout returns early when the tab is hidden or
+    // the panel is folded.
     setInterval(() => heart('readout', updateLiveReadout), 250);
 
-    // Vigilante de descalificacion: deja marcado cuando el modal esta en
-    // pantalla para que el bucle cierre la carrera en vez de teclear al aire.
-    // Aqui tambien vive el guardia (WPM imposible y copias duplicadas): es el
-    // unico latido que sigue vivo en todos los modos.
+    // Disqualification watcher: marks when the modal is on screen so the loop
+    // closes the race instead of typing into nothing. The guard also lives
+    // here (impossible WPM and duplicate copies): it is the only heartbeat that
+    // stays alive in every mode.
     setInterval(() => {
       if (!document.body) return;
       if (terminalBanNoted) return;
@@ -173,9 +173,9 @@
       const text = modalText();
       if (handleTerminalBan(text)) return;
 
-      // Castigo por racha del propio sitio: ni una carrera mas hasta que pase.
-      // No se para el bot (una parada pegajosa era la que dejaba al script mudo
-      // para siempre): se abre un hueco largo y el bucle vuelve solo.
+      // The site's own streak penalty: no more races until it passes. Do not
+      // stop the bot (a sticky stop was what left the script mute forever): open
+      // a long gap and the loop comes back on its own.
       if (looksDqBlocked(text)) {
         const until = siteBlockedUntil();
         if (!until || until > Date.now()) {
@@ -186,8 +186,8 @@
           return;
         }
 
-        // La espera vencio: se abandona el aviso por el garaje para que el
-        // siguiente intento sea una carrera nueva, no un clic sobre el modal.
+        // The wait is over: leave the notice for the garage so the next attempt
+        // is a new race, not a click on the modal.
         if (clickByText(['go to your garage', 'view garage', 'your garage'])) notifyTopNeedGarage();
         return;
       }
@@ -197,15 +197,14 @@
       if (looksLikeConnectionError(text)) connErrorSeenAt = Date.now();
     }, 1000);
 
-    // Al salir de la pagina se deja de teclear: un marco a medio descargar que
-    // sigue mandando teclas es lo ultimo que se quiere. Pero `pagehide` no
-    // siempre destruye el documento: si el navegador lo guarda en la cache de
-    // ida y vuelta (bfcache), el mismo JS revive con `pageshow` y la sesion tal
-    // y como estaba... con la parada dentro. El bot quedaba mudo al volver con
-    // el boton Atras y el panel decia "waiting" sin motivo aparente. Se apunta
-    // si la parada la puso ESTE manejador, para deshacerla solo en ese caso:
-    // una parada pedida por el usuario (Esc, Alt+N, el tope de tanda) se
-    // respeta y no se reanuda sola.
+    // Leaving the page stops typing: a half-unloaded frame still sending keys
+    // is the last thing wanted. But `pagehide` does not always destroy the
+    // document: if the browser keeps it in the back-forward cache (bfcache), the
+    // same JS revives with `pageshow` and the session as it was... with the stop
+    // inside. The bot went mute when returning with the Back button and the
+    // panel said "waiting" for no clear reason. Record whether THIS handler set
+    // the stop, so it is undone only in that case: a user-requested stop (Esc,
+    // Alt+N, the session cap) is respected and does not resume by itself.
     let stoppedByPageHide = false;
     let frozenAt = 0;
 
@@ -217,11 +216,11 @@
       stoppedByPageHide = true;
     });
 
-    // Chrome puede congelar una pestaña oculta (Energy Saver, memoria, bfcache)
-    // y con ella sus timers y sus workers. El freeze se avisa ANTES de suspender
-    // el documento: se suelta el Web Lock para que otra pestaña pueda relevar y
-    // se deja constancia. Al volver, el bucle vuelve a pedir el lock antes de
-    // mandar una tecla; si la carrera ya murio, el DQ modal la cierra.
+    // Chrome can freeze a hidden tab (Energy Saver, memory, bfcache) and its
+    // timers and workers with it. The freeze is announced BEFORE the document is
+    // suspended: release the Web Lock so another tab can take over and record it.
+    // On return, the loop asks for the lock again before sending a key; if the
+    // race already died, the DQ modal closes it.
     document.addEventListener('freeze', () => {
       frozenAt = Date.now();
       noteAfkFreeze();
@@ -264,9 +263,9 @@
   }
 
   boot();
-  // Fuera de localhost (y sin el interruptor manual) los ganchos se van antes
-  // de devolver el hilo: el objeto se creo durante el arranque sincrono, asi
-  // que ninguna pagina pudo usarlo mientras tanto.
+  // Outside localhost (and without the manual switch) the hooks are removed
+  // before yielding: the object was created during synchronous boot, so no page
+  // could have used it in the meantime.
   if (!DEBUG_HOOKS && window.__ntaDebug) delete window.__ntaDebug;
   BOOT_READY_AT = performance.now();
 })();

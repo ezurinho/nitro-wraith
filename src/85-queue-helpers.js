@@ -3,12 +3,12 @@
    * ==========================================================================
   */
 
-  // Lo que `runQueue` usa y no lee nada suyo. Salieron de dentro de la cola
-  // porque `node tools/panel-map.js 90-queue.js --nested` los marcaba con cero
-  // cierres: no tocan ni una variable de `runQueue`, solo cosas de modulo
-  // (`CONFIG`, `normalize`, `siteUser`, `disk`). Al vivir fuera, cualquier otro
-  // modulo puede usarlos y la cola se queda sin 200 lineas de ancho sin cambiar
-  // una linea de comportamiento.
+  // Helpers `runQueue` uses without reading its scope. They moved out of the
+  // queue because `node tools/panel-map.js 90-queue.js --nested` flagged them
+  // with zero closures: they touch no `runQueue` variable, only module things
+  // (`CONFIG`, `normalize`, `siteUser`, `disk`). Living outside, other modules
+  // can use them and the queue loses 200 lines of width without changing a line
+  // of behavior.
   function usable(el) {
     if (!el || el.disabled === true || el.getAttribute('aria-disabled') === 'true') return false;
     if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
@@ -20,9 +20,9 @@
       && style.pointerEvents !== 'none';
   }
 
-  // La meta diaria sobrevive a una recarga y a cerrar el panel. Vive aqui y no
-  // dentro de la cola porque el atajo del panel (80) tambien la escribe, y las
-  // dos puertas tienen que ver la misma clave.
+  // The daily goal survives a reload and closing the panel. It lives here, not
+  // inside the queue, because the panel shortcut (80) also writes it, and both
+  // doors must see the same key.
   const GOAL_KEY = 'ntQueue:raceGoal';
 
   function goalValue() {
@@ -39,9 +39,10 @@
     return goal;
   }
 
-  // El panel se estira como una ventana: el tirador mueve ancho y alto y el
-  // tamano se guarda. El clamp vive aqui, puro, para que tests/unit lo pruebe
-  // sin DOM y el panel de carrera y el garaje compartan los mismos limites.
+  // The panel stretches like a window: the grip moves width and height, and the
+  // size is saved. The clamp lives here, pure, so tests/unit can check it
+  // without the DOM and both the race panel and the garage share the same
+  // limits.
   const PANEL_SIZE_MIN_WIDTH = 260;
   const PANEL_SIZE_MIN_HEIGHT = 180;
 
@@ -54,8 +55,8 @@
     };
   }
 
-  // La etiqueta del tirador es texto ASCII y puro: el arrastre y el teclado
-  // muestran el mismo "340 x 260" sin leer el DOM.
+  // The grip label is plain ASCII: dragging and the keyboard show the same
+  // "340 x 260" without reading the DOM.
   function panelSizeLabel(width, height) {
     const w = Math.max(0, Math.round(Number(width) || 0));
     const h = Math.max(0, Math.round(Number(height) || 0));
@@ -76,9 +77,9 @@
     }
   }
 
-  // Un solo tirador para los dos paneles: el puntero y el teclado pasan por el
-  // mismo clamp. Cada panel solo dice que elemento mueve y como guarda, asi no
-  // hay dos copias que se puedan separar.
+  // One grip for both panels: pointer and keyboard go through the same clamp.
+  // Each panel only says which element it moves and how it saves, so there are
+  // no two copies that can drift apart.
   function bindPanelResize(grip, options) {
     if (!grip || !options || typeof options.panel !== 'function') return;
     let resizing = false;
@@ -88,8 +89,8 @@
     let startY = 0;
     let hideTimer = 0;
 
-    // La medida es un atributo del propio tirador: el CSS la pinta mientras
-    // dura el arrastre y no hay nodos nuevos que puedan romper el panel.
+    // The size is an attribute on the grip itself: CSS paints it while dragging
+    // and no new nodes can break the panel.
     const hideSize = (after = 0) => {
       if (hideTimer) clearTimeout(hideTimer);
       hideTimer = 0;
@@ -199,10 +200,10 @@
     return el ? normalize(el.textContent) : '';
   }
 
-  // Un dato ausente o ilegible no puede acabar en la pantalla como «NaN»: un
-  // premio sin importe o una espera sin plazo se leen como lo que son. El resto
-  // del script ya deja vacio lo que falta; esto es la misma regla que usa el
-  // CSV (absentValue en 20-utils), aplicada al texto del panel.
+  // A missing or unreadable value must not reach the screen as "NaN": a reward
+  // without an amount or a wait without a deadline reads as what it is. The
+  // rest of the script already leaves missing values empty; this is the same
+  // rule the CSV uses (absentValue in 20-utils), applied to panel text.
   function readableNumber(value) {
     if (absentValue(value)) return null;
     const number = Number(value);
@@ -227,9 +228,8 @@
     return `${Math.round(min / 60)} h`;
   }
 
-  // Tiempo que le queda al token de sesion. Sale del mismo `exp` que usa la
-  // renovacion proactiva, asi que lo que dice el panel y lo que hace la cola
-  // no pueden discrepar.
+  // Time left on the session token. It comes from the same `exp` the proactive
+  // renewal uses, so the panel and the queue cannot disagree.
   function sessionClockText(ms) {
     // A clock without a readable deadline says "0s", not "NaNs": `Infinity` used
     // to print "Infinityh NaNm" and a missing value "NaNs" on the panel.
@@ -243,9 +243,9 @@
     return `${seconds}s`;
   }
 
-  // Portapapeles: `navigator.clipboard` necesita gesto y puede fallar dentro de
-  // marcos; el respaldo con textarea funciona en cualquier sitio. Si tampoco,
-  // el informe queda igualmente en la consola.
+  // Clipboard: `navigator.clipboard` needs a gesture and can fail inside frames;
+  // the textarea fallback works anywhere. If that fails too, the report is still
+  // in the console.
   function fallbackCopy(text) {
     try {
       const area = document.createElement('textarea');
@@ -267,9 +267,9 @@
     return path === '/' || path === '/garage' || path.startsWith('/garage/');
   }
 
-  // Amigos y Equipo comparten el panel pequeno, pero en modo de solo lectura.
-  // La ruta se mantiene separada de garagePanelRoute(): solo el garaje puede
-  // armar la cola o pulsar «Race Now».
+  // Friends and Team share the small panel, but in read-only mode. The route
+  // stays separate from garagePanelRoute(): only the garage can arm the queue
+  // or press "Race Now".
   function socialPanelRoute() {
     const path = location.pathname;
     return path === '/friends' || path.startsWith('/friends/')
@@ -281,8 +281,8 @@
     return path === '/team' || path.startsWith('/team/') ? 'team' : 'friends';
   }
 
-  // El perfil que el sitio ya guardo es el respaldo inmediato: el panel tiene
-  // algo que enseñar antes de que contesten las tres peticiones de lectura.
+  // The profile the site already saved is the immediate fallback: the panel has
+  // something to show before the three read requests answer.
   function persistedSocial() {
     const user = siteUser(0) || {};
     const listed = Array.isArray(user.friends)
@@ -301,27 +301,27 @@
     };
   }
 
-  // El sitio guarda la sesion en un JWT (`player_token` en localStorage) y la
-  // app lo valida por su `exp`: cuando vence, la pantalla que aparece es
-  // /login. El aviso "Yes, I'm here!" solo recarga la pagina para que el
-  // servidor emita otro token, asi que se hace lo mismo un poco antes, y solo
-  // entre carreras: recargar con el tipador vivo es justo lo que se quiere
-  // evitar. Si el token no esta o no trae `exp`, no se toca nada.
+  // The site stores the session in a JWT (`player_token` in localStorage) and
+  // the app checks its `exp`: when it expires, the next screen is /login. The
+  // "Yes, I'm here!" notice only reloads the page so the server issues another
+  // token, so the same is done slightly earlier, and only between races:
+  // reloading with the typer alive is exactly what should be avoided. If the
+  // token is missing or has no `exp`, nothing is touched.
   function tokenExpiryAt() {
     const claims = jwtClaims();
     const exp = Number(claims && claims.exp);
     return Number.isFinite(exp) && exp > 0 ? exp * 1000 : 0;
   }
 
-  // El SSO puede venir como <button>, <a> o <input type="button|submit">.
-  // `textContent` de un input esta vacio: su etiqueta es `value`.
+  // SSO can be a <button>, <a> or <input type="button|submit">. An input's
+  // `textContent` is empty: its label is `value`.
   function controlLabel(el) {
     if (!el) return '';
     return normalize(el.tagName === 'INPUT' ? el.value : el.textContent);
   }
 
-  // El hash de timeout trae varios numeros: #timeout-1800-<inicio>-<fin>.
-  // Para el LOG solo importa el motivo, no los timestamps.
+  // The timeout hash carries several numbers: #timeout-1800-<start>-<end>.
+  // The LOG only needs the reason, not the timestamps.
   function loginReasonFromHash(hash) {
     let raw = String(hash || '').replace(/^#/, '');
     try { raw = decodeURIComponent(raw); } catch { /* conserva el hash crudo */ }
@@ -331,27 +331,27 @@
     return raw.replace(/-[0-9]+$/, '');
   }
 
-  // Castigo por racha de DQ ("Too Many Disqualifications … wait a few
-  // minutes"): ni el garaje ni «Race Now» lo arreglan, y cada vuelta gasta un
-  // intento de los que el sitio cuenta. Vive en la cola porque este aviso sale
-  // en la ventana principal: el vigilante del tipador solo ve el iframe de la
-  // carrera. La espera dobla con cada bloqueo seguido (15 -> 30 -> 60 -> 90
-  // min) y una carrera que llega al final la devuelve al minimo.
+  // Punishment for a DQ streak ("Too Many Disqualifications … wait a few
+  // minutes"): neither the garage nor "Race Now" fixes it, and every retry
+  // spends one of the attempts the site counts. It lives in the queue because
+  // this notice appears in the top window: the typer watcher only sees the race
+  // iframe. The wait doubles with each consecutive block (15 -> 30 -> 60 -> 90
+  // min), and a race that reaches the end resets it to the minimum.
   function blockUntil() {
     return Number(disk.get(DQ_BLOCK_UNTIL, 0)) || 0;
   }
 
   function stoppedRecently() {
-    // Un baneo terminal no prescribe: el garaje no puede rearmarse solo al
-    // vencer las 24 h, y el vigilante tampoco debe intentar desatascarlo.
+    // A terminal ban does not expire: the garage must not rearm itself after
+    // 24 h, and the watcher must not try to unstick it either.
     if (terminalBanActive()) return true;
     const saved = stoppedInfo();
     if (!saved) return false;
-    // Una parada manual no prescribe: solo Resume/Alt+A la borra.
+    // A manual stop does not expire: only Resume/Alt+A clears it.
     if (saved.manual) return true;
-    // Una parada de emergencia (racha de DQ) trae su propia retencion: mas
-    // larga que la de un tope normal, para no reanudar sola en mitad de una
-    // ausencia y regalar la quinta DQ.
+    // An emergency stop (DQ streak) brings its own hold: longer than a normal
+    // cap, so it does not resume by itself during an absence and give away the
+    // fifth DQ.
     const hold = Math.min(Number(saved.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
     return Date.now() - saved.at < hold;
   }

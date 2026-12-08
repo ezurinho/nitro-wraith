@@ -25,8 +25,8 @@
       || document.querySelector('[class*="copyContainer"]');
     if (!container) return null;
 
-    // 1) Subir por el arbol de React hasta el componente que sabe escribir.
-    //    Es estable entre versiones, a diferencia de Object.values(...)[1].
+    // 1) Walk up the React tree to the component that knows how to type.
+    //    This is stable across versions, unlike Object.values(...)[1].
     let fiber = getFiber(container);
     let depth = 0;
     while (fiber && depth++ < 80) {
@@ -34,7 +34,7 @@
       fiber = fiber.return;
     }
 
-    // 2) Compatibilidad con scripts antiguos: props.children._owner.stateNode.
+    // 2) Compatibility with old scripts: props.children._owner.stateNode.
     for (const key of Object.keys(container)) {
       if (!PROPS_KEY.test(key)) continue;
       const props = container[key];
@@ -71,7 +71,7 @@
       app.handleKeyPress('character', event);
       return true;
     } catch {
-      /* segundo intento con objeto plano */
+      /* second attempt with a plain object */
     }
 
     try {
@@ -100,10 +100,10 @@
     return style.display !== 'none' && style.visibility !== 'hidden';
   }
 
-  // Texto de los modales visibles, con el mismo criterio que `innerText` (lo
-  // oculto no cuenta) pero sin recorrer el body entero. Los textos de DQ y de
-  // "currently in a race" los pinta el juego dentro de `.modal`; la captcha
-  // sigue leyendo `innerText` porque su frase no consta en el bundle.
+  // Text from visible modals, with the same rule as `innerText` (hidden text
+  // does not count) but without walking the whole body. DQ and "currently in a
+  // race" text is painted by the game inside `.modal`; the captcha still reads
+  // `innerText` because its phrase is not in the bundle.
   function modalText(root = document) {
     const doc = root || document;
     const view = doc.defaultView || window;
@@ -141,30 +141,30 @@
   /* --------------------------------------------------------------------------
    * CAPTCHA RESUELTO -> CONTINUE
    * --------------------------------------------------------------------------
-   * El modal de verificacion del juego (bundle ra) pinta, al quedar validado:
+   * The game's verification modal (bundle ra) paints this once validated:
    *
    *   <div class="tc-i">Validated!  Play on.</div>
    *   <button class="btn btn--primary btn--fw">Continue</button>
    *
-   * y ese Continue llama a window.__reloadPage(). Sin pulsarlo el bot se queda
-   * mirando el modal aunque el captcha ya este resuelto (por el usuario o por
-   * una extension que lo resuelve solo).
+   * and that Continue calls window.__reloadPage(). Without pressing it, the bot
+   * keeps staring at the modal even though the captcha is already solved (by
+   * the user or by an extension that solves it automatically).
    *
-   * Se comprueba en los dos documentos posibles: la carrera (iframe) y la
-   * ventana de arriba. El clic lleva enfriamiento porque el boton recarga la
-   * app y, si esa recarga no ocurre, no queremos martillearlo.
+   * It is checked in both possible documents: the race (iframe) and the top
+   * window. The click has a cooldown because the button reloads the app, and if
+   * that reload does not happen we do not want to hammer it.
    * -------------------------------------------------------------------------- */
   let captchaContinueAt = 0;
   let captchaContinueScanAt = 0;
 
-  // Ultima vez que se vio el modal de descalificacion. Lo refresca un vigilante
-  // cada segundo (leer innerText es caro para hacerlo en cada tecla).
+  // Last time the disqualification modal was seen. A watcher refreshes it every
+  // second (reading innerText is too expensive for every key).
   let dqSeenAt = 0;
   let dqBlockedNoted = false;
-  // Ultima vez que el vigilante vio el aviso de conexion del servidor de la
-  // carrera y ultima salida por el garaje. El aviso lo pinta el juego dentro
-  // del marco, asi que se marca aqui y el bucle de carrera lo lee sin volver a
-  // mirar el DOM en cada tecla.
+  // Last time the watcher saw the race server connection notice and the last
+  // exit through the garage. The game paints the notice inside the frame, so it
+  // is marked here and the race loop reads it without looking at the DOM again
+  // on every key.
   let connErrorSeenAt = 0;
   let lastConnExitAt = 0;
 
@@ -172,8 +172,9 @@
     const target = doc || document;
     const now = Date.now();
     if (!target || now - captchaContinueAt < 4000) return false;
-    // El modal no cambia de un latido a otro: una lectura por segundo basta y
-    // deja libre el hilo para las teclas. El clic mantiene su enfriamiento de 4 s.
+    // The modal does not change from one heartbeat to the next: one read per
+    // second is enough and leaves the thread free for typing. The click keeps
+    // its 4 s cooldown.
     if (now - captchaContinueScanAt < 1000) return false;
     captchaContinueScanAt = now;
     perfCounters.captchaUiScans += 1;
@@ -202,38 +203,37 @@
   /* --------------------------------------------------------------------------
    * AVISO DE SESION ("Logout Warning") -> «Yes, I'm here!»
    * --------------------------------------------------------------------------
-   * Cuando la sesion esta a punto de caducar, la app pinta un modal con:
+   * When the session is about to expire, the app paints a modal with:
    *
    *   <h3 class="mbxs">Logout Warning</h3>
    *   <p class="mbf">Your session will expire soon. Do you want to stay logged in?</p>
    *   <button type="button" class="btn btn--light btn--thin">Yes, I'm here!</button>
    *
-   * y ese boton hace boton.remove() + window.__reloadPage(): quita el modal y
-   * RECARGA la app, que es lo que renueva la sesion. Sin pulsarlo, la sesion
-   * caduca de verdad y el bot acaba en /login a medias de la tanda (eso corto
-   * una sesion de 30 carreras).
+   * and that button does button.remove() + window.__reloadPage(): it removes
+   * the modal and RELOADS the app, which renews the session. Without pressing
+   * it, the session really expires and the bot ends up on /login mid-run (that
+   * cut a 30-race session short).
    *
-   * El aviso puede salir tanto en la carrera (iframe) como en la ventana de
-   * arriba, asi que se buscan los dos documentos. El clic se hace en cuanto
-   * aparece y no al terminar la carrera: la recarga aborta la carrera en curso,
-   * pero esperar solo cambiaria una DQ por un cierre de sesion, que es peor.
-   * El enfriamiento vive en window.top para que las dos instancias del script
-   * no pulsen el mismo boton a la vez.
+   * The notice can appear in the race (iframe) or the top window, so both
+   * documents are checked. The click happens as soon as it appears, not at the
+   * end of the race: the reload aborts the current race, but waiting would only
+   * trade a DQ for a logout, which is worse. The cooldown lives in window.top
+   * so both script instances do not press the same button at once.
    * -------------------------------------------------------------------------- */
   let sessionKickAt = 0;
   let sessionKickTimer = null;
 
-  // Documentos donde puede aparecer el aviso: el propio, la ventana de arriba
-  // (misma origen) y los iframes accesibles.
+  // Documents where the notice can appear: this one, the top window (same
+  // origin) and accessible iframes.
   function candidateDocs() {
     const docs = [];
     const push = (doc) => {
       if (doc && doc.body && !docs.includes(doc)) docs.push(doc);
     };
     push(document);
-    try { push(window.top && window.top.document); } catch { /* otro origen */ }
+    try { push(window.top && window.top.document); } catch { /* cross-origin */ }
     for (const frame of document.querySelectorAll('iframe')) {
-      try { push(frame.contentDocument); } catch { /* otro origen */ }
+      try { push(frame.contentDocument); } catch { /* cross-origin */ }
     }
     return docs;
   }
@@ -242,19 +242,19 @@
     if (!doc) return null;
 
     for (const el of doc.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')) {
-      // El boton real puede ser un <input> (el texto vive en `value`) y el
-      // apostrofo puede ser tipografico (’): normalize no lo convierte, y sin
-      // esto el aviso se quedaba sin pulsar y la sesion caducaba.
+      // The real button may be an <input> (its text is in `value`) and the
+      // apostrophe may be typographic (’): normalize does not convert it, and
+      // without this the notice was never pressed and the session expired.
       const raw = el.tagName === 'INPUT' ? (el.value || '') : (el.textContent || '');
       const label = normalize(raw).replace(/[\u2018\u2019\u02bc]/g, "'");
       if (!label) continue;
       if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') continue;
 
-      // El texto exacto del sitio es "Yes, I'm here!", pero el boton se busca
-      // tambien por el contexto del aviso: si le cambian una coma o el signo,
-      // no puede quedarse sin pulsar. El contexto se mira en el modal y, si no
-      // hay .modal, en los contenedores cercanos: nunca en todo el body, que
-      // este latido pasa cada 500 ms.
+      // The site's exact text is "Yes, I'm here!", but the button is also
+      // found by the notice context: if a comma or sign changes, it must not
+      // go unpressed. Context is checked in the modal and, without .modal, in
+      // nearby containers: never the whole body, since this heartbeat runs
+      // every 500 ms.
       const looksRight = /^yes,?\s*i'?m here!?$/.test(label) || /stay (logged|signed) in/.test(label);
       let inWarning = false;
       if (!looksRight) {
@@ -266,8 +266,8 @@
         const context = normalize((scope && scope.textContent) || '');
         inWarning = /logout warning|session will expire|stay logged in/.test(context);
       }
-      // El fallback por contexto no puede aceptar un "Continue" cualquiera:
-      // exige que el boton siga nombrando el "here" o el "stay logged in".
+      // The context fallback cannot accept just any "Continue": the button
+      // must still mention "here" or "stay logged in".
       const contextual = inWarning
         && (/^yes\b.*\bhere\b/.test(label) || /^stay (logged|signed) in\b/.test(label));
       if (!looksRight && !contextual) continue;
@@ -277,45 +277,44 @@
     return null;
   }
 
-  // Gancho inerte del banco: resuelve el boton sin esperar al latido.
+  // Inert test hook: resolves the button without waiting for the heartbeat.
   window.__ntaDebug = window.__ntaDebug || {};
   window.__ntaDebug.sessionWarningButton = (doc) => findSessionWarningButton(doc || document);
 
-  // Enfriamiento compartido entre la ventana de arriba y el iframe: el aviso es
-  // uno solo, y no queremos dos clics (ni dos recargas) a la vez.
-  // El enfriamiento vive siempre en window.top para que lo vean las dos
-  // instancias (la de la carrera y la de la ventana de arriba): la marca se
-  // escribe y se lee en el mismo sitio, sin depender de quien pulso.
+  // Cooldown shared by the top window and the iframe: there is only one notice,
+  // and we do not want two clicks (or two reloads) at once. The cooldown always
+  // lives in window.top so both instances (race and top window) see it: the
+  // mark is written and read in the same place, regardless of who pressed.
   function sessionKickFresh() {
     const now = Date.now();
     if (now - sessionKickAt < CONFIG.queue.sessionKickCooldownMs) return false;
     try {
       const shared = window.top.__ntaSessionKickAt;
       if (shared && now - shared < CONFIG.queue.sessionKickCooldownMs) return false;
-    } catch { /* otro origen */ }
+    } catch { /* cross-origin */ }
     return true;
   }
 
   function markSessionKick() {
     sessionKickAt = Date.now();
-    try { window.top.__ntaSessionKickAt = sessionKickAt; } catch { /* otro origen */ }
+    try { window.top.__ntaSessionKickAt = sessionKickAt; } catch { /* cross-origin */ }
   }
 
-  // Si el aviso desaparece antes del clic, la marca compartida no puede quedarse
-  // 15 s bloqueando un aviso nuevo: las dos instancias volverian a mirar y la
-  // sesion seguiria cayendose sin que nadie pulse.
+  // If the notice disappears before the click, the shared mark cannot stay for
+  // 15 s blocking a new notice: both instances would look again and the session
+  // would keep expiring with nobody pressing.
   function clearSessionKick() {
     sessionKickAt = 0;
-    try { window.top.__ntaSessionKickAt = 0; } catch { /* otro origen */ }
+    try { window.top.__ntaSessionKickAt = 0; } catch { /* cross-origin */ }
   }
 
-  // Devuelve true si el aviso esta en pantalla (lo haya pulsado o no): mientras
-  // se ve, la cola no debe navegar ni abrir carreras por detras.
+  // Returns true if the notice is on screen (pressed or not): while it is
+  // visible, the queue must not navigate or open races behind it.
   let sessionWarningScanAt = 0;
 
   function handleSessionWarning(force = false) {
-    // El aviso espera a que lo veas: escanearlo dos veces por segundo era mas
-    // caro que util. Con una carrera viva baja a 1,5 s; parado, a 1 s.
+    // The notice waits to be seen: scanning twice per second cost more than it
+    // helped. With a live race it drops to 1.5 s; stopped, to 1 s.
     const now = Date.now();
     const every = typerIsTyping() ? 1500 : 1000;
     if (!force && now - sessionWarningScanAt < every) return false;
@@ -335,8 +334,8 @@
       sessionKickTimer = later(() => {
         sessionKickTimer = null;
         if (!button.isConnected) {
-          // El aviso desaparecio solo (o lo pulso la otra instancia): se libera
-          // el enfriamiento local y el compartido por si vuelve a salir.
+          // The notice disappeared on its own (or the other instance pressed
+          // it): release the local and shared cooldowns in case it reappears.
           clearSessionKick();
           return;
         }
@@ -350,13 +349,13 @@
     return false;
   }
 
-  // Ganchos inertes del banco: programar el aviso sin esperar al latido y ver
-  // el enfriamiento local/compartido.
+  // Inert test hooks: schedule the notice without waiting for the heartbeat and
+  // inspect the local/shared cooldown.
   window.__ntaDebug = window.__ntaDebug || {};
   window.__ntaDebug.sessionWarningHandle = () => handleSessionWarning(true);
   window.__ntaDebug.sessionKick = () => {
     let shared = 0;
-    try { shared = Number(window.top.__ntaSessionKickAt) || 0; } catch { /* otro origen */ }
+    try { shared = Number(window.top.__ntaSessionKickAt) || 0; } catch { /* cross-origin */ }
     return { local: sessionKickAt, shared, pending: Boolean(sessionKickTimer) };
   };
   window.__ntaDebug.sessionKickReset = () => {
@@ -368,13 +367,13 @@
     return window.__ntaDebug.sessionKick();
   };
 
-  // El aviso de sesion no puede depender de la cola ni del panel. La cola de la
-  // ventana de arriba puede estar parada, sin el turno, offline o a mitad de una
-  // redireccion; el panel no existe fuera del marco de la carrera; y con la
-  // pestaña oculta el navegador frena setInterval a 1/min. Este vigilante corre
-  // en la ventana de arriba y en el marco de la carrera con el reloj del Worker
-  // (el mismo que mantiene viva una carrera oculta), y solo pulsa el boton del
-  // aviso. El enfriamiento compartido impide que los dos marcos pulsen a la vez.
+  // The session notice cannot depend on the queue or the panel. The top
+  // window's queue may be stopped, without the turn, offline or mid-redirect;
+  // the panel does not exist outside the race frame; and with a hidden tab the
+  // browser slows setInterval to 1/min. This watcher runs in the top window and
+  // the race frame with the Worker clock (the same one that keeps a hidden race
+  // alive), and only presses the notice button. The shared cooldown stops both
+  // frames from pressing at once.
   let sessionWatchErrorNoted = false;
 
   function startSessionWatcher() {
@@ -384,7 +383,7 @@
         try {
           handleSessionWarning();
         } catch (error) {
-          // Un fallo por segundo inundaria la consola: se cuenta una vez.
+          // A failure every second would flood the console: count it once.
           if (!sessionWatchErrorNoted) {
             sessionWatchErrorNoted = true;
             log('Session warning check failed; the watcher keeps running.', error);

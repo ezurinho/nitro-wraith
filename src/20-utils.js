@@ -4,10 +4,10 @@
    * ========================================================================== */
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-  // Un WPM es un entero en todo lo que el bot planifica y en todo lo que pinta:
-  // «104.5 WPM» no dice nada que no diga 105 y ensucia cada fila del panel. Las
-  // diferencias y los porcentajes si conservan su decimal, que ahi el decimal es
-  // la informacion (una desviacion de -1.5 no es lo mismo que -2).
+  // A WPM is an integer everywhere the bot plans and paints: "104.5 WPM" says
+  // nothing 105 does not say and dirties every panel row. Differences and
+  // percentages keep their decimal, where the decimal is the information (a
+  // -1.5 deviation is not the same as -2).
   const wpmInt = (value) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.round(number) : 0;
@@ -15,22 +15,22 @@
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  // Un valor ausente es el mismo para el panel y para el CSV: null, undefined
-  // o una cadena en blanco. Number('') y Number(' ') son 0, no un dato.
+  // A missing value is the same for the panel and the CSV: null, undefined or
+  // a blank string. Number('') and Number(' ') are 0, not data.
   function absentValue(value) {
     return value === null || value === undefined
       || (typeof value === 'string' && value.trim() === '');
   }
 
-  // Un 0 guardado es un valor, no un dato ausente: `parseInt(raw) || default`
-  // convertia «sin tope» en el default al recargar la pagina.
+  // A saved 0 is a value, not a missing one: `parseInt(raw) || default` turned
+  // "no cap" into the default when the page reloaded.
   function numberOr(raw, fallback) {
     if (absentValue(raw)) return fallback;
     const parsed = parseInt(String(raw), 10);
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
-  // El texto de los topes es formato puro: un 0 es «free», no un dato ausente.
+  // Cap text is pure formatting: a 0 is "free", not a missing value.
   function limitMinutesText(minutes) {
     const value = Math.max(0, Math.round(Number(minutes) || 0));
     if (!value) return 'free';
@@ -46,15 +46,15 @@
   }
 
 
-  // Limites de sesion desde el disco en un solo duenyo: 50-state.js los
-  // cargaba dentro del literal de `session`, donde no se pueden probar.
-  // 10/20 son preferencias viejas: suben a 25 y se guardan de una vez.
+  // Session limits from disk in one owner: 50-state.js loaded them inside the
+  // `session` literal, where they cannot be tested. 10/20 are old preferences:
+  // they rise to 25 and are saved once.
   function sessionLimitsFrom(disk, config, keys) {
     const limits = {
       raceLimit: clamp(numberOr(disk.get(keys.raceLimit), config.raceLimit), 0, 500),
       timeLimit: clamp(numberOr(disk.get(keys.timeLimit), config.timeLimit), 0, 1440),
       xpLimit: clamp(numberOr(disk.get(keys.xpLimit), config.xpLimit), 0, 1000000),
-      // Presupuesto del dia: se apoya en el resumen real de hoy, no en la tanda.
+      // Daily budget: based on today's real summary, not the run.
       dailyRaceLimit: clamp(numberOr(disk.get(keys.dailyRaceLimit), 0), 0, 2000),
       dailyXpLimit: clamp(numberOr(disk.get(keys.dailyXpLimit), 0), 0, 10000000),
     };
@@ -66,25 +66,25 @@
   }
 
 
-  // Pide un repintado del panel de garaje desde cualquier mitad del script. En
-  // la ventana de arriba se llama al gancho que deja runQueue; en el marco de la
-  // carrera se avisa al top por postMessage, porque alli no existe ese scope.
+  // Requests a garage panel repaint from either half of the script. In the top
+  // window it calls the hook runQueue leaves; in the race frame it messages the
+  // top, because that scope does not exist there.
   function requestGaragePaint() {
     try {
       if (window.top && window.top !== window) {
         window.top.postMessage({ __ntaPaintGarage: true }, location.origin);
         return;
       }
-    } catch { /* marco de otro origen: se intenta el gancho local */ }
+    } catch { /* cross-origin frame: try the local hook */ }
     if (typeof paintGarageHook === 'function') paintGarageHook();
   }
 
-  // Reloj de tecleo. Con la pestana oculta el navegador clampa setTimeout a ~1 s
-  // (y a 1/min tras cinco minutos), asi que la cadencia se arrastraba y el
-  // servidor descalificaba la carrera por inactividad. Los temporizadores de un
-  // Worker no pasan por esa cola de la pagina: el aviso vuelve como mensaje, que
-  // no es un temporizador. Si el Worker no se puede crear (CSP del sitio), se
-  // usa el setTimeout de siempre y todo funciona como antes.
+  // Typing clock. With a hidden tab the browser clamps setTimeout to ~1 s (and
+  // to 1/min after five minutes), so cadence dragged and the server
+  // disqualified the race for inactivity. Worker timers do not go through that
+  // page queue: the notice returns as a message, which is not a timer. If the
+  // Worker cannot be created (site CSP), the usual setTimeout is used and
+  // everything works as before.
   let preciseClockKind = 'page';
   const WORKER_REPLY_GRACE_MS = 1500;
   const preciseSleep = (() => {
@@ -106,16 +106,16 @@
     let nextId = 1;
     const pending = new Map();
 
-    // Si el Worker deja de contestar (por ejemplo, porque el navegador congela
-    // la pestana), una espera no puede quedarse colgada: la carrera se quedaria
-    // sin teclas y terminaria en DQ. Cada espera tiene su propio tope y cae al
-    // reloj de la pagina; las demas no se resuelven de golpe, para no disparar
-    // varios temporizadores de la cola a la vez. El reloj queda marcado como no
-    // fiable para que no se abra otra carrera oculta hasta que responda.
-    // Las esperas ya encoladas vuelven al reloj de la pagina con lo que les
-    // falta. Antes se quedaban hasta su tope de gracia: 1,5 s de mas en una
-    // tecla que se nota en el WPM, y hasta el tope de la espera completa en
-    // los temporizadores de la cola (una cadena de 4 s esperaba 5,5 s).
+    // If the Worker stops answering (for example, because the browser freezes
+    // the tab), a wait cannot hang: the race would be left without keys and end
+    // in a DQ. Each wait has its own cap and falls back to the page clock; the
+    // others are not resolved all at once, to avoid firing several queue timers
+    // together. The clock is marked unreliable so no other hidden race starts
+    // until it answers.
+    // Already queued waits return to the page clock with the time they have
+    // left. They used to wait out their grace cap: 1.5 s extra on a key, which
+    // shows in WPM, and up to the full wait cap on queue timers (a 4 s chain
+    // waited 5.5 s).
     const settlePending = () => {
       const now = Date.now();
       for (const [id, entry] of pending) {
@@ -130,7 +130,7 @@
       const dead = worker;
       worker = null;
       preciseClockKind = 'page';
-      try { if (dead) dead.terminate(); } catch { /* ya estaba muerto */ }
+      try { if (dead) dead.terminate(); } catch { /* already dead */ }
       settlePending();
     };
 
@@ -179,14 +179,13 @@
       }
     });
   })() || sleep;
-  // Temporizadores de la cola (Continue, Race Now, DQ, re-login, caja). Con la
-  // pestana oculta el navegador los clampa igual que los del tecleo: a ~1/s, y a
-  // 1/min tras cinco minutos, asi que el encadenado se arrastraba justo cuando el
-  // farmeo tiene que ir solo. Con el modo AFK y el reloj Worker se espera con el
-  // Worker, que no pasa por esa cola. El asa sigue siendo un numero (negativo)
-  // para que `if (timer)` y `clearLater` funcionen sin tocar cada sitio. Los
-  // argumentos van como en setTimeout(fn, ms), para que el cambio de un sitio a
-  // otro sea solo el nombre.
+  // Queue timers (Continue, Race Now, DQ, re-login, box). With a hidden tab the
+  // browser clamps them like typing timers: ~1/s, and 1/min after five minutes,
+  // so chaining dragged exactly when farming must run unattended. With AFK mode
+  // and the Worker clock, the wait uses the Worker, which skips that queue. The
+  // handle is still a number (negative) so `if (timer)` and `clearLater` work
+  // without touching every call site. Arguments are setTimeout(fn, ms) order, so
+  // moving a call site changes only the name.
   const bgTimers = new Map();
   let bgTimerSeq = 0;
 
@@ -202,7 +201,7 @@
       try {
         fn();
       } catch (error) {
-        try { console.error('[NTAuto · timer]', error); } catch { /* sin consola */ }
+        try { console.error('[NTAuto · timer]', error); } catch { /* no console */ }
       }
     });
     return -id;
@@ -229,13 +228,12 @@
     return randInt(range[0], range[1]);
   }
 
-  // Eleccion de instancia en el window actual. Cada copia del script deja un
-  // latido en el objeto window del documento, asi que dos copias de la MISMA
-  // pagina (o del mismo marco) se ven entre si. Manda la registrada primero, con
-  // el id como desempate; las demas esperan en silencio y toman el relevo cuando
-  // la primera desaparece. Antes, dos copias se paraban la una a la otra a
-  // base de "kill" compartido, y una parada a mitad de carrera dejaba la carrera
-  // sin teclas (DQ por inactividad) y al bot mudo hasta recargar.
+  // Instance election in the current window. Each script copy leaves a heartbeat
+  // on the document window, so two copies of the SAME page (or frame) see each
+  // other. The first registered wins, with id as tiebreak; the rest wait quietly
+  // and take over when the first disappears. Before, two copies stopped each
+  // other with a shared "kill", and a mid-race stop left the race without keys
+  // (inactivity DQ) and the bot mute until reload.
   function electInstance(registryKey, id, since, staleMs) {
     const now = Date.now();
     let list = [];
@@ -245,31 +243,31 @@
       if (Array.isArray(raw)) {
         list = raw.filter((item) => item && item.id && now - item.at < staleMs);
       }
-    } catch { /* sin acceso al registro: se sigue como copia unica */ }
+    } catch { /* no registry access: continue as the only copy */ }
 
     const mine = list.find((item) => item.id === id);
     if (mine) mine.at = now;
     else list.push({ id, at: now, since: since || now });
 
-    // El registro se recorta DESPUES de ordenar y conservando la cabeza: antes
-    // se hacia `list.slice(-5)`, que tira por orden de insercion, no de
-    // antiguedad. Con seis copias vivas se caia justo la que lleva el turno, el
-    // lider cambiaba solo y el relevo se paseaba entre copias a mitad de
-    // carrera. El desempate es el mismo que decide el turno (since y luego id),
-    // asi que lo que sobrevive es siempre lo que manda.
+    // The registry is trimmed AFTER sorting and keeping the head: it used to do
+    // `list.slice(-5)`, which drops by insertion order, not age. With six live
+    // copies it dropped the one holding the turn, the leader changed on its own,
+    // and the baton wandered between copies mid-race. The tiebreak is the same
+    // one that decides the turn (since then id), so the survivors are always the
+    // ones in charge.
     const ranked = list.slice().sort(compareInstances);
 
     try {
       window[registryKey] = ranked.slice(0, 5);
-    } catch { /* sin acceso: el aviso de duplicadas no se puede dar */ }
+    } catch { /* no access: the duplicate notice cannot be given */ }
 
     if (list.length < 2) return { count: list.length, primary: true, leader: ranked[0] || null };
 
     return { count: list.length, primary: ranked[0].id === id, leader: ranked[0] };
   }
 
-  // Mas antiguo primero; a igualdad de arranque, el id menor. Determinista en
-  // todas las copias, que es lo unico que impide que dos se crean dueñas.
+  // Oldest first; on equal start time, the lower id. Deterministic in every
+  // copy, which is the only thing stopping two from both believing they own it.
   function compareInstances(a, b) {
     const as = a.since || a.at;
     const bs = b.since || b.at;
@@ -277,23 +275,23 @@
     return a.id < b.id ? -1 : 1;
   }
 
-  // El modal de DQ del juego: "Uh oh! You have been disqualified..." (y el
-  // bloqueo por racha). No vale buscar "disqualified" a secas: la tabla de
-  // resultados marca asi a otros corredores y daria un falso positivo.
-  // Bloqueo temporal de la cuenta: no es una carrera mas, es el castigo por
-  // encadenar DQ. Seguir abriendo carreras solo alarga la racha.
+  // The game's DQ modal: "Uh oh! You have been disqualified..." (and the streak
+  // block). Searching "disqualified" alone is not enough: the results table
+  // marks other racers that way and would give a false positive. Temporary
+  // account block: it is not another race, it is the punishment for chaining
+  // DQs. Opening more races only extends the streak.
   function looksDqBlocked(text) {
     return String(text || '').toLowerCase().includes('too many disqualifications');
   }
 
-  // Un baneo permanente no es una DQ: no hay carrera que reintentar. El bot
-  // tiene que dejar de pulsar botones y guardar una parada larga, no seguir
-  // abriendo carreras contra una cuenta que el sitio ya cerro.
+  // A permanent ban is not a DQ: there is no race to retry. The bot must stop
+  // pressing buttons and save a long stop, not keep opening races against an
+  // account the site already closed.
   function looksTerminalBan(text) {
     const t = normalize(text);
-    // La palabra suelta no basta: una pagina de ayuda puede explicar que las
-    // cuentas "pueden ser" baneadas sin que esta cuenta lo este. Se exige el
-    // sujeto de la cuenta o el motivo del baneo.
+    // The bare word is not enough: a help page can explain that accounts "may
+    // be" banned without this account being banned. The account subject or the
+    // ban reason is required.
     return /\b(?:your|this|the) account (?:has been|was|is) (?:permanently )?banned\b/.test(t)
       || /\baccount (?:has been|was|is) permanently banned\b/.test(t)
       || /\baccount permanently banned\b/.test(t)
@@ -301,20 +299,20 @@
       || /\bbanned for cheating\b/.test(t);
   }
 
-  // El aviso del sitio ("wait a few minutes") no dice cuanto dura. Con una
-  // espera fija el bot volvia justo cuando el castigo seguia: otra carrera, otro
-  // bloqueo, y asi toda la tarde. Cada bloqueo seguido dobla la espera, con
-  // tope, y una carrera terminada la devuelve al minimo.
+  // The site notice ("wait a few minutes") does not say how long. With a fixed
+  // wait the bot returned while the punishment was still active: another race,
+  // another block, all afternoon. Each consecutive block doubles the wait, up to
+  // a cap, and a finished race resets it to the minimum.
   const DQ_BLOCK_STAGE = 'ntQueue:dqBlockStage';
   const DQ_BLOCK_STAGE_MAX = 3;          // 15 -> 30 -> 60 -> 90 min
-  // El castigo entero vive en localStorage, no en sessionStorage: cerrar la
-  // pestana (que es lo que hace cualquiera al ver una espera de 30 min) borraba
-  // la hora de fin pero no la etapa, asi que al reabrir no habia espera que
-  // respetar, el garaje abria carrera, chocaba otra vez y escalaba sola. De
-  // paso las dos pestanas comparten una sola hora de fin en vez de una cada una.
+  // The whole punishment lives in localStorage, not sessionStorage: closing the
+  // tab (what anyone does after seeing a 30 min wait) cleared the end time but
+  // not the stage, so on reopen there was no wait to respect, the garage opened
+  // a race, hit the block again and escalated by itself. Both tabs also share
+  // one end time instead of one each.
   const DQ_BLOCK_UNTIL = 'ntQueue:dqBlockUntil';
   const DQ_BLOCK_CHECKED_AT = 'ntQueue:dqBlockCheckedAt';
-  const DQ_BLOCK_WAIT_MAX = 90 * 60000;  // mas que eso ya es cosa tuya, no del bot
+  const DQ_BLOCK_WAIT_MAX = 90 * 60000;  // beyond that is your call, not the bot's
 
   function dqBlockWaitMs(stage) {
     const n = clamp(Number(stage) || 0, 0, DQ_BLOCK_STAGE_MAX);
@@ -327,10 +325,10 @@
     return t.includes('you have been disqualified') || t.includes('too many disqualifications');
   }
 
-  // El servidor de la carrera cerro la conexion ("Communications Error /
-  // Connection Closed"): el aviso tapa la app y las teclas dejan de llegar.
-  // Las dos frases son del propio bundle; se aceptan por separado porque el
-  // titulo y el cuerpo pueden venir en nodos distintos.
+  // The race server closed the connection ("Communications Error / Connection
+  // Closed"): the notice covers the app and keys stop arriving. Both phrases
+  // are from the bundle itself; they are accepted separately because title and
+  // body can arrive in different nodes.
   function looksLikeConnectionError(text) {
     const t = normalize(text);
     return t.includes('communications error')
@@ -338,30 +336,30 @@
       || t.includes('connection closed');
   }
 
-  // Avance de la carrera en tanto por ciento, ya acotado: el indice de React
-  // puede adelantarse un tick al final y sacaria una barra de 101%.
+  // Race progress as a percentage, already bounded: the React index can advance
+  // a tick at the end and would paint a 101% bar.
   function progressPct(pos, total) {
     if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(pos)) return 0;
     return clamp((pos / total) * 100, 0, 100);
   }
 
-  // El log va a la consola, pero el ultimo aviso tambien se pinta en el panel:
-  // si el bot se para por una DQ o un bloqueo, la razon tiene que verse sin
-  // abrir las herramientas del navegador.
+  // The log goes to the console, but the last notice is also painted in the
+  // panel: if the bot stops for a DQ or a block, the reason must be visible
+  // without opening browser tools.
   let statusEl = null;
   let lastStatus = '';
 
-  // Copia corta de los ultimos avisos, con su hora. El panel solo pinta el
-  // ultimo, asi que sin esto un informe de diagnostico no tendria historia: el
-  // detalle de que paso antes de que algo fallara se perdia en la consola.
+  // Short copy of the latest notices, with their time. The panel only paints
+  // the last one, so without this a diagnostic report would have no history: the
+  // detail of what happened before a failure was lost in the console.
   const NOTICE_RING = 16;
   const noticeRing = [];
   let noticesFrozen = false;
 
-  // Grabador de vuelo: un anillo corto de eventos y avisos, persistido entre
-  // recargas. No lleva tokens ni HTML: solo hora, tipo y una linea saneada.
-  // Sirve para reconstruir «que paso justo antes» sin abrir la consola, sobre
-  // todo cuando el iframe se recarga o el freeze impide leerla.
+  // Flight recorder: a short ring of events and notices, persisted across
+  // reloads. It carries no tokens or HTML: only time, kind and one scrubbed
+  // line. It rebuilds "what happened just before" without opening the console,
+  // especially when the iframe reloads or a freeze blocks reading it.
   const FLIGHT_KEY = 'nta:flight';
   const FLIGHT_LIMIT = 240;
   let flightRing = (() => {
@@ -377,9 +375,9 @@
   let flightSavedAt = 0;
   let flightSaveTimer = 0;
 
-  // Sanea lo que llega al grabador. Solo tapa valores que parecen un secreto
-  // real: una clave de token/sesion/cookie con `=` o `:` y un valor opaco.
-  // Prosa como «Session resumed: 5 races» se conserva tal cual.
+  // Scrubs what reaches the recorder. It only hides values that look like a
+  // real secret: a token/session/cookie key with `=` or `:` and an opaque value.
+  // Prose like "Session resumed: 5 races" is kept as-is.
   function looksSecret(value) {
     const text = String(value || '');
     if (text.length < 12) return false;
@@ -389,14 +387,14 @@
 
   function scrubFlightText(text) {
     return String(text || '')
-      // Cabecera Authorization: el valor va tras «Bearer» y puede ser corto.
+      // Authorization header: the value follows "Bearer" and may be short.
       .replace(/Authorization(\s*[=:]\s*)(Bearer\s+)?[^\s,;"'}]+/gi,
         (_match, sep, bearer) => `Authorization${sep}${bearer ? 'Bearer ' : ''}***`)
-      // Clave=valor o clave:valor, con comillas opcionales; se tapa solo el
-      // valor si parece secreto (`token=abc...`, `"session":"..."`, etc.).
+      // key=value or key:value, with optional quotes; only the value is hidden
+      // if it looks secret (`token=abc...`, `"session":"..."`, etc.).
       .replace(/((?:access[_-]?token|refresh[_-]?token|player[_-]?token|id[_-]?token|token|api[_-]?key|apikey|password|secret|session[_-]?(?:id|key|token)?|cookie|authorization)["']?\s*[=:]\s*["']?)([^\s,;"'}]+)/gi,
         (match, key, value) => (looksSecret(value) ? `${key}***` : match))
-      // Un JWT o una cadena base64 larga son secretos aunque no lleven clave.
+      // A JWT or a long base64 string is secret even without a key.
       .replace(/[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '***')
       .replace(/[A-Za-z0-9+/=_-]{80,}/g, '***')
       .slice(0, 240);
@@ -408,7 +406,7 @@
       clearTimeout(flightSaveTimer);
       flightSaveTimer = 0;
     }
-    try { localStorage.setItem(FLIGHT_KEY, JSON.stringify(flightRing)); } catch { /* modo privado */ }
+    try { localStorage.setItem(FLIGHT_KEY, JSON.stringify(flightRing)); } catch { /* private mode */ }
   }
 
   function noteFlight(kind, detail) {
@@ -435,7 +433,7 @@
     console.log('%c[NTAuto]', 'color:#7cc7ff;font-weight:bold', ...args);
 
     const text = args.filter((arg) => typeof arg === 'string').join(' ').trim();
-    // Las lineas de progreso (cada 5 s) no son estado: taparian los avisos.
+    // Progress lines (every 5 s) are not state: they would cover the notices.
     if (!text || text.startsWith('WPM ')) return;
 
     lastStatus = text;
@@ -444,8 +442,8 @@
       if (noticeRing.length > NOTICE_RING) noticeRing.shift();
     }
     noteFlight('log', text);
-    // La foto visual siembra la linea de estado: un aviso de otra pestana que
-    // llegue durante la captura no puede cambiarla a mitad de la foto.
+    // The visual snapshot seeds the status line: a notice from another tab that
+    // arrives during capture must not change it mid-picture.
     if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
 

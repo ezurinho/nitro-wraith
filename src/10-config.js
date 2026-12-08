@@ -17,19 +17,19 @@
     accuracy: { min: 96, max: 98 },
     sessions: 10,
 
-    // Auto-calibracion del perfil balanced contra la media real de la cuenta
-    // (GET /api/v2/stats/summary + persist:nt desde el primer arranque). No es
-    // un modo nuevo: mueve el centro y el ancho del rango para que una cuenta
-    // de 30 WPM no empiece a 104. El objetivo sale del mejor WPM de la
-    // cuenta (85%); su media solo actua de suelo.
+    // Auto-calibration of the balanced profile against the account's real
+    // average (GET /api/v2/stats/summary + persist:nt from the first boot). It
+    // is not a new mode: it moves the range center and width so a 30 WPM
+    // account does not start at 104. The target comes from the account's best
+    // WPM (85%); its average only acts as a floor.
     calibration: {
       auto: true,
-      refreshMs: 300000,     // 5 min: respaldo para una sesion sin carreras
-      everyRaces: 1,         // ademas, una lectura nueva al cerrar cada carrera
-      halfWidth: 6,          // ancho maximo del rango; con 43 WPM da 37-49
-      minWpm: 15,            // cuentas principiantes tambien son validas
+      refreshMs: 300000,     // 5 min: fallback for a session without races
+      everyRaces: 1,         // plus a new read when each race closes
+      halfWidth: 6,          // maximum range width; at 43 WPM it gives 37-49
+      minWpm: 15,            // beginner accounts are valid too
       timeoutMs: 8000,
-      // Un override manual manda sobre la media. 0 = automatico.
+      // A manual override wins over the average. 0 = automatic.
       customWpm: 0,
       customAccuracy: 0,
       // The target is a point between the account average and top, not the
@@ -38,16 +38,15 @@
       // average. 130/230 -> 196; 45/62 -> 57.
       topShare: 0.85,          // 85% of the account's best WPM
       gapShare: 0.65,          // or 65% of the gap from average to top, whichever is higher
-      // El top solo manda cuando la propia cuenta demuestra margen: si su mejor
-      // carrera esta a menos de un 15% de su media, ya escribe ahi y no hay nada
-      // que recuperar. Es una comparacion de la cuenta consigo misma, no un
-      // numero fijo: sirve igual para una de 30 que para una de 200. Y un top
-      // por debajo de 30 WPM se descarta: eso es una carrera de tres palabras,
-      // no una capacidad.
+      // The top only wins when the account itself shows headroom: if its best
+      // race is within 15% of its average, it already types there and there is
+      // nothing to recover. It compares the account with itself, not a fixed
+      // number: it works the same for a 30 and a 200 account. A top below
+      // 30 WPM is discarded: that is a three-word race, not a capability.
       topHeadroomRatio: 1.15,
       topFloorWpm: 30,
-      // Techo duro: 97% del top, nunca por encima de la marca de la cuenta. Ni
-      // por debajo del techo historico (120) ni por encima del maximo.
+      // Hard ceiling: 97% of the top, never above the account's own mark. Not
+      // below the historical ceiling (120) and not above the maximum.
       ceilingTopShare: 0.97,
       ceilingMin: 120,
       ceilingMax: 300,
@@ -60,54 +59,54 @@
       // target. Five races is long enough to avoid a step and short enough that
       // a normal session spends most of its races at the target.
       rampRaces: 5,
-      // Si la media se hundio pero el top sigue alto, el objetivo no se queda
-      // en la media hundida: se usa un suelo de recuperacion proporcional al
-      // top. Nunca puede saltar mas de un 25% sobre la media actual: una
-      // cuenta de 50 WPM no empieza a 110 solo porque su top sea alto. El
-      // trinquete sigue impidiendo que una racha corta baje el objetivo.
+      // If the average sank but the top is still high, the target does not stay
+      // at the sunk average: a recovery floor proportional to the top is used.
+      // It can never jump more than 25% above the current average: a 50 WPM
+      // account does not start at 110 just because its top is high. The ratchet
+      // still stops a short streak from lowering the target.
       recoveryTopRatio: 0.48,
       recoveryTopMin: 80,
       recoveryTopCap: 110,
       recoveryTopJumpRatio: 1.25,
     },
 
-    // Popup de Daily Challenge completado: si nadie lo cierra se queda encima
-    // del garaje y frena la siguiente carrera. Se busca por texto porque las
-    // clases del juego cambian; un selector propio manda cuando esta puesto.
+    // Daily Challenge completed popup: if nobody closes it, it stays over the
+    // garage and blocks the next race. It is found by text because the game's
+    // classes change; a custom selector wins when one is set.
     challenges: {
       enabled: true,
-      selector: '',          // CSS del popup; vacio = deteccion por texto
+      selector: '',          // popup CSS; empty = text detection
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
     },
-    historySize: 10,           // carreras que guarda el historial del panel
-    tandaLogSize: 12,          // tandas cerradas que guarda el registro (Alt+H)
+    historySize: 10,           // races kept by the panel history
+    tandaLogSize: 12,          // closed sessions kept in the log (Alt+H)
 
-    // Estimacion de lo que queda de tanda (fila `limit` del panel): se apoya en
-    // los ciclos medidos -del arranque de una carrera al arranque de la
-    // siguiente- y en la cadencia de descansos. Es una estimacion, no una
-    // promesa, y por eso va marcada con "≈".
+    // Estimate of what is left in the session (panel `limit` row): it relies on
+    // the measured cycles - from one race start to the next - and the break
+    // cadence. It is an estimate, not a promise, which is why it is marked
+    // with "≈".
     eta: {
-      maxCycleMs: 300000,      // un ciclo mas largo (con descanso dentro) no entra en la media
-      fallbackCycleMs: 48000,  // sin ciclos medidos: carrera media a este ritmo + el respiro
+      maxCycleMs: 300000,      // a longer cycle (with a break inside) does not enter the average
+      fallbackCycleMs: 48000,  // no measured cycles: average race at this pace + the breather
     },
-    sessionResumeMs: 1800000,  // si el iframe se recarga, la tanda sigue viva 30 min
-    // Meta diaria de carreras (0 = apagada): las carreras medidas del dia
-    // contra el objetivo. Una DQ no cuenta y el dia se reinicia a medianoche.
+    sessionResumeMs: 1800000,  // if the iframe reloads, the session stays alive for 30 min
+    // Daily race goal (0 = off): the day's measured races against the target.
+    // A DQ does not count and the day resets at midnight.
     goals: {
       racesPerDay: 0,
     },
-    raceLimit: 0,              // tope de carreras por tanda (0 = libre; se cambia desde el panel)
-    timeLimit: 0,              // tope de minutos por tanda (0 = libre; 15/30/60/120 desde el panel)
-    xpLimit: 0,                // tope de XP por tanda (0 = libre; 5k/10k/25k/50k desde el panel)
+    raceLimit: 0,              // race cap per session (0 = free; changed from the panel)
+    timeLimit: 0,              // minute cap per session (0 = free; 15/30/60/120 from the panel)
+    xpLimit: 0,                // XP cap per session (0 = free; 5k/10k/25k/50k from the panel)
 
-    // Auto nitro: una vez por carrera, Enter salta una palabra que quepa y deje
-    // leccion para pagar el tiempo regalado. La estrategia decide cual.
+    // Auto nitro: once per race, Enter skips a word that fits and leaves enough
+    // lesson to pay back the gifted time. The strategy decides which one.
     useNitro: true,
-    nitroStrategy: 'longest',   // longest | first | last; se cambia en TUNE
+    nitroStrategy: 'longest',   // longest | first | last; changed in TUNE
 
-    // Avisos del sistema (Notification API). Apagados por defecto: el permiso
-    // se pide desde TUNE y solo se usa para DQ, bloqueos y el interlock AFK.
+    // System notifications (Notification API). Off by default: permission is
+    // requested from TUNE and only used for DQ, blocks and the AFK interlock.
     notifications: { enabled: false },
 
     // Breaks: nobody chains two hundred races without leaving the keyboard. Every
@@ -116,82 +115,81 @@
     // hands off "Race Again" while the typer is alive.
     breaks: {
       enabled: true,
-      // Mas carreras y descansos mas cortos: la cola encadena tandas largas y
-      // el hueco humano queda en un respiro, no en una pausa de minutos. El
-      // retardo entre carrera y carrera (CONFIG.queue.continueDelayMs) no se
-      // toca: es lo que mantiene el ritmo humano.
-      afterRaces: [18, 30],       // cada cuantas carreras toca descanso (se sortea)
-      shortMs: [8000, 24000],    // descanso normal: 8-24 s
-      longMs: [45000, 120000],   // descanso largo: 45-120 s
+      // More races and shorter breaks: the queue chains long sessions and the
+      // human gap stays a breather, not a pause of minutes. The delay between
+      // races (CONFIG.queue.continueDelayMs) is untouched: it is what keeps the
+      // pace human.
+      afterRaces: [18, 30],       // how many races between breaks (drawn)
+      shortMs: [8000, 24000],    // normal break: 8-24 s
+      longMs: [45000, 120000],   // long break: 45-120 s
       longChance: 0.05,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
     queue: {
       enabled: true,
-      // Por defecto solo corre con la pestana visible: Chrome puede congelar
-      // una pestana oculta y una carrera congelada acaba en DQ. Se puede
-      // activar en TUNE si aceptas ese riesgo.
+      // By default it only runs with the tab visible: Chrome can freeze a hidden
+      // tab and a frozen race ends in a DQ. It can be enabled in TUNE if you
+      // accept that risk.
       backgroundFarm: false,
-      // AFK enciende esto en el mismo clic: una senal de audio casi inaudible
-      // mantiene el documento despierto y el clic es el gesto que el navegador
-      // exige para el audio. No sustituye al reloj Worker ni garantiza que el
-      // navegador no congele la pestana.
+      // AFK turns this on in the same click: a nearly inaudible audio signal
+      // keeps the document awake and the click is the gesture the browser
+      // requires for audio. It does not replace the Worker clock or guarantee
+      // the browser will not freeze the tab.
       keepAlive: false,
-      // Encendido por defecto: AFK solo abre carreras ocultas cuando el
-      // keep-alive esta realmente en marcha. Es el cinturon de seguridad que
-      // evita abrir carreras a ciegas cuando el audio quedo suspendido o
-      // bloqueado; sin carreras ocultas no hay DQ por freeze. Se puede apagar
-      // en TUNE si se prefiere arriesgar la cuenta.
+      // On by default: AFK only opens hidden races when the keep-alive is
+      // really running. It is the seatbelt that avoids opening races blind when
+      // audio was suspended or blocked; without hidden races there is no freeze
+      // DQ. It can be turned off in TUNE if you prefer to risk the account.
       afkRequireKeepAlive: true,
-      // Una DQ justo despues de un freeze suele ser una carrera que perdio sus
-      // teclas. Con esto activo, esa correlacion apaga AFK en vez de repetir el
-      // mismo experimento con la cuenta.
+      // A DQ right after a freeze is usually a race that lost its keys. With
+      // this on, that correlation turns AFK off instead of repeating the same
+      // experiment with the account.
       afkFreezeGuard: true,
       tickMs: 1000,
-      continueDelayMs: [2400, 5200],  // respiro antes de pulsar Continue/Race Again (se sortea)
-      continueLongChance: 0.12,       // y de vez en cuando, una pausa mas larga
+      continueDelayMs: [2400, 5200],  // breather before pressing Continue/Race Again (drawn)
+      continueLongChance: 0.12,       // and now and then a longer pause
       continueLongMs: [6000, 12000],
-      raceNowDelayMs: [2600, 7000],   // garaje -> "Race Now": retardo humano
-      raceNowCancelHoldMs: 30000,     // cancelado desde el panel: cuanto tarda en volver a ofrecerlo
-      stopHoldMs: 600000,             // tras una parada deliberada (tope/Esc) el garaje no arranca solo
-      raceNowCooldownMs: 12000,       // no repetir "Race Now" si la vista no cambia
-      raceNowBounceMax: 3,            // «Race Now» devuelto al garaje sin carrera: se deja de pulsar
-      raceNowBounceResetMs: 600000,   // un rebote viejo (10 min) ya no cuenta: pudo ser el servidor
-      // Aviso del propio juego cuando sus ficheros no cargan («Problem Loading
-      // Game Files / A required game file failed to load»): trae su boton «Go To
-      // Your Garage». Se usa esa salida, pero con tope: si el CDN esta caido,
-      // garaje -> Race Now -> error es un bucle y no arregla nada.
+      raceNowDelayMs: [2600, 7000],   // garage -> "Race Now": human delay
+      raceNowCancelHoldMs: 30000,     // cancelled from the panel: how long before offering it again
+      stopHoldMs: 600000,             // after a deliberate stop (cap/Esc) the garage does not start by itself
+      raceNowCooldownMs: 12000,       // do not repeat "Race Now" if the view does not change
+      raceNowBounceMax: 3,            // "Race Now" returned to the garage with no race: stop pressing
+      raceNowBounceResetMs: 600000,   // an old bounce (10 min) no longer counts: it may have been the server
+      // The game's own notice when its files fail to load ("Problem Loading
+      // Game Files / A required game file failed to load"): it brings its "Go To
+      // Your Garage" button. That exit is used, but with a cap: if the CDN is
+      // down, garage -> Race Now -> error is a loop and fixes nothing.
       assetErrorMax: 4,
       assetErrorResetMs: 1800000,   // 30 min
-      // Aviso de conexion del servidor de la carrera: se le da por actual
-      // mientras el vigilante lo siga viendo (lo refresca cada segundo).
+      // Race server connection notice: it is treated as current while the
+      // watcher still sees it (it refreshes every second).
       connectionFreshMs: 30000,
-      sessionKickDelayMs: [700, 2200],// aviso de sesion: respiro antes de pulsarlo
-      sessionKickCooldownMs: 15000,   // enfriamiento compartido del clic del aviso
-      autoRelogin: true,              // sesion caida: entrar solo con el SSO recordado
-      sso: 'classlink',               // proveedor de un clic: google, classlink, clever o facebook
-      reloginDelayMs: [3500, 11000],  // respiro humano antes de pulsar el SSO
-      loginHumanHoldMs: 90000,        // tras tocar el login, se te deja terminar sin prisa
-      loginNoButtonMs: 15000,         // sin boton de SSO, recarga para desatascarlo
-      loginReloadDelayMs: [1500, 3500], // respiro antes de recargar un login atascado
-      loginReloadMax: 3,              // recargas del login por ventana
-      loginReloadWindowMs: 1800000,   // 30 min: pasada la ventana, vuelve a intentarlo
-      sessionRefreshBeforeMs: 150000, // renovar el token antes de que caduque (nunca con carrera viva)
-      reloginCooldownMs: 20000,       // separacion entre intentos de re-login
-      reloginMaxAttempts: 3,          // tras N intentos, se deja al humano
-      reloginWindowMs: 600000,        // ventana en la que vale un re-login pendiente
-      reloginResumeMs: 86400000,      // un login manual tardio aun rearma la cola (24 h)
-      loginRetryMs: 1800000,          // sin SSO tras gastar recargas: reintento desatendido (30 min)
-      actionCooldownMs: 3000,   // separacion minima entre pulsaciones iguales
+      sessionKickDelayMs: [700, 2200],// session notice: breather before pressing it
+      sessionKickCooldownMs: 15000,   // shared cooldown for the notice click
+      autoRelogin: true,              // session down: sign in alone with the remembered SSO
+      sso: 'classlink',               // one-click provider: google, classlink, clever or facebook
+      reloginDelayMs: [3500, 11000],  // human breather before pressing the SSO
+      loginHumanHoldMs: 90000,        // after touching login, you get time to finish without rush
+      loginNoButtonMs: 15000,         // no SSO button: reload to unstick it
+      loginReloadDelayMs: [1500, 3500], // breather before reloading a stuck login
+      loginReloadMax: 3,              // login reloads per window
+      loginReloadWindowMs: 1800000,   // 30 min: after the window, try again
+      sessionRefreshBeforeMs: 150000, // renew the token before it expires (never with a live race)
+      reloginCooldownMs: 20000,       // gap between re-login attempts
+      reloginMaxAttempts: 3,          // after N attempts, leave it to the human
+      reloginWindowMs: 600000,        // window in which a pending re-login counts
+      reloginResumeMs: 86400000,      // a late manual login still rearms the queue (24 h)
+      loginRetryMs: 1800000,          // no SSO after spending reloads: unattended retry (30 min)
+      actionCooldownMs: 3000,   // minimum gap between identical presses
       captchaCooldownMs: 30000,
-    // Un contador de intentos de CAPTCHA mas viejo que esto ya no describe nada:
-    // pudo quedar a tope porque la validacion navego antes de que la cola la
-    // viera, y entonces el proximo CAPTCHA se quedaba sin llevarte a /race.
-    captchaAttemptsResetMs: 1800000,   // 30 min // anti-bucle si el CAPTCHA sigue sin resolverse
-      captchaMaxRedirects: 5,   // tras N intentos se deja el CAPTCHA al humano
-      navWatchdogMs: 8000,      // si la navegacion no ocurre, se reanuda el bucle
-      idleToGarageMs: 180000,   // /race sin carrera viva: volver al garaje
+    // A CAPTCHA attempt counter older than this no longer describes anything:
+    // it may have stayed maxed because validation navigated before the queue
+    // saw it, and then the next CAPTCHA never took you to /race.
+    captchaAttemptsResetMs: 1800000,   // 30 min // anti-loop if the CAPTCHA is still unsolved
+      captchaMaxRedirects: 5,   // after N attempts the CAPTCHA is left to the human
+      navWatchdogMs: 8000,      // if navigation does not happen, the loop resumes
+      idleToGarageMs: 180000,   // /race with no live race: return to the garage
       armedTtlMs: 600000,       // no live typer seen: do not open races
       // Site-side block ("too many disqualifications"): the queue backs off for a
       // long while and then checks by itself instead of waiting for a keypress.
@@ -224,7 +222,7 @@
       minGapMs: 45000,             // never attempt twice within 45 s
       claimSettleMs: 300000,       // a card that outlives a claim is not a new box
       apiFallback: true,           // claim through the API while racing
-      requireArmed: false,         // true = solo reclamar con la cola armada
+      requireArmed: false,         // true = only claim with the queue armed
     },
 
     // Safety guard: the two failures that once pushed the game's counter to 6696
@@ -263,9 +261,9 @@
       // rest stay silent (they type nothing and click nothing) until the elected
       // one is gone. A stand-down order expires by itself after standbyHoldMs.
       standbyHoldMs: 4000,
-    // Si una carrera viva lleva este tiempo sin avanzar y esta copia esta en
-    // standby, se recupera el turno: quedarse esperando a una copia que no
-    // escribe es una DQ por inactividad.
+    // If a live race has not advanced for this long and this copy is on
+    // standby, the turn is recovered: waiting for a copy that does not write is
+    // a DQ for inactivity.
     standbyRescueMs: 4000,
       // Impossible reading: finish the race in progress (abandoning it would be a
       // DQ) and then step away for a long, human break. The bot always comes back
@@ -273,15 +271,15 @@
       cooldownMs: [60000, 180000],
     },
 
-    // Un sticker en todas las carreras. El usuario lo pidio explicitamente;
-    // se mantiene el envio unico por carrera y el reintento si el chat todavia
-    // no esta montado. El reto racesWithSticker ya no necesita boost.
+    // A sticker in every race. The user asked for it explicitly; one send per
+    // race is kept, with a retry if the chat is not mounted yet. The
+    // racesWithSticker challenge no longer needs a boost.
     stickers: {
       enabled: true,
-      chance: 100,       // % de carreras en las que se manda uno
-      challengeBoost: true, // reto racesWithSticker pendiente: 100%
-      choice: 0,         // 0 = aleatorio; 1..n = ese sticker de la lista
-      delayMs: [3200, 4600],  // espera hasta que el chat está listo
+      chance: 100,       // % of races in which one is sent
+      challengeBoost: true, // racesWithSticker challenge pending: 100%
+      choice: 0,         // 0 = random; 1..n = that sticker from the list
+      delayMs: [3200, 4600],  // wait until the chat is ready
     },
 
     // LEGIT pace: every value here describes a person typing.
@@ -311,14 +309,14 @@
       // scaled down for copy typing.
       sentencePauseMs: [180, 420],
       commaPauseMs: [120, 300],
-      wordPauseChance: 0.05,     // pausa corta al empezar palabra
+      wordPauseChance: 0.05,     // short pause at the start of a word
       wordPauseMs: [90, 260],
-      hesitationChance: 0.01,    // 1% por palabra: una pausa "de pensar" (>500 ms) cada ~550 caracteres
+      hesitationChance: 0.01,    // 1% per word: a "thinking" pause (>500 ms) every ~550 characters
       hesitationMs: [520, 1200],
-      correctionMs: [150, 240],  // fallo -> reintento (medido: 164-182 ms)
-      // Ritmo tras una descalificacion o un hueco del guardia: un 6% mas lento
-      // durante un par de carreras. Dentro de la variacion humana normal y deja
-      // mas margen bajo el techo.
+      correctionMs: [150, 240],  // mistake -> retry (measured: 164-182 ms)
+      // Pace after a disqualification or a guard gap: 6% slower for a couple of
+      // races. Inside normal human variation and leaves more margin under the
+      // ceiling.
       carefulFactor: 1.06,
       // Fatigue: intervals grow slowly with time on task (+2% per hour, +6% cap).
       // In real office typing the interval rises ~11.6 ms over two hours (~4% on
@@ -331,36 +329,36 @@
     pollMs: 300,
     probeMs: 280,
     maxWaitStartMs: 180000,
-    startLagMaxMs: 800,    // tope de la correccion del semaforo al abrir el reloj
+    startLagMaxMs: 800,    // cap on the start-line correction when the clock opens
     idleLimit: 40,
-    stallLimit: 15,        // teclas correctas seguidas sin avanzar => posible bloqueo
-    stallGraceMs: 6000,    // cuanto se aguanta sin avanzar antes de dejar de insistir
-    stallGiveUpMs: 30000,  // sin avance ni DQ: se para el bot, no se abandona la carrera viva
+    stallLimit: 15,        // correct keys in a row without progress => possible lock
+    stallGraceMs: 6000,    // how long to keep trying without progress
+    stallGiveUpMs: 30000,  // no progress and no DQ: stop the bot, do not abandon a live race
 
     // Inactivity disqualification: the server kicks you out if you stop sending
     // keys inside a race (~12 s). Pausing mid-race is therefore a guaranteed loss,
     // so the pause cuts itself at dqGuardMs. Two DQ in a row stop the bot: at five
     // Nitro Type blocks the account for a while.
     dqGuardMs: 6000,
-    // Red de seguridad si el bucle se queda sin mandar teclas con la carrera
-    // viva (lock de otra pestana, pausa o espera inesperada). El servidor
-    // descalifica tras ~12 s sin caracteres; a los 7 s se manda una tecla
-    // correcta y se vuelve a mirar. No sustituye al bucle: solo lo despierta.
+    // Safety net if the loop stops sending keys with a live race (another tab's
+    // lock, a pause or an unexpected wait). The server disqualifies after ~12 s
+    // without characters; at 7 s a correct key is sent and it looks again. It
+    // does not replace the loop: it only wakes it up.
     inactivityRescueMs: 7000,
     inactivityNudgeMs: 7000,
-    // Un CAPTCHA a mitad de carrera bloquea las teclas y es lo que el bucle
-    // confundia con "la carrera dejo de aceptar entrada". No se abandona: se
-    // espera a que lo resuelvas, con tope para no quedarse mirando.
+    // A CAPTCHA mid-race blocks the keys and is what the loop confused with
+    // "the race stopped accepting input". It is not abandoned: it waits for you
+    // to solve it, with a cap so it does not just sit there.
     captchaHoldMs: 150000,
-    dqStreakLimit: 2,      // desde aqui, hueco largo (no basta un respiro corto)
-    dqStopStreak: 4,       // a la cuarta se para: la quinta es el bloqueo del sitio
+    dqStreakLimit: 2,      // from here, a long gap (a short breather is not enough)
+    dqStopStreak: 4,       // the fourth stops it: the fifth is the site block
     // Streak of DQ: five in a row make the site block the account, so the pause
     // grows with the streak and the fourth stops the bot instead of gambling the
     // fifth. Only a clean race resets the streak.
     dqBreakMs: [180000, 360000],    // 3-6 min
     dqBreak3Ms: [600000, 900000],   // 10-15 min
-    dqFreshMs: 2500,       // cuanto vale un avistamiento del modal (el vigilante mira cada 1 s)
-    remountGraceMs: 2500,  // margen para que React remonte el componente
+    dqFreshMs: 2500,       // how long a modal sighting counts (the watcher looks every 1 s)
+    remountGraceMs: 2500,  // margin for React to remount the component
     // Delay before pressing "Race Again". It used to be a fixed 2.2 s on every
     // race: ten races with the exact same pause is as odd a signature as typing
     // with no pauses at all. It is drawn now, and once in a while a long pause
@@ -369,25 +367,25 @@
     nextRaceLongChance: 0.12,
     nextRaceLongMs: [5000, 9500],
     nextRaceTimeoutMs: 3000,
-    nextRaceRetryMs: 5000,   // segundo intento antes de recargar (la pantalla de resultados a veces tarda)
-    idleNudgeMs: 25000,    // sin carrera en pantalla: empujar "Race Now"
+    nextRaceRetryMs: 5000,   // second try before reloading (the results screen is sometimes slow)
+    idleNudgeMs: 25000,    // no race on screen: nudge "Race Now"
 
   };
 
   const VERSION = '8.14.179';
 
-  // Canal de publicacion: el build estable se instala y actualiza desde la
-  // ultima release del repositorio (assets adjuntos por el workflow); el Gist
-  // se mantiene como espejo. El canary se genera aparte con tools/canary.js y
-  // solo ese artefacto cambia CHANNEL, su version y sus URLs.
+  // Release channel: the stable build installs and updates from the
+  // repository's latest release (assets attached by the workflow); the Gist is
+  // kept as a mirror. The canary is generated separately with tools/canary.js
+  // and only that artifact changes CHANNEL, its version and its URLs.
   const CHANNEL = 'stable';
   const UPDATE_CANARY_URL = 'https://github.com/ezurinho/nitro-wraith/releases/download/canary/nitro-wraith.user.js';
   const UPDATE_STABLE_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js';
 
-  // Aviso de version: el meta de la ultima release es la via normal. Si su CDN
-  // falla, el meta del Gist sigue siendo publico (aunque el Gist sea secreto)
-  // y sirve de respaldo. Se consulta cada 5 min y al volver a la pestana; un
-  // fallo de red no borra un aviso anterior ni bloquea la partida.
+  // Version notice: the latest release meta is the normal path. If its CDN
+  // fails, the Gist meta is still public (even if the Gist is secret) and works
+  // as a fallback. It is checked every 5 min and when the tab returns; a
+  // network failure does not erase a previous notice or block the race.
   const UPDATE_META_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js';
   const UPDATE_GIST_META_URL = 'https://gist.githubusercontent.com/ezurinho/88f8b25546f8bb0ea588291bab8ffa58/raw/nitro-wraith.meta.js';
   const UPDATE_DOWNLOAD_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js';
@@ -399,8 +397,8 @@
   const UPDATE_RETRY_MS = 5 * 60000;
   const UPDATE_FETCH_TIMEOUT_MS = 8000;
   let updateChecking = false;
-  // El panel del garaje vive en otro bloque lexico; se guarda aqui el boton
-  // para que una comprobacion iniciada desde la carrera tambien lo actualice.
+  // The garage panel lives in another lexical block; the button is saved here
+  // so a check started from the race also updates it.
   let garageUpdateNode = null;
   let garageCompactUpdateNode = null;
 
@@ -414,9 +412,9 @@
     return false;
   }
 
-  // El estado guardado distingue una comprobacion buena de un 404, un meta
-  // invalido o una caida de red. Antes los tres dejaban el mismo objeto vacio
-  // y el fallo era indistinguible de «no hay version nueva».
+  // The saved state tells a good check apart from a 404, an invalid meta or a
+  // network failure. Before, all three left the same empty object and a failure
+  // was indistinguishable from "no new version".
   function updateState() {
     try {
       const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || 'null');
@@ -440,9 +438,9 @@
     try { localStorage.setItem(UPDATE_KEY, JSON.stringify(next)); } catch { /* modo privado */ }
   }
 
-  // El panel pregunta por la version nueva en cada tick. El valor solo cambia
-  // cuando termina una comprobacion o se edita `nta:update`, asi que se evita
-  // volver a parsear el mismo JSON (y el mismo almacenamiento) cada segundo.
+  // The panel asks for the new version on every tick. The value only changes
+  // when a check finishes or `nta:update` is edited, so the same JSON (and the
+  // same storage) is not parsed again every second.
   let updateInfoCache = { raw: null, info: null };
   function updateInfo() {
     try {
@@ -457,9 +455,9 @@
     }
   }
 
-  // Texto corto para TUNE: el detalle (estado, error y reintento) va en el
-  // tooltip. Un fallo se ve sin abrir la consola y sin esperar a la proxima
-  // version del script.
+  // Short text for TUNE: the detail (state, error and retry) goes in the
+  // tooltip. A failure is visible without opening the console and without
+  // waiting for the next script version.
   function updateHealth() {
     const state = updateState();
     if (!state) {
@@ -503,9 +501,9 @@
     const nodes = panel.refs ? [panel.refs.up, panel.refs.upInfo].filter(Boolean) : [];
     if (!nodes.length) return;
     const now = Date.now();
-    // La edad del chequeo cambia como mucho cada minuto: no hay razon para
-    // leer `nta:update` ni tocar el DOM dos veces por segundo. Una comprobacion
-    // real pasa `force` para que el cambio se vea al instante.
+    // The check's age changes at most once a minute: there is no reason to
+    // read `nta:update` or touch the DOM twice a second. A real check passes
+    // `force` so the change is visible at once.
     if (!force && panel.updateHealthAt && now - panel.updateHealthAt < 30000) return;
     panel.updateHealthAt = now;
     const health = updateHealth();
@@ -556,8 +554,8 @@
     };
 
     try {
-      // Una red que no contesta no puede dejar el chequeo «en vuelo» para
-      // siempre: el siguiente intento se quedaria bloqueado por updateChecking.
+      // A network that does not answer cannot leave the check "in flight"
+      // forever: the next attempt would stay blocked by updateChecking.
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       if (controller) timeout = setTimeout(() => controller.abort(), UPDATE_FETCH_TIMEOUT_MS);
 
@@ -584,8 +582,8 @@
         return { version: match[1], status: response.status || 200, via };
       };
 
-      // La release es la via normal de instalacion. Si su CDN falla, el Gist
-      // guarda el mismo meta como segunda fuente.
+      // The release is the normal install path. If its CDN fails, the Gist
+      // keeps the same meta as a second source.
       let result;
       try {
         result = await readMeta(UPDATE_META_URL, 'github');
@@ -636,8 +634,8 @@
 
   function openUpdateDownload() {
     const info = updateInfo();
-    // Si el CDN de la release fallo y el aviso vino del espejo, la descarga
-    // usa el Gist: no se manda al usuario a un endpoint caido.
+    // If the release CDN failed and the notice came from the mirror, the
+    // download uses the Gist: the user is not sent to a dead endpoint.
     const url = info && info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
     try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
   }
@@ -645,13 +643,13 @@
   /* --------------------------------------------------------------------------
    * Auto-instalacion
    * ------------------------------------------------------------------------ */
-  // Detectar una version nueva no cambia la copia instalada: eso lo decide
-  // Tampermonkey. Lo que si puede hacer el panel es encadenar el aviso al
-  // instalador: cuenta 12 s, y solo cuando no hay una carrera tecleando ni la
-  // pestana esta oculta, abre la descarga de la release. El instalador sigue
-  // pidiendo confirmacion; si el usuario cancela o la carrera arranca durante
-  // la cuenta, no se navega nada. Va solo en la ventana superior (el panel real
-  // no vive en un iframe) y queda apagado con el interruptor de Updates.
+  // Detecting a new version does not change the installed copy: Tampermonkey
+  // decides that. What the panel can do is chain the notice to the installer:
+  // it counts 12 s, and only when no race is typing and the tab is not hidden
+  // does it open the release download. The installer still asks for
+  // confirmation; if the user cancels or the race starts during the count,
+  // nothing navigates. It only runs in the top window (the real panel does not
+  // live in an iframe) and is off with the Updates switch.
   const UPDATE_AUTO_KEY = 'nta:autoUpdate';
   const UPDATE_AUTO_DELAY_MS = 12000;
   const UPDATE_AUTO_RETRY_MS = 20000;
@@ -665,7 +663,7 @@
   }
 
   function autoUpdateSafe() {
-    // `session` la declara otro fragmento; a esta altura ya existe siempre.
+    // `session` is declared by another fragment; at this point it always exists.
     const typing = typeof session !== 'undefined' && session ? Boolean(session.typing) : false;
     const hidden = typeof document !== 'undefined' && document.hidden === true;
     return !typing && !hidden;
@@ -706,8 +704,8 @@
     return autoUpdateState();
   }
 
-  // El navegador no navega de verdad en el banco ni en el dry-run: se guarda
-  // el destino para que la prueba pueda comprobarlo sin sacar la pagina.
+  // The browser does not really navigate in the bench or the dry-run: the
+  // destination is saved so the test can check it without leaving the page.
   function installUpdate() {
     const info = updateInfo();
     if (!info) return null;
@@ -745,8 +743,9 @@
     return autoUpdateState();
   }
 
-  // El atajo del aviso: el jugador no espera los 12 s. Cancela la cuenta y
-  // entrega la release al instalador ya, con las mismas guardas de siempre.
+  // The notice shortcut: the player does not wait the 12 s. It cancels the
+  // count and hands the release to the installer now, with the same guards as
+  // always.
   function installAutoUpdateNow() {
     if (!updateInfo()) return null;
     if (!autoUpdateSafe()) return cancelAutoUpdate('race');
@@ -782,8 +781,8 @@
     return autoUpdateState();
   }
 
-  // Solo la ventana superior arma sola. El panel real vive en la pagina de la
-  // carrera; un iframe (como el banco) no navega a la instalacion por su cuenta.
+  // Only the top window arms by itself. The real panel lives on the race page;
+  // an iframe (like the bench) does not navigate to the install on its own.
   function maybeArmAutoUpdate() {
     if (typeof panel === 'undefined' || !panel || !panel.root) return null;
     try { if (window.top !== window) return null; } catch { return null; }
@@ -836,14 +835,14 @@
   }
 
 
-  // Handshake para el dry-run y el banco: la version se publica en el window
-  // aunque esta ventana solo lleve la cola y no pinte panel.
+  // Handshake for the dry-run and the bench: the version is published on the
+  // window even when this window only runs the queue and paints no panel.
   try { window.__ntaVersion = VERSION; } catch { /* sin acceso */ }
 
-  // 7.14.0: fuera MANUAL. Solo existe AUTO: no hay tecla, chip ni valor guardado
-  // con el que cambiar de modo. "Apagado" es un ESTADO (waiting), no un modo, y
-  // la cola del garaje se rearma sola. El viejo corrector de teclas se fue con
-  // MANUAL: el script no engancha el teclado de nadie.
+  // 7.14.0: MANUAL is gone. Only AUTO exists: there is no key, chip or saved
+  // value to change mode. "Off" is a STATE (waiting), not a mode, and the
+  // garage queue rearms itself. The old key corrector left with MANUAL: the
+  // script does not hook anyone's keyboard.
   const MODE = 'auto';
 
   // One pace only. The old BLATANT mode was removed completely in 5.0.0: the
@@ -897,52 +896,52 @@
   // them: the claim happens in the top window, the badge is painted in here.
   const BOX_STATE_NEXT = 'ntQueue:boxNextAt';
   const BOX_STATE_LAST = 'ntQueue:boxLastAt';
-  // La tarjeta Claim Now! vista en el garaje. La escribe el panel de arriba y
-  // la lee el panel de carrera: sin esto, un boxNextAt viejo seguia pintando
-  // una espera que el sitio ya habia vencido.
+  // The Claim Now! card seen in the garage. The top panel writes it and the
+  // race panel reads it: without this, an old boxNextAt kept painting a wait
+  // the site had already expired.
   const BOX_STATE_READY = 'ntQueue:boxReadyAt';
   const BOX_STATE_READY_MS = 5 * 60000;
-  // Historial de cajas: fecha y premio de las ultimas reclamaciones. Lo escribe
-  // la cola y lo lee el panel (mismo localStorage, ventanas distintas).
+  // Box history: date and reward of the last claims. The queue writes it and
+  // the panel reads it (same localStorage, different windows).
   const BOX_STATE_LOG = 'ntQueue:boxLog';
-  // Ultimo intento (via, HTTP, reward, next crudo y hora programada): lo escribe
-  // la cola y lo lee el informe de diagnostico del tipador.
+  // Last attempt (path, HTTP, reward, raw next and scheduled time): the queue
+  // writes it and the typist's diagnostic report reads it.
   const BOX_STATE_DIAG = 'ntQueue:boxDiag';
 
-  // Marca de atasco del vigilante de la cola: se deja aqui para que el panel
-  // (otra ventana) pueda ensenarla. Existe solo mientras el bot esta clavado y
-  // sin presupuesto de recargas; cualquier progreso la borra.
+  // Queue watchdog stall mark: saved here so the panel (another window) can
+  // show it. It exists only while the bot is stuck and out of reload budget;
+  // any progress clears it.
   const STUCK_STATE = 'ntQueue:stuckAt';
 
-  // Resumen del dia: carreras, WPM medio, cajas y DQ. Vive en localStorage
-  // porque lo escriben las dos mitades del script (la cola suma las cajas, el
-  // tipador suma las carreras) y lo pinta el panel. Se reinicia solo al cambiar
-  // de fecha.
+  // Day summary: races, average WPM, boxes and DQ. It lives in localStorage
+  // because both halves of the script write it (the queue adds boxes, the
+  // typist adds races) and the panel paints it. It resets only when the date
+  // changes.
   const DAY_STATE = 'ntQueue:today';
 
-  // Cada ventana suma en su propia clave y todayRead las fusiona. DAY_STATE se
-  // escribia con leer-modificar-escribir desde la cola y desde el tipador, y la
-  // ultima en guardar borraba lo que la otra acababa de sumar (una Mystery Box
-  // reclamada, una carrera contada). DAY_STATE se sigue leyendo -es lo que dejo
-  // la version anterior-, pero ya no se reescribe.
-  // Un premio de carrera real no llega a miles de dolares ni a cientos de XP.
-  // Hasta la 7.6.9 el historial y el resumen del dia guardaban el saldo de la
-  // cuenta en `cash`/`xp` (el fallo del premio); todo lo que pase de estos
-  // topes es ese dato viejo y se descarta al leer. La carrera y su WPM quedan.
+  // Each window adds to its own key and todayRead merges them. DAY_STATE was
+  // written with read-modify-write from both the queue and the typist, and the
+  // last save erased what the other had just added (a claimed Mystery Box, a
+  // counted race). DAY_STATE is still read - it is what the previous version
+  // left - but it is no longer rewritten.
+  // A real race reward does not reach thousands of dollars or hundreds of XP.
+  // Until 7.6.9 the history and day summary saved the account balance in
+  // `cash`/`xp` (the reward bug); anything above these caps is that old data and
+  // is discarded on read. The race and its WPM stay.
   const MAX_RACE_CASH = 1000000;
   const MAX_RACE_XP = 100000;
   const MAX_DAY_CASH = 10000000;
 
   const DAY_PART_PREFIX = 'ntQueue:todayPart:';
-  // El <id> se genera en cada carga (no es estable por pestana), asi que
-  // todayRead poda las partes de otro dia o con mas de 24 h sin actualizar.
+  // The <id> is generated on every load (it is not stable per tab), so
+  // todayRead prunes parts from another day or more than 24 h without updates.
   const DAY_WINDOW_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const DAY_PART_KEY = `${DAY_PART_PREFIX}${DAY_WINDOW_ID}`;
 
-  // Historico de 7 dias para la vista LOG. Misma idea que las partes del dia
-  // -una clave por ventana, nadie reescribe lo que sumo la otra-, pero con la
-  // fecha DENTRO de la clave: al cambiar de dia la parte del dia se sobrescribe
-  // y el historico no. Se poda a los 8 dias.
+  // 7-day history for the LOG view. Same idea as the day parts - one key per
+  // window, nobody rewrites what the other added - but with the date INSIDE the
+  // key: when the day changes the day part is overwritten and the history is
+  // not. It is pruned after 8 days.
   const DAY_HIST_PREFIX = 'ntQueue:dayHist:';
   const DAY_HIST_DAYS = 7;
   const DAY_HIST_KEEP_MS = 8 * 24 * 3600000;
@@ -962,9 +961,9 @@
     };
   }
 
-  // Fusion de dos resumenes del mismo dia: lo contable se suma, el record de WPM
-  // se queda con el mayor (y con SU precision) y las marcas de tiempo con la
-  // primera y la ultima.
+  // Merge of two summaries for the same day: countable fields add up, the WPM
+  // record keeps the higher value (and ITS precision) and timestamps keep the
+  // first and the last.
   function mergeDay(into, part) {
     into.races += part.races;
     into.sumWpm += part.sumWpm;
@@ -988,9 +987,9 @@
     return into;
   }
 
-  // Objeto guardado -> resumen de SU fecha (null si es ilegible). El historico
-  // lee dias pasados, asi que este no filtra por fecha; todayParse lo hace
-  // encima, que es donde importa.
+  // Saved object -> summary of ITS date (null if unreadable). The history reads
+  // past days, so this does not filter by date; todayParse does that on top,
+  // which is where it matters.
   function dayParseAny(raw) {
     let saved = null;
     try {
@@ -1012,7 +1011,7 @@
     return day;
   }
 
-  // Objeto guardado -> resumen del dia (null si es de otra fecha o ilegible).
+  // Saved object -> day summary (null if it is from another date or unreadable).
   function todayParse(raw) {
     const day = dayParseAny(raw);
     return day && day.date === todayKey() ? day : null;
@@ -1032,15 +1031,15 @@
   let todayCache = null;
   let todayCacheAt = 0;
 
-  // Un storage event dice que otra ventana cambio el dia o un tope. El latido
-  // normal puede esperar 1,5 s, pero un evento tiene que ver el dato nuevo ya.
+  // A storage event says another window changed the day or a cap. The normal
+  // beat can wait 1.5 s, but an event must see the new data at once.
   function invalidateTodayCache() {
     todayCacheAt = 0;
   }
 
   function todayRead() {
     const now = Date.now();
-    // Se pinta muchas veces por carrera; el resumen no cambia tan rapido.
+    // It is painted many times per race; the summary does not change that fast.
     if (todayCache && now - todayCacheAt < 1500) return todayCache;
 
     const day = todayEmpty();
@@ -1050,8 +1049,9 @@
       for (const key of todayPartKeys()) {
         const part = todayParse(localStorage.getItem(key));
         const stamp = part ? Number(part.updatedAt) || 0 : 0;
-        // Poda: partes de otro dia o sin tocar en 24 h. El id se genera en cada
-        // carga, asi que sin esto cada recarga dejaria una clave para siempre.
+        // Prune: parts from another day or untouched for 24 h. The id is
+        // generated on every load, so without this every reload would leave a
+        // key forever.
         if (!part || (stamp > 0 && now - stamp > 24 * 3600000)) {
           try { localStorage.removeItem(key); } catch { /* almacenamiento bloqueado */ }
           continue;
@@ -1060,8 +1060,8 @@
       }
     } catch { /* almacenamiento bloqueado */ }
 
-    // Saldo de la cuenta guardado como premio por las versiones anteriores: no
-    // cabe en un dia de carreras, asi que se deja el resumen sin esa cifra.
+    // Account balance saved as a reward by previous versions: it does not fit
+    // in a day of races, so the summary is left without that figure.
     if (day.cash > MAX_DAY_CASH) day.cash = 0;
 
     todayCache = day;
@@ -1072,14 +1072,14 @@
   let dayHistCache = null;
   let dayHistCacheRaw = '';
   let dayHistCacheAt = 0;
-  // La tarjeta de 7 dias se pinta dos veces por segundo y no cambia tan rapido.
-  // Antes la huella se recalculaba leyendo TODAS las claves de localStorage en
-  // cada tick (y cada ventana tiene su latido); ahora el escaneo se hace una
-  // vez por segundo y el resto de ticks reutilizan la lista.
+  // The 7-day card is painted twice a second and does not change that fast.
+  // The fingerprint used to be recalculated by reading ALL localStorage keys on
+  // every tick (and every window has its beat); now the scan runs once per
+  // second and the other ticks reuse the list.
   const DAY_HIST_TTL_MS = 1500;
 
-  // Trabajo real, no llamadas: el banco de rendimiento comprueba que el panel
-  // no repite DOM ni almacenamiento en cada tick.
+  // Real work, not calls: the performance bench checks that the panel does not
+  // repeat DOM or storage work on every tick.
   const perfCounters = {
     hudReads: 0, dayScans: 0, panelPaints: 0, userParses: 0,
     warningScans: 0, challengeScans: 0, captchaScans: 0, captchaUiScans: 0,
@@ -1087,10 +1087,9 @@
     panelCssBuilds: 0, panelHtmlBuilds: 0,
   };
 
-  // El contador de llamadas depende del reloj (las caches de 500 ms caducan si
-  // la maquina arranca lenta); el de claves DISTINTAS no. El arranque publica
-  // los dos, y la foto usa el segundo para que dos corridas no difieran por la
-  // velocidad del runner.
+  // The call counter depends on the clock (500 ms caches expire if the machine
+  // starts slow); the DISTINCT key counter does not. Boot publishes both, and
+  // the snapshot uses the second so two runs do not differ by runner speed.
   const storageReadKeys = new Set();
   function noteStorageRead(key) {
     perfCounters.storageReads += 1;
@@ -1107,9 +1106,9 @@
   }
   window.__ntaResetStorage = resetStorageReads;
 
-  // El arranque pide las mismas claves varias veces (perfil, calibracion,
-  // challenges). Una cache de un segundo, invalidada en cada escritura, evita
-  // repetir getItem sin dejar valores viejos cuando algo cambia.
+  // Boot asks for the same keys several times (profile, calibration,
+  // challenges). A one-second cache, invalidated on every write, avoids
+  // repeating getItem without leaving stale values when something changes.
   let persistRawAt = 0;
   let persistRawValue = null;
   const countReadCache = new Map();
@@ -1137,10 +1136,10 @@
     return calibrationReadValue;
   }
 
-  // Acceso propio para las funciones que viven antes de `disk`: `dayHistoryRead`,
-  // `todayBump` y las marcas de la Mystery Box no pueden depender de una constante
-  // declarada mas abajo (TDZ) ni de que el objeto ya exista si un dia se llama
-  // durante la inicializacion.
+  // Its own accessor for functions that live before `disk`: `dayHistoryRead`,
+  // `todayBump` and the Mystery Box marks cannot depend on a constant declared
+  // below (TDZ) or on the object already existing if one day it is called
+  // during initialization.
   const dayStore = {
     get(key) {
       noteStorageRead(key);
@@ -1150,8 +1149,8 @@
     remove(key) { try { localStorage.removeItem(key); return true; } catch { return false; } },
   };
 
-  // Ultimos 7 dias, de mas viejo a mas nuevo, fusionando las partes de cada
-  // fecha. Se poda sola: una parte sin tocar en 8 dias ya no la mira nadie.
+  // Last 7 days, oldest to newest, merging the parts for each date. It prunes
+  // itself: nobody looks at a part untouched for 8 days.
   function dayHistoryRead() {
     const now = Date.now();
     if (dayHistCache && now - dayHistCacheAt < DAY_HIST_TTL_MS) return dayHistCache;
@@ -1166,9 +1165,9 @@
       }
     } catch { /* almacenamiento bloqueado */ }
 
-    // La firma es el texto crudo de las partes, no un reloj: el panel la llama
-    // dos veces por segundo y solo hace falta volver a parsear cuando una
-    // parte cambia (esta ventana u otra pestana). La poda invalida la firma.
+    // The signature is the raw text of the parts, not a clock: the panel calls
+    // it twice a second and it only needs to parse again when a part changes
+    // (this window or another tab). Pruning invalidates the signature.
     const fingerprint = keys.map((key) => `${key}\u0000${dayStore.get(key) || ''}`).join('\u0001');
     if (dayHistCache && fingerprint === dayHistCacheRaw) {
       dayHistCacheAt = now;
@@ -1201,15 +1200,15 @@
     return list;
   }
 
-  // "14:03" en corto, para el tooltip del resumen del dia.
+  // "14:03" short form, for the day summary tooltip.
   function clockText(at) {
     if (!Number.isFinite(at) || at <= 0) return '';
     const d = new Date(at);
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 
-  // Espera de la Mystery Box en formato corto pero exacto: minutos por debajo
-  // de una hora y horas+minutos por encima, sin redondear 20h 59m a "21 h".
+  // Mystery Box wait in short but exact form: minutes below an hour and
+  // hours+minutes above, without rounding 20h 59m to "21 h".
   function boxWaitText(ms) {
     const min = Math.max(0, Math.round(ms / 60000));
     if (min < 1) return 'less than a minute';
@@ -1219,11 +1218,11 @@
     return m ? `${h}h ${m}m` : `${h}h`;
   }
 
-  // Suma un incremento en la parte de esta ventana. Recibe incrementos, no
-  // valores absolutos: los absolutos se calculaban sobre una lectura compartida
-  // y la ultima pestana en guardar borraba lo que la otra acababa de sumar.
-  // Suma un incremento a un resumen (el del dia o el del historico): la misma
-  // cuenta para los dos, en un solo sitio, para que no se separen con el tiempo.
+  // Adds an increment to this window's part. It takes increments, not absolute
+  // values: absolutes were calculated from a shared read and the last tab to
+  // save erased what the other had just added.
+  // Adds an increment to a summary (day or history): the same math for both, in
+  // one place, so they do not drift apart over time.
   function applyDayBump(part, delta, at) {
     if (!Array.isArray(part.chKeys)) part.chKeys = [];
     for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'clean', 'cash', 'xp']) {
@@ -1254,8 +1253,8 @@
     const at = Math.max(0, Number(delta.at) || 0);
     applyDayBump(part, delta, at);
 
-    // La DQ corta la racha limpia de TODAS las partes del dia: si solo se
-    // borrara la de esta ventana, la suma de partes resucitaria la racha.
+    // A DQ cuts the clean streak in ALL day parts: if only this window's part
+    // were cleared, merging the parts would resurrect the streak.
     if (delta.resetClean) {
       part.clean = 0;
       for (const key of todayPartKeys()) {
@@ -1267,9 +1266,9 @@
         dayStore.set(key, JSON.stringify(other));
       }
 
-      // El historico tambien tiene una parte por ventana. Si solo se limpia la
-      // de esta, la lectura fusionada resucita la racha que la DQ acaba de
-      // cortar; se limpian todas las partes de hoy, no solo la propia.
+      // The history also has one part per window. If only this one is cleared,
+      // the merged read resurrects the streak the DQ just cut; all of today's
+      // parts are cleared, not just this one.
       const histPrefix = `${DAY_HIST_PREFIX}${todayKey()}:`;
       try {
         for (let i = 0; i < localStorage.length; i++) {
@@ -1286,10 +1285,10 @@
 
     disk.set(DAY_PART_KEY, JSON.stringify({ ...part, date: todayKey(), updatedAt: Date.now() }));
 
-    // El historico de 7 dias recibe la misma suma, en su clave por ventana y
-    // fecha. Aqui no se tocan las partes de las otras ventanas: cada una escribe
-    // la suya y la lectura las fusiona. Es la regla que evito que el resumen del
-    // dia se pisara entre pestanas.
+    // The 7-day history gets the same sum, in its key per window and date. The
+    // other windows' parts are not touched here: each writes its own and the
+    // read merges them. It is the rule that kept the day summary from being
+    // overwritten across tabs.
     const stampDate = todayKey();
     let hist = null;
     try { hist = dayParseAny(dayStore.get(DAY_HIST_KEY(stampDate))); } catch { hist = null; }
@@ -1297,7 +1296,7 @@
     applyDayBump(hist, delta, at);
     dayStore.set(DAY_HIST_KEY(stampDate), JSON.stringify({ ...hist, date: stampDate, updatedAt: Date.now() }));
 
-    // Poda al escribir: otro dia o mas de 24 h sin actualizarse.
+    // Prune on write: another day or more than 24 h without updates.
     for (const key of todayPartKeys()) {
       const saved = todayParse(disk.get(key));
       const stamp = saved ? Number(saved.updatedAt) || 0 : 0;
@@ -1309,16 +1308,15 @@
     return todayRead();
   }
 
-  // `next` (y `rewardCountdown`) pueden venir como marca de tiempo (epoch en
-  // segundos, lo que usa el sitio) o como duracion (versiones antiguas). Se
-  // devuelve la espera en ms, saneada: fuera de (0, 48 h] no es creible y cae
-  // al valor de reserva. Vive aqui para que la cola y el panel lean igual.
+  // `next` (and `rewardCountdown`) can come as a timestamp (epoch seconds, what
+  // the site uses) or as a duration (old versions). The wait is returned in ms,
+  // sanitized: outside (0, 48 h] it is not credible and falls back to the
+  // reserve value. It lives here so the queue and panel read it the same way.
   function boxWaitFromNext(value, fallbackMs, { pastMeansReady = false, epochOnly = false } = {}) {
     const n = Number(value);
     if (!Number.isFinite(n) || n <= 0) return { wait: fallbackMs, raw: value, bad: 'missing' };
-    // `rewardCountdown` es una hora del sitio, no una duracion: un valor pequeno
-    // se leeria como "faltan N segundos desde ahora" en cada latido y bloquearia
-    // la caja para siempre.
+    // `rewardCountdown` is a site time, not a duration: a small value would be
+    // read as "N seconds from now" on every beat and block the box forever.
     if (epochOnly && n <= 1e9) return { wait: fallbackMs, raw: value, bad: 'not-epoch' };
 
     const wait = n > 1e9 ? n * 1000 - Date.now() : n * 1000;
@@ -1331,8 +1329,8 @@
     return { wait, raw: value, bad: null };
   }
 
-  // Tiempo transcurrido: largo para el tooltip de la caja ("1.5 h ago") y
-  // compacto para la nota de temporada ("1h ago"), con una sola escala.
+  // Elapsed time: long for the box tooltip ("1.5 h ago") and compact for the
+  // season note ("1h ago"), with a single scale.
   function elapsedText(at, compact = false) {
     const raw = Date.now() - Number(at);
     if (!Number.isFinite(raw) || raw < 0) return 'just now';
@@ -1351,9 +1349,9 @@
     return `${(hours / 24).toFixed(1)} d ago`;
   }
 
-  // La caja se reclama con el boton del sitio, en el garaje. Cuando vence en
-  // plena carrera, la cola deja esta marca para que el tipador retenga "Race
-  // Again" unos segundos mientras la navegacion al garaje llega. Caduca sola.
+  // The box is claimed with the site button, in the garage. When it is ready
+  // mid-race, the queue leaves this mark so the typist holds "Race Again" for a
+  // few seconds while navigation to the garage arrives. It expires by itself.
   const BOX_VISIT = 'ntQueue:boxVisitAt';
   function boxVisitPending() {
     const at = Number(dayStore.get(BOX_VISIT)) || 0;
@@ -1364,9 +1362,9 @@
     else dayStore.remove(BOX_VISIT);
   }
 
-  // Reclamo pedido (boton del panel) que aun no se ha podido pulsar. Mientras
-  // dure, la caja cuenta como vencida aunque la estimacion local diga que no:
-  // un intento fallido dejaba 30 min de espera con la caja delante.
+  // Requested claim (panel button) that could not be pressed yet. While it
+  // lasts, the box counts as ready even if the local estimate says no: a failed
+  // attempt left a 30 min wait with the box right there.
   const BOX_FORCE = 'ntQueue:boxForceAt';
   function boxForcePending() {
     const at = Number(dayStore.get(BOX_FORCE)) || 0;
@@ -1377,7 +1375,7 @@
     else dayStore.remove(BOX_FORCE);
   }
 
-  // Cuando arranco esta pagina: un intento fallido anterior no bloquea la
-  // visita nueva, pero uno de esta misma pagina si (no se insiste en caliente).
+  // When this page started: an earlier failed attempt does not block the new
+  // visit, but one from this same page does (no insisting while hot).
   const PAGE_AT = Date.now();
 

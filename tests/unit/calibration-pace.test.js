@@ -38,6 +38,7 @@ function build(overrides = {}) {
     'sessionTargetBounds',
     'clampSessionTarget',
     'clampManualTarget',
+    'boundRangeToTop',
     'sessionTargetFor',
     'raceTargetFromRow',
     'mistakeRate',
@@ -136,15 +137,20 @@ test('the session target varies inside the average and the top margin', () => {
   }
 });
 
-test('a no-headroom account holds its average instead of crossing the top margin', () => {
+test('a no-headroom account holds at min(average, ceiling), never above it', () => {
   const d = build();
-  assert.equal(d.sessionTargetFor(229, 228, 230, 228), 228);
-  assert.equal(d.sessionTargetFor(50, 49, 50, 49), 49);
-  assert.equal(d.clampSessionTarget(229, 228, 230), 228);
-  assert.equal(d.clampSessionTarget(50, 49, 50), 49);
+  assert.equal(d.sessionTargetFor(229, 228, 230, 228), 223);
+  assert.equal(d.sessionTargetFor(50, 49, 50, 49), 48);
+  assert.equal(d.clampSessionTarget(229, 228, 230), 223);
+  assert.equal(d.clampSessionTarget(50, 49, 50), 48);
   const wide = d.sessionTargetBounds(228, 230);
-  assert.equal(wide.floor, 228);
-  assert.equal(wide.ceiling, 228);
+  assert.equal(wide.floor, 223);
+  assert.equal(wide.ceiling, 223);
+
+  // The production cap is 223 for a 230 top; 228/230 must plan 221, not 228.
+  const capped = build({ wpm: { hardCap: 223 } });
+  assert.equal(capped.sessionTargetFor(228, 228, 230, 228), 221);
+  assert.equal(capped.sessionTargetBounds(228, 230).ceiling, 221);
 });
 
 test('a manual target takes the same account bound as an automatic one', () => {
@@ -154,6 +160,10 @@ test('a manual target takes the same account bound as an automatic one', () => {
   assert.equal(d.sessionTargetFor(196, 130, 230, 196, 300), 223);
   assert.equal(d.clampManualTarget(119, 62), 60);
   assert.equal(d.clampManualTarget(119, 230), 119);
+  assert.equal(d.sessionTargetFor(196, 130, 230, 196, 118), 118);
+  const painted = d.boundRangeToTop({ min: 54, max: 66, center: 57 }, 62);
+  assert.equal(painted.max, 60);
+  assert.equal(painted.center, 57);
 });
 
 test('the accepted-time model round-trips for every plausible accuracy', () => {

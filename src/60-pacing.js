@@ -10,9 +10,9 @@
     'ro', 'ic', 'ne', 'ea', 'ra', 'ce', 'li', 'ch', 'll', 'be', 'ma', 'si',
   ]);
 
-  // `forWpm` permite medir la cadencia de un objetivo sin tocar la sesion: el
-  // harness pregunta "a 196 WPM, cuanto pides por tecla?" y el motor responde
-  // sin cambiar lo que esta tecleando la carrera en curso.
+  // `forWpm` measures the cadence for a target without touching the session:
+  // the harness asks "at 196 WPM, what delay do you ask per key?" and the
+  // engine answers without changing what the current race is typing.
   function baseDelay(forWpm = raceWpm(), pausePerChar = MODEL_STATS.pausePerChar) {
     // T is the time per CORRECT character that targetWPM implies.
     const correctMs = 60000 / (forWpm * 5);
@@ -24,10 +24,10 @@
     const correction = average(CONFIG.humanize.correctionMs);
     const typingBudget = typingMsForAccepted(correctMs, raceAccuracyGoal(), correction);
     // trim: auto-calibration factor (see autocalibrate). 1 = as configured.
-    // Mismo suelo que en autocalibrate y por el mismo motivo: como el trim
-    // multiplica el retardo, el valor que puede pasarse del techo es el BAJO
-    // (escribir mas rapido), no el alto. Un trim viejo y pequeno se sube hasta
-    // el suelo en vez de dejarlo planificar por encima del techo.
+    // Same floor as autocalibrate and for the same reason: trim multiplies the
+    // delay, so the value that can cross the ceiling is the LOW one (typing
+    // faster), not the high one. An old, small trim is raised to the floor
+    // instead of planning above the ceiling.
     const trim = Math.max(session.trim, Math.max(0.9, sessionTargetWpm() / paceCap()));
     // The typing budget is the time per correct character. `nextDelay` adds the
     // word and punctuation pauses on top, so the base interval must leave their
@@ -35,9 +35,9 @@
     // discount overcorrected every lesson; this one is measured on the lesson
     // being typed.
     const motor = (typingBudget - pausePerChar) * trim;
-    // Tras un susto (una DQ o un hueco del guardia) las siguientes carreras se
-    // escriben un poco mas despacio: es lo que hace una persona a la que acaban
-    // de descalificar, y ademas deja un margen extra bajo el techo.
+    // After a scare (a DQ or a guard pause) the next races are typed a little
+    // more slowly: that is what a person who has just been disqualified does,
+    // and it leaves extra margin under the ceiling.
     const careful = session.carefulRaces > 0 ? CONFIG.humanize.carefulFactor : 1;
 
     return Math.max(12, motor * careful);
@@ -54,8 +54,8 @@
     return Math.pow(u / (1 - u), 1 / beta);
   }
 
-  // Media de la log-logistica: (pi/beta)/sin(pi/beta). Se usa para reescalar la
-  // cadencia al objetivo de WPM: cambia la forma, no la media.
+  // Log-logistic mean: (pi/beta)/sin(pi/beta). It rescales the cadence to the
+  // WPM target: it changes the shape, not the mean.
   function logLogisticMean(beta) {
     return (Math.PI / beta) / Math.sin(Math.PI / beta);
   }
@@ -73,8 +73,8 @@
     const hours = (Date.now() - fatigueAt) / 3600000;
     const factor = 1 + hours * fatiguePerHour;
 
-    // Un valor raro en la config no puede acabar en tecleo a maquina: si el
-    // resultado no es un numero sano, la fatiga no se aplica.
+    // An odd config value must not end in machine typing: if the result is not
+    // a sane number, fatigue is not applied.
     if (!Number.isFinite(factor) || !Number.isFinite(fatigueMax)) return 1;
 
     return clamp(factor, 1, fatigueMax);
@@ -108,9 +108,9 @@
     return lengthFactor * wordStartFactors[2];
   }
 
-  // Posicion dentro de la palabra y longitud de la palabra para el caracter
-  // que toca: dos recorridos cortos (hasta el espacio anterior y hasta el
-  // siguiente), sin tablas ni cache que mantener.
+  // Position and length of the word for the current character: two short
+  // walks (back to the previous space, forward to the next), no tables or
+  // cache to maintain.
   function wordContext(content, index) {
     if (!content) return { pos: 0, length: 1 };
 
@@ -123,8 +123,8 @@
     return { pos: index - start, length: Math.max(1, end - start) };
   }
 
-  // Pausas al empezar palabra. La de "pensar" supera los 500 ms, que es el
-  // umbral con el que la literatura clasifica un intervalo como pausa.
+  // Pauses at the start of a word. The "thinking" pause exceeds 500 ms, the
+  // threshold the literature uses to classify an interval as a pause.
   function wordPause(previous) {
     if (previous !== ' ') return 0;
     const { wordPauseChance, wordPauseMs, hesitationChance, hesitationMs } = CONFIG.humanize;
@@ -134,10 +134,9 @@
     return 0;
   }
 
-  // Pausa tras un signo de puntuacion: el hueco que sigue a una coma o a un
-  // final de frase es mas largo que un limite de palabra normal (Fuchs &
-  // Krivokapic 2016). Se aplica al espacio que va despues del signo, que es
-  // donde el mecanografo respira.
+  // Pause after punctuation: the gap after a comma or a sentence ending is
+  // longer than a normal word boundary (Fuchs & Krivokapic 2016). It applies
+  // to the space after the mark, where the typist breathes.
   function punctuationPause(content, index) {
     if (!content || index < 2 || content[index - 1] !== ' ') return 0;
 
@@ -149,11 +148,11 @@
     return 0;
   }
 
-  // Texto de referencia: una leccion tipica de Nitro Type con palabras cortas,
-  // largas, comas y finales de frase. Sobre el se mide, una sola vez, la
-  // ganancia media del modelo (digrafo x palabra) y la pausa media por
-  // caracter. Sin esa normalizacion, estas reglas moverian el WPM medido: la
-  // escala se calcula para que la cadencia media siga siendo la del objetivo.
+  // Reference text: a typical Nitro Type lesson with short words, long words, commas and
+  // sentence endings. On it, the average gain of the model (digraph x word) and the average
+  // pause per character are measured once. Without that normalization, these rules would move
+  // the measured WPM: the scale is calculated so that the average cadence remains that of the
+  // target.
   const REFERENCE_TEXT = 'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. a steady pace wins races, but nobody types the same way twice. ';
 
   function modelStats(text) {
@@ -207,22 +206,21 @@
     const previous = content && index > 0 ? content[index - 1] : '';
     const { pos, length } = wordContext(content, index);
 
-    // La cadencia base ya lleva descontadas las pausas esperadas. Aqui va todo
-    // lo demas: la forma de la log-logistica (dividida por su media, que es
-    // 1), la fatiga y la estructura del caracter (digrafo x palabra),
-    // normalizada por la ganancia media del texto de referencia para que estas
-    // reglas no muevan el WPM medido.
+    // The base cadence already takes into account the expected pauses. Here goes everything
+    // else: the shape of the log-logistic (divided by its mean, which is 1), the fatigue and
+    // the character structure (digraph x word), normalized by the mean gain of the reference
+    // text so that these rules do not move the measured WPM.
     const { shape } = CONFIG.humanize;
     const scale = (baseDelay(forWpm, pausePerCharFor(content)) / logLogisticMean(shape)) * fatigueFactor() / MODEL_STATS.gain;
     const delay = scale * digraphFactor(previous, expected) * wordShapeFactor(pos, length) * logLogistic(shape);
 
-    // Nunca un intervalo no-finito: setTimeout(NaN) dispara al instante y eso
-    // es tecleo a maquina (justo el fallo que encendio el guardia en las
-    // pruebas del banco).
+    // A non-finite interval must never happen: setTimeout(NaN) fires instantly
+    // and that is machine typing (the exact bug that tripped the guard in the
+    // bench tests).
     if (!Number.isFinite(delay)) return baseDelay(forWpm, pausePerCharFor(content));
 
-    // La deuda del nitro se paga aqui: 1-2 ms por tecla no se notan, pero
-    // suman exactamente el tiempo que costaria haber tecleado lo que salto.
+    // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
+    // add up to exactly the time it would take to type what it skipped.
     return clamp(delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread, 10, 4000);
   }
 
@@ -247,8 +245,8 @@
     const lower = (expected || '').toLowerCase();
     const neighbors = KEY_NEIGHBORS[lower];
 
-    // 85% desliz a una tecla contigua; el resto, un caracter del pool. El
-    // espacio y la puntuacion no tienen vecinos en el mapa y caen al pool.
+    // 85% slip to an adjacent key; the rest come from the pool. Space and
+    // punctuation have no neighbours in the map and fall back to the pool.
     if (neighbors && Math.random() < 0.85) {
       return neighbors[randInt(0, neighbors.length - 1)];
     }
@@ -267,8 +265,8 @@
   // not budgeted (-5.7% real WPM). Now exactly the mistakes that fit the target
   // are allowed and spread over the remaining characters.
   function rollError(content) {
-    if (session.chars < 5) return false;                       // sin fallos al arrancar
-    if (session.chars - session.lastErrorAt < 4) return false; // sin fallos pegados
+    if (session.chars < 5) return false;                       // no mistakes at the start
+    if (session.chars - session.lastErrorAt < 4) return false; // no clustered mistakes
 
     const chars = content ? content.length : 0;
     if (!chars) return false;
@@ -299,9 +297,8 @@
    * 8. NITRO
    * ========================================================================== */
   function useNitro(app) {
-    // Camino normal: el mismo que usa el tecleo, con el salto de linea que el
-    // juego interpreta como nitro (Enter salta la palabra actual, una por
-    // carrera desde el cambio de 2019).
+    // Normal path: the same one used by typing, with the line break that the game interprets as
+    // nitro (Enter jumps the current word, one per race since the 2019 change).
     try {
       app.handleKeyPress('character', new KeyboardEvent('keypress', {
         key: '\n', bubbles: true, cancelable: true,
@@ -312,10 +309,10 @@
     }
   }
 
-  // Si el juego no acepta el evento sintetico de `handleKeyPress`, Enter sigue
-  // siendo la tecla real del nitro: se despacha el keydown/keyup que escucha el
-  // documento. Solo se llama cuando el indice NO se movio, para no gastar dos
-  // veces el nitro ni disparar el Enter de «race again» en los resultados.
+  // If the game does not accept the `handleKeyPress` synthetic event, Enter is still the actual
+  // nitro key: the keydown/keyup that listens to the document is dispatched. It is only called
+  // when the index did NOT move, so as not to spend the nitro twice or trigger the "race again"
+  // Enter in the results.
   function pressNitroKey() {
     try {
       for (const type of ['keydown', 'keyup']) {
@@ -330,20 +327,20 @@
     }
   }
 
-  // Tope del reparto del nitro: mas de esto por tecla se nota en la cadencia.
-  // El mismo numero sirve para decidir si el nitro se gasta (ver shouldUseNitro).
+  // Nitro distribution limit: more of this per key is noticeable in the cadence. The same
+  // number is used to decide if the nitro is spent (see shouldUseNitro).
   const NITRO_MAX_SPREAD = 25;
 
-  // Ultima palabra que Auto nitro usaria en la carrera actual. Vive solo en
-  // memoria: el panel la ensena antes de gastar el unico nitro, y se limpia al
-  // gastarlo o al empezar otra carrera.
+  // Last word that Auto Nitro would use in the current race. It lives only in memory: the panel
+  // shows it before spending the only nitro, and it is cleared when you spend it or when you
+  // start another race.
   let nitroPreview = null;
 
-  // El nitro se gasta en la palabra MAS LARGA que deje leccion suficiente para
-  // pagar el tiempo que regala. Se elige entre las palabras que quedan por
-  // delante: si la mejor ya quedo atras (un fallo o un remontaje), no se anuncia
-  // una palabra que el bot ya no puede saltar. La primera palabra se descarta:
-  // shouldUseNitro no dispara en index 0.
+  // The nitro is spent on the LONGEST word that leaves enough lesson to pay
+  // for the time it gives away. It is chosen from the words still ahead: if the
+  // best one is already behind (a mistake or a recovery), it does not announce
+  // a word the bot can no longer skip. The first word is discarded:
+  // shouldUseNitro does not fire on index 0.
   function nitroFits(content, index) {
     if (!content || index <= 0 || index >= content.length) return false;
     const length = wordContext(content, index).length;
@@ -352,11 +349,11 @@
     const left = content.length - (index + length);
     const perCharMs = 60000 / ((CONFIG.wpm.hardCap - 1) * 5);
     const planMs = 60000 / (sessionTargetWpm() * 5);
-    // El precio del nitro es el tiempo que regala, a precio de techo
-    // (length * perCharMs), y se reparte entre las teclas que quedan. Si el
-    // ritmo planificado ya deja ese hueco de sobra (slack por encima del techo),
-    // el regalo no cuesta nada y se usa: con un objetivo muy por debajo del
-    // techo, exigirle el reparto de 25 ms por tecla apagaba el nitro del todo.
+    // The price of the nitro is the time it gives away, at a ceiling price (length *
+    // perCharMs), and is distributed among the remaining keys. If the planned rhythm already
+    // leaves that gap to spare (slack above the ceiling), the gift costs nothing and is used:
+    // with a target well below the ceiling, requiring the distribution of 25 ms per key turned
+    // off the nitro completely.
     const slack = Math.max(0, planMs - perCharMs);
     if (length * perCharMs <= left * slack) return true;
     const roomPerChar = Math.max(0, NITRO_MAX_SPREAD - slack);
@@ -377,8 +374,8 @@
       const index = match.index;
       if (index <= 0 || index < start) continue;
       const length = match[0].length;
-      // Una palabra de una o dos letras no amortiza el unico nitro de la
-      // carrera: se reserva para una palabra de verdad, que es lo dificil.
+      // A word of one or two letters does not pay for the race's only nitro: it
+      // is saved for a real word, which is the hard part.
       if (!nitroFits(content, index)) continue;
       if (mode === 'first') return index;
       if (mode === 'last') {
@@ -397,10 +394,9 @@
     const target = nitroTarget(content, index);
     const canTry = !session.nitroDone && session.nitroTries < 3;
 
-    // La vista previa se calcula aunque el interruptor este apagado: asi TUNE
-    // puede decir que saltaria si se enciende. Se apaga cuando el nitro ya se
-    // gasto o cuando se agotaron los intentos, para no anunciar un salto que no
-    // va a ocurrir.
+    // The preview is calculated even if the switch is off: so TUNE can tell what it would skip
+    // if it is turned on. It turns off when the nitro is already spent or when the attempts are
+    // exhausted, so as not to announce a jump that is not going to happen.
     if (canTry && target >= 0) {
       const length = wordContext(content, target).length;
       const word = content.slice(target, target + length);

@@ -1,20 +1,20 @@
   /* ==========================================================================
-   * 36. POLITICA DE LA COLA (PURO)
+   * 36. QUEUE POLICY (PURE)
    * ==========================================================================
    */
-  // Lo que la cola decide mirando solo numeros: si la ventana de horas esta
-  // abierta, cuanto queda de la tanda, que tope se alcanzo y que estado y
-  // boton enseña el garaje. Nada de aqui toca DOM, almacenamiento ni `session`:
-  // reciben sus datos y devuelven la decision.
+  // What the queue decides from numbers alone: whether the active-hours window
+  // is open, how much of the run is left, which cap was hit, and which state
+  // and button the garage shows. Nothing here touches the DOM, storage or
+  // `session`: it receives data and returns the decision.
   //
-  // Vive fuera de 50-state.js y 90-queue.js para que `tests/unit` pueda cargar
-  // este fragmento en Node y probar los bordes (medianoche, tope exacto, 80%)
-  // sin abrir Chrome. Los envoltorios de estado siguen donde estaban y solo
-  // pasan los valores; el comportamiento publicado no cambia.
+  // It lives outside 50-state.js and 90-queue.js so `tests/unit` can load this
+  // fragment in Node and test the edges (midnight, exact cap, 80%) without
+  // opening Chrome. The state wrappers stay where they were and only pass
+  // values; published behavior is unchanged.
   const clampHour = (hour) => Math.min(23, Math.max(0, hour | 0));
 
-  // Hora local del navegador. Admite cruzar medianoche (22:00–02:00); con
-  // start === end la ventana es todo el dia, y apagada no limita nada.
+  // Browser local time. It supports crossing midnight (22:00–02:00); with
+  // start === end the window is all day, and off means no limit.
   function padHour(hour) {
     return `${String(hour).padStart(2, '0')}:00`;
   }
@@ -60,8 +60,8 @@
       if (open) closesAt = endAt.getTime();
       else nextAt = date < startAt ? startAt.getTime() : nextStart().getTime();
     } else {
-      // Cruza medianoche: abierta desde start hasta las 24:00 y desde las
-      // 00:00 hasta end. Cerrada en el hueco entre end y start.
+      // Crosses midnight: open from start to 24:00 and from 00:00 to end.
+      // Closed in the gap between end and start.
       open = date >= startAt || date < endAt;
       if (open) closesAt = date < endAt ? endAt.getTime() : nextEnd().getTime();
       else nextAt = startAt.getTime();
@@ -75,8 +75,8 @@
     };
   }
 
-  // Presupuesto del dia: carreras y XP reales de hoy contra los dos topes.
-  // `warn` se enciende al 80% para que el panel avise antes de chocar.
+  // Daily budget: today's real races and XP against the two caps. `warn`
+  // turns on at 80% so the panel warns before the cap is hit.
   function dailyCapsFor(day, caps) {
     const races = Math.max(0, Number(day && day.races) || 0);
     const xp = Math.max(0, Number(day && day.xp) || 0);
@@ -94,9 +94,9 @@
     };
   }
 
-  // Topes de sesion. Solo las carreras medidas cuentan: una DQ no llega a
-  // `races` y por eso no gasta tope. El reloj de la tanda se mira entre
-  // carreras, nunca a mitad de una.
+  // Session caps. Only measured races count: a DQ never reaches `races`, so
+  // it does not spend a cap. The run clock is checked between races, never in
+  // the middle of one.
   function sessionLimitReached(state, daily, at = Date.now()) {
     const s = state || {};
     const races = Number(s.races) || 0;
@@ -121,10 +121,10 @@
     return Math.max(0, startedAt + timeLimit * 60000 - at);
   }
 
-  // Estado del panel pequeno del garaje: una sola frase y una pildora. El
-  // orden es el contrato: lo primero que aparece es lo que de verdad impide
-  // correr (social de solo lectura, baneo, sesion...), y el boton primario
-  // solo se enciende si esa accion existe.
+  // Small garage panel state: one sentence and one pill. The order is the
+  // contract: the first blocker shown is the real reason racing stops
+  // (read-only social, ban, session...), and the primary button only lights up
+  // if that action exists.
   function deriveGarageContext(input = {}) {
     if (input.social) {
       return { key: 'read', title: 'Read-only social', detail: 'Friends and team counters without actions.', pill: 'READ' };
@@ -168,10 +168,10 @@
     return '';
   }
 
-  // Ritmo local de la cola: carreras por hora y minutos sin carrera en la
-  // ultima hora. Se mide con lo que ya existe (cuando se armo la cola y cuando
-  // termino cada carrera medida); no sale del navegador ni inventa nada. Los
-  // descansos cuentan como quietos: es justo lo que se quiere recortar.
+  // Local queue pace: races per hour and idle minutes in the last hour. It is
+  // measured from what already exists (when the queue was armed and when each
+  // measured race ended); it never leaves the browser or invents data. Breaks
+  // count as idle time: that is exactly what should be cut.
   function racePaceFor(log, input = {}) {
     const windowMs = Math.max(60000, Number(input.windowMs) || 3600000);
     const at = Number(input.at) || Date.now();
@@ -193,8 +193,8 @@
     };
   }
 
-  // Meta diaria: lo que todayRead ya cuenta (una DQ no llega a `races`) contra
-  // el objetivo. Apagada no pinta nada; alcanzada deja de pedir carreras.
+  // Daily goal: what todayRead already counts (a DQ never reaches `races`)
+  // against the target. Off paints nothing; reached stops asking for races.
   function goalProgressFor(day, goalRaces) {
     const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
     const races = Math.max(0, Math.floor(Number(day && day.races) || 0));
@@ -209,9 +209,9 @@
     };
   }
 
-  // La meta se cambia desde su propia fila: un clic sube al siguiente escalon
-  // (off, 5, 10, 15, 20, 25, off). Un valor raro salta al escalon que le
-  // sigue; el fin de la lista apaga la meta.
+  // The goal changes from its own row: one click moves to the next step
+  // (off, 5, 10, 15, 20, 25, off). An odd value jumps to the next step; past
+  // the end of the list the goal turns off.
   const GOAL_STEPS = [0, 5, 10, 15, 20, 25];
 
   function goalNext(goalRaces) {

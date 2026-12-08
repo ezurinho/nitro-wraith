@@ -1,16 +1,15 @@
   /* ==========================================================================
-   * 3c. CSV DEL HISTORICO
+   * 3c. HISTORY CSV
    * ========================================================================== */
-  // Las filas del CSV son datos puros: sesiones cerradas, dias y carreras. La
-  // descarga y el aviso viven en 32-history.js; esto se puede probar solo.
+  // CSV rows are pure data: closed sessions, days and races. The download and
+  // the notice live in 32-history.js; this part can be tested on its own.
   function historyCsvCell(value) {
     const text = value === null || value === undefined ? '' : String(value);
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
-  // Un booleano o una lista no son una muestra: `Number(true)` es 1, y el CSV
-  // exportaba una carrera de 1 WPM con fecha de 1970 que el panel ya trataba
-  // como ausente.
+  // A boolean or a list is not a sample: `Number(true)` is 1, and the CSV used
+  // to export a 1 WPM race dated 1970 that the panel already treated as absent.
   function csvUsable(value) {
     if (value === null || value === undefined) return false;
     if (typeof value === 'boolean' || typeof value === 'object') return false;
@@ -98,8 +97,8 @@
       ]);
     }
 
-    // Una fila por carrera medida. Es lo que el resumen de sesiones no puede
-    // contar: que paso en la carrera 7 y no solo como cerro la tanda.
+    // One row per measured race. The session summary cannot show what happened
+    // in race 7, only how the whole run ended.
     for (const race of Array.isArray(races) ? races : []) {
       // Number(null) is 0: a missing WPM must skip the row, not export a race
       // that never happened. A boolean is not a sample either.

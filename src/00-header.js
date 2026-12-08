@@ -406,7 +406,7 @@ Both halves talk through a small contract: the frame publishes its state on
 window.top.__ntaFrame and the top window only acts when there is no typer (or
 it is stopped).
 
-Ritmo (dentro de AUTO): SOLO LEGIT.
+Pace (inside AUTO): LEGIT ONLY.
 
   LEGIT   -> imitates a person. Log-logistic cadence (a better fit than
              log-normal for free typing intervals); longer words are slower per
@@ -456,23 +456,23 @@ All of this only aims at believable statistics. It is your call and your risk.
 (function () {
   'use strict';
 
-  // Reloj de arranque: la primera instruccion del IIFE y el final de boot()
-  // marcan cuanto cuesta levantar el script. El HTML y el CSS del panel son
-  // perezosos, asi que esta marca tambien delata si el arranque de garaje
-  // (donde no hay panel) empieza a pagar lo que no usa.
+  // Boot clock: the first IIFE instruction and the end of boot() mark how much
+  // it costs to start the script. The panel HTML and CSS are lazy, so this mark
+  // also shows whether the garage boot (where there is no panel) starts paying
+  // for what it does not use.
   const BOOT_STARTED_AT = performance.now();
   let BOOT_READY_AT = 0;
 
-  // La cola y su panel de garaje viven dentro de runQueue; el resto del script
-  // no comparte ese scope. Este gancho permite pedir un repintado desde arriba
-  // sin exponer la cola entera; en el marco de carrera el aviso viaja por
-  // postMessage y lo atiende el mismo runQueue de la ventana superior.
+  // The queue and its garage panel live inside runQueue; the rest of the script
+  // does not share that scope. This hook lets the top request a repaint without
+  // exposing the whole queue; in the race frame the notice travels by
+  // postMessage and the top window's own runQueue handles it.
   let paintGarageHook = null;
 
-  // Los ganchos de depuracion (window.__ntaDebug) existen para el banco de
-  // pruebas, que corre en localhost. En el sitio real solo se abren a mano
-  // (localStorage.ntaDebug = '1') y, si no, se borran al terminar boot: la
-  // pagina no necesita poder parar carreras ni parchear la sesion.
+  // The debug hooks (window.__ntaDebug) exist for the test bench, which runs on
+  // localhost. On the real site they only open by hand
+  // (localStorage.ntaDebug = '1') and otherwise are removed when boot ends: the
+  // page does not need to be able to stop races or patch the session.
   const DEBUG_HOOKS = (() => {
     try {
       if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return true;

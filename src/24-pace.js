@@ -73,9 +73,12 @@
     const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
     // No headroom means the safety margin sits at or below the average. The
     // account cannot be aimed higher without breaking the top margin, so the
-    // only legal plan is the average itself. This is not a ramp target: the
-    // session holds where the account already is.
-    if (avg > 0 && ceiling <= avg) return { floor: avg, ceiling: avg };
+    // session holds at the lower of the average and the ceiling. For 228/230
+    // with a 223 hard cap that is 221, not an unreachable 228.
+    if (avg > 0 && ceiling <= avg) {
+      const held = Math.max(1, Math.min(avg, ceiling));
+      return { floor: held, ceiling: held };
+    }
     return { floor, ceiling: Math.max(floor, ceiling) };
   }
 
@@ -88,6 +91,23 @@
 
   // A manual target may go below the account average (that is the point of the
   // override) but still cannot cross the top's safety margin.
+  // Keep the painted range under the account top margin too. A manual 60 on a
+  // 45/62 account otherwise painted 54-66, above the account's best race.
+  function boundRangeToTop(range, top) {
+    if (!range) return range;
+    const ceiling = clampManualTarget(
+      Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
+      top
+    );
+    if (!ceiling || range.max <= ceiling) return range;
+    const max = Math.max(range.min, ceiling);
+    return {
+      min: range.min,
+      max,
+      center: clamp(Number(range.center) || max, range.min, max),
+    };
+  }
+
   function clampManualTarget(value, top) {
     const target = Number(value);
     if (!Number.isFinite(target) || target <= 0) return 0;

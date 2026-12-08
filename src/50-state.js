@@ -3,57 +3,57 @@
    * 5. STATE
    * ========================================================================== */
   const session = {
-    // Fijo: no existe otro modo. Cualquier valor viejo que quede en disco se
-    // ignora, y nada vuelve a escribirlo.
+    // Fixed: there is no other mode. Any old value left on disk is ignored,
+    // and nothing writes it again.
     mode: MODE,
-    // Fijo: no hay ritmo alternativo que restaurar (5.0.0).
+    // Fixed: there is no alternate pace to restore (5.0.0).
     pace: PACE_LEGIT,
     running: false,
     stopped: false,
     paused: false,
-    stopAfterRace: false, // parada pedida en carrera: se termina antes de parar
-    stopManual: false,    // la parada la pidio el usuario, no el guardia
-    capLogged: false,     // ya se aviso del recorte del gobernador en esta carrera
-    capMaxWait: 0,        // mayor recorte del gobernador en la carrera (diagnostico)
-    capDebt: 0,           // mayor deuda SIN recortar: si pasa de capMaxWait, el techo se escapo
-    pauseEndsAt: 0,       // fin de la pausa en carrera (cuenta atras del panel)
+    stopAfterRace: false, // stop requested in a race: finish before stopping
+    stopManual: false,    // the user requested the stop, not the guard
+    capLogged: false,     // governor trim already logged in this race
+    capMaxWait: 0,        // largest governor hold in the race (diagnostics)
+    capDebt: 0,           // largest UNTRIMMED debt: above capMaxWait the ceiling escaped
+    pauseEndsAt: 0,       // end of the in-race pause (panel countdown)
     typing: false,
     chars: 0,
-    pos: 0,              // letras aceptadas de la carrera (indice de React)
-    total: 0,            // letras de la leccion: para la barra de progreso
+    pos: 0,              // accepted letters in the race (React index)
+    total: 0,            // lesson letters: used by the progress bar
     correct: 0,
     startedAt: 0,
-    endedAt: 0,          // congelado al cerrar la carrera: el reloj no sigue
+    endedAt: 0,          // frozen when the race closes: the clock stops
     lastErrorAt: 0,
-    cleanStreak: 0,      // teclas correctas seguidas en esta carrera
-    cleanBest: 0,        // mejor racha de la tanda (sobrevive al reset de carrera)
-    streakPulseAt: 0,    // ultimo hito de 25 limpio: el panel lo celebra una vez
+    cleanStreak: 0,      // correct keys in a row this race
+    cleanBest: 0,        // best streak of the run (survives the race reset)
+    streakPulseAt: 0,    // last 25-clean milestone: the panel celebrates it once
     lastLogAt: 0,
-    lastKeyAt: 0,        // ultima tecla enviada (aunque el juego no la acepte)
-    lastAcceptedAt: 0,   // ultima tecla que el juego conto: la que evita la DQ
-    liveRound: false,    // este bucle esta dentro de una carrera, no en resultados
-    // Estado del reloj de carrera; resetRaceState los vuelve a cero, pero
-    // updatePanel puede pintar antes y no debe encontrarse undefined.
+    lastKeyAt: 0,        // last key sent (even if the game rejects it)
+    lastAcceptedAt: 0,   // last key the game counted: the one that avoids a DQ
+    liveRound: false,    // this loop is inside a race, not on results
+    // Race clock state; resetRaceState clears it, but updatePanel may paint
+    // first and must not find undefined.
     clockSamples: [],
     clockDone: false,
-    clockShiftAt: 0,     // ultimo ajuste de startedAt (el gobernador lo mira)
+    clockShiftAt: 0,     // last adjustment of startedAt (the governor checks it)
     lastHudWpm: 0,
     lastProgress: null,
-    dqStreak: 0,         // descalificaciones seguidas (se reinicia al terminar una)
-    carefulRaces: 0,     // carreras que se escriben mas despacio tras un susto
+    dqStreak: 0,         // consecutive disqualifications (reset when one ends)
+    carefulRaces: 0,     // races typed slower after a scare
     nitroTries: 0,
     nitroDone: false,
-    nitroChars: 0,       // caracteres que el nitro regalo (no los tecleo esta copia)
-    nitroWords: 0,       // palabras que el nitro completo en esta carrera (0 o 1)
-    nitroRaces: 0,       // carreras de la tanda en las que se gasto el nitro
-    nitroCharsTotal: 0,  // caracteres regalados por el nitro en toda la tanda
-    nitroSpread: 0,      // ms extra por tecla para pagar esos caracteres sin frenar de golpe
-    races: 0,            // carreras cerradas desde que se cargo la pagina
-    // Limites de sesion: los carga `sessionLimitsFrom` (20-utils.js), que
-    // tiene su propia prueba.
+    nitroChars: 0,       // characters nitro gave (this copy did not type them)
+    nitroWords: 0,       // words nitro completed in this race (0 or 1)
+    nitroRaces: 0,       // run races where nitro was spent
+    nitroCharsTotal: 0,  // characters given by nitro across the run
+    nitroSpread: 0,      // extra ms per key to pay those characters without a sudden stop
+    races: 0,            // races closed since the page loaded
+    // Session limits: loaded by `sessionLimitsFrom` (20-utils.js), which has
+    // its own test.
     ...sessionLimitsFrom(disk, CONFIG, KEYS),
-    // Ventana de horas activas. Apagada de fabrica: el bot sigue como siempre
-    // hasta que la enciendas. `start === end` significa todo el dia.
+    // Active-hours window. Off by default: the bot runs as usual until it is
+    // turned on. `start === end` means all day.
     activeOn: disk.get(KEYS.activeOn) === '1',
     activeStart: (() => {
       const n = parseInt(disk.get(KEYS.activeStart), 10);
@@ -63,21 +63,20 @@
       const n = parseInt(disk.get(KEYS.activeEnd), 10);
       return Number.isFinite(n) ? clamp(n, 0, 23) : 23;
     })(),
-    xp: 0,               // XP que ha pagado el juego en esta tanda
-    tandaStartedAt: 0,   // arranque de la tanda (reloj del tope por tiempo)
-    sumRaces: 0,         // carreras que han aportado a los acumulados
-    sumWpm: 0,           // acumulados de la tanda para el resumen de cierre
+    xp: 0,               // XP the game paid in this run
+    tandaStartedAt: 0,   // run start (time-cap clock)
+    sumRaces: 0,         // races that contributed to the totals
+    sumWpm: 0,           // run totals for the closing summary
     sumTarget: 0,
     sumAcc: 0,
-    // Aportacion de cada carrera a sumWpm, con su marca de tiempo: el WPM
-    // oficial puede llegar tras una recarga o con la carrera siguiente ya
-    // registrada, y el acumulador debe corregir la fila que le toca, no la
-    // ultima que se haya apuntado.
+    // Each race's contribution to sumWpm, with its timestamp: the official WPM
+    // may arrive after a reload or with the next race already recorded, and the
+    // accumulator must correct the matching row, not the last one written.
     sumWpmLedger: [],
-    dqCount: 0,          // DQ de toda la tanda (dqStreak solo cuenta las seguidas)
-    closed: false,       // la tanda ya cerro: la siguiente A abre una nueva
-    errors: 0,           // fallos cometidos en la carrera actual
-    errorBudget: 0,      // fallos que admite esta carrera para clavar el objetivo
+    dqCount: 0,          // DQ count for the whole run (dqStreak counts only consecutive)
+    closed: false,       // the run is closed: the next A opens a new one
+    errors: 0,           // mistakes made in the current race
+    errorBudget: 0,      // mistakes this race allows to hit the target
     // Session ramp: the average it starts from is resolved from the account
     // read and saved with the session snapshot. The race drift and accuracy
     // phase are drawn at each race start.
@@ -98,22 +97,22 @@
     raceAccDrift: 0,
     raceAccPhase: 0,
     trim: clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1),
-    // La correccion de ritmo se cierra con el WPM del modelo. El oficial de esa
-    // misma carrera puede llegar despues: se guarda de donde se partio para
-    // recalcularla, no para apilar una segunda correccion sobre la primera.
-    trimAt: 0,           // `at` de la carrera cuyo trim se calibro
-    trimBase: 0,         // trim antes de esa correccion
-    trimApplied: 0,      // trim que dejo (si sigue igual, el oficial puede pisarla)
-    trimTarget: 0,       // objetivo de esa carrera: la serie avanza antes del paquete
-    blockRaces: 0,       // carreras desde el ultimo descanso
-    blockTarget: 0,      // cuantas tocan hasta el siguiente (se sortea)
-    breakUntil: 0,       // fin del descanso en curso (0 = ninguno)
-    lastStartAt: 0,      // arranque de la ultima carrera medida (para medir el ciclo)
-    lastEndAt: 0,        // fin de la ultima carrera (para medir el hueco hasta la siguiente)
-    gapSamples: [],      // huecos normales de la tanda en ms (ultimos 20)
-    sumCycleMs: 0,       // suma de los ciclos normales de la tanda
-    cycleCount: 0,       // cuantos ciclos entran en esa media
-    breaksTaken: 0,      // descansos tomados en la tanda (para estimar los que faltan)
+    // Pace correction closes with the model WPM. The official WPM for the same
+    // race may arrive later: the starting point is saved to recalculate it, not
+    // to stack a second correction on the first.
+    trimAt: 0,           // `at` of the race whose trim was calibrated
+    trimBase: 0,         // trim before that correction
+    trimApplied: 0,      // trim it left (if unchanged, the official value may override)
+    trimTarget: 0,       // target for that race: the series advances before the packet
+    blockRaces: 0,       // races since the last break
+    blockTarget: 0,      // how many until the next one (randomized)
+    breakUntil: 0,       // end of the current break (0 = none)
+    lastStartAt: 0,      // start of the last measured race (for cycle measurement)
+    lastEndAt: 0,        // end of the last race (for the gap to the next one)
+    gapSamples: [],      // normal run gaps in ms (last 20)
+    sumCycleMs: 0,       // sum of normal run cycles
+    cycleCount: 0,       // how many cycles enter that average
+    breaksTaken: 0,      // breaks taken in the run (to estimate the remaining ones)
   };
   sessionReady = true;
 
@@ -136,7 +135,7 @@
   }
   let afkFreezeStats = loadAfkFreezeStats();
   function saveAfkFreezeStats() {
-    try { localStorage.setItem(AFK_FREEZE_KEY, JSON.stringify(afkFreezeStats)); } catch { /* modo privado */ }
+    try { localStorage.setItem(AFK_FREEZE_KEY, JSON.stringify(afkFreezeStats)); } catch { /* private mode */ }
   }
   function noteAfkFreeze() {
     afkFreezeStats.count += 1;
@@ -154,9 +153,9 @@
     saveAfkFreezeStats();
     return { ...afkFreezeStats };
   }
-  // El freeze ocurre en el iframe de la carrera, pero el garaje vive en la
-  // ventana de arriba. Sin esta relectura, el contador del garaje se quedaba
-  // congelado en el valor del arranque hasta recargar la pagina.
+  // The freeze happens in the race iframe, but the garage lives in the top
+  // window. Without this reread, the garage counter stayed frozen at the boot
+  // value until the page reloaded.
   function refreshAfkFreezeStats() {
     try {
       const saved = JSON.parse(localStorage.getItem(AFK_FREEZE_KEY) || 'null');
@@ -169,7 +168,7 @@
         || totalMs !== afkFreezeStats.totalMs) {
         afkFreezeStats = loadAfkFreezeStats();
       }
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
     return afkFreezeStats;
   }
 
@@ -181,11 +180,11 @@
     tandaStartedAt: session.tandaStartedAt,
   });
 
-  // Presupuesto del dia: carreras y XP reales de hoy. El override solo lo usa
-  // el banco para probar los bordes sin mover el resumen del dia.
+  // Daily budget: today's real races and XP. The override is only used by the
+  // bench to test edges without moving the day summary.
   let dailyCountsOverride = null;
-  // La cuenta es pura y vive en 36-queue-policy.js; aqui solo se elige de
-  // donde salen los numeros (resumen del dia o el override del banco).
+  // The math is pure and lives in 36-queue-policy.js; here it only chooses
+  // where the numbers come from (day summary or bench override).
   function dailyCaps() {
     return dailyCapsFor(dailyCountsOverride || todayRead(), {
       raceCap: session.dailyRaceLimit,
@@ -201,9 +200,8 @@
   /* --------------------------------------------------------------------------
    * Ventana de horas activas
    * ------------------------------------------------------------------------ */
-  // La matematica de la ventana (medianoche incluida) vive en
-  // 36-queue-policy.js y se prueba en Node; aqui solo se pasan los ajustes de
-  // la sesion actual.
+  // The window math (including midnight) lives in 36-queue-policy.js and is
+  // tested in Node; here it only receives the current session settings.
   function activeWindow(at = Date.now()) {
     return activeWindowAt({
       on: session.activeOn,
@@ -242,9 +240,9 @@
     const gate = activeGate();
     if (!gate) return;
 
-    // later() usa el reloj del Worker cuando la pestana esta oculta: una
-    // ventana que abre en dos horas se espera de una vez en vez de reprogramar
-    // el setTimeout cada minuto (que ademas se clampa en segundo plano).
+    // later() uses the Worker clock when the tab is hidden: a window that opens
+    // in two hours is waited for in one go instead of rescheduling setTimeout
+    // every minute (which is also clamped in the background).
     activeResumeTimer = later(() => {
       activeResumeTimer = 0;
       if (activeGate()) {
@@ -302,8 +300,8 @@
     tandaStartedAt: session.tandaStartedAt,
   }, dailyCaps());
 
-  // Texto corto para el tope por tiempo: "45m", "2h", "1h 30m".
-  // "38s", "12m", "1h 05m": lo que queda de reloj, sin decimales.
+  // Short time-cap text: "45m", "2h", "1h 30m".
+  // "38s", "12m", "1h 05m": the remaining clock, without decimals.
   function clockSpan(ms) {
     const seconds = Math.max(0, Math.round((Number(ms) || 0) / 1000));
     if (seconds < 60) return `${seconds}s`;
@@ -312,7 +310,7 @@
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
   }
 
-  // "5k", "50k": el tope de XP, corto para la fila.
+  // "5k", "50k": the XP cap, short for the row.
   // Averages of the running session, or null when no race has been measured yet.
   // Used by the closing summary and by the panel's session row.
   function tandaAverages() {
@@ -334,11 +332,11 @@
 
     const dev = ((avg.wpm - avg.target) / avg.target) * 100;
     const dq = session.dqCount > 0 ? ` · ${session.dqCount} DQ` : '';
-    // Con presupuesto diario, el cierre dice como va el dia: es lo que decide
-    // si la proxima tanda puede empezar o toca esperar a manana. Sin
-    // presupuesto la linea queda como estaba.
+    // With a daily budget, the close says how the day is going: it decides
+    // whether the next run can start or must wait until tomorrow. Without a
+    // budget the line stays as it was.
     const daily = dailyCaps();
-    // El prefijo va una sola vez: los dos topes son el mismo dia, no dos dias.
+    // The prefix appears once: both caps are the same day, not two days.
     const day = [
       daily.raceCap ? `${daily.races}/${daily.raceCap} races` : '',
       daily.xpCap
@@ -348,15 +346,15 @@
     return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${avg.acc.toFixed(1)}%${dq}${day ? ` · today ${day}` : ''}`;
   }
 
-  // Un hueco normal entre carreras son unos segundos; mas de 90 s es un
-  // descanso, una pausa o una espera del guardia, y no dice nada del ritmo.
+  // A normal gap between races is a few seconds; more than 90 s is a break, a
+  // pause or a guard wait, and says nothing about pace.
   const GAP_MAX_MS = 90000;
   const GAP_SAMPLES = 20;
 
-  // Ciclo entre carreras: de un arranque al siguiente. Es lo que de verdad
-  // consume una tanda (carrera + respiro hasta la siguiente) y no depende de
-  // adivinar lo que tarda una leccion. Un ciclo con descanso dentro dura varias
-  // veces mas y no representa nada, asi que no entra en la media.
+  // Cycle between races: from one start to the next. That is what a run really
+  // consumes (race + breath until the next one) and does not depend on guessing
+  // lesson length. A cycle containing a break lasts several times longer and
+  // represents nothing, so it does not enter the average.
   function noteRaceStart(at = Date.now()) {
     const previous = session.lastStartAt;
     if (previous > 0 && at > previous) {
@@ -367,9 +365,9 @@
       }
     }
 
-    // Hueco real: del final de la carrera anterior al arranque de esta. Se
-    // guarda aparte del ciclo porque el ciclo incluye la carrera entera; esto
-    // es solo el tiempo muerto que se puede recortar sin tocar el WPM.
+    // Real gap: from the end of the previous race to this start. It is kept
+    // apart from the cycle because the cycle includes the whole race; this is
+    // only the dead time that can be cut without touching WPM.
     if (session.lastEndAt > 0 && at > session.lastEndAt) {
       const gap = at - session.lastEndAt;
       if (gap <= GAP_MAX_MS) {
@@ -377,21 +375,21 @@
         if (session.gapSamples.length > GAP_SAMPLES) session.gapSamples.shift();
       }
     }
-    // Se consume: una carrera no puede aportar el mismo hueco dos veces si el
-    // arranque se anuncia por mas de un camino (pestana, marco, reanudacion).
+    // Consumed: a race cannot contribute the same gap twice if the start is
+    // announced by more than one path (tab, frame, resume).
     session.lastEndAt = 0;
     session.lastStartAt = at;
-    // El reloj del tope por tiempo arranca con la primera carrera de la tanda,
-    // no al pulsar el boton: poner 30 min a mitad de tanda no puede cerrarla en
-    // el acto, y una tanda que se retoma tras una recarga sigue contando.
+    // The time-cap clock starts with the first race of the run, not when the
+    // button is pressed: setting 30 min mid-run cannot close it instantly, and a
+    // run resumed after a reload keeps counting.
     if (!session.tandaStartedAt) {
       session.tandaStartedAt = at;
       saveCounters();
     }
   }
 
-  // Lo que queda de tanda con lo medido hasta ahora. Devuelve null cuando no hay
-  // tope (sin final no hay nada que estimar) o cuando ya no queda nada.
+  // What is left of the run from what has been measured. Returns null when
+  // there is no cap (no end means nothing to estimate) or nothing is left.
   function etaRemaining() {
     if (!session.raceLimit) return null;
 
@@ -402,8 +400,8 @@
     const cycle = measured ? session.sumCycleMs / session.cycleCount : CONFIG.eta.fallbackCycleMs;
     let ms = remaining * cycle;
 
-    // Descansos que quedan por delante: manda la media real de la tanda (cada
-    // cuantas carreras para de verdad); sin datos, la cadencia configurada.
+    // Breaks still ahead: the run's real average decides (how many races it
+    // really takes before stopping); without data, the configured cadence.
     let breaks = 0;
     if (CONFIG.breaks.enabled) {
       const perBreak = session.breaksTaken > 0
@@ -424,9 +422,9 @@
     };
   }
 
-  // Cuando salta el tope por XP con el ritmo medido: XP por carrera y lo que
-  // falta en carreras y minutos. Sin carreras medidas no hay ritmo del que
-  // tirar, asi que no se estima: mejor un guion que un numero inventado.
+  // When the XP cap hits at the measured pace: XP per race and what is left in
+  // races and minutes. Without measured races there is no pace to use, so it is
+  // not estimated: a dash beats an invented number.
   function xpEta() {
     if (!session.xpLimit) return null;
     const left = Math.max(0, session.xpLimit - session.xp);
@@ -457,15 +455,15 @@
     return reasons.length ? reasons.join(' · ') : 'session limit';
   }
 
-  // Momento de la ultima recarga que hizo este tipador por su cuenta. Vive en
-  // localStorage porque justo despues de escribirla la pagina se recarga.
+  // Time of the last reload this typer did on its own. It lives in
+  // localStorage because the page reloads right after writing it.
   const RELOAD_GUARD = 'ntQueue:typerReloadedAt';
 
-  // Una recarga por ventana. Si "Race Again" no arranca tras dos intentos, lo
-  // que suele haber es una pagina de resultados rota, y recargarla cada pocos
-  // segundos no arregla nada: tapa el fallo y deja la pestana dando vueltas sin
-  // que se vea por que. Lo que decide es lo que hay en disco, porque el propio
-  // marcador se escribe justo antes de perder la memoria con la recarga.
+  // One reload per window. If "Race Again" does not start after two attempts,
+  // there is usually a broken results page, and reloading it every few seconds
+  // fixes nothing: it hides the failure and leaves the tab spinning with no
+  // visible reason. What decides is what is on disk, because the marker is
+  // written just before the reload loses memory.
   function mayReloadPage() {
     const last = Number(disk.get(RELOAD_GUARD, 0)) || 0;
     const now = Date.now();
@@ -509,12 +507,12 @@
         sumWpm: session.sumWpm,
         sumTarget: session.sumTarget,
         sumAcc: session.sumAcc,
-        // Aportacion por carrera a la media: sobrevive a la recarga para que el
-        // WPM oficial pueda corregirla cuando llegue despues de cambiar de
-        // pagina, que es lo que hace la cola entre carrera y carrera.
+        // Per-race contribution to the average: it survives the reload so the
+        // official WPM can correct it when it arrives after the page change,
+        // which is what the queue does between races.
         sumWpmLedger: session.sumWpmLedger.slice(-8),
-        // La calibracion pendiente viaja con la tanda: el paquete oficial puede
-        // llegar tras la recarga que hace la cola entre carrera y carrera.
+        // Pending calibration travels with the run: the official packet may
+        // arrive after the reload the queue does between races.
         trimAt: session.trimAt,
         trimBase: session.trimBase,
         trimApplied: session.trimApplied,
@@ -539,14 +537,14 @@
         xp: session.xp,
         nitroRaces: session.nitroRaces,
         nitroCharsTotal: session.nitroCharsTotal,
-        // Tambien el presupuesto del dia: se guarda en sus claves propias, pero
-        // la foto de la tanda debe llevarlo para que no haya dos verdades.
+        // The daily budget too: it is stored under its own keys, but the run
+        // snapshot must include it so there are not two truths.
         dailyRaceLimit: session.dailyRaceLimit,
         dailyXpLimit: session.dailyXpLimit,
         at: Date.now(),
       }));
     } catch {
-      /* almacenamiento lleno o bloqueado */
+      /* storage full or blocked */
     }
   }
 
@@ -567,8 +565,8 @@
     }
   }
 
-  // Se reanuda la tanda anterior solo si es reciente: abrir la pagina al dia
-  // siguiente no debe arrastrar los descansos de ayer.
+  // The previous run resumes only if recent: opening the page the next day must
+  // not carry yesterday's breaks.
   const resumedCounters = loadCounters();
   if (resumedCounters) {
     session.races = Math.max(0, resumedCounters.races | 0);
@@ -615,8 +613,8 @@
     if (resumedCounters.breakUntil > Date.now()) {
       session.breakUntil = resumedCounters.breakUntil;
     }
-    // Los ciclos y los descansos de la tanda se retoman con ella: sin esto la
-    // estimacion de lo que queda volveria a empezar en cada recarga del marco.
+    // Run cycles and breaks resume with it: without this the remaining estimate
+    // would restart on every frame reload.
     session.lastStartAt = Math.max(0, Number(resumedCounters.lastStartAt) || 0);
     session.lastEndAt = Math.max(0, Number(resumedCounters.lastEndAt) || 0);
     session.gapSamples = Array.isArray(resumedCounters.gapSamples)
@@ -632,10 +630,10 @@
     session.xp = Math.max(0, Number(resumedCounters.xp) || 0);
     session.nitroRaces = Math.max(0, resumedCounters.nitroRaces | 0);
     session.nitroCharsTotal = Math.max(0, Number(resumedCounters.nitroCharsTotal) || 0);
-    // Desde 7.71.0 la foto de la tanda guarda tambien los topes diarios, pero
-    // la clave suelta sigue siendo la fuente de verdad: el panel del garaje la
-    // lee directamente y puede haber cambiado sin pasar por esta sesion. La
-    // foto solo rellena el hueco cuando la clave falta (no resucita una vieja).
+    // Since 7.71.0 the run snapshot also stores the daily caps, but the separate
+    // key remains the source of truth: the garage panel reads it directly and it
+    // may have changed without this session. The snapshot only fills the gap
+    // when the key is missing (it does not revive an old one).
     const savedDailyRaces = Number(resumedCounters.dailyRaceLimit);
     if (localStorage.getItem(KEYS.dailyRaceLimit) === null && Number.isFinite(savedDailyRaces)) {
       session.dailyRaceLimit = clamp(savedDailyRaces | 0, 0, 2000);
@@ -679,16 +677,16 @@
     session.capLogged = false;
     session.capMaxWait = 0;
     session.capDebt = 0;
-    // El reloj se calibra una vez por carrera con el HUD del juego.
+    // The clock is calibrated once per race with the game HUD.
     session.clockSamples = [];
     session.clockDone = false;
     session.lastHudWpm = 0;
     session.lastProgress = null;
   }
 
-  // Cada tecla que manda el bucle de carrera pasa por aqui: una correcta alarga
-  // la racha limpia, una erronea la devuelve a cero. Cada 25 seguidas se marca
-  // el hito para que el panel lo celebre una sola vez (sin temporizador propio).
+  // Every key the race loop sends passes here: a correct one extends the clean
+  // streak, a wrong one resets it to zero. Every 25 in a row marks the milestone
+  // so the panel celebrates it once (with no timer of its own).
   function noteKeystroke(ok) {
     if (!ok) {
       session.cleanStreak = 0;
@@ -700,11 +698,11 @@
     return session.cleanStreak;
   }
 
-  // Formula exacta del cliente (dist/site/js/ra.js, citada por el userscript
-  // Race Result Enhancements): accuracy = 1 - errors / (typed - skipped).
-  // `chars` hace de `typed` (incluye las pulsaciones erroneas) y `nitroChars`
-  // es lo que regalo el nitro: no se tecleo, asi que no cuenta ni arriba ni
-  // abajo. Antes se dividia `correct / chars`, que con nitro salia bajo.
+  // Exact client formula (dist/site/js/ra.js, cited by the Race Result
+  // Enhancements userscript): accuracy = 1 - errors / (typed - skipped).
+  // `chars` acts as `typed` (wrong presses included) and `nitroChars` is what
+  // nitro gave: it was not typed, so it counts neither up nor down. It used to
+  // divide `correct / chars`, which came out low with nitro.
   const accuracyNow = () => {
     const typed = Math.max(0, session.chars - session.nitroChars);
     if (!typed) return 100;
@@ -714,24 +712,24 @@
   function wpmNow() {
     if (!session.startedAt) return 0;
 
-    // Al terminar se congela: sin esto el panel sigue dividiendo por un tiempo
-    // que crece durante la pantalla de resultados y el numero se desmorona
-    // delante del jugador.
+    // It freezes at the end: without this the panel keeps dividing by a time
+    // that grows during the results screen and the number collapses in front of
+    // the player.
     const end = session.endedAt || Date.now();
     const minutes = (end - session.startedAt) / 60000;
     if (minutes < 0.02) return 0;
-    // Misma base que el juego: (typed - skipped) / 5 / minutos. Contar solo
-    // `correct` dejaba el WPM 1-2 puntos bajo (los fallos tambien se teclean).
+    // Same base as the game: (typed - skipped) / 5 / minutes. Counting only
+    // `correct` left WPM 1-2 points low (wrong keys are typed too).
     const typed = Math.max(0, session.chars - session.nitroChars);
     return (typed / 5) / minutes;
   }
 
-  // WPM oficial del paquete de meta. Nitro Type manda el progreso con los
-  // caracteres tecleados y la marca de meta; si el paquete trae tambien su
-  // propia marca de salida (o un WPM ya calculado), el numero se saca del
-  // reloj del servidor y no del HUD, que redondea a entero y actualiza una vez
-  // por segundo. Sin reloj en el paquete devuelve null: el historial se queda
-  // con `gameWpm` y no se inventa una cifra.
+  // Official WPM from the finish packet. Nitro Type sends progress with typed
+  // characters and the finish mark; if the packet also has its own start mark
+  // (or an already computed WPM), the number comes from the server clock, not
+  // the HUD, which rounds to an integer and updates once per second. With no
+  // clock in the packet it returns null: history keeps `gameWpm` and no figure
+  // is invented.
   function progressWpm(progress) {
     if (!progress || typeof progress !== 'object') return null;
 
@@ -753,8 +751,8 @@
 
     if (!(chars > 0) || !(end > 0) || !(start > 0) || end <= start) return null;
 
-    // Nitro Type cuenta en milisegundos. Un paquete en segundos daria una
-    // carrera de 0,06 s; se descarta antes de dividir.
+    // Nitro Type counts in milliseconds. A packet in seconds would give a 0.06 s
+    // race; it is discarded before dividing.
     const minutes = (end - start) / 60000;
     if (minutes < 0.1) return null;
 
@@ -771,11 +769,11 @@
     return Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
   }
 
-  // Nucleo puro del gobernador: sin estado y con el reloj inyectado, para que el
-  // harness pueda simular una carrera entera y comprobar el techo de verdad en
-  // vez de confiar en la revision. Devuelve tambien la deuda SIN recortar: si
-  // `debt` supera `maxHold` el gobernador ya no puede sujetar el techo y quien
-  // llama tiene que poder decirlo.
+  // Pure governor core: no state and an injected clock, so the harness can
+  // simulate a whole race and check the ceiling for real instead of trusting the
+  // review. It also returns the UNTRIMMED debt: if `debt` exceeds `maxHold`, the
+  // governor can no longer hold the ceiling and the caller must be able to say
+  // so.
   function paceGovernorAt(startedAt, typed, now, cap = CONFIG.wpm.hardCap, dqGuardMs = CONFIG.dqGuardMs) {
     if (!Number.isFinite(cap) || cap <= 1 || !startedAt || typed < 0) {
       return { wait: 0, debt: 0, maxHold: 0, msPerChar: 0, cap };
@@ -787,14 +785,14 @@
     // the overshoot the bench caught: a race that ends at 119 WPM but reads 130
     // during its first seconds, right when the game's HUD first refreshes.
     //
-    // typed === 0 (la primera tecla) tambien pasa por aqui: sin esto la media de
-    // la carrera empezaba en el primer caracter a la velocidad del dedo (600 WPM
-    // en 20 ms), y era el unico tramo del carrera sin tope. Como el retardo
-    // normal ya ronda el msPerChar, en la practica la retencion sale 0.
+    // typed === 0 (the first key) also passes here: otherwise the race average
+    // started at the first character at finger speed (600 WPM in 20 ms), the only
+    // uncapped stretch of the race. Since the normal delay is already around
+    // msPerChar, the hold is 0 in practice.
     const dueAt = startedAt + (typed + 1) * msPerChar;
-    // Nunca retener 15 s: el servidor descalifica por inactividad a los ~12 s y
-    // una espera larga del gobernador es indistinguible de un bot colgado.
-    // 5.5 s deja margen incluso con el guard de 6 s.
+    // Never hold 15 s: the server disqualifies for inactivity at ~12 s, and a
+    // long governor wait is indistinguishable from a hung bot. 5.5 s leaves room
+    // even with the 6 s guard.
     const maxHold = Math.max(1000, Math.min(6000, Number(dqGuardMs) || 6000) - 500);
     const debt = dueAt - now;
     return { wait: clamp(debt, 0, maxHold), debt, maxHold, msPerChar, cap };
@@ -806,15 +804,15 @@
   // race can never average past CONFIG.wpm.hardCap - 1. It counts every character
   // already sent (wrong ones included), so it matches the game's own math.
   function paceCapWait(now = Date.now()) {
-    // Solo las teclas de esta copia: lo que el nitro salto no se tecleo, y el
-    // coste ya va repartido en nitroSpread. Contarlo aqui frenaba la carrera
-    // entera de golpe justo despues de usarlo.
+    // Only keys from this copy: what nitro skipped was not typed, and the cost
+    // is already spread through nitroSpread. Counting it here braked the whole
+    // race right after using it.
     const typed = session.chars - session.nitroChars;
     const governor = paceGovernorAt(session.startedAt, typed, now);
 
-    // La deuda que el recorte no cubre es la unica forma de que una carrera se
-    // pase del techo: se anota entera (sin recortar) para que el diagnostico no
-    // diga "retuve 5,5 s" cuando en realidad hacia falta medio minuto.
+    // The debt the trim does not cover is the only way a race can pass the
+    // ceiling: it is recorded whole (untrimmed) so diagnostics do not say "held
+    // 5.5 s" when half a minute was actually needed.
     if (governor.debt > session.capDebt) session.capDebt = Math.round(governor.debt);
     return governor.wait;
   }

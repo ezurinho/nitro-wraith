@@ -3543,6 +3543,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       acc: shadow.querySelector('[data-field="calAcc"]').textContent,
       paceSource: shadow.querySelector('[data-field="paceSource"]').textContent,
       auto: w.__ntaDebug.autoPace(),
+      plan: w.__ntaDebug.raceTarget(),
       stored: JSON.parse(w.localStorage.getItem('autoTyperPrefs') || '{}'),
       storedAcc: JSON.parse(w.localStorage.getItem('autoTyperCalibratedAccuracy') || 'null'),
     });
@@ -3562,6 +3563,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     customPace.wpm.range === '112-124'
       && customPace.wpm.auto.custom.wpm === 118
       && customPace.wpm.stored.customWpm === 118
+      && customPace.wpm.plan.sessionWpm === 118
+      && customPace.wpm.plan.ramp === 118
       && /manual · 118 wpm/.test(customPace.wpm.paceSource),
     customPace.wpm);
   check('custom accuracy overrides the automatic range and persists',

@@ -1,9 +1,9 @@
 
   /* ==========================================================================
-   * 3b. HISTORIAL DE CARRERAS
+   * 3b. RACE HISTORY
    * ========================================================================== */
-  // Se guardan los resultados REALES de cada carrera (no los objetivos), para
-  // ver si el ritmo marcado se esta cumpliendo de verdad.
+  // Store the REAL result of every race (not the targets), to see whether the
+  // planned pace is actually being met.
   let raceHistory = loadHistory();
 
   function loadHistory() {
@@ -14,7 +14,7 @@
         .filter((item) => item && Number.isFinite(item.wpm) && Number.isFinite(item.acc))
         .slice(-CONFIG.historySize)
         .map((item) => {
-          // Premio corrupto de una version anterior: se cae el campo, no la fila.
+          // Corrupt prize from an older version: drop the field, not the row.
           if (Number(item.cash) > MAX_RACE_CASH) delete item.cash;
           if (Number(item.xp) > MAX_RACE_XP) delete item.xp;
           return item;
@@ -25,8 +25,8 @@
   }
 
   function recordRace() {
-    // Una carrera cortada (descalificacion, nodo muerto, parada manual) tiene
-    // una muestra demasiado pequena para decir nada: no se registra.
+    // A cut race (disqualification, dead node, manual stop) has too small a
+    // sample to say anything: do not record it.
     if (session.correct < 20) return false;
 
     const wpm = wpmNow();
@@ -36,20 +36,20 @@
     raceHistory.push({
       wpm: Math.round(wpm * 10) / 10,
       acc: Math.round(acc * 10) / 10,
-      // El ultimo WPM que marco el HUD del juego: sirve para comparar el reloj
-      // calibrado con el numero oficial, no para pintar la fila.
+      // The last WPM the game HUD showed: used to compare the calibrated clock
+      // with the official number, not to paint the row.
       gameWpm: Number(session.lastHudWpm) || null,
-      // Lo que el nitro regalo en esta carrera. Se guarda en la fila porque el
-      // contador vivo se reinicia al empezar la siguiente.
+      // What nitro gave away in this race. Saved in the row because the live
+      // counter resets when the next race starts.
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
       target: raceWpm(),   // the race target this row was typed against
       at: Date.now(),
     });
 
-    // El resultado de la carrera y el WPM oficial pueden llegar antes que la
-    // propia carrera: se enganchan aqui, cuando ya existe la fila que los
-    // recibe. Los dos salen del modulo que los guarda, en un solo paso.
+    // The race result and the official WPM can arrive before the race itself:
+    // they are attached here, once the row that receives them exists. Both come
+    // from the module that stores them, in one step.
     const pending = takePendingResult();
     if (pending.result) {
       const result = pending.result;
@@ -65,23 +65,23 @@
       stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm);
     }
 
-    // Acumulado de la tanda (no del historial, que solo guarda las ultimas).
-    // Se persiste con los contadores: el resumen sobrevive a una recarga.
-    // Si el paquete llego antes de crear la fila, `stampServerWpm` ya dejo el
-    // WPM oficial en ella: la media tiene que sumar ese, no el del modelo.
+    // Session totals (not the history, which only keeps the latest races). Saved
+    // with the counters: the summary survives a reload. If the packet arrived
+    // before the row was created, `stampServerWpm` already put the official WPM
+    // there: the average must add that one, not the model's.
     const recorded = raceHistory[raceHistory.length - 1];
     const countedWpm = Number.isFinite(recorded.wpm) ? recorded.wpm : wpm;
     if (!Array.isArray(session.sumWpmLedger)) session.sumWpmLedger = [];
     session.sumRaces++;
     session.sumWpm += countedWpm;
-    // Lo que esta carrera aporta a la media, para poder corregirlo cuando el
-    // paquete oficial llegue despues (otra carrera registrada, una recarga).
+    // What this race adds to the average, so it can be corrected when the
+    // official packet arrives later (another race recorded, a reload).
     session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm });
     if (session.sumWpmLedger.length > 8) session.sumWpmLedger.shift();
     session.sumTarget += raceWpm();
     session.sumAcc += acc;
-    // Contabilidad del nitro de la tanda: una carrera con nitro suma una
-    // unidad y los caracteres que el juego escribio por esta copia.
+    // Session nitro accounting: a race with nitro adds one unit and the characters
+    // the game typed for this copy.
     if (session.nitroWords > 0) {
       session.nitroRaces++;
       session.nitroCharsTotal += session.nitroChars;
@@ -95,19 +95,19 @@
     try {
       localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
     } catch {
-      /* almacenamiento lleno o bloqueado: queda solo en memoria */
+      /* storage full or blocked: kept in memory only */
     }
 
     return true;
   }
 
-  // Una carrera medida: se apunta en el historial y, solo si de verdad conto,
-  // suma a la tanda. Vive aqui y no en finishRace porque es la misma cuenta que
-  // el banco necesita para probar el tope sin teclear una carrera entera.
-  // El ritmo local guarda el final y la duracion de cada carrera medida: es la
-  // materia prima de las carreras/hora y de los minutos quietos del garaje. Se
-  // conservan 24 h con un tope, y nada sale de este navegador. El ritmo es de
-  // una cuenta: al cambiar de cuenta el de la anterior no puede pintarse.
+  // A measured race: recorded in the history and, only if it really counted,
+  // added to the session. It lives here and not in finishRace because it is the
+  // same calculation the test bench needs to prove the cap without typing a
+  // whole race. The local pace log keeps the end and duration of each measured
+  // race: the raw material for races/hour and idle garage minutes. It keeps 24 h
+  // with a cap, and nothing leaves this browser. The pace belongs to one
+  // account: when the account changes, the previous one's cannot be painted.
   const RACE_PACE_KEY = 'ntQueue:raceLog';
   const RACE_PACE_ACCOUNT = 'ntQueue:raceLogAccount';
   const RACE_PACE_MAX = 240;
@@ -118,8 +118,8 @@
       const account = readAccountIdentity() || 'guest';
       const stored = localStorage.getItem(RACE_PACE_ACCOUNT) || '';
       if (stored !== account) {
-        // Cambio de cuenta (o invitado): se borra el ritmo ajeno en vez de
-        // enseñar el de la sesion anterior.
+        // Account change (or guest): erase the other account's pace instead of
+        // showing the previous session's.
         localStorage.removeItem(RACE_PACE_KEY);
         localStorage.removeItem(RACE_PACE_ACCOUNT);
         return [];
@@ -134,8 +134,8 @@
   function noteRacePace(startAt, endAt) {
     const start = Number(startAt) || 0;
     const end = Number(endAt) || 0;
-    // Una carrera de mas de 30 min o con relojes rotos no es una muestra de
-    // ritmo: apuntarla falsearia la media y el tiempo quieto.
+    // A race over 30 min or with broken clocks is not a pace sample: recording
+    // it would skew the average and the idle time.
     if (start <= 0 || end <= start || end - start > 30 * 60000) return;
     try {
       const account = readAccountIdentity() || 'guest';
@@ -148,7 +148,7 @@
       localStorage.setItem(RACE_PACE_KEY, JSON.stringify(list));
       if (stored !== account) localStorage.setItem(RACE_PACE_ACCOUNT, account);
     } catch {
-      /* almacenamiento bloqueado: el ritmo queda sin muestra */
+      /* storage blocked: the pace keeps no sample */
     }
   }
 
@@ -158,13 +158,13 @@
       session.races++;
       session.blockRaces++;
       saveCounters();
-      updatePanel();   // la fila de carreras no espera al siguiente latido
+      updatePanel();   // the race row does not wait for the next beat
 
-      // La cuenta puede cambiar con cada carrera, asi que su cierre pide una
-      // lectura nueva sin esperar al reloj. Con un paso de una carrera la
-      // lectura es silenciosa: el panel ya ensena el resultado y un aviso por
-      // carrera pisaba el estado y el anillo de avisos (un DQ duraba dos
-      // carreras). El aviso solo queda para un paso mayor.
+      // The account can change with every race, so its close asks for a new
+      // read without waiting for the clock. With a one-race step the read is
+      // silent: the panel already shows the result and a notice per race
+      // overwrote the status and the notice ring (a DQ lasted two races). The
+      // notice is only kept for a larger step.
       const step = Math.max(1, Number(CONFIG.calibration.everyRaces) || 1);
       if (session.races - calibrationRaceMark >= step) {
         calibrationRaceMark = session.races;
@@ -177,9 +177,9 @@
     return counted;
   }
 
-  // Resumen del historial visible: media y mejor de las carreras que se estan
-  // mostrando. Se calcula de la lista, no de un acumulador, para que al vaciar
-  // el historial no queden restos de la sesion anterior.
+  // Visible history summary: average and best of the races being shown. It is
+  // calculated from the list, not an accumulator, so clearing the history
+  // leaves no remains of the previous session.
   function historyStats(list) {
     if (!Array.isArray(list) || !list.length) return null;
 
@@ -200,9 +200,9 @@
     };
   }
 
-  // La comparacion de WPM usa el historial medido (las ultimas 10 carreras),
-  // para no mezclar el contador de la tanda con una muestra distinta. Sin al
-  // menos una carrera de cada tipo no hay diferencia que ensenar.
+  // The WPM comparison uses the measured history (the last 10 races), so the
+  // session counter is not mixed with a different sample. With fewer than one race
+  // of each kind there is no difference to show.
   function nitroWpmStats(list) {
     if (!Array.isArray(list) || !list.length) return null;
 
@@ -228,22 +228,22 @@
     };
   }
 
-  // Alt+R: dejar el panel limpio al empezar una sesion nueva.
+  // Alt+R: leave the panel clean when starting a new session.
   function clearHistory() {
     raceHistory = [];
-    // Sin filas no hay nada que corregir: las aportaciones guardadas ya no
-    // pueden casar con una carrera del historial.
+    // With no rows there is nothing to correct: the saved contributions can no
+    // longer match a race in the history.
     session.sumWpmLedger = [];
-    // Un paquete que llego antes de su fila apunta a una carrera que este
-    // borrado acaba de tirar. Si sobrevive, `recordRace` lo pega a la fila
-    // siguiente: su dinero y su XP aterrizan en la carrera que no era.
+    // A packet that arrived before its row points at a race this clear has just
+    // discarded. If it survives, `recordRace` attaches it to the next row: its
+    // cash and XP land on the wrong race.
     dropPendingResult();
-    // La calibracion pendiente apunta a una fila que ya no existe.
+    // The pending calibration points at a row that no longer exists.
     session.trimAt = 0;
     try {
       localStorage.removeItem(KEYS.history);
     } catch {
-      /* almacenamiento bloqueado */
+      /* storage blocked */
     }
 
     if (panel.refs) {
@@ -254,11 +254,11 @@
   }
 
   /* ==========================================================================
-   * 3c. REGISTRO DE TANDAS (Alt+H)
+   * 3c. SESSION LOG (Alt+H)
    * ========================================================================== */
-  // Cada tanda cerrada (tope o parada) se anota con lo que midio el panel: asi
-  // se comparan sesiones de un vistazo, sin depender del historial de 5
-  // carreras ni de rebuscar en la consola.
+  // Every closed session (cap or stop) is recorded with what the panel measured:
+  // sessions can then be compared at a glance without depending on the 5-race
+  // history or digging through the console.
   let tandaLog = loadTandaLog();
 
   function loadTandaLog() {
@@ -273,9 +273,9 @@
     }
   }
 
-  // Cierra la tanda en curso: se anota una sola vez (closed) y la cadencia de
-  // descansos vuelve a cero. Las medias quedan en el registro y en el panel
-  // hasta que la siguiente A abre tanda nueva.
+  // Close the current session: it is recorded once (closed) and the break cadence
+  // returns to zero. The averages stay in the log and the panel until the next A
+  // opens a new session.
   function closeTanda(reason) {
     if (session.closed) return null;
     if (session.sumRaces < 1 && session.dqCount < 1) return null;
@@ -304,14 +304,14 @@
     try {
       localStorage.setItem(KEYS.tandaLog, JSON.stringify(tandaLog));
     } catch {
-      /* almacenamiento lleno o bloqueado: queda solo en memoria */
+      /* storage full or blocked: kept in memory only */
     }
     return entry;
   }
 
-  // Alt+H: las tandas cerradas, en una tabla de consola. En el panel solo cabe
-  // la media viva; aqui esta el detalle de cada sesion (fecha, carreras, WPM,
-  // objetivo, desvio, precision, DQ, XP y motivo de cierre).
+  // Alt+H: closed sessions in a console table. The panel only fits the live
+  // average; here is the detail of every session (date, races, WPM, target,
+  // deviation, accuracy, DQ, XP and close reason).
   function showTandaLog() {
     if (!tandaLog.length) {
       log('No closed sessions yet.');
@@ -339,25 +339,25 @@
     log(`Closed sessions: ${tandaLog.length} (table in the console).`);
   }
 
-  // Pasadas del banco live. El userscript no puede leer un archivo del disco,
-  // asi que el CSV se carga a mano una vez y queda guardado en el navegador.
-  // Se compara lo que de verdad midio cada pasada: media, sd y cuantas muestras
-  // se salieron de la banda.
+  // Live bench passes. The userscript cannot read a file from disk, so the CSV
+  // is loaded by hand once and kept in the browser. Compare what each pass
+  // actually measured: mean, sd and how many samples fell outside the band.
   const LIVE_PASSES_KEY = 'autoTyperLivePasses';
-  // Una pasada aislada no dice nada; la ultima contra la media de las
-  // anteriores si: mas de medio punto de deriva ya es el modelo separandose.
+  // One isolated pass says nothing; the latest against the mean of the earlier
+  // ones does: more than half a point of drift already means the model is
+  // separating.
   const LIVE_DRIFT_LIMIT = 0.5;
-  // La sd de un bloque de 10+ carreras mide dispersion, no deriva. Con 10
-  // muestras, mas de una decima de punto ya no es ruido de una carrera.
+  // The sd of a 10+ race block measures spread, not drift. With 10 samples,
+  // more than a tenth of a point is no longer one race's noise.
   const LIVE_SPREAD_LIMIT = 0.10;
 
-  // Formato unico para una cifra de model Δ: siempre con signo y dos decimales.
+  // One format for a model Δ figure: always signed with two decimals.
   function signedPts(value) {
     return `${value >= 0 ? '+' : ''}${value.toFixed(2)}`;
   }
 
-  // La ultima pasada contra la media de las anteriores. Devuelve null cuando no
-  // hay dos pasadas con media: una sola no tiene con que compararse.
+  // The latest pass against the mean of the earlier ones. Returns null when
+  // there are not two passes with a mean: one alone has nothing to compare.
   function liveDrift() {
     const list = livePasses.slice(-10);
     const previous = list.slice(0, -1).filter((item) => Number.isFinite(item.mean));
@@ -368,9 +368,9 @@
     return { latest: latest.mean, avg, drift: latest.mean - avg, count: previous.length };
   }
 
-  // Ultimo bloque de 10+ carreras. La sd de una pasada de 1 o 5 carreras no se
-  // compara contra el umbral de 10: con pocas muestras la sd es demasiado
-  // inestable para decir que el bloque esta disperso.
+  // Latest 10+ race block. The sd of a 1 or 5 race pass is not compared against
+  // the 10-sample threshold: with few samples the sd is too unstable to say the
+  // block is scattered.
   function liveSpreadBlock() {
     const list = livePasses.filter((item) => item
       && Number(item.races) >= 10
@@ -379,8 +379,8 @@
     return list.length ? list[list.length - 1] : null;
   }
 
-  // La ultima pasada contra la inmediatamente anterior, no contra la media: es
-  // el comparador de dos sesiones concretas que el panel ensena con una flecha.
+  // The latest pass against the one immediately before it, not the mean: the
+  // comparator of two specific sessions that the panel shows with an arrow.
   function liveCompare() {
     const list = livePasses.slice(-10).filter((item) => Number.isFinite(item.mean));
     if (list.length < 2) return null;
@@ -389,9 +389,9 @@
     return { previous, latest, diff: latest.mean - previous.mean };
   }
 
-  // Etiqueta corta de una pasada para los dos selectores: fecha, cuenta si el
-  // archivo mezcla varias, carreras y media. La fecha sale en el mismo formato
-  // que la lista (`11-02 20:36`).
+  // Short label for a pass in the two selectors: date, account if the file
+  // mixes several, races and mean. The date uses the same format as the list
+  // (`11-02 20:36`).
   function livePassLabel(pass, showAccount) {
     const bits = [String(pass.at).slice(5, 16).replace('T', ' ')];
     if (showAccount) bits.push(String(pass.user || '').trim() || 'unknown');
@@ -429,8 +429,8 @@
     }
   }
 
-  // CSV de la pareja A/B: una fila con las dos pasadas y B − A, para abrirla al
-  // lado de live-history.csv sin recomponer nada a mano.
+  // CSV of the A/B pair: one row with both passes and B − A, to open beside
+  // live-history.csv without rebuilding anything by hand.
   function liveCompareCsv(pair) {
     const cell = (value) => {
       const text = value === null || value === undefined ? '' : String(value);
@@ -487,9 +487,9 @@
     }
   }
 
-  // Rellena los dos selectores conservando la eleccion por fecha. La primera
-  // vez (o al cambiar de archivo) arranca con las dos ultimas pasadas, que es
-  // el mismo par que ya ensena la fila `last two`.
+  // Fill both selectors while keeping the choice by date. The first time (or
+  // when the file changes) it starts with the last two passes, the same pair the
+  // `last two` row already shows.
   function paintLivePickOptions(list) {
     if (!panel.refs || !panel.refs.livePickRow || !panel.refs.livePickA || !panel.refs.livePickB) return;
     const usable = (list || []).filter((pass) => pass && pass.at && Number.isFinite(pass.mean));
@@ -524,9 +524,9 @@
     paintLivePick();
   }
 
-  // Deriva de cada pasada contra la media de las que la preceden. Dos AVISOS
-  // seguidos ya no son una carrera rara: son el modelo separandose en dos
-  // tandas. Devuelve null si no hay al menos dos seguidas fuera de la banda.
+  // Drift of each pass against the mean of the ones before it. Two WARNINGS in
+  // a row are no longer one odd race: they are the model separating across two
+  // sessions. Returns null without at least two in a row outside the band.
   function liveDriftStreak() {
     const list = livePasses.slice(-10).filter((item) => Number.isFinite(item.mean));
     const drifts = [];
@@ -549,8 +549,8 @@
   })();
   historyReady = true;
 
-  // CSV con comillas (el usuario puede llevar coma) y CRLF. Devuelve solo las
-  // filas que entiende; un archivo que no es el historico se ignora.
+  // CSV with quotes (the user field can contain a comma) and CRLF. Returns only the
+  // rows it understands; a file that is not the history is ignored.
   function parseLiveCsv(text) {
     const rows = [];
     let row = [];
@@ -586,9 +586,9 @@
           at: get('at'),
           races: Number(get('races')) || 0,
           samples: Number(get('samples')) || 0,
-          // Sin dato no es 0: un CSV viejo o recortado no puede pintarse como
-          // "+0.00 pts" en el panel. NaN deja la fila sin media, como el resto
-          // del panel ya espera (`Number.isFinite`).
+          // No data is not 0: an old or trimmed CSV must not paint as
+          // "+0.00 pts" in the panel. NaN leaves the row without a mean, as the
+          // rest of the panel already expects (`Number.isFinite`).
           mean: get('mean_pts') === '' ? NaN : Number(get('mean_pts')),
           sd: get('sd_pts') === '' ? NaN : Number(get('sd_pts')),
           outside: Number(get('outside')) || 0,
@@ -620,7 +620,7 @@
       return;
     }
 
-    // Con una sola cuenta el nombre sobra; con varias, cada fila dice la suya.
+    // With one account the name is redundant; with several, each row says its own.
     const accounts = new Set(list.map((pass) => String(pass.user || '').trim()).filter(Boolean));
     const showAccount = accounts.size > 1;
 
@@ -656,9 +656,9 @@
       ? `${list.length} stored · ${accounts.size} account${accounts.size === 1 ? '' : 's'}`
       : `${list.length} stored`);
 
-    // Deriva entre pasadas: la ultima contra la media de las anteriores. Se
-    // compara en puntos de model Δ y no en carreras, porque es la unica cifra
-    // comparable entre tandas de distinto tamano.
+    // Drift between passes: the latest against the mean of the earlier ones.
+    // Compare in model Δ points, not races, because it is the only figure
+    // comparable across sessions of different sizes.
     const trend = liveDrift();
     if (panel.refs.liveDriftRow) {
       panel.refs.liveDriftRow.style.display = trend ? 'flex' : 'none';
@@ -671,8 +671,8 @@
       }
     }
 
-    // Racha: dos o mas pasadas seguidas que se salieron de la banda contra la
-    // media anterior. Es distinto de una pasada suelta descentrada.
+    // Streak: two or more passes in a row outside the band against the previous
+    // mean. This is different from one odd off-center pass.
     const streak = liveDriftStreak();
     if (panel.refs.liveStreakRow) {
       panel.refs.liveStreakRow.style.display = streak ? 'flex' : 'none';
@@ -689,8 +689,8 @@
       }
     }
 
-    // Dispersion del ultimo bloque de 10+ carreras. Se enciende solo si la sd
-    // supera 0.10; una sd baja no ocupa una fila que no hace falta.
+    // Spread of the latest 10+ race block. Turns on only when the sd exceeds
+    // 0.10; a low sd does not take a row that is not needed.
     const spread = liveSpreadBlock();
     if (panel.refs.liveSpreadRow) {
       const high = Boolean(spread && spread.sd > LIVE_SPREAD_LIMIT);
@@ -703,8 +703,8 @@
       }
     }
 
-    // Comparador de dos pasadas: no es una media movil, son las dos ultimas
-    // sesiones con su fecha. La flecha dice hacia donde se movio el modelo.
+    // Two-pass comparator: not a moving average, the last two sessions with
+    // their dates. The arrow says which way the model moved.
     const pair = liveCompare();
     if (panel.refs.liveCompareRow) {
       panel.refs.liveCompareRow.style.display = pair ? 'flex' : 'none';
@@ -723,9 +723,9 @@
     filterLog();
   }
 
-  // El `live-history.json` que escribe `npm run live` trae las pasadas ya
-  // parseadas en `passes`. Se aceptan las dos formas: el CSV completo o el
-  // informe corto (las ultimas cinco) que deja la pasada.
+  // The `live-history.json` written by `npm run live` carries the passes already
+  // parsed in `passes`. Both forms are accepted: the full CSV or the short report
+  // (the last five) the pass leaves.
   function parseLiveJson(text) {
     let payload;
     try { payload = JSON.parse(text); } catch { return []; }
@@ -738,8 +738,8 @@
         races: Number(item.races) || 0,
         samples: Number(item.samples) || 0,
         mean: Number(item.mean),
-        // Mismo contrato que el CSV: sin sd no hay dispersion que ensenar; un
-        // `0.00` fingido se leeria como una pasada perfectamente estable.
+        // Same contract as the CSV: without sd there is no spread to show; a
+        // fake `0.00` would read as a perfectly stable pass.
         sd: item.sd === null || item.sd === undefined || item.sd === '' ? NaN : Number(item.sd),
         outside: Number(item.outside) || 0,
         user: String(item.user || '').trim(),
@@ -761,7 +761,7 @@
         return;
       }
       livePasses = parsed;
-      try { disk.set(LIVE_PASSES_KEY, JSON.stringify(livePasses)); } catch { /* almacenamiento bloqueado */ }
+      try { disk.set(LIVE_PASSES_KEY, JSON.stringify(livePasses)); } catch { /* storage blocked */ }
       renderLivePasses();
       log(`Live passes: ${livePasses.length} loaded from the CSV.`);
 
@@ -784,16 +784,16 @@
         log(`Live passes: the latest pass is ${signedPts(trend.drift)} pts off the previous average`
           + ` (${signedPts(trend.latest)} vs ${signedPts(trend.avg)}, band ±${LIVE_DRIFT_LIMIT}); check the model.`);
       }
-      // El aviso acaba de entrar en el anillo; se pinta ya en vez de esperar al
-      // siguiente latido del panel.
+      // The notice just entered the ring; paint it now instead of waiting for
+      // the next panel heartbeat.
       updatePanel();
     };
     reader.onerror = () => log('Live passes: the file could not be read.');
     reader.readAsText(file);
   }
 
-  // Olvidar lo cargado no toca el CSV del disco: solo la copia del panel. El
-  // selector se limpia para que volver a elegir el mismo archivo dispare change.
+  // Forgetting what was loaded does not touch the CSV on disk: only the panel
+  // copy. The selector is cleared so choosing the same file again fires change.
   function clearLivePasses() {
     livePasses = [];
     disk.remove(LIVE_PASSES_KEY);
@@ -808,10 +808,10 @@
     if (panel.refs && panel.refs.liveSpreadRow) panel.refs.liveSpreadRow.style.display = 'none';
   }
 
-  // Las tandas cerradas tambien salen en CSV. El registro del panel y la tabla
-  // de Alt+H sirven para mirar, pero para sumar una semana o comparar sesiones
-  // hace falta una hoja de calculo. Se genera con los mismos datos que ya estan
-  // guardados: esto no toca el estado ni abre nada.
+  // Closed sessions also export to CSV. The panel log and the Alt+H table are for
+  // looking, but adding up a week or comparing sessions needs a spreadsheet. It
+  // is generated from the data already saved: this touches no state and opens
+  // nothing.
   function exportSessionsCsv() {
     const days = dayHistoryRead();
     if (!tandaLog.length && !days.length && !raceHistory.length) {
@@ -819,9 +819,9 @@
       return;
     }
 
-    // Una sola tabla con `kind` delante: sesiones cerradas, resumen por dia y
-    // una fila por carrera. Las columnas que no aplican a un tipo van vacias
-    // en vez de inventar un cero.
+    // A single table with `kind` first: closed sessions, day summary and one row
+    // per race. Columns that do not apply to a kind stay empty instead of
+    // inventing a zero.
     const csv = buildHistoryCsv(tandaLog, days, raceHistory);
     const rowCount = csv.split('\r\n').length - 1;
     const stamp = todayKey().replace(/-/g, '');

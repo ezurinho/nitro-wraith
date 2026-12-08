@@ -1,15 +1,14 @@
-// El garaje es un documento HTML/CSS estatico con una sola interpolacion: el
-// tema guardado. Vive en su propio fragmento, como el panel de carrera en
-// 83-panel-html.js, para que runQueue() sea logica de cola y no 400 lineas de
-// marcado.
+// The garage is a static HTML/CSS document with one interpolation: the saved
+// theme. It lives in its own fragment, like the race panel in 83-panel-html.js,
+// so runQueue() stays queue logic instead of 400 lines of markup.
 function garagePanelHtml(panelTheme) {
   return `
         <style>
           * { box-sizing: border-box; }
 
-          /* La misma piel que el panel grande: carbon con un verde de fondo,
-             lineas de un pixel, numeros en mono y un filo de luz arriba. Los dos
-             paneles se reconocen como la misma herramienta. */
+          /* Same skin as the large panel: charcoal with a green base, one-pixel
+             lines, mono numbers and a light edge on top. Both panels read as the
+             same tool. */
           .p {
             --acc: #35ea86;
             --acc-2: #9bf7c5;
@@ -54,7 +53,7 @@ function garagePanelHtml(panelTheme) {
             to   { opacity: 1; transform: none; }
           }
 
-          /* Tirador de esquina: agranda y achica el garaje como una ventana. */
+          /* Corner grip: resizes the garage like a window. */
           .grip {
             position: absolute;
             right: 2px; bottom: 2px;
@@ -70,7 +69,7 @@ function garagePanelHtml(panelTheme) {
           .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
           .p[data-fold="1"] .grip { display: none; }
 
-          /* Medida en vivo mientras se estira: texto ASCII junto al tirador. */
+          /* Live size while dragging: ASCII text beside the grip. */
           .grip[data-size]::after {
             content: attr(data-size);
             position: absolute;
@@ -100,8 +99,8 @@ function garagePanelHtml(panelTheme) {
           }
           .h:hover { background: rgba(255, 255, 255, .035); }
           .h:active { cursor: grabbing; }
-          /* Plegado: la cabecera queda como una pastilla y el garaje recupera
-             la pantalla. El estado se guarda, no se pierde al recargar. */
+          /* Folded: the header becomes a pill and the garage gives the screen
+             back. The state is saved and survives a reload. */
           .p[data-fold="1"] .rows,
           .p[data-fold="1"] .season,
           .p[data-fold="1"] .why,
@@ -126,7 +125,8 @@ function garagePanelHtml(panelTheme) {
                       filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 55%, transparent)); }
           .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px;
                        box-shadow: 0 0 0 2px var(--bg-hi), 0 0 6px color-mix(in srgb, var(--acc) 70%, transparent); }
-          /* El LED dice si corre o espera; el chip ya no tiene estado OFF. */
+          /* The LED shows running or waiting; the chip no longer has an OFF
+             state. */
           .p[data-armed="1"] .dot { background: var(--acc);
                  box-shadow: 0 0 0 3px var(--acc-dim), 0 0 9px color-mix(in srgb, var(--acc) 75%, transparent); }
           .p[data-armed="0"] .dot { background: var(--warn);
@@ -154,8 +154,8 @@ function garagePanelHtml(panelTheme) {
           .fold:hover { color: var(--acc-2); background: var(--acc-dim); border-color: var(--line-strong); }
           .fold:active { transform: scale(.92); }
           .fold:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-          /* Acceso compacto al update cuando el panel esta plegado. No ocupa
-             sitio en la cabecera normal porque ahi ya manda el boton grande. */
+          /* Compact update access while the panel is folded. It takes no space
+             in the normal header because the large button owns that spot. */
           .hupd { all: unset; flex: none; display: none; place-items: center;
                   width: 22px; height: 22px; border-radius: 7px; cursor: pointer;
                   color: var(--acc-2); background: var(--acc-dim);
@@ -213,15 +213,15 @@ function garagePanelHtml(panelTheme) {
                color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
           .r:last-child { border-bottom: 0; }
           .r > span { flex: 0 0 auto; letter-spacing: .05em; }
-          /* El valor puede ser largo ("next check in 21 h"): se le deja encoger y
-             partir en dos lineas en vez de salirse por el borde del panel. */
+          /* The value can be long ("next check in 21 h"): it may shrink and
+             wrap instead of running past the panel edge. */
           .r b { flex: 1 1 auto; min-width: 0; font: 600 11px/1.45 var(--font-mono);
                  font-variant-numeric: tabular-nums; color: var(--ink-2); text-align: right;
                  overflow-wrap: break-word; }
           .r b.race { cursor: pointer; }
           .r b.race[data-cancel="1"] { color: var(--warn); text-decoration: underline dotted; }
-          /* La cuenta atras de Race Now, dibujada sobre el borde de la fila:
-             dice cuanto falta sin añadir otra barra ni otro numero. */
+          /* The Race Now countdown drawn on the row border: it shows the wait
+             without adding another bar or number. */
           .r[data-f="raceRow"] { position: relative; }
           .r[data-f="raceRow"]::after {
             content: '';
@@ -239,16 +239,16 @@ function garagePanelHtml(panelTheme) {
           .r b[data-warn="1"] { color: var(--warn); }
           .r b[data-warn="2"] { color: var(--bad); }
 
-          /* Aviso de temporada, el mismo de la tarjeta Season: una franja al
-             pie para no tener que abrir una carrera para verlo. */
+          /* Season notice, the same as the Season card: a strip at the bottom
+             so no race has to be opened to see it. */
           .season { margin: 2px 12px 8px; padding: 6px 8px; border-radius: 8px;
                     font-weight: 600; font-size: 9.5px; line-height: 1.35; color: var(--warn);
                     background: color-mix(in srgb, var(--warn) 8%, transparent);
                     border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); }
           .season[hidden] { display: none; }
 
-          /* La fila de tema es un control, no una metrica: se ve clicable y
-             lleva un punto del acento para reconocer la piel activa. */
+          /* The theme row is a control, not a metric: it looks clickable and
+             carries an accent dot to identify the active skin. */
           .r .theme { all: unset; flex: 1 1 auto; min-width: 0; cursor: pointer;
                font: 600 11px/1.45 var(--font-mono);
                font-variant-numeric: tabular-nums; color: var(--acc); text-align: right;
@@ -259,8 +259,8 @@ function garagePanelHtml(panelTheme) {
           .r .theme:hover { text-decoration: underline dotted; }
           .r .theme:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-          /* Las mismas seis pieles, otra vez: cada shadow root tiene su propio
-             CSS y no hereda la paleta del panel grande. */
+          /* The same six skins again: each shadow root has its own CSS and does
+             not inherit the large panel's palette. */
           .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
           .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }
@@ -301,8 +301,8 @@ function garagePanelHtml(panelTheme) {
             pointer-events: none;
           }
 
-          /* El mismo titulo arcoiris que el panel grande, para que el garaje no
-             parezca otra herramienta cuando el tema es RGB. */
+          /* The same rainbow title as the large panel, so the garage does not
+             look like another tool in the RGB theme. */
           .p[data-theme="rgb"] .t {
             background: linear-gradient(90deg, var(--nt-rgb-a, #ff5f6d), #ffc371, #47ffa1, #5ad1ff, var(--nt-rgb-b, #b06bff), var(--nt-rgb-a, #ff5f6d));
             background-size: 300% 100%;
@@ -322,15 +322,15 @@ function garagePanelHtml(panelTheme) {
             animation-play-state: paused;
           }
 
-          /* La espera no es una metrica: es la respuesta a «por que no corre».
-             Va en ambar y se separa de la lista, no compite con ella. */
+          /* The wait is not a metric: it answers "why is it not racing". It is
+             amber and separate from the list, not competing with it. */
           .r[data-f="waitRow"] { margin: 4px 0; padding: 5px 8px; border-radius: 8px;
                border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent);
                background: color-mix(in srgb, var(--warn) 8%, transparent); color: var(--ink-warn); font-size: 10px; }
           .r[data-f="waitRow"] b { font-size: 10px; color: var(--warn); }
 
-          /* Pie: el motivo, con la misma linea de separacion que el panel grande
-             usa para su barra de estado. */
+          /* Footer: the reason, with the same separator line the large panel
+             uses for its status bar. */
           .why { margin-top: 2px; padding: 8px 12px 0; border-top: 1px solid var(--line);
                  font-weight: 500; font-size: 9.5px; line-height: 1.35; color: var(--dim); }
           .why b { font-weight: 500; color: color-mix(in srgb, var(--ink) 88%, var(--dim)); }
@@ -352,17 +352,17 @@ function garagePanelHtml(panelTheme) {
                          box-shadow: 0 0 20px -10px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .14); }
           .act.primary:hover:not(:disabled) { box-shadow: 0 0 24px -8px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .16); }
           .act:active:not(:disabled) { transform: translateY(1px); }
-          /* Deshabilitado se lee: el color propio del boton se queda, baja el
-             peso y se apaga el brillo. Texto gris a .38 hacia que "RACE NOW"
-             pareciera roto en vez de en espera. */
+          /* Disabled still reads: the button keeps its own color, drops weight
+             and loses its glow. Gray text at .38 made "RACE NOW" look broken
+             instead of waiting. */
           .act:disabled { opacity: .55; cursor: not-allowed;
                  background: rgba(255, 255, 255, .02); border-color: var(--line); box-shadow: none; }
           .act.ghost { color: var(--ink-2); background: rgba(255, 255, 255, .045);
                  border-color: var(--line); box-shadow: none; }
           .act.ghost:hover:not(:disabled) { color: var(--acc); background: var(--acc-dim);
                  border-color: var(--line-strong); }
-          /* Stop comparte sitio con las acciones normales, pero su color no
-             invita a pulsarlo: parar es una salida, no el siguiente paso. */
+          /* Stop shares space with normal actions, but its color does not invite
+             a click: stopping is an exit, not the next step. */
           .act.danger { color: var(--ink-bad);
                  background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 18%, transparent), color-mix(in srgb, var(--bad) 8%, transparent));
                  border-color: color-mix(in srgb, var(--bad) 32%, transparent);
@@ -371,12 +371,12 @@ function garagePanelHtml(panelTheme) {
                  background: color-mix(in srgb, var(--bad) 22%, transparent);
                  border-color: color-mix(in srgb, var(--bad) 55%, transparent);
                  box-shadow: 0 0 20px -9px var(--bad), inset 0 1px 0 rgba(255, 255, 255, .12); }
-          /* «Copy» es una herramienta, no una accion de carrera: se queda
-             compacto para no apretar los dos botones que se usan de verdad. */
+          /* "Copy" is a tool, not a race action: it stays compact so it does not
+             crowd the two buttons that are actually used. */
           .act.tool { flex: 0 0 auto; padding: 9px 12px; color: var(--dim); }
           .act.tool:hover:not(:disabled) { color: var(--acc); }
-          /* Update lleva su propio icono y el numero de version: se centra en
-             una linea y no se deja partir cuando el panel esta estrecho. */
+          /* Update has its own icon and version number: it stays on one line
+             and does not wrap when the panel is narrow. */
           .act.update { display: inline-flex; align-items: center; justify-content: center;
                  gap: 6px; white-space: nowrap; }
           .act.update svg { width: 12px; height: 12px; flex: none; }
@@ -387,8 +387,8 @@ function garagePanelHtml(panelTheme) {
             .p, .p *, .p::before, .p::after { animation: none !important; transition: none !important; }
           }
 
-          /* En 300 px la linea de estado ya no cabe: se deja envolver en dos
-             lineas antes que recortar la frase. */
+          /* At 300 px the status line no longer fits: it wraps to two lines
+             rather than truncating the sentence. */
           @media (max-width: 360px) {
             .gc-copy > span { white-space: normal; }
           }

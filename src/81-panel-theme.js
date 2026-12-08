@@ -1,17 +1,17 @@
   /* ==========================================================================
-   * 12.B TEMA DEL PANEL Y PUENTES DE ALMACENAMIENTO
+   * 12.B PANEL THEME AND STORAGE BRIDGES
    * ========================================================================== */
-  // El tema (pintar, fijar, ciclar) y los cinco puentes de storage que avisan a
-  // la otra ventana del garaje cuando algo cambia en el iframe de la carrera.
-  // Vive aparte de 80-panel.js para que ese archivo se lea como estructura del
-  // panel; el orden en MODULES lo deja despues, porque los try de abajo corren
-  // al evaluar el modulo y para entonces `panel` ya existe.
+  // The theme (paint, set, cycle) and the five storage bridges that warn the
+  // other garage window when something changes in the race iframe. It lives apart
+  // from 80-panel.js so that file reads as structure; its order in MODULES is
+  // later, because the try blocks below run while the module evaluates and by
+  // then `panel` already exists.
   /* --------------------------------------------------------------------------
-   * Tema del panel
+   * Panel theme
    * ------------------------------------------------------------------------ */
-  // La piel la manda data-theme en el nodo raiz; el CSS deriva bordes, halos y
-  // rellenos del acento. Aqui solo se cambia el atributo, se marca la muestra
-  // activa y se guarda la eleccion.
+  // The skin is sent by data-theme on the root node; the CSS derives edges,
+  // halos and accent fills. Here only the attribute changes, the sample is marked
+  // active and the choice is saved.
   function applyVisualTheme(root) {
     if (!root || !root.style) return;
     const speed = Number(visualPrefs.rgbSpeed) || 1;
@@ -33,8 +33,8 @@
   }
 
   function paintTheme() {
-    // En la pagina del garaje no existe el panel grande: el pequeno se pinta
-    // igual, sin depender de `panel.root`.
+    // On the garage page there is no large panel: the small one is painted
+    // the same, without depending on `panel.root`.
     if (panel.root) {
       if (panel.root.dataset.theme !== panelTheme) panel.root.dataset.theme = panelTheme;
       applyVisualTheme(panel.root);
@@ -52,22 +52,22 @@
       }
     }
 
-    // El panel pequeno del garaje usa la misma piel: se sincroniza en caliente
-    // para que cambiar de tema no obligue a recargar la pagina.
+    // The small garage panel uses the same skin, with live sync so changing the
+    // theme does not force a page reload.
     try {
       const host = document.getElementById('nt-queue-panel');
       const small = host && host.shadowRoot ? host.shadowRoot.querySelector('.p') : null;
       if (small && small.dataset.theme !== panelTheme) small.dataset.theme = panelTheme;
       applyVisualTheme(small);
-      // La fila `theme` del garaje tambien dice cual esta activo; sin esto el
-      // ciclo cambiaba la piel pero la etiqueta se quedaba en la anterior.
+      // The garage row `theme` also tells which one is active; without this the
+      // cycle changed the skin but the label remained on the previous one.
       const label = host && host.shadowRoot ? host.shadowRoot.querySelector('[data-f="theme"]') : null;
       if (label) {
         const name = THEME_LABELS[panelTheme] || panelTheme;
         label.textContent = name;
         label.setAttribute('aria-label', `Panel theme: ${name}. Activate to cycle.`);
       }
-    } catch { /* el panel del garaje todavia no existe */ }
+    } catch { /* the garage panel does not exist yet */ }
   }
 
   function setTheme(name, options = {}) {
@@ -80,16 +80,16 @@
     return true;
   }
 
-  // Alt+T y el control del garaje comparten este ciclo: el orden es el de la
-  // rejilla de TUNE y el de siempre, sin una segunda lista que se pueda desfasar.
+  // Alt+T and the garage control share this cycle: the order is TUNE's grid
+  // order, the usual one, with no second list that could go stale.
   function cycleTheme() {
     const index = Math.max(0, THEMES.indexOf(panelTheme));
     return setTheme(THEMES[(index + 1) % THEMES.length]);
   }
 
-  // El panel del garaje vive en la ventana de arriba y el selector en el iframe
-  // de la carrera: el aviso de storage es el puente entre los dos. Tambien
-  // cubre otra pestaña abierta con el mismo perfil.
+  // The garage panel lives in the window above and the selector in the iframe
+  // of the race: the storage notice is the bridge between the two. Also
+  // covers another open tab with the same profile.
   try {
     addEventListener('storage', (event) => {
       if (event.key !== KEYS.panelTheme || !THEMES.includes(event.newValue)) return;
@@ -111,11 +111,11 @@
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // AFK farming y su keep-alive se cambian desde TUNE (iframe) o desde el boton
-  // del garaje (ventana superior). Sin este puente, CONFIG.queue.backgroundFarm
-  // se quedaba con el valor del arranque en la otra ventana y el interruptor
-  // parecia no hacer nada hasta recargar. El evento storage llega a la otra
-  // ventana y a otras pestanas del mismo perfil.
+  // AFK farming and its keep-alive are changed from TUNE (iframe) or from the
+  // garage button (parent window). Without this bridge, CONFIG.queue.backgroundFarm
+  // kept the boot value in the other window and the switch seemed to do nothing
+  // until reload. The storage event reaches the other window and other tabs with
+  // the same profile.
   try {
     addEventListener('storage', (event) => {
       if (event.key !== KEYS.prefs || !event.newValue) return;
@@ -155,9 +155,9 @@
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // Los topes y las horas viven en localStorage y se editan en el panel de la
-  // carrera. El aviso storage los lleva a la otra ventana (garaje/cola) sin
-  // recargar, para que la cola no abra una carrera con un tope viejo.
+  // Caps and times live in localStorage and are edited in the race dashboard.
+  // The storage notice carries them to the other window (garage/queue) without a
+  // reload, so the queue does not open a race with a stale limit.
   try {
     addEventListener('storage', (event) => {
       const key = event.key;
@@ -200,8 +200,8 @@
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // Las caches cortas del arranque no pueden sobrevivir a un cambio hecho en
-  // otra ventana. Este evento las invalida antes de que el siguiente tick lea.
+  // Short boot caches cannot survive a change made to
+  // another window. This event invalidates them before the next tick reads.
   try {
     addEventListener('storage', (event) => {
       const key = event.key;
@@ -212,9 +212,9 @@
         return;
       }
       if (key === 'persist:nt') clearPersistRaw();
-      // Otra pestana entro con otra cuenta: no se puede seguir tecleando con
-      // el rango de la anterior. Al recargar, el arranque limpia la calibracion
-      // y la vuelve a leer de la cuenta nueva.
+      // Another tab signed in with another account: it cannot keep typing with the
+      // previous range. On reload, boot clears calibration and reads it again from
+      // the new account.
       if (key === 'persist:nt' || key === 'player_token') {
         const id = readAccountIdentity();
         const stored = disk.get(KEYS.calibrationAccount, '');
@@ -228,8 +228,8 @@
     });
   } catch { /* almacenamiento bloqueado */ }
 
-  // La foto de temporada la escribe la pestana /season y la lee el panel de la
-  // carrera. El evento storage es el puente entre las dos, sin recargar.
+  // The season snapshot is written by the /season tab and read by the race page.
+  // The storage event bridges the two without a reload.
   try {
     addEventListener('storage', (event) => {
       if (event.key === KEYS.ntUser) {
