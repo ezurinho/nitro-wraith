@@ -12938,7 +12938,7 @@ function dayCurveAt(at = Date.now()) {
   // Mueve los contadores de la tanda sin esperar a que lleguen carreras. Solo
   // escribe en memoria: no guarda el resumen del dia ni el historico.
   window.__ntaDebug.patchSession = (patch = {}) => {
-    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces']) {
+    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy']) {
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
@@ -13165,6 +13165,65 @@ function dayCurveAt(at = Date.now()) {
       wpm: Number((60000 / (acceptedMsPerChar * 5)).toFixed(1)),
     };
   };
+  // A full race of the same rollError path the engine uses. The harness reads
+  // the realized accuracy instead of trusting the session label.
+  window.__ntaDebug.accuracyTrial = (goal, chars = 2000, trials = 4) => {
+    const count = clamp(Math.round(Number(chars) || 2000), 10, 20000);
+    const runs = clamp(Math.round(Number(trials) || 4), 1, 20);
+    const savedPin = pinnedRaceTarget;
+    pinnedRaceTarget = null;
+    const saved = {
+      paceAccuracy: session.paceAccuracy,
+      raceAccDrift: session.raceAccDrift,
+      raceAccPhase: session.raceAccPhase,
+      chars: session.chars,
+      total: session.total,
+      errors: session.errors,
+      errorBudget: session.errorBudget,
+      lastErrorAt: session.lastErrorAt,
+    };
+    const text = 'x'.repeat(count);
+    const requested = clamp(
+      Number.isFinite(Number(goal)) ? Number(goal) : 97,
+      CONFIG.accuracy.min,
+      CONFIG.accuracy.max
+    );
+    let errors = 0;
+    try {
+      for (let run = 0; run < runs; run++) {
+        session.paceAccuracy = requested;
+        session.raceAccDrift = 0;
+        session.raceAccPhase = 0;
+        session.total = count;
+        session.chars = 0;
+        session.errors = 0;
+        session.errorBudget = 0;
+        session.lastErrorAt = 0;
+        for (let i = 0; i < count; i++) {
+          session.chars = i;
+          if (rollError(text)) errors++;
+        }
+      }
+    } finally {
+      session.paceAccuracy = saved.paceAccuracy;
+      session.raceAccDrift = saved.raceAccDrift;
+      session.raceAccPhase = saved.raceAccPhase;
+      session.chars = saved.chars;
+      session.total = saved.total;
+      session.errors = saved.errors;
+      session.errorBudget = saved.errorBudget;
+      session.lastErrorAt = saved.lastErrorAt;
+      pinnedRaceTarget = savedPin;
+    }
+    const typed = count * runs;
+    return {
+      goal: Math.round(requested * 10) / 10,
+      realized: Math.round((100 * (1 - errors / typed)) * 100) / 100,
+      errors,
+      typed,
+      trials: runs,
+    };
+  };
   // Prueba pura del gobernador sin tocar la carrera real: guarda y restaura
   // los tres contadores que usa paceCapWait. El reloj es opcional para que el
   // harness pueda recorrer una carrera entera sin esperar en tiempo real.
@@ -13318,6 +13377,28 @@ function dayCurveAt(at = Date.now()) {
     }
     return raceHistory.length;
   };
+  window.__ntaDebug.seedTandaLog = (rows = []) => {
+    tandaLog = (Array.isArray(rows) ? rows : [])
+      .filter((item) => item && Number.isFinite(item.at) && Number.isFinite(item.races))
+      .slice(-CONFIG.tandaLogSize);
+    return tandaLog.length;
+  };
+  window.__ntaDebug.seedLivePasses = (rows = []) => {
+    livePasses = (Array.isArray(rows) ? rows : [])
+      .filter((item) => item && item.at)
+      .slice(-10);
+    return livePasses.length;
+  };
+  // Read-only view for the account-switch check: the persisted keys are only
+  // half of the isolation rule, the in-memory copies must clear too.
+  window.__ntaDebug.accountState = () => ({
+    history: raceHistory.length,
+    tanda: tandaLog.length,
+    passes: livePasses.length,
+    paceStart: session.paceStartWpm,
+    paceTarget: session.paceTargetWpm,
+    paceAccuracy: session.paceAccuracy,
+  });
   // La foto de temporada se puede leer, parsear y repintar sin abrir Season:
   // el banco le pasa un DOM de prueba y comprueba el mismo camino que la web.
   window.__ntaDebug.season = () => seasonRead();
