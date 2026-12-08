@@ -110,6 +110,20 @@
     return clamp(Math.round(wanted), Math.min(floor, bounds.ceiling), bounds.ceiling);
   }
 
+  // One decision for startup and for every account read: the target the
+  // account numbers allow, the band it needs, and whether a saved band may be
+  // re-based at once. A rise follows the account; a drop keeps the ratchet
+  // that stops one slow read from rewriting the history.
+  function calibrationStep(target, previousCenter, average, top) {
+    const wanted = finalTargetFor(target, average, top);
+    const previous = Number(previousCenter) || 0;
+    return {
+      target: wanted,
+      allowLower: !previous || wanted > previous,
+      range: wpmRangeFor(wanted),
+    };
+  }
+
   // A manual target may go below the account average (that is the point of the
   // override) but still cannot cross the top's safety margin.
   // Keep the painted range under the account top margin too. A manual 60 on a
