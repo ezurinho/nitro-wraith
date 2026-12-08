@@ -3212,14 +3212,6 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (cap !== previous) {
       log(`Pace ceiling: ${previous} -> ${cap} WPM (account top ${wpmInt(best)}).`);
     }
-    const manual = customWpm();
-    if (manual) {
-      const bounded = clampManualTarget(manual, best);
-      if (bounded && bounded !== manual) {
-        CONFIG.calibration.customWpm = bounded;
-        savePrefs();
-      }
-    }
     const trimmed = cap < previous ? clampCalibratedRangeToCeiling() : null;
     return { cap, previous, changed: cap !== previous, trimmed };
   }
@@ -3472,14 +3464,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       // from the top was clipped and the account went back to typing at 119 on
       // reload.
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
-      let manual = customWpm();
+      const manual = customWpm();
       if (manual) {
-        const bounded = clampManualTarget(manual, persisted && persisted.bestWpm);
-        if (bounded && bounded !== manual) {
-          CONFIG.calibration.customWpm = bounded;
-          savePrefs();
-          manual = bounded;
-        }
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
         const pace = effectivePaceCenter(persisted);
@@ -4134,17 +4120,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Ceiling first: the center that comes from the top cannot be planned
     // against the previous account's ceiling.
     applyCeiling((stats && stats.bestWpm) || (stats && stats.recovery && stats.recovery.top));
-    let manualWpm = customWpm();
-    if (manualWpm) {
-      const bounded = clampManualTarget(manualWpm, stats && stats.bestWpm);
-      if (bounded && bounded !== manualWpm) {
-        log(`Custom WPM: ${manualWpm} is above the account top margin, so the saved target is ${bounded}.`);
-        CONFIG.calibration.customWpm = bounded;
-        savePrefs();
-        manualWpm = bounded;
-        paintConfig();
-      }
-    }
+    const manualWpm = customWpm();
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
     accountPaceAverage = pace.average || accountPaceAverage;
@@ -12591,16 +12567,17 @@ function dayCurveAt(at = Date.now()) {
       if (el.title !== title) el.title = title;
     };
     // The field shows the EFFECTIVE override, not the stored one: if the
-    // account ceiling trims 196 to 129, the field cannot keep saying 196.
-    setNumberValue(panel.refs.customWpm, customWpm());
+    // account ceiling trims 196 to 128, the field cannot keep saying 196.
+    const manualCeiling = clampManualTarget(
+      Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
+      accountStats && accountStats.bestWpm
+    );
+    setNumberValue(panel.refs.customWpm, customWpm() ? manualCeiling && Math.min(customWpm(), manualCeiling) : 0);
     setNumberValue(panel.refs.customAcc, CONFIG.calibration.customAccuracy);
     // The field maximum follows the ceiling: with a 230 top the input cannot keep
     // saying the manual target is 119.
     if (panel.refs.customWpm) {
-      const max = String(clampManualTarget(
-        Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
-        accountStats && accountStats.bestWpm
-      ));
+      const max = String(manualCeiling);
       if (panel.refs.customWpm.max !== max) panel.refs.customWpm.max = max;
       const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
       setTitle(panel.refs.customWpm, asked > Number(max)

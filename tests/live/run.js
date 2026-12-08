@@ -4714,6 +4714,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const trimCalibration = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
+    // The reload checks above leave a 130 WPM ceiling behind; this check needs
+    // headroom so the patch can move the live plan at all.
+    d.applyCeiling(230);
     d.patchSession({ trim: 1 });
     d.seedHistory([]);
     d.seedRaceCounters({
