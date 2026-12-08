@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.186 — 2026-12-08
+
+- Round the remaining visible decimals to whole units.
+
 ## 8.14.185 — 2026-12-08
 
 - Keep every visible pace number whole and refresh Windows baselines.
