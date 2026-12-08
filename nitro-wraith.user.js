@@ -2348,13 +2348,19 @@ All of this only aims at believable statistics. It is your call and your risk.
   // speed (2 WPM at 15, 6 from 86 upward) so the session average stays near the
   // person's own speed without making every race an identical copy. The hard
   // ceiling always wins.
-  function wpmRangeFor(value) {
+  function wpmRangeFor(value, options = {}) {
     const number = Number(value);
     if (!Number.isFinite(number) || number <= 0) return null;
 
     const cap = Number.isFinite(CONFIG.wpm.hardCap) ? CONFIG.wpm.hardCap : 120;
     const floor = Math.max(1, Number(CONFIG.calibration.minWpm) || 15);
-    const center = clamp(Math.round(number), floor, cap - 1);
+    // The account average is the lower bound of what may be painted. When it
+    // sits at or above the hard cap (228/230), the band collapses on it: the
+    // target is the average, not the cap, and the average wins the old margin.
+    const average = Number(options.average) > 0 ? Math.ceil(Number(options.average)) : 0;
+    const target = Math.max(wpmInt(number), average, floor);
+    if (target > cap && average > 0) return { min: target, max: target, center: target };
+    const center = clamp(target, floor, cap - 1);
     const half = clamp(Math.round(center * 0.14), 2, Math.max(2, CONFIG.calibration.halfWidth | 0));
     let min = clamp(center - half, floor, cap);
     let max = clamp(center + half, floor, cap);
@@ -2488,17 +2494,22 @@ All of this only aims at believable statistics. It is your call and your risk.
   // override) but still cannot cross the top's safety margin.
   // Keep the painted range under the account top margin too. A manual 60 on a
   // 45/62 account otherwise painted 54-66, above the account's best race.
-  function boundRangeToTop(range, top) {
+  function boundRangeToTop(range, top, average = 0) {
     if (!range) return range;
     const ceiling = clampManualTarget(
       Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
       top
     );
-    if (!ceiling || range.max <= ceiling) return range;
+    const lower = Number(average) > 0 ? Math.ceil(Number(average)) : 0;
+    if (!ceiling || (range.max <= ceiling && range.min >= lower)) return range;
     // A saved manual range can sit entirely above the new top (113-120 after
     // signing into a 45/62 account). Clamp both bounds, not just the maximum.
-    const min = Math.min(range.min, ceiling);
-    const max = Math.min(range.max, ceiling);
+    // The automatic path also never drops under the average: when that leaves
+    // no room, the band collapses on the average.
+    let min = Math.min(range.min, ceiling);
+    if (lower && min < lower) min = lower;
+    let max = Math.min(range.max, ceiling);
+    if (max < min) max = min;
     return {
       min,
       max,
@@ -3360,7 +3371,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   // explicit reset is for: that way a short average never drags calibration
   // down.
   function applyCalibratedRange(value, options = {}) {
-    let range = wpmRangeFor(value);
+    const average = options.manual ? 0 : Number(options.average) || 0;
+    let range = wpmRangeFor(value, { average });
     if (!range) return { applied: false, range: calibratedRange, blocked: false };
     const previous = calibratedRange && Number.isFinite(calibratedRange.center)
       ? calibratedRange.center : null;
@@ -3376,7 +3388,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
       if (capped !== range.center) range = wpmRangeFor(capped) || range;
     }
-    range = boundRangeToTop(range, accountStats && accountStats.bestWpm);
+    range = boundRangeToTop(range, accountStats && accountStats.bestWpm, average);
     calibratedRange = range;
     disk.set(KEYS.calibratedRange, JSON.stringify(range));
     return { applied: true, range, blocked: false };
@@ -3614,7 +3626,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
       const manual = customWpm();
       if (manual) {
-        applyCalibratedRange(manual, { allowLower: true });
+        applyCalibratedRange(manual, { allowLower: true, manual: true });
       } else if (persisted) {
         const known = readKnownPace();
         const pace = effectivePaceCenter(persisted);
@@ -3646,7 +3658,7 @@ All of this only aims at believable statistics. It is your call and your risk.
           const step = calibrationStep(
             pace.center, calibratedRange && calibratedRange.center, pace.average, persisted.bestWpm
           );
-          if (pace.center) applyCalibratedRange(step.target, { allowLower: step.allowLower });
+          if (pace.center) applyCalibratedRange(step.target, { allowLower: step.allowLower, average: pace.average });
           if (!accountStats) {
             accountStats = { ...persisted, targetWpm: step.target };
           }
@@ -3941,7 +3953,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     CONFIG.calibration.customWpm = next;
     if (options.persist !== false) savePrefs();
     if (next) {
-      applyCalibratedRange(next, { allowLower: true });
+      applyCalibratedRange(next, { allowLower: true, manual: true });
       if (session) session.paceTargetWpm = clampManualTarget(next, top);
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
@@ -3952,7 +3964,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     } else {
       const source = accountStats || readPersistedUser();
       const center = effectivePaceCenter(source || {}).center;
-      if (center && applyCalibratedRange(center, { allowLower: true }).applied) {
+      if (center && applyCalibratedRange(center, { allowLower: true, average: accountPaceAverage }).applied) {
         if (session) {
           const chosen = sessionTargetFor(
             profile.targetWPM,
@@ -4402,6 +4414,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       // override also skips the ratchet.
       const applied = applyCalibratedRange(target, {
         allowLower: manualWpm > 0 || options.reBase === true || step.allowLower,
+        average: manualWpm > 0 ? 0 : pace.average,
+        manual: manualWpm > 0,
       });
       if (applied.range) {
         const range = applied.range;
@@ -13041,8 +13055,7 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .prog,
         .v-stats .rhythm,
         .v-stats .spark,
-        .v-stats .live-card .rows,
-        .v-stats .card:not(.live-card) { display: none; }
+        .v-stats .live-card .rows { display: none; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -20448,8 +20461,9 @@ function garagePanelHtml(panelTheme) {
           .r .theme:hover { text-decoration: underline dotted; }
           .r .theme:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-          /* The same six skins again: each shadow root has its own CSS and does
+          /* The same seven skins again: each shadow root has its own CSS and does
              not inherit the large panel's palette. */
+          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8; }
           .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
           .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }

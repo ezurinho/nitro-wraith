@@ -259,8 +259,9 @@ function garagePanelHtml(panelTheme) {
           .r .theme:hover { text-decoration: underline dotted; }
           .r .theme:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-          /* The same six skins again: each shadow root has its own CSS and does
+          /* The same seven skins again: each shadow root has its own CSS and does
              not inherit the large panel's palette. */
+          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8; }
           .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
           .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }

@@ -1470,8 +1470,7 @@
         .v-stats .prog,
         .v-stats .rhythm,
         .v-stats .spark,
-        .v-stats .live-card .rows,
-        .v-stats .card:not(.live-card) { display: none; }
+        .v-stats .live-card .rows { display: none; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;

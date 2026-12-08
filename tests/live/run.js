@@ -1117,6 +1117,35 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     paperSkin.bg >= 690 && paperSkin.ink >= 0 && paperSkin.ink <= 240
       && /light/.test(paperSkin.scheme), paperSkin);
 
+  // La primera pantalla: cinco numeros enteros y la linea de carreras.
+  const heroSummary = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const now = new Date();
+    const key = now.getFullYear() + '-'
+      + String(now.getMonth() + 1).padStart(2, '0') + '-'
+      + String(now.getDate()).padStart(2, '0');
+    w.localStorage.setItem('autoTyperDailyRaces', JSON.stringify({ [key]: 7 }));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const t = (field) => {
+      const node = s.querySelector('[data-field="' + field + '"]');
+      return node ? node.textContent : null;
+    };
+    return {
+      live: t('heroLive'), avg: t('heroAvg'), target: t('heroTarget'),
+      band: t('heroBand'), acc: t('heroAcc'), today: t('racesToday'), week: t('racesWeek'),
+    };
+  })()`, true);
+  check('the first screen shows five whole numbers and the race count',
+    (/^\d+$/.test(heroSummary.avg) || heroSummary.avg === '—')
+      && (/^\d+$/.test(heroSummary.target) || heroSummary.target === '—')
+      && (/^\d+-\d+$/.test(heroSummary.band) || heroSummary.band === '—')
+      && (/^\d+%$/.test(heroSummary.acc) || heroSummary.acc === '—')
+      && heroSummary.today === '7' && heroSummary.week === '7', heroSummary);
+  await cdp.evaluate(`(() => {
+    document.querySelector('iframe').contentWindow.localStorage.removeItem('autoTyperDailyRaces');
+  })()`);
+
   // AA sobre el fondo propio y sobre el relleno de tarjeta, en los seis temas.
   const panelContrast = await cdp.evaluate(auditTokensScript({
     windowExpr: `document.querySelector('iframe').contentWindow`,

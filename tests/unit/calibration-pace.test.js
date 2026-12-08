@@ -160,6 +160,17 @@ test('a no-headroom account never plans under its average', () => {
   assert.equal(capped.sessionTargetBounds(228, 230).ceiling, 228);
 });
 
+test('a 228 average paints 228, not the cap', () => {
+  const d = build({ wpm: { hardCap: 223 } });
+  const band = d.wpmRangeFor(228, { average: 228 });
+  assert.ok(band && band.center >= 228, `band ${JSON.stringify(band)}`);
+  const bounded = d.boundRangeToTop(band, 230, 228);
+  assert.ok(bounded.min >= 228, `min ${bounded.min}`);
+  assert.ok(bounded.center >= 228, `center ${bounded.center}`);
+  // Without an average the old hard cap still holds.
+  assert.ok(d.wpmRangeFor(228).center <= 223, 'the cap alone still applies');
+});
+
 test('a manual target takes the same account bound as an automatic one', () => {
   const d = build();
   assert.equal(d.sessionTargetFor(63, 45, 62, 57, 119), 60);

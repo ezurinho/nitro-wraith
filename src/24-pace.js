@@ -6,13 +6,19 @@
   // speed (2 WPM at 15, 6 from 86 upward) so the session average stays near the
   // person's own speed without making every race an identical copy. The hard
   // ceiling always wins.
-  function wpmRangeFor(value) {
+  function wpmRangeFor(value, options = {}) {
     const number = Number(value);
     if (!Number.isFinite(number) || number <= 0) return null;
 
     const cap = Number.isFinite(CONFIG.wpm.hardCap) ? CONFIG.wpm.hardCap : 120;
     const floor = Math.max(1, Number(CONFIG.calibration.minWpm) || 15);
-    const center = clamp(Math.round(number), floor, cap - 1);
+    // The account average is the lower bound of what may be painted. When it
+    // sits at or above the hard cap (228/230), the band collapses on it: the
+    // target is the average, not the cap, and the average wins the old margin.
+    const average = Number(options.average) > 0 ? Math.ceil(Number(options.average)) : 0;
+    const target = Math.max(wpmInt(number), average, floor);
+    if (target > cap && average > 0) return { min: target, max: target, center: target };
+    const center = clamp(target, floor, cap - 1);
     const half = clamp(Math.round(center * 0.14), 2, Math.max(2, CONFIG.calibration.halfWidth | 0));
     let min = clamp(center - half, floor, cap);
     let max = clamp(center + half, floor, cap);
@@ -146,17 +152,22 @@
   // override) but still cannot cross the top's safety margin.
   // Keep the painted range under the account top margin too. A manual 60 on a
   // 45/62 account otherwise painted 54-66, above the account's best race.
-  function boundRangeToTop(range, top) {
+  function boundRangeToTop(range, top, average = 0) {
     if (!range) return range;
     const ceiling = clampManualTarget(
       Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
       top
     );
-    if (!ceiling || range.max <= ceiling) return range;
+    const lower = Number(average) > 0 ? Math.ceil(Number(average)) : 0;
+    if (!ceiling || (range.max <= ceiling && range.min >= lower)) return range;
     // A saved manual range can sit entirely above the new top (113-120 after
     // signing into a 45/62 account). Clamp both bounds, not just the maximum.
-    const min = Math.min(range.min, ceiling);
-    const max = Math.min(range.max, ceiling);
+    // The automatic path also never drops under the average: when that leaves
+    // no room, the band collapses on the average.
+    let min = Math.min(range.min, ceiling);
+    if (lower && min < lower) min = lower;
+    let max = Math.min(range.max, ceiling);
+    if (max < min) max = min;
     return {
       min,
       max,
