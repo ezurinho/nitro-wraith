@@ -435,7 +435,7 @@
   }
 
   function saveUpdateState(next) {
-    try { localStorage.setItem(UPDATE_KEY, JSON.stringify(next)); } catch { /* modo privado */ }
+    try { localStorage.setItem(UPDATE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
   }
 
   // The panel asks for the new version on every tick. The value only changes
@@ -826,7 +826,7 @@
   }
 
   function setAutoUpdate(on) {
-    try { localStorage.setItem(UPDATE_AUTO_KEY, on ? '1' : '0'); } catch { /* modo privado */ }
+    try { localStorage.setItem(UPDATE_AUTO_KEY, on ? '1' : '0'); } catch { /* private mode */ }
     autoUpdateBlockedUntil = 0;
     if (!on) cancelAutoUpdate('off');
     paintAutoUpdate(true);

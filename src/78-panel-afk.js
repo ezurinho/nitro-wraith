@@ -42,7 +42,7 @@
     try {
       const raw = JSON.parse(localStorage.getItem(KEEPALIVE_SHARED_KEY) || 'null');
       if (raw && Date.now() - Number(raw.at) < KEEPALIVE_SHARED_TTL) shared = raw;
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
     const now = Date.now();
     try {
       if (state === 'none') {
@@ -62,7 +62,7 @@
         state,
         at: now,
       }));
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
   }
 
   function startKeepAliveHeartbeat() {

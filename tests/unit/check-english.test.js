@@ -41,9 +41,9 @@ test('a Spanish JS comment fails the English gate', () => {
 });
 
 test('single-word Spanish leftovers fail the English gate', () => {
-  const result = run('single.js', '// sin acceso\n// almacenamiento bloqueado\n// Auto-instalacion\n// navegacion SPA\nconst a = 1;\n');
+  const result = run('single.js', '// sin acceso\n// almacenamiento bloqueado\n// Auto-instalacion\n// navegacion SPA\n// modo privado\n// guardar cambios\nconst a = 1;\n');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /4 finding/);
+  assert.match(result.stderr, /6 finding/);
 });
 
 fs.rmSync(dir, { recursive: true, force: true });

@@ -919,7 +919,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function saveUpdateState(next) {
-    try { localStorage.setItem(UPDATE_KEY, JSON.stringify(next)); } catch { /* modo privado */ }
+    try { localStorage.setItem(UPDATE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
   }
 
   // The panel asks for the new version on every tick. The value only changes
@@ -1310,7 +1310,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function setAutoUpdate(on) {
-    try { localStorage.setItem(UPDATE_AUTO_KEY, on ? '1' : '0'); } catch { /* modo privado */ }
+    try { localStorage.setItem(UPDATE_AUTO_KEY, on ? '1' : '0'); } catch { /* private mode */ }
     autoUpdateBlockedUntil = 0;
     if (!on) cancelAutoUpdate('off');
     paintAutoUpdate(true);
@@ -2528,6 +2528,11 @@ All of this only aims at believable statistics. It is your call and your risk.
   // account's average to the target. The curve is smoothstep, so the first
   // races start near the average, the middle races move fastest, and the last
   // ramp race lands exactly on the target. After that the controller holds.
+  // One production ramp for the session engine and the full-session test.
+  function sessionRampTarget(start, target, races, rampRaces) {
+    return paceRampTarget(start, target, Number(races) + 1, rampRaces);
+  }
+
   function paceRampTarget(start, target, raceNumber, rampRaces) {
     const from = Number(start);
     const to = Number(target);
@@ -3605,7 +3610,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // the average and a no-headroom account both need that lower value planned
     // as-is; ramping up to `start` would paint a target the race never uses.
     const target = Number(sessionTargetWpm()) || 0;
-    return paceRampTarget(start, target, Number(races) + 1, CONFIG.calibration.rampRaces);
+    return sessionRampTarget(start, target, races, CONFIG.calibration.rampRaces);
   }
 
   // Race pace for one race. The ramp point is the base; the hourly curve and
@@ -3619,14 +3624,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     return clamp(Math.round(value + (Number(drift) || 0)), floor, cap);
   }
 
-  function plannedRaceWpmAt(curve = dayCurveAt()) {
+  function plannedRaceWpmAt() {
+    // The session target is the number the panel, the log and the race use. An
+    // hourly multiplier turned a 196 target into ~186; the curve is display-only
+    // now, so every session can actually average its planned target.
     const base = sessionRampWpm();
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    // A manual target is the number the owner asked for: the hourly curve is
-    // for automatic plans only, not a silent multiplier that turns 118 into 112.
-    if (customWpm()) return clamp(Math.round(base), floor, cap);
-    return clamp(Math.round(base * curve), floor, cap);
+    return clamp(Math.round(base), floor, cap);
   }
 
   function plannedRaceWpm() {
@@ -10350,7 +10355,7 @@ function dayCurveAt(at = Date.now()) {
     try {
       const raw = JSON.parse(localStorage.getItem(KEEPALIVE_SHARED_KEY) || 'null');
       if (raw && Date.now() - Number(raw.at) < KEEPALIVE_SHARED_TTL) shared = raw;
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
     const now = Date.now();
     try {
       if (state === 'none') {
@@ -10370,7 +10375,7 @@ function dayCurveAt(at = Date.now()) {
         state,
         at: now,
       }));
-    } catch { /* modo privado */ }
+    } catch { /* private mode */ }
   }
 
   function startKeepAliveHeartbeat() {
@@ -12692,7 +12697,7 @@ function dayCurveAt(at = Date.now()) {
   function resetAccuracyTrend(silent = false) {
     accDeltas = [];
     accSampleKey = '';
-    try { disk.remove(ACC_DELTA_KEY); } catch { /* modo privado */ }
+    try { disk.remove(ACC_DELTA_KEY); } catch { /* private mode */ }
     paintAccuracyDelta();
     if (!silent) log('Accuracy model delta cleared; the trend starts fresh.');
   }
@@ -12710,7 +12715,7 @@ function dayCurveAt(at = Date.now()) {
     const delta = Math.round((ours - gameAcc) * 10) / 10;
     accDeltas.push(delta);
     if (accDeltas.length > 20) accDeltas.shift();
-    try { disk.set(ACC_DELTA_KEY, JSON.stringify(accDeltas)); } catch { /* modo privado */ }
+    try { disk.set(ACC_DELTA_KEY, JSON.stringify(accDeltas)); } catch { /* private mode */ }
     paintAccuracyDelta();
     log(`Accuracy model (${source}): ours ${ours.toFixed(1)}% vs game ${gameAcc.toFixed(1)}% -> ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pts.`);
   }
