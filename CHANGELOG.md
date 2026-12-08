@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.181 — 2026-12-08
+
+- Catch every Spanish leftover and keep the manual preference intact.
+- Finish the English cleanup and honor a manual WPM exactly.
+
 ## 8.14.180 — 2026-12-08
 
 - Keep the session target and manual field inside their bounds.
