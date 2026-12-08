@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.14.191 — 2026-12-08
+
+- Let the account target sit exactly on the average.
+- Keep the pace target at or above the account average.
+- Say where the launcher and userscript data live.
+- Use the latest Windows garage baseline.
+- Accept the garage baseline with the 8.14.190 version label.
+
 ## 8.14.190 — 2026-12-08
 
 - Stop the 4 Hz live readout once a race has ended; the final values are already painted.
