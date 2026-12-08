@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.194 — 2026-12-08
+
+- Show a rejected read before the first good account read.
+- Keep the panel map in step with the panel.
+- Reject a collapsed account read and a top under the average.
+
 ## 8.14.193 — 2026-12-08
 
 - Paint no target when the profile has no average or top.

@@ -2,14 +2,16 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.193-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.193) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.194-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.194) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.193](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.193)** · 2026-12-08
+**[8.14.194](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.194)** · 2026-12-08
 
-- Paint no target when the profile has no average or top.
+- Show a rejected read before the first good account read.
+- Keep the panel map in step with the panel.
+- Reject a collapsed account read and a top under the average.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
