@@ -385,15 +385,12 @@ test('a 196 target is stored as a 190-202 range', () => {
   assert.equal(range.center, 196);
 });
 
-test('a corrupt saved profile leaves the saved band alone at boot', () => {
+test('the boot guard rejects a corrupt saved profile and keeps a small drop', () => {
   const d = build();
-  const saved = { min: 191, max: 203, center: 197 };
-  assert.equal(d.suspiciousAverage(27, 135), true, '27 against a known 135 is corruption');
-  // Boot paints the saved band when the guard rejects the profile. The step
-  // that would have been taken on 27 is here only to show what is skipped.
-  const skipped = d.calibrationStep(27, saved.center, 27, 0);
-  assert.ok(skipped.target <= saved.center, `the skipped step is lower, got ${skipped.target}`);
-  assert.equal(saved.center, 197, 'the band and its 196+ target stay as they were');
+  assert.equal(d.suspiciousAverage(27, 135), true, '27 against 135 is corruption');
+  assert.equal(d.suspiciousAverage(94, 135), true, '94 is under the 70% line');
+  assert.equal(d.suspiciousAverage(95, 135), false, '95 clears the line');
+  assert.equal(d.suspiciousAverage(128, 135), false, 'a 5% drop is progress, not corruption');
 });
 
 test('a 197 target is stored as a 191-203 range', () => {
