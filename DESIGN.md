@@ -60,8 +60,9 @@ No setter, remote loader or external code execution is part of this contract.
 
 ## Type
 
-One UI stack and one mono stack, both tokens. Sizes 7.5–13 px. Numerals stay in
-the mono stack when they change at 4 Hz so digits do not reflow.
+One family, two weights (400 and 600), declared as `--font-ui`; `--font-mono`
+points at the same family. Sizes 7.5–13 px. Every changing figure uses
+`font-variant-numeric: tabular-nums` so digits never reflow while updating.
 
 ## Motion
 
@@ -70,12 +71,10 @@ the mono stack when they change at 4 Hz so digits do not reflow.
   adds the short entrances and hover feedback, **full** (default) also runs the
   ambient loops while a race is live.
 - Entrances and feedback: durations ≤ 250 ms; `transform`/`opacity` only.
-- Feedback that marks a real event: the Live clean streak pulses on every 25
-  clean keys (0.24 s) and the result row flashes once (0.24 s) when a closed
-  race publishes its place and prize. Both are standard/full only and vanish
-  under reduced motion.
-- Ambient loops (header scan, status ring, mark glow, Live equalizer, progress
-  sheen) are the only long animations. They run only with
+- The Live view has no ambient loop and no decorative animation: its five
+  facts are static between updates. Motion levels apply to the other views.
+- Ambient loops (header scan, status ring, mark glow, progress sheen) are the
+  only long animations elsewhere. They run only with
   `data-state="running"` and `data-motion="full"`, never on an idle panel.
 - Never `transition: all`, never animate `width`, `height`, `top` or `left`
   (progress bars use `scaleX`).

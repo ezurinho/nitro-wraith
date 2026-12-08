@@ -44,6 +44,7 @@ function build(overrides = {}) {
     'mistakeRate',
     'typingMsForAccepted',
     'acceptedMsForTyping',
+    'siteDelayScaleStep',
     'climbedCenter',
     'paceRampTarget',
     'paceDriftFor',
@@ -51,6 +52,7 @@ function build(overrides = {}) {
     'accuracySeriesFor',
     'accuracySessionGoal',
     'accuracyGoalAt',
+    'accuracyOffsetFor',
     'countersBelongToAccount',
   ], { CONFIG, ...utils });
 }
@@ -254,7 +256,7 @@ test('accuracy comes from the account history, not a fixed 97', () => {
   const d = build();
   const steady = d.accuracyBandFor(98.7, [{ acc: 98.6 }, { acc: 98.8 }, { acc: 98.7 }]);
   const variable = d.accuracyBandFor(96.4, [{ acc: 95.8 }, { acc: 97.0 }, { acc: 96.2 }]);
-  assert.ok(steady && steady.min >= 96 && steady.max <= 99, JSON.stringify(steady));
+  assert.ok(steady && steady.min >= 88 && steady.max <= 98, JSON.stringify(steady));
   assert.notEqual(steady.center, variable.center);
   assert.ok(variable.max - variable.min >= steady.max - steady.min, 'a noisy history gets a wider band');
 
@@ -262,8 +264,45 @@ test('accuracy comes from the account history, not a fixed 97', () => {
   const second = d.accuracySeriesFor(steady, 10, 19);
   assert.notDeepEqual(first, second, 'two sessions cannot share one constant accuracy');
   assert.ok(first.every((value) => value >= steady.min && value <= steady.max));
-  assert.ok(new Set(first).size >= 5, 'the series varies inside the band');
+  assert.ok(new Set(first).size >= 3, 'the whole-point series varies inside the band');
+  assert.ok(first.every((value) => Number.isInteger(value)), 'accuracy targets are whole points');
   assert.ok(d.accuracyGoalAt(steady, first[0], 0.5, 0.4, 0.2) <= steady.max);
+});
+
+test('twenty races do not collapse onto one accuracy integer', () => {
+  const d = build();
+  const band = { min: 88, max: 98 };
+  const goals = d.accuracySeriesFor(band, 20, 3);
+  const values = goals.map((goal, index) => {
+    const roll = ((index * 37 + 11) % 100) / 100;
+    return d.accuracyGoalAt(band, goal, d.accuracyOffsetFor(roll), 0, index / 20);
+  });
+  assert.ok(values.every((value) => Number.isInteger(value) && value >= 88 && value <= 98), values.join(','));
+  assert.ok(new Set(values).size > 1, `all twenty races read ${values[0]}`);
+  const counts = new Map();
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
+  const most = Math.max(...counts.values());
+  assert.ok(most <= 12, `one integer covers ${most}/20 races: ${values.join(',')}`);
+  assert.ok(values.some((value) => value <= 91), 'a low tail appears');
+  assert.ok(values.some((value) => value >= 97), 'a high value appears');
+  assert.ok(values.reduce((sum, value) => sum + value, 0) / values.length >= 92, 'the mean stays human');
+});
+
+test('the site pace correction reaches the site target in a few races', () => {
+  const d = build();
+  const target = 196;
+  // Model: the site measures 72% of what the engine planned, and slower typing
+  // scales the site number inversely (the engine interval multiplies by scale).
+  let scale = 1;
+  const siteFor = (value) => target * 0.72 / value;
+  const first = siteFor(scale);
+  for (let race = 0; race < 4; race++) scale = d.siteDelayScaleStep(scale, siteFor(scale), target);
+  const settled = siteFor(scale);
+  assert.ok(first < 145, `the gap starts near 140, got ${first.toFixed(1)}`);
+  assert.ok(settled >= target * 0.95, `the site reaches the 95% band, got ${settled.toFixed(1)}`);
+  assert.ok(settled <= target * 1.08, `the correction does not overshoot, got ${settled.toFixed(1)}`);
+  assert.equal(d.siteDelayScaleStep(1, 0, target), 1, 'no site reading means no correction');
+  assert.ok(d.siteDelayScaleStep(1, 400, target) >= 1, 'a faster site slows the engine');
 });
 
 test('saved session counters are rejected for another account', () => {

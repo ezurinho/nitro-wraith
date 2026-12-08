@@ -14,7 +14,7 @@
     wpm: { min: 104, max: 117, hardCap: 120 },
     // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
     // band itself is derived from the account average and its last races.
-    accuracy: { min: 96, max: 98 },
+    accuracy: { min: 88, max: 98 },
     sessions: 10,
 
     // Auto-calibration of the balanced profile against the account's real

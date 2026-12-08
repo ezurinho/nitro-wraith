@@ -133,27 +133,332 @@
 
   // It writes the official WPM in its row and compares it with the model. `gameWpm` was the
   // last HUD reading; This is the clock of the finish packet.
-  function stampServerWpm(row, value) {
+  // Closed-loop speed correction. The site result is the only measurement that
+  // can say whether the planned interval produced the intended WPM. If the
+  // site dropped keys, speeding up is not the answer: say so and do not chase
+  // a number the site never accepted.
+  // The highest site-reported pace in a race where the site typed every key
+  // that was sent. It is the measured input ceiling of the account: above it,
+  // the site starts dropping keys and the fix is not a shorter delay.
+  function acceptanceLimit(rows = raceHistory) {
+    let best = null;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const site = Number(row && row.siteWpm);
+      const sent = Number(row && row.sentKeys);
+      const typed = Number(row && row.siteTyped);
+      if (!(site > 0) || !(sent > 0) || !Number.isFinite(typed) || typed < sent) continue;
+      if (!best || site > best.siteWpm) {
+        best = {
+          race: row.raceNumber,
+          siteWpm: site,
+          engineWpm: Number(row.engineWpm) || null,
+          target: Number(row.plannedTarget ?? row.target) || null,
+          sentKeys: sent,
+          siteTyped: typed,
+          accuracy: Number(row.siteAccuracy) || null,
+          at: row.at || null,
+        };
+      }
+    }
+    return best;
+  }
+
+  // The user's acceptance test: the last five races, each with a site WPM at
+  // least 95% of its own target and every sent key accepted. It is reported in
+  // the diagnostic rather than inferred from one good race.
+  function acceptanceWindow(rows = raceHistory, count = 5) {
+    const recent = Array.isArray(rows) ? rows.slice(-count) : [];
+    const races = recent.map((row) => {
+      const site = Number(row && row.siteWpm);
+      const target = Number(row && (row.plannedTarget ?? row.target));
+      const sent = Number(row && row.sentKeys);
+      const rawTyped = row && row.siteTyped;
+      const typed = rawTyped === null || rawTyped === undefined ? null : Number(rawTyped);
+      const ratio = site > 0 && target > 0 ? site / target : null;
+      return {
+        race: row && row.raceNumber,
+        siteWpm: site > 0 ? site : null,
+        target: target > 0 ? target : null,
+        ratio: ratio === null ? null : Math.round(ratio * 1000) / 1000,
+        allAccepted: sent > 0 && typed !== null && Number.isFinite(typed) ? typed >= sent : null,
+      };
+    });
+    const passed = recent.length === count && races.every((race) => race.ratio !== null
+      && race.ratio >= 0.95 && race.allAccepted === true);
+    return { needed: count, races, passed };
+  }
+
+  // The acceptance window is checked after every site result, including the
+  // branches that do not move the delay (within 3%, fallback, dropped keys and
+  // packet confirmation). Otherwise the races that meet the criterion are the
+  // ones that never evaluate it.
+  function logAcceptanceWindow() {
+    const window = acceptanceWindow();
+    if (window.passed && !session.acceptanceWindowLogged) {
+      session.acceptanceWindowLogged = true;
+      log(`Site acceptance: the last ${window.needed} races reached at least 95% of target with every sent key accepted.`);
+    } else if (!window.passed) {
+      session.acceptanceWindowLogged = false;
+    }
+    return window;
+  }
+
+  // One owner for the measured site ceiling: lower it to a pace the site has
+  // actually accepted, persist it at once, and let sessionTargetWpm/raceWpmAt
+  // apply it to the next race and the panel.
+  function lowerSiteCap(siteWpm, targetWpm, reason = 'delay-floor') {
+    const target = Number(targetWpm);
+    const measured = Number(siteWpm);
+    if (!(measured > 0) || !(target > 0)) return false;
+    const best = acceptanceLimit();
+    const acceptedPace = best && best.siteWpm > 0 ? best.siteWpm : measured;
+    const cap = Math.max(
+      wpmInt(CONFIG.calibration.minWpm) || 15,
+      Math.min(Math.round(target), Math.round(acceptedPace))
+    );
+    const previous = Number(session.siteTargetCap) || 0;
+    if (previous && cap >= previous) return false;
+    session.siteTargetCap = cap;
+    saveCounters();
+    log(`Site ceiling (${reason}): effective target lowered to ${cap} WPM from ${previous || target} WPM.`);
+    return true;
+  }
+
+  function noteSitePace(row, typed = null, skipped = 0) {
+    if (!row) return;
+    if (row.sitePaceNoted) {
+      // The results screen arrived before the packet: use the packet's typed
+      // count only to confirm whether the site dropped keys, without moving
+      // the delay a second time.
+      if (typed !== null && row.siteTyped == null) {
+        const sent = Number(row.sentKeys);
+        const accepted = Math.max(0, Number(typed) - (Number(skipped) || 0));
+        if (Number.isFinite(sent) && sent > 0) {
+          row.siteTyped = accepted;
+          row.siteDroppedKeys = Math.max(0, sent - accepted);
+          if (accepted < sent * 0.97) {
+            row.siteLimit = 'keys-dropped';
+            lowerSiteCap(row.siteWpm, row.plannedTarget ?? row.target, 'keys-dropped');
+            log(`Site cap: it accepted ${accepted} of ${sent} keys after the results screen; the engine ceiling is not the reason.`);
+          }
+        }
+      }
+      logAcceptanceWindow();
+      return;
+    }
+    const site = Number(row.siteWpm);
+    const target = Number(row.plannedTarget ?? row.target);
+    if (!Number.isFinite(site) || site <= 0 || !Number.isFinite(target) || target <= 0) return;
+
+    const sent = Number(row.sentKeys);
+    const accepted = typed === null || typed === undefined
+      ? null
+      : Math.max(0, Number(typed) - (Number(skipped) || 0));
+    row.siteTyped = accepted;
+    row.siteDroppedKeys = accepted !== null && Number.isFinite(sent) ? Math.max(0, sent - accepted) : null;
+    if (accepted !== null && Number.isFinite(sent) && sent > 0 && accepted < sent * 0.97) {
+      row.sitePaceNoted = true;
+      row.siteLimit = 'keys-dropped';
+      lowerSiteCap(site, target, 'keys-dropped');
+      log(`Site cap: it accepted ${accepted} of ${sent} keys (${(100 * accepted / sent).toFixed(0)}%); the engine ceiling is not the reason. Site result ${site.toFixed(1)} WPM.`);
+      logAcceptanceWindow();
+      return;
+    }
+    row.siteLimit = null;
+    if (accepted !== null && Number.isFinite(sent) && sent > 0) {
+      const best = Number(session.fastestAcceptedWpm) || 0;
+      if (site > best) {
+        session.fastestAcceptedWpm = site;
+        session.fastestAcceptedRace = row.raceNumber;
+        log(`Site acceptance: ${accepted}/${sent} keys (100%); fastest sustained site pace ${site.toFixed(1)} WPM at race #${row.raceNumber}.`);
+      }
+    }
+
+    // Only the site can correct the site. A fallback row carries the engine's
+    // own estimate, and feeding that back would just confirm the model.
+    if (row.siteSource === 'engine-fallback') {
+      row.sitePaceNoted = true;
+      logAcceptanceWindow();
+      return;
+    }
+
+    const error = (site - target) / target;
+    if (Math.abs(error) < 0.03) {
+      row.sitePaceNoted = true;
+      if (row.siteLimit === undefined) row.siteLimit = null;
+      logAcceptanceWindow();
+      return;
+    }
+    // Slowing the engine is always safe, so the scale may climb far enough to
+    // reach a site that measures 30% slower than the model. Speeding up stops at
+    // 0.65: below that the interval is shorter than a hand produces and the
+    // hard-cap governor is all that is left. One race moves at most 30% down or
+    // 35% up so a misread result cannot throw the pace away.
+    const current = clamp(Number(session.siteDelayScale) || 1, 0.65, 2);
+    const next = siteDelayScaleStep(current, site, target);
+    session.pendingSiteDelayScale = next;
+    row.sitePaceNoted = true;
+    row.sitePaceScale = Math.round(next * 1000) / 1000;
+    log(`Site pace: ${site.toFixed(1)} WPM against target ${target}; next race delay x${next.toFixed(2)} (was x${current.toFixed(2)}).`);
+    if (next <= 0.66 && site < target * 0.95) {
+      row.siteLimit = 'delay-floor';
+      // A logged ceiling is not a fix: the next race plans what the site has
+      // actually accepted, and the panel stops printing the refused target.
+      const lowered = lowerSiteCap(site, target, 'delay-floor');
+      if (!lowered) {
+        log(`Site ceiling: the delay is at the x0.65 floor and the site measured ${site.toFixed(1)} WPM against ${target}; the accepted ceiling already on record (${session.siteTargetCap} WPM) stands.`);
+      }
+    } else {
+      const cap = Number(session.siteTargetCap) || 0;
+      if (cap > 0 && site > cap + 1 && accepted !== null && Number.isFinite(sent) && accepted >= sent) {
+        session.siteTargetCap = Math.round(site);
+        log(`Site ceiling raised to ${session.siteTargetCap} WPM: the site accepted the faster pace.`);
+      }
+    }
+    logAcceptanceWindow();
+  }
+
+  function stampServerWpm(row, value, accuracy = null, progress = null) {
     if (!row) return;
 
     const official = Math.round(Number(value) * 10) / 10;
-    const previous = Number(row.wpm);
-    // The official value wins: it becomes the WPM of the row and the average. That of the model
-    // is kept separately so as not to lose the calibration diagnosis.
-    if (Number.isFinite(previous) && Math.abs(previous - official) > 0.05) {
-      row.modelWpm = Math.round(previous * 10) / 10;
-    }
-    row.wpm = official;
+    // The site's finish packet is the result the game itself prints. Keep the
+    // engine estimate separate so the per-race comparison survives.
+    const oldWpm = row.wpm;
+    const oldAcc = row.acc;
     row.serverWpm = official;
-
-    const model = Number.isFinite(Number(row.modelWpm)) ? Number(row.modelWpm)
-      : (Number.isFinite(previous) ? previous : official);
-    const diff = model - official;
-    log(`Server WPM (progress): game ${official} · model ${wpmInt(model)}`
-      + ` (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})`);
+    row.siteWpm = official;
+    row.siteSource = 'result-packet';
+    row.wpm = official;
+    if (Number.isFinite(Number(accuracy)) && Number(accuracy) > 0) {
+      row.siteAccuracy = Math.round(Number(accuracy));
+      row.acc = row.siteAccuracy;
+    }
+    reconcileSessionRow(row, oldWpm, oldAcc);
+    logRaceComparison(row, 'result packet');
+    noteSitePace(row, progress && progress.typed, progress && progress.skipped);
   }
 
-  function applyServerWpm(value, key = '') {
+  // One line per race: the target, what the engine believed it typed and what
+  // Nitro Type actually measured. This is the comparison that explains a gap
+  // between the simulation and the HUD.
+  function logRaceComparison(row, source = '') {
+    if (!row) return;
+    const engine = Number(row.engineWpm ?? row.modelWpm);
+    const site = Number(row.siteWpm);
+    const acc = Number(row.siteAccuracy);
+    const tag = source || row.siteSource || (Number.isFinite(site) ? 'site' : 'engine fallback');
+    log(`Race ${row.raceNumber || '?'} comparison: target ${wpmInt(row.plannedTarget ?? row.target)}`
+      + ` · engine ${Number.isFinite(engine) ? wpmInt(engine) : '—'}`
+      + ` · site ${Number.isFinite(site) && site > 0 ? site.toFixed(1) + ' WPM' : 'unavailable'}`
+      + ` · accuracy ${Number.isFinite(acc) ? Math.round(acc) : '—'}%`
+      + ` (${tag})`);
+  }
+
+  // The results screen is plain HTML: the big WPM and ACC values live in
+  // `.raceResults--stats`. Read the visible text instead of depending on the
+  // class names of the day; the server packet remains the fallback.
+  function siteResultFromDom() {
+    const roots = [...document.querySelectorAll('.raceResults, .race-results, .is-race-results, [class*="raceResults"]')]
+      .filter((node) => {
+        if (node.closest('#nt-autotyper-panel') || node.closest('#nt-autotyper-host')) return false;
+        const rect = node.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return false;
+        const style = getComputedStyle(node);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
+    for (const root of roots) {
+      // The player's own numbers live in `.raceResults--stats`; the rest of the
+      // screen can hold other racers and bonus percentages. Scope there first so
+      // the first number in the DOM is this player's, not a rival's.
+      const stats = [...root.querySelectorAll('.raceResults--stats, [class*="raceResults--stats"]')]
+        .map((node) => String(node.innerText || node.textContent || ''))
+        .join(' ');
+      const text = String(stats || root.innerText || root.textContent || '').replace(/\s+/g, ' ');
+      const wpm = text.match(/(\d{1,3}(?:\.\d+)?)\s*WPM/i);
+      const labeled = text.match(/\bACC\b\s*:?\s*(\d{1,3}(?:\.\d+)?)\s*%/i)
+        || text.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:ACC|accuracy)\b/i);
+      const percentages = (text.match(/(\d{1,3}(?:\.\d+)?)\s*%/g) || [])
+        .map((value) => parseFloat(value))
+        .filter((value) => Number.isFinite(value) && value >= 80 && value <= 100);
+      const accuracy = labeled ? parseFloat(labeled[1]) : percentages[0];
+      if (wpm) {
+        return {
+          wpm: parseFloat(wpm[1]),
+          accuracy: Number.isFinite(accuracy) ? accuracy : null,
+        };
+      }
+    }
+    return null;
+  }
+
+  // The row was already counted in the session average when it closed. A site
+  // result that replaces the engine fallback must move that contribution too,
+  // or the summary and the result lines disagree with the race table.
+  function reconcileSessionRow(row, oldWpm, oldAcc) {
+    if (!row || !Array.isArray(session.sumWpmLedger)) return false;
+    const entry = session.sumWpmLedger.find((item) => item.at === row.at);
+    if (!entry) return false;
+    let changed = false;
+    const wpm = Number(row.wpm);
+    const acc = Math.round(Number(row.acc));
+    const previousWpm = Number(oldWpm);
+    const previousAcc = Number(oldAcc);
+    if (Number.isFinite(wpm) && Number.isFinite(previousWpm) && Number.isFinite(Number(entry.wpm))) {
+      const delta = wpm - Number(entry.wpm);
+      if (Math.abs(delta) > 0.001) {
+        session.sumWpm = Math.max(0, session.sumWpm + delta);
+        entry.wpm = wpm;
+        changed = true;
+      }
+    }
+    if (Number.isFinite(acc) && Number.isFinite(previousAcc)
+      && Number.isFinite(Number(entry.acc))) {
+      const delta = acc - Number(entry.acc);
+      if (delta !== 0) {
+        session.sumAcc = Math.max(0, session.sumAcc + delta);
+        entry.acc = acc;
+        changed = true;
+      }
+    }
+    if (changed) saveCounters();
+    return changed;
+  }
+
+  function applySiteResult(row, result, source = 'result-screen') {
+    if (!row || !result || !Number.isFinite(Number(result.wpm)) || Number(result.wpm) <= 0) return false;
+    const oldWpm = row.wpm;
+    const oldAcc = row.acc;
+    row.siteWpm = Math.round(Number(result.wpm) * 10) / 10;
+    row.wpm = row.siteWpm;
+    row.siteSource = source;
+    if (Number.isFinite(Number(result.accuracy)) && Number(result.accuracy) > 0) {
+      row.siteAccuracy = Math.round(Number(result.accuracy));
+      row.acc = row.siteAccuracy;
+    }
+    reconcileSessionRow(row, oldWpm, oldAcc);
+    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* storage blocked */ }
+    if (panel.refs) {
+      panel.historySig = '';
+      renderHistory();
+    }
+    updatePanel();
+    logRaceComparison(row, source);
+    noteSitePace(row);
+    return true;
+  }
+
+  async function captureSiteResult(row) {
+    if (!row) return false;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const result = siteResultFromDom();
+      if (result) return applySiteResult(row, result, 'result-screen');
+      await sleep(200);
+    }
+    return false;
+  }
+
+  function applyServerWpm(value, key = '', accuracy = null, progress = null) {
     if (!Number.isFinite(value) || value <= 0) return false;
     if (key && key === serverWpmKey) return false;
     if (key) serverWpmKey = key;
@@ -169,24 +474,7 @@
     }
     if (last.serverWpm) return false;
 
-    stampServerWpm(last, value);
-
-    // The row was already counted in the average of the block: the official value wins. The
-    // contribution is searched by `at`, not by "the last registered": the packet can arrive
-    // after a reload (normal when changing races) and before the adjustment was lost
-    // silently. Only one race that continues to contribute to the block is corrected; an old
-    // row is not rewritten.
-    const entry = Array.isArray(session.sumWpmLedger)
-      ? session.sumWpmLedger.find((item) => item.at === last.at)
-      : null;
-    if (entry) {
-      const delta = last.wpm - entry.wpm;
-      if (Number.isFinite(delta) && Math.abs(delta) > 0.001) {
-        session.sumWpm = Math.max(0, session.sumWpm + delta);
-        entry.wpm = last.wpm;
-        saveCounters();
-      }
-    }
+    stampServerWpm(last, value, accuracy, progress);
 
     // The pace calibration closed with the model's WPM, which can go several points above the
     // set. If the official arrives for that same race and the trim is still the one that left
@@ -329,8 +617,11 @@
       session.lastProgress = { ...progress };
 
       const officialWpm = progressWpm(progress);
+      const gameAccuracy = gameBasis > 0
+        ? clamp((1 - gameErrors / gameBasis) * 100, 0, 100)
+        : null;
       if (officialWpm !== null) {
-        applyServerWpm(officialWpm, sampleKey);
+        applyServerWpm(officialWpm, sampleKey, gameAccuracy, progress);
       } else if (!serverWpmWarned) {
         serverWpmWarned = true;
         log(`Server WPM: progress has no start clock (${Object.keys(progress).join(', ') || 'empty'}).`);
@@ -390,7 +681,17 @@
       // step and cannot be used for this race's log, calibration or day total.
       const finishedRow = counted ? raceHistory[raceHistory.length - 1] : null;
       const finishedTarget = raceTargetFromRow(finishedRow, raceWpm());
-      log(`Race finished · WPM ${wpmInt(wpmNow())}/${finishedTarget} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
+      if (finishedRow) {
+        const source = finishedRow.siteSource === 'engine-fallback' ? 'engine fallback' : 'live HUD';
+        logRaceComparison(finishedRow, source);
+        await captureSiteResult(finishedRow);
+      }
+      const siteWpm = Number(finishedRow && finishedRow.siteWpm);
+      const siteAcc = Number(finishedRow && finishedRow.siteAccuracy);
+      const shownWpm = siteWpm > 0 ? siteWpm : wpmNow();
+      const shownAcc = Number.isFinite(siteAcc) && siteAcc > 0 ? siteAcc : accuracyNow();
+      const shownBy = siteWpm > 0 ? 'site' : 'engine fallback';
+      log(`Race finished · ${shownBy} WPM ${wpmInt(shownWpm)}/${finishedTarget} · accuracy ${Math.round(shownAcc)}% (race ${Math.round(raceAccuracyGoal())}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
       // The row just noted, so that the calibration knows which race it belongs to and can be
       // redone when its official WPM arrives.
       autocalibrate(finishedRow);
@@ -960,6 +1261,7 @@
       sendFails = 0;
 
       session.chars++;
+      session.sentKeys = Math.max(1, Number(session.sentKeys) || 0) + 1;
       session.lastKeyAt = Date.now();
 
       if (!fail) {

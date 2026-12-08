@@ -671,20 +671,24 @@
   const HUD_TTL_MS = 1000;
   let hudCacheAt = 0;
   let hudCacheKey = '';
-  let hudCacheValue = null;
+  let hudCacheValue = { wpm: null, accuracy: null };
 
-  function hudWpm(force = false) {
+  // The HUD is the site's own scoreboard: WPM and ACC live in the same
+  // `.dash-metrics` box. Both are read together because the panel must show
+  // the game's numbers, not the engine's estimate, whenever the game prints
+  // them. A hidden results overlay from the previous race is ignored.
+  function hudMetrics(force = false) {
     const now = Date.now();
     const key = `${session.startedAt}:${session.endedAt}`;
     if (!force && key === hudCacheKey && now - hudCacheAt < HUD_TTL_MS) return hudCacheValue;
 
     hudCacheAt = now;
     hudCacheKey = key;
-    hudCacheValue = null;
+    hudCacheValue = { wpm: null, accuracy: null };
     perfCounters.hudReads += 1;
 
     const usable = [...document.querySelectorAll('.dash-metrics')].filter((box) => {
-      if (box.closest('.race-results')) return false;
+      if (box.closest('.race-results') || box.closest('[class*="raceResults"]')) return false;
       const rect = box.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) return false;
       const style = getComputedStyle(box);
@@ -699,16 +703,21 @@
         if (!label || !value) continue;
 
         const name = normalize(label.textContent);
-        if (name !== 'wpm' && name !== 'ppm') continue;
-
         const number = parseFloat(String(value.textContent).replace(/[^0-9.]/g, ''));
-        if (Number.isFinite(number)) {
-          hudCacheValue = number;
-          return number;
-        }
+        if (!Number.isFinite(number)) continue;
+        if (name === 'wpm' || name === 'ppm') hudCacheValue.wpm = number;
+        else if (name === 'acc' || name === 'accuracy') hudCacheValue.accuracy = number;
       }
     }
-    return null;
+    return hudCacheValue;
+  }
+
+  function hudWpm(force = false) {
+    return hudMetrics(force).wpm;
+  }
+
+  function hudAccuracy(force = false) {
+    return hudMetrics(force).accuracy;
   }
 
   // Clock calibration needs (hud, typed) pairs from the same instant: with the
@@ -864,7 +873,12 @@
 
     const own = Math.max(typedWpm, posWpm);
     const hud = hudForGuard(typed);
-    if (hud !== null && session.typing && !session.endedAt) session.lastHudWpm = hud;
+    if (hud !== null && session.typing && !session.endedAt) {
+      session.lastHudWpm = hud;
+      const stats = hudMetrics(false);
+      if (Number.isFinite(Number(stats.accuracy))) session.lastHudAccuracy = Number(stats.accuracy);
+      if (hud > (Number(session.peakSiteWpm) || 0)) session.peakSiteWpm = hud;
+    }
     calibrateRaceClock(now, hud, typed);
     const ceiling = wpmCeiling();
 

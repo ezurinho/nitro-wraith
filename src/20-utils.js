@@ -12,6 +12,12 @@
     const number = Number(value);
     return Number.isFinite(number) ? Math.round(number) : 0;
   };
+  // Accuracy is a whole percentage in every surface. Percentages of deviation
+  // keep their decimal, where the decimal carries the comparison.
+  const accInt = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.round(number) : 0;
+  };
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -578,7 +578,7 @@
     if (accDeltas.length > 20) accDeltas.shift();
     try { disk.set(ACC_DELTA_KEY, JSON.stringify(accDeltas)); } catch { /* private mode */ }
     paintAccuracyDelta();
-    log(`Accuracy model (${source}): ours ${ours.toFixed(1)}% vs game ${gameAcc.toFixed(1)}% -> ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pts.`);
+    log(`Accuracy model (${source}): ours ${accInt(ours)}% vs game ${accInt(gameAcc)}% -> ${delta >= 0 ? '+' : ''}${Math.round(delta)} pts.`);
   }
 
   // Test hook (inert in normal flow). The harness seeds
@@ -669,7 +669,7 @@
     // A screenshot fixture, not a calibrated plan: pin the exact values the
     // baseline was captured with, whatever the account range is today.
     const goalWpm = clamp(Math.round(Number(wpm) || 0), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
-    const goalAcc = clamp(Math.round(Number(accuracy) || 0), 96, 100);
+    const goalAcc = clamp(Math.round(Number(accuracy) || 0), 88, 98);
     if (!savedProfileGoal) {
       // The LIVE card compares against the session snapshot, so a screenshot
       // needs both pinned: the series the panel reads and the target the race
@@ -869,12 +869,13 @@
     timeLeft: timeLimitLeft(),
     stopped: session.stopped,
     running: session.running,
+    siteTargetCap: Number(session.siteTargetCap) || 0,
   });
 
   // Advance the race counters without waiting for races to arrive. It only
   // writes in memory: it does not save the day summary or history.
   window.__ntaDebug.patchSession = (patch = {}) => {
-    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy']) {
+    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
@@ -944,6 +945,7 @@
     return {
       sumRaces: session.sumRaces,
       sumWpm: Math.round(session.sumWpm * 100) / 100,
+      sumAcc: Number(session.sumAcc) || 0,
       avg: avg ? Number(avg.wpm.toFixed(2)) : null,
       ledger: Array.isArray(session.sumWpmLedger)
         ? session.sumWpmLedger.map((item) => ({ ...item }))
@@ -978,7 +980,47 @@
     return window.__ntaDebug.trimState();
   };
   window.__ntaDebug.hudWpm = (force = true) => hudWpm(Boolean(force));
+  window.__ntaDebug.hudStats = (force = true) => hudMetrics(Boolean(force));
+  window.__ntaDebug.hudAccuracy = (force = true) => hudAccuracy(Boolean(force));
   window.__ntaDebug.hudForGuard = (typed = 60) => hudForGuard(Number(typed) || 0);
+  window.__ntaDebug.siteResult = () => siteResultFromDom();
+  window.__ntaDebug.applySiteResultToLast = (result) => {
+    const row = raceHistory[raceHistory.length - 1];
+    return applySiteResult(row, result, 'test');
+  };
+  window.__ntaDebug.raceState = () => {
+    const state = findRaceState();
+    return state ? {
+      started: Boolean(state.started),
+      startStamp: Number(state.startStamp) || 0,
+      secs: Number(state.secs) || 0,
+      raceStatus: state.raceStatus || '',
+    } : null;
+  };
+  // Per-race acceptance: sent keys against the site's own typed count and the
+  // measure the site printed. `allAccepted` is true only when the site counted
+  // every key the engine sent.
+  window.__ntaDebug.siteAcceptance = () => siteAcceptanceSnapshot();
+  window.__ntaDebug.acceptanceWindow = () => acceptanceWindow();
+  window.__ntaDebug.acceptanceLimit = () => {
+    const best = acceptanceLimit();
+    return best || {
+      race: null,
+      siteWpm: null,
+      reason: raceHistory.length ? 'no race has sent and accepted keys with a site result yet' : 'no races recorded',
+    };
+  };
+  window.__ntaDebug.lastComparison = () => {
+    const row = raceHistory[raceHistory.length - 1];
+    return row ? {
+      race: row.raceNumber,
+      target: row.plannedTarget ?? row.target,
+      engine: row.engineWpm ?? row.modelWpm,
+      site: row.siteWpm,
+      accuracy: row.siteAccuracy,
+      source: row.siteSource,
+    } : null;
+  };
   // Race server connection notice: the harness checks the
   // detector and the exit (garage) without waiting for a connection to drop.
   window.__ntaDebug.connectionText = (text) => looksLikeConnectionError(String(text || ''));
@@ -1220,6 +1262,12 @@
       errors: Number(item && item.errors),
     }))
     .filter((item) => Number.isFinite(item.at) && Number.isFinite(item.typed));
+  // The 4 Hz tick, for the harness: it must prefer the site exactly like the
+  // full repaint does.
+  window.__ntaDebug.tickLive = () => {
+    updateLiveReadout();
+    return true;
+  };
   window.__ntaDebug.liveReadout = () => {
     const measured = session.chars > 0;
     const acceptedAt = Number(session.lastAcceptedAt) || 0;
@@ -1954,6 +2002,29 @@
   // without opening the console or reconstructing it from memory. It includes
   // the latest notices and their times, which are lost when the panel only paints
   // the last one.
+  function siteAcceptanceSnapshot() {
+    const row = raceHistory[raceHistory.length - 1] || null;
+    const progress = session.lastProgress || {};
+    const typed = Number(progress.typed);
+    const skipped = Number(progress.skipped) || 0;
+    const siteTyped = Number.isFinite(typed) ? Math.max(0, typed - skipped) : null;
+    const sent = Number(row && row.sentKeys);
+    return {
+      race: row ? row.raceNumber : null,
+      target: row ? Number(row.plannedTarget ?? row.target) : Number(raceWpm()),
+      engineWpm: row ? Number(row.engineWpm ?? row.modelWpm) : Math.round(wpmNow() * 10) / 10,
+      siteWpm: row ? Number(row.siteWpm) : Number(session.lastHudWpm) || null,
+      siteAccuracy: row ? Number(row.siteAccuracy) : Number(session.lastHudAccuracy) || null,
+      siteSource: row ? row.siteSource : 'live',
+      sentKeys: Number.isFinite(sent) ? sent : Number(session.sentKeys) || null,
+      siteTyped,
+      droppedKeys: Number.isFinite(sent) && siteTyped !== null ? Math.max(0, sent - siteTyped) : null,
+      allAccepted: Number.isFinite(sent) && siteTyped !== null ? siteTyped >= sent : null,
+      peakSiteWpm: Number(session.peakSiteWpm) || null,
+      siteClockOffsetMs: Number(session.siteClockOffsetMs) || 0,
+    };
+  }
+
   function diagnosticReport() {
     const tier = paceRange();
     const day = todayRead();
@@ -2011,14 +2082,21 @@
           }
           : null,
       },
+      site: {
+        ...siteAcceptanceSnapshot(),
+        fastestAccepted: acceptanceLimit(),
+        window: acceptanceWindow(),
+        delayScale: Math.round((Number(session.siteDelayScale) || 1) * 1000) / 1000,
+        pendingDelayScale: Math.round((Number(session.pendingSiteDelayScale) || 0) * 1000) / 1000,
+      },
       target: {
         wpm: sessionTargetWpm(),
-        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
+        accuracyGoal: accInt(sessionTargetAccuracy()),
         sample: `${profile.wpmSession}/${profile.wpm.length}`,
       },
       typing: {
         live: Number(wpmNow().toFixed(1)),
-        accuracy: Number(accuracyNow().toFixed(1)),
+        accuracy: accInt(accuracyNow()),
         chars: session.chars,
         pos: session.pos,
         total: session.total,
@@ -2103,7 +2181,7 @@
         breakLeftMin: session.breakUntil > Date.now() ? Math.round((session.breakUntil - Date.now()) / 60000) : 0,
         average: averages ? Number(averages.wpm.toFixed(1)) : null,
         averageTarget: averages ? Number(averages.target.toFixed(1)) : null,
-        averageAccuracy: averages ? Number(averages.acc.toFixed(1)) : null,
+        averageAccuracy: averages ? accInt(averages.acc) : null,
         closedSessions: Array.isArray(closed) ? closed.length : 0,
         eta: eta
           ? {
@@ -2450,6 +2528,9 @@
       target: pick('[data-field="target"]'),
       live: pick('[data-field="live"]'),
       acc: pick('[data-field="acc"]'),
+      factTarget: pick('[data-field="factTarget"]'),
+      factRaces: pick('[data-field="factRaces"]'),
+      factState: pick('[data-field="factState"]'),
       paceSource: pick('[data-field="paceSource"]'),
       session: pick('[data-field="session"]'),
       sessionRow: pick('.session-row'),
@@ -3385,11 +3466,11 @@
         min: tier.min,
         max: tier.max,
         target: sessionTargetWpm(),
-        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
+        accuracyGoal: accInt(sessionTargetAccuracy()),
       },
       live: {
         wpm: session.chars > 0 ? Number(wpmNow().toFixed(1)) : null,
-        accuracy: session.chars > 0 ? Number(accuracyNow().toFixed(1)) : null,
+        accuracy: session.chars > 0 ? accInt(accuracyNow()) : null,
         cleanStreak: session.cleanStreak,
       },
       queue: {
@@ -4278,11 +4359,19 @@
     return liveRecentFrom(liveRecentSamples);
   }
 
-  function paintLiveNumbers(measured, wpm, acc) {
-    flashValue(panel.refs.live, measured ? wpmInt(wpm) : '—');
-    flashValue(panel.refs.acc, measured ? `${acc.toFixed(1)}%` : '—');
-    setGood(panel.refs.live, measured ? wpm >= sessionTargetWpm() * 0.95 : null);
-    setGood(panel.refs.acc, measured ? acc >= sessionTargetAccuracy() : null);
+  function paintLiveNumbers(measured, wpm, acc, siteSourced = false) {
+    const showSite = Boolean(measured && siteSourced);
+    flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
+    flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
+    setText(panel.refs.liveWpmLabel, 'site wpm');
+    setGood(panel.refs.live, showSite ? wpm >= sessionTargetWpm() * 0.95 : null);
+    setGood(panel.refs.acc, showSite ? Math.round(acc) >= Math.round(sessionTargetAccuracy()) : null);
+    setTitle(panel.refs.live, showSite
+      ? 'Current WPM exactly as the Nitro Type race HUD prints it.'
+      : 'The Nitro Type HUD has not printed a WPM yet. The panel does not substitute the engine estimate; the log keeps it for comparison.');
+    setTitle(panel.refs.acc, showSite
+      ? 'Accuracy exactly as the Nitro Type race HUD prints it, rounded to a whole percent.'
+      : 'The Nitro Type HUD has not printed an accuracy yet. The panel does not substitute an engine estimate.');
 
     // Freshness: how long since the game accepted the last key. If the race is
     // still alive but the numbers do not move, it is reported in amber and the two
@@ -4297,7 +4386,7 @@
     const recentPace = recent ? recent.pace : null;
     const recentAcc = recent ? recent.accuracy : null;
     flashValue(panel.refs.liveNow, stale || recentPace === null ? '—' : wpmInt(recentPace));
-    flashValue(panel.refs.liveNowAcc, stale || recentAcc === null ? '—' : `${recentAcc.toFixed(1)}%`);
+    flashValue(panel.refs.liveNowAcc, stale || recentAcc === null ? '—' : `${Math.round(recentAcc)}%`);
     setGood(panel.refs.liveNow, stale ? false : null);
     setGood(panel.refs.liveNowAcc,
       stale ? false : recentAcc === null ? null : recentAcc >= sessionTargetAccuracy());
@@ -4310,7 +4399,7 @@
       ? frozenWarning
       : recentAcc === null
         ? `Recent accuracy: needs at least ${LIVE_PACE_MIN_MS / 1000} seconds and a few accepted keys inside the last ${LIVE_PACE_WINDOW_MS / 1000} seconds.`
-        : `Recent accuracy: ${recentAcc.toFixed(1)}% over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys (errors / typed, the game formula). The accuracy above is cumulative.`);
+        : `Recent accuracy: ${Math.round(recentAcc)}% over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys (errors / typed, the game formula). The accuracy above is cumulative.`);
 
     let ageText = '—';
     if (session.endedAt) ageText = 'final';
@@ -4355,7 +4444,7 @@
     if (key !== focusAnnounceKey && panel.refs.focusAnnounce) {
       focusAnnounceKey = key;
       setText(panel.refs.focusAnnounce, measured
-        ? `Race in progress: ${pos} of ${total || '?'} at ${wpmInt(wpm)} wpm, ${acc.toFixed(1)}% accuracy.`
+        ? `Race in progress: ${pos} of ${total || '?'} at ${wpmInt(wpm)} wpm, ${Math.round(acc)}% accuracy.`
         : 'Race in progress.');
     }
   }
@@ -4483,7 +4572,7 @@
 
   function paintLiveClock(measured, wpm, acc) {
     setText(panel.refs.footWpm, measured ? `${wpmInt(wpm)} wpm` : '— wpm');
-    setText(panel.refs.footAcc, measured ? `${acc.toFixed(1)}%` : '— acc');
+    setText(panel.refs.footAcc, measured ? `${Math.round(acc)}%` : '— acc');
     // The clock freezes at the end of the race: before it kept adding for
     // the results screen and it seemed that the race was not over.
     const end = session.endedAt || Date.now();
@@ -4501,9 +4590,19 @@
     if (panel.root.dataset.collapsed === 'true') return;
     if (!session.startedAt && !session.chars) return;
     const measured = session.chars > 0;
-    const wpm = measured ? wpmNow() : 0;
-    const acc = measured ? accuracyNow() : 0;
-    const recent = paintLiveNumbers(measured, wpm, acc);
+    // The 4 Hz tick must obey the same rule as the full repaint: the site's
+    // HUD is the headline whenever it is printing, and the engine estimate is
+    // only the labelled fallback. Without this the big number and its label
+    // flipped between site and engine four times per second.
+    const liveStats = session.startedAt && !session.endedAt
+      ? hudMetrics() : { wpm: null, accuracy: null };
+    const siteWpm = Number.isFinite(Number(liveStats.wpm)) && Number(liveStats.wpm) > 0
+      ? Number(liveStats.wpm) : null;
+    const siteAcc = Number.isFinite(Number(liveStats.accuracy)) && Number(liveStats.accuracy) > 0
+      ? Number(liveStats.accuracy) : null;
+    const wpm = siteWpm === null ? (measured ? wpmNow() : 0) : siteWpm;
+    const acc = siteAcc === null ? (measured ? accuracyNow() : 0) : siteAcc;
+    const recent = paintLiveNumbers(measured, wpm, acc, siteWpm !== null);
     paintRaceFocus(measured, wpm, acc);
     paintRaceProgress();
     paintLiveClock(measured, wpm, acc);
@@ -4572,8 +4671,29 @@
 
     // Without keys there is still no measurement: a dash and neutral color are displayed.
     const measured = session.chars > 0;
-    const wpm = measured ? wpmNow() : 0;
-    const acc = measured ? accuracyNow() : 0;
+    const engineWpm = measured ? wpmNow() : 0;
+    const engineAcc = measured ? accuracyNow() : 0;
+    // The game is the source of truth while its HUD is on screen. The engine
+    // estimate is a labelled fallback, never the headline number when the site
+    // has printed one.
+    const liveStats = session.startedAt && !session.endedAt
+      ? hudMetrics() : { wpm: null, accuracy: null };
+    const siteWpm = Number.isFinite(Number(liveStats.wpm)) && Number(liveStats.wpm) > 0
+      ? Number(liveStats.wpm) : null;
+    const siteAcc = Number.isFinite(Number(liveStats.accuracy)) && Number(liveStats.accuracy) > 0
+      ? Number(liveStats.accuracy) : null;
+    if (measured && session.typing && siteWpm === null && !session.siteFallbackNoted) {
+      session.siteFallbackNoted = true;
+      log('Site HUD unavailable; the panel and this race use the engine estimate until Nitro Type prints a number.');
+    }
+    if (siteWpm !== null) {
+      session.lastHudWpm = siteWpm;
+      if (siteAcc !== null) session.lastHudAccuracy = siteAcc;
+      if (siteWpm > (Number(session.peakSiteWpm) || 0)) session.peakSiteWpm = siteWpm;
+    }
+    const wpm = siteWpm === null ? engineWpm : siteWpm;
+    const acc = siteAcc === null ? engineAcc : siteAcc;
+    const siteSourced = siteWpm !== null;
 
     if (panel.root.dataset.pace !== session.pace) panel.root.dataset.pace = session.pace;
 
@@ -4593,11 +4713,18 @@
     paintSeason();
     // The objective that is painted is THIS race (curve of the day and drift
     // included); the center of the session remains on the count card.
-    setText(panel.refs.target, `${raceWpm()} · ${raceAccuracyGoal().toFixed(1)}%`);
+    setText(panel.refs.target, `${raceWpm()} · ${Math.round(raceAccuracyGoal())}%`);
+    const runState = session.stopped ? 'stopped'
+      : breaking ? 'break'
+        : session.paused ? 'paused'
+          : (session.typing && !session.endedAt ? 'racing' : 'idle');
+    setText(panel.refs.factTarget, String(raceWpm()));
+    setText(panel.refs.factRaces, `#${Math.max(0, Number(session.races) || 0) + (session.typing && !session.endedAt ? 1 : 0)}`);
+    setText(panel.refs.factState, runState);
     // The two big numbers pulse when they really change (integer part), which is
     // what you look at during the race. The same painting runs at 4 Hz between full
     // repaints (updateLiveReadout).
-    paintLiveNumbers(measured, wpm, acc);
+    paintLiveNumbers(measured, wpm, acc, siteSourced);
     paintRaceFocus(measured, wpm, acc);
     paintRhythm();
     setText(panel.refs.session, `${profile.wpmSession}/${profile.wpm.length}`);
@@ -4795,7 +4922,7 @@
     const tandaAvg = tandaAverages();
     if (panel.refs.tanda) {
       setText(panel.refs.tanda, tandaAvg
-        ? `${wpmInt(tandaAvg.wpm)} · ${tandaAvg.acc.toFixed(1)}%`
+        ? `${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%`
         : '—');
       setGood(panel.refs.tanda, tandaAvg
         ? Math.abs((tandaAvg.wpm - tandaAvg.target) / tandaAvg.target) * 100 <= 2
@@ -4823,7 +4950,7 @@
           `${previous.races} race${previous.races === 1 ? '' : 's'}`,
           Number.isFinite(previous.wpm) ? `avg ${wpmInt(previous.wpm)} WPM` : null,
           Number.isFinite(previous.target) && previous.target > 0 ? `target ${previous.target.toFixed(1)}` : null,
-          Number.isFinite(previous.acc) ? `${previous.acc.toFixed(1)}% accuracy` : null,
+          Number.isFinite(previous.acc) ? `${accInt(previous.acc)}% accuracy` : null,
           previous.dq ? `${previous.dq} DQ` : null,
           `closed ${clockText(previous.at)} (${elapsedText(previous.at)})`,
           previous.reason ? `by ${previous.reason}` : null,
@@ -4948,8 +5075,13 @@
     // It only appears while a race is live; if it ever reaches the cap the chip
     // turns red, which is the moment the guard is about to stop the whole bot.
     const cap = CONFIG.wpm.hardCap;
-    const hud = session.startedAt && !session.endedAt ? hudWpm() : null;
-    if (hud !== null && session.typing) session.lastHudWpm = hud;
+    const hudStats = session.startedAt && !session.endedAt ? hudMetrics() : { wpm: null, accuracy: null };
+    const hud = hudStats.wpm;
+    if (hud !== null && session.typing) {
+      session.lastHudWpm = hud;
+      if (Number.isFinite(Number(hudStats.accuracy))) session.lastHudAccuracy = Number(hudStats.accuracy);
+      if (hud > (Number(session.peakSiteWpm) || 0)) session.peakSiteWpm = hud;
+    }
     setDisplay(panel.refs.hudRow, hud !== null);
     if (hud !== null) {
       setText(panel.refs.hud, Number.isFinite(cap) ? `${hud.toFixed(0)} / ${cap}` : hud.toFixed(0));
@@ -5078,7 +5210,7 @@
       const detail = [];
       if (day.races > 0) {
         detail.push(`${day.races} measured race${day.races === 1 ? '' : 's'}`);
-        if (day.best > 0) detail.push(`best ${day.best.toFixed(1)} WPM (${(day.bestAcc || 0).toFixed(1)}%)`);
+        if (day.best > 0) detail.push(`best ${day.best.toFixed(1)} WPM (${accInt(day.bestAcc || 0)}%)`);
         if (day.races > 0 && day.sumTarget > 0) detail.push(`average target ${(day.sumTarget / day.races).toFixed(0)}`);
         detail.push(`${day.clean} in a row without a DQ`);
         if (day.firstAt) detail.push(`${clockText(day.firstAt)}-${clockText(day.lastAt || Date.now())}`);
@@ -5342,7 +5474,7 @@
           Number.isFinite(place) && place > 0 ? '#' + place : null,
           Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) + ' xp' : null,
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
-          item.acc.toFixed(1) + '% acc',
+          accInt(item.acc) + '% acc',
           'model ' + (Number.isFinite(model) && model > 0 ? model : item.wpm).toFixed(1) + ' wpm',
           Number.isFinite(server) && server > 0 ? 'server ' + server.toFixed(1) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
@@ -5400,7 +5532,7 @@
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {
-        setText(panel.refs.avg, `${stats.avgWpm.toFixed(1)} · ${stats.avgAcc.toFixed(1)}%`);
+        setText(panel.refs.avg, `${stats.avgWpm.toFixed(1)} · ${accInt(stats.avgAcc)}%`);
         setText(panel.refs.best, stats.bestWpm.toFixed(1));
       }
     }

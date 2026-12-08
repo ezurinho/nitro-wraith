@@ -376,7 +376,7 @@
     calibratedRange = null;
     calibratedAccuracy = null;
     // The previous account's accuracy band cannot survive the switch either.
-    CONFIG.accuracy.min = 96;
+    CONFIG.accuracy.min = 88;
     CONFIG.accuracy.max = 98;
     CONFIG.wpm.min = PACE_PROFILES.balanced.min;
     CONFIG.wpm.max = PACE_PROFILES.balanced.max;
@@ -618,13 +618,34 @@
     }
   }
 
-  function accuracyRangeFor(value, maxCenter = 100) {
-    const top = clamp(Math.round(Number(maxCenter) || 100), 97, 100);
-    return accuracyBandFor(value, recentAccuracyHistory(), { floor: 96, ceiling: top });
+  function accuracyRangeFor(value, maxCenter = 98, exact = false) {
+    const top = clamp(Math.round(Number(maxCenter) || 98), 96, 98);
+    const history = recentAccuracyHistory();
+    const samples = history
+      .map((item) => Number(item && typeof item === 'object' ? item.acc : item))
+      .filter((number) => Number.isFinite(number) && number >= 50 && number <= 100)
+      .slice(-10);
+    const observed = samples.length
+      ? samples.reduce((sum, number) => sum + number, 0) / samples.length : null;
+    // The account API reports lifetime accuracy, which is usually higher than
+    // the race-by-race history. Center the fallback on the observed history
+    // when there is one, otherwise on 94, the user's real mean.
+    const center = clamp(exact ? Number(value) || 94 : (observed === null ? 94 : observed), 88, 98);
+    const range = accuracyBandFor(center, history, { floor: 88, ceiling: top })
+      || { min: 88, max: top, center };
+    // Keep a human spread even when the history is very consistent. A band
+    // narrower than eight points collapses every race onto two integers.
+    let min = Math.min(range.min, Math.max(88, Math.floor(center - 4)));
+    let max = Math.max(range.max, Math.min(top, Math.ceil(center + 4)));
+    if (max - min < 8) {
+      min = Math.max(88, Math.min(min, top - 8));
+      max = Math.min(top, min + 8);
+    }
+    return { min, max, center: Math.round(clamp(center, min, max) * 10) / 10 };
   }
 
   function applyCalibratedAccuracy(value, options = {}) {
-    const range = accuracyRangeFor(value, options.maxCenter);
+    const range = accuracyRangeFor(value, options.maxCenter, options.exact === true);
     if (!range) return { applied: false, range: calibratedAccuracy, blocked: false };
     const previous = calibratedAccuracy && Number.isFinite(calibratedAccuracy.center)
       ? calibratedAccuracy.center : null;
@@ -646,7 +667,7 @@
 
   function customAccuracy() {
     const value = Number(CONFIG.calibration.customAccuracy);
-    return Number.isFinite(value) && value >= 96 ? clamp(Math.round(value), 96, 100) : 0;
+    return Number.isFinite(value) && value >= 88 ? clamp(Math.round(value), 88, 98) : 0;
   }
 
   function paceRange(name = paceProfile) {
@@ -715,8 +736,8 @@
       calibration: true,
       customWpm: Number.isFinite(Number(saved.customWpm)) && Number(saved.customWpm) >= 15
         ? clamp(Math.round(Number(saved.customWpm)), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1)) : 0,
-      customAccuracy: Number.isFinite(Number(saved.customAccuracy)) && Number(saved.customAccuracy) >= 96
-        ? clamp(Math.round(Number(saved.customAccuracy)), 96, 100) : 0,
+      customAccuracy: Number.isFinite(Number(saved.customAccuracy)) && Number(saved.customAccuracy) >= 88
+        ? clamp(Math.round(Number(saved.customAccuracy)), 88, 98) : 0,
     };
   }
 
@@ -943,8 +964,12 @@
   // the value the panel, the log and the engine all use until the next session.
   function sessionTargetWpm() {
     const saved = Number(session && session.paceTargetWpm);
-    if (Number.isFinite(saved) && saved > 0) return saved;
-    return profile.targetWPM;
+    const target = Number.isFinite(saved) && saved > 0 ? saved : profile.targetWPM;
+    // A measured site ceiling wins over the account formula: once the site
+    // cannot accept the planned pace, the panel and the race plan stop
+    // claiming a number the site has already refused.
+    const cap = Number(session && session.siteTargetCap);
+    return cap > 0 ? Math.min(Math.round(target), Math.round(cap)) : target;
   }
 
   function sessionTargetAccuracy() {
@@ -969,7 +994,9 @@
     const value = Number(base);
     if (!Number.isFinite(value)) return 0;
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
-    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const hard = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const siteCap = Number(session && session.siteTargetCap);
+    const cap = siteCap > 0 ? Math.min(hard, Math.round(siteCap)) : hard;
     return clamp(Math.round(value + (Number(drift) || 0)), floor, cap);
   }
 
@@ -1006,13 +1033,18 @@
   function raceAccuracyGoal() {
     if (pinnedRaceTarget) return pinnedRaceTarget.accuracy;
     const progress = session && session.total > 0 ? session.chars / session.total : 0;
-    return accuracyGoalAt(
+    const goal = accuracyGoalAt(
       CONFIG.accuracy,
       sessionTargetAccuracy(),
       session.raceAccDrift,
       progress,
       session.raceAccPhase
     );
+    // Long and fast races cost a point: a human loses accuracy as the text and
+    // the pace stretch, instead of printing the same number every race.
+    const long = Number(session && session.total) > 450;
+    const fast = sessionTargetWpm() >= 150;
+    return clamp(goal - (long ? 1 : 0) - (fast ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
   }
 
   function pinRaceTarget(wpm, accuracy) {
@@ -1031,7 +1063,7 @@
     // Most races stay within ±2 WPM of the ramp point. A short dip and now and
     // then a slower race are part of a human session; both scale with speed.
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
-    session.raceAccDrift = randInt(-1, 1) / 2;
+    session.raceAccDrift = accuracyOffsetFor(Math.random());
     session.raceAccPhase = Math.random();
     return {
       wpm: raceWpm(),
@@ -1143,19 +1175,19 @@
 
   function setCustomAccuracy(value, options = {}) {
     const raw = Number(value);
-    const next = !Number.isFinite(raw) || raw <= 0 ? 0 : clamp(Math.round(raw), 96, 100);
+    const next = !Number.isFinite(raw) || raw <= 0 ? 0 : clamp(Math.round(raw), 88, 98);
     if (next === customAccuracy()) return false;
 
     CONFIG.calibration.customAccuracy = next;
     if (options.persist !== false) savePrefs();
     if (next) {
-      applyCalibratedAccuracy(next, { allowLower: true });
+      applyCalibratedAccuracy(next, { allowLower: true, exact: true, maxCenter: 98 });
       log(`Custom accuracy: ${next}% target, range ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Automatic calibration is overridden until you clear it.`);
     } else {
       const source = accountStats || readPersistedUser();
       const accuracy = Number(source && source.accuracy);
       if (Number.isFinite(accuracy) && accuracy >= 96) {
-        applyCalibratedAccuracy(accuracy, { allowLower: true, maxCenter: 99 });
+        applyCalibratedAccuracy(accuracy, { allowLower: true, maxCenter: 98 });
         log(`Custom accuracy cleared; automatic range ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       } else {
         log('Custom accuracy cleared; keeping the current automatic range.');
@@ -1545,9 +1577,9 @@
       // and one below the average, never reaching 100% (which stands out on a
       // normal account) and never going below the floor.
       if (stats.accuracy < 96) {
-        log(`Accuracy calibration skipped: account average ${stats.accuracy.toFixed(1)}% is under the 96% reward floor; keeping ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+        log(`Accuracy calibration skipped: account average ${accInt(stats.accuracy)}% is under the 96% reward floor; keeping ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       } else {
-        const applied = applyCalibratedAccuracy(stats.accuracy, { maxCenter: 99 });
+        const applied = applyCalibratedAccuracy(stats.accuracy, { maxCenter: 98, allowLower: true });
         if (applied.applied) {
           profile.accuracy = accuracySeriesForProfile();
           if (session) {
@@ -1557,7 +1589,7 @@
               CONFIG.accuracy.max
             );
           }
-          log(`Accuracy auto-calibrated: account average ${stats.accuracy.toFixed(1)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% for this account's last races; this session aims at ${sessionTargetAccuracy().toFixed(1)}%.`);
+          log(`Accuracy auto-calibrated: account average ${accInt(stats.accuracy)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% for this account's last races; this session aims at ${accInt(sessionTargetAccuracy())}%.`);
         } else if (applied.blocked) {
           log(`Accuracy kept at ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}: the latest average would lower it.`);
         }
@@ -1705,7 +1737,7 @@
         accountAvg ? `${wpmInt(accountAvg)} ${accountRaised ? 'avg' : 'WPM'}` : '',
         accountRaised ? `${Math.round(accountTarget)} target` : '',
         accountRaised && accountTop > 0 ? `${Math.round(accountTop)} top` : '',
-        accountStats.accuracy ? `${accountStats.accuracy.toFixed(1)}%` : '',
+        accountStats.accuracy ? `${accInt(accountStats.accuracy)}%` : '',
       ].filter(Boolean).join(' · ')
       : '—';
 

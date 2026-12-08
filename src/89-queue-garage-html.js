@@ -26,8 +26,8 @@ function garagePanelHtml(panelTheme) {
             --ink-bad: color-mix(in srgb, var(--bad) 25%, var(--ink));
             --bg-hi: rgba(12, 17, 14, .985);
             --bg-lo: rgba(5, 8, 6, .995);
-            --font-ui: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
-            --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            --font-mono: var(--font-ui);
             position: relative;
             width: 292px;
             max-width: calc(100vw - 32px);

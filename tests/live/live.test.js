@@ -906,9 +906,9 @@ async function runCase(item) {
   // Piso de diseno (DESIGN.md): una sola pila de fuentes declarada como token,
   // ninguna animacion de layout y salida para movimiento reducido. Se mira la
   // hoja real del panel, no una copia.
-  const fontStacks = (themeCss.match(/ui-sans-serif/g) || []).length;
-  const monoStacks = (themeCss.match(/ui-monospace/g) || []).length;
-  unit('the panel sheet keeps the design floor: one font stack, no layout animation',
+  const fontStacks = (themeCss.match(/--font-ui:/g) || []).length;
+  const monoStacks = (themeCss.match(/--font-mono: var\(--font-ui\)/g) || []).length;
+  unit('the panel sheet keeps the design floor: one family, no layout animation',
     fontStacks === 1 && monoStacks === 1
       && !/transition:\s*(all|width|height|top|left)\b/.test(themeCss)
       && /\.prog i \{[^}]*transform: scaleX\(0\);[^}]*transition: transform/.test(themeCss)
@@ -920,9 +920,9 @@ async function runCase(item) {
   // que repite los tokens. Se le exige el mismo piso, incluida la cuenta atras
   // de Race Now, que antes animaba `width` y ahora usa scaleX.
   const garageCss = garageCssFrom(themeScript);
-  const garageUi = (garageCss.match(/ui-sans-serif/g) || []).length;
-  const garageMono = (garageCss.match(/ui-monospace/g) || []).length;
-  unit('the garage sheet keeps the design floor: token fonts, no layout animation',
+  const garageUi = (garageCss.match(/--font-ui:/g) || []).length;
+  const garageMono = (garageCss.match(/--font-mono: var\(--font-ui\)/g) || []).length;
+  unit('the garage sheet keeps the design floor: one family, no layout animation',
     garageCss.length > 0
       && garageUi === 1 && garageMono === 1
       && !/transition:\s*(all|width|height|top|left)\b/.test(garageCss)
