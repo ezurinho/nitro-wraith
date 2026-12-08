@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.199 — 2026-12-08
+
+- The average bounds the band centre, not its lower edge.
+- Keep the painted band at or above the account average.
+
 ## 8.14.198 — 2026-12-08
 
 - Keep the panel motion levels on the paper skin.
