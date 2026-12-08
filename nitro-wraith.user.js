@@ -1121,11 +1121,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     // If the release CDN failed and the notice came from the mirror, the
     // download uses the Gist: the user is not sent to a dead endpoint.
     const url = info && info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
-    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
   }
 
   /* --------------------------------------------------------------------------
-   * Auto-instalacion
+   * Auto-install
    * ------------------------------------------------------------------------ */
   // Detecting a new version does not change the installed copy: Tampermonkey
   // decides that. What the panel can do is chain the notice to the installer:
@@ -1196,7 +1196,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const url = info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
     try {
       window.__ntaAutoUpdateLast = { url, version: info.latest, at: Date.now() };
-    } catch { /* sin acceso */ }
+    } catch { /* no access */ }
     if (typeof noteFlight === 'function') noteFlight('update-install', `v${info.latest}`);
     autoUpdateBlockedUntil = Date.now() + UPDATE_AUTO_COOLDOWN_MS;
     try {
@@ -1204,7 +1204,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       location.assign(url);
       return url;
     } catch {
-      try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+      try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
       return url;
     }
   }
@@ -1321,7 +1321,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   // Handshake for the dry-run and the bench: the version is published on the
   // window even when this window only runs the queue and paints no panel.
-  try { window.__ntaVersion = VERSION; } catch { /* sin acceso */ }
+  try { window.__ntaVersion = VERSION; } catch { /* no access */ }
 
   // 7.14.0: MANUAL is gone. Only AUTO exists: there is no key, chip or saved
   // value to change mode. "Off" is a STATE (waiting), not a mode, and the
@@ -1508,7 +1508,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         const key = localStorage.key(i);
         if (key && key.startsWith(DAY_PART_PREFIX)) keys.push(key);
       }
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* blocked storage */ }
     return keys;
   }
 
@@ -1537,12 +1537,12 @@ All of this only aims at believable statistics. It is your call and your risk.
         // generated on every load, so without this every reload would leave a
         // key forever.
         if (!part || (stamp > 0 && now - stamp > 24 * 3600000)) {
-          try { localStorage.removeItem(key); } catch { /* almacenamiento bloqueado */ }
+          try { localStorage.removeItem(key); } catch { /* blocked storage */ }
           continue;
         }
         mergeDay(day, part);
       }
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* blocked storage */ }
 
     // Account balance saved as a reward by previous versions: it does not fit
     // in a day of races, so the summary is left without that figure.
@@ -1647,7 +1647,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         const key = localStorage.key(i);
         if (key && key.startsWith(DAY_HIST_PREFIX)) keys.push(key);
       }
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* blocked storage */ }
 
     // The signature is the raw text of the parts, not a clock: the panel calls
     // it twice a second and it only needs to parse again when a part changes
@@ -1764,7 +1764,7 @@ All of this only aims at believable statistics. It is your call and your risk.
           other.updatedAt = Date.now();
           localStorage.setItem(key, JSON.stringify(other));
         }
-      } catch { /* almacenamiento bloqueado */ }
+      } catch { /* blocked storage */ }
     }
 
     disk.set(DAY_PART_KEY, JSON.stringify({ ...part, date: todayKey(), updatedAt: Date.now() }));
@@ -2062,7 +2062,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const id = ++bgTimerSeq;
     bgTimers.set(id, true);
     preciseSleep(ms).then(() => {
-      if (!bgTimers.delete(id)) return;   // cancelado mientras esperaba
+      if (!bgTimers.delete(id)) return;   // canceled while waiting
       try {
         fn();
       } catch (error) {
@@ -2787,7 +2787,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       const user = typeof root.user === 'string' ? JSON.parse(root.user) : root.user;
       if (user && typeof user === 'object') siteUserValue = user;
     } catch {
-      /* almacenamiento corrupto o bloqueado */
+      /* corrupt or blocked storage */
     }
     return siteUserValue;
   }
@@ -2943,7 +2943,7 @@ All of this only aims at believable statistics. It is your call and your risk.
           center: Number.isFinite(center) ? Math.round(center) : Math.round((min + max) / 2),
         };
       }
-    } catch { /* preferencia corrupta: se ignora */ }
+    } catch { /* corrupt preference: ignored */ }
     return null;
   })();
 
@@ -2992,7 +2992,7 @@ All of this only aims at believable statistics. It is your call and your risk.
           center: Number.isFinite(center) ? Math.round(center * 10) / 10 : Math.round((min + max) / 2 * 10) / 10,
         };
       }
-    } catch { /* preferencia corrupta: se ignora */ }
+    } catch { /* corrupt preference: ignored */ }
     return null;
   })();
 
@@ -3234,7 +3234,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       CONFIG.wpm.hardCap = cap;
       CONFIG.guard.maxWpmLegit = cap;
       clampCalibratedRangeToCeiling();
-    } catch { /* sin techo guardado */ }
+    } catch { /* no saved ceiling */ }
   })();
 
   // The top floor can only raise the target. Lowering it is what custom or an
@@ -3637,6 +3637,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     const base = sessionRampWpm();
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    // A manual target is the number the owner asked for: the hourly curve is
+    // for automatic plans only, not a silent multiplier that turns 118 into 112.
+    if (customWpm()) return clamp(Math.round(base), floor, cap);
     return clamp(Math.round(base * curve), floor, cap);
   }
 
@@ -3882,7 +3885,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         const claims = jwtClaims(token);
         if (claims && claims.sub) headers['x-uid'] = String(claims.sub);
       }
-    } catch { /* token ilegible: la cookie sigue valiendo */ }
+    } catch { /* unreadable token: cookie is still valid */ }
     return headers;
   }
 
@@ -4523,7 +4526,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   /* --------------------------------------------------------------------------
-   * Popup de Daily Challenge
+   * Daily Challenge popup
    * ------------------------------------------------------------------------ */
   let challengeSelectorWarned = false;
   let challengeScanAt = 0;
@@ -6300,7 +6303,7 @@ function dayCurveAt(at = Date.now()) {
     try {
       const notice = JSON.parse(raw);
       if (notice && notice.text && Date.now() - notice.at < 600000) log(notice.text);
-    } catch { /* aviso corrupto: se ignora */ }
+    } catch { /* corrupt notice: ignored */ }
   }
 
 
@@ -6503,7 +6506,7 @@ function dayCurveAt(at = Date.now()) {
   };
 
   /* --------------------------------------------------------------------------
-   * Ventana de horas activas
+   * Active hours window
    * ------------------------------------------------------------------------ */
   // The window math (including midnight) lives in 36-queue-policy.js and is
   // tested in Node; here it only receives the current session settings.
@@ -10263,7 +10266,7 @@ function dayCurveAt(at = Date.now()) {
   }
 
   /* ==========================================================================
-   * 11.B AVISOS CON SONIDO (OPCIONAL)
+   * 11.B SOUND ALERTS (OPTIONAL)
    * ========================================================================== */
   // Factory shutdowns: a beep that you have not requested is the most annoying thing a script
   // can do. They are turned on with the "♪" button on the panel (that click is also the gesture
@@ -12594,7 +12597,10 @@ function dayCurveAt(at = Date.now()) {
     // The field maximum follows the ceiling: with a 230 top the input cannot keep
     // saying the manual target is 119.
     if (panel.refs.customWpm) {
-      const max = String(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
+      const max = String(clampManualTarget(
+        Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
+        accountStats && accountStats.bestWpm
+      ));
       if (panel.refs.customWpm.max !== max) panel.refs.customWpm.max = max;
       const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
       setTitle(panel.refs.customWpm, asked > Number(max)
@@ -13453,7 +13459,7 @@ function dayCurveAt(at = Date.now()) {
       .filter((item) => item && Number.isFinite(item.wpm) && Number.isFinite(item.acc))
       .slice(-CONFIG.historySize)
       .map((item) => ({ ...item, at: Number.isFinite(item.at) ? item.at : Date.now() }));
-    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* bloqueado */ }
+    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* blocked */ }
     if (panel.refs) {
       panel.historySig = '';
       // Seeding is not closing a race: the result flash does not go off
@@ -15358,12 +15364,12 @@ function dayCurveAt(at = Date.now()) {
         } else if (chip.dataset.act === 'csv') {
           exportSessionsCsv();
         } else if (chip.dataset.act === 'releases') {
-          try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+          try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         } else if (chip.dataset.act === 'channel') {
           // In canary the button returns to the stable release; in stable it opens the
           // test build. Neither changes the release on its own.
           const url = CHANNEL === 'canary' ? UPDATE_STABLE_URL : UPDATE_CANARY_URL;
-          try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+          try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         }
 
         chip.focus();
@@ -15506,7 +15512,7 @@ function dayCurveAt(at = Date.now()) {
         localStorage.removeItem(KEYS.paused);
       }
     } catch {
-      /* almacenamiento bloqueado */
+      /* blocked storage */
     }
 
     log(paused ? 'Paused: the loop stops sending keys.' : 'Resumed.');
@@ -17657,7 +17663,7 @@ function dayCurveAt(at = Date.now()) {
       paintTheme();
       log(`Theme: ${THEME_LABELS[panelTheme]} (other tab).`);
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   try {
     addEventListener('storage', (event) => {
@@ -17668,7 +17674,7 @@ function dayCurveAt(at = Date.now()) {
       paintTheme();
       if (typeof paintConfig === 'function') paintConfig();
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // AFK farming and its keep-alive are changed from TUNE (iframe) or from the
   // garage button (parent window). Without this bridge, CONFIG.queue.backgroundFarm
@@ -17712,7 +17718,7 @@ function dayCurveAt(at = Date.now()) {
       if (typeof paintConfig === 'function') paintConfig();
       if (panel.refs) updatePanel();
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // Caps and times live in localStorage and are edited in the race dashboard.
   // The storage notice carries them to the other window (garage/queue) without a
@@ -17757,7 +17763,7 @@ function dayCurveAt(at = Date.now()) {
       updatePanel();
       if (session.activeOn) scheduleActiveResume();
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // Short boot caches cannot survive a change made to
   // another window. This event invalidates them before the next tick reads.
@@ -17785,7 +17791,7 @@ function dayCurveAt(at = Date.now()) {
       if (key === KEYS.calibrationAt) calibrationReadAt = 0;
       countReadCache.delete(key);
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // The season snapshot is written by the /season tab and read by the race page.
   // The storage event bridges the two without a reload.
@@ -17797,7 +17803,7 @@ function dayCurveAt(at = Date.now()) {
       if (panel.refs) panel.seasonSig = '';
       paintSeason(true);
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
   /* ==========================================================================
    * 12.C PANEL RAIL AND SLIDER FILL
    * ========================================================================== */
@@ -18581,13 +18587,13 @@ function dayCurveAt(at = Date.now()) {
     try {
       const raw = localStorage.getItem(GOAL_KEY);
       if (raw !== null) return Math.max(0, Math.floor(Number(raw) || 0));
-    } catch { /* bloqueado */ }
+    } catch { /* blocked */ }
     return Math.max(0, Math.floor(Number(CONFIG.goals.racesPerDay) || 0));
   }
 
   function goalWrite(value) {
     const goal = Math.max(0, Math.floor(Number(value) || 0));
-    try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* bloqueado */ }
+    try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* blocked */ }
     return goal;
   }
 
@@ -18681,7 +18687,7 @@ function dayCurveAt(at = Date.now()) {
       startX = event.clientX;
       startY = event.clientY;
       apply(startWidth, startHeight);
-      try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+      try { grip.setPointerCapture?.(event.pointerId); } catch { /* synthetic pointer */ }
       event.preventDefault();
       event.stopPropagation();
     });
@@ -18876,7 +18882,7 @@ function dayCurveAt(at = Date.now()) {
   // The LOG only needs the reason, not the timestamps.
   function loginReasonFromHash(hash) {
     let raw = String(hash || '').replace(/^#/, '');
-    try { raw = decodeURIComponent(raw); } catch { /* conserva el hash crudo */ }
+    try { raw = decodeURIComponent(raw); } catch { /* keep the raw hash */ }
     raw = raw.trim();
     if (!raw) return '';
     if (/^timeout(?:-\d+)*$/i.test(raw)) return 'timeout';
@@ -22934,7 +22940,7 @@ function garagePanelHtml(panelTheme) {
       return true;
     }
 
-    /* ---- navegacion SPA ---- */
+    /* ---- SPA navigation ---- */
 
     function onNavigate() {
       if (location.href === lastUrl) return;
@@ -24416,7 +24422,7 @@ function garagePanelHtml(panelTheme) {
     try { if (window.top) window.top.__ntaTabId = id; } catch { /* cross-origin top */ }
     try {
       if (window.top === window) window.name = TAB_NAME_PREFIX + id;
-    } catch { /* window.name bloqueado */ }
+    } catch { /* window.name blocked */ }
     return tabId;
   }
 
@@ -24907,8 +24913,8 @@ function garagePanelHtml(panelTheme) {
 
   function requestStandby(keepId, reason) {
     const flag = { keep: keepId || null, reason: reason || '', at: Date.now() };
-    try { window[GUARD_STANDBY] = flag; } catch { /* sin acceso */ }
-    try { if (window.top !== window) window.top[GUARD_STANDBY] = flag; } catch { /* sin acceso */ }
+    try { window[GUARD_STANDBY] = flag; } catch { /* no access */ }
+    try { if (window.top !== window) window.top[GUARD_STANDBY] = flag; } catch { /* no access */ }
   }
 
   // A live race cannot wait for a copy that does not type. Claim the lease and

@@ -439,7 +439,10 @@
     // The field maximum follows the ceiling: with a 230 top the input cannot keep
     // saying the manual target is 119.
     if (panel.refs.customWpm) {
-      const max = String(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
+      const max = String(clampManualTarget(
+        Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
+        accountStats && accountStats.bestWpm
+      ));
       if (panel.refs.customWpm.max !== max) panel.refs.customWpm.max = max;
       const asked = wpmInt(Number(CONFIG.calibration.customWpm)) || 0;
       setTitle(panel.refs.customWpm, asked > Number(max)
@@ -1298,7 +1301,7 @@
       .filter((item) => item && Number.isFinite(item.wpm) && Number.isFinite(item.acc))
       .slice(-CONFIG.historySize)
       .map((item) => ({ ...item, at: Number.isFinite(item.at) ? item.at : Date.now() }));
-    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* bloqueado */ }
+    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* blocked */ }
     if (panel.refs) {
       panel.historySig = '';
       // Seeding is not closing a race: the result flash does not go off
@@ -3203,12 +3206,12 @@
         } else if (chip.dataset.act === 'csv') {
           exportSessionsCsv();
         } else if (chip.dataset.act === 'releases') {
-          try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+          try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         } else if (chip.dataset.act === 'channel') {
           // In canary the button returns to the stable release; in stable it opens the
           // test build. Neither changes the release on its own.
           const url = CHANNEL === 'canary' ? UPDATE_STABLE_URL : UPDATE_CANARY_URL;
-          try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+          try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         }
 
         chip.focus();
@@ -3351,7 +3354,7 @@
         localStorage.removeItem(KEYS.paused);
       }
     } catch {
-      /* almacenamiento bloqueado */
+      /* blocked storage */
     }
 
     log(paused ? 'Paused: the loop stops sending keys.' : 'Resumed.');

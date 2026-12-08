@@ -3565,8 +3565,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && customPace.wpm.stored.customWpm === 118
       && customPace.wpm.plan.sessionWpm === 118
       && customPace.wpm.plan.ramp === 118
-      && customPace.wpm.plan.planned === Math.round(118 * customPace.wpm.plan.curve)
-      && customPace.wpm.plan.wpm === customPace.wpm.plan.planned
+      && customPace.wpm.plan.planned === 118
+      && customPace.wpm.plan.wpm === 118
       && /manual · 118 wpm/.test(customPace.wpm.paceSource),
     customPace.wpm);
   check('custom accuracy overrides the automatic range and persists',

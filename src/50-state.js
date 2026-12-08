@@ -198,7 +198,7 @@
   };
 
   /* --------------------------------------------------------------------------
-   * Ventana de horas activas
+   * Active hours window
    * ------------------------------------------------------------------------ */
   // The window math (including midnight) lives in 36-queue-policy.js and is
   // tested in Node; here it only receives the current session settings.

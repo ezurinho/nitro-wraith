@@ -98,7 +98,7 @@
       paintTheme();
       log(`Theme: ${THEME_LABELS[panelTheme]} (other tab).`);
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   try {
     addEventListener('storage', (event) => {
@@ -109,7 +109,7 @@
       paintTheme();
       if (typeof paintConfig === 'function') paintConfig();
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // AFK farming and its keep-alive are changed from TUNE (iframe) or from the
   // garage button (parent window). Without this bridge, CONFIG.queue.backgroundFarm
@@ -153,7 +153,7 @@
       if (typeof paintConfig === 'function') paintConfig();
       if (panel.refs) updatePanel();
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // Caps and times live in localStorage and are edited in the race dashboard.
   // The storage notice carries them to the other window (garage/queue) without a
@@ -198,7 +198,7 @@
       updatePanel();
       if (session.activeOn) scheduleActiveResume();
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // Short boot caches cannot survive a change made to
   // another window. This event invalidates them before the next tick reads.
@@ -226,7 +226,7 @@
       if (key === KEYS.calibrationAt) calibrationReadAt = 0;
       countReadCache.delete(key);
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }
 
   // The season snapshot is written by the /season tab and read by the race page.
   // The storage event bridges the two without a reload.
@@ -238,4 +238,4 @@
       if (panel.refs) panel.seasonSig = '';
       paintSeason(true);
     });
-  } catch { /* almacenamiento bloqueado */ }
+  } catch { /* blocked storage */ }

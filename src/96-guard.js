@@ -95,7 +95,7 @@
     try { if (window.top) window.top.__ntaTabId = id; } catch { /* cross-origin top */ }
     try {
       if (window.top === window) window.name = TAB_NAME_PREFIX + id;
-    } catch { /* window.name bloqueado */ }
+    } catch { /* window.name blocked */ }
     return tabId;
   }
 
@@ -586,8 +586,8 @@
 
   function requestStandby(keepId, reason) {
     const flag = { keep: keepId || null, reason: reason || '', at: Date.now() };
-    try { window[GUARD_STANDBY] = flag; } catch { /* sin acceso */ }
-    try { if (window.top !== window) window.top[GUARD_STANDBY] = flag; } catch { /* sin acceso */ }
+    try { window[GUARD_STANDBY] = flag; } catch { /* no access */ }
+    try { if (window.top !== window) window.top[GUARD_STANDBY] = flag; } catch { /* no access */ }
   }
 
   // A live race cannot wait for a copy that does not type. Claim the lease and

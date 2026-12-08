@@ -40,5 +40,11 @@ test('a Spanish JS comment fails the English gate', () => {
   assert.match(result.stderr, /Spanish text/);
 });
 
+test('single-word Spanish leftovers fail the English gate', () => {
+  const result = run('single.js', '// sin acceso\n// almacenamiento bloqueado\n// Auto-instalacion\n// navegacion SPA\nconst a = 1;\n');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /4 finding/);
+});
+
 fs.rmSync(dir, { recursive: true, force: true });
 summary('check english');
