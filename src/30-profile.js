@@ -599,7 +599,8 @@
   // explicit reset is for: that way a short average never drags calibration
   // down.
   function applyCalibratedRange(value, options = {}) {
-    let range = wpmRangeFor(value);
+    const average = options.manual ? 0 : Number(options.average) || 0;
+    let range = wpmRangeFor(value, { average });
     if (!range) return { applied: false, range: calibratedRange, blocked: false };
     const previous = calibratedRange && Number.isFinite(calibratedRange.center)
       ? calibratedRange.center : null;
@@ -615,7 +616,7 @@
       const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
       if (capped !== range.center) range = wpmRangeFor(capped) || range;
     }
-    range = boundRangeToTop(range, accountStats && accountStats.bestWpm);
+    range = boundRangeToTop(range, accountStats && accountStats.bestWpm, average);
     calibratedRange = range;
     disk.set(KEYS.calibratedRange, JSON.stringify(range));
     return { applied: true, range, blocked: false };
@@ -853,7 +854,7 @@
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
       const manual = customWpm();
       if (manual) {
-        applyCalibratedRange(manual, { allowLower: true });
+        applyCalibratedRange(manual, { allowLower: true, manual: true });
       } else if (persisted) {
         const known = readKnownPace();
         const pace = effectivePaceCenter(persisted);
@@ -885,7 +886,7 @@
           const step = calibrationStep(
             pace.center, calibratedRange && calibratedRange.center, pace.average, persisted.bestWpm
           );
-          if (pace.center) applyCalibratedRange(step.target, { allowLower: step.allowLower });
+          if (pace.center) applyCalibratedRange(step.target, { allowLower: step.allowLower, average: pace.average });
           if (!accountStats) {
             accountStats = { ...persisted, targetWpm: step.target };
           }
@@ -1180,7 +1181,7 @@
     CONFIG.calibration.customWpm = next;
     if (options.persist !== false) savePrefs();
     if (next) {
-      applyCalibratedRange(next, { allowLower: true });
+      applyCalibratedRange(next, { allowLower: true, manual: true });
       if (session) session.paceTargetWpm = clampManualTarget(next, top);
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
@@ -1191,7 +1192,7 @@
     } else {
       const source = accountStats || readPersistedUser();
       const center = effectivePaceCenter(source || {}).center;
-      if (center && applyCalibratedRange(center, { allowLower: true }).applied) {
+      if (center && applyCalibratedRange(center, { allowLower: true, average: accountPaceAverage }).applied) {
         if (session) {
           const chosen = sessionTargetFor(
             profile.targetWPM,
@@ -1641,6 +1642,8 @@
       // override also skips the ratchet.
       const applied = applyCalibratedRange(target, {
         allowLower: manualWpm > 0 || options.reBase === true || step.allowLower,
+        average: manualWpm > 0 ? 0 : pace.average,
+        manual: manualWpm > 0,
       });
       if (applied.range) {
         const range = applied.range;
