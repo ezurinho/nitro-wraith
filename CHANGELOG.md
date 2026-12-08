@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.195 — 2026-12-08
+
+- Guard the saved profile at boot and never lower the reference.
+
 ## 8.14.194 — 2026-12-08
 
 - Show a rejected read before the first good account read.
