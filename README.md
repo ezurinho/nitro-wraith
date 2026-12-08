@@ -32,6 +32,10 @@ npm run check
 
 `npm run build` writes `nitro-wraith.user.js`. `npm run check` runs the English and release checks, the unit suite and the live browser harness; it needs a local Chrome or Chromium. `npm run test:unit` runs only the unit suite.
 
+## Remove it
+
+Remove the userscript in Tampermonkey, then delete `%LOCALAPPDATA%\Nitro Wraith` if you used the launcher. Userscript settings stay in the site's local storage; clear site data for the site if you want those gone too.
+
 ## What it does
 
 - Opens the next race after a short delay and returns to the garage after a disqualification instead of pressing Try Again.
