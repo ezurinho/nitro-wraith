@@ -2588,7 +2588,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     liveCard.count === '3 stored · 2 accounts' && liveCard.stored === true, liveCard);
   check('live passes card compares the latest pass with the previous average',
     liveCard.driftShown !== 'none'
-      && liveCard.drift === '+1 pts vs +<1 avg'
+      && liveCard.drift === '+1 pts vs +0 avg'
       && liveCard.driftGood === '0',
     { drift: liveCard.drift, good: liveCard.driftGood, shown: liveCard.driftShown });
   check('live passes card compares the last two passes side by side',
