@@ -3589,25 +3589,42 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (manual) {
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
-        const pace = effectivePaceCenter(persisted);
-        accountPaceAverage = pace.average || persisted.wpm || 0;
-        // Without a read average there is no target to show: the panel does not
-        // invent a target the pace cannot back. A saved band below the account
-        // numbers cannot hold the target down either: calibrationStep owns the
-        // number and the re-base, so the pace follows the average from the
-        // first paint.
-        const step = calibrationStep(
-          pace.center, calibratedRange && calibratedRange.center, pace.average, persisted.bestWpm
-        );
-        if (pace.center) applyCalibratedRange(step.target, { allowLower: step.allowLower });
-        if (!accountStats) {
-          accountStats = { ...persisted, targetWpm: step.target };
-        }
-        // Same consistency on reload: the target shown is the calibrated
-        // range's, not a center the ratchet may have blocked.
-        if (accountStats && calibratedRange
-          && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
-          accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
+        const known = readKnownPace();
+        const readAverage = Number(effectivePaceCenter(persisted).average) || 0;
+        if (suspiciousAverage(readAverage, known && known.average)) {
+          // A saved profile far below a figure this account produced is a
+          // corrupt read, not a slower account: keep the saved band and show
+          // the number as rejected instead of painting a target it cannot back.
+          const rejected = {
+            average: Math.round(readAverage),
+            top: Math.round(Number(persisted.bestWpm) || 0),
+            known: Math.round(Number(known.average)),
+            at: Date.now(),
+          };
+          disk.set(KEYS.paceRejected, JSON.stringify(rejected));
+          rejectedRead = rejected;
+          log(`Account profile rejected: ${rejected.average} WPM average is below 70% of the known ${rejected.known} for this account; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+        } else {
+          const pace = effectivePaceCenter(persisted);
+          accountPaceAverage = pace.average || persisted.wpm || 0;
+          // Without a read average there is no target to show: the panel does not
+          // invent a target the pace cannot back. A saved band below the account
+          // numbers cannot hold the target down either: calibrationStep owns the
+          // number and the re-base, so the pace follows the average from the
+          // first paint.
+          const step = calibrationStep(
+            pace.center, calibratedRange && calibratedRange.center, pace.average, persisted.bestWpm
+          );
+          if (pace.center) applyCalibratedRange(step.target, { allowLower: step.allowLower });
+          if (!accountStats) {
+            accountStats = { ...persisted, targetWpm: step.target };
+          }
+          // Same consistency on reload: the target shown is the calibrated
+          // range's, not a center the ratchet may have blocked.
+          if (accountStats && calibratedRange
+            && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
+            accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
+          }
         }
       }
     }
@@ -4014,19 +4031,20 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   // The last average and top this browser accepted for this account. It seeds
-  // from the garage profile and the saved ceiling, so a corrupted read is
-  // rejected even on the first run after an update.
+  // from the lifetime monthly average, never from the profile blob under
+  // suspicion, so a corrupt profile cannot become its own reference.
   function readKnownPace(accountId = readAccountIdentity()) {
     try {
       const raw = JSON.parse(disk.get(KEYS.knownPace, 'null'));
       if (raw && Number(raw.average) > 0 && (!raw.account || raw.account === accountId)) return raw;
-    } catch { /* fall through to the profile */ }
-    const persisted = readPersistedUser();
+    } catch { /* fall through to the cache */ }
+    let lifetime = null;
+    try { lifetime = JSON.parse(disk.get(KEYS.lifetimeWpm, 'null')); } catch { /* no cache */ }
+    const average = Number(lifetime && lifetime.wpm) || 0;
     let ceiling = null;
     try { ceiling = JSON.parse(disk.get(KEYS.wpmCeiling, 'null')); } catch { /* no saved ceiling */ }
-    const average = Number(persisted && persisted.wpm) || 0;
-    const top = Number(persisted && persisted.bestWpm) || Number(ceiling && ceiling.top) || 0;
-    if (!average && !top) return null;
+    const top = Number(ceiling && ceiling.top) || 0;
+    if (!average) return top ? { account: accountId, average: 0, top, at: 0, seeded: true } : null;
     return { account: accountId, average, top, at: 0, seeded: true };
   }
 
@@ -4360,8 +4378,10 @@ All of this only aims at believable statistics. It is your call and your risk.
         // row must show the target of the range actually typed, not the one
         // calculated before the step.
         if (accountStats) accountStats.targetWpm = range.center;
-        // The accepted numbers become the reference that rejects a collapse.
-        rememberKnownPace(pace.average, accountTop);
+        // Only an applied read moves the reference. A blocked drop keeps the
+        // old average, so the 70% rule cannot be walked down one read at a
+        // time.
+        if (applied.applied) rememberKnownPace(pace.average, accountTop);
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
           const recent = Number(stats.currentWpm) || 0;
