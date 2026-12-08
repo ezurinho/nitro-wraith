@@ -4379,6 +4379,40 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /196 target/.test(oldInstall.account),
     oldInstall);
 
+  // Un perfil guardado que se derrumbo muy por debajo de la media conocida no
+  // puede pintar un objetivo de 27 antes del primer leido: el guardia de boot
+  // conserva la banda guardada y marca el numero como rechazado.
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.setItem('persist:nt', JSON.stringify({
+      user: JSON.stringify({ avgSpeed: 27, highestSpeed: 230, racesPlayed: 49226, accuracy: 98.7 }),
+    }));
+    w.localStorage.setItem('autoTyperKnownPace', JSON.stringify({ average: 135, top: 230, at: Date.now() }));
+    w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 191, max: 203, center: 197 }));
+    w.localStorage.removeItem('autoTyperPrefs');
+    w.localStorage.removeItem('autoTyperLifetimeWpm');
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after the corrupt profile reload');
+  const corruptBoot = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    return {
+      range: shadow.querySelector('[data-field="calWpm"]').textContent,
+      account: shadow.querySelector('[data-field="calAccount"]').textContent,
+    };
+  })()`);
+  check('a corrupt saved profile at boot keeps the saved band',
+    parseInt(String(corruptBoot.range).split('-')[0], 10) >= 191
+      && !/^27 avg/.test(corruptBoot.account),
+    corruptBoot);
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.removeItem('autoTyperKnownPace');
+    w.localStorage.removeItem('autoTyperPaceRejected');
+    w.localStorage.removeItem('persist:nt');
+  })()`);
+
   // El override manual del dueno es exacto: 196 escrito a mano con un top de
   // 230 y una media de 120 tiene que seguir en 196 al recargar, no bajar a 130.
   await cdp.evaluate(`(() => {

@@ -3118,6 +3118,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       KEYS.calibrationVersion,
       KEYS.lifetimeWpm,
       KEYS.wpmCeiling,
+      KEYS.knownPace,
+      KEYS.paceRejected,
     ]) disk.remove(key);
     calibratedRange = null;
     calibratedAccuracy = null;
@@ -3590,7 +3592,8 @@ All of this only aims at believable statistics. It is your call and your risk.
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
         const known = readKnownPace();
-        const readAverage = Number(effectivePaceCenter(persisted).average) || 0;
+        const pace = effectivePaceCenter(persisted);
+        const readAverage = Number(pace.average) || 0;
         if (suspiciousAverage(readAverage, known && known.average)) {
           // A saved profile far below a figure this account produced is a
           // corrupt read, not a slower account: keep the saved band and show
@@ -3603,9 +3606,12 @@ All of this only aims at believable statistics. It is your call and your risk.
           };
           disk.set(KEYS.paceRejected, JSON.stringify(rejected));
           rejectedRead = rejected;
-          log(`Account profile rejected: ${rejected.average} WPM average is below 70% of the known ${rejected.known} for this account; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+          const kept = calibratedRange || paceRange();
+          log(`Account profile rejected: ${rejected.average} WPM average is below 70% of the known ${rejected.known} for this account; keeping ${kept.min}-${kept.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
         } else {
-          const pace = effectivePaceCenter(persisted);
+          // A good profile supersedes a rejection from an older session.
+          rejectedRead = null;
+          disk.remove(KEYS.paceRejected);
           accountPaceAverage = pace.average || persisted.wpm || 0;
           // Without a read average there is no target to show: the panel does not
           // invent a target the pace cannot back. A saved band below the account
