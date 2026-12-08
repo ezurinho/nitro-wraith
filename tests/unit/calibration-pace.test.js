@@ -164,6 +164,10 @@ test('a manual target takes the same account bound as an automatic one', () => {
   const painted = d.boundRangeToTop({ min: 54, max: 66, center: 57 }, 62);
   assert.equal(painted.max, 60);
   assert.equal(painted.center, 57);
+  const above = d.boundRangeToTop({ min: 113, max: 120, center: 119 }, 62);
+  assert.equal(above.min, 60);
+  assert.equal(above.max, 60);
+  assert.equal(above.center, 60);
 });
 
 test('the accepted-time model round-trips for every plausible accuracy', () => {

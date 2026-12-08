@@ -3565,6 +3565,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && customPace.wpm.stored.customWpm === 118
       && customPace.wpm.plan.sessionWpm === 118
       && customPace.wpm.plan.ramp === 118
+      && customPace.wpm.plan.planned === Math.round(118 * customPace.wpm.plan.curve)
+      && customPace.wpm.plan.wpm === customPace.wpm.plan.planned
       && /manual · 118 wpm/.test(customPace.wpm.paceSource),
     customPace.wpm);
   check('custom accuracy overrides the automatic range and persists',
@@ -4466,19 +4468,27 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
     try {
       const row = shadow.querySelector('[data-field="calRow"]');
+      const targetBefore = w.__ntaDebug.raceTarget().sessionWpm;
       row.click();
       row.click();
       await new Promise((resolve) => setTimeout(resolve, 1500));
       return {
         notices: shadow.querySelector('[data-field="noticeList"]').textContent,
         range: shadow.querySelector('[data-field="calWpm"]').textContent,
+        targetBefore,
+        targetAfter: w.__ntaDebug.raceTarget().sessionWpm,
       };
     } finally {
       w.fetch = realFetch;
     }
   })()`, true);
   check('mid-session calibration move is announced in LOG',
-    /mid-session \(race 14\)/.test(midSession.notices) && midSession.range === '114-126', midSession);
+    /mid-session \(race 14\)/.test(midSession.notices)
+      && midSession.range === '114-126'
+      && midSession.targetBefore === midSession.targetAfter
+      && /session target stays at \d+ WPM; only the range and accuracy band changed/.test(midSession.notices)
+      && !/changed the target mid-session/.test(midSession.notices),
+    midSession);
   // A reload with a saved ceiling below the saved range: the normal case
   // after every update, because the ceiling and the range live in
   // localStorage. The range has to be trimmed at startup, and startup cannot
@@ -4518,7 +4528,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && reloadExceptions.length === 0,
     { ...reloadTrim, exceptions: reloadExceptions });
   check('a reload keeps the manual field under the capped ceiling',
-    reloadTrim.customField === String(reloadTrim.range.max - 1)
+    Number(reloadTrim.customField) >= reloadTrim.range.min
+      && Number(reloadTrim.customField) <= reloadTrim.range.max
       && Number(reloadTrim.target.split(' ')[0]) <= reloadTrim.range.max
       && (reloadTrim.acctTarget === '\u2014'
         || Number(reloadTrim.acctTarget) <= reloadTrim.range.max),

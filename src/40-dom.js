@@ -201,7 +201,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * AVISO DE SESION ("Logout Warning") -> «Yes, I'm here!»
+   * SESSION WARNING ("Logout Warning") -> «Yes, I'm here!»
    * --------------------------------------------------------------------------
    * When the session is about to expire, the app paints a modal with:
    *

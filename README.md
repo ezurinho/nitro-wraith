@@ -115,8 +115,8 @@ Automatic calibration has four rules:
   below what the account has already typed and a slow streak cannot pull the
   target down. The target is clamped above the average and at least two WPM
   below the top. When those two rules meet (a 228 average with a 230 top, for
-  example), the session holds the average instead of planning through the top
-  margin.
+  example), the session holds at the lower of the average and that ceiling (221)
+  instead of planning through the top margin.
 - **It only goes up.** A lower average cannot replace a higher target that is
   already saved, and one read climbs at most 25% above the previous target
   (a 94 target moves to at most 118), so the account reaches its top in a few
