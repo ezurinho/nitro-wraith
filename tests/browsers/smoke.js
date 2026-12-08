@@ -27,7 +27,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const FIXTURES = path.join(ROOT, 'tests', 'live', 'fixtures');
 const SCRIPT = path.join(ROOT, 'nitro-wraith.user.js');
 
-const THEMES = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
+const THEMES = ['paper', 'carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
 const ENGINES = {
   firefox: { label: 'firefox', type: firefox },
   webkit: { label: 'webkit', type: webkit },
