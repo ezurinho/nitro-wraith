@@ -224,8 +224,10 @@ test('a 135-average / 230-top account never aims under its average', () => {
   // Without a top read, the average is still the floor and the value stays
   // whole.
   const noTop = d.finalTargetFor(76, 135, 0);
-  assert.ok(noTop >= 135, `target ${noTop} landed under the 135 average`);
-  assert.equal(noTop, Math.round(noTop));
+  assert.equal(noTop, 135, 'a target without a top sits on the average, not above it');
+  // The account target may sit exactly on the average; only a race drawn
+  // between average and top needs the extra point.
+  assert.equal(d.finalTargetFor(120, 120, 0), 120);
   // The band that reaches the engine sits around the target, above the average.
   const range = d.wpmRangeFor(target);
   assert.equal(range.center, 197);
