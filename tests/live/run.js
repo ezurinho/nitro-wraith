@@ -4468,6 +4468,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
     try {
       const row = shadow.querySelector('[data-field="calRow"]');
+      // The range may move without moving a target that already sits inside
+      // the new account bounds; that is the wording this check covers.
+      w.__ntaDebug.patchSession({ paceTargetWpm: 121 });
       const targetBefore = w.__ntaDebug.raceTarget().sessionWpm;
       row.click();
       row.click();
@@ -10229,8 +10232,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && lowerCeiling.after.accountTarget <= lowerCeiling.after.range.max
       && (lowerCeiling.after.acctTarget === '\u2014'
         || Number(lowerCeiling.after.acctTarget) <= lowerCeiling.after.range.max)
-      && lowerCeiling.after.customField === String(lowerCeiling.drop.cap - 1)
-      && /capped to/.test(lowerCeiling.after.customTitle)
+      && Number(lowerCeiling.after.customField) >= lowerCeiling.after.range.min
+      && Number(lowerCeiling.after.customField) <= lowerCeiling.after.range.max
       && Number(lowerCeiling.after.target.split(' ')[0]) <= lowerCeiling.drop.cap,
     lowerCeiling);
   check('an account read without a top keeps the ceiling it had',

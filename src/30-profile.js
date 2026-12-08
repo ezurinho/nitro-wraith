@@ -566,6 +566,14 @@
     if (cap !== previous) {
       log(`Pace ceiling: ${previous} -> ${cap} WPM (account top ${wpmInt(best)}).`);
     }
+    const manual = customWpm();
+    if (manual) {
+      const bounded = clampManualTarget(manual, best);
+      if (bounded && bounded !== manual) {
+        CONFIG.calibration.customWpm = bounded;
+        savePrefs();
+      }
+    }
     const trimmed = cap < previous ? clampCalibratedRangeToCeiling() : null;
     return { cap, previous, changed: cap !== previous, trimmed };
   }
@@ -818,8 +826,14 @@
       // from the top was clipped and the account went back to typing at 119 on
       // reload.
       if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
-      const manual = customWpm();
+      let manual = customWpm();
       if (manual) {
+        const bounded = clampManualTarget(manual, persisted && persisted.bestWpm);
+        if (bounded && bounded !== manual) {
+          CONFIG.calibration.customWpm = bounded;
+          savePrefs();
+          manual = bounded;
+        }
         applyCalibratedRange(manual, { allowLower: true });
       } else if (persisted) {
         const pace = effectivePaceCenter(persisted);
@@ -1093,9 +1107,10 @@
   function setCustomWpm(value, options = {}) {
     const raw = Number(value);
     const top = accountStats && accountStats.bestWpm;
-    const ceiling = top
-      ? clampManualTarget(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1), top)
-      : Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1);
+    // Without account stats, clampManualTarget still uses hardCap - 2, the same
+    // ceiling as a painted range; hardCap - 1 alone left the field one above
+    // the range until the next read.
+    const ceiling = clampManualTarget(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1), top);
     const next = !Number.isFinite(raw) || raw <= 0
       ? 0 : clamp(Math.round(raw), 15, ceiling);
     if (next === customWpm()) return false;
@@ -1572,9 +1587,7 @@
 
     const moved = beforeWpm.min !== CONFIG.wpm.min || beforeWpm.max !== CONFIG.wpm.max
       || beforeAcc.min !== CONFIG.accuracy.min || beforeAcc.max !== CONFIG.accuracy.max;
-    if (moved && session && session.races > 0) {
-      log(`Calibration moved the range mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. The session target stays at ${sessionTargetWpm()} WPM; only the range and accuracy band changed.`);
-    }
+    const targetBefore = session && session.races > 0 ? sessionTargetWpm() : 0;
 
     // The session target is chosen once per session. A fresh account read may
     // clamp it to the account's bounds or pick it if the session has not
@@ -1605,6 +1618,13 @@
         CONFIG.accuracy.max
       );
       if (typeof saveCounters === 'function') saveCounters();
+    }
+    if (moved && session && session.races > 0) {
+      const targetAfter = sessionTargetWpm();
+      const targetNote = targetAfter === targetBefore
+        ? `The session target stays at ${targetAfter} WPM; only the range and accuracy band changed.`
+        : `The session target moved ${targetBefore} -> ${targetAfter} WPM to stay inside the account bounds.`;
+      log(`Calibration moved the range mid-session (race ${session.races}): ${beforeWpm.min}-${beforeWpm.max} -> ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM, ${beforeAcc.min}-${beforeAcc.max} -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% accuracy. ${targetNote}`);
     }
     disk.set(KEYS.calibrationAt, String(Date.now()));
     calibrationNeedsAccountRead = false;
