@@ -147,7 +147,7 @@
   }
 
   /* ==========================================================================
-   * 3a. PERFIL DE RITMO Y PREFERENCIAS
+   * 3a. PACE PROFILE AND PREFERENCES
    * ========================================================================== */
   // Three profiles INSIDE the legitimate envelope: all three spend the same
   // human cadence and all three stay under the hard ceiling. The only thing
@@ -258,7 +258,7 @@
       CSS.registerProperty({ name: '--nt-hue', syntax: '<number>', inherits: true, initialValue: '160' });
       CSS.registerProperty({ name: '--nt-angle', syntax: '<angle>', inherits: true, initialValue: '0deg' });
       window.__ntaThemeProps = true;
-    } catch { /* ya registradas o navegador sin soporte */ }
+    } catch { /* already registered or browser unsupported */ }
   }
 
   const PACE_PROFILES = {
@@ -1104,6 +1104,7 @@
     if (options.persist !== false) savePrefs();
     if (next) {
       applyCalibratedRange(next, { allowLower: true });
+      if (session) session.paceTargetWpm = clampManualTarget(next, top);
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
       const asked = Math.round(raw);
@@ -1114,6 +1115,16 @@
       const source = accountStats || readPersistedUser();
       const center = effectivePaceCenter(source || {}).center;
       if (center && applyCalibratedRange(center, { allowLower: true }).applied) {
+        if (session) {
+          const chosen = sessionTargetFor(
+            profile.targetWPM,
+            accountPaceAverage,
+            accountStats && accountStats.bestWpm,
+            calibratedRange && calibratedRange.center,
+            0
+          );
+          if (chosen) session.paceTargetWpm = chosen;
+        }
         setPaceProfile(paceProfile, { force: true });
         log(`Custom WPM cleared; automatic target ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM.`);
       } else {
@@ -1459,7 +1470,17 @@
     // Ceiling first: the center that comes from the top cannot be planned
     // against the previous account's ceiling.
     applyCeiling((stats && stats.bestWpm) || (stats && stats.recovery && stats.recovery.top));
-    const manualWpm = customWpm();
+    let manualWpm = customWpm();
+    if (manualWpm) {
+      const bounded = clampManualTarget(manualWpm, stats && stats.bestWpm);
+      if (bounded && bounded !== manualWpm) {
+        log(`Custom WPM: ${manualWpm} is above the account top margin, so the saved target is ${bounded}.`);
+        CONFIG.calibration.customWpm = bounded;
+        savePrefs();
+        manualWpm = bounded;
+        paintConfig();
+      }
+    }
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
     accountPaceAverage = pace.average || accountPaceAverage;

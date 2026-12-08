@@ -2414,11 +2414,14 @@ All of this only aims at believable statistics. It is your call and your risk.
       top
     );
     if (!ceiling || range.max <= ceiling) return range;
-    const max = Math.max(range.min, ceiling);
+    // A saved manual range can sit entirely above the new top (113-120 after
+    // signing into a 45/62 account). Clamp both bounds, not just the maximum.
+    const min = Math.min(range.min, ceiling);
+    const max = Math.min(range.max, ceiling);
     return {
-      min: range.min,
+      min,
       max,
-      center: clamp(Number(range.center) || max, range.min, max),
+      center: clamp(Number(range.center) || max, min, max),
     };
   }
 
@@ -2790,7 +2793,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   /* ==========================================================================
-   * 3a. PERFIL DE RITMO Y PREFERENCIAS
+   * 3a. PACE PROFILE AND PREFERENCES
    * ========================================================================== */
   // Three profiles INSIDE the legitimate envelope: all three spend the same
   // human cadence and all three stay under the hard ceiling. The only thing
@@ -2901,7 +2904,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       CSS.registerProperty({ name: '--nt-hue', syntax: '<number>', inherits: true, initialValue: '160' });
       CSS.registerProperty({ name: '--nt-angle', syntax: '<angle>', inherits: true, initialValue: '0deg' });
       window.__ntaThemeProps = true;
-    } catch { /* ya registradas o navegador sin soporte */ }
+    } catch { /* already registered or browser unsupported */ }
   }
 
   const PACE_PROFILES = {
@@ -3747,6 +3750,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (options.persist !== false) savePrefs();
     if (next) {
       applyCalibratedRange(next, { allowLower: true });
+      if (session) session.paceTargetWpm = clampManualTarget(next, top);
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
       const asked = Math.round(raw);
@@ -3757,6 +3761,16 @@ All of this only aims at believable statistics. It is your call and your risk.
       const source = accountStats || readPersistedUser();
       const center = effectivePaceCenter(source || {}).center;
       if (center && applyCalibratedRange(center, { allowLower: true }).applied) {
+        if (session) {
+          const chosen = sessionTargetFor(
+            profile.targetWPM,
+            accountPaceAverage,
+            accountStats && accountStats.bestWpm,
+            calibratedRange && calibratedRange.center,
+            0
+          );
+          if (chosen) session.paceTargetWpm = chosen;
+        }
         setPaceProfile(paceProfile, { force: true });
         log(`Custom WPM cleared; automatic target ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM.`);
       } else {
@@ -4102,7 +4116,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Ceiling first: the center that comes from the top cannot be planned
     // against the previous account's ceiling.
     applyCeiling((stats && stats.bestWpm) || (stats && stats.recovery && stats.recovery.top));
-    const manualWpm = customWpm();
+    let manualWpm = customWpm();
+    if (manualWpm) {
+      const bounded = clampManualTarget(manualWpm, stats && stats.bestWpm);
+      if (bounded && bounded !== manualWpm) {
+        log(`Custom WPM: ${manualWpm} is above the account top margin, so the saved target is ${bounded}.`);
+        CONFIG.calibration.customWpm = bounded;
+        savePrefs();
+        manualWpm = bounded;
+        paintConfig();
+      }
+    }
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
     accountPaceAverage = pace.average || accountPaceAverage;
@@ -6051,7 +6075,7 @@ function dayCurveAt(at = Date.now()) {
   }
 
   /* --------------------------------------------------------------------------
-   * AVISO DE SESION ("Logout Warning") -> «Yes, I'm here!»
+   * SESSION WARNING ("Logout Warning") -> «Yes, I'm here!»
    * --------------------------------------------------------------------------
    * When the session is about to expire, the app paints a modal with:
    *
@@ -9166,7 +9190,7 @@ function dayCurveAt(at = Date.now()) {
 
 
   /* ==========================================================================
-   * 8.B RESULTADO DE LA CARRERA (puesto y premio)
+   * 8.B RACE RESULT (place and reward)
    * ========================================================================== */
   // The game publishes the result within the race frame: its `server` object emits
   // `update` with the runners and, in ours, `progress` (when ours crosses the finish line) and the
@@ -15619,7 +15643,7 @@ function dayCurveAt(at = Date.now()) {
         breakUntil: session.breakUntil,
         chars: session.chars,
         standby: standbyActive(), // another copy holds the keyboard
-        instance: INSTANCE_ID,   // dos ids alternando = dos tipadores vivos
+        instance: INSTANCE_ID,   // two alternating ids = two live typers
         at: Date.now(),
       };
     } catch {
@@ -18087,8 +18111,8 @@ function dayCurveAt(at = Date.now()) {
               </div>
             </section>
 
-            <!-- Las vistas que no estan activas se montan al abrirlas. Asi el
-                 primer segundo solo cuesta la vista Live, no las cuatro. -->
+            <!-- Inactive views mount when opened, so the first second only
+                 costs the Live view, not all four. -->
             <template data-view="tune">
             <section class="view v-tune cfg" id="nt-view-tune" role="tabpanel" aria-label="Tune">
               <div class="view-head"><span>Tune</span><b>rhythm · limits · automation</b></div>

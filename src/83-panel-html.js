@@ -170,8 +170,8 @@
               </div>
             </section>
 
-            <!-- Las vistas que no estan activas se montan al abrirlas. Asi el
-                 primer segundo solo cuesta la vista Live, no las cuatro. -->
+            <!-- Inactive views mount when opened, so the first second only
+                 costs the Live view, not all four. -->
             <template data-view="tune">
             <section class="view v-tune cfg" id="nt-view-tune" role="tabpanel" aria-label="Tune">
               <div class="view-head"><span>Tune</span><b>rhythm · limits · automation</b></div>

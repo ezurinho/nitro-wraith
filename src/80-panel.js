@@ -3508,7 +3508,7 @@
         breakUntil: session.breakUntil,
         chars: session.chars,
         standby: standbyActive(), // another copy holds the keyboard
-        instance: INSTANCE_ID,   // dos ids alternando = dos tipadores vivos
+        instance: INSTANCE_ID,   // two alternating ids = two live typers
         at: Date.now(),
       };
     } catch {

@@ -1,6 +1,6 @@
 
   /* ==========================================================================
-   * 8.B RESULTADO DE LA CARRERA (puesto y premio)
+   * 8.B RACE RESULT (place and reward)
    * ========================================================================== */
   // The game publishes the result within the race frame: its `server` object emits
   // `update` with the runners and, in ours, `progress` (when ours crosses the finish line) and the

@@ -100,11 +100,14 @@
       top
     );
     if (!ceiling || range.max <= ceiling) return range;
-    const max = Math.max(range.min, ceiling);
+    // A saved manual range can sit entirely above the new top (113-120 after
+    // signing into a 45/62 account). Clamp both bounds, not just the maximum.
+    const min = Math.min(range.min, ceiling);
+    const max = Math.min(range.max, ceiling);
     return {
-      min: range.min,
+      min,
       max,
-      center: clamp(Number(range.center) || max, range.min, max),
+      center: clamp(Number(range.center) || max, min, max),
     };
   }
 
