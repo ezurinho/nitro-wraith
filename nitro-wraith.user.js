@@ -2418,6 +2418,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   function finalTargetFor(target, average, top) {
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
+    // Nothing read and nothing saved: no target to paint. Without this the
+    // floor below would turn an empty profile into a 15 WPM target.
+    if (!(Number(target) > 0) && !avg && !best) return 0;
     const bounds = sessionTargetBounds(avg, best);
     // The account target may sit exactly on the average; the +1 in
     // sessionTargetBounds only applies to a race drawn between average and top.
@@ -2440,7 +2443,6 @@ All of this only aims at believable statistics. It is your call and your risk.
     return {
       target: wanted,
       allowLower: !previous || wanted > previous,
-      range: wpmRangeFor(wanted),
     };
   }
 
@@ -3965,12 +3967,13 @@ All of this only aims at believable statistics. It is your call and your risk.
       // The garage has carried the top under several names; a missing top used
       // to send the target back to the short average alone, which is how a
       // 135/230 account ended up aiming at 76.
-      const topKeys = ['highestSpeed', 'bestSpeed', 'highestWpm', 'bestWpm', 'topWpm', 'topSpeed'];
-      const topKey = topKeys.find((key) => Number.isFinite(Number(user[key])) && Number(user[key]) >= 15 && Number(user[key]) <= 400);
-      const bestWpm = topKey ? Number(user[topKey]) : NaN;
-      const avgKeys = ['avgSpeed', 'wpm', 'avgWpm', 'averageWpm', 'speed'];
-      const avgKey = avgKeys.find((key) => Number.isFinite(Number(user[key])) && Number(user[key]) >= 15 && Number(user[key]) <= 300);
-      const avgWpm = avgKey ? Number(user[avgKey]) : NaN;
+      const pick = (keys, min, max) => {
+        const key = keys.find((name) => Number.isFinite(Number(user[name]))
+          && Number(user[name]) >= min && Number(user[name]) <= max);
+        return key ? Number(user[key]) : NaN;
+      };
+      const bestWpm = pick(['highestSpeed', 'bestSpeed', 'highestWpm', 'bestWpm', 'topWpm', 'topSpeed'], 15, 400);
+      const avgWpm = pick(['avgSpeed', 'wpm', 'avgWpm', 'averageWpm', 'speed'], 15, 300);
       const races = Number(user.racesPlayed !== undefined ? user.racesPlayed : user.races);
       return {
         wpm: Number.isFinite(avgWpm) && avgWpm >= 15 && avgWpm <= 300 ? avgWpm : null,

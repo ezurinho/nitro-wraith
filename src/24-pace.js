@@ -98,6 +98,9 @@
   function finalTargetFor(target, average, top) {
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
+    // Nothing read and nothing saved: no target to paint. Without this the
+    // floor below would turn an empty profile into a 15 WPM target.
+    if (!(Number(target) > 0) && !avg && !best) return 0;
     const bounds = sessionTargetBounds(avg, best);
     // The account target may sit exactly on the average; the +1 in
     // sessionTargetBounds only applies to a race drawn between average and top.
@@ -120,7 +123,6 @@
     return {
       target: wanted,
       allowLower: !previous || wanted > previous,
-      range: wpmRangeFor(wanted),
     };
   }
 
