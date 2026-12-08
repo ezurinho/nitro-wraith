@@ -1838,7 +1838,9 @@
         accountStats.accuracy ? `${accInt(accountStats.accuracy)}%` : '',
         rejected ? `${rejected.average} read rejected` : '',
       ].filter(Boolean).join(' · ')
-      : '—';
+      : rejected
+        ? `${rejected.average} read rejected · known ${rejected.known}`
+        : '—';
 
     const wpmText = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
     const accText = calibratedAccuracy ? `${calibratedAccuracy.min}-${calibratedAccuracy.max}%` : '—';

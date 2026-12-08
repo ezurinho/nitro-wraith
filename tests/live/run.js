@@ -4159,9 +4159,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.localStorage.removeItem('autoTyperLifetimeWpm');
     }
   })()`, true);
-  check('a collapsed short average shows avg, target and top together',
+  check('a collapsed read is rejected and the card keeps the good numbers',
     collapsedAccount.range === '190-202'
-      && collapsedAccount.account === '38 avg · 196 target · 230 top · 99%'
+      && collapsedAccount.account === '120 avg · 196 target · 230 top · 99% · 38 read rejected'
       && collapsedAccount.paceSource === 'auto · 196 target · 230 top',
     collapsedAccount);
   check('calibration records the script version that produced the range',
@@ -4326,7 +4326,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     highAverage);
 
   // Una instalacion de una version vieja guardo el rango recortado (112-124)
-  // con una media de 90 y un top de 230. El primer leido despues de la
+  // con una media de 100 y un top de 230. El primer leido despues de la
   // actualizacion tiene que re-basear el objetivo al 85% del top (196), no
   // quedarse en 111 para siempre.
   await cdp.evaluate(`(() => {
@@ -4347,7 +4347,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       if (String(url).includes('/api/v2/stats/summary')) {
         return Promise.resolve(new w.Response(
           JSON.stringify({ success: true, data: { stats: {
-            wpm: 90, accuracy: 98.9, highestSpeed: 230, racesPlayed: 49226,
+            wpm: 100, accuracy: 98.9, highestSpeed: 230, racesPlayed: 49226,
           } } }),
           { status: 200, headers: { 'content-type': 'application/json' } }
         ));
@@ -4375,7 +4375,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('an old install stuck below the account top re-bases on the first read',
     oldInstall.range === '190-202'
-      && /90 avg/.test(oldInstall.account)
+      && /100 avg/.test(oldInstall.account)
       && /196 target/.test(oldInstall.account),
     oldInstall);
 
