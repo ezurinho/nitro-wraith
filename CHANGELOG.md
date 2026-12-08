@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.182 — 2026-12-08
+
+- Make the race target the planned target.
+
 ## 8.14.181 — 2026-12-08
 
 - Catch every Spanish leftover and keep the manual preference intact.
