@@ -89,6 +89,24 @@
     return clamp(Math.round(target), bounds.floor, bounds.ceiling);
   }
 
+  // The target that reaches the panel and the engine. A saved band, a climb
+  // step or a short-window average may never leave it under the account
+  // average it was derived from, and with a known top it also cannot sit under
+  // the top share. A 135-average / 230-top account aimed at 76 because a stale
+  // 61 band climbed 25% and the panel painted that midpoint; the rule now keeps
+  // the account numbers in charge. Whole WPM only.
+  function finalTargetFor(target, average, top) {
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const bounds = sessionTargetBounds(avg, best);
+    const wanted = Math.max(
+      Number(target) || 0,
+      avg > 0 ? Math.ceil(avg) : 0,
+      topPaceTarget(best, avg)
+    );
+    return clamp(Math.round(wanted), bounds.floor, bounds.ceiling);
+  }
+
   // A manual target may go below the account average (that is the point of the
   // override) but still cannot cross the top's safety margin.
   // Keep the painted range under the account top margin too. A manual 60 on a

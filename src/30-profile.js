@@ -846,9 +846,19 @@
         const pace = effectivePaceCenter(persisted);
         accountPaceAverage = pace.average || persisted.wpm || 0;
         // Without a read average there is no target to show: the panel does not
-        // invent a target the pace cannot back.
-        if (pace.center) applyCalibratedRange(pace.center);
-        if (!accountStats) accountStats = { ...persisted, targetWpm: pace.center || persisted.wpm };
+        // invent a target the pace cannot back. A saved band below the account
+        // numbers cannot hold the target down either: a rise re-bases the range
+        // at once, so the pace follows the average from the first paint.
+        if (pace.center) {
+          const previous = Number(calibratedRange && calibratedRange.center) || 0;
+          applyCalibratedRange(pace.center, { allowLower: !previous || pace.center > previous });
+        }
+        if (!accountStats) {
+          accountStats = {
+            ...persisted,
+            targetWpm: finalTargetFor(pace.center || persisted.wpm, pace.average, persisted.bestWpm),
+          };
+        }
         // Same consistency on reload: the target shown is the calibrated
         // range's, not a center the ratchet may have blocked.
         if (accountStats && calibratedRange
@@ -1234,10 +1244,18 @@
       const user = JSON.parse(raw.user);
       const wpm = Number(user.avgSpeed);
       const accuracy = Number(user.avgAcc);
-      const bestWpm = Number(user.highestSpeed !== undefined ? user.highestSpeed : user.bestSpeed);
+      // The garage has carried the top under several names; a missing top used
+      // to send the target back to the short average alone, which is how a
+      // 135/230 account ended up aiming at 76.
+      const topKeys = ['highestSpeed', 'bestSpeed', 'highestWpm', 'bestWpm', 'topWpm', 'topSpeed'];
+      const topKey = topKeys.find((key) => Number.isFinite(Number(user[key])) && Number(user[key]) >= 15 && Number(user[key]) <= 400);
+      const bestWpm = topKey ? Number(user[topKey]) : NaN;
+      const avgKeys = ['avgSpeed', 'wpm', 'avgWpm', 'averageWpm', 'speed'];
+      const avgKey = avgKeys.find((key) => Number.isFinite(Number(user[key])) && Number(user[key]) >= 15 && Number(user[key]) <= 300);
+      const avgWpm = avgKey ? Number(user[avgKey]) : NaN;
       const races = Number(user.racesPlayed !== undefined ? user.racesPlayed : user.races);
       return {
-        wpm: Number.isFinite(wpm) && wpm >= 15 && wpm <= 300 ? wpm : null,
+        wpm: Number.isFinite(avgWpm) && avgWpm >= 15 && avgWpm <= 300 ? avgWpm : (Number.isFinite(wpm) && wpm >= 15 && wpm <= 300 ? wpm : null),
         accuracy: Number.isFinite(accuracy) && accuracy >= 50 && accuracy <= 100 ? accuracy : null,
         bestWpm: Number.isFinite(bestWpm) && bestWpm >= 15 && bestWpm <= 400 ? bestWpm : null,
         races: Number.isFinite(races) && races >= 0 ? Math.round(races) : null,
@@ -1513,15 +1531,23 @@
     // The target comes from the account as it is now, not from the number saved
     // on disk: keeping the saved 111 with a 230 top was why the account never
     // reached its own top share. The manual override still wins.
-    const target = manualWpm || pace.center;
+    const accountTop = Number(stats && stats.bestWpm)
+      || Number(stats && stats.recovery && stats.recovery.top)
+      || 0;
+    const target = manualWpm || finalTargetFor(pace.center, pace.average, accountTop);
 
     if (target) {
       // A new version changes the calibration formula: the saved range left by
       // the old formula is re-based entirely on the first read, without waiting
       // for the climb steps. With the same version, the ratchet stays the same:
       // a short average does not lower an established target.
+      // A rise is re-based at once. The 25% climb was meant to keep the account
+      // history plausible, but it also parked a 135/230 account at 76 for five
+      // reads while the panel painted that step. The session ramp already
+      // starts at the average, so the range can follow the account now.
+      const previousCenter = Number(calibratedRange && calibratedRange.center) || 0;
       const applied = applyCalibratedRange(target, {
-        allowLower: manualWpm > 0 || options.reBase === true,
+        allowLower: manualWpm > 0 || options.reBase === true || !previousCenter || target > previousCenter,
       });
       if (applied.range) {
         const range = applied.range;
