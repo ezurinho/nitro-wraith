@@ -1244,12 +1244,13 @@
       // The garage has carried the top under several names; a missing top used
       // to send the target back to the short average alone, which is how a
       // 135/230 account ended up aiming at 76.
-      const topKeys = ['highestSpeed', 'bestSpeed', 'highestWpm', 'bestWpm', 'topWpm', 'topSpeed'];
-      const topKey = topKeys.find((key) => Number.isFinite(Number(user[key])) && Number(user[key]) >= 15 && Number(user[key]) <= 400);
-      const bestWpm = topKey ? Number(user[topKey]) : NaN;
-      const avgKeys = ['avgSpeed', 'wpm', 'avgWpm', 'averageWpm', 'speed'];
-      const avgKey = avgKeys.find((key) => Number.isFinite(Number(user[key])) && Number(user[key]) >= 15 && Number(user[key]) <= 300);
-      const avgWpm = avgKey ? Number(user[avgKey]) : NaN;
+      const pick = (keys, min, max) => {
+        const key = keys.find((name) => Number.isFinite(Number(user[name]))
+          && Number(user[name]) >= min && Number(user[name]) <= max);
+        return key ? Number(user[key]) : NaN;
+      };
+      const bestWpm = pick(['highestSpeed', 'bestSpeed', 'highestWpm', 'bestWpm', 'topWpm', 'topSpeed'], 15, 400);
+      const avgWpm = pick(['avgSpeed', 'wpm', 'avgWpm', 'averageWpm', 'speed'], 15, 300);
       const races = Number(user.racesPlayed !== undefined ? user.racesPlayed : user.races);
       return {
         wpm: Number.isFinite(avgWpm) && avgWpm >= 15 && avgWpm <= 300 ? avgWpm : null,

@@ -240,9 +240,16 @@ test('a saved 61 band at startup paints 197 for a 135/230 account', () => {
   const step = d.calibrationStep(76, 61, 135, 230);
   assert.equal(step.target, 197);
   assert.equal(step.allowLower, true);
-  assert.equal(step.range.min, 191);
-  assert.equal(step.range.max, 203);
-  assert.equal(step.range.center, 197);
+  // The boot call composes the account center with the saved band: this is the
+  // exact path that painted 76 before the fix.
+  const boot = d.calibrationStep(
+    d.effectivePaceCenter({ wpm: 135, currentWpm: 135, lifetimeWpm: 135, bestWpm: 230 }).center,
+    61, 135, 230
+  );
+  assert.equal(boot.target, 197);
+  assert.equal(d.wpmRangeFor(boot.target).min, 191);
+  // An empty profile paints no target instead of the 15 WPM floor.
+  assert.equal(d.finalTargetFor(0, 0, 0), 0);
   // A fall keeps the ratchet: the band is not rewritten from a low read.
   const drop = d.calibrationStep(80, 196, 80, 100);
   assert.equal(drop.allowLower, false);
