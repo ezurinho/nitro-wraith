@@ -2908,7 +2908,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     historyCard.rows === 10
       && /#5/.test(historyCard.first)
       && /\+590/.test(historyCard.first)
-      && /109\.9/.test(historyCard.first)
+      && /110/.test(historyCard.first)
       && /place/.test(historyCard.header) && /xp/.test(historyCard.header),
     historyCard);
   check('a race that used nitro carries its badge in the history row',
@@ -5046,8 +5046,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the completion packet keeps its fields for inspection',
     /(^|,)startStamp(,|$)/.test(serverWpm.progressKeys), serverWpm.progressKeys);
   check('the last-race card paints the official WPM with the model beside it',
-    serverWpm.rowModel === 'model 64.6' && serverWpm.rowWpm.startsWith('70.0')
-      && /server 70\.0 wpm \(packet clock\)/.test(serverWpm.rowTitle), serverWpm);
+    serverWpm.rowModel === 'model 64.6' && serverWpm.rowWpm.startsWith('70')
+      && /server 70 wpm \(packet clock\)/.test(serverWpm.rowTitle), serverWpm);
 
   // La mini-grafica vive en la tarjeta LIVE y se actualiza al mismo tiempo que
   // el promedio. Tras el dedupe hay al menos dos muestras: debe tener linea y

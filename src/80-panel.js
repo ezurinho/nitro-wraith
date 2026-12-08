@@ -5476,7 +5476,7 @@
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
           accInt(item.acc) + '% acc',
           'model ' + (Number.isFinite(model) && model > 0 ? model : item.wpm).toFixed(1) + ' wpm',
-          Number.isFinite(server) && server > 0 ? 'server ' + server.toFixed(1) + ' wpm (packet clock)' : null,
+          Number.isFinite(server) && server > 0 ? 'server ' + Math.round(server) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
           Number.isFinite(item.target) ? 'target ' + item.target + ' wpm' : null,
         ].filter(Boolean).join(' · ');
@@ -5506,7 +5506,7 @@
           nitroTag.textContent = 'N';
           wpmCell.append(nitroTag);
         }
-        wpmCell.append(item.wpm.toFixed(1));
+        wpmCell.append(String(Math.round(item.wpm)));
         if (modelText) {
           const modelCell = ownerDoc.createElement('span');
           modelCell.className = 'model';
@@ -5518,7 +5518,7 @@
         devCell.className = 'dev';
         if (dev !== null) {
           devCell.dataset.good = Math.abs(dev) <= 2 ? '1' : '0';
-          devCell.textContent = (dev >= 0 ? '+' : '-') + Math.abs(dev).toFixed(1) + '%';
+          devCell.textContent = (dev >= 0 ? '+' : '-') + Math.round(Math.abs(dev)) + '%';
         }
 
         row.append(timeCell, placeCell, xpCell, wpmCell, devCell);
@@ -5532,8 +5532,8 @@
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {
-        setText(panel.refs.avg, `${stats.avgWpm.toFixed(1)} · ${accInt(stats.avgAcc)}%`);
-        setText(panel.refs.best, stats.bestWpm.toFixed(1));
+        setText(panel.refs.avg, `${Math.round(stats.avgWpm)} · ${accInt(stats.avgAcc)}%`);
+        setText(panel.refs.best, String(Math.round(stats.bestWpm)));
       }
     }
   }

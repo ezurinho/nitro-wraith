@@ -308,7 +308,7 @@
     if (!band || !Number.isFinite(band.min) || !Number.isFinite(band.max)) return values;
     const offsets = [0, -1, 1, -2, 2, 0, -1, 0, 1, -3];
     const shift = Math.abs(Math.round(Number(seed) || 0)) % offsets.length;
-    const center = clamp(Math.round((band.min + band.max) / 2), 90, 96);
+    const center = clamp(Math.round(Number.isFinite(band.center) ? band.center : (band.min + band.max) / 2), 90, 98);
     for (let index = 0; index < steps; index++) {
       const offset = offsets[(index + shift) % offsets.length];
       values.push(clamp(center + offset, band.min, band.max));
@@ -326,7 +326,9 @@
     if (value < 0.54) return -1;
     if (value < 0.78) return 0;
     if (value < 0.94) return 1;
-    return 3;
+    if (value < 0.96) return 2;
+    if (value < 0.99) return 3;
+    return 4;
   }
 
   function accuracySessionGoal(band, index, seed = 0) {

@@ -2628,7 +2628,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!band || !Number.isFinite(band.min) || !Number.isFinite(band.max)) return values;
     const offsets = [0, -1, 1, -2, 2, 0, -1, 0, 1, -3];
     const shift = Math.abs(Math.round(Number(seed) || 0)) % offsets.length;
-    const center = clamp(Math.round((band.min + band.max) / 2), 90, 96);
+    const center = clamp(Math.round(Number.isFinite(band.center) ? band.center : (band.min + band.max) / 2), 90, 98);
     for (let index = 0; index < steps; index++) {
       const offset = offsets[(index + shift) % offsets.length];
       values.push(clamp(center + offset, band.min, band.max));
@@ -2646,7 +2646,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (value < 0.54) return -1;
     if (value < 0.78) return 0;
     if (value < 0.94) return 1;
-    return 3;
+    if (value < 0.96) return 2;
+    if (value < 0.99) return 3;
+    return 4;
   }
 
   function accuracySessionGoal(band, index, seed = 0) {
@@ -18164,7 +18166,7 @@ function dayCurveAt(at = Date.now()) {
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
           accInt(item.acc) + '% acc',
           'model ' + (Number.isFinite(model) && model > 0 ? model : item.wpm).toFixed(1) + ' wpm',
-          Number.isFinite(server) && server > 0 ? 'server ' + server.toFixed(1) + ' wpm (packet clock)' : null,
+          Number.isFinite(server) && server > 0 ? 'server ' + Math.round(server) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
           Number.isFinite(item.target) ? 'target ' + item.target + ' wpm' : null,
         ].filter(Boolean).join(' · ');
@@ -18194,7 +18196,7 @@ function dayCurveAt(at = Date.now()) {
           nitroTag.textContent = 'N';
           wpmCell.append(nitroTag);
         }
-        wpmCell.append(item.wpm.toFixed(1));
+        wpmCell.append(String(Math.round(item.wpm)));
         if (modelText) {
           const modelCell = ownerDoc.createElement('span');
           modelCell.className = 'model';
@@ -18206,7 +18208,7 @@ function dayCurveAt(at = Date.now()) {
         devCell.className = 'dev';
         if (dev !== null) {
           devCell.dataset.good = Math.abs(dev) <= 2 ? '1' : '0';
-          devCell.textContent = (dev >= 0 ? '+' : '-') + Math.abs(dev).toFixed(1) + '%';
+          devCell.textContent = (dev >= 0 ? '+' : '-') + Math.round(Math.abs(dev)) + '%';
         }
 
         row.append(timeCell, placeCell, xpCell, wpmCell, devCell);
@@ -18220,8 +18222,8 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {
-        setText(panel.refs.avg, `${stats.avgWpm.toFixed(1)} · ${accInt(stats.avgAcc)}%`);
-        setText(panel.refs.best, stats.bestWpm.toFixed(1));
+        setText(panel.refs.avg, `${Math.round(stats.avgWpm)} · ${accInt(stats.avgAcc)}%`);
+        setText(panel.refs.best, String(Math.round(stats.bestWpm)));
       }
     }
   }
