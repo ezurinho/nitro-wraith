@@ -515,16 +515,6 @@
           font: 500 9px/1.3 var(--font-ui);
           color: var(--dim);
         }
-        .context-pill {
-          padding: 3px 6px;
-          border-radius: 999px;
-          font: 800 9px/1 var(--font-ui);
-          letter-spacing: .1em;
-          text-transform: uppercase;
-          color: var(--ctx);
-          background: color-mix(in srgb, var(--ctx) 10%, transparent);
-          border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent);
-        }
         .context-banner[data-context="running"] { --ctx: var(--acc); }
         .context-banner[data-context="paused"] { --ctx: var(--warn); }
         .context-banner[data-context="break"] { --ctx: var(--info); }

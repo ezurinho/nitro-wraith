@@ -1676,7 +1676,7 @@
           const mid = document.createElement('span');
           const bits = [`${item.races} race${item.races === 1 ? '' : 's'}`];
           if (item.dq) bits.push(`${item.dq} DQ`);
-          bits.push(item.reason || 'closed');
+          bits.push(item.reason === 'manual stop' ? 'manual' : (item.reason || 'closed'));
           mid.textContent = bits.join(' · ');
           mid.title = `${item.races} races closed · by ${item.reason || 'hand'}${item.dq ? ` · ${item.dq} DQ` : ''}`;
 
@@ -1726,7 +1726,6 @@
           if (day.chKeys && day.chKeys.length) {
             bits.push(`${day.chKeys.length} challenge${day.chKeys.length === 1 ? '' : 's'}`);
           }
-          if (day.xp) bits.push(`${day.xp.toLocaleString()} XP`);
 
           const mid = document.createElement('span');
           mid.textContent = bits.join(' · ');
@@ -2508,7 +2507,6 @@
       contextBanner: pick('.context-banner'),
       contextTitle: pick('[data-field="contextTitle"]'),
       contextDetail: pick('[data-field="contextDetail"]'),
-      contextPill: pick('[data-field="contextPill"]'),
       hudRow: pick('.hud-row'),
       hud: pick('[data-field="hud"]'),
       clockRow: pick('.clock-row'),
@@ -4270,7 +4268,6 @@
     if (panel.refs.contextBanner.dataset.context !== next.key) panel.refs.contextBanner.dataset.context = next.key;
     setText(panel.refs.contextTitle, next.title);
     setText(panel.refs.contextDetail, next.detail);
-    setText(panel.refs.contextPill, next.pill);
   }
 
   // The only thing visible with the panel folded. The rest of the panel stays as

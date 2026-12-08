@@ -40,7 +40,6 @@
             <b data-field="contextTitle">Ready when you are</b>
             <span data-field="contextDetail">The queue is waiting for the next race.</span>
           </span>
-          <span class="context-pill" data-field="contextPill">AUTO</span>
         </div>
         <div class="race-line" aria-hidden="true"><i></i></div>
         <div class="main">
