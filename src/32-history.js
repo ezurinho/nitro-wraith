@@ -6,6 +6,31 @@
   // planned pace is actually being met.
   let raceHistory = loadHistory();
 
+  // Races per local day. Nine keys are kept: the last seven days plus two, so
+  // the week line is complete right after midnight.
+  function readDailyRaces() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEYS.dailyRaces) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function bumpDailyRaces(at = Date.now()) {
+    const map = readDailyRaces();
+    const key = dayKey(new Date(at));
+    map[key] = (Number(map[key]) || 0) + 1;
+    const kept = {};
+    for (const day of Object.keys(map).sort().slice(-9)) kept[day] = Number(map[day]) || 0;
+    try { localStorage.setItem(KEYS.dailyRaces, JSON.stringify(kept)); } catch { /* storage blocked */ }
+    return kept;
+  }
+
+  function dailyRacesNow() {
+    return dailyRaceCounts(readDailyRaces(), new Date());
+  }
+
   function loadHistory() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.history) || '[]');
@@ -43,6 +68,11 @@
     const shownWpm = siteWpm === null ? engineWpm : siteWpm;
     const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
     const target = raceWpm();
+
+    // One count per completed race, keyed by the local day. It survives a
+    // reload and a new tab because it is one localStorage map, and a new day
+    // starts at local midnight without a timer.
+    bumpDailyRaces();
 
     raceHistory.push({
       wpm: Math.round(shownWpm * 10) / 10,

@@ -2543,6 +2543,13 @@
       target: pick('[data-field="target"]'),
       live: pick('[data-field="live"]'),
       acc: pick('[data-field="acc"]'),
+      heroLive: pick('[data-field="heroLive"]'),
+      heroAvg: pick('[data-field="heroAvg"]'),
+      heroTarget: pick('[data-field="heroTarget"]'),
+      heroBand: pick('[data-field="heroBand"]'),
+      heroAcc: pick('[data-field="heroAcc"]'),
+      racesToday: pick('[data-field="racesToday"]'),
+      racesWeek: pick('[data-field="racesWeek"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -4633,6 +4640,26 @@
     }, 0);
   }
 
+  // The first screen: five numbers and the race counts. It reads the values the
+  // panel already painted, so the big line cannot disagree with the rows.
+  function paintHeroSummary() {
+    if (!panel.refs || !panel.refs.heroLive) return;
+    const live = panel.refs.live ? panel.refs.live.textContent : '—';
+    const acc = panel.refs.acc ? panel.refs.acc.textContent : '—';
+    const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
+    const target = Number(accountStats && accountStats.targetWpm)
+      || Number(calibratedRange && calibratedRange.center) || 0;
+    const band = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
+    setText(panel.refs.heroLive, live);
+    setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
+    setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
+    setText(panel.refs.heroBand, band);
+    setText(panel.refs.heroAcc, acc);
+    const daily = dailyRacesNow();
+    setText(panel.refs.racesToday, String(daily.today));
+    setText(panel.refs.racesWeek, String(daily.week));
+  }
+
   function updatePanel(force = false) {
     publishState();
     // A panel that is no longer in the document (React removed it while browsing)
@@ -5370,6 +5397,7 @@
       panel.historySig = signature;
       renderHistory();
     }
+    paintHeroSummary();
   }
 
   // Nitro Type reward tables. The position pays 480/460/440/420 (400

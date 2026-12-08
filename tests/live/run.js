@@ -1073,11 +1073,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       name: s.querySelector('[data-field="themeName"]').textContent,
       stored: w.localStorage.getItem('autoTyperPanelTheme'),
     };
-    s.querySelector('[data-theme-btn="carbon"]').click();
+    s.querySelector('[data-theme-btn="paper"]').click();
     return out;
   })()`);
   check('theme picker applies a palette and remembers it',
-    themePick.count === 6 && themePick.theme === 'violet'
+    themePick.count === 7 && themePick.theme === 'violet'
       && themePick.name === 'Violet' && themePick.stored === 'violet', themePick);
 
   // Que el CSS resuelva de verdad: seis acentos distintos y fondos propios, no
@@ -1091,13 +1091,29 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const cs = w.getComputedStyle(panel);
       return { name, acc: cs.getPropertyValue('--acc').trim(), bg: cs.getPropertyValue('--bg-hi').trim() };
     };
-    const out = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'].map(read);
-    s.querySelector('[data-theme-btn="carbon"]').click();
+    const out = ['paper', 'carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'].map(read);
+    s.querySelector('[data-theme-btn="paper"]').click();
     return out;
   })()`);
   check('every theme resolves its own accent and background',
-    new Set(themeVars.map((theme) => theme.acc)).size === 6
+    new Set(themeVars.map((theme) => theme.acc)).size === 7
       && themeVars.every((theme) => theme.acc && theme.bg), themeVars);
+
+  // Paper is the light default: a warm white sheet and dark ink.
+  const paperSkin = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    s.querySelector('[data-theme-btn="paper"]').click();
+    const cs = w.getComputedStyle(s.querySelector('.panel'));
+    const sum = (text) => {
+      const parts = (text.match(/\\d+/g) || []).slice(0, 3).map(Number);
+      return parts.length === 3 ? parts[0] + parts[1] + parts[2] : -1;
+    };
+    return { bg: sum(cs.backgroundColor), ink: sum(cs.color), scheme: cs.colorScheme };
+  })()`);
+  check('the paper theme is light with dark ink',
+    paperSkin.bg >= 690 && paperSkin.ink >= 0 && paperSkin.ink <= 240
+      && /light/.test(paperSkin.scheme), paperSkin);
 
   // AA sobre el fondo propio y sobre el relleno de tarjeta, en los seis temas.
   const panelContrast = await cdp.evaluate(auditTokensScript({
@@ -6701,7 +6717,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return { before, after, visuals };
     })()`, true);
     check('the garage panel follows the race panel theme without reloading',
-      garageTheme.before.theme === 'carbon'
+      garageTheme.before.theme === 'paper'
         && garageTheme.after.theme === 'violet' && garageTheme.after.acc === '#c08bff', garageTheme);
     check('the garage panel inherits RGB Lab colors and speed without reloading',
       garageTheme.visuals.theme === 'rgb'

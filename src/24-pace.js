@@ -66,20 +66,17 @@
     const best = Number(top) > 0 ? Number(top) : 0;
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
     const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
+    // The average is the floor on every path. The usual floor is one WPM above
+    // it, but when the top margin or the hard cap sits below that, the floor
+    // drops to the average itself and the ceiling rises to meet it. The target
+    // never lands under the average: 228/230 plans 228, not 221.
+    const wanted = avg > 0 ? Math.ceil(avg) + 1 : 0;
+    const headroom = best > 0 ? Math.min(cap, best - margin) : cap;
     const floor = Math.max(
       wpmInt(CONFIG.calibration.minWpm) || 15,
-      avg > 0 ? Math.ceil(avg) + 1 : 0
+      avg > 0 ? (wanted <= headroom ? wanted : Math.ceil(avg)) : 0
     );
-    const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
-    // No headroom means the safety margin sits at or below the average. The
-    // account cannot be aimed higher without breaking the top margin, so the
-    // session holds at the lower of the average and the ceiling. For 228/230
-    // with a 223 hard cap that is 221, not an unreachable 228.
-    if (avg > 0 && ceiling <= avg) {
-      const held = Math.max(1, Math.min(avg, ceiling));
-      return { floor: held, ceiling: held };
-    }
-    return { floor, ceiling: Math.max(floor, ceiling) };
+    return { floor, ceiling: Math.max(floor, headroom) };
   }
 
   function clampSessionTarget(value, average, top) {

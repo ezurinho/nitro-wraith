@@ -70,6 +70,14 @@
                   <b data-field="focusNext">Waiting for the next key.</b>
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
+                <div class="hero-grid">
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>live wpm</span></div>
+                  <div class="hg"><b data-field="heroAvg">—</b><span>average</span></div>
+                  <div class="hg"><b data-field="heroTarget">—</b><span>target</span></div>
+                  <div class="hg"><b data-field="heroBand">—</b><span>pace band</span></div>
+                  <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
+                </div>
+                <div class="races-line"><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
@@ -372,7 +380,8 @@
                   <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a9 9 0 1 0 0 18h1.6a1.7 1.7 0 0 0 1.2-2.9l-.5-.5a1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3 9 9 0 0 0-9-8.7Z"/><circle cx="7.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="8.3" r="1.1" fill="currentColor" stroke="none"/></svg></span>
                   <div class="card-h"><span class="card-t">Theme</span><span class="card-s" data-field="themeName">Carbon</span></div>
                   <div class="themes" data-field="themes" role="group" aria-label="Panel theme">
-                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="true" title="Carbon: green on carbon, the classic"><i class="sw-carbon"></i><span>Carbon</span></button>
+                    <button class="theme" type="button" data-theme-btn="paper" aria-pressed="true" title="Paper: light and calm, the default"><i class="sw-paper"></i><span>Paper</span></button>
+                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="false" title="Carbon: green on carbon, the classic"><i class="sw-carbon"></i><span>Carbon</span></button>
                     <button class="theme" type="button" data-theme-btn="aurora" aria-pressed="false" title="Aurora: teal fading into violet"><i class="sw-aurora"></i><span>Aurora</span></button>
                     <button class="theme" type="button" data-theme-btn="sunset" aria-pressed="false" title="Sunset: warm orange and pink"><i class="sw-sunset"></i><span>Sunset</span></button>
                     <button class="theme" type="button" data-theme-btn="ice" aria-pressed="false" title="Ice: cold cyan on deep blue"><i class="sw-ice"></i><span>Ice</span></button>

@@ -1370,6 +1370,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     lifetimeWpm: 'autoTyperLifetimeWpm',
     knownPace: 'autoTyperKnownPace',
     paceRejected: 'autoTyperPaceRejected',
+    dailyRaces: 'autoTyperDailyRaces',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',
@@ -1885,6 +1886,25 @@ All of this only aims at believable statistics. It is your call and your risk.
     const number = Number(value);
     return Number.isFinite(number) ? Math.round(number) : 0;
   };
+  // Local calendar day key (YYYY-MM-DD). A new day starts at local midnight
+  // with no timer: every count is keyed by the day it happened in.
+  function dayKey(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Races today and over the last seven local days, from a day-keyed map.
+  function dailyRaceCounts(map, now) {
+    const at = now instanceof Date ? now : new Date(now == null ? Date.now() : now);
+    const counts = map && typeof map === 'object' ? map : {};
+    let week = 0;
+    for (let back = 0; back < 7; back += 1) {
+      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
+      week += Number(counts[dayKey(d)]) || 0;
+    }
+    return { today: Number(counts[dayKey(at)]) || 0, week };
+  }
+
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -2388,20 +2408,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     const best = Number(top) > 0 ? Number(top) : 0;
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
     const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
+    // The average is the floor on every path. The usual floor is one WPM above
+    // it, but when the top margin or the hard cap sits below that, the floor
+    // drops to the average itself and the ceiling rises to meet it. The target
+    // never lands under the average: 228/230 plans 228, not 221.
+    const wanted = avg > 0 ? Math.ceil(avg) + 1 : 0;
+    const headroom = best > 0 ? Math.min(cap, best - margin) : cap;
     const floor = Math.max(
       wpmInt(CONFIG.calibration.minWpm) || 15,
-      avg > 0 ? Math.ceil(avg) + 1 : 0
+      avg > 0 ? (wanted <= headroom ? wanted : Math.ceil(avg)) : 0
     );
-    const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
-    // No headroom means the safety margin sits at or below the average. The
-    // account cannot be aimed higher without breaking the top margin, so the
-    // session holds at the lower of the average and the ceiling. For 228/230
-    // with a 223 hard cap that is 221, not an unreachable 228.
-    if (avg > 0 && ceiling <= avg) {
-      const held = Math.max(1, Math.min(avg, ceiling));
-      return { floor: held, ceiling: held };
-    }
-    return { floor, ceiling: Math.max(floor, ceiling) };
+    return { floor, ceiling: Math.max(floor, headroom) };
   }
 
   function clampSessionTarget(value, average, top) {
@@ -2903,8 +2920,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   // an old preference on disk does not fall back to the default profile.
   // Panel themes. The order matches the TUNE grid and the first one is painted
   // on a new install.
-  const THEMES = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
+  const THEMES = ['paper', 'carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   const THEME_LABELS = {
+    paper: 'Paper',
     carbon: 'Carbon',
     aurora: 'Aurora',
     sunset: 'Sunset',
@@ -2914,8 +2932,15 @@ All of this only aims at believable statistics. It is your call and your risk.
   };
 
   let panelTheme = (() => {
-    const saved = disk.get(KEYS.panelTheme, 'carbon');
-    return THEMES.includes(saved) ? saved : 'carbon';
+    const saved = disk.get(KEYS.panelTheme, 'paper');
+    // One-time move to the light default. A user who picks any theme later keeps
+    // it: the marker is written once, and only a saved Carbon is moved.
+    if (saved === 'carbon' && !disk.get('autoTyperThemePaper', '')) {
+      disk.set('autoTyperThemePaper', '1');
+      disk.set(KEYS.panelTheme, 'paper');
+      return 'paper';
+    }
+    return THEMES.includes(saved) ? saved : 'paper';
   })();
 
   const VISUAL_DEFAULTS = Object.freeze({
@@ -4905,6 +4930,31 @@ All of this only aims at believable statistics. It is your call and your risk.
   // planned pace is actually being met.
   let raceHistory = loadHistory();
 
+  // Races per local day. Nine keys are kept: the last seven days plus two, so
+  // the week line is complete right after midnight.
+  function readDailyRaces() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEYS.dailyRaces) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function bumpDailyRaces(at = Date.now()) {
+    const map = readDailyRaces();
+    const key = dayKey(new Date(at));
+    map[key] = (Number(map[key]) || 0) + 1;
+    const kept = {};
+    for (const day of Object.keys(map).sort().slice(-9)) kept[day] = Number(map[day]) || 0;
+    try { localStorage.setItem(KEYS.dailyRaces, JSON.stringify(kept)); } catch { /* storage blocked */ }
+    return kept;
+  }
+
+  function dailyRacesNow() {
+    return dailyRaceCounts(readDailyRaces(), new Date());
+  }
+
   function loadHistory() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.history) || '[]');
@@ -4942,6 +4992,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     const shownWpm = siteWpm === null ? engineWpm : siteWpm;
     const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
     const target = raceWpm();
+
+    // One count per completed race, keyed by the local day. It survives a
+    // reload and a new tab because it is one localStorage map, and a new day
+    // starts at local midnight without a timer.
+    bumpDailyRaces();
 
     raceHistory.push({
       wpm: Math.round(shownWpm * 10) / 10,
@@ -12879,6 +12934,112 @@ function dayCurveAt(at = Date.now()) {
           .panel .row.streak-row b, .panel .result-row,
           .panel[data-theme="rgb"], .panel[data-theme="rgb"]::after { animation: none !important; }
         }
+
+        /* ---------- paper: the light, calm default --------------------------- */
+        /*
+         * Warm white, one green ink, no glow, no gradient, no shadow. Five
+         * numbers and the race counts are the whole first screen.
+         */
+        .panel[data-theme="paper"] {
+          color-scheme: light;
+          --acc: #2f6b4f;
+          --acc-2: #23553e;
+          --acc-dim: #e6efe9;
+          --line: #e7e4db;
+          --line-strong: #d9d5c9;
+          --card-rule: #efede6;
+          --ink: #1d1f1c;
+          --ink-2: #333730;
+          --dim: #5e655b;
+          --dim-2: #6c7368;
+          --warn: #8a5200;
+          --bad: #a12a2a;
+          --info: #245d78;
+          --ink-warn: #6d4100;
+          --ink-warn-hi: #5a3600;
+          --ink-bad: #8c2323;
+          --ink-on-acc: #ffffff;
+          --card: #ffffff;
+          --bg-hi: #fbfaf6;
+          --bg-lo: #f2f0e8;
+          background: #f7f5ef;
+          border-color: #d9d5c9;
+        }
+        .panel[data-theme="paper"] *,
+        .panel[data-theme="paper"] *::before,
+        .panel[data-theme="paper"] *::after {
+          box-shadow: none !important;
+          text-shadow: none !important;
+          filter: none !important;
+          animation: none !important;
+        }
+        .panel[data-theme="paper"] .head::before,
+        .panel[data-theme="paper"] .head .dot::after,
+        .panel[data-theme="paper"] .ghost,
+        .panel[data-theme="paper"] .prog::after,
+        .panel[data-theme="paper"] .race-line::after { display: none; }
+        .panel[data-theme="paper"] .card { background: #fff; border-color: var(--line); }
+        .panel[data-theme="paper"] .rail { background: #faf9f4; }
+        .panel[data-theme="paper"] .row .num,
+        .panel[data-theme="paper"] .tune-search { background: #f5f3ec; }
+        .panel[data-theme="paper"] .theme i.sw-paper { background: linear-gradient(135deg, #f7f5ef, #2f6b4f); }
+
+        /* ---------- first screen: five numbers ------------------------------- */
+        .hero-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 7px;
+          margin: 2px 0 7px;
+        }
+        .hg {
+          min-width: 0;
+          padding: 8px 10px 9px;
+          border: 1px solid var(--line);
+          border-radius: 10px;
+          background: var(--card);
+        }
+        .hg b {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font: 650 26px/1.05 var(--font-ui);
+          letter-spacing: -.02em;
+          font-variant-numeric: tabular-nums;
+          color: var(--ink);
+        }
+        .hg span {
+          display: block;
+          margin-top: 3px;
+          font: 700 9px/1 var(--font-ui);
+          letter-spacing: .11em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .hg-live { grid-column: 1 / -1; }
+        .hg-live b { font-size: 40px; line-height: 1; color: var(--acc); }
+        .races-line {
+          display: flex;
+          align-items: baseline;
+          gap: 6px;
+          margin: 0 2px 8px;
+          font: 500 11px/1.3 var(--font-ui);
+          color: var(--dim);
+        }
+        .races-line span { white-space: nowrap; }
+        .races-line b { font: 700 12px/1 var(--font-ui); color: var(--ink); }
+
+        /* One screen, one card: the rest of the old telemetry is for the tabs. */
+        .v-stats .view-head,
+        .v-stats .hero,
+        .v-stats .focus-strip,
+        .v-stats .live-facts,
+        .v-stats .auto-pace,
+        .v-stats .prog,
+        .v-stats .rhythm,
+        .v-stats .spark,
+        .v-stats .live-card .rows,
+        .v-stats .card:not(.live-card) { display: none; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -15428,6 +15589,13 @@ function dayCurveAt(at = Date.now()) {
       target: pick('[data-field="target"]'),
       live: pick('[data-field="live"]'),
       acc: pick('[data-field="acc"]'),
+      heroLive: pick('[data-field="heroLive"]'),
+      heroAvg: pick('[data-field="heroAvg"]'),
+      heroTarget: pick('[data-field="heroTarget"]'),
+      heroBand: pick('[data-field="heroBand"]'),
+      heroAcc: pick('[data-field="heroAcc"]'),
+      racesToday: pick('[data-field="racesToday"]'),
+      racesWeek: pick('[data-field="racesWeek"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -17518,6 +17686,26 @@ function dayCurveAt(at = Date.now()) {
     }, 0);
   }
 
+  // The first screen: five numbers and the race counts. It reads the values the
+  // panel already painted, so the big line cannot disagree with the rows.
+  function paintHeroSummary() {
+    if (!panel.refs || !panel.refs.heroLive) return;
+    const live = panel.refs.live ? panel.refs.live.textContent : '—';
+    const acc = panel.refs.acc ? panel.refs.acc.textContent : '—';
+    const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
+    const target = Number(accountStats && accountStats.targetWpm)
+      || Number(calibratedRange && calibratedRange.center) || 0;
+    const band = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
+    setText(panel.refs.heroLive, live);
+    setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
+    setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
+    setText(panel.refs.heroBand, band);
+    setText(panel.refs.heroAcc, acc);
+    const daily = dailyRacesNow();
+    setText(panel.refs.racesToday, String(daily.today));
+    setText(panel.refs.racesWeek, String(daily.week));
+  }
+
   function updatePanel(force = false) {
     publishState();
     // A panel that is no longer in the document (React removed it while browsing)
@@ -18255,6 +18443,7 @@ function dayCurveAt(at = Date.now()) {
       panel.historySig = signature;
       renderHistory();
     }
+    paintHeroSummary();
   }
 
   // Nitro Type reward tables. The position pays 480/460/440/420 (400
@@ -18907,6 +19096,14 @@ function dayCurveAt(at = Date.now()) {
                   <b data-field="focusNext">Waiting for the next key.</b>
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
+                <div class="hero-grid">
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>live wpm</span></div>
+                  <div class="hg"><b data-field="heroAvg">—</b><span>average</span></div>
+                  <div class="hg"><b data-field="heroTarget">—</b><span>target</span></div>
+                  <div class="hg"><b data-field="heroBand">—</b><span>pace band</span></div>
+                  <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
+                </div>
+                <div class="races-line"><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
@@ -19209,7 +19406,8 @@ function dayCurveAt(at = Date.now()) {
                   <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a9 9 0 1 0 0 18h1.6a1.7 1.7 0 0 0 1.2-2.9l-.5-.5a1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3 9 9 0 0 0-9-8.7Z"/><circle cx="7.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="8.3" r="1.1" fill="currentColor" stroke="none"/></svg></span>
                   <div class="card-h"><span class="card-t">Theme</span><span class="card-s" data-field="themeName">Carbon</span></div>
                   <div class="themes" data-field="themes" role="group" aria-label="Panel theme">
-                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="true" title="Carbon: green on carbon, the classic"><i class="sw-carbon"></i><span>Carbon</span></button>
+                    <button class="theme" type="button" data-theme-btn="paper" aria-pressed="true" title="Paper: light and calm, the default"><i class="sw-paper"></i><span>Paper</span></button>
+                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="false" title="Carbon: green on carbon, the classic"><i class="sw-carbon"></i><span>Carbon</span></button>
                     <button class="theme" type="button" data-theme-btn="aurora" aria-pressed="false" title="Aurora: teal fading into violet"><i class="sw-aurora"></i><span>Aurora</span></button>
                     <button class="theme" type="button" data-theme-btn="sunset" aria-pressed="false" title="Sunset: warm orange and pink"><i class="sw-sunset"></i><span>Sunset</span></button>
                     <button class="theme" type="button" data-theme-btn="ice" aria-pressed="false" title="Ice: cold cyan on deep blue"><i class="sw-ice"></i><span>Ice</span></button>
