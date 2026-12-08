@@ -197,7 +197,7 @@
     const id = ++bgTimerSeq;
     bgTimers.set(id, true);
     preciseSleep(ms).then(() => {
-      if (!bgTimers.delete(id)) return;   // cancelado mientras esperaba
+      if (!bgTimers.delete(id)) return;   // canceled while waiting
       try {
         fn();
       } catch (error) {

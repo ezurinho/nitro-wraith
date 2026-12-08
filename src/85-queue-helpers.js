@@ -29,13 +29,13 @@
     try {
       const raw = localStorage.getItem(GOAL_KEY);
       if (raw !== null) return Math.max(0, Math.floor(Number(raw) || 0));
-    } catch { /* bloqueado */ }
+    } catch { /* blocked */ }
     return Math.max(0, Math.floor(Number(CONFIG.goals.racesPerDay) || 0));
   }
 
   function goalWrite(value) {
     const goal = Math.max(0, Math.floor(Number(value) || 0));
-    try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* bloqueado */ }
+    try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* blocked */ }
     return goal;
   }
 
@@ -129,7 +129,7 @@
       startX = event.clientX;
       startY = event.clientY;
       apply(startWidth, startHeight);
-      try { grip.setPointerCapture?.(event.pointerId); } catch { /* puntero sintetico */ }
+      try { grip.setPointerCapture?.(event.pointerId); } catch { /* synthetic pointer */ }
       event.preventDefault();
       event.stopPropagation();
     });
@@ -324,7 +324,7 @@
   // The LOG only needs the reason, not the timestamps.
   function loginReasonFromHash(hash) {
     let raw = String(hash || '').replace(/^#/, '');
-    try { raw = decodeURIComponent(raw); } catch { /* conserva el hash crudo */ }
+    try { raw = decodeURIComponent(raw); } catch { /* keep the raw hash */ }
     raw = raw.trim();
     if (!raw) return '';
     if (/^timeout(?:-\d+)*$/i.test(raw)) return 'timeout';

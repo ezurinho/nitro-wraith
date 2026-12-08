@@ -406,6 +406,6 @@
     try {
       const notice = JSON.parse(raw);
       if (notice && notice.text && Date.now() - notice.at < 600000) log(notice.text);
-    } catch { /* aviso corrupto: se ignora */ }
+    } catch { /* corrupt notice: ignored */ }
   }
 

@@ -141,7 +141,7 @@
       const user = typeof root.user === 'string' ? JSON.parse(root.user) : root.user;
       if (user && typeof user === 'object') siteUserValue = user;
     } catch {
-      /* almacenamiento corrupto o bloqueado */
+      /* corrupt or blocked storage */
     }
     return siteUserValue;
   }
@@ -297,7 +297,7 @@
           center: Number.isFinite(center) ? Math.round(center) : Math.round((min + max) / 2),
         };
       }
-    } catch { /* preferencia corrupta: se ignora */ }
+    } catch { /* corrupt preference: ignored */ }
     return null;
   })();
 
@@ -346,7 +346,7 @@
           center: Number.isFinite(center) ? Math.round(center * 10) / 10 : Math.round((min + max) / 2 * 10) / 10,
         };
       }
-    } catch { /* preferencia corrupta: se ignora */ }
+    } catch { /* corrupt preference: ignored */ }
     return null;
   })();
 
@@ -588,7 +588,7 @@
       CONFIG.wpm.hardCap = cap;
       CONFIG.guard.maxWpmLegit = cap;
       clampCalibratedRangeToCeiling();
-    } catch { /* sin techo guardado */ }
+    } catch { /* no saved ceiling */ }
   })();
 
   // The top floor can only raise the target. Lowering it is what custom or an
@@ -991,6 +991,9 @@
     const base = sessionRampWpm();
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    // A manual target is the number the owner asked for: the hourly curve is
+    // for automatic plans only, not a silent multiplier that turns 118 into 112.
+    if (customWpm()) return clamp(Math.round(base), floor, cap);
     return clamp(Math.round(base * curve), floor, cap);
   }
 
@@ -1236,7 +1239,7 @@
         const claims = jwtClaims(token);
         if (claims && claims.sub) headers['x-uid'] = String(claims.sub);
       }
-    } catch { /* token ilegible: la cookie sigue valiendo */ }
+    } catch { /* unreadable token: cookie is still valid */ }
     return headers;
   }
 
@@ -1877,7 +1880,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Popup de Daily Challenge
+   * Daily Challenge popup
    * ------------------------------------------------------------------------ */
   let challengeSelectorWarned = false;
   let challengeScanAt = 0;

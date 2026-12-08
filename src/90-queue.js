@@ -3373,7 +3373,7 @@
       return true;
     }
 
-    /* ---- navegacion SPA ---- */
+    /* ---- SPA navigation ---- */
 
     function onNavigate() {
       if (location.href === lastUrl) return;

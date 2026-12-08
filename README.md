@@ -151,10 +151,12 @@ kept. The account row shows the short average, the effective target and the top
 together, for example `38.0 avg · 196 target · 230 top`; the target is the
 higher of 85% of the top and 65% of the average-to-top gap, never a fixed 110.
 
-`TUNE` has optional **custom WPM** (15 up to one below the account ceiling)
-and **custom accuracy** (96–100)
+`TUNE` has optional **custom WPM** (15 up to the account top safety margin, and
+under the hard ceiling) and **custom accuracy** (96–100)
 fields. Leave them empty or at 0 for automatic calibration. A custom WPM may go
 below the account average, but it is still bounded by the top safety margin.
+A custom WPM races exactly at that value: the hourly curve only shapes
+automatic targets.
 The values are saved with the rest of the configuration and included in exports. **AFK farming** is
 off by default: with it off, no new race starts while the tab is hidden, which
 removes the hidden-tab freeze DQ risk. It can be switched from `TUNE` or from

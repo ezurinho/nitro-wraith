@@ -1053,7 +1053,7 @@
   }
 
   /* ==========================================================================
-   * 11.B AVISOS CON SONIDO (OPCIONAL)
+   * 11.B SOUND ALERTS (OPTIONAL)
    * ========================================================================== */
   // Factory shutdowns: a beep that you have not requested is the most annoying thing a script
   // can do. They are turned on with the "♪" button on the panel (that click is also the gesture

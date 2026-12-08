@@ -18,19 +18,22 @@ const ACCENT = /[áéíóúÁÉÍÓÚñÑüÜ¿¡]/;
 const SPANISH = new Set([
   'al', 'algo', 'alguna', 'alguno', 'ante', 'antes', 'aunque', 'cada', 'como',
   'con', 'cuando', 'de', 'del', 'desde', 'donde', 'dos', 'el', 'ella', 'ellos',
-  'entre', 'era', 'es', 'esa', 'ese', 'eso', 'esta', 'está', 'este', 'esto',
-  'fue', 'hace', 'hacia', 'hasta', 'hay', 'la', 'las', 'lo', 'los', 'mas',
+  'entre', 'era', 'esa', 'ese', 'eso', 'esta', 'está', 'este', 'esto',
+  'fue', 'hace', 'hacia', 'hasta', 'hay', 'la', 'las', 'los', 'mas',
   'más', 'mientras', 'muy', 'otra', 'otro', 'para', 'pero', 'por', 'porque',
   'puede', 'que', 'se', 'ser', 'sin', 'sobre', 'solo', 'sólo', 'son', 'su',
   'sus', 'también', 'tiene', 'todo', 'toda', 'un', 'una', 'unas', 'uno', 'unos',
   'ya',
 ]);
 const STRONG = new Set([
-  'alternando', 'carrera', 'carreras', 'cola', 'cuenta', 'fallo', 'fallos',
-  'navegador', 'objetivo', 'palabra', 'palabras', 'pausa', 'premio', 'puesto',
-  'rango', 'registrada', 'registradas', 'resultado', 'resultados', 'ritmo',
-  'sesion', 'sesión', 'soporte', 'tecla', 'teclado', 'tipador', 'tipadores',
-  'velocidad', 'vivo', 'vivos',
+  'acceso', 'almacenamiento', 'alternando', 'auto-instalacion', 'avisos',
+  'bloqueado', 'bloqueada', 'cancelado', 'carrera', 'carreras', 'cola',
+  'corrupta', 'corrupto', 'cuenta', 'fallo', 'fallos', 'ilegible',
+  'instalacion', 'navegacion', 'navegador', 'objetivo', 'palabra', 'palabras',
+  'pausa', 'preferencia', 'premio', 'puntero', 'puesto', 'rango', 'registrada',
+  'registradas', 'resultado', 'resultados', 'ritmo', 'sesion', 'sesión',
+  'sintetico', 'sonido', 'soporte', 'tecla', 'teclado', 'techo', 'tipador',
+  'tipadores', 'velocidad', 'ventana', 'vivo', 'vivos',
 ]);
 
 function scanBlock(text, startLine, findings) {
@@ -42,10 +45,14 @@ function scanBlock(text, startLine, findings) {
       findings.push(`${number}: accented text ${line.trim().slice(0, 100)}`);
       continue;
     }
-    const cleaned = line.replace(/\bet al\./gi, '').replace(/\bde Jong\b/g, '');
+    const cleaned = line
+      .replace(/\bet al\./gi, '')
+      .replace(/\bal\.\s*\d{4}/gi, '')
+      .replace(/\bde Jong\b/g, '')
+      .replace(/\bsin\s*\(/gi, '');
     const words = cleaned.toLowerCase().match(/[a-záéíóúñü]+/g) || [];
     const hits = words.filter((word) => SPANISH.has(word));
-    if (hits.length >= 2 || words.some((word) => STRONG.has(word))) {
+    if (hits.length >= 1 || words.some((word) => STRONG.has(word))) {
       findings.push(`${number}: Spanish text ${line.trim().slice(0, 100)}`);
     }
   }
@@ -53,6 +60,12 @@ function scanBlock(text, startLine, findings) {
 
 function findingsFor(text) {
   const findings = [];
+  const lines = text.split('\n');
+  for (let index = 0; index < lines.length; index++) {
+    if (ACCENT.test(lines[index])) {
+      findings.push(`${index + 1}: accented text ${lines[index].trim().slice(0, 100)}`);
+    }
+  }
   const ast = espree.parse(text, { ecmaVersion: 'latest', comment: true, loc: true });
   for (const comment of ast.comments || []) {
     scanBlock(comment.value, comment.loc.start.line, findings);
@@ -65,10 +78,8 @@ function findingsFor(text) {
       scanBlock(node.value.raw, node.loc.start.line, findings);
       return;
     }
-    if (node.type === 'Literal' && typeof node.value === 'string') {
-      scanBlock(node.value, node.loc.start.line, findings);
-      return;
-    }
+    // Literal strings are covered by the accent scan above; stopword scanning
+    // them flags bigram tables such as 'es', 'al', 'se', 'de'.
     for (const [key, value] of Object.entries(node)) {
       if (key === 'parent' || key === 'loc' || key === 'range') continue;
       if (Array.isArray(value)) value.forEach(walk);
@@ -76,7 +87,7 @@ function findingsFor(text) {
     }
   };
   walk(ast);
-  return findings;
+  return [...new Set(findings)];
 }
 
 function main() {

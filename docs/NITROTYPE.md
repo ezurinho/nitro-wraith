@@ -51,7 +51,8 @@ does not try to beat the game's limits; it tries to stay inside them.
   keeps the last usable range, retries after two minutes, then relaxes to
   fifteen minutes while the API stays down. Coming online or returning to the
   tab also triggers a read.
-- `TUNE` exposes custom WPM (15 up to one below the account ceiling) and custom
+- `TUNE` exposes custom WPM (15 up to the account top safety margin, under the hard
+ceiling) and custom
   accuracy (96–100). Empty means
   automatic; a value overrides auto calibration and is persisted with the
   exported configuration.

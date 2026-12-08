@@ -637,11 +637,11 @@
     // If the release CDN failed and the notice came from the mirror, the
     // download uses the Gist: the user is not sent to a dead endpoint.
     const url = info && info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
-    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
   }
 
   /* --------------------------------------------------------------------------
-   * Auto-instalacion
+   * Auto-install
    * ------------------------------------------------------------------------ */
   // Detecting a new version does not change the installed copy: Tampermonkey
   // decides that. What the panel can do is chain the notice to the installer:
@@ -712,7 +712,7 @@
     const url = info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
     try {
       window.__ntaAutoUpdateLast = { url, version: info.latest, at: Date.now() };
-    } catch { /* sin acceso */ }
+    } catch { /* no access */ }
     if (typeof noteFlight === 'function') noteFlight('update-install', `v${info.latest}`);
     autoUpdateBlockedUntil = Date.now() + UPDATE_AUTO_COOLDOWN_MS;
     try {
@@ -720,7 +720,7 @@
       location.assign(url);
       return url;
     } catch {
-      try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* bloqueado */ }
+      try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
       return url;
     }
   }
@@ -837,7 +837,7 @@
 
   // Handshake for the dry-run and the bench: the version is published on the
   // window even when this window only runs the queue and paints no panel.
-  try { window.__ntaVersion = VERSION; } catch { /* sin acceso */ }
+  try { window.__ntaVersion = VERSION; } catch { /* no access */ }
 
   // 7.14.0: MANUAL is gone. Only AUTO exists: there is no key, chip or saved
   // value to change mode. "Off" is a STATE (waiting), not a mode, and the
@@ -1024,7 +1024,7 @@
         const key = localStorage.key(i);
         if (key && key.startsWith(DAY_PART_PREFIX)) keys.push(key);
       }
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* blocked storage */ }
     return keys;
   }
 
@@ -1053,12 +1053,12 @@
         // generated on every load, so without this every reload would leave a
         // key forever.
         if (!part || (stamp > 0 && now - stamp > 24 * 3600000)) {
-          try { localStorage.removeItem(key); } catch { /* almacenamiento bloqueado */ }
+          try { localStorage.removeItem(key); } catch { /* blocked storage */ }
           continue;
         }
         mergeDay(day, part);
       }
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* blocked storage */ }
 
     // Account balance saved as a reward by previous versions: it does not fit
     // in a day of races, so the summary is left without that figure.
@@ -1163,7 +1163,7 @@
         const key = localStorage.key(i);
         if (key && key.startsWith(DAY_HIST_PREFIX)) keys.push(key);
       }
-    } catch { /* almacenamiento bloqueado */ }
+    } catch { /* blocked storage */ }
 
     // The signature is the raw text of the parts, not a clock: the panel calls
     // it twice a second and it only needs to parse again when a part changes
@@ -1280,7 +1280,7 @@
           other.updatedAt = Date.now();
           localStorage.setItem(key, JSON.stringify(other));
         }
-      } catch { /* almacenamiento bloqueado */ }
+      } catch { /* blocked storage */ }
     }
 
     disk.set(DAY_PART_KEY, JSON.stringify({ ...part, date: todayKey(), updatedAt: Date.now() }));
