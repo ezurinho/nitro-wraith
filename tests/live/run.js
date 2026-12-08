@@ -2640,9 +2640,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('live passes A/B exports a CSV row with both passes and B minus A',
     compareCsvRows.length === 2
       && compareCsvRows[0] === 'generated_at,a_at,a_races,a_mean_pts,a_sd_pts,a_user,b_at,b_races,b_mean_pts,b_sd_pts,b_user,diff_pts,band_pts'
-      && compareCsvRows[1].includes('2026-11-02T09:00:00.000Z,4,0,0,TestRacer')
-      && compareCsvRows[1].includes('2026-11-02T11:00:00.000Z,3,1,1,TestRacer')
-      && compareCsvRows[1].endsWith(',1,1'),
+      && compareCsvRows[1].includes('2026-11-02T09:00:00.000Z,4,-0.2,0.1,TestRacer')
+      && compareCsvRows[1].includes('2026-11-02T11:00:00.000Z,3,1.1,0.8,TestRacer')
+      && compareCsvRows[1].endsWith(',1.3,0.5'),
     compareCsvRows);
 
   const liveClear = await cdp.evaluate(`(async () => {
@@ -2774,7 +2774,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
   check('live passes card loads the JSON report',
     liveJson.rows === 2 && liveJson.count === '2 stored · 2 accounts'
-      && /\+0 pts/.test(liveJson.text) && /\+1 pts/.test(liveJson.text) && /sd 0/.test(liveJson.text)
+      && /\+<1 pts/.test(liveJson.text) && /sd 5\/100/.test(liveJson.text) && /sd 10\/100/.test(liveJson.text)
       && /Ana/.test(liveJson.text) && /Bob/.test(liveJson.text)
       && liveJson.stored === true,
     liveJson);
