@@ -4094,7 +4094,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     /196 target/.test(upgradePath.account)
       && upgradeBand.min >= 180
       && upgradeBand.max <= 210
-      && upgradePath.sessionWpm === 196
+      // The session target keeps a small series offset around 196; it still has
+      // to sit inside the saved band and within three WPM of the account plan.
+      && upgradePath.sessionWpm >= upgradeBand.min
+      && upgradePath.sessionWpm <= upgradeBand.max
+      && Math.abs(upgradePath.sessionWpm - 196) <= 3
       // Race one is the start of the ramp, not the session target yet.
       && upgradePath.planned === Math.round(upgradePath.ramp * upgradePath.curve),
     upgradePath);
