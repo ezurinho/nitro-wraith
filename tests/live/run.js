@@ -502,8 +502,6 @@ function auditTokensScript({ windowExpr, panelExpr, themes, tokens, cardToken, i
   const round = (value) => Math.round(value * 100) / 100;
 
   const white = { r: 255, g: 255, b: 255, a: 1 };
-  const sheet = over(parse(read('var(--bg-hi)')), over(parse(read('var(--bg-lo)')), white));
-  const card = ${cardToken ? `over(parse(read('var(--card)')), sheet)` : 'sheet'};
   const themeNames = ${JSON.stringify(themes)};
   const tokenNames = ${JSON.stringify(tokens)};
   const previous = panel.dataset.theme;
@@ -511,6 +509,10 @@ function auditTokensScript({ windowExpr, panelExpr, themes, tokens, cardToken, i
 
   for (const theme of themeNames) {
     panel.dataset.theme = theme;
+    // Each theme is measured against its own sheet: a light skin and a dark
+    // skin in the same panel have different backgrounds.
+    const sheet = over(parse(read('var(--bg-hi)')), over(parse(read('var(--bg-lo)')), white));
+    const card = ${cardToken ? `over(parse(read('var(--card)')), sheet)` : 'sheet'};
     if (theme === 'rgb') {
       panel.style.setProperty('animation', 'none', 'important');
       panel.style.setProperty('--nt-hue', '240', 'important');
@@ -1119,14 +1121,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const panelContrast = await cdp.evaluate(auditTokensScript({
     windowExpr: `document.querySelector('iframe').contentWindow`,
     panelExpr: `w.document.getElementById('nt-autotyper-panel').shadowRoot.querySelector('.panel')`,
-    themes: ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'],
+    themes: ['paper', 'carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'],
     tokens: ['--ink', '--ink-2', '--dim', '--dim-2', '--acc', '--acc-2'],
     cardToken: true,
     inkOnAcc: true,
   }));
   const weakPanel = contrastFailures(panelContrast.rows || []);
   check('every theme keeps the panel text above WCAG AA contrast',
-    !panelContrast.missing && (panelContrast.rows || []).length === 78
+    !panelContrast.missing && (panelContrast.rows || []).length === 91
       && weakPanel.length === 0,
     weakPanel.length ? weakPanel : {
       rows: (panelContrast.rows || []).length,
