@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.197 — 2026-12-08
+
+- Do not show a rejected saved profile as the account average.
+
 ## 8.14.196 — 2026-12-08
 
 - Name the band the boot guard keeps and clear a stale rejection.
