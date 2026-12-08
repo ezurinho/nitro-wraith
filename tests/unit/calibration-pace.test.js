@@ -38,6 +38,7 @@ function build(overrides = {}) {
     'sessionTargetBounds',
     'clampSessionTarget',
     'finalTargetFor',
+    'calibrationStep',
     'clampManualTarget',
     'boundRangeToTop',
     'sessionTargetFor',
@@ -232,6 +233,20 @@ test('a 135-average / 230-top account never aims under its average', () => {
   const range = d.wpmRangeFor(target);
   assert.equal(range.center, 197);
   assert.ok(range.min >= 135, `${range.min}-${range.max} must stay above 135`);
+});
+
+test('a saved 61 band at startup paints 197 for a 135/230 account', () => {
+  const d = build({ wpm: { hardCap: 223 } });
+  const step = d.calibrationStep(76, 61, 135, 230);
+  assert.equal(step.target, 197);
+  assert.equal(step.allowLower, true);
+  assert.equal(step.range.min, 191);
+  assert.equal(step.range.max, 203);
+  assert.equal(step.range.center, 197);
+  // A fall keeps the ratchet: the band is not rewritten from a low read.
+  const drop = d.calibrationStep(80, 196, 80, 100);
+  assert.equal(drop.allowLower, false);
+  assert.equal(drop.target, 93);
 });
 
 test('the session ramp starts at the average, rises smoothly and lands on target', () => {
