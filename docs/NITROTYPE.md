@@ -13,7 +13,9 @@ does not try to beat the game's limits; it tries to stay inside them.
   and a 62 top with a 45 average targets 57. The short average, the recent pace
   and the lifetime average act as floors, so the target never aims below what
   the account has typed and a low race cannot drag it downward. The target is
-  clamped above the average and at least two WPM below the top.
+  clamped above the average and at least two WPM below the top. If the top is
+  so close to the average that the margin would fall below it, the session
+  holds the average instead of planning through the margin.
 - A session starts at the account average and climbs to that target over its
   first five races on a smoothstep curve. The engine uses the ramp value itself,
   so the climb is real typing, not a label. After the ramp the target is held
