@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.189
+// @version      8.14.190
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.189';
+  const VERSION = '8.14.190';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -17278,9 +17278,7 @@ function dayCurveAt(at = Date.now()) {
 
   function updateLiveReadout() {
     if (!panel.root || !panel.root.isConnected) return;
-    if (document.hidden) return;
-    if (panel.root.dataset.collapsed === 'true') return;
-    if (!session.startedAt && !session.chars) return;
+    if (!liveReadoutActive(session, document.hidden, panel.root.dataset.collapsed === 'true')) return;
     const measured = session.chars > 0;
     // The 4 Hz tick must obey the same rule as the full repaint: the site's
     // HUD is the headline whenever it is printing, and the engine estimate is
@@ -19273,7 +19271,17 @@ function dayCurveAt(at = Date.now()) {
   const PANEL_SIZE_MIN_WIDTH = 260;
   const PANEL_SIZE_MIN_HEIGHT = 180;
 
-  function panelSizeClamp(width, height, innerWidth, innerHeight) {
+  // The live readout is a 4 Hz DOM pass while a race is running. Once the race
+// has ended the final values are already painted; repainting them four times a
+// second only burns the thread the results screen needs.
+function liveReadoutActive(session, hidden, collapsed) {
+  if (!session || hidden || collapsed) return false;
+  if (!session.startedAt && !session.chars) return false;
+  if (session.endedAt) return false;
+  return true;
+}
+
+function panelSizeClamp(width, height, innerWidth, innerHeight) {
     const maxWidth = Math.max(PANEL_SIZE_MIN_WIDTH, Math.floor(Number(innerWidth) || 0) - 16);
     const maxHeight = Math.max(PANEL_SIZE_MIN_HEIGHT, Math.floor(Number(innerHeight) || 0) - 16);
     return {

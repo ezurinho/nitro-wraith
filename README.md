@@ -2,15 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.189-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.189) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.190-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.190) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.189](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.189)** · 2026-12-08
+**[8.14.190](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.190)** · 2026-12-08
 
-- Remove the duplicate AUTO pill and the XP line from the live panel.
-- Label a manual stop as manual instead of showing a second state.
+- Stop the 4 Hz live readout once a race has ended; the final values are already painted.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.190 — 2026-12-08
+
+- Stop the 4 Hz live readout once a race has ended; the final values are already painted.
+
 ## 8.14.189 — 2026-12-08
 
 - Remove the duplicate AUTO pill and the XP line from the live panel.
