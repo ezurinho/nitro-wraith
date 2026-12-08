@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.180 — 2026-12-08
+
+- Keep the session target and manual field inside their bounds.
+- Make the English gate and manual pace apply for real.
+- Close the pace audit and make the release English-only.
+
 ## 8.14.179 — 2026-12-08
 
 - State the no-headroom and manual target bounds.
