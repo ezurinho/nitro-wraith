@@ -959,7 +959,7 @@
     // the average and a no-headroom account both need that lower value planned
     // as-is; ramping up to `start` would paint a target the race never uses.
     const target = Number(sessionTargetWpm()) || 0;
-    return paceRampTarget(start, target, Number(races) + 1, CONFIG.calibration.rampRaces);
+    return sessionRampTarget(start, target, races, CONFIG.calibration.rampRaces);
   }
 
   // Race pace for one race. The ramp point is the base; the hourly curve and
@@ -973,14 +973,14 @@
     return clamp(Math.round(value + (Number(drift) || 0)), floor, cap);
   }
 
-  function plannedRaceWpmAt(curve = dayCurveAt()) {
+  function plannedRaceWpmAt() {
+    // The session target is the number the panel, the log and the race use. An
+    // hourly multiplier turned a 196 target into ~186; the curve is display-only
+    // now, so every session can actually average its planned target.
     const base = sessionRampWpm();
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    // A manual target is the number the owner asked for: the hourly curve is
-    // for automatic plans only, not a silent multiplier that turns 118 into 112.
-    if (customWpm()) return clamp(Math.round(base), floor, cap);
-    return clamp(Math.round(base * curve), floor, cap);
+    return clamp(Math.round(base), floor, cap);
   }
 
   function plannedRaceWpm() {

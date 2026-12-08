@@ -3902,9 +3902,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && raceDrift.bandFloor === 194 && raceDrift.bandCeil === 198
       && Math.abs(raceDrift.state.wpm
         - (raceDrift.state.planned + raceDrift.state.drift)) <= 2
-      // The first races follow the ramp point, then the clock curve; the
-      // session target is not reached until the ramp ends.
-      && raceDrift.state.planned === Math.round(raceDrift.state.ramp * raceDrift.state.curve)
+      // The first races follow the ramp point; the session target is not
+      // reached until the ramp ends. The clock curve is display-only.
+      && raceDrift.state.planned === Math.round(raceDrift.state.ramp)
       && raceDrift.state.accuracy >= raceDrift.state.accuracyBand.min
       && raceDrift.state.accuracy <= raceDrift.state.accuracyBand.max,
     raceDrift);
@@ -3946,11 +3946,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     calendar.curveNight === 0.95 && calendar.curveNoon === 1
       && calendar.curveRange.every((value) => value >= 0.95 && value <= 1),
     calendar.curveRange);
-  check('the race target follows the clock, the session target does not',
-    calendar.race.planned === Math.round(calendar.race.ramp * calendar.now.curve)
+  check('the race target holds the plan while the clock curve stays display-only',
+    calendar.race.planned === Math.round(calendar.race.ramp)
       && calendar.race.wpm === calendar.race.planned + calendar.race.drift
+      && calendar.race.curve >= 0.95 && calendar.race.curve <= 1
       && calendar.race.sessionWpm > 0,
-    `${calendar.race.ramp} ramp x ${calendar.now.curve} = ${calendar.race.planned}; session ${calendar.race.sessionWpm}`);
+    `${calendar.race.ramp} ramp, curve ${calendar.now.curve} (display only) = ${calendar.race.planned}; session ${calendar.race.sessionWpm}`);
 
   // Cuando el trinquete conserva un rango mas alto, la fila no puede seguir
   // enseñando la media corta como si fuera el objetivo: avg, target y top van
@@ -4105,7 +4106,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && upgradePath.sessionWpm <= upgradeBand.max
       && Math.abs(upgradePath.sessionWpm - 196) <= 3
       // Race one is the start of the ramp, not the session target yet.
-      && upgradePath.planned === Math.round(upgradePath.ramp * upgradePath.curve),
+      && upgradePath.planned === Math.round(upgradePath.ramp),
     upgradePath);
 
   // La otra mitad del reporte: media 130 y top 230 con el rango guardado en

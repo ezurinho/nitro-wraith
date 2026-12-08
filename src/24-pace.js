@@ -214,6 +214,11 @@
   // account's average to the target. The curve is smoothstep, so the first
   // races start near the average, the middle races move fastest, and the last
   // ramp race lands exactly on the target. After that the controller holds.
+  // One production ramp for the session engine and the full-session test.
+  function sessionRampTarget(start, target, races, rampRaces) {
+    return paceRampTarget(start, target, Number(races) + 1, rampRaces);
+  }
+
   function paceRampTarget(start, target, raceNumber, rampRaces) {
     const from = Number(start);
     const to = Number(target);

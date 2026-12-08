@@ -36,7 +36,7 @@ function loadPace(CONFIG) {
     '24-pace.js',
     [
       'sessionTargetFor',
-      'paceRampTarget',
+      'sessionRampTarget',
       'accuracyGoalAt',
       'typingMsForAccepted',
       'acceptedMsForTyping',
@@ -113,10 +113,10 @@ function runProfile(profile) {
   const correction = average(CONFIG.humanize.correctionMs);
 
   for (let number = 1; number <= profile.races; number++) {
-    const planned = pace.paceRampTarget(
+    const planned = pace.sessionRampTarget(
       profile.average,
       sessionTarget,
-      number,
+      number - 1,
       CONFIG.calibration.rampRaces
     );
     raceWpm = planned;

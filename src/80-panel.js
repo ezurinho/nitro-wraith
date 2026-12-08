@@ -558,7 +558,7 @@
   function resetAccuracyTrend(silent = false) {
     accDeltas = [];
     accSampleKey = '';
-    try { disk.remove(ACC_DELTA_KEY); } catch { /* modo privado */ }
+    try { disk.remove(ACC_DELTA_KEY); } catch { /* private mode */ }
     paintAccuracyDelta();
     if (!silent) log('Accuracy model delta cleared; the trend starts fresh.');
   }
@@ -576,7 +576,7 @@
     const delta = Math.round((ours - gameAcc) * 10) / 10;
     accDeltas.push(delta);
     if (accDeltas.length > 20) accDeltas.shift();
-    try { disk.set(ACC_DELTA_KEY, JSON.stringify(accDeltas)); } catch { /* modo privado */ }
+    try { disk.set(ACC_DELTA_KEY, JSON.stringify(accDeltas)); } catch { /* private mode */ }
     paintAccuracyDelta();
     log(`Accuracy model (${source}): ours ${ours.toFixed(1)}% vs game ${gameAcc.toFixed(1)}% -> ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pts.`);
   }
