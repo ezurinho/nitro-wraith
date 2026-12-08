@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.179 — 2026-12-08
+
+- State the no-headroom and manual target bounds.
+- Hold no-headroom accounts at their average and bound manual pace.
+
 ## 8.14.178 — 2026-12-08
 
 - Keep the measured pace honest when the accuracy wave moves.
