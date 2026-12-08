@@ -1721,6 +1721,7 @@
           at.textContent = day.date.slice(5);
 
           const bits = [`${day.races} race${day.races === 1 ? '' : 's'}`];
+          if (day.xp) bits.push(`${Number(day.xp).toLocaleString()} XP`);
           if (day.dq) bits.push(`${day.dq} DQ`);
           if (day.boxes) bits.push(`${day.boxes} box${day.boxes === 1 ? '' : 'es'}`);
           if (day.chKeys && day.chKeys.length) {
