@@ -37,6 +37,7 @@ function build(overrides = {}) {
     'effectivePaceCenter',
     'sessionTargetBounds',
     'clampSessionTarget',
+    'finalTargetFor',
     'clampManualTarget',
     'boundRangeToTop',
     'sessionTargetFor',
@@ -206,6 +207,29 @@ test('every profile target is strictly between its average and top', () => {
     assert.ok(target > profile.average, `${target} must be above ${profile.average}`);
     assert.ok(target <= profile.top - 2, `${target} must keep a safety margin under ${profile.top}`);
   }
+});
+
+test('a 135-average / 230-top account never aims under its average', () => {
+  const d = build({ wpm: { hardCap: 223 } });
+  assert.equal(d.topPaceTarget(230, 135), 197);
+  const center = d.effectivePaceCenter({ wpm: 135, currentWpm: 135, lifetimeWpm: 135, bestWpm: 230 });
+  assert.equal(center.average, 135);
+  assert.equal(center.center, 197);
+  // The old path: a saved 61 band climbed 25% to 76 and the panel painted that
+  // midpoint. The target rule has to overrule it with the account's numbers.
+  assert.equal(d.climbedCenter(61, 197, 1.25), 76);
+  const target = d.finalTargetFor(76, 135, 230);
+  assert.equal(target, 197);
+  assert.ok(target >= 135, `target ${target} landed under the 135 average`);
+  // Without a top read, the average is still the floor and the value stays
+  // whole.
+  const noTop = d.finalTargetFor(76, 135, 0);
+  assert.ok(noTop >= 135, `target ${noTop} landed under the 135 average`);
+  assert.equal(noTop, Math.round(noTop));
+  // The band that reaches the engine sits around the target, above the average.
+  const range = d.wpmRangeFor(target);
+  assert.equal(range.center, 197);
+  assert.ok(range.min >= 135, `${range.min}-${range.max} must stay above 135`);
 });
 
 test('the session ramp starts at the average, rises smoothly and lands on target', () => {
