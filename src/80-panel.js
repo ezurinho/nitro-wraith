@@ -4684,7 +4684,7 @@
       ? Number(liveStats.accuracy) : null;
     if (measured && session.typing && siteWpm === null && !session.siteFallbackNoted) {
       session.siteFallbackNoted = true;
-      log('Site HUD unavailable; the panel and this race use the engine estimate until Nitro Type prints a number.');
+      log('Site HUD unavailable; the panel shows dashes and the engine estimate stays in the race row and log until Nitro Type prints a number.');
     }
     if (siteWpm !== null) {
       session.lastHudWpm = siteWpm;

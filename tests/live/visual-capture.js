@@ -786,6 +786,16 @@ async function capturePanelThemes(cdp, appUrl) {
     const now = Date.now();
     w.localStorage.removeItem('ntQueue:stoppedAt');
     w.localStorage.removeItem('ntQueue:lastStop');
+    // The panel headlines only the site's own numbers. The fixture therefore
+    // provides the same HUD values the screenshot documents; it never asks the
+    // panel to print an engine estimate.
+    const hud = w.document.createElement('div');
+    hud.className = 'dash-metrics';
+    hud.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:200px;height:80px;overflow:hidden;';
+    hud.innerHTML = '<div class="list-item"><span class="tsxs">WPM</span><span class="h4">110</span></div>'
+      + '<div class="list-item"><span class="tsxs">ACC</span><span class="h4">99</span><span class="tsxs">%</span></div>';
+    w.document.body.appendChild(hud);
+    d.hudStats(true);
     d.patchSession({
       races: 128, raceLimit: 310, xp: 1240,
       sumRaces: 128, sumWpm: 13696, sumTarget: 13696, sumAcc: 12633.6,
