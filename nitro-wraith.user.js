@@ -4590,6 +4590,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!panel.refs || !panel.refs.cal) return;
 
     if (!accountStats) accountStats = readPersistedUser();
+    if (accountStats && rejectedRead
+      && Math.round(Number(accountStats.wpm) || 0) === Math.round(Number(rejectedRead.average) || 0)) {
+      // The saved profile is the read that was rejected, not a summary: the card
+      // names the rejection and the known average instead of showing 27 WPM.
+      accountStats = null;
+    }
     // When the recovery floor pushes the target above the short average, the
     // row says so with all three figures together. It used to show "38.0 WPM"
     // next to a 110 target and it looked like the bot was still calibrated to
