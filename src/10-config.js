@@ -887,6 +887,7 @@
     knownPace: 'autoTyperKnownPace',
     paceRejected: 'autoTyperPaceRejected',
     dailyRaces: 'autoTyperDailyRaces',
+    themePaperOnce: 'autoTyperThemePaper',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',

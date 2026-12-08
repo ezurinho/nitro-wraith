@@ -1371,6 +1371,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     knownPace: 'autoTyperKnownPace',
     paceRejected: 'autoTyperPaceRejected',
     dailyRaces: 'autoTyperDailyRaces',
+    themePaperOnce: 'autoTyperThemePaper',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',
@@ -2950,8 +2951,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     const saved = disk.get(KEYS.panelTheme, 'paper');
     // One-time move to the light default. A user who picks any theme later keeps
     // it: the marker is written once, and only a saved Carbon is moved.
-    if (saved === 'carbon' && !disk.get('autoTyperThemePaper', '')) {
-      disk.set('autoTyperThemePaper', '1');
+    if (saved === 'carbon' && !disk.get(KEYS.themePaperOnce, '')) {
+      disk.set(KEYS.themePaperOnce, '1');
       disk.set(KEYS.panelTheme, 'paper');
       return 'paper';
     }
@@ -5011,11 +5012,6 @@ All of this only aims at believable statistics. It is your call and your risk.
     const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
     const target = raceWpm();
 
-    // One count per completed race, keyed by the local day. It survives a
-    // reload and a new tab because it is one localStorage map, and a new day
-    // starts at local midnight without a timer.
-    bumpDailyRaces();
-
     raceHistory.push({
       wpm: Math.round(shownWpm * 10) / 10,
       acc: Math.round(shownAcc),
@@ -5151,6 +5147,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       session.races++;
       session.blockRaces++;
       saveCounters();
+      // One count per measured race, keyed by the local day: it matches the day
+      // summary, survives a reload and a new tab, and a new day starts at local
+      // midnight without a timer. A disqualification is recorded separately and
+      // is not one of these.
+      bumpDailyRaces();
       updatePanel();   // the race row does not wait for the next beat
 
       // The account can change with every race, so its close asks for a new
@@ -12999,6 +13000,18 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-theme="paper"] .ghost,
         .panel[data-theme="paper"] .prog::after,
         .panel[data-theme="paper"] .race-line::after { display: none; }
+        /* No gradient anywhere in the chrome: the mark, the grip, the context
+         * banner and the two progress bars fall back to one solid colour. */
+        .panel[data-theme="paper"] .mark,
+        .panel[data-theme="paper"] .grip,
+        .panel[data-theme="paper"] .context-banner,
+        .panel[data-theme="paper"] .prog i,
+        .panel[data-theme="paper"] .race-line i { background-image: none !important; }
+        .panel[data-theme="paper"] .mark { background: var(--acc-dim); }
+        .panel[data-theme="paper"] .grip { background: var(--line-strong); }
+        .panel[data-theme="paper"] .context-banner { background: #f4f2eb; }
+        .panel[data-theme="paper"] .prog i,
+        .panel[data-theme="paper"] .race-line i { background: var(--acc); }
         .panel[data-theme="paper"] .card { background: #fff; border-color: var(--line); }
         .panel[data-theme="paper"] .rail { background: #faf9f4; }
         .panel[data-theme="paper"] .row .num,

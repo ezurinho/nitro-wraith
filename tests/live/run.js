@@ -4215,6 +4215,21 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('calibration records the script version that produced the range',
     Boolean(collapsedAccount.calVersion), collapsedAccount);
 
+  // The five numbers the owner sees first, with data in them.
+  const heroNumbers = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+    const t = (field) => {
+      const node = s.querySelector('[data-field="' + field + '"]');
+      return node ? node.textContent : null;
+    };
+    return { avg: t('heroAvg'), target: t('heroTarget'), band: t('heroBand'), acc: t('heroAcc') };
+  })()`);
+  check('the first screen shows the account numbers as whole integers',
+    heroNumbers.avg === '120' && heroNumbers.target === '196'
+      && heroNumbers.band === '190-202' && heroNumbers.acc === '99%', heroNumbers);
+
   // Respaldo y trinquete: si el API responde 200 sin medias (solo contadores),
   // la media sale de `persist:nt`, pero una media corta de 108.2 no puede bajar
   // el objetivo que ya estaba en 113-120. La fila auto solo adelanta la lectura;

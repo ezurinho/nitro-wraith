@@ -1410,6 +1410,18 @@
         .panel[data-theme="paper"] .ghost,
         .panel[data-theme="paper"] .prog::after,
         .panel[data-theme="paper"] .race-line::after { display: none; }
+        /* No gradient anywhere in the chrome: the mark, the grip, the context
+         * banner and the two progress bars fall back to one solid colour. */
+        .panel[data-theme="paper"] .mark,
+        .panel[data-theme="paper"] .grip,
+        .panel[data-theme="paper"] .context-banner,
+        .panel[data-theme="paper"] .prog i,
+        .panel[data-theme="paper"] .race-line i { background-image: none !important; }
+        .panel[data-theme="paper"] .mark { background: var(--acc-dim); }
+        .panel[data-theme="paper"] .grip { background: var(--line-strong); }
+        .panel[data-theme="paper"] .context-banner { background: #f4f2eb; }
+        .panel[data-theme="paper"] .prog i,
+        .panel[data-theme="paper"] .race-line i { background: var(--acc); }
         .panel[data-theme="paper"] .card { background: #fff; border-color: var(--line); }
         .panel[data-theme="paper"] .rail { background: #faf9f4; }
         .panel[data-theme="paper"] .row .num,

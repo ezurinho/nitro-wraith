@@ -174,8 +174,8 @@
     const saved = disk.get(KEYS.panelTheme, 'paper');
     // One-time move to the light default. A user who picks any theme later keeps
     // it: the marker is written once, and only a saved Carbon is moved.
-    if (saved === 'carbon' && !disk.get('autoTyperThemePaper', '')) {
-      disk.set('autoTyperThemePaper', '1');
+    if (saved === 'carbon' && !disk.get(KEYS.themePaperOnce, '')) {
+      disk.set(KEYS.themePaperOnce, '1');
       disk.set(KEYS.panelTheme, 'paper');
       return 'paper';
     }
