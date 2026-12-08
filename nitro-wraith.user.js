@@ -2419,12 +2419,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
     const bounds = sessionTargetBounds(avg, best);
+    // The account target may sit exactly on the average; the +1 in
+    // sessionTargetBounds only applies to a race drawn between average and top.
+    const floor = Math.max(wpmInt(CONFIG.calibration.minWpm) || 15, Math.ceil(avg));
     const wanted = Math.max(
       Number(target) || 0,
       avg > 0 ? Math.ceil(avg) : 0,
       topPaceTarget(best, avg)
     );
-    return clamp(Math.round(wanted), bounds.floor, bounds.ceiling);
+    return clamp(Math.round(wanted), Math.min(floor, bounds.ceiling), bounds.ceiling);
   }
 
   // A manual target may go below the account average (that is the point of the
