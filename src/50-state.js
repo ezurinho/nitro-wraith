@@ -357,7 +357,7 @@
         ? `${Math.round(daily.xp).toLocaleString()}/${daily.xpCap.toLocaleString()} XP`
         : '',
     ].filter(Boolean).join(' · ');
-    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${accInt(avg.acc)}%${dq}${day ? ` · today ${day}` : ''}`;
+    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${Math.round(dev)}%) · ${accInt(avg.acc)}%${dq}${day ? ` · today ${day}` : ''}`;
   }
 
   // A normal gap between races is a few seconds; more than 90 s is a break, a

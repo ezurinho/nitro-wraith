@@ -239,7 +239,7 @@
       frozenAt = 0;
       noteAfkResume(frozenFor);
       noteFlight('resume', `${Math.round(frozenFor / 1000)} s frozen`);
-      log(`Browser resumed after ${(frozenFor / 1000).toFixed(1)} s frozen; rechecking the race.`);
+      log(`Browser resumed after ${Math.round(frozenFor / 1000)} s frozen; rechecking the race.`);
       syncKeepAlive();
       updatePanel();
       if (typeof paintConfig === 'function') paintConfig();

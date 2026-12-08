@@ -668,7 +668,7 @@
         CONFIG.queue.continueLongChance,
         CONFIG.queue.continueLongMs
       );
-      queueLog(`Button «${normalize(button.textContent)}»: pressing in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Button «${normalize(button.textContent)}»: pressing in ${Math.round(delay / 1000)}s.`);
 
       continueTimer = later(async () => {
         const pressed = await runTabAction('continue', () => {
@@ -1156,7 +1156,7 @@
         if (!pressed) queueLog('Another tab has the turn; the race waits.');
       }, delay);
 
-      queueLog(`Garage: «Race Now» in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Garage: «Race Now» in ${Math.round(delay / 1000)}s.`);
     }
 
     function clearRaceNow() {
@@ -2366,7 +2366,7 @@
       // It is not called `session`: it shadowed the module session object.
       const info = sessionInfo();
       const stop = stoppedInfo();
-      const avg = day.races > 0 ? (day.sumWpm / day.races).toFixed(1) : null;
+      const avg = day.races > 0 ? (day.sumWpm / day.races) : null;
 
       return [
         `Nitro Type autotyper ${VERSION} · queue diagnostic`,
@@ -2725,7 +2725,7 @@
       });
       setHidden(qpanel.paceRow, !armed || !paceNow.ready || paceNow.races === 0);
       if (paceNow.ready && paceNow.races > 0) {
-        setText(qpanel.pace, `${paceNow.racesPerHour.toFixed(1)}/h · ${Math.round(paceNow.idleMinutes)} idle min`);
+        setText(qpanel.pace, `${Math.round(paceNow.racesPerHour)}/h · ${Math.round(paceNow.idleMinutes)} idle min`);
         setTitle(qpanel.paceRow, `Last 60 minutes: ${paceNow.races} measured race${paceNow.races === 1 ? '' : 's'} and ${Math.round(paceNow.idleMinutes)} minutes not racing while the queue was armed. Breaks and waiting count as idle; local only.`);
       }
 
@@ -2734,12 +2734,12 @@
         const target = day.races > 0 ? day.sumTarget / day.races : 0;
 
         setText(qpanel.dayRaces, day.races > 0
-          ? `${day.races} · ${avg.toFixed(1)} wpm`
+          ? `${day.races} · ${Math.round(avg)} wpm`
           : 'no races yet');
         setTitle(qpanel.dayRow, [
           `Since midnight: ${day.races} race${day.races === 1 ? '' : 's'}`,
-          day.races > 0 ? `${avg.toFixed(1)} wpm avg (target ${Math.round(target)})` : null,
-          day.best > 0 ? `best ${day.best.toFixed(1)}` : null,
+          day.races > 0 ? `${Math.round(avg)} wpm avg (target ${Math.round(target)})` : null,
+          day.best > 0 ? `best ${Math.round(day.best)}` : null,
           day.cash > 0 ? `$${Math.round(day.cash).toLocaleString('en-US')} in race prizes` : null,
           day.firstAt ? `${clockText(day.firstAt)}–${clockText(day.lastAt)}` : null,
         ].filter(Boolean).join(' · ') + '.');
@@ -2950,7 +2950,7 @@
       const total = raceNowDelay || 1;
       const leftMs = Math.max(0, raceNowAt - Date.now());
       const progress = raceNowTimer ? Math.max(0, Math.min(100, (1 - leftMs / total) * 100)) : 0;
-      const progressText = progress.toFixed(1);
+      const progressText = String(Math.round(progress));
       if (qpanel.raceRow.style.getPropertyValue('--race-progress') !== progressText) {
         qpanel.raceRow.style.setProperty('--race-progress', progressText);
       }
@@ -3585,7 +3585,7 @@
       const remaining = Math.max(0, total - loginReloadBudget().length);
       const budget = `${remaining}/${total} reload${total === 1 ? '' : 's'} left`;
       return left > 0
-        ? `Reloading to sign in with ${label} in ${(left / 1000).toFixed(1)}s… · ${budget}`
+        ? `Reloading to sign in with ${label} in ${Math.round(left / 1000)}s… · ${budget}`
         : `Reloading to sign in with ${label}… · ${budget}`;
     }
 
@@ -3914,7 +3914,7 @@
         location.reload();
       }, delay);
 
-      queueLog(`Login: ${why}; reloading in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Login: ${why}; reloading in ${Math.round(delay / 1000)}s.`);
     }
 
     window.__ntaDebug.loginTarget = () => {
@@ -4118,7 +4118,7 @@
         dispatchClick(button);
       }, delay);
 
-      queueLog(`Login: pressing «${controlLabel(button)}» in ${(delay / 1000).toFixed(1)}s.`);
+      queueLog(`Login: pressing «${controlLabel(button)}» in ${Math.round(delay / 1000)}s.`);
     }
 
     // Return from an automatic re-login: if the bot was running when the
@@ -4272,7 +4272,7 @@
       dqPressTries += 1;
       const tries = dqPressTries;
       const delay = humanDelay(CONFIG.queue.dqModalDelayMs);
-      queueLog(`Disqualification modal: «${normalize(target.textContent)}» in ${(delay / 1000).toFixed(1)}s${tries > 1 ? ` (try ${tries})` : ''}.`);
+      queueLog(`Disqualification modal: «${normalize(target.textContent)}» in ${Math.round(delay / 1000)}s${tries > 1 ? ` (try ${tries})` : ''}.`);
 
       dqPressTimer = later(() => {
         dqPressTimer = null;

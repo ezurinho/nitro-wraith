@@ -346,7 +346,7 @@
       wpm: Number.isFinite(item.wpm) ? wpmInt(item.wpm) : '—',
       target: Number.isFinite(item.target) ? wpmInt(item.target) : '—',
       deviation: Number.isFinite(item.wpm) && Number.isFinite(item.target) && item.target > 0
-        ? `${item.wpm >= item.target ? '+' : ''}${(((item.wpm - item.target) / item.target) * 100).toFixed(1)}%`
+        ? `${item.wpm >= item.target ? '+' : ''}${Math.round(((item.wpm - item.target) / item.target) * 100)}%`
         : '—',
       accuracy: Number.isFinite(item.acc) ? accInt(item.acc) : '—',
       dq: item.dq,
@@ -374,7 +374,8 @@
 
   // One format for a model Δ figure: always signed with two decimals.
   function signedPts(value) {
-    return `${value >= 0 ? '+' : ''}${value.toFixed(2)}`;
+    const sign = value >= 0 ? '+' : '-';
+    return `${sign}${Math.abs(value) < 1 ? '<1' : Math.round(Math.abs(value))}`;
   }
 
   // The latest pass against the mean of the earlier ones. Returns null when
@@ -468,16 +469,16 @@
         new Date().toISOString(),
         at(pair.a.at),
         pair.a.races,
-        Number.isFinite(pair.a.mean) ? pair.a.mean.toFixed(2) : '',
-        Number.isFinite(pair.a.sd) ? pair.a.sd.toFixed(2) : '',
+        Number.isFinite(pair.a.mean) ? Math.round(pair.a.mean) : '',
+        Number.isFinite(pair.a.sd) ? Math.round(pair.a.sd) : '',
         pair.a.user || '',
         at(pair.b.at),
         pair.b.races,
-        Number.isFinite(pair.b.mean) ? pair.b.mean.toFixed(2) : '',
-        Number.isFinite(pair.b.sd) ? pair.b.sd.toFixed(2) : '',
+        Number.isFinite(pair.b.mean) ? Math.round(pair.b.mean) : '',
+        Number.isFinite(pair.b.sd) ? Math.round(pair.b.sd) : '',
         pair.b.user || '',
-        pair.diff.toFixed(2),
-        LIVE_DRIFT_LIMIT.toFixed(2),
+        Math.round(pair.diff),
+        Math.round(LIVE_DRIFT_LIMIT),
       ],
     ];
     return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
@@ -656,8 +657,8 @@
       const bits = [];
       if (showAccount) bits.push(String(pass.user || '').trim() || 'unknown');
       bits.push(`${pass.races} race${pass.races === 1 ? '' : 's'}`);
-      if (Number.isFinite(pass.mean)) bits.push(`${pass.mean >= 0 ? '+' : ''}${pass.mean.toFixed(2)} pts`);
-      if (Number.isFinite(pass.sd)) bits.push(`sd ${pass.sd.toFixed(2)}`);
+      if (Number.isFinite(pass.mean)) bits.push(`${pass.mean >= 0 ? '+' : ''}${Math.round(pass.mean)} pts`);
+      if (Number.isFinite(pass.sd)) bits.push(`sd ${Math.round(pass.sd)}`);
       if (pass.outside) bits.push(`${pass.outside}/${pass.samples || '?'} outside`);
       mid.textContent = bits.join(' · ');
       if (pass.deltas) {
@@ -688,7 +689,7 @@
         setGood(panel.refs.liveDrift, Math.abs(trend.drift) <= LIVE_DRIFT_LIMIT);
         panel.refs.liveDriftRow.title = `Latest pass ${signedPts(trend.latest)} pts vs ${signedPts(trend.avg)} pts average`
           + ` of the previous ${trend.count} pass${trend.count === 1 ? '' : 'es'}`
-          + ` · drift ${Math.abs(trend.drift).toFixed(2)} pts (band ±${LIVE_DRIFT_LIMIT})`;
+          + ` · drift ${Math.round(Math.abs(trend.drift))} pts (band ±${LIVE_DRIFT_LIMIT})`;
       }
     }
 
@@ -717,9 +718,11 @@
       const high = Boolean(spread && spread.sd > LIVE_SPREAD_LIMIT);
       panel.refs.liveSpreadRow.style.display = high ? 'flex' : 'none';
       if (high) {
-        setText(panel.refs.liveSpread, `sd ${spread.sd.toFixed(2)} · ${spread.races} races`);
+        const sdText = spread.sd < 1 ? `${Math.round(spread.sd * 100)}/100` : String(Math.round(spread.sd));
+        setText(panel.refs.liveSpread, `sd ${sdText} · ${spread.races} races`);
         setGood(panel.refs.liveSpread, false);
-        panel.refs.liveSpreadRow.title = `Latest ${spread.races}-race block: sd ${spread.sd.toFixed(2)} pts > ${LIVE_SPREAD_LIMIT.toFixed(2)}`
+        const limitText = LIVE_SPREAD_LIMIT < 1 ? `${Math.round(LIVE_SPREAD_LIMIT * 100)}/100` : String(Math.round(LIVE_SPREAD_LIMIT));
+        panel.refs.liveSpreadRow.title = `Latest ${spread.races}-race block: sd ${sdText} pts > ${limitText}`
           + ' · the block is too scattered';
       }
     }
@@ -736,7 +739,7 @@
         panel.refs.liveCompareRow.title =
           `${String(pair.previous.at).slice(0, 16).replace('T', ' ')} ${signedPts(pair.previous.mean)} pts`
           + ` → ${String(pair.latest.at).slice(0, 16).replace('T', ' ')} ${signedPts(pair.latest.mean)} pts`
-          + ` · ${Math.abs(pair.diff).toFixed(2)} pts move (band ±${LIVE_DRIFT_LIMIT})`;
+          + ` · ${Math.round(Math.abs(pair.diff))} pts move (band ±${LIVE_DRIFT_LIMIT})`;
       }
     }
 
@@ -792,7 +795,7 @@
 
       if (spread && spread.sd > LIVE_SPREAD_LIMIT) {
         log(`Live passes: the latest ${spread.races}-race block is too scattered`
-          + ` (sd ${spread.sd.toFixed(2)} pts > ${LIVE_SPREAD_LIMIT.toFixed(2)}); check the block before adding more races.`);
+          + ` (sd ${Math.round(spread.sd)} pts > ${Math.round(LIVE_SPREAD_LIMIT)}); check the block before adding more races.`);
       }
 
       if (streak) {
