@@ -2389,6 +2389,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       avg > 0 ? Math.ceil(avg) + 1 : 0
     );
     const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
+    // No headroom means the safety margin sits at or below the average. The
+    // account cannot be aimed higher without breaking the top margin, so the
+    // only legal plan is the average itself. This is not a ramp target: the
+    // session holds where the account already is.
+    if (avg > 0 && ceiling <= avg) return { floor: avg, ceiling: avg };
     return { floor, ceiling: Math.max(floor, ceiling) };
   }
 
@@ -2399,10 +2404,27 @@ All of this only aims at believable statistics. It is your call and your risk.
     return clamp(Math.round(target), bounds.floor, bounds.ceiling);
   }
 
+  // A manual target may go below the account average (that is the point of the
+  // override) but still cannot cross the top's safety margin.
+  function clampManualTarget(value, top) {
+    const target = Number(value);
+    if (!Number.isFinite(target) || target <= 0) return 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
+    const floor = wpmInt(CONFIG.calibration.minWpm) || 15;
+    const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
+    return clamp(Math.round(target), floor, Math.max(floor, ceiling));
+  }
+
   // One session target: the account formula decides the target, the saved
   // series only supplies a small deterministic offset (at most 3 WPM) so two
   // sessions do not aim at the same integer without leaving the account bounds.
-  function sessionTargetFor(seriesTarget, average, top, reference = 0) {
+  function sessionTargetFor(seriesTarget, average, top, reference = 0, manualTarget = 0) {
+    const manual = Number(manualTarget);
+    if (Number.isFinite(manual) && manual > 0) {
+      return clampManualTarget(manual, top);
+    }
     const bounds = sessionTargetBounds(average, top);
     const base = topPaceTarget(top, average);
     const anchor = Number(reference) > 0 ? Number(reference) : (base || 0);
@@ -2415,6 +2437,24 @@ All of this only aims at believable statistics. It is your call and your risk.
   // The race row is written before `session.races` advances. Once the counter
   // moves, `raceWpm()` points at the next ramp step, so the finish path must
   // calibrate against the target saved on that row.
+  // One accuracy model for the engine and the live sample. `accuracy` is a
+  // percentage; `correctionMs` is the pause after a wrong key. The engine needs
+  // the typing interval that fits an accepted-character budget, the sample needs
+  // the accepted time that results from a measured typing interval.
+  function mistakeRate(accuracy) {
+    return clamp(1 - Number(accuracy) / 100, 0, 0.3);
+  }
+
+  function typingMsForAccepted(acceptedMs, accuracy, correctionMs) {
+    const mistakes = mistakeRate(accuracy);
+    return (Number(acceptedMs) - mistakes * Number(correctionMs)) / (1 + mistakes);
+  }
+
+  function acceptedMsForTyping(typingMs, accuracy, correctionMs) {
+    const mistakes = mistakeRate(accuracy);
+    return Number(typingMs) * (1 + mistakes) + mistakes * Number(correctionMs);
+  }
+
   function raceTargetFromRow(row, fallback) {
     const saved = Number(row && row.target);
     if (Number.isFinite(saved) && saved > 0) return Math.round(saved);
@@ -3725,7 +3765,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         log('Custom accuracy cleared; keeping the current automatic range.');
       }
     }
-    profile.accuracy = series(KEYS.accSeries, CONFIG.sessions, CONFIG.accuracy.min, CONFIG.accuracy.max);
+    profile.accuracy = accuracySeriesForProfile();
     paintConfig();
     paintCalibration();
     updatePanel();
@@ -4142,15 +4182,18 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (session.races === 0) {
         const average = pace.average || accountPaceAverage;
         if (average > 0) session.paceStartWpm = average;
-        const chosen = manualWpm || sessionTargetFor(
+        const chosen = sessionTargetFor(
           profile.targetWPM,
           average,
           stats && stats.bestWpm,
-          calibratedRange && calibratedRange.center
+          calibratedRange && calibratedRange.center,
+          manualWpm
         );
         if (chosen) session.paceTargetWpm = chosen;
       } else {
-        const bounded = clampSessionTarget(session.paceTargetWpm, accountPaceAverage, stats && stats.bestWpm);
+        const bounded = manualWpm
+          ? clampManualTarget(session.paceTargetWpm, stats && stats.bestWpm)
+          : clampSessionTarget(session.paceTargetWpm, accountPaceAverage, stats && stats.bestWpm);
         if (bounded) session.paceTargetWpm = bounded;
       }
       session.paceAccuracy = clamp(
@@ -6279,7 +6322,8 @@ function dayCurveAt(at = Date.now()) {
       profile && profile.targetWPM,
       accountPaceAverage,
       accountStats && accountStats.bestWpm,
-      calibratedRange && calibratedRange.center
+      calibratedRange && calibratedRange.center,
+      customWpm()
     ) || Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
     paceAccuracy: clamp(
       Number(profile && profile.accuracyGoal) || 0,
@@ -7034,8 +7078,8 @@ function dayCurveAt(at = Date.now()) {
     // correction pause. With p mistakes per correct character, T = d(1 + p) + p*c,
     // hence d = (T - p*c) / (1 + p). Without this the measured WPM drops ~8% at
     // 97% accuracy, because the old discount was a flat 1%.
-    const p = clamp(1 - raceAccuracyGoal() / 100, 0, 0.3);
     const correction = average(CONFIG.humanize.correctionMs);
+    const typingBudget = typingMsForAccepted(correctMs, raceAccuracyGoal(), correction);
     // trim: auto-calibration factor (see autocalibrate). 1 = as configured.
     // Mismo suelo que en autocalibrate y por el mismo motivo: como el trim
     // multiplica el retardo, el valor que puede pasarse del techo es el BAJO
@@ -7047,7 +7091,7 @@ function dayCurveAt(at = Date.now()) {
     // average out or the race runs slower than the target. The old fixed 8.8 ms
     // discount overcorrected every lesson; this one is measured on the lesson
     // being typed.
-    const motor = ((correctMs - p * correction) / (1 + p) - pausePerChar) * trim;
+    const motor = (typingBudget - pausePerChar) * trim;
     // Tras un susto (una DQ o un hueco del guardia) las siguientes carreras se
     // escriben un poco mas despacio: es lo que hace una persona a la que acaban
     // de descalificar, y ademas deja un margen extra bajo el techo.
@@ -7596,7 +7640,8 @@ function dayCurveAt(at = Date.now()) {
       profile.targetWPM,
       average,
       top,
-      calibratedRange && calibratedRange.center
+      calibratedRange && calibratedRange.center,
+      customWpm()
     );
     session.paceStartWpm = average || target || profile.targetWPM;
     session.paceTargetWpm = target || Math.max(session.paceStartWpm, profile.targetWPM);
@@ -13106,9 +13151,11 @@ function dayCurveAt(at = Date.now()) {
     // pace high, especially outside the 98-99% band. This is the same budget
     // `baseDelay` uses, measured on the sample cadence.
     const accuracy = clamp(raceAccuracyGoal(), 50, 100);
-    const mistakes = clamp(1 - accuracy / 100, 0, 0.3);
-    const correction = average(CONFIG.humanize.correctionMs);
-    const acceptedMsPerChar = msPerChar * (1 + mistakes) + mistakes * correction;
+    const acceptedMsPerChar = acceptedMsForTyping(
+      msPerChar,
+      accuracy,
+      average(CONFIG.humanize.correctionMs)
+    );
     return {
       target: wpm,
       keys: count,

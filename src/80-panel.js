@@ -1082,9 +1082,11 @@
     // pace high, especially outside the 98-99% band. This is the same budget
     // `baseDelay` uses, measured on the sample cadence.
     const accuracy = clamp(raceAccuracyGoal(), 50, 100);
-    const mistakes = clamp(1 - accuracy / 100, 0, 0.3);
-    const correction = average(CONFIG.humanize.correctionMs);
-    const acceptedMsPerChar = msPerChar * (1 + mistakes) + mistakes * correction;
+    const acceptedMsPerChar = acceptedMsForTyping(
+      msPerChar,
+      accuracy,
+      average(CONFIG.humanize.correctionMs)
+    );
     return {
       target: wpm,
       keys: count,

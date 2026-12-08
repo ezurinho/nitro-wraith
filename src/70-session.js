@@ -148,7 +148,8 @@
       profile.targetWPM,
       average,
       top,
-      calibratedRange && calibratedRange.center
+      calibratedRange && calibratedRange.center,
+      customWpm()
     );
     session.paceStartWpm = average || target || profile.targetWPM;
     session.paceTargetWpm = target || Math.max(session.paceStartWpm, profile.targetWPM);
