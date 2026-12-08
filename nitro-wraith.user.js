@@ -2507,14 +2507,18 @@ All of this only aims at believable statistics. It is your call and your risk.
     // The automatic path also never drops under the average: when that leaves
     // no room, the band collapses on the average.
     let min = Math.min(range.min, ceiling);
-    if (lower && min < lower) min = lower;
     let max = Math.min(range.max, ceiling);
     if (max < min) max = min;
-    return {
-      min,
-      max,
-      center: clamp(Number(range.center) || max, min, max),
-    };
+    let center = clamp(Number(range.center) || max, min, max);
+    // The average is the floor of the centre, not of the band's minimum: a
+    // 114-126 band around a 120 target is valid. Only when the top clamp cuts
+    // the centre under the average does the band collapse on the average.
+    if (lower && center < lower) {
+      min = lower;
+      max = lower;
+      center = lower;
+    }
+    return { min, max, center };
   }
 
   function clampManualTarget(value, top) {
@@ -17711,7 +17715,11 @@ function dayCurveAt(at = Date.now()) {
     const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
     const target = Number(accountStats && accountStats.targetWpm)
       || Number(calibratedRange && calibratedRange.center) || 0;
-    const band = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
+    const band = calibratedRange
+      ? (calibratedRange.min === calibratedRange.max
+        ? String(calibratedRange.min)
+        : `${calibratedRange.min}-${calibratedRange.max}`)
+      : '—';
     setText(panel.refs.heroLive, live);
     setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');

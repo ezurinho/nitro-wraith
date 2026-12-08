@@ -1126,7 +1126,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       + String(now.getMonth() + 1).padStart(2, '0') + '-'
       + String(now.getDate()).padStart(2, '0');
     w.localStorage.setItem('autoTyperDailyRaces', JSON.stringify({ [key]: 7 }));
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+    await new Promise((resolve) => setTimeout(resolve, 150));
     const t = (field) => {
       const node = s.querySelector('[data-field="' + field + '"]');
       return node ? node.textContent : null;

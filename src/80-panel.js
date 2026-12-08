@@ -4649,7 +4649,11 @@
     const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
     const target = Number(accountStats && accountStats.targetWpm)
       || Number(calibratedRange && calibratedRange.center) || 0;
-    const band = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
+    const band = calibratedRange
+      ? (calibratedRange.min === calibratedRange.max
+        ? String(calibratedRange.min)
+        : `${calibratedRange.min}-${calibratedRange.max}`)
+      : '—';
     setText(panel.refs.heroLive, live);
     setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');

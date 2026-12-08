@@ -165,14 +165,18 @@
     // The automatic path also never drops under the average: when that leaves
     // no room, the band collapses on the average.
     let min = Math.min(range.min, ceiling);
-    if (lower && min < lower) min = lower;
     let max = Math.min(range.max, ceiling);
     if (max < min) max = min;
-    return {
-      min,
-      max,
-      center: clamp(Number(range.center) || max, min, max),
-    };
+    let center = clamp(Number(range.center) || max, min, max);
+    // The average is the floor of the centre, not of the band's minimum: a
+    // 114-126 band around a 120 target is valid. Only when the top clamp cuts
+    // the centre under the average does the band collapse on the average.
+    if (lower && center < lower) {
+      min = lower;
+      max = lower;
+      center = lower;
+    }
+    return { min, max, center };
   }
 
   function clampManualTarget(value, top) {
