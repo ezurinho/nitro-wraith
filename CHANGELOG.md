@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.178 — 2026-12-08
+
+- Keep the measured pace honest when the accuracy wave moves.
+- Keep the session plan inside the account and calibrate each race against its own target.
+
 ## 8.14.177 — 2026-12-07
 
 - Keep the visual target pin on the session snapshot.
