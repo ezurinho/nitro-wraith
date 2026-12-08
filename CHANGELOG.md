@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.193 — 2026-12-08
+
+- Paint no target when the profile has no average or top.
+
 ## 8.14.192 — 2026-12-08
 
 - Share one calibration rule between startup and account reads.
