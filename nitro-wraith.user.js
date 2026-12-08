@@ -5188,16 +5188,16 @@ All of this only aims at believable statistics. It is your call and your risk.
         new Date().toISOString(),
         at(pair.a.at),
         pair.a.races,
-        Number.isFinite(pair.a.mean) ? Math.round(pair.a.mean) : '',
-        Number.isFinite(pair.a.sd) ? Math.round(pair.a.sd) : '',
+        Number.isFinite(pair.a.mean) ? pair.a.mean : '',
+        Number.isFinite(pair.a.sd) ? pair.a.sd : '',
         pair.a.user || '',
         at(pair.b.at),
         pair.b.races,
-        Number.isFinite(pair.b.mean) ? Math.round(pair.b.mean) : '',
-        Number.isFinite(pair.b.sd) ? Math.round(pair.b.sd) : '',
+        Number.isFinite(pair.b.mean) ? pair.b.mean : '',
+        Number.isFinite(pair.b.sd) ? pair.b.sd : '',
         pair.b.user || '',
-        Math.round(pair.diff),
-        Math.round(LIVE_DRIFT_LIMIT),
+        pair.diff,
+        LIVE_DRIFT_LIMIT,
       ],
     ];
     return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
@@ -5376,8 +5376,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       const bits = [];
       if (showAccount) bits.push(String(pass.user || '').trim() || 'unknown');
       bits.push(`${pass.races} race${pass.races === 1 ? '' : 's'}`);
-      if (Number.isFinite(pass.mean)) bits.push(`${pass.mean >= 0 ? '+' : ''}${Math.round(pass.mean)} pts`);
-      if (Number.isFinite(pass.sd)) bits.push(`sd ${Math.round(pass.sd)}`);
+      if (Number.isFinite(pass.mean)) bits.push(`${signedPts(pass.mean)} pts`);
+      if (Number.isFinite(pass.sd)) bits.push(`sd ${wholeUnit(pass.sd)}`);
       if (pass.outside) bits.push(`${pass.outside}/${pass.samples || '?'} outside`);
       mid.textContent = bits.join(' · ');
       if (pass.deltas) {
