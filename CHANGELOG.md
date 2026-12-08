@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.192 — 2026-12-08
+
+- Share one calibration rule between startup and account reads.
+
 ## 8.14.191 — 2026-12-08
 
 - Let the account target sit exactly on the average.
