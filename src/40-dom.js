@@ -20,6 +20,27 @@
     );
   }
 
+  // The race component above the typing input owns the clock Nitro Type uses:
+  // `startStamp` opens at the lights and `secs` is the race timer. Reading it is
+  // how the engine stops comparing its first-key clock with the site's clock.
+  function findRaceState() {
+    const container = document.querySelector('div.dash-copyContainer')
+      || document.querySelector('[class*="copyContainer"]');
+    if (!container) return null;
+
+    let fiber = getFiber(container);
+    let depth = 0;
+    while (fiber && depth++ < 100) {
+      const node = fiber.stateNode;
+      const state = node && node.state;
+      if (state && Number.isFinite(Number(state.startStamp)) && Number(state.startStamp) > 0) {
+        return state;
+      }
+      fiber = fiber.return;
+    }
+    return null;
+  }
+
   function findTypingApp() {
     const container = document.querySelector('div.dash-copyContainer')
       || document.querySelector('[class*="copyContainer"]');

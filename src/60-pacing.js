@@ -219,9 +219,12 @@
     // bench tests).
     if (!Number.isFinite(delay)) return baseDelay(forWpm, pausePerCharFor(content));
 
+    // The site's own result corrects the whole interval (base, word pauses and
+    // punctuation) when Nitro Type measures slower or faster than planned.
+    const siteScale = clamp(Number(session.siteDelayScale) || 1, 0.65, 2);
     // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
     // add up to exactly the time it would take to type what it skipped.
-    return clamp(delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread, 10, 4000);
+    return clamp((delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread) * siteScale, 10, 4000);
   }
 
   /* ==========================================================================
@@ -415,7 +418,7 @@
    * ========================================================================== */
   function logStart() {
     log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
-    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${sessionTargetAccuracy().toFixed(1)}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
+    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${accInt(sessionTargetAccuracy())}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
     log(`LEGIT pace · ${baseDelay().toFixed(1)} ms/char base · trim x${session.trim.toFixed(2)} · mode AUTO`);
   }
 
@@ -426,6 +429,6 @@
 
     const wpm = wpmNow();
     if (!wpm) return;
-    log(`WPM ${wpmInt(wpm)}/${raceWpm()} (session ${sessionTargetWpm()}, ramp ${Math.min(session.races + 1, CONFIG.calibration.rampRaces)}/${CONFIG.calibration.rampRaces}) · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%) · ${session.chars} keys`);
+    log(`WPM ${wpmInt(wpm)}/${raceWpm()} (session ${sessionTargetWpm()}, ramp ${Math.min(session.races + 1, CONFIG.calibration.rampRaces)}/${CONFIG.calibration.rampRaces}) · accuracy ${accInt(accuracyNow())}% (race ${accInt(raceAccuracyGoal())}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%) · ${session.chars} keys`);
   }
 

@@ -498,7 +498,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     wpm: { min: 104, max: 117, hardCap: 120 },
     // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
     // band itself is derived from the account average and its last races.
-    accuracy: { min: 96, max: 98 },
+    accuracy: { min: 88, max: 98 },
     sessions: 10,
 
     // Auto-calibration of the balanced profile against the account's real
@@ -1877,6 +1877,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     const number = Number(value);
     return Number.isFinite(number) ? Math.round(number) : 0;
   };
+  // Accuracy is a whole percentage in every surface. Percentages of deviation
+  // keep their decimal, where the decimal carries the comparison.
+  const accInt = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.round(number) : 0;
+  };
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -2469,6 +2475,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     return (Number(acceptedMs) - mistakes * Number(correctionMs)) / (1 + mistakes);
   }
 
+  // Closed-loop delay correction from the site's own result. The site is the
+  // only measurement that says whether the interval produced the intended WPM;
+  // one race moves at most 30% down and 35% up, and the scale is bounded so a
+  // misread result cannot turn the bot into a machine or freeze it.
+  function siteDelayScaleStep(current, siteWpm, targetWpm) {
+    const now = clamp(Number(current) || 1, 0.65, 2);
+    const site = Number(siteWpm);
+    const target = Number(targetWpm);
+    if (!(site > 0) || !(target > 0)) return now;
+    const want = now * (site / target);
+    return clamp(clamp(want, now * 0.7, now * 1.35), 0.65, 2);
+  }
+
   function acceptedMsForTyping(typingMs, accuracy, correctionMs) {
     const mistakes = mistakeRate(accuracy);
     return Number(typingMs) * (1 + mistakes) + mistakes * Number(correctionMs);
@@ -2566,8 +2585,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   // variable one gets a wider band. The game pays no accuracy bonus below 96%,
   // so that stays the floor unless a custom value says otherwise.
   function accuracyBandFor(value, history = [], options = {}) {
-    const floor = clamp(Number(options.floor) || 96, 0, 100);
-    const ceiling = clamp(Number(options.ceiling) || 99, floor + 1, 100);
+    const floor = clamp(Number(options.floor) || 88, 0, 100);
+    const ceiling = clamp(Number(options.ceiling) || 98, floor + 1, 100);
     const samples = (Array.isArray(history) ? history : [])
       .map((item) => Number(item && typeof item === 'object' ? item.acc : item))
       .filter((number) => Number.isFinite(number) && number >= 50 && number <= 100)
@@ -2601,19 +2620,33 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   // Ten session values inside the band. The pattern is fixed and rotated by a
   // hash of the account ID, so a session is reproducible but two sessions and
-  // two accounts do not share one constant accuracy.
+  // two accounts do not share one constant accuracy. The offsets cluster on
+  // 92-96 with a low tail and the occasional 98, rather than a flat 97.
   function accuracySeriesFor(band, count, seed = 0) {
     const values = [];
     const steps = clamp(Math.round(Number(count) || 10), 1, 50);
     if (!band || !Number.isFinite(band.min) || !Number.isFinite(band.max)) return values;
-    const pattern = [0.15, 0.55, 0.35, 0.8, 0.45, 0.7, 0.25, 0.6, 0.5, 0.05];
-    const shift = Math.abs(Math.round(Number(seed) || 0)) % pattern.length;
+    const offsets = [0, -1, 1, -2, 2, 0, -1, 0, 1, -3];
+    const shift = Math.abs(Math.round(Number(seed) || 0)) % offsets.length;
+    const center = clamp(Math.round((band.min + band.max) / 2), 90, 96);
     for (let index = 0; index < steps; index++) {
-      const fraction = pattern[(index + shift) % pattern.length];
-      const target = band.min + (band.max - band.min) * fraction;
-      values.push(Math.round(clamp(target, band.min, band.max) * 10) / 10);
+      const offset = offsets[(index + shift) % offsets.length];
+      values.push(clamp(center + offset, band.min, band.max));
     }
     return values;
+  }
+
+  // One integer accuracy offset per race, weighted like a person's history:
+  // most races lose one or two points, the low tail is uncommon, and 98 is
+  // occasional rather than the norm. Whole integers only.
+  function accuracyOffsetFor(roll) {
+    const value = clamp(Number(roll), 0, 0.999999);
+    if (value < 0.06) return -4;
+    if (value < 0.18) return -2;
+    if (value < 0.54) return -1;
+    if (value < 0.78) return 0;
+    if (value < 0.94) return 1;
+    return 3;
   }
 
   function accuracySessionGoal(band, index, seed = 0) {
@@ -2636,7 +2669,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const goal = Number(sessionGoal);
     if (!band || !Number.isFinite(goal)) return 0;
     const value = goal + (Number(drift) || 0) + accuracyWave(progress, phase);
-    return Math.round(clamp(value, band.min, band.max) * 10) / 10;
+    return Math.round(clamp(value, band.min, band.max));
   }
 
   // State saved by the race frame only belongs to the account that wrote it.
@@ -3027,7 +3060,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     calibratedRange = null;
     calibratedAccuracy = null;
     // The previous account's accuracy band cannot survive the switch either.
-    CONFIG.accuracy.min = 96;
+    CONFIG.accuracy.min = 88;
     CONFIG.accuracy.max = 98;
     CONFIG.wpm.min = PACE_PROFILES.balanced.min;
     CONFIG.wpm.max = PACE_PROFILES.balanced.max;
@@ -3269,13 +3302,34 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
-  function accuracyRangeFor(value, maxCenter = 100) {
-    const top = clamp(Math.round(Number(maxCenter) || 100), 97, 100);
-    return accuracyBandFor(value, recentAccuracyHistory(), { floor: 96, ceiling: top });
+  function accuracyRangeFor(value, maxCenter = 98, exact = false) {
+    const top = clamp(Math.round(Number(maxCenter) || 98), 96, 98);
+    const history = recentAccuracyHistory();
+    const samples = history
+      .map((item) => Number(item && typeof item === 'object' ? item.acc : item))
+      .filter((number) => Number.isFinite(number) && number >= 50 && number <= 100)
+      .slice(-10);
+    const observed = samples.length
+      ? samples.reduce((sum, number) => sum + number, 0) / samples.length : null;
+    // The account API reports lifetime accuracy, which is usually higher than
+    // the race-by-race history. Center the fallback on the observed history
+    // when there is one, otherwise on 94, the user's real mean.
+    const center = clamp(exact ? Number(value) || 94 : (observed === null ? 94 : observed), 88, 98);
+    const range = accuracyBandFor(center, history, { floor: 88, ceiling: top })
+      || { min: 88, max: top, center };
+    // Keep a human spread even when the history is very consistent. A band
+    // narrower than eight points collapses every race onto two integers.
+    let min = Math.min(range.min, Math.max(88, Math.floor(center - 4)));
+    let max = Math.max(range.max, Math.min(top, Math.ceil(center + 4)));
+    if (max - min < 8) {
+      min = Math.max(88, Math.min(min, top - 8));
+      max = Math.min(top, min + 8);
+    }
+    return { min, max, center: Math.round(clamp(center, min, max) * 10) / 10 };
   }
 
   function applyCalibratedAccuracy(value, options = {}) {
-    const range = accuracyRangeFor(value, options.maxCenter);
+    const range = accuracyRangeFor(value, options.maxCenter, options.exact === true);
     if (!range) return { applied: false, range: calibratedAccuracy, blocked: false };
     const previous = calibratedAccuracy && Number.isFinite(calibratedAccuracy.center)
       ? calibratedAccuracy.center : null;
@@ -3297,7 +3351,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function customAccuracy() {
     const value = Number(CONFIG.calibration.customAccuracy);
-    return Number.isFinite(value) && value >= 96 ? clamp(Math.round(value), 96, 100) : 0;
+    return Number.isFinite(value) && value >= 88 ? clamp(Math.round(value), 88, 98) : 0;
   }
 
   function paceRange(name = paceProfile) {
@@ -3366,8 +3420,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       calibration: true,
       customWpm: Number.isFinite(Number(saved.customWpm)) && Number(saved.customWpm) >= 15
         ? clamp(Math.round(Number(saved.customWpm)), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1)) : 0,
-      customAccuracy: Number.isFinite(Number(saved.customAccuracy)) && Number(saved.customAccuracy) >= 96
-        ? clamp(Math.round(Number(saved.customAccuracy)), 96, 100) : 0,
+      customAccuracy: Number.isFinite(Number(saved.customAccuracy)) && Number(saved.customAccuracy) >= 88
+        ? clamp(Math.round(Number(saved.customAccuracy)), 88, 98) : 0,
     };
   }
 
@@ -3594,8 +3648,12 @@ All of this only aims at believable statistics. It is your call and your risk.
   // the value the panel, the log and the engine all use until the next session.
   function sessionTargetWpm() {
     const saved = Number(session && session.paceTargetWpm);
-    if (Number.isFinite(saved) && saved > 0) return saved;
-    return profile.targetWPM;
+    const target = Number.isFinite(saved) && saved > 0 ? saved : profile.targetWPM;
+    // A measured site ceiling wins over the account formula: once the site
+    // cannot accept the planned pace, the panel and the race plan stop
+    // claiming a number the site has already refused.
+    const cap = Number(session && session.siteTargetCap);
+    return cap > 0 ? Math.min(Math.round(target), Math.round(cap)) : target;
   }
 
   function sessionTargetAccuracy() {
@@ -3620,7 +3678,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     const value = Number(base);
     if (!Number.isFinite(value)) return 0;
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
-    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const hard = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
+    const siteCap = Number(session && session.siteTargetCap);
+    const cap = siteCap > 0 ? Math.min(hard, Math.round(siteCap)) : hard;
     return clamp(Math.round(value + (Number(drift) || 0)), floor, cap);
   }
 
@@ -3657,13 +3717,18 @@ All of this only aims at believable statistics. It is your call and your risk.
   function raceAccuracyGoal() {
     if (pinnedRaceTarget) return pinnedRaceTarget.accuracy;
     const progress = session && session.total > 0 ? session.chars / session.total : 0;
-    return accuracyGoalAt(
+    const goal = accuracyGoalAt(
       CONFIG.accuracy,
       sessionTargetAccuracy(),
       session.raceAccDrift,
       progress,
       session.raceAccPhase
     );
+    // Long and fast races cost a point: a human loses accuracy as the text and
+    // the pace stretch, instead of printing the same number every race.
+    const long = Number(session && session.total) > 450;
+    const fast = sessionTargetWpm() >= 150;
+    return clamp(goal - (long ? 1 : 0) - (fast ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
   }
 
   function pinRaceTarget(wpm, accuracy) {
@@ -3682,7 +3747,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Most races stay within ±2 WPM of the ramp point. A short dip and now and
     // then a slower race are part of a human session; both scale with speed.
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
-    session.raceAccDrift = randInt(-1, 1) / 2;
+    session.raceAccDrift = accuracyOffsetFor(Math.random());
     session.raceAccPhase = Math.random();
     return {
       wpm: raceWpm(),
@@ -3794,19 +3859,19 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function setCustomAccuracy(value, options = {}) {
     const raw = Number(value);
-    const next = !Number.isFinite(raw) || raw <= 0 ? 0 : clamp(Math.round(raw), 96, 100);
+    const next = !Number.isFinite(raw) || raw <= 0 ? 0 : clamp(Math.round(raw), 88, 98);
     if (next === customAccuracy()) return false;
 
     CONFIG.calibration.customAccuracy = next;
     if (options.persist !== false) savePrefs();
     if (next) {
-      applyCalibratedAccuracy(next, { allowLower: true });
+      applyCalibratedAccuracy(next, { allowLower: true, exact: true, maxCenter: 98 });
       log(`Custom accuracy: ${next}% target, range ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Automatic calibration is overridden until you clear it.`);
     } else {
       const source = accountStats || readPersistedUser();
       const accuracy = Number(source && source.accuracy);
       if (Number.isFinite(accuracy) && accuracy >= 96) {
-        applyCalibratedAccuracy(accuracy, { allowLower: true, maxCenter: 99 });
+        applyCalibratedAccuracy(accuracy, { allowLower: true, maxCenter: 98 });
         log(`Custom accuracy cleared; automatic range ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       } else {
         log('Custom accuracy cleared; keeping the current automatic range.');
@@ -4196,9 +4261,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       // and one below the average, never reaching 100% (which stands out on a
       // normal account) and never going below the floor.
       if (stats.accuracy < 96) {
-        log(`Accuracy calibration skipped: account average ${stats.accuracy.toFixed(1)}% is under the 96% reward floor; keeping ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+        log(`Accuracy calibration skipped: account average ${accInt(stats.accuracy)}% is under the 96% reward floor; keeping ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
       } else {
-        const applied = applyCalibratedAccuracy(stats.accuracy, { maxCenter: 99 });
+        const applied = applyCalibratedAccuracy(stats.accuracy, { maxCenter: 98, allowLower: true });
         if (applied.applied) {
           profile.accuracy = accuracySeriesForProfile();
           if (session) {
@@ -4208,7 +4273,7 @@ All of this only aims at believable statistics. It is your call and your risk.
               CONFIG.accuracy.max
             );
           }
-          log(`Accuracy auto-calibrated: account average ${stats.accuracy.toFixed(1)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% for this account's last races; this session aims at ${sessionTargetAccuracy().toFixed(1)}%.`);
+          log(`Accuracy auto-calibrated: account average ${accInt(stats.accuracy)}% -> ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% for this account's last races; this session aims at ${accInt(sessionTargetAccuracy())}%.`);
         } else if (applied.blocked) {
           log(`Accuracy kept at ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}: the latest average would lower it.`);
         }
@@ -4356,7 +4421,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         accountAvg ? `${wpmInt(accountAvg)} ${accountRaised ? 'avg' : 'WPM'}` : '',
         accountRaised ? `${Math.round(accountTarget)} target` : '',
         accountRaised && accountTop > 0 ? `${Math.round(accountTop)} top` : '',
-        accountStats.accuracy ? `${accountStats.accuracy.toFixed(1)}%` : '',
+        accountStats.accuracy ? `${accInt(accountStats.accuracy)}%` : '',
       ].filter(Boolean).join(' · ')
       : '—';
 
@@ -4670,21 +4735,42 @@ All of this only aims at believable statistics. It is your call and your risk.
     // sample to say anything: do not record it.
     if (session.correct < 20) return false;
 
-    const wpm = wpmNow();
-    if (!wpm) return false;
-    const acc = accuracyNow();
+    const engineWpm = wpmNow();
+    if (!engineWpm) return false;
+    const engineAcc = accuracyNow();
+    // The site is the source of truth. Read the HUD one last time before the
+    // results screen replaces it; the webpack race update is only a fallback.
+    let hud = { wpm: null, accuracy: null };
+    try { hud = hudMetrics(true); } catch { /* HUD unavailable */ }
+    const siteWpm = Number.isFinite(Number(hud.wpm)) && Number(hud.wpm) > 0
+      ? Math.round(Number(hud.wpm) * 10) / 10 : null;
+    const siteAccuracy = Number.isFinite(Number(hud.accuracy)) && Number(hud.accuracy) > 0
+      ? Math.round(Number(hud.accuracy)) : null;
+    const shownWpm = siteWpm === null ? engineWpm : siteWpm;
+    const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
+    const target = raceWpm();
 
     raceHistory.push({
-      wpm: Math.round(wpm * 10) / 10,
-      acc: Math.round(acc * 10) / 10,
+      wpm: Math.round(shownWpm * 10) / 10,
+      acc: Math.round(shownAcc),
+      engineWpm: Math.round(engineWpm * 10) / 10,
+      engineAccuracy: Math.round(engineAcc),
+      modelWpm: Math.round(engineWpm * 10) / 10,
+      siteWpm,
+      siteAccuracy,
+      siteSource: siteWpm === null ? 'engine-fallback' : 'hud',
+      // What the engine planned and typed against.
+      target,
+      plannedTarget: target,
+      raceNumber: Number(session.races || 0) + 1,
       // The last WPM the game HUD showed: used to compare the calibrated clock
       // with the official number, not to paint the row.
-      gameWpm: Number(session.lastHudWpm) || null,
+      gameWpm: Number(session.lastHudWpm) || siteWpm || null,
       // What nitro gave away in this race. Saved in the row because the live
       // counter resets when the next race starts.
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
-      target: raceWpm(),   // the race target this row was typed against
+      sentKeys: Number(session.sentKeys || session.chars) || 0,
       at: Date.now(),
     });
 
@@ -4703,7 +4789,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
 
     if (pending.wpm !== null) {
-      stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm);
+      stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm, null, session.lastProgress);
     }
 
     // Session totals (not the history, which only keeps the latest races). Saved
@@ -4711,16 +4797,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     // before the row was created, `stampServerWpm` already put the official WPM
     // there: the average must add that one, not the model's.
     const recorded = raceHistory[raceHistory.length - 1];
-    const countedWpm = Number.isFinite(recorded.wpm) ? recorded.wpm : wpm;
+    const countedWpm = Number.isFinite(recorded.wpm) ? recorded.wpm : engineWpm;
     if (!Array.isArray(session.sumWpmLedger)) session.sumWpmLedger = [];
     session.sumRaces++;
     session.sumWpm += countedWpm;
     // What this race adds to the average, so it can be corrected when the
     // official packet arrives later (another race recorded, a reload).
-    session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm });
+    session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm, acc: Math.round(shownAcc) });
     if (session.sumWpmLedger.length > 8) session.sumWpmLedger.shift();
-    session.sumTarget += raceWpm();
-    session.sumAcc += acc;
+    session.sumTarget += target;
+    session.sumAcc += Math.round(shownAcc);
     // Session nitro accounting: a race with nitro adds one unit and the characters
     // the game typed for this copy.
     if (session.nitroWords > 0) {
@@ -4968,7 +5054,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       deviation: Number.isFinite(item.wpm) && Number.isFinite(item.target) && item.target > 0
         ? `${item.wpm >= item.target ? '+' : ''}${(((item.wpm - item.target) / item.target) * 100).toFixed(1)}%`
         : '—',
-      accuracy: Number.isFinite(item.acc) ? Number(item.acc.toFixed(1)) : '—',
+      accuracy: Number.isFinite(item.acc) ? accInt(item.acc) : '—',
       dq: item.dq,
       xp: Number.isFinite(item.xp) ? Math.max(0, Math.round(item.xp)) : '—',
       reason: item.reason,
@@ -5898,6 +5984,27 @@ function dayCurveAt(at = Date.now()) {
     );
   }
 
+  // The race component above the typing input owns the clock Nitro Type uses:
+  // `startStamp` opens at the lights and `secs` is the race timer. Reading it is
+  // how the engine stops comparing its first-key clock with the site's clock.
+  function findRaceState() {
+    const container = document.querySelector('div.dash-copyContainer')
+      || document.querySelector('[class*="copyContainer"]');
+    if (!container) return null;
+
+    let fiber = getFiber(container);
+    let depth = 0;
+    while (fiber && depth++ < 100) {
+      const node = fiber.stateNode;
+      const state = node && node.state;
+      if (state && Number.isFinite(Number(state.startStamp)) && Number(state.startStamp) > 0) {
+        return state;
+      }
+      fiber = fiber.return;
+    }
+    return null;
+  }
+
   function findTypingApp() {
     const container = document.querySelector('div.dash-copyContainer')
       || document.querySelector('[class*="copyContainer"]');
@@ -6327,6 +6434,17 @@ function dayCurveAt(at = Date.now()) {
     clockDone: false,
     clockShiftAt: 0,     // last adjustment of startedAt (the governor checks it)
     lastHudWpm: 0,
+    lastHudAccuracy: 0,
+    peakSiteWpm: 0,
+    siteStartStamp: 0,
+    siteClockOffsetMs: 0,
+    siteFallbackNoted: false,
+    sentKeys: 0,
+    acceptedKeys: 0,
+    // Closed-loop correction from the site's own result. It multiplies the
+    // delay of the next race; the hard-cap governor still owns the ceiling.
+    siteDelayScale: 1,
+    pendingSiteDelayScale: 0,
     lastProgress: null,
     dqStreak: 0,         // consecutive disqualifications (reset when one ends)
     carefulRaces: 0,     // races typed slower after a scare
@@ -6382,6 +6500,9 @@ function dayCurveAt(at = Date.now()) {
       CONFIG.accuracy.min,
       CONFIG.accuracy.max
     ),
+    // The site's measured input ceiling. Set only after the delay floor is
+    // reached twice below target; 0 means the planned target still stands.
+    siteTargetCap: 0,
     raceWpmDrift: 0,
     raceAccDrift: 0,
     raceAccPhase: 0,
@@ -6632,7 +6753,7 @@ function dayCurveAt(at = Date.now()) {
         ? `${Math.round(daily.xp).toLocaleString()}/${daily.xpCap.toLocaleString()} XP`
         : '',
     ].filter(Boolean).join(' · ');
-    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${avg.acc.toFixed(1)}%${dq}${day ? ` · today ${day}` : ''}`;
+    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${accInt(avg.acc)}%${dq}${day ? ` · today ${day}` : ''}`;
   }
 
   // A normal gap between races is a few seconds; more than 90 s is a break, a
@@ -6813,6 +6934,7 @@ function dayCurveAt(at = Date.now()) {
         paceStartWpm: session.paceStartWpm,
         paceTargetWpm: session.paceTargetWpm,
         paceAccuracy: session.paceAccuracy,
+        siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
         blockTarget: session.blockTarget,
         breakUntil: session.breakUntil,
@@ -6893,6 +7015,10 @@ function dayCurveAt(at = Date.now()) {
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
       session.paceAccuracy = savedPaceAccuracy;
     }
+    const savedSiteCap = Number(resumedCounters.siteTargetCap);
+    if (Number.isFinite(savedSiteCap) && savedSiteCap > 0) {
+      session.siteTargetCap = savedSiteCap;
+    }
     session.dqCount = Math.max(0, resumedCounters.dqCount | 0);
     session.closed = resumedCounters.closed === true;
     session.dqStreak = Math.max(0, resumedCounters.dqStreak | 0);
@@ -6970,6 +7096,15 @@ function dayCurveAt(at = Date.now()) {
     session.clockSamples = [];
     session.clockDone = false;
     session.lastHudWpm = 0;
+    session.lastHudAccuracy = 0;
+    session.peakSiteWpm = 0;
+    session.siteStartStamp = 0;
+    session.siteClockOffsetMs = 0;
+    session.siteFallbackNoted = false;
+    session.sentKeys = 0;
+    session.acceptedKeys = 0;
+    // siteDelayScale and pendingSiteDelayScale survive a race: the correction
+    // the last result asked for is applied when the next race starts.
     session.lastProgress = null;
   }
 
@@ -7327,9 +7462,12 @@ function dayCurveAt(at = Date.now()) {
     // bench tests).
     if (!Number.isFinite(delay)) return baseDelay(forWpm, pausePerCharFor(content));
 
+    // The site's own result corrects the whole interval (base, word pauses and
+    // punctuation) when Nitro Type measures slower or faster than planned.
+    const siteScale = clamp(Number(session.siteDelayScale) || 1, 0.65, 2);
     // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
     // add up to exactly the time it would take to type what it skipped.
-    return clamp(delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread, 10, 4000);
+    return clamp((delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread) * siteScale, 10, 4000);
   }
 
   /* ==========================================================================
@@ -7523,7 +7661,7 @@ function dayCurveAt(at = Date.now()) {
    * ========================================================================== */
   function logStart() {
     log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
-    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${sessionTargetAccuracy().toFixed(1)}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
+    log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${accInt(sessionTargetAccuracy())}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
     log(`LEGIT pace · ${baseDelay().toFixed(1)} ms/char base · trim x${session.trim.toFixed(2)} · mode AUTO`);
   }
 
@@ -7534,7 +7672,7 @@ function dayCurveAt(at = Date.now()) {
 
     const wpm = wpmNow();
     if (!wpm) return;
-    log(`WPM ${wpmInt(wpm)}/${raceWpm()} (session ${sessionTargetWpm()}, ramp ${Math.min(session.races + 1, CONFIG.calibration.rampRaces)}/${CONFIG.calibration.rampRaces}) · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%) · ${session.chars} keys`);
+    log(`WPM ${wpmInt(wpm)}/${raceWpm()} (session ${sessionTargetWpm()}, ramp ${Math.min(session.races + 1, CONFIG.calibration.rampRaces)}/${CONFIG.calibration.rampRaces}) · accuracy ${accInt(accuracyNow())}% (race ${accInt(raceAccuracyGoal())}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%) · ${session.chars} keys`);
   }
 
 
@@ -8888,10 +9026,38 @@ function dayCurveAt(at = Date.now()) {
         // midpoint is the best estimate and makes the panel mark the same as the game at the
         // end.
         const bracket = previousAttemptAt ? attemptAt - previousAttemptAt : CONFIG.probeMs;
-        session.startedAt = attemptAt - clamp(bracket / 2, 0, CONFIG.startLagMaxMs);
+        const estimate = attemptAt - clamp(bracket / 2, 0, CONFIG.startLagMaxMs);
+        // The site owns the clock: startStamp opens when its lights go out. Use it
+        // instead of guessing from the first accepted key, which made the panel's
+        // WPM and the site's HUD disagree whenever the first key was late.
+        const raceState = typeof findRaceState === 'function' ? findRaceState() : null;
+        const siteStart = Number(raceState && raceState.startStamp);
+        if (Number.isFinite(siteStart) && siteStart > 0
+          && siteStart <= attemptAt + 1000 && attemptAt - siteStart <= 30000) {
+          session.startedAt = siteStart;
+          session.siteStartStamp = siteStart;
+          session.siteClockOffsetMs = Math.round(estimate - siteStart);
+          session.clockDone = true;
+          if (Math.abs(session.siteClockOffsetMs) >= 500) {
+            log(`Race clock: site lights at ${new Date(siteStart).toLocaleTimeString()}, engine estimate was off by ${(session.siteClockOffsetMs / 1000).toFixed(1)} s; using the site clock.`);
+          }
+        } else {
+          session.startedAt = estimate;
+        }
+        // The final site result asked for a different delay: start this race
+        // with it, not mid-race where it would be a visible step.
+        const pendingScale = Number(session.pendingSiteDelayScale);
+        if (Number.isFinite(pendingScale) && pendingScale > 0
+          && Math.abs(pendingScale - Number(session.siteDelayScale || 1)) > 0.005) {
+          session.siteDelayScale = pendingScale;
+          session.pendingSiteDelayScale = 0;
+          log(`Site pace correction active: delay x${pendingScale.toFixed(2)} (the site result, not the engine estimate, set it).`);
+        }
         // Cycle measured from the start of the previous race: it is the basis of the estimate
         // of what remains of the block.
         noteRaceStart(session.startedAt);
+        session.sentKeys = 1;
+        session.acceptedKeys = 1;
         session.chars++;
         session.correct++;
         noteKeystroke(true);
@@ -8908,7 +9074,7 @@ function dayCurveAt(at = Date.now()) {
         // little faster or slower than the previous one.
         const race = rollRaceDrift();
         const rampStep = Math.min(session.races + 1, Math.max(1, CONFIG.calibration.rampRaces));
-        log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${race.accuracy.toFixed(1)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
+        log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${accInt(race.accuracy)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
         return true;
       }
 
@@ -9089,7 +9255,9 @@ function dayCurveAt(at = Date.now()) {
 
     // If the line already has the official packet (it arrived before closing), that is used:
     // the calibration follows the game clock, not the model clock.
-    const official = row ? Number(row.serverWpm) : NaN;
+    // Site values win over the engine clock: the HUD/result is what the game
+    // measured, and the official packet carries the final result.
+    const official = row ? Number(row.siteWpm ?? row.serverWpm) : NaN;
     const sample = Number.isFinite(official) && official > 0 ? official : achieved;
 
     const base = session.trim;
@@ -9327,27 +9495,332 @@ function dayCurveAt(at = Date.now()) {
 
   // It writes the official WPM in its row and compares it with the model. `gameWpm` was the
   // last HUD reading; This is the clock of the finish packet.
-  function stampServerWpm(row, value) {
+  // Closed-loop speed correction. The site result is the only measurement that
+  // can say whether the planned interval produced the intended WPM. If the
+  // site dropped keys, speeding up is not the answer: say so and do not chase
+  // a number the site never accepted.
+  // The highest site-reported pace in a race where the site typed every key
+  // that was sent. It is the measured input ceiling of the account: above it,
+  // the site starts dropping keys and the fix is not a shorter delay.
+  function acceptanceLimit(rows = raceHistory) {
+    let best = null;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const site = Number(row && row.siteWpm);
+      const sent = Number(row && row.sentKeys);
+      const typed = Number(row && row.siteTyped);
+      if (!(site > 0) || !(sent > 0) || !Number.isFinite(typed) || typed < sent) continue;
+      if (!best || site > best.siteWpm) {
+        best = {
+          race: row.raceNumber,
+          siteWpm: site,
+          engineWpm: Number(row.engineWpm) || null,
+          target: Number(row.plannedTarget ?? row.target) || null,
+          sentKeys: sent,
+          siteTyped: typed,
+          accuracy: Number(row.siteAccuracy) || null,
+          at: row.at || null,
+        };
+      }
+    }
+    return best;
+  }
+
+  // The user's acceptance test: the last five races, each with a site WPM at
+  // least 95% of its own target and every sent key accepted. It is reported in
+  // the diagnostic rather than inferred from one good race.
+  function acceptanceWindow(rows = raceHistory, count = 5) {
+    const recent = Array.isArray(rows) ? rows.slice(-count) : [];
+    const races = recent.map((row) => {
+      const site = Number(row && row.siteWpm);
+      const target = Number(row && (row.plannedTarget ?? row.target));
+      const sent = Number(row && row.sentKeys);
+      const rawTyped = row && row.siteTyped;
+      const typed = rawTyped === null || rawTyped === undefined ? null : Number(rawTyped);
+      const ratio = site > 0 && target > 0 ? site / target : null;
+      return {
+        race: row && row.raceNumber,
+        siteWpm: site > 0 ? site : null,
+        target: target > 0 ? target : null,
+        ratio: ratio === null ? null : Math.round(ratio * 1000) / 1000,
+        allAccepted: sent > 0 && typed !== null && Number.isFinite(typed) ? typed >= sent : null,
+      };
+    });
+    const passed = recent.length === count && races.every((race) => race.ratio !== null
+      && race.ratio >= 0.95 && race.allAccepted === true);
+    return { needed: count, races, passed };
+  }
+
+  // The acceptance window is checked after every site result, including the
+  // branches that do not move the delay (within 3%, fallback, dropped keys and
+  // packet confirmation). Otherwise the races that meet the criterion are the
+  // ones that never evaluate it.
+  function logAcceptanceWindow() {
+    const window = acceptanceWindow();
+    if (window.passed && !session.acceptanceWindowLogged) {
+      session.acceptanceWindowLogged = true;
+      log(`Site acceptance: the last ${window.needed} races reached at least 95% of target with every sent key accepted.`);
+    } else if (!window.passed) {
+      session.acceptanceWindowLogged = false;
+    }
+    return window;
+  }
+
+  // One owner for the measured site ceiling: lower it to a pace the site has
+  // actually accepted, persist it at once, and let sessionTargetWpm/raceWpmAt
+  // apply it to the next race and the panel.
+  function lowerSiteCap(siteWpm, targetWpm, reason = 'delay-floor') {
+    const target = Number(targetWpm);
+    const measured = Number(siteWpm);
+    if (!(measured > 0) || !(target > 0)) return false;
+    const best = acceptanceLimit();
+    const acceptedPace = best && best.siteWpm > 0 ? best.siteWpm : measured;
+    const cap = Math.max(
+      wpmInt(CONFIG.calibration.minWpm) || 15,
+      Math.min(Math.round(target), Math.round(acceptedPace))
+    );
+    const previous = Number(session.siteTargetCap) || 0;
+    if (previous && cap >= previous) return false;
+    session.siteTargetCap = cap;
+    saveCounters();
+    log(`Site ceiling (${reason}): effective target lowered to ${cap} WPM from ${previous || target} WPM.`);
+    return true;
+  }
+
+  function noteSitePace(row, typed = null, skipped = 0) {
+    if (!row) return;
+    if (row.sitePaceNoted) {
+      // The results screen arrived before the packet: use the packet's typed
+      // count only to confirm whether the site dropped keys, without moving
+      // the delay a second time.
+      if (typed !== null && row.siteTyped == null) {
+        const sent = Number(row.sentKeys);
+        const accepted = Math.max(0, Number(typed) - (Number(skipped) || 0));
+        if (Number.isFinite(sent) && sent > 0) {
+          row.siteTyped = accepted;
+          row.siteDroppedKeys = Math.max(0, sent - accepted);
+          if (accepted < sent * 0.97) {
+            row.siteLimit = 'keys-dropped';
+            lowerSiteCap(row.siteWpm, row.plannedTarget ?? row.target, 'keys-dropped');
+            log(`Site cap: it accepted ${accepted} of ${sent} keys after the results screen; the engine ceiling is not the reason.`);
+          }
+        }
+      }
+      logAcceptanceWindow();
+      return;
+    }
+    const site = Number(row.siteWpm);
+    const target = Number(row.plannedTarget ?? row.target);
+    if (!Number.isFinite(site) || site <= 0 || !Number.isFinite(target) || target <= 0) return;
+
+    const sent = Number(row.sentKeys);
+    const accepted = typed === null || typed === undefined
+      ? null
+      : Math.max(0, Number(typed) - (Number(skipped) || 0));
+    row.siteTyped = accepted;
+    row.siteDroppedKeys = accepted !== null && Number.isFinite(sent) ? Math.max(0, sent - accepted) : null;
+    if (accepted !== null && Number.isFinite(sent) && sent > 0 && accepted < sent * 0.97) {
+      row.sitePaceNoted = true;
+      row.siteLimit = 'keys-dropped';
+      lowerSiteCap(site, target, 'keys-dropped');
+      log(`Site cap: it accepted ${accepted} of ${sent} keys (${(100 * accepted / sent).toFixed(0)}%); the engine ceiling is not the reason. Site result ${site.toFixed(1)} WPM.`);
+      logAcceptanceWindow();
+      return;
+    }
+    row.siteLimit = null;
+    if (accepted !== null && Number.isFinite(sent) && sent > 0) {
+      const best = Number(session.fastestAcceptedWpm) || 0;
+      if (site > best) {
+        session.fastestAcceptedWpm = site;
+        session.fastestAcceptedRace = row.raceNumber;
+        log(`Site acceptance: ${accepted}/${sent} keys (100%); fastest sustained site pace ${site.toFixed(1)} WPM at race #${row.raceNumber}.`);
+      }
+    }
+
+    // Only the site can correct the site. A fallback row carries the engine's
+    // own estimate, and feeding that back would just confirm the model.
+    if (row.siteSource === 'engine-fallback') {
+      row.sitePaceNoted = true;
+      logAcceptanceWindow();
+      return;
+    }
+
+    const error = (site - target) / target;
+    if (Math.abs(error) < 0.03) {
+      row.sitePaceNoted = true;
+      if (row.siteLimit === undefined) row.siteLimit = null;
+      logAcceptanceWindow();
+      return;
+    }
+    // Slowing the engine is always safe, so the scale may climb far enough to
+    // reach a site that measures 30% slower than the model. Speeding up stops at
+    // 0.65: below that the interval is shorter than a hand produces and the
+    // hard-cap governor is all that is left. One race moves at most 30% down or
+    // 35% up so a misread result cannot throw the pace away.
+    const current = clamp(Number(session.siteDelayScale) || 1, 0.65, 2);
+    const next = siteDelayScaleStep(current, site, target);
+    session.pendingSiteDelayScale = next;
+    row.sitePaceNoted = true;
+    row.sitePaceScale = Math.round(next * 1000) / 1000;
+    log(`Site pace: ${site.toFixed(1)} WPM against target ${target}; next race delay x${next.toFixed(2)} (was x${current.toFixed(2)}).`);
+    if (next <= 0.66 && site < target * 0.95) {
+      row.siteLimit = 'delay-floor';
+      // A logged ceiling is not a fix: the next race plans what the site has
+      // actually accepted, and the panel stops printing the refused target.
+      const lowered = lowerSiteCap(site, target, 'delay-floor');
+      if (!lowered) {
+        log(`Site ceiling: the delay is at the x0.65 floor and the site measured ${site.toFixed(1)} WPM against ${target}; the accepted ceiling already on record (${session.siteTargetCap} WPM) stands.`);
+      }
+    } else {
+      const cap = Number(session.siteTargetCap) || 0;
+      if (cap > 0 && site > cap + 1 && accepted !== null && Number.isFinite(sent) && accepted >= sent) {
+        session.siteTargetCap = Math.round(site);
+        log(`Site ceiling raised to ${session.siteTargetCap} WPM: the site accepted the faster pace.`);
+      }
+    }
+    logAcceptanceWindow();
+  }
+
+  function stampServerWpm(row, value, accuracy = null, progress = null) {
     if (!row) return;
 
     const official = Math.round(Number(value) * 10) / 10;
-    const previous = Number(row.wpm);
-    // The official value wins: it becomes the WPM of the row and the average. That of the model
-    // is kept separately so as not to lose the calibration diagnosis.
-    if (Number.isFinite(previous) && Math.abs(previous - official) > 0.05) {
-      row.modelWpm = Math.round(previous * 10) / 10;
-    }
-    row.wpm = official;
+    // The site's finish packet is the result the game itself prints. Keep the
+    // engine estimate separate so the per-race comparison survives.
+    const oldWpm = row.wpm;
+    const oldAcc = row.acc;
     row.serverWpm = official;
-
-    const model = Number.isFinite(Number(row.modelWpm)) ? Number(row.modelWpm)
-      : (Number.isFinite(previous) ? previous : official);
-    const diff = model - official;
-    log(`Server WPM (progress): game ${official} · model ${wpmInt(model)}`
-      + ` (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})`);
+    row.siteWpm = official;
+    row.siteSource = 'result-packet';
+    row.wpm = official;
+    if (Number.isFinite(Number(accuracy)) && Number(accuracy) > 0) {
+      row.siteAccuracy = Math.round(Number(accuracy));
+      row.acc = row.siteAccuracy;
+    }
+    reconcileSessionRow(row, oldWpm, oldAcc);
+    logRaceComparison(row, 'result packet');
+    noteSitePace(row, progress && progress.typed, progress && progress.skipped);
   }
 
-  function applyServerWpm(value, key = '') {
+  // One line per race: the target, what the engine believed it typed and what
+  // Nitro Type actually measured. This is the comparison that explains a gap
+  // between the simulation and the HUD.
+  function logRaceComparison(row, source = '') {
+    if (!row) return;
+    const engine = Number(row.engineWpm ?? row.modelWpm);
+    const site = Number(row.siteWpm);
+    const acc = Number(row.siteAccuracy);
+    const tag = source || row.siteSource || (Number.isFinite(site) ? 'site' : 'engine fallback');
+    log(`Race ${row.raceNumber || '?'} comparison: target ${wpmInt(row.plannedTarget ?? row.target)}`
+      + ` · engine ${Number.isFinite(engine) ? wpmInt(engine) : '—'}`
+      + ` · site ${Number.isFinite(site) && site > 0 ? site.toFixed(1) + ' WPM' : 'unavailable'}`
+      + ` · accuracy ${Number.isFinite(acc) ? Math.round(acc) : '—'}%`
+      + ` (${tag})`);
+  }
+
+  // The results screen is plain HTML: the big WPM and ACC values live in
+  // `.raceResults--stats`. Read the visible text instead of depending on the
+  // class names of the day; the server packet remains the fallback.
+  function siteResultFromDom() {
+    const roots = [...document.querySelectorAll('.raceResults, .race-results, .is-race-results, [class*="raceResults"]')]
+      .filter((node) => {
+        if (node.closest('#nt-autotyper-panel') || node.closest('#nt-autotyper-host')) return false;
+        const rect = node.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return false;
+        const style = getComputedStyle(node);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
+    for (const root of roots) {
+      // The player's own numbers live in `.raceResults--stats`; the rest of the
+      // screen can hold other racers and bonus percentages. Scope there first so
+      // the first number in the DOM is this player's, not a rival's.
+      const stats = [...root.querySelectorAll('.raceResults--stats, [class*="raceResults--stats"]')]
+        .map((node) => String(node.innerText || node.textContent || ''))
+        .join(' ');
+      const text = String(stats || root.innerText || root.textContent || '').replace(/\s+/g, ' ');
+      const wpm = text.match(/(\d{1,3}(?:\.\d+)?)\s*WPM/i);
+      const labeled = text.match(/\bACC\b\s*:?\s*(\d{1,3}(?:\.\d+)?)\s*%/i)
+        || text.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:ACC|accuracy)\b/i);
+      const percentages = (text.match(/(\d{1,3}(?:\.\d+)?)\s*%/g) || [])
+        .map((value) => parseFloat(value))
+        .filter((value) => Number.isFinite(value) && value >= 80 && value <= 100);
+      const accuracy = labeled ? parseFloat(labeled[1]) : percentages[0];
+      if (wpm) {
+        return {
+          wpm: parseFloat(wpm[1]),
+          accuracy: Number.isFinite(accuracy) ? accuracy : null,
+        };
+      }
+    }
+    return null;
+  }
+
+  // The row was already counted in the session average when it closed. A site
+  // result that replaces the engine fallback must move that contribution too,
+  // or the summary and the result lines disagree with the race table.
+  function reconcileSessionRow(row, oldWpm, oldAcc) {
+    if (!row || !Array.isArray(session.sumWpmLedger)) return false;
+    const entry = session.sumWpmLedger.find((item) => item.at === row.at);
+    if (!entry) return false;
+    let changed = false;
+    const wpm = Number(row.wpm);
+    const acc = Math.round(Number(row.acc));
+    const previousWpm = Number(oldWpm);
+    const previousAcc = Number(oldAcc);
+    if (Number.isFinite(wpm) && Number.isFinite(previousWpm) && Number.isFinite(Number(entry.wpm))) {
+      const delta = wpm - Number(entry.wpm);
+      if (Math.abs(delta) > 0.001) {
+        session.sumWpm = Math.max(0, session.sumWpm + delta);
+        entry.wpm = wpm;
+        changed = true;
+      }
+    }
+    if (Number.isFinite(acc) && Number.isFinite(previousAcc)
+      && Number.isFinite(Number(entry.acc))) {
+      const delta = acc - Number(entry.acc);
+      if (delta !== 0) {
+        session.sumAcc = Math.max(0, session.sumAcc + delta);
+        entry.acc = acc;
+        changed = true;
+      }
+    }
+    if (changed) saveCounters();
+    return changed;
+  }
+
+  function applySiteResult(row, result, source = 'result-screen') {
+    if (!row || !result || !Number.isFinite(Number(result.wpm)) || Number(result.wpm) <= 0) return false;
+    const oldWpm = row.wpm;
+    const oldAcc = row.acc;
+    row.siteWpm = Math.round(Number(result.wpm) * 10) / 10;
+    row.wpm = row.siteWpm;
+    row.siteSource = source;
+    if (Number.isFinite(Number(result.accuracy)) && Number(result.accuracy) > 0) {
+      row.siteAccuracy = Math.round(Number(result.accuracy));
+      row.acc = row.siteAccuracy;
+    }
+    reconcileSessionRow(row, oldWpm, oldAcc);
+    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* storage blocked */ }
+    if (panel.refs) {
+      panel.historySig = '';
+      renderHistory();
+    }
+    updatePanel();
+    logRaceComparison(row, source);
+    noteSitePace(row);
+    return true;
+  }
+
+  async function captureSiteResult(row) {
+    if (!row) return false;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const result = siteResultFromDom();
+      if (result) return applySiteResult(row, result, 'result-screen');
+      await sleep(200);
+    }
+    return false;
+  }
+
+  function applyServerWpm(value, key = '', accuracy = null, progress = null) {
     if (!Number.isFinite(value) || value <= 0) return false;
     if (key && key === serverWpmKey) return false;
     if (key) serverWpmKey = key;
@@ -9363,24 +9836,7 @@ function dayCurveAt(at = Date.now()) {
     }
     if (last.serverWpm) return false;
 
-    stampServerWpm(last, value);
-
-    // The row was already counted in the average of the block: the official value wins. The
-    // contribution is searched by `at`, not by "the last registered": the packet can arrive
-    // after a reload (normal when changing races) and before the adjustment was lost
-    // silently. Only one race that continues to contribute to the block is corrected; an old
-    // row is not rewritten.
-    const entry = Array.isArray(session.sumWpmLedger)
-      ? session.sumWpmLedger.find((item) => item.at === last.at)
-      : null;
-    if (entry) {
-      const delta = last.wpm - entry.wpm;
-      if (Number.isFinite(delta) && Math.abs(delta) > 0.001) {
-        session.sumWpm = Math.max(0, session.sumWpm + delta);
-        entry.wpm = last.wpm;
-        saveCounters();
-      }
-    }
+    stampServerWpm(last, value, accuracy, progress);
 
     // The pace calibration closed with the model's WPM, which can go several points above the
     // set. If the official arrives for that same race and the trim is still the one that left
@@ -9523,8 +9979,11 @@ function dayCurveAt(at = Date.now()) {
       session.lastProgress = { ...progress };
 
       const officialWpm = progressWpm(progress);
+      const gameAccuracy = gameBasis > 0
+        ? clamp((1 - gameErrors / gameBasis) * 100, 0, 100)
+        : null;
       if (officialWpm !== null) {
-        applyServerWpm(officialWpm, sampleKey);
+        applyServerWpm(officialWpm, sampleKey, gameAccuracy, progress);
       } else if (!serverWpmWarned) {
         serverWpmWarned = true;
         log(`Server WPM: progress has no start clock (${Object.keys(progress).join(', ') || 'empty'}).`);
@@ -9584,7 +10043,17 @@ function dayCurveAt(at = Date.now()) {
       // step and cannot be used for this race's log, calibration or day total.
       const finishedRow = counted ? raceHistory[raceHistory.length - 1] : null;
       const finishedTarget = raceTargetFromRow(finishedRow, raceWpm());
-      log(`Race finished · WPM ${wpmInt(wpmNow())}/${finishedTarget} · accuracy ${accuracyNow().toFixed(1)}% (race ${raceAccuracyGoal().toFixed(1)}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
+      if (finishedRow) {
+        const source = finishedRow.siteSource === 'engine-fallback' ? 'engine fallback' : 'live HUD';
+        logRaceComparison(finishedRow, source);
+        await captureSiteResult(finishedRow);
+      }
+      const siteWpm = Number(finishedRow && finishedRow.siteWpm);
+      const siteAcc = Number(finishedRow && finishedRow.siteAccuracy);
+      const shownWpm = siteWpm > 0 ? siteWpm : wpmNow();
+      const shownAcc = Number.isFinite(siteAcc) && siteAcc > 0 ? siteAcc : accuracyNow();
+      const shownBy = siteWpm > 0 ? 'site' : 'engine fallback';
+      log(`Race finished · ${shownBy} WPM ${wpmInt(shownWpm)}/${finishedTarget} · accuracy ${Math.round(shownAcc)}% (race ${Math.round(raceAccuracyGoal())}%, band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
       // The row just noted, so that the calibration knows which race it belongs to and can be
       // redone when its official WPM arrives.
       autocalibrate(finishedRow);
@@ -10154,6 +10623,7 @@ function dayCurveAt(at = Date.now()) {
       sendFails = 0;
 
       session.chars++;
+      session.sentKeys = Math.max(1, Number(session.sentKeys) || 0) + 1;
       session.lastKeyAt = Date.now();
 
       if (!fail) {
@@ -10908,8 +11378,8 @@ function dayCurveAt(at = Date.now()) {
          * The panel's only typography declaration: no rule writes a loose font stack, so
          * a font change is one line.
          */
-          --font-ui: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
-          --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+          --font-mono: var(--font-ui);
           position: relative;
           isolation: isolate;
           display: flex;
@@ -11467,7 +11937,7 @@ function dayCurveAt(at = Date.now()) {
         .tune-sec-body { display: block; }
 
         /* ---------- cards ---------------------------------------------------- */
-        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease; }
+        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /*
@@ -11520,13 +11990,13 @@ function dayCurveAt(at = Date.now()) {
         /* ---------- large scoreboard ----------------------------------------- */
         .hero { display: grid; grid-template-columns: 1fr 1px 1fr; align-items: center; padding: 8px 2px 9px; }
         .stat { text-align: center; }
-        .stat b { display: block; font: 700 26px/1 var(--font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 0 18px color-mix(in srgb, var(--acc) 28%, transparent); transition: color .25s ease, text-shadow .25s ease; }
-        .stat b[data-good="1"] { color: var(--acc); text-shadow: 0 0 18px color-mix(in srgb, var(--acc) 50%, transparent); }
-        .stat b[data-good="0"] { color: var(--warn); text-shadow: 0 0 18px color-mix(in srgb, var(--warn) 45%, transparent); }
+        .stat b { display: block; font: 600 34px/1 var(--font-ui); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+        .stat b[data-good="1"] { color: var(--acc); }
+        .stat b[data-good="0"] { color: var(--warn); }
         .stat b.bump { animation: nt-bump .32s cubic-bezier(.34, 1.4, .5, 1); }
         @keyframes nt-bump { 0% { transform: scale(1); } 35% { transform: scale(1.11); } 100% { transform: scale(1); } }
-        .stat span { display: block; margin-top: 5px; font: 700 9px/1 var(--font-ui); letter-spacing: .17em; text-transform: uppercase; color: var(--dim); }
-        .sep { display: block; width: 1px; height: 34px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--acc) 25%, transparent), transparent); }
+        .stat span { display: block; margin-top: 6px; font: 400 10px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+        .sep { display: block; width: 1px; height: 42px; background: var(--line); }
 
         .prog { position: relative; height: 4px; margin: 2px 2px 0; border-radius: 99px; background: rgba(255, 255, 255, .06); overflow: hidden; opacity: 0; transition: opacity .25s ease; }
         .panel[data-state="running"] .prog, .panel[data-state="paused"] .prog { opacity: 1; }
@@ -11838,9 +12308,7 @@ function dayCurveAt(at = Date.now()) {
          */
         .panel {
           width: 330px;
-          background:
-            radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, .055), transparent 62%),
-            linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
+          background: var(--bg-hi);
           border-radius: 12px;
           box-shadow:
             0 30px 60px -28px rgba(0, 0, 0, .98),
@@ -12119,6 +12587,87 @@ function dayCurveAt(at = Date.now()) {
           .actions .gear { display: none; }
           .actions .stop { padding-left: 10px; padding-right: 10px; }
         }
+
+
+        /* ---------- Live: five decisions, nothing else ---------------------- */
+        /* The Live view answers only: how fast the site says I am, accuracy,
+           target, race number and state. Account, season, history, charts,
+           ghosts and secondary telemetry stay in their own views or hidden. */
+        .v-stats .account-card,
+        .v-stats .season-card,
+        .v-stats .card:not(.live-card) { display: none; }
+        .v-stats .live-card > .ghost,
+        .v-stats .live-card .livedots,
+        .v-stats .live-card .rhythm,
+        .v-stats .live-card .spark,
+        .v-stats .live-card .prog,
+        .v-stats .live-card .auto-pace,
+        .v-stats .live-card .rows,
+        .v-stats .live-card .focus-strip,
+        .v-stats .live-card .card-h,
+        .v-stats .context-banner,
+        .v-stats .race-line { display: none; }
+        .panel[data-tab="stats"] .context-banner,
+        .panel[data-tab="stats"] .chips-row,
+        .panel[data-tab="stats"] .foot,
+        .panel[data-tab="stats"] .v-stats .live-card .focus-strip,
+        .v-stats .live-card .live-tag { display: none; }
+        .panel[data-tab="stats"] .title,
+        .panel[data-tab="stats"] .actions .act,
+        .panel[data-tab="stats"] .actions .toggle,
+        .panel[data-tab="stats"] .actions .stop { font-weight: 600; }
+        .panel[data-tab="stats"] .sub { font-weight: 400; }
+        .panel[data-tab="stats"] .title { text-shadow: none; }
+        .panel[data-tab="stats"] .rail { background: transparent; }
+        .panel[data-tab="stats"] .rail-glide { box-shadow: none; }
+        .panel[data-tab="stats"] .actions .toggle,
+        .panel[data-tab="stats"] .actions .toggle:hover,
+        .panel[data-tab="stats"] .actions .toggle:active,
+        .panel[data-tab="stats"] .actions .stop,
+        .panel[data-tab="stats"] .actions .stop:hover,
+        .panel[data-tab="stats"] .actions .stop:active {
+          background: color-mix(in srgb, var(--acc) 16%, transparent);
+          box-shadow: none;
+        }
+        .panel[data-tab="stats"] .actions .stop,
+        .panel[data-tab="stats"] .actions .stop:hover,
+        .panel[data-tab="stats"] .actions .stop:active {
+          background: color-mix(in srgb, var(--bad) 14%, transparent);
+        }
+        .v-stats .live-card { border-color: var(--line); }
+        .v-stats .hero { padding: 4px 2px 12px; grid-template-columns: 1fr 1px 1fr; }
+        .live-facts {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          border-top: 1px solid var(--line);
+          padding-top: 10px;
+          gap: 8px;
+        }
+        .fact { min-width: 0; }
+        .fact b {
+          display: block;
+          font: 600 15px/1.2 var(--font-ui);
+          font-variant-numeric: tabular-nums;
+          color: var(--ink);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .fact span {
+          display: block;
+          margin-top: 3px;
+          font: 400 9px/1.2 var(--font-ui);
+          letter-spacing: .08em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .v-stats .views { padding: 8px; }
+        .v-stats .view-head { display: none; }
+        .v-stats .live-card { margin: 0; }
+        .v-stats .main { align-items: stretch; }
+        .head .mark { display: none; }
+        .head::before, .head .dot::after { display: none; }
+        .card > .ghost { display: none; }
 
         /*
          * When the system asks for less animation, entrance animations (large and
@@ -12717,7 +13266,7 @@ function dayCurveAt(at = Date.now()) {
     if (accDeltas.length > 20) accDeltas.shift();
     try { disk.set(ACC_DELTA_KEY, JSON.stringify(accDeltas)); } catch { /* private mode */ }
     paintAccuracyDelta();
-    log(`Accuracy model (${source}): ours ${ours.toFixed(1)}% vs game ${gameAcc.toFixed(1)}% -> ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} pts.`);
+    log(`Accuracy model (${source}): ours ${accInt(ours)}% vs game ${accInt(gameAcc)}% -> ${delta >= 0 ? '+' : ''}${Math.round(delta)} pts.`);
   }
 
   // Test hook (inert in normal flow). The harness seeds
@@ -12808,7 +13357,7 @@ function dayCurveAt(at = Date.now()) {
     // A screenshot fixture, not a calibrated plan: pin the exact values the
     // baseline was captured with, whatever the account range is today.
     const goalWpm = clamp(Math.round(Number(wpm) || 0), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1));
-    const goalAcc = clamp(Math.round(Number(accuracy) || 0), 96, 100);
+    const goalAcc = clamp(Math.round(Number(accuracy) || 0), 88, 98);
     if (!savedProfileGoal) {
       // The LIVE card compares against the session snapshot, so a screenshot
       // needs both pinned: the series the panel reads and the target the race
@@ -13008,12 +13557,13 @@ function dayCurveAt(at = Date.now()) {
     timeLeft: timeLimitLeft(),
     stopped: session.stopped,
     running: session.running,
+    siteTargetCap: Number(session.siteTargetCap) || 0,
   });
 
   // Advance the race counters without waiting for races to arrive. It only
   // writes in memory: it does not save the day summary or history.
   window.__ntaDebug.patchSession = (patch = {}) => {
-    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy']) {
+    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
@@ -13083,6 +13633,7 @@ function dayCurveAt(at = Date.now()) {
     return {
       sumRaces: session.sumRaces,
       sumWpm: Math.round(session.sumWpm * 100) / 100,
+      sumAcc: Number(session.sumAcc) || 0,
       avg: avg ? Number(avg.wpm.toFixed(2)) : null,
       ledger: Array.isArray(session.sumWpmLedger)
         ? session.sumWpmLedger.map((item) => ({ ...item }))
@@ -13117,7 +13668,47 @@ function dayCurveAt(at = Date.now()) {
     return window.__ntaDebug.trimState();
   };
   window.__ntaDebug.hudWpm = (force = true) => hudWpm(Boolean(force));
+  window.__ntaDebug.hudStats = (force = true) => hudMetrics(Boolean(force));
+  window.__ntaDebug.hudAccuracy = (force = true) => hudAccuracy(Boolean(force));
   window.__ntaDebug.hudForGuard = (typed = 60) => hudForGuard(Number(typed) || 0);
+  window.__ntaDebug.siteResult = () => siteResultFromDom();
+  window.__ntaDebug.applySiteResultToLast = (result) => {
+    const row = raceHistory[raceHistory.length - 1];
+    return applySiteResult(row, result, 'test');
+  };
+  window.__ntaDebug.raceState = () => {
+    const state = findRaceState();
+    return state ? {
+      started: Boolean(state.started),
+      startStamp: Number(state.startStamp) || 0,
+      secs: Number(state.secs) || 0,
+      raceStatus: state.raceStatus || '',
+    } : null;
+  };
+  // Per-race acceptance: sent keys against the site's own typed count and the
+  // measure the site printed. `allAccepted` is true only when the site counted
+  // every key the engine sent.
+  window.__ntaDebug.siteAcceptance = () => siteAcceptanceSnapshot();
+  window.__ntaDebug.acceptanceWindow = () => acceptanceWindow();
+  window.__ntaDebug.acceptanceLimit = () => {
+    const best = acceptanceLimit();
+    return best || {
+      race: null,
+      siteWpm: null,
+      reason: raceHistory.length ? 'no race has sent and accepted keys with a site result yet' : 'no races recorded',
+    };
+  };
+  window.__ntaDebug.lastComparison = () => {
+    const row = raceHistory[raceHistory.length - 1];
+    return row ? {
+      race: row.raceNumber,
+      target: row.plannedTarget ?? row.target,
+      engine: row.engineWpm ?? row.modelWpm,
+      site: row.siteWpm,
+      accuracy: row.siteAccuracy,
+      source: row.siteSource,
+    } : null;
+  };
   // Race server connection notice: the harness checks the
   // detector and the exit (garage) without waiting for a connection to drop.
   window.__ntaDebug.connectionText = (text) => looksLikeConnectionError(String(text || ''));
@@ -13359,6 +13950,12 @@ function dayCurveAt(at = Date.now()) {
       errors: Number(item && item.errors),
     }))
     .filter((item) => Number.isFinite(item.at) && Number.isFinite(item.typed));
+  // The 4 Hz tick, for the harness: it must prefer the site exactly like the
+  // full repaint does.
+  window.__ntaDebug.tickLive = () => {
+    updateLiveReadout();
+    return true;
+  };
   window.__ntaDebug.liveReadout = () => {
     const measured = session.chars > 0;
     const acceptedAt = Number(session.lastAcceptedAt) || 0;
@@ -14093,6 +14690,29 @@ function dayCurveAt(at = Date.now()) {
   // without opening the console or reconstructing it from memory. It includes
   // the latest notices and their times, which are lost when the panel only paints
   // the last one.
+  function siteAcceptanceSnapshot() {
+    const row = raceHistory[raceHistory.length - 1] || null;
+    const progress = session.lastProgress || {};
+    const typed = Number(progress.typed);
+    const skipped = Number(progress.skipped) || 0;
+    const siteTyped = Number.isFinite(typed) ? Math.max(0, typed - skipped) : null;
+    const sent = Number(row && row.sentKeys);
+    return {
+      race: row ? row.raceNumber : null,
+      target: row ? Number(row.plannedTarget ?? row.target) : Number(raceWpm()),
+      engineWpm: row ? Number(row.engineWpm ?? row.modelWpm) : Math.round(wpmNow() * 10) / 10,
+      siteWpm: row ? Number(row.siteWpm) : Number(session.lastHudWpm) || null,
+      siteAccuracy: row ? Number(row.siteAccuracy) : Number(session.lastHudAccuracy) || null,
+      siteSource: row ? row.siteSource : 'live',
+      sentKeys: Number.isFinite(sent) ? sent : Number(session.sentKeys) || null,
+      siteTyped,
+      droppedKeys: Number.isFinite(sent) && siteTyped !== null ? Math.max(0, sent - siteTyped) : null,
+      allAccepted: Number.isFinite(sent) && siteTyped !== null ? siteTyped >= sent : null,
+      peakSiteWpm: Number(session.peakSiteWpm) || null,
+      siteClockOffsetMs: Number(session.siteClockOffsetMs) || 0,
+    };
+  }
+
   function diagnosticReport() {
     const tier = paceRange();
     const day = todayRead();
@@ -14150,14 +14770,21 @@ function dayCurveAt(at = Date.now()) {
           }
           : null,
       },
+      site: {
+        ...siteAcceptanceSnapshot(),
+        fastestAccepted: acceptanceLimit(),
+        window: acceptanceWindow(),
+        delayScale: Math.round((Number(session.siteDelayScale) || 1) * 1000) / 1000,
+        pendingDelayScale: Math.round((Number(session.pendingSiteDelayScale) || 0) * 1000) / 1000,
+      },
       target: {
         wpm: sessionTargetWpm(),
-        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
+        accuracyGoal: accInt(sessionTargetAccuracy()),
         sample: `${profile.wpmSession}/${profile.wpm.length}`,
       },
       typing: {
         live: Number(wpmNow().toFixed(1)),
-        accuracy: Number(accuracyNow().toFixed(1)),
+        accuracy: accInt(accuracyNow()),
         chars: session.chars,
         pos: session.pos,
         total: session.total,
@@ -14242,7 +14869,7 @@ function dayCurveAt(at = Date.now()) {
         breakLeftMin: session.breakUntil > Date.now() ? Math.round((session.breakUntil - Date.now()) / 60000) : 0,
         average: averages ? Number(averages.wpm.toFixed(1)) : null,
         averageTarget: averages ? Number(averages.target.toFixed(1)) : null,
-        averageAccuracy: averages ? Number(averages.acc.toFixed(1)) : null,
+        averageAccuracy: averages ? accInt(averages.acc) : null,
         closedSessions: Array.isArray(closed) ? closed.length : 0,
         eta: eta
           ? {
@@ -14589,6 +15216,9 @@ function dayCurveAt(at = Date.now()) {
       target: pick('[data-field="target"]'),
       live: pick('[data-field="live"]'),
       acc: pick('[data-field="acc"]'),
+      factTarget: pick('[data-field="factTarget"]'),
+      factRaces: pick('[data-field="factRaces"]'),
+      factState: pick('[data-field="factState"]'),
       paceSource: pick('[data-field="paceSource"]'),
       session: pick('[data-field="session"]'),
       sessionRow: pick('.session-row'),
@@ -15524,11 +16154,11 @@ function dayCurveAt(at = Date.now()) {
         min: tier.min,
         max: tier.max,
         target: sessionTargetWpm(),
-        accuracyGoal: Number(sessionTargetAccuracy().toFixed(1)),
+        accuracyGoal: accInt(sessionTargetAccuracy()),
       },
       live: {
         wpm: session.chars > 0 ? Number(wpmNow().toFixed(1)) : null,
-        accuracy: session.chars > 0 ? Number(accuracyNow().toFixed(1)) : null,
+        accuracy: session.chars > 0 ? accInt(accuracyNow()) : null,
         cleanStreak: session.cleanStreak,
       },
       queue: {
@@ -16417,11 +17047,19 @@ function dayCurveAt(at = Date.now()) {
     return liveRecentFrom(liveRecentSamples);
   }
 
-  function paintLiveNumbers(measured, wpm, acc) {
-    flashValue(panel.refs.live, measured ? wpmInt(wpm) : '—');
-    flashValue(panel.refs.acc, measured ? `${acc.toFixed(1)}%` : '—');
-    setGood(panel.refs.live, measured ? wpm >= sessionTargetWpm() * 0.95 : null);
-    setGood(panel.refs.acc, measured ? acc >= sessionTargetAccuracy() : null);
+  function paintLiveNumbers(measured, wpm, acc, siteSourced = false) {
+    const showSite = Boolean(measured && siteSourced);
+    flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
+    flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
+    setText(panel.refs.liveWpmLabel, 'site wpm');
+    setGood(panel.refs.live, showSite ? wpm >= sessionTargetWpm() * 0.95 : null);
+    setGood(panel.refs.acc, showSite ? Math.round(acc) >= Math.round(sessionTargetAccuracy()) : null);
+    setTitle(panel.refs.live, showSite
+      ? 'Current WPM exactly as the Nitro Type race HUD prints it.'
+      : 'The Nitro Type HUD has not printed a WPM yet. The panel does not substitute the engine estimate; the log keeps it for comparison.');
+    setTitle(panel.refs.acc, showSite
+      ? 'Accuracy exactly as the Nitro Type race HUD prints it, rounded to a whole percent.'
+      : 'The Nitro Type HUD has not printed an accuracy yet. The panel does not substitute an engine estimate.');
 
     // Freshness: how long since the game accepted the last key. If the race is
     // still alive but the numbers do not move, it is reported in amber and the two
@@ -16436,7 +17074,7 @@ function dayCurveAt(at = Date.now()) {
     const recentPace = recent ? recent.pace : null;
     const recentAcc = recent ? recent.accuracy : null;
     flashValue(panel.refs.liveNow, stale || recentPace === null ? '—' : wpmInt(recentPace));
-    flashValue(panel.refs.liveNowAcc, stale || recentAcc === null ? '—' : `${recentAcc.toFixed(1)}%`);
+    flashValue(panel.refs.liveNowAcc, stale || recentAcc === null ? '—' : `${Math.round(recentAcc)}%`);
     setGood(panel.refs.liveNow, stale ? false : null);
     setGood(panel.refs.liveNowAcc,
       stale ? false : recentAcc === null ? null : recentAcc >= sessionTargetAccuracy());
@@ -16449,7 +17087,7 @@ function dayCurveAt(at = Date.now()) {
       ? frozenWarning
       : recentAcc === null
         ? `Recent accuracy: needs at least ${LIVE_PACE_MIN_MS / 1000} seconds and a few accepted keys inside the last ${LIVE_PACE_WINDOW_MS / 1000} seconds.`
-        : `Recent accuracy: ${recentAcc.toFixed(1)}% over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys (errors / typed, the game formula). The accuracy above is cumulative.`);
+        : `Recent accuracy: ${Math.round(recentAcc)}% over the last ${LIVE_PACE_WINDOW_MS / 1000} seconds of accepted keys (errors / typed, the game formula). The accuracy above is cumulative.`);
 
     let ageText = '—';
     if (session.endedAt) ageText = 'final';
@@ -16494,7 +17132,7 @@ function dayCurveAt(at = Date.now()) {
     if (key !== focusAnnounceKey && panel.refs.focusAnnounce) {
       focusAnnounceKey = key;
       setText(panel.refs.focusAnnounce, measured
-        ? `Race in progress: ${pos} of ${total || '?'} at ${wpmInt(wpm)} wpm, ${acc.toFixed(1)}% accuracy.`
+        ? `Race in progress: ${pos} of ${total || '?'} at ${wpmInt(wpm)} wpm, ${Math.round(acc)}% accuracy.`
         : 'Race in progress.');
     }
   }
@@ -16622,7 +17260,7 @@ function dayCurveAt(at = Date.now()) {
 
   function paintLiveClock(measured, wpm, acc) {
     setText(panel.refs.footWpm, measured ? `${wpmInt(wpm)} wpm` : '— wpm');
-    setText(panel.refs.footAcc, measured ? `${acc.toFixed(1)}%` : '— acc');
+    setText(panel.refs.footAcc, measured ? `${Math.round(acc)}%` : '— acc');
     // The clock freezes at the end of the race: before it kept adding for
     // the results screen and it seemed that the race was not over.
     const end = session.endedAt || Date.now();
@@ -16640,9 +17278,19 @@ function dayCurveAt(at = Date.now()) {
     if (panel.root.dataset.collapsed === 'true') return;
     if (!session.startedAt && !session.chars) return;
     const measured = session.chars > 0;
-    const wpm = measured ? wpmNow() : 0;
-    const acc = measured ? accuracyNow() : 0;
-    const recent = paintLiveNumbers(measured, wpm, acc);
+    // The 4 Hz tick must obey the same rule as the full repaint: the site's
+    // HUD is the headline whenever it is printing, and the engine estimate is
+    // only the labelled fallback. Without this the big number and its label
+    // flipped between site and engine four times per second.
+    const liveStats = session.startedAt && !session.endedAt
+      ? hudMetrics() : { wpm: null, accuracy: null };
+    const siteWpm = Number.isFinite(Number(liveStats.wpm)) && Number(liveStats.wpm) > 0
+      ? Number(liveStats.wpm) : null;
+    const siteAcc = Number.isFinite(Number(liveStats.accuracy)) && Number(liveStats.accuracy) > 0
+      ? Number(liveStats.accuracy) : null;
+    const wpm = siteWpm === null ? (measured ? wpmNow() : 0) : siteWpm;
+    const acc = siteAcc === null ? (measured ? accuracyNow() : 0) : siteAcc;
+    const recent = paintLiveNumbers(measured, wpm, acc, siteWpm !== null);
     paintRaceFocus(measured, wpm, acc);
     paintRaceProgress();
     paintLiveClock(measured, wpm, acc);
@@ -16711,8 +17359,29 @@ function dayCurveAt(at = Date.now()) {
 
     // Without keys there is still no measurement: a dash and neutral color are displayed.
     const measured = session.chars > 0;
-    const wpm = measured ? wpmNow() : 0;
-    const acc = measured ? accuracyNow() : 0;
+    const engineWpm = measured ? wpmNow() : 0;
+    const engineAcc = measured ? accuracyNow() : 0;
+    // The game is the source of truth while its HUD is on screen. The engine
+    // estimate is a labelled fallback, never the headline number when the site
+    // has printed one.
+    const liveStats = session.startedAt && !session.endedAt
+      ? hudMetrics() : { wpm: null, accuracy: null };
+    const siteWpm = Number.isFinite(Number(liveStats.wpm)) && Number(liveStats.wpm) > 0
+      ? Number(liveStats.wpm) : null;
+    const siteAcc = Number.isFinite(Number(liveStats.accuracy)) && Number(liveStats.accuracy) > 0
+      ? Number(liveStats.accuracy) : null;
+    if (measured && session.typing && siteWpm === null && !session.siteFallbackNoted) {
+      session.siteFallbackNoted = true;
+      log('Site HUD unavailable; the panel and this race use the engine estimate until Nitro Type prints a number.');
+    }
+    if (siteWpm !== null) {
+      session.lastHudWpm = siteWpm;
+      if (siteAcc !== null) session.lastHudAccuracy = siteAcc;
+      if (siteWpm > (Number(session.peakSiteWpm) || 0)) session.peakSiteWpm = siteWpm;
+    }
+    const wpm = siteWpm === null ? engineWpm : siteWpm;
+    const acc = siteAcc === null ? engineAcc : siteAcc;
+    const siteSourced = siteWpm !== null;
 
     if (panel.root.dataset.pace !== session.pace) panel.root.dataset.pace = session.pace;
 
@@ -16732,11 +17401,18 @@ function dayCurveAt(at = Date.now()) {
     paintSeason();
     // The objective that is painted is THIS race (curve of the day and drift
     // included); the center of the session remains on the count card.
-    setText(panel.refs.target, `${raceWpm()} · ${raceAccuracyGoal().toFixed(1)}%`);
+    setText(panel.refs.target, `${raceWpm()} · ${Math.round(raceAccuracyGoal())}%`);
+    const runState = session.stopped ? 'stopped'
+      : breaking ? 'break'
+        : session.paused ? 'paused'
+          : (session.typing && !session.endedAt ? 'racing' : 'idle');
+    setText(panel.refs.factTarget, String(raceWpm()));
+    setText(panel.refs.factRaces, `#${Math.max(0, Number(session.races) || 0) + (session.typing && !session.endedAt ? 1 : 0)}`);
+    setText(panel.refs.factState, runState);
     // The two big numbers pulse when they really change (integer part), which is
     // what you look at during the race. The same painting runs at 4 Hz between full
     // repaints (updateLiveReadout).
-    paintLiveNumbers(measured, wpm, acc);
+    paintLiveNumbers(measured, wpm, acc, siteSourced);
     paintRaceFocus(measured, wpm, acc);
     paintRhythm();
     setText(panel.refs.session, `${profile.wpmSession}/${profile.wpm.length}`);
@@ -16934,7 +17610,7 @@ function dayCurveAt(at = Date.now()) {
     const tandaAvg = tandaAverages();
     if (panel.refs.tanda) {
       setText(panel.refs.tanda, tandaAvg
-        ? `${wpmInt(tandaAvg.wpm)} · ${tandaAvg.acc.toFixed(1)}%`
+        ? `${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%`
         : '—');
       setGood(panel.refs.tanda, tandaAvg
         ? Math.abs((tandaAvg.wpm - tandaAvg.target) / tandaAvg.target) * 100 <= 2
@@ -16962,7 +17638,7 @@ function dayCurveAt(at = Date.now()) {
           `${previous.races} race${previous.races === 1 ? '' : 's'}`,
           Number.isFinite(previous.wpm) ? `avg ${wpmInt(previous.wpm)} WPM` : null,
           Number.isFinite(previous.target) && previous.target > 0 ? `target ${previous.target.toFixed(1)}` : null,
-          Number.isFinite(previous.acc) ? `${previous.acc.toFixed(1)}% accuracy` : null,
+          Number.isFinite(previous.acc) ? `${accInt(previous.acc)}% accuracy` : null,
           previous.dq ? `${previous.dq} DQ` : null,
           `closed ${clockText(previous.at)} (${elapsedText(previous.at)})`,
           previous.reason ? `by ${previous.reason}` : null,
@@ -17087,8 +17763,13 @@ function dayCurveAt(at = Date.now()) {
     // It only appears while a race is live; if it ever reaches the cap the chip
     // turns red, which is the moment the guard is about to stop the whole bot.
     const cap = CONFIG.wpm.hardCap;
-    const hud = session.startedAt && !session.endedAt ? hudWpm() : null;
-    if (hud !== null && session.typing) session.lastHudWpm = hud;
+    const hudStats = session.startedAt && !session.endedAt ? hudMetrics() : { wpm: null, accuracy: null };
+    const hud = hudStats.wpm;
+    if (hud !== null && session.typing) {
+      session.lastHudWpm = hud;
+      if (Number.isFinite(Number(hudStats.accuracy))) session.lastHudAccuracy = Number(hudStats.accuracy);
+      if (hud > (Number(session.peakSiteWpm) || 0)) session.peakSiteWpm = hud;
+    }
     setDisplay(panel.refs.hudRow, hud !== null);
     if (hud !== null) {
       setText(panel.refs.hud, Number.isFinite(cap) ? `${hud.toFixed(0)} / ${cap}` : hud.toFixed(0));
@@ -17217,7 +17898,7 @@ function dayCurveAt(at = Date.now()) {
       const detail = [];
       if (day.races > 0) {
         detail.push(`${day.races} measured race${day.races === 1 ? '' : 's'}`);
-        if (day.best > 0) detail.push(`best ${day.best.toFixed(1)} WPM (${(day.bestAcc || 0).toFixed(1)}%)`);
+        if (day.best > 0) detail.push(`best ${day.best.toFixed(1)} WPM (${accInt(day.bestAcc || 0)}%)`);
         if (day.races > 0 && day.sumTarget > 0) detail.push(`average target ${(day.sumTarget / day.races).toFixed(0)}`);
         detail.push(`${day.clean} in a row without a DQ`);
         if (day.firstAt) detail.push(`${clockText(day.firstAt)}-${clockText(day.lastAt || Date.now())}`);
@@ -17481,7 +18162,7 @@ function dayCurveAt(at = Date.now()) {
           Number.isFinite(place) && place > 0 ? '#' + place : null,
           Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) + ' xp' : null,
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
-          item.acc.toFixed(1) + '% acc',
+          accInt(item.acc) + '% acc',
           'model ' + (Number.isFinite(model) && model > 0 ? model : item.wpm).toFixed(1) + ' wpm',
           Number.isFinite(server) && server > 0 ? 'server ' + server.toFixed(1) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
@@ -17539,7 +18220,7 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {
-        setText(panel.refs.avg, `${stats.avgWpm.toFixed(1)} · ${stats.avgAcc.toFixed(1)}%`);
+        setText(panel.refs.avg, `${stats.avgWpm.toFixed(1)} · ${accInt(stats.avgAcc)}%`);
         setText(panel.refs.best, stats.bestWpm.toFixed(1));
       }
     }
@@ -18014,16 +18695,21 @@ function dayCurveAt(at = Date.now()) {
               <div class="view-head"><span>Live</span><b>race telemetry</b></div>
               <div class="card live-card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17a9 9 0 1 1 18 0"/><path d="M12 13l4-3"/></svg></span>
-                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="livedots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span></div>
+                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span></div>
                 <div class="focus-strip" data-field="focusStrip" role="group" aria-label="Race focus: pace, accuracy, progress and next action">
                   <span class="focus-state" data-field="focusState">LIVE</span>
                   <b data-field="focusNext">Waiting for the next key.</b>
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero">
-                  <div class="stat"><b data-field="live">—</b><span>live wpm</span></div>
+                  <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
+                </div>
+                <div class="live-facts">
+                  <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
+                  <div class="fact"><b data-field="factRaces">0</b><span>race</span></div>
+                  <div class="fact"><b data-field="factState">idle</b><span>state</span></div>
                 </div>
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
                 <div class="prog"><i data-field="progfill"></i></div>
@@ -18174,7 +18860,7 @@ function dayCurveAt(at = Date.now()) {
                     <div class="row"><span>accuracy</span><b data-field="calAcc">—</b></div>
                     <div class="row"><span>account</span><b data-field="calAccount">—</b></div>
                     <div class="row custom-row" title="Manual WPM target. Leave empty or 0 for automatic calibration. A manual value overrides the account average and the top-based recovery floor."><span>custom wpm</span><input class="num" type="number" inputmode="numeric" min="15" max="119" step="1" placeholder="auto" data-field="customWpm" aria-label="Custom WPM target; empty or 0 uses automatic calibration"></div>
-                    <div class="row custom-row" title="Manual accuracy target from 96% to 100%. Leave empty or 0 for automatic calibration. Below 96% the game pays no accuracy bonus."><span>custom acc</span><input class="num" type="number" inputmode="numeric" min="96" max="100" step="1" placeholder="auto" data-field="customAcc" aria-label="Custom accuracy target; empty or 0 uses automatic calibration"></div>
+                    <div class="row custom-row" title="Manual accuracy target from 88% to 98%. Leave empty or 0 for automatic calibration."><span>custom acc</span><input class="num" type="number" inputmode="numeric" min="88" max="98" step="1" placeholder="auto" data-field="customAcc" aria-label="Custom accuracy target; empty or 0 uses automatic calibration"></div>
                     <div class="cfg-note">Custom values override auto. Empty or 0 returns to automatic.</div>
                   </div>
                 </div>
@@ -19112,8 +19798,8 @@ function garagePanelHtml(panelTheme) {
             --ink-bad: color-mix(in srgb, var(--bad) 25%, var(--ink));
             --bg-hi: rgba(12, 17, 14, .985);
             --bg-lo: rgba(5, 8, 6, .995);
-            --font-ui: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
-            --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            --font-mono: var(--font-ui);
             position: relative;
             width: 292px;
             max-width: calc(100vw - 32px);
@@ -24980,20 +25666,24 @@ function garagePanelHtml(panelTheme) {
   const HUD_TTL_MS = 1000;
   let hudCacheAt = 0;
   let hudCacheKey = '';
-  let hudCacheValue = null;
+  let hudCacheValue = { wpm: null, accuracy: null };
 
-  function hudWpm(force = false) {
+  // The HUD is the site's own scoreboard: WPM and ACC live in the same
+  // `.dash-metrics` box. Both are read together because the panel must show
+  // the game's numbers, not the engine's estimate, whenever the game prints
+  // them. A hidden results overlay from the previous race is ignored.
+  function hudMetrics(force = false) {
     const now = Date.now();
     const key = `${session.startedAt}:${session.endedAt}`;
     if (!force && key === hudCacheKey && now - hudCacheAt < HUD_TTL_MS) return hudCacheValue;
 
     hudCacheAt = now;
     hudCacheKey = key;
-    hudCacheValue = null;
+    hudCacheValue = { wpm: null, accuracy: null };
     perfCounters.hudReads += 1;
 
     const usable = [...document.querySelectorAll('.dash-metrics')].filter((box) => {
-      if (box.closest('.race-results')) return false;
+      if (box.closest('.race-results') || box.closest('[class*="raceResults"]')) return false;
       const rect = box.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) return false;
       const style = getComputedStyle(box);
@@ -25008,16 +25698,21 @@ function garagePanelHtml(panelTheme) {
         if (!label || !value) continue;
 
         const name = normalize(label.textContent);
-        if (name !== 'wpm' && name !== 'ppm') continue;
-
         const number = parseFloat(String(value.textContent).replace(/[^0-9.]/g, ''));
-        if (Number.isFinite(number)) {
-          hudCacheValue = number;
-          return number;
-        }
+        if (!Number.isFinite(number)) continue;
+        if (name === 'wpm' || name === 'ppm') hudCacheValue.wpm = number;
+        else if (name === 'acc' || name === 'accuracy') hudCacheValue.accuracy = number;
       }
     }
-    return null;
+    return hudCacheValue;
+  }
+
+  function hudWpm(force = false) {
+    return hudMetrics(force).wpm;
+  }
+
+  function hudAccuracy(force = false) {
+    return hudMetrics(force).accuracy;
   }
 
   // Clock calibration needs (hud, typed) pairs from the same instant: with the
@@ -25173,7 +25868,12 @@ function garagePanelHtml(panelTheme) {
 
     const own = Math.max(typedWpm, posWpm);
     const hud = hudForGuard(typed);
-    if (hud !== null && session.typing && !session.endedAt) session.lastHudWpm = hud;
+    if (hud !== null && session.typing && !session.endedAt) {
+      session.lastHudWpm = hud;
+      const stats = hudMetrics(false);
+      if (Number.isFinite(Number(stats.accuracy))) session.lastHudAccuracy = Number(stats.accuracy);
+      if (hud > (Number(session.peakSiteWpm) || 0)) session.peakSiteWpm = hud;
+    }
     calibrateRaceClock(now, hud, typed);
     const ceiling = wpmCeiling();
 
@@ -25299,7 +25999,7 @@ function garagePanelHtml(panelTheme) {
     // and have nothing to do here.
     if (!/^\/race(\/|$)/.test(location.pathname)) return;
 
-    log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${sessionTargetWpm()} WPM · ramp from ${wpmInt(sessionPaceStart())} over ${CONFIG.calibration.rampRaces} races · accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (session ${sessionTargetAccuracy().toFixed(1)}%) · hard cap ${CONFIG.wpm.hardCap} WPM`);
+    log(`v${VERSION} · mode AUTO (always) · pace ${session.pace.toUpperCase()} (${paceProfile}) · target ${sessionTargetWpm()} WPM · ramp from ${wpmInt(sessionPaceStart())} over ${CONFIG.calibration.rampRaces} races · accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (session ${accInt(sessionTargetAccuracy())}%) · hard cap ${CONFIG.wpm.hardCap} WPM`);
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');

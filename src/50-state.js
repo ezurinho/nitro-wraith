@@ -38,6 +38,17 @@
     clockDone: false,
     clockShiftAt: 0,     // last adjustment of startedAt (the governor checks it)
     lastHudWpm: 0,
+    lastHudAccuracy: 0,
+    peakSiteWpm: 0,
+    siteStartStamp: 0,
+    siteClockOffsetMs: 0,
+    siteFallbackNoted: false,
+    sentKeys: 0,
+    acceptedKeys: 0,
+    // Closed-loop correction from the site's own result. It multiplies the
+    // delay of the next race; the hard-cap governor still owns the ceiling.
+    siteDelayScale: 1,
+    pendingSiteDelayScale: 0,
     lastProgress: null,
     dqStreak: 0,         // consecutive disqualifications (reset when one ends)
     carefulRaces: 0,     // races typed slower after a scare
@@ -93,6 +104,9 @@
       CONFIG.accuracy.min,
       CONFIG.accuracy.max
     ),
+    // The site's measured input ceiling. Set only after the delay floor is
+    // reached twice below target; 0 means the planned target still stands.
+    siteTargetCap: 0,
     raceWpmDrift: 0,
     raceAccDrift: 0,
     raceAccPhase: 0,
@@ -343,7 +357,7 @@
         ? `${Math.round(daily.xp).toLocaleString()}/${daily.xpCap.toLocaleString()} XP`
         : '',
     ].filter(Boolean).join(' · ');
-    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${avg.acc.toFixed(1)}%${dq}${day ? ` · today ${day}` : ''}`;
+    return `avg ${wpmInt(avg.wpm)} WPM (${dev >= 0 ? '+' : ''}${dev.toFixed(1)}%) · ${accInt(avg.acc)}%${dq}${day ? ` · today ${day}` : ''}`;
   }
 
   // A normal gap between races is a few seconds; more than 90 s is a break, a
@@ -524,6 +538,7 @@
         paceStartWpm: session.paceStartWpm,
         paceTargetWpm: session.paceTargetWpm,
         paceAccuracy: session.paceAccuracy,
+        siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
         blockTarget: session.blockTarget,
         breakUntil: session.breakUntil,
@@ -604,6 +619,10 @@
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
       session.paceAccuracy = savedPaceAccuracy;
     }
+    const savedSiteCap = Number(resumedCounters.siteTargetCap);
+    if (Number.isFinite(savedSiteCap) && savedSiteCap > 0) {
+      session.siteTargetCap = savedSiteCap;
+    }
     session.dqCount = Math.max(0, resumedCounters.dqCount | 0);
     session.closed = resumedCounters.closed === true;
     session.dqStreak = Math.max(0, resumedCounters.dqStreak | 0);
@@ -681,6 +700,15 @@
     session.clockSamples = [];
     session.clockDone = false;
     session.lastHudWpm = 0;
+    session.lastHudAccuracy = 0;
+    session.peakSiteWpm = 0;
+    session.siteStartStamp = 0;
+    session.siteClockOffsetMs = 0;
+    session.siteFallbackNoted = false;
+    session.sentKeys = 0;
+    session.acceptedKeys = 0;
+    // siteDelayScale and pendingSiteDelayScale survive a race: the correction
+    // the last result asked for is applied when the next race starts.
     session.lastProgress = null;
   }
 

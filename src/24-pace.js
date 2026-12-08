@@ -155,6 +155,19 @@
     return (Number(acceptedMs) - mistakes * Number(correctionMs)) / (1 + mistakes);
   }
 
+  // Closed-loop delay correction from the site's own result. The site is the
+  // only measurement that says whether the interval produced the intended WPM;
+  // one race moves at most 30% down and 35% up, and the scale is bounded so a
+  // misread result cannot turn the bot into a machine or freeze it.
+  function siteDelayScaleStep(current, siteWpm, targetWpm) {
+    const now = clamp(Number(current) || 1, 0.65, 2);
+    const site = Number(siteWpm);
+    const target = Number(targetWpm);
+    if (!(site > 0) || !(target > 0)) return now;
+    const want = now * (site / target);
+    return clamp(clamp(want, now * 0.7, now * 1.35), 0.65, 2);
+  }
+
   function acceptedMsForTyping(typingMs, accuracy, correctionMs) {
     const mistakes = mistakeRate(accuracy);
     return Number(typingMs) * (1 + mistakes) + mistakes * Number(correctionMs);
@@ -252,8 +265,8 @@
   // variable one gets a wider band. The game pays no accuracy bonus below 96%,
   // so that stays the floor unless a custom value says otherwise.
   function accuracyBandFor(value, history = [], options = {}) {
-    const floor = clamp(Number(options.floor) || 96, 0, 100);
-    const ceiling = clamp(Number(options.ceiling) || 99, floor + 1, 100);
+    const floor = clamp(Number(options.floor) || 88, 0, 100);
+    const ceiling = clamp(Number(options.ceiling) || 98, floor + 1, 100);
     const samples = (Array.isArray(history) ? history : [])
       .map((item) => Number(item && typeof item === 'object' ? item.acc : item))
       .filter((number) => Number.isFinite(number) && number >= 50 && number <= 100)
@@ -287,19 +300,33 @@
 
   // Ten session values inside the band. The pattern is fixed and rotated by a
   // hash of the account ID, so a session is reproducible but two sessions and
-  // two accounts do not share one constant accuracy.
+  // two accounts do not share one constant accuracy. The offsets cluster on
+  // 92-96 with a low tail and the occasional 98, rather than a flat 97.
   function accuracySeriesFor(band, count, seed = 0) {
     const values = [];
     const steps = clamp(Math.round(Number(count) || 10), 1, 50);
     if (!band || !Number.isFinite(band.min) || !Number.isFinite(band.max)) return values;
-    const pattern = [0.15, 0.55, 0.35, 0.8, 0.45, 0.7, 0.25, 0.6, 0.5, 0.05];
-    const shift = Math.abs(Math.round(Number(seed) || 0)) % pattern.length;
+    const offsets = [0, -1, 1, -2, 2, 0, -1, 0, 1, -3];
+    const shift = Math.abs(Math.round(Number(seed) || 0)) % offsets.length;
+    const center = clamp(Math.round((band.min + band.max) / 2), 90, 96);
     for (let index = 0; index < steps; index++) {
-      const fraction = pattern[(index + shift) % pattern.length];
-      const target = band.min + (band.max - band.min) * fraction;
-      values.push(Math.round(clamp(target, band.min, band.max) * 10) / 10);
+      const offset = offsets[(index + shift) % offsets.length];
+      values.push(clamp(center + offset, band.min, band.max));
     }
     return values;
+  }
+
+  // One integer accuracy offset per race, weighted like a person's history:
+  // most races lose one or two points, the low tail is uncommon, and 98 is
+  // occasional rather than the norm. Whole integers only.
+  function accuracyOffsetFor(roll) {
+    const value = clamp(Number(roll), 0, 0.999999);
+    if (value < 0.06) return -4;
+    if (value < 0.18) return -2;
+    if (value < 0.54) return -1;
+    if (value < 0.78) return 0;
+    if (value < 0.94) return 1;
+    return 3;
   }
 
   function accuracySessionGoal(band, index, seed = 0) {
@@ -322,7 +349,7 @@
     const goal = Number(sessionGoal);
     if (!band || !Number.isFinite(goal)) return 0;
     const value = goal + (Number(drift) || 0) + accuracyWave(progress, phase);
-    return Math.round(clamp(value, band.min, band.max) * 10) / 10;
+    return Math.round(clamp(value, band.min, band.max));
   }
 
   // State saved by the race frame only belongs to the account that wrote it.

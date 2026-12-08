@@ -52,7 +52,7 @@ stats, and shows why it is waiting.
 | Area | Behaviour |
 | --- | --- |
 | **Race loop** | Opens the next race after a short human delay. After a DQ it returns to the garage instead of pressing Try Again. |
-| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). The session target is the higher of 85% of the account top and 65% of the gap from average to top: 130/230 targets 196 and 45/62 targets 57. Each session starts near the average, climbs to that target over its first five races, then holds it with human jitter, short dips and occasional slower races. Accuracy is a band from the account average and its recent races, not a fixed 97, and stays at 96% or above. The panel shows `avg · target · top` together. |
+| **Typing** | Builds a WPM range from the account that is signed in, under an account-derived ceiling (120 WPM fallback, up to 300). The session target is the higher of 85% of the account top and 65% of the gap from average to top: 130/230 targets 196 and 45/62 targets 57. Each session starts near the average, climbs to that target over its first five races, then holds it with human jitter, short dips and occasional slower races. Accuracy is a whole-number human spread around the account's recent races (roughly 88-98, centered near 94, most races 92-96 with an occasional low tail and an occasional 98), and long or fast races lose a point. It is never a fixed 97. The panel shows `avg · target · top` together. |
 | **Rewards** | Claims the Mystery Box, closes daily challenges and sends one sticker in every race when stickers are on. |
 | **Session care** | Renews the session when needed. Passwords and CAPTCHAs stay manual. |
 | **Limits** | Session races, time, XP, active hours and daily race/XP budgets. |
@@ -61,12 +61,12 @@ stats, and shows why it is waiting.
 ## The panel
 
 <p align="center">
-  <img src="assets/panel-preview.png" width="460" alt="NITRO WRAITH live panel: WPM and accuracy, the AUTO pace badge with target and top, account stats, season progress, last races and the session controls">
+  <img src="assets/panel-preview.png" width="460" alt="NITRO WRAITH live panel: the site WPM and accuracy, the planned target, race number and run state, with the pause and stop controls">
 </p>
 
 <p align="center"><sub>A harness capture with demo values. The real panel sits in the bottom-right corner of the game.</sub></p>
 
-- **Live:** WPM, accuracy, a **recent** pace and accuracy for the last six seconds of accepted keys, a **clean** streak (correct keys in a row, reset by a mistake and pulsing every 25), the AUTO pace badge, target range, race count, session average, result and the game HUD. The header carries a dot and a freshness label: the figures are repainted four times per second, and if the race stops accepting keys the label turns amber (`stalled 3s`) and both recent figures blank, instead of pretending the frozen numbers are live. When a race closes and the game publishes its place and prize, the result row flashes once. The **Account** card shows the signed-in account, effective average, target, top, monthly rows/pages, last read and a one-click refresh.
+- **Live:** five facts and nothing else: the WPM Nitro Type prints, its whole-number accuracy, the planned target, the race number and the run state. The site's race HUD and result screen are the source; the engine estimate is kept in the row and the log as the comparison, and is used only when the site read fails (the log says so). The closed-loop pace correction slows or speeds the next race from the site's own numbers, and the acceptance diagnostic reports the fastest site pace in a race where every sent key was accepted.
 - **Garage queue:** what the bot is waiting for, the next race, Mystery Box timing, the last stop and a seven-day mix of DQ, limit, manual and ban stops. The same panel has the **AFK off/on** control, the keep-alive state and whether the queue is visible, hidden or blocked by another gate.
 - **Tune:** pace profile, limits, breaks, stickers, sound, desktop alerts, AFK farming (off by default), the AFK keep-alive it starts with, the **AFK interlock** (on by default), the **AFK safety guard**, a live **AFK health** row, a **Health center** that summarizes account, AFK, update and freeze state, and a **Motion** row with calm, standard and full. The filter at the top narrows the cards by setting name, description or section and clears back to all with one click.
 - **Log / Info:** history, season snapshot, diagnostics and the keyboard map.
@@ -150,7 +150,7 @@ together, for example `38.0 avg · 196 target · 230 top`; the target is the
 higher of 85% of the top and 65% of the average-to-top gap, never a fixed 110.
 
 `TUNE` has optional **custom WPM** (15 up to the account top safety margin, and
-under the hard ceiling) and **custom accuracy** (96–100)
+under the hard ceiling) and **custom accuracy** (88–98)
 fields. Leave them empty or at 0 for automatic calibration. A custom WPM may go
 below the account average, but it is still bounded by the top safety margin.
 A custom WPM races exactly at that value. The hourly curve is display-only

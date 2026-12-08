@@ -1349,10 +1349,38 @@
         // midpoint is the best estimate and makes the panel mark the same as the game at the
         // end.
         const bracket = previousAttemptAt ? attemptAt - previousAttemptAt : CONFIG.probeMs;
-        session.startedAt = attemptAt - clamp(bracket / 2, 0, CONFIG.startLagMaxMs);
+        const estimate = attemptAt - clamp(bracket / 2, 0, CONFIG.startLagMaxMs);
+        // The site owns the clock: startStamp opens when its lights go out. Use it
+        // instead of guessing from the first accepted key, which made the panel's
+        // WPM and the site's HUD disagree whenever the first key was late.
+        const raceState = typeof findRaceState === 'function' ? findRaceState() : null;
+        const siteStart = Number(raceState && raceState.startStamp);
+        if (Number.isFinite(siteStart) && siteStart > 0
+          && siteStart <= attemptAt + 1000 && attemptAt - siteStart <= 30000) {
+          session.startedAt = siteStart;
+          session.siteStartStamp = siteStart;
+          session.siteClockOffsetMs = Math.round(estimate - siteStart);
+          session.clockDone = true;
+          if (Math.abs(session.siteClockOffsetMs) >= 500) {
+            log(`Race clock: site lights at ${new Date(siteStart).toLocaleTimeString()}, engine estimate was off by ${(session.siteClockOffsetMs / 1000).toFixed(1)} s; using the site clock.`);
+          }
+        } else {
+          session.startedAt = estimate;
+        }
+        // The final site result asked for a different delay: start this race
+        // with it, not mid-race where it would be a visible step.
+        const pendingScale = Number(session.pendingSiteDelayScale);
+        if (Number.isFinite(pendingScale) && pendingScale > 0
+          && Math.abs(pendingScale - Number(session.siteDelayScale || 1)) > 0.005) {
+          session.siteDelayScale = pendingScale;
+          session.pendingSiteDelayScale = 0;
+          log(`Site pace correction active: delay x${pendingScale.toFixed(2)} (the site result, not the engine estimate, set it).`);
+        }
         // Cycle measured from the start of the previous race: it is the basis of the estimate
         // of what remains of the block.
         noteRaceStart(session.startedAt);
+        session.sentKeys = 1;
+        session.acceptedKeys = 1;
         session.chars++;
         session.correct++;
         noteKeystroke(true);
@@ -1369,7 +1397,7 @@
         // little faster or slower than the previous one.
         const race = rollRaceDrift();
         const rampStep = Math.min(session.races + 1, Math.max(1, CONFIG.calibration.rampRaces));
-        log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${race.accuracy.toFixed(1)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
+        log(`Race started. Target: ${race.wpm} WPM, accuracy ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}% (race ${accInt(race.accuracy)}%; session ${sessionTargetWpm()} WPM, ramp ${rampStep}/${CONFIG.calibration.rampRaces}, drift ${race.wpmDrift >= 0 ? '+' : ''}${race.wpmDrift})`);
         return true;
       }
 
@@ -1550,7 +1578,9 @@
 
     // If the line already has the official packet (it arrived before closing), that is used:
     // the calibration follows the game clock, not the model clock.
-    const official = row ? Number(row.serverWpm) : NaN;
+    // Site values win over the engine clock: the HUD/result is what the game
+    // measured, and the official packet carries the final result.
+    const official = row ? Number(row.siteWpm ?? row.serverWpm) : NaN;
     const sample = Number.isFinite(official) && official > 0 ? official : achieved;
 
     const base = session.trim;

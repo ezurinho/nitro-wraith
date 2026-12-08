@@ -29,21 +29,42 @@
     // sample to say anything: do not record it.
     if (session.correct < 20) return false;
 
-    const wpm = wpmNow();
-    if (!wpm) return false;
-    const acc = accuracyNow();
+    const engineWpm = wpmNow();
+    if (!engineWpm) return false;
+    const engineAcc = accuracyNow();
+    // The site is the source of truth. Read the HUD one last time before the
+    // results screen replaces it; the webpack race update is only a fallback.
+    let hud = { wpm: null, accuracy: null };
+    try { hud = hudMetrics(true); } catch { /* HUD unavailable */ }
+    const siteWpm = Number.isFinite(Number(hud.wpm)) && Number(hud.wpm) > 0
+      ? Math.round(Number(hud.wpm) * 10) / 10 : null;
+    const siteAccuracy = Number.isFinite(Number(hud.accuracy)) && Number(hud.accuracy) > 0
+      ? Math.round(Number(hud.accuracy)) : null;
+    const shownWpm = siteWpm === null ? engineWpm : siteWpm;
+    const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
+    const target = raceWpm();
 
     raceHistory.push({
-      wpm: Math.round(wpm * 10) / 10,
-      acc: Math.round(acc * 10) / 10,
+      wpm: Math.round(shownWpm * 10) / 10,
+      acc: Math.round(shownAcc),
+      engineWpm: Math.round(engineWpm * 10) / 10,
+      engineAccuracy: Math.round(engineAcc),
+      modelWpm: Math.round(engineWpm * 10) / 10,
+      siteWpm,
+      siteAccuracy,
+      siteSource: siteWpm === null ? 'engine-fallback' : 'hud',
+      // What the engine planned and typed against.
+      target,
+      plannedTarget: target,
+      raceNumber: Number(session.races || 0) + 1,
       // The last WPM the game HUD showed: used to compare the calibrated clock
       // with the official number, not to paint the row.
-      gameWpm: Number(session.lastHudWpm) || null,
+      gameWpm: Number(session.lastHudWpm) || siteWpm || null,
       // What nitro gave away in this race. Saved in the row because the live
       // counter resets when the next race starts.
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
-      target: raceWpm(),   // the race target this row was typed against
+      sentKeys: Number(session.sentKeys || session.chars) || 0,
       at: Date.now(),
     });
 
@@ -62,7 +83,7 @@
     }
 
     if (pending.wpm !== null) {
-      stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm);
+      stampServerWpm(raceHistory[raceHistory.length - 1], pending.wpm, null, session.lastProgress);
     }
 
     // Session totals (not the history, which only keeps the latest races). Saved
@@ -70,16 +91,16 @@
     // before the row was created, `stampServerWpm` already put the official WPM
     // there: the average must add that one, not the model's.
     const recorded = raceHistory[raceHistory.length - 1];
-    const countedWpm = Number.isFinite(recorded.wpm) ? recorded.wpm : wpm;
+    const countedWpm = Number.isFinite(recorded.wpm) ? recorded.wpm : engineWpm;
     if (!Array.isArray(session.sumWpmLedger)) session.sumWpmLedger = [];
     session.sumRaces++;
     session.sumWpm += countedWpm;
     // What this race adds to the average, so it can be corrected when the
     // official packet arrives later (another race recorded, a reload).
-    session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm });
+    session.sumWpmLedger.push({ at: recorded.at, wpm: countedWpm, acc: Math.round(shownAcc) });
     if (session.sumWpmLedger.length > 8) session.sumWpmLedger.shift();
-    session.sumTarget += raceWpm();
-    session.sumAcc += acc;
+    session.sumTarget += target;
+    session.sumAcc += Math.round(shownAcc);
     // Session nitro accounting: a race with nitro adds one unit and the characters
     // the game typed for this copy.
     if (session.nitroWords > 0) {
@@ -327,7 +348,7 @@
       deviation: Number.isFinite(item.wpm) && Number.isFinite(item.target) && item.target > 0
         ? `${item.wpm >= item.target ? '+' : ''}${(((item.wpm - item.target) / item.target) * 100).toFixed(1)}%`
         : '—',
-      accuracy: Number.isFinite(item.acc) ? Number(item.acc.toFixed(1)) : '—',
+      accuracy: Number.isFinite(item.acc) ? accInt(item.acc) : '—',
       dq: item.dq,
       xp: Number.isFinite(item.xp) ? Math.max(0, Math.round(item.xp)) : '—',
       reason: item.reason,

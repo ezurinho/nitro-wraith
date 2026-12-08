@@ -145,7 +145,7 @@ function runProfile(profile) {
       race: number,
       planned,
       achieved: Math.round((correct * 12000 / time) * 10) / 10,
-      accuracy: Math.round((100 * correct / attempts) * 10) / 10,
+      accuracy: Math.round(100 * correct / attempts),
     });
   }
 

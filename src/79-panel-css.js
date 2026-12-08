@@ -69,8 +69,8 @@
          * The panel's only typography declaration: no rule writes a loose font stack, so
          * a font change is one line.
          */
-          --font-ui: ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
-          --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+          --font-mono: var(--font-ui);
           position: relative;
           isolation: isolate;
           display: flex;
@@ -628,7 +628,7 @@
         .tune-sec-body { display: block; }
 
         /* ---------- cards ---------------------------------------------------- */
-        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 9px 10px 10px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); border: 1px solid var(--line); transition: border-color .2s ease, box-shadow .25s ease; }
+        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /*
@@ -681,13 +681,13 @@
         /* ---------- large scoreboard ----------------------------------------- */
         .hero { display: grid; grid-template-columns: 1fr 1px 1fr; align-items: center; padding: 8px 2px 9px; }
         .stat { text-align: center; }
-        .stat b { display: block; font: 700 26px/1 var(--font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 0 18px color-mix(in srgb, var(--acc) 28%, transparent); transition: color .25s ease, text-shadow .25s ease; }
-        .stat b[data-good="1"] { color: var(--acc); text-shadow: 0 0 18px color-mix(in srgb, var(--acc) 50%, transparent); }
-        .stat b[data-good="0"] { color: var(--warn); text-shadow: 0 0 18px color-mix(in srgb, var(--warn) 45%, transparent); }
+        .stat b { display: block; font: 600 34px/1 var(--font-ui); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+        .stat b[data-good="1"] { color: var(--acc); }
+        .stat b[data-good="0"] { color: var(--warn); }
         .stat b.bump { animation: nt-bump .32s cubic-bezier(.34, 1.4, .5, 1); }
         @keyframes nt-bump { 0% { transform: scale(1); } 35% { transform: scale(1.11); } 100% { transform: scale(1); } }
-        .stat span { display: block; margin-top: 5px; font: 700 9px/1 var(--font-ui); letter-spacing: .17em; text-transform: uppercase; color: var(--dim); }
-        .sep { display: block; width: 1px; height: 34px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--acc) 25%, transparent), transparent); }
+        .stat span { display: block; margin-top: 6px; font: 400 10px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+        .sep { display: block; width: 1px; height: 42px; background: var(--line); }
 
         .prog { position: relative; height: 4px; margin: 2px 2px 0; border-radius: 99px; background: rgba(255, 255, 255, .06); overflow: hidden; opacity: 0; transition: opacity .25s ease; }
         .panel[data-state="running"] .prog, .panel[data-state="paused"] .prog { opacity: 1; }
@@ -999,9 +999,7 @@
          */
         .panel {
           width: 330px;
-          background:
-            radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, .055), transparent 62%),
-            linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
+          background: var(--bg-hi);
           border-radius: 12px;
           box-shadow:
             0 30px 60px -28px rgba(0, 0, 0, .98),
@@ -1280,6 +1278,87 @@
           .actions .gear { display: none; }
           .actions .stop { padding-left: 10px; padding-right: 10px; }
         }
+
+
+        /* ---------- Live: five decisions, nothing else ---------------------- */
+        /* The Live view answers only: how fast the site says I am, accuracy,
+           target, race number and state. Account, season, history, charts,
+           ghosts and secondary telemetry stay in their own views or hidden. */
+        .v-stats .account-card,
+        .v-stats .season-card,
+        .v-stats .card:not(.live-card) { display: none; }
+        .v-stats .live-card > .ghost,
+        .v-stats .live-card .livedots,
+        .v-stats .live-card .rhythm,
+        .v-stats .live-card .spark,
+        .v-stats .live-card .prog,
+        .v-stats .live-card .auto-pace,
+        .v-stats .live-card .rows,
+        .v-stats .live-card .focus-strip,
+        .v-stats .live-card .card-h,
+        .v-stats .context-banner,
+        .v-stats .race-line { display: none; }
+        .panel[data-tab="stats"] .context-banner,
+        .panel[data-tab="stats"] .chips-row,
+        .panel[data-tab="stats"] .foot,
+        .panel[data-tab="stats"] .v-stats .live-card .focus-strip,
+        .v-stats .live-card .live-tag { display: none; }
+        .panel[data-tab="stats"] .title,
+        .panel[data-tab="stats"] .actions .act,
+        .panel[data-tab="stats"] .actions .toggle,
+        .panel[data-tab="stats"] .actions .stop { font-weight: 600; }
+        .panel[data-tab="stats"] .sub { font-weight: 400; }
+        .panel[data-tab="stats"] .title { text-shadow: none; }
+        .panel[data-tab="stats"] .rail { background: transparent; }
+        .panel[data-tab="stats"] .rail-glide { box-shadow: none; }
+        .panel[data-tab="stats"] .actions .toggle,
+        .panel[data-tab="stats"] .actions .toggle:hover,
+        .panel[data-tab="stats"] .actions .toggle:active,
+        .panel[data-tab="stats"] .actions .stop,
+        .panel[data-tab="stats"] .actions .stop:hover,
+        .panel[data-tab="stats"] .actions .stop:active {
+          background: color-mix(in srgb, var(--acc) 16%, transparent);
+          box-shadow: none;
+        }
+        .panel[data-tab="stats"] .actions .stop,
+        .panel[data-tab="stats"] .actions .stop:hover,
+        .panel[data-tab="stats"] .actions .stop:active {
+          background: color-mix(in srgb, var(--bad) 14%, transparent);
+        }
+        .v-stats .live-card { border-color: var(--line); }
+        .v-stats .hero { padding: 4px 2px 12px; grid-template-columns: 1fr 1px 1fr; }
+        .live-facts {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          border-top: 1px solid var(--line);
+          padding-top: 10px;
+          gap: 8px;
+        }
+        .fact { min-width: 0; }
+        .fact b {
+          display: block;
+          font: 600 15px/1.2 var(--font-ui);
+          font-variant-numeric: tabular-nums;
+          color: var(--ink);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .fact span {
+          display: block;
+          margin-top: 3px;
+          font: 400 9px/1.2 var(--font-ui);
+          letter-spacing: .08em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .v-stats .views { padding: 8px; }
+        .v-stats .view-head { display: none; }
+        .v-stats .live-card { margin: 0; }
+        .v-stats .main { align-items: stretch; }
+        .head .mark { display: none; }
+        .head::before, .head .dot::after { display: none; }
+        .card > .ghost { display: none; }
 
         /*
          * When the system asks for less animation, entrance animations (large and
