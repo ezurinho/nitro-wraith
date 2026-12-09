@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.14.205 — 2026-12-09
+
+- Do not assert cache origin on the low-average fixture.
+- Queue a race-close read that arrives during a read.
+- Skip the month walk when the summary already failed.
+- Report a failed summary before the page frame gives up.
+- Render the racer page instead of fetching its shell.
+
 ## 8.14.204 — 2026-12-09
 
 - Live checks follow the single-source read.
