@@ -1358,11 +1358,27 @@
     }
   }
 
+  let expiredTokenLogged = false;
+
+  // A saved bearer token can outlive its session. Sent next to a valid cookie
+  // it makes the API answer 401, and the account read fails on a page that is
+  // still logged in. An expired token is dropped; the cookie does the read.
+  function tokenUsable(token) {
+    const claims = jwtClaims(token);
+    if (!claims || !Number.isFinite(Number(claims.exp))) return true;
+    return Number(claims.exp) * 1000 > Date.now() + 60000;
+  }
+
   function accountHeaders() {
     const headers = { accept: 'application/json, text/plain, */*' };
     try {
       const token = readToken();
-      if (token) {
+      if (token && !tokenUsable(token)) {
+        if (!expiredTokenLogged) {
+          expiredTokenLogged = true;
+          log('Account read: the saved token expired; using the session cookie.');
+        }
+      } else if (token) {
         headers.Authorization = `Bearer ${token}`;
         const claims = jwtClaims(token);
         if (claims && claims.sub) headers['x-uid'] = String(claims.sub);
