@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.203 — 2026-12-09
+
+- The account formula owns the target on every path.
+
 ## 8.14.202 — 2026-12-09
 
 - Use the saved profile when the summary cannot answer.
