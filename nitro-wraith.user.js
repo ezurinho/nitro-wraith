@@ -14065,6 +14065,15 @@ function dayCurveAt(at = Date.now()) {
     updatePanel(true);
     return result;
   };
+  // Fixture hook: a fresh session adopts the next good read as its fixed
+  // target. Production never clears the lock while a session runs.
+  window.__ntaDebug.clearPaceLock = () => {
+    session.paceTargetWpm = 0;
+    session.paceStartWpm = 0;
+    session.paceLockAverage = 0;
+    session.paceLockTop = 0;
+    return true;
+  };
   window.__ntaDebug.setAccountTarget = (wpm) => {
     // A fixture that pins the card target: seed the row if no read happened.
     if (!accountStats) accountStats = { wpm: 0, targetWpm: 0, source: 'debug' };
