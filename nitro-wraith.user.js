@@ -2413,6 +2413,10 @@ All of this only aims at believable statistics. It is your call and your risk.
   function sessionTargetBounds(average, top) {
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
+    // No average, no target: the beginner floor is a floor for a read person,
+    // not a number to paint when the account was not read. The same rule kills
+    // the 15 WPM target a 0 profile used to produce.
+    if (!avg) return { floor: 0, ceiling: 0 };
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
     const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
     // The average is the floor on every path. The usual floor is one WPM above
@@ -2432,6 +2436,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const target = Number(value);
     if (!Number.isFinite(target) || target <= 0) return 0;
     const bounds = sessionTargetBounds(average, top);
+    if (!bounds.ceiling) return 0;
     return clamp(Math.round(target), bounds.floor, bounds.ceiling);
   }
 
@@ -2444,9 +2449,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   function finalTargetFor(target, average, top) {
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
-    // Nothing read and nothing saved: no target to paint. Without this the
-    // floor below would turn an empty profile into a 15 WPM target.
-    if (!(Number(target) > 0) && !avg && !best) return 0;
+    // No average, no target: a saved band or a climb step may not manufacture
+    // one from the beginner floor.
+    if (!avg) return 0;
     const bounds = sessionTargetBounds(avg, best);
     // The account target may sit exactly on the average; the +1 in
     // sessionTargetBounds only applies to a race drawn between average and top.
@@ -3106,6 +3111,33 @@ All of this only aims at believable statistics. It is your call and your risk.
   // and reset when the account changes; the race frame reads it through the
   // session snapshot, never from a constant.
   let accountPaceAverage = 0;
+  // When this session last read the signed-in account, and where the average
+  // came from. No target is painted before this is set: the beginner floor is
+  // a floor for a read person, not a number for an empty panel.
+  let accountReadAt = 0;
+  let accountReadSource = '';
+  let lastAccountAttempts = [];
+
+  function hasAccountRead() {
+    return accountReadAt > 0 && Number(accountPaceAverage) > 0;
+  }
+
+  function noteAccountAttempt(entry) {
+    lastAccountAttempts.push({ at: Date.now(), ...entry });
+    if (lastAccountAttempts.length > 4) lastAccountAttempts.shift();
+  }
+
+  function accountReadTitle() {
+    if (hasAccountRead()) {
+      const when = new Date(accountReadAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `Account read at ${when} from ${accountReadSource || 'the site'}: ${Math.round(accountPaceAverage)} WPM average.`;
+    }
+    const last = lastAccountAttempts[lastAccountAttempts.length - 1];
+    if (!last) return 'Account not read yet: waiting for the first read.';
+    const when = new Date(last.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const what = last.status ? `HTTP ${last.status}` : last.error || 'no answer';
+    return `Account not read. Last try ${when}: ${what} ${last.url || ''}`.trim();
+  }
   // A new account must read its full history before the first race; applyPrefs
   // can leave a range from the short persist:nt average, but the monthly average
   // is what shows whether the account is 100 or 50.
@@ -3164,6 +3196,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     ]) disk.remove(key);
     calibratedRange = null;
     calibratedAccuracy = null;
+    accountReadAt = 0;
+    accountReadSource = '';
+    lastAccountAttempts = [];
     // The previous account's accuracy band cannot survive the switch either.
     CONFIG.accuracy.min = 88;
     CONFIG.accuracy.max = 98;
@@ -3624,56 +3659,22 @@ All of this only aims at believable statistics. It is your call and your risk.
     // a higher one. Before, this line overwrote 110-116 with an avgSpeed of 38
     // on every reload.
     const persisted = readPersistedUser();
-    if (CONFIG.calibration.auto) {
-      // The ceiling goes BEFORE the range: with the old ceiling (120) the center
-      // from the top was clipped and the account went back to typing at 119 on
-      // reload.
-      if (persisted && persisted.bestWpm) applyCeiling(persisted.bestWpm);
+    // A band left by an older session is used only if it is plausible. A band
+    // built on the beginner floor (15-33 from a failed read) is discarded, not
+    // clamped, and nothing is painted from it until the account answers.
+    if (calibratedRange) {
+      const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
+      const savedCenter = Number(calibratedRange.center) || 0;
+      if (!(calibratedRange.min > floor) || savedCenter < floor * 1.5
+        || !(calibratedRange.max > calibratedRange.min)) {
+        calibratedRange = null;
+        disk.remove(KEYS.calibratedRange);
+      }
+    }
+    if (CONFIG.calibration.auto && hasAccountRead()) {
       const manual = customWpm();
       if (manual) {
         applyCalibratedRange(manual, { allowLower: true, manual: true });
-      } else if (persisted) {
-        const known = readKnownPace();
-        const pace = effectivePaceCenter(persisted);
-        const readAverage = Number(pace.average) || 0;
-        if (suspiciousAverage(readAverage, known && known.average)) {
-          // A saved profile far below a figure this account produced is a
-          // corrupt read, not a slower account: keep the saved band and show
-          // the number as rejected instead of painting a target it cannot back.
-          const rejected = {
-            average: Math.round(readAverage),
-            top: Math.round(Number(persisted.bestWpm) || 0),
-            known: Math.round(Number(known.average)),
-            at: Date.now(),
-          };
-          disk.set(KEYS.paceRejected, JSON.stringify(rejected));
-          rejectedRead = rejected;
-          const kept = calibratedRange || paceRange();
-          log(`Account profile rejected: ${rejected.average} WPM average is below 70% of the known ${rejected.known} for this account; keeping ${kept.min}-${kept.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
-        } else {
-          // A good profile supersedes a rejection from an older session.
-          rejectedRead = null;
-          disk.remove(KEYS.paceRejected);
-          accountPaceAverage = pace.average || persisted.wpm || 0;
-          // Without a read average there is no target to show: the panel does not
-          // invent a target the pace cannot back. A saved band below the account
-          // numbers cannot hold the target down either: calibrationStep owns the
-          // number and the re-base, so the pace follows the average from the
-          // first paint.
-          const step = calibrationStep(
-            pace.center, calibratedRange && calibratedRange.center, pace.average, persisted.bestWpm
-          );
-          if (pace.center) applyCalibratedRange(step.target, { allowLower: step.allowLower, average: pace.average });
-          if (!accountStats) {
-            accountStats = { ...persisted, targetWpm: step.target };
-          }
-          // Same consistency on reload: the target shown is the calibrated
-          // range's, not a center the ratchet may have blocked.
-          if (accountStats && calibratedRange
-            && (accountStats.targetWpm < calibratedRange.min || accountStats.targetWpm > calibratedRange.max)) {
-            accountStats.targetWpm = Math.round((calibratedRange.min + calibratedRange.max) / 2);
-          }
-        }
       }
     }
     if (persisted && persisted.accuracy) {
@@ -3771,6 +3772,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // session target on a smoothstep curve. The ramp key is the number of races
   // already counted, so a lost race does not skip a step.
   function sessionPaceStart() {
+    if (!hasAccountRead()) return 0;
     const saved = Number(session && session.paceStartWpm);
     if (Number.isFinite(saved) && saved > 0) return saved;
     if (Number.isFinite(accountPaceAverage) && accountPaceAverage > 0) return accountPaceAverage;
@@ -3782,6 +3784,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   // during a race would move the plan under the ramp. The session snapshot is
   // the value the panel, the log and the engine all use until the next session.
   function sessionTargetWpm() {
+    // No read, no target: the profile series is not a number read from the
+    // account either.
+    if (!hasAccountRead()) return 0;
     const saved = Number(session && session.paceTargetWpm);
     const target = Number.isFinite(saved) && saved > 0 ? saved : profile.targetWPM;
     // A measured site ceiling wins over the account formula: once the site
@@ -3811,7 +3816,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // only upper clamp, so a slower race can actually be slower.
   function raceWpmAt(base, drift) {
     const value = Number(base);
-    if (!Number.isFinite(value)) return 0;
+    if (!Number.isFinite(value) || value <= 0) return 0;
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const hard = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
     const siteCap = Number(session && session.siteTargetCap);
@@ -3824,6 +3829,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // hourly multiplier turned a 196 target into ~186; the curve is display-only
     // now, so every session can actually average its planned target.
     const base = sessionRampWpm();
+    if (!(Number(base) > 0)) return 0;
     const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
     return clamp(Math.round(base), floor, cap);
@@ -4271,12 +4277,14 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     try {
       let data = null;
+      noteAccountAttempt({ stage: 'summary', url: '/api/v2/stats/summary' });
       const response = await fetch('/api/v2/stats/summary', {
         method: 'GET',
         credentials: 'include',
         headers: accountHeaders(),
         signal: controller ? controller.signal : undefined,
       });
+      noteAccountAttempt({ stage: 'summary', url: '/api/v2/stats/summary', status: response.status, ok: response.ok });
       if (readAccountIdentity() !== accountId) return failed('account changed');
       if (response.ok) {
         const body = await response.json();
@@ -4298,9 +4306,16 @@ All of this only aims at believable statistics. It is your call and your risk.
       const lifetime = await fetchLifetimeWpm(races, accountId);
       if (readAccountIdentity() !== accountId) return failed('account changed');
       const lifetimeWpm = lifetime ? lifetime.wpm : null;
+      // The site's own profile store is a read of the signed-in account too. It
+      // is used only when the API returns no average, and it goes through the
+      // same 70% guard below.
+      const persistedWpm = Number(persisted && persisted.wpm) || 0;
       const wpm = Number(currentWpm) > 0 || Number(lifetimeWpm) > 0
         ? Math.max(Number(currentWpm) || 0, Number(lifetimeWpm) || 0)
-        : null;
+        : persistedWpm > 0 ? persistedWpm : null;
+      const wpmSource = Number(currentWpm) > 0 ? 'summary'
+        : Number(lifetimeWpm) > 0 ? 'monthly'
+          : persistedWpm > 0 ? 'persist:nt' : '';
       // A top under the average is not a ceiling.
       bestWpm = usableTop(bestWpm, wpm) || null;
       // A read that collapses far below the accepted average for this account
@@ -4331,7 +4346,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (wpm || targetWpm || accuracy) {
         accountStats = {
           wpm, targetWpm, recovery, currentWpm, lifetimeWpm, lifetime,
-          accuracy, bestWpm, races, source: 'api',
+          accuracy, bestWpm, races, source: wpmSource || 'api',
         };
         return { ...accountStats, reason: null };
       }
@@ -4376,6 +4391,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
       return failed(response.ok ? 'no average in the response' : `HTTP ${response.status}`);
     } catch (error) {
+      noteAccountAttempt({
+        stage: 'summary', url: '/api/v2/stats/summary',
+        error: error && error.name === 'AbortError' ? 'timeout' : 'network',
+      });
       return failed(error && error.name === 'AbortError' ? 'timeout' : 'network');
     } finally {
       if (timer) clearTimeout(timer);
@@ -4388,6 +4407,10 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function applyCalibration(stats, options = {}) {
     // A full read clears the previous error and the retry backoff.
+    if (Number(stats && stats.wpm) > 0) {
+      accountReadAt = Date.now();
+      accountReadSource = (stats && stats.source) || 'account';
+    }
     calibrationError = '';
     calibrationFailures = 0;
     calibrationRetryAt = 0;
@@ -4633,7 +4656,6 @@ All of this only aims at believable statistics. It is your call and your risk.
   function paintCalibration() {
     if (!panel.refs || !panel.refs.cal) return;
 
-    if (!accountStats) accountStats = readPersistedUser();
     if (accountStats && rejectedRead
       && Math.round(Number(accountStats.wpm) || 0) === Math.round(Number(rejectedRead.average) || 0)) {
       // The saved profile is the read that was rejected, not a summary: the card
@@ -4660,9 +4682,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       ].filter(Boolean).join(' · ')
       : rejected
         ? `${rejected.average} read rejected · known ${rejected.known}`
-        : '—';
+        : hasAccountRead() ? '—' : 'account not read';
 
-    const wpmText = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
+    const wpmText = hasAccountRead() && calibratedRange
+      ? `${calibratedRange.min}-${calibratedRange.max}`
+      : '—';
     const accText = calibratedAccuracy ? `${calibratedAccuracy.min}-${calibratedAccuracy.max}%` : '—';
     const at = calibrationStamp();
     const accountId = disk.get(KEYS.calibrationAccount, '') || readAccountIdentity() || '';
@@ -4707,6 +4731,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     setText(panel.refs.calWpm, wpmText);
     setText(panel.refs.calAcc, accText);
     setText(panel.refs.calAccount, accountText);
+    setTitle(panel.refs.calAccount, accountReadTitle());
 
     // Live view account card: it says where the target and history come from,
     // not just the final number. The button forces a new read without opening
@@ -7976,6 +8001,10 @@ function dayCurveAt(at = Date.now()) {
 
   // The cap does not live in CONFIG but in localStorage: it is changed with the "cap" row of
   // the panel and survives reloads.
+  // One line a minute while the account has not answered; the race loop keeps
+  // polling but never starts a race without a target.
+  let startBlockLoggedAt = 0;
+
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
     if (next === session.raceLimit) return false;
@@ -9220,6 +9249,13 @@ function dayCurveAt(at = Date.now()) {
   // Try typing the next correct character until the race accepts input. Avoid typing delay
   // during the countdown.
   async function waitForRaceStart(app) {
+    if (!hasAccountRead()) {
+      if (!startBlockLoggedAt || Date.now() - startBlockLoggedAt > 60000) {
+        startBlockLoggedAt = Date.now();
+        log('No race started: the account was not read, so there is no target. See the Account row for the reason.');
+      }
+      return null;
+    }
     const deadline = Date.now() + CONFIG.maxWaitStartMs;
     let previousAttemptAt = 0;
     let lastIndex = -1;
@@ -13791,6 +13827,20 @@ function dayCurveAt(at = Date.now()) {
       user,
       picked: readPersistedUser(),
       stats: accountStats ? { ...accountStats } : null,
+      read: {
+        at: accountReadAt, source: accountReadSource,
+        average: accountPaceAverage, ok: hasAccountRead(),
+      },
+      attempts: lastAccountAttempts.slice(),
+      candidates: user
+        ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key))
+          .map((key) => [key, user[key]])
+        : [],
+      target: {
+        painted: raceWpm(),
+        band: calibratedRange ? { ...calibratedRange } : null,
+        profileTarget: profile.targetWPM,
+      },
       known: readKnownPace(),
       rejected: rejectedRead || readRejected(),
     };
@@ -17735,7 +17785,7 @@ function dayCurveAt(at = Date.now()) {
     const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
     const target = Number(accountStats && accountStats.targetWpm)
       || Number(calibratedRange && calibratedRange.center) || 0;
-    const band = calibratedRange
+    const band = calibratedRange && hasAccountRead()
       ? (calibratedRange.min === calibratedRange.max
         ? String(calibratedRange.min)
         : `${calibratedRange.min}-${calibratedRange.max}`)
@@ -17842,7 +17892,9 @@ function dayCurveAt(at = Date.now()) {
     paintSeason();
     // The objective that is painted is THIS race (curve of the day and drift
     // included); the center of the session remains on the count card.
-    setText(panel.refs.target, `${raceWpm()} · ${Math.round(raceAccuracyGoal())}%`);
+    setText(panel.refs.target, raceWpm() > 0
+      ? `${raceWpm()} · ${Math.round(raceAccuracyGoal())}%`
+      : '—');
     const runState = session.stopped ? 'stopped'
       : breaking ? 'break'
         : session.paused ? 'paused'

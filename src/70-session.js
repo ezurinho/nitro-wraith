@@ -18,6 +18,10 @@
 
   // The cap does not live in CONFIG but in localStorage: it is changed with the "cap" row of
   // the panel and survives reloads.
+  // One line a minute while the account has not answered; the race loop keeps
+  // polling but never starts a race without a target.
+  let startBlockLoggedAt = 0;
+
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
     if (next === session.raceLimit) return false;
@@ -1262,6 +1266,13 @@
   // Try typing the next correct character until the race accepts input. Avoid typing delay
   // during the countdown.
   async function waitForRaceStart(app) {
+    if (!hasAccountRead()) {
+      if (!startBlockLoggedAt || Date.now() - startBlockLoggedAt > 60000) {
+        startBlockLoggedAt = Date.now();
+        log('No race started: the account was not read, so there is no target. See the Account row for the reason.');
+      }
+      return null;
+    }
     const deadline = Date.now() + CONFIG.maxWaitStartMs;
     let previousAttemptAt = 0;
     let lastIndex = -1;
