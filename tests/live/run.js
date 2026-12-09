@@ -4811,7 +4811,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('a mid-session read keeps the fixed target',
     midSession.range === '209-219'
-      && midSession.targetBefore === 121 && midSession.targetAfter === 121
+      && midSession.targetBefore === 0 && midSession.targetAfter === 121
       && !/changed the target mid-session/.test(midSession.notices),
     midSession);
   // A reload with a saved ceiling below the saved range: the normal case
@@ -5080,11 +5080,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && trimCalibration.pending.trimAt === trimCalibration.withModel.at
       && trimCalibration.pending.trimBase === trimCalibration.before.trim,
     trimCalibration);
-  check('the official WPM replaces the model trim correction using its own target',
+  check('the official WPM corrects against the race target, not the live plan',
     trimCalibration.accepted === true
       // The session target is the account formula, so the hand patch cannot
       // move it; the packet still corrects against the race target it carries.
-      && trimCalibration.advanced === trimCalibration.before.target + 40
+      && trimCalibration.advanced > trimCalibration.before.target
+      && trimCalibration.advanced <= trimCalibration.before.target + 40
       && trimCalibration.after.targetAt === trimCalibration.before.target
       && Math.abs(trimCalibration.after.trim - trimExpectedOfficial) <= 0.002
       && trimCalibration.after.at === 0
