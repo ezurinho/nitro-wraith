@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.208 — 2026-12-09
+
+- Seed the lock in the mid-session fixture.
+- Correct the panel map line count.
+- Give the live fixtures a fresh pace lock.
+- Repair a saved crawl and reject reads once a target is fixed.
+
 ## 8.14.207 — 2026-12-09
 
 - Check the fixed target against the read that follows it.
