@@ -2,14 +2,17 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.206-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.206) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.207-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.207) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.206](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.206)** · 2026-12-09
+**[8.14.207](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.207)** · 2026-12-09
 
-- Accept the profile's other label shapes and cache the page pair.
+- Check the fixed target against the read that follows it.
+- Point the panel map at the current lines.
+- Hold the target through a reload and keep idle paint silent.
+- Keep one target per session and one plan per race.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
