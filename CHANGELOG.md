@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.212 — 2026-12-09
+
+- Translate the live harness comments and messages to English.
+- Update the live checks and the history report for the English text.
+
 ## 8.14.211 — 2026-12-09
 
 - Translate the last Spanish harness comments.
