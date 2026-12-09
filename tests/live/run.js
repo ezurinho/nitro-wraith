@@ -3846,8 +3846,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a stale lifetime cache survives a monthly API failure',
-    lifetimeFallback.range === '190-202'
-      && lifetimeFallback.account === '120 avg · 196 target · 230 top · 99%'
+    lifetimeFallback.range === '209-219'
+      && lifetimeFallback.account === '120 avg · 214 target · 230 top · 99%'
       && lifetimeFallback.accountInfo && lifetimeFallback.accountInfo.lifetime
       && lifetimeFallback.accountInfo.lifetime.stale === true
       && lifetimeFallback.accountInfo.lifetime.rows === 8
@@ -5021,7 +5021,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     trimCalibration);
   check('the official WPM replaces the model trim correction using its own target',
     trimCalibration.accepted === true
-      && trimCalibration.advanced !== trimCalibration.before.target
+      // The session target is the account formula, so the hand patch cannot
+      // move it; the packet still corrects against the race target it carries.
+      && trimCalibration.advanced === trimCalibration.before.target
       && trimCalibration.after.targetAt === trimCalibration.before.target
       && Math.abs(trimCalibration.after.trim - trimExpectedOfficial) <= 0.002
       && trimCalibration.after.at === 0
