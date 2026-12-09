@@ -3880,6 +3880,30 @@ All of this only aims at believable statistics. It is your call and your risk.
   // forward after every counted race, so reading `profile.targetWPM` directly
   // during a race would move the plan under the ramp. The session snapshot is
   // the value the panel, the log and the engine all use until the next session.
+  // A saved ceiling from an old install can sit at the historical 120 while
+  // the account read already proved a 230 top and the session shows a 217
+  // target. The panel then says 217 but the engine plans against 118. When the
+  // account top supports the target, raise the ceiling and the guard with it.
+  // The top is the proof; no saved number or constant may hold the race down.
+  function ensureCeilingForTarget(target) {
+    const goal = Number(target);
+    const top = Number(accountPaceTop);
+    if (!(goal > 0) || !(top > goal)) return;
+    const safe = Math.max(ceilingFor(top), Math.round(goal) + 2);
+    const cap = wpmInt(CONFIG.wpm.hardCap) || 0;
+    // Only the historical default is stale. A real account with a lower top
+    // must keep its lower ceiling; a fresh read moves the target with it.
+    if (cap > 120) return;
+    const guard = wpmInt(CONFIG.guard.maxWpmLegit) || 0;
+    if (cap >= safe && guard >= safe) return;
+    CONFIG.wpm.hardCap = safe;
+    CONFIG.guard.maxWpmLegit = safe;
+    try {
+      disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(top), cap: safe, at: Date.now() }));
+    } catch { /* no storage: the in-memory ceiling still applies */ }
+    log(`Pace ceiling: ${cap} -> ${safe} WPM (target ${Math.round(goal)}, account top ${wpmInt(top)}).`);
+  }
+
   function sessionTargetWpm() {
     // The account formula is the target. A saved snapshot or a manual value
     // cannot keep a number the account did not produce.
@@ -3888,6 +3912,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // The target is fixed at the session start. A later read can change the
     // average the panel shows, not the number the races are typed against.
     const base = lockedSessionTarget(session && session.paceTargetWpm, avg, accountPaceTop);
+    ensureCeilingForTarget(base);
     const hardCap = wpmInt(CONFIG.wpm.hardCap) || 0;
     let bounded = base;
     // A measured site ceiling may hold the plan down, but never below 95% of
