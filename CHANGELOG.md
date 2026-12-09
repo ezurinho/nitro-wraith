@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.213 — 2026-12-09
+
+- Lift a stale 120 WPM ceiling to the account top.
+
 ## 8.14.212 — 2026-12-09
 
 - Translate the live harness comments and messages to English.
