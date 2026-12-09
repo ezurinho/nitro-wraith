@@ -1,5 +1,18 @@
 # Changelog
 
+## 8.14.211 — 2026-12-09
+
+- Translate the last Spanish harness comments.
+- Update the panel map for the empty fallback.
+- Wait for the account instead of a fixed pace.
+- Refresh the Windows visual baselines for the account target.
+- Test the visual target chooser without a browser.
+- Keep the release status file beside the download.
+- Run the published launcher in an empty folder.
+- Take the visual target from the read account.
+- Create the folder for the launcher status file.
+- Check the README against the shipped launcher.
+
 ## 8.14.210 — 2026-12-09
 
 - Match the harness path with its trailing slash.
