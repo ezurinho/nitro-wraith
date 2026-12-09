@@ -218,4 +218,63 @@ test('135/230: the fixed clock at 216 lands within 5%', () => {
   );
 });
 
+// Fixed clock, one target, the real nextDelay: the loop reads the realised
+// pace from the clock and corrects the remaining keys inside the race.
+const loop216 = (() => {
+  const CONFIG = loadConfig();
+  CONFIG.wpm.hardCap = 223;
+  let clock = 0;
+  const session = {
+    chars: 0, total: 6000, errors: 0, errorBudget: 0, lastErrorAt: 0,
+    trim: 1, carefulRaces: 0, raceAccDrift: 0, raceAccPhase: 0,
+    typing: true, startedAt: 0, endedAt: 0, nitroChars: 0, nitroSpread: 0,
+    siteDelayScale: 1,
+  };
+  const sandbox = {
+    CONFIG,
+    session,
+    clamp,
+    average,
+    randInt,
+    log: () => {},
+    raceWpm: () => 216,
+    raceAccuracyGoal: () => 97,
+    sessionTargetWpm: () => 216,
+    paceCap: () => 223,
+    typingMsForAccepted: (accepted, accuracy, correction) => {
+      const mistakes = clamp(1 - accuracy / 100, 0, 0.3);
+      return (accepted - mistakes * correction) / (1 + mistakes);
+    },
+    acceptedMsForTyping: (typing, accuracy, correction) => {
+      const mistakes = clamp(1 - accuracy / 100, 0, 0.3);
+      return typing * (1 + mistakes) + mistakes * correction;
+    },
+    mistakeRate: (accuracy) => clamp(1 - accuracy / 100, 0, 0.3),
+    wpmNow: () => (clock > 0 && session.chars > 0 ? (session.chars / 5) / (clock / 60000) : 0),
+    Date: { now: () => clock },
+    Math: seededMath(216),
+  };
+  const engine = loadFragment('60-pacing.js', ['nextDelay'], sandbox);
+  const content = 'the quick brown fox jumps over the lazy dog. '.repeat(120);
+  const correction = average(CONFIG.humanize.correctionMs);
+  let correct = 0;
+  let attempts = 0;
+  while (clock < 60000) {
+    session.chars = attempts;
+    clock += engine.nextDelay(content, correct % (content.length - 1), 216);
+    // 97% accuracy: one wrong key every 33 attempts pays the correction pause
+    // and does not advance the lesson.
+    if (attempts > 0 && attempts % 33 === 0) clock += correction;
+    else correct += 1;
+    attempts += 1;
+  }
+  return { realised: (correct / 5) / (clock / 60000), clock, correct };
+})();
+test('the in-race loop holds 216 over a fixed clock', () => {
+  assert.ok(
+    Math.abs(loop216.realised - 216) <= 216 * 0.05,
+    `realised ${loop216.realised.toFixed(1)} over ${Math.round(loop216.clock / 1000)} s`
+  );
+});
+
 summary('session simulation');

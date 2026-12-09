@@ -234,7 +234,9 @@
 
     // The site's own result corrects the whole interval (base, word pauses and
     // punctuation) when Nitro Type measures slower or faster than planned.
-    const siteScale = clamp(Number(session.siteDelayScale) || 1, 0.65, 2);
+    // A site correction may not throw a race outside target ±5%; the in-race
+    // loop closes the rest against the clock.
+    const siteScale = clamp(Number(session.siteDelayScale) || 1, 0.95, 1.05);
     // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
     // add up to exactly the time it would take to type what it skipped.
     return clamp((delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread) * siteScale, 10, 4000);

@@ -1505,6 +1505,8 @@
         }
         .v-stats .race-note[data-state="warn"] { color: #e0a33a; }
         .v-stats .race-note[data-state="ok"] { color: #74b87a; }
+        .v-stats .account-card .acct-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        .v-stats .account-card .acct-metrics > div { box-shadow: none; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;

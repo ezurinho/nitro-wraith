@@ -30,6 +30,7 @@ function build(overrides = {}) {
     'accountBand',
     'statsFromText',
     'lockedSessionTarget',
+    'repairedSessionTarget',
     'readCloseEnough',
     'racePlanFor',
     'wpmRangeFor',
@@ -138,6 +139,12 @@ test('the session target stays fixed when a later read differs', () => {
   assert.equal(d.lockedSessionTarget(216, 135, 230), 216);
   assert.equal(d.lockedSessionTarget(216, 60, 230), 216);
   assert.equal(d.lockedSessionTarget(0, 135, 230), 216);
+  // An old install with a saved 25 is repaired by the first good read.
+  assert.equal(d.repairedSessionTarget(25, 135, 230), 216);
+  assert.equal(d.repairedSessionTarget(0, 135, 230), 216);
+  assert.equal(d.repairedSessionTarget(216, 135, 230), 216);
+  assert.equal(d.repairedSessionTarget(200, 135, 230), 216);
+  assert.equal(d.repairedSessionTarget(25, 0, 0), 25);
   assert.equal(d.readCloseEnough(135, 155), true);
   assert.equal(d.readCloseEnough(135, 170), false);
   assert.equal(d.readCloseEnough(230, 180), false);

@@ -224,6 +224,20 @@
     return sessionTargetFor(average, top);
   }
 
+  // An old install can carry a target from a bad site row (25 for a 216
+  // session). The first good read of the session repairs it when it is under
+  // the average or more than 5% away from the account formula.
+  function repairedSessionTarget(lock, average, top) {
+    const held = Number(lock);
+    const pair = sessionTargetFor(average, top);
+    const avg = Number(average);
+    if (!(pair > 0)) return held > 0 ? Math.round(held) : 0;
+    if (!(held > 0)) return pair;
+    const under = avg > 0 && held < Math.ceil(avg + 1);
+    const off = Math.abs(held - pair) > pair * 0.05;
+    return under || off ? pair : Math.round(held);
+  }
+
   // A mid-session read is accepted only when it is close to the first good read
   // of that session: the same account does not jump by 20% between races.
   function readCloseEnough(previous, next, ratio = 0.2) {

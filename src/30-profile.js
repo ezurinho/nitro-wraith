@@ -1040,8 +1040,10 @@
     const siteCap = Number(session && session.siteTargetCap);
     const siteFloor = Math.round(base * 0.95);
     if (siteCap > 0 && siteCap >= siteFloor) bounded = Math.min(bounded, Math.round(siteCap));
-    if (hardCap > 0) bounded = Math.min(bounded, hardCap);
-    if (bounded < Math.ceil(avg + 1)) return 0;
+    // A hard cap under the average cannot erase the target: the target stands
+    // and the governor limits what is typed, as the 228/230 account does.
+    if (hardCap > 0 && hardCap >= Math.ceil(avg + 1)) bounded = Math.min(bounded, hardCap);
+    if (bounded < Math.ceil(avg + 1)) return Math.round(avg) || 0;
     return Math.round(bounded);
   }
 
@@ -1729,7 +1731,7 @@
       // target. A lifetime figure or a partial page used to move the plan here.
       const lockAvg = Number(session && session.paceLockAverage);
       const lockTop = Number(session && session.paceLockTop);
-      if (session && session.races > 0 && lockAvg > 0
+      if (session && lockAvg > 0
         && (!readCloseEnough(lockAvg, wpm) || (lockTop > 0 && bestWpm > 0 && !readCloseEnough(lockTop, bestWpm)))) {
         log(`Account read rejected mid-session: ${Math.round(Number(wpm) || 0)} avg / ${Math.round(Number(bestWpm) || 0)} top differs by more than 20% from this session's first read ${lockAvg} avg / ${lockTop} top; keeping ${sessionTargetWpm()} WPM.`);
         return { rejectedMidSession: true, reason: 'mid-session read rejected' };
@@ -1922,10 +1924,12 @@
       // average to the formula, so the first race is the number on the panel.
       const chosen = sessionTargetFor(accountPaceAverage, accountTop);
       // The first good read of the session fixes the target. A later read
-      // updates the account card, not the number the races type against.
-      if (!(Number(session.paceTargetWpm) > 0) || session.races === 0) {
-        session.paceTargetWpm = chosen;
-        session.paceStartWpm = chosen;
+      // updates the account card, not the number the races type against. An old
+      // saved target under the average or off the formula is repaired here.
+      if (!(Number(session.paceTargetWpm) > 0) || !(Number(session.paceLockAverage) > 0)) {
+        const repaired = repairedSessionTarget(session.paceTargetWpm, accountPaceAverage, accountTop);
+        session.paceTargetWpm = repaired || chosen;
+        session.paceStartWpm = session.paceTargetWpm;
         session.paceLockAverage = Number(accountPaceAverage) || 0;
         session.paceLockTop = Number(accountTop) || 0;
       }
