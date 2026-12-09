@@ -4090,6 +4090,34 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     paceSamples.every((sample) => sample.msPerChar > 20),
     paceSamples.map((sample) => `${sample.target} -> ${sample.msPerChar} ms`).join(' · '));
 
+  // Edward's 145/230 account: the target is 217. A stale saved ceiling of 120
+  // used to plan 118 while the panel still showed 217. Force that stale ceiling
+  // and measure a full 60 s of the real cadence, not a mock.
+  const staleCeiling = await cdp.evaluate(`(() => {
+    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+    d.setAccountRead(145, 230);
+    d.applyCeiling(120);
+    const plan = d.raceTarget();
+    const target = plan.sessionWpm;
+    // Five 60 s sessions: one short race has a heavy right tail, so the mean
+    // is the honest measure of what the typer emits over a minute.
+    const sessions = Array.from({ length: 5 }, () => d.paceSample(target, Math.round(target * 5)));
+    const mean = sessions.reduce((sum, run) => sum + run.wpm, 0) / sessions.length;
+    const after = { target, plan, ceiling: d.wpmCeiling(), sessions, mean };
+    // Leave the fixture where the next checks expect it: 135/230, ceiling 230,
+    // and no plan fixed by this check.
+    d.patchSession({ racePlanWpm: 0, raceWpmDrift: 0 });
+    d.setAccountRead(135, 230);
+    d.applyCeiling(230);
+    d.paint(true);
+    return after;
+  })()`);
+  check('a stale 120 ceiling cannot hold a 145/230 account below its 217 target',
+    staleCeiling.target === 217
+      && staleCeiling.plan.wpm >= staleCeiling.target - 1
+      && staleCeiling.mean >= staleCeiling.target - 10,
+    `${staleCeiling.target} target, plan ${staleCeiling.plan.wpm}, mean ${staleCeiling.mean.toFixed(1)} over 5 x 60 s (${staleCeiling.sessions.map((run) => `${run.wpm}`).join("/")}), ${staleCeiling.sessions[0].msPerChar} ms/char, ceiling ${staleCeiling.ceiling.cap}`);
+
   // The site's anti-cheat watches too flat speed (docs/RESEARCH.md,
   // section 1). The group shares a goal between their races; the detour
   // race exists so that two races in a row are not the same photo, and
