@@ -4645,7 +4645,14 @@
   function paintHeroSummary() {
     if (!panel.refs || !panel.refs.heroLive) return;
     const live = panel.refs.live ? panel.refs.live.textContent : '—';
-    const acc = panel.refs.acc ? panel.refs.acc.textContent : '—';
+    // Accuracy falls back to the account figure before the first live sample:
+    // the first screen shows a number, not a dash, once the account is read.
+    const liveAcc = panel.refs.acc ? panel.refs.acc.textContent : '—';
+    const acc = liveAcc && liveAcc !== '—'
+      ? liveAcc
+      : Number(accountStats && accountStats.accuracy) > 0
+        ? `${accInt(accountStats.accuracy)}%`
+        : calibratedAccuracy ? `${Math.round(calibratedAccuracy.center)}%` : '—';
     const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
     const target = Number(accountStats && accountStats.targetWpm)
       || Number(calibratedRange && calibratedRange.center) || 0;
