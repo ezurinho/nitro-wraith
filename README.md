@@ -23,6 +23,17 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 
 The optional `NITRO-WRAITH-Launcher.exe` writes the current userscript to `%LOCALAPPDATA%\Nitro Wraith`, opens the install page and then opens Nitro Type. It does not install anything silently. The release also carries `nitro-wraith.meta.js` and `SHA256SUMS.txt`; verify the files before running them. The launcher is unsigned, so SmartScreen may warn.
 
+### Launcher options
+
+The launcher accepts these flags:
+
+- `--no-open` writes the userscript and exits without opening a dialog or browser.
+- `--status-file PATH` writes a JSON status report to `PATH`.
+
+```bat
+NITRO-WRAITH-Launcher.exe --no-open --status-file %TEMP%\nitro-wraith.json
+```
+
 ## Run from source
 
 ```bash
