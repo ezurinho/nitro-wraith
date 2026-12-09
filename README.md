@@ -2,15 +2,23 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.210-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.210) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.211-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.211) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.210](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.210)** · 2026-12-09
+**[8.14.211](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.211)** · 2026-12-09
 
-- Match the harness path with its trailing slash.
-- Delete the hidden racer frame.
+- Translate the last Spanish harness comments.
+- Update the panel map for the empty fallback.
+- Wait for the account instead of a fixed pace.
+- Refresh the Windows visual baselines for the account target.
+- Test the visual target chooser without a browser.
+- Keep the release status file beside the download.
+- Run the published launcher in an empty folder.
+- Take the visual target from the read account.
+- Create the folder for the launcher status file.
+- Check the README against the shipped launcher.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
