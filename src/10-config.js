@@ -372,7 +372,7 @@
 
   };
 
-  const VERSION = '8.14.201';
+  const VERSION = '8.14.202';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
