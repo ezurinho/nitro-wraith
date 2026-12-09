@@ -1530,11 +1530,32 @@
   let pagePairCache = null;
   let lastApiDump = null;
 
+  let pageReadFrame = null;
+  let pageReadCancelledAt = 0;
+
+  function cancelPageRead(reason = '') {
+    const frame = pageReadFrame;
+    pageReadFrame = null;
+    if (!frame) return false;
+    try { frame.remove(); } catch { /* gone */ }
+    pageReadCancelledAt = Date.now();
+    if (reason) log(`Account page read cancelled: ${reason}.`);
+    return true;
+  }
+
+  // The one place this script loads a site page. The sandbox has no
+  // allow-top-navigation, so the site's own scripts cannot move the race tab.
+  const PAGE_FRAME_SANDBOX = 'allow-same-origin allow-scripts';
+
   // The site renders its stats in the browser, so fetching the HTML gives a
-  // script shell with no numbers. A hidden same-origin frame of the racer page
-  // is rendered by the same site and is read after its labels appear.
+  // script shell with no numbers. A hidden sandboxed frame of the racer page is
+  // rendered by the same site and is read after its labels appear.
   function readRenderedStats(path, requirePath) {
     return new Promise((resolve) => {
+      if (session && session.typing) {
+        resolve(null);
+        return;
+      }
       let frame = null;
       try {
         frame = document.createElement('iframe');
@@ -1544,10 +1565,14 @@
       }
       frame.style.cssText = 'position:fixed;width:1024px;height:768px;left:-10000px;top:0;border:0';
       frame.setAttribute('aria-hidden', 'true');
+      frame.setAttribute('sandbox', PAGE_FRAME_SANDBOX);
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      pageReadFrame = frame;
       let done = false;
       const finish = (value) => {
         if (done) return;
         done = true;
+        if (pageReadFrame === frame) pageReadFrame = null;
         try { frame.remove(); } catch { /* gone */ }
         resolve(value);
       };
@@ -1598,6 +1623,20 @@
         averageText: 'cached rendered page', topText: 'cached rendered page',
       };
     }
+    // The session keeps the pair it read before its first race. A later read
+    // never loads the page again, and a race in progress never starts one.
+    if (session && Number(session.pageWpm) > 0
+      && Number(session.pageTop) > Number(session.pageWpm)) {
+      return {
+        wpm: Number(session.pageWpm), bestWpm: Number(session.pageTop),
+        averageText: 'stored session pair', topText: 'stored session pair',
+      };
+    }
+    if (session && session.typing) {
+      pageStatCandidates = [];
+      pageStatAttempts = [{ mode: 'frame', error: 'race in progress' }];
+      return { wpm: null, bestWpm: null, averageText: '', topText: '' };
+    }
     const allowed = (loc) => {
       if (!loc) return true;
       const path = String(loc.pathname || '').toLowerCase().replace(/\/$/, '');
@@ -1647,6 +1686,11 @@
     };
     if (fromFrame && result.wpm && result.bestWpm) {
       pagePairCache = { ...result, name: own, at: Date.now() };
+      if (session) {
+        session.pageWpm = result.wpm;
+        session.pageTop = result.bestWpm;
+        if (typeof saveCounters === 'function') saveCounters();
+      }
     }
     return result;
   }

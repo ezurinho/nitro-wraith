@@ -472,3 +472,18 @@
     if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
 
+  // No code path in this script may move the top window from a frame. The one
+  // navigation (the update install) asks here first: inside a frame the answer
+  // is no, and the refusal is logged instead of moving the race tab.
+  function refusedTopNavigation(where = 'code') {
+    let top = null;
+    try { top = window.top; } catch { top = null; }
+    if (top && top !== window) {
+      let path = '';
+      try { path = location.pathname; } catch { path = ''; }
+      log(`Navigation refused: ${where} tried to move the top window from a frame; this tab stays on ${path || 'its page'}.`);
+      return true;
+    }
+    return false;
+  }
+

@@ -637,6 +637,8 @@
     session.paceTargetWpm = 0;
     session.paceLockAverage = 0;
     session.paceLockTop = 0;
+    session.pageWpm = 0;
+    session.pageTop = 0;
     const result = applyCalibration({
       wpm: Number(wpm), bestWpm: Number(top), accuracy: 97, source: 'debug', races: 0,
     });
@@ -650,6 +652,8 @@
     session.paceStartWpm = 0;
     session.paceLockAverage = 0;
     session.paceLockTop = 0;
+    session.pageWpm = 0;
+    session.pageTop = 0;
     return true;
   };
   window.__ntaDebug.setAccountTarget = (wpm) => {
@@ -726,6 +730,14 @@
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
   // The raw profile and the fields the reader picks, so a bad number can be
   // traced to the exact field that produced it.
+  window.__ntaDebug.parseStats = (text) => statsFromText(String(text || ''), 'debug');
+  window.__ntaDebug.navigationGuard = () => ({
+    frame: window !== window.top,
+    path: location.pathname,
+    sandbox: PAGE_FRAME_SANDBOX,
+    frameOpen: Boolean(pageReadFrame),
+    cancelledAt: pageReadCancelledAt,
+  });
   window.__ntaDebug.accountDump = () => {
     let user = null;
     try {
