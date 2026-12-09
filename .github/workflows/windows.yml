@@ -71,7 +71,7 @@ jobs:
             $profile = Join-Path $root "profile"
             New-Item -ItemType Directory -Force $profile | Out-Null
             $env:LOCALAPPDATA = $profile
-            $status = Join-Path $root "reports\status.json"
+            $status = Join-Path $root "status.json"
             $exe = Join-Path $root "NITRO-WRAITH-Launcher.exe"
             $process = Start-Process -FilePath $exe `
               -ArgumentList @("--no-open", "--status-file", $status) `
