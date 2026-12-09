@@ -4245,9 +4245,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     d.setAccountRead(135, 230);
     d.paint(true);
     const mid = read();
+    d.setAccountRead(228, 230);
+    d.paint(true);
+    const high = read();
     d.setAccountRead(120, 230);
     d.paint(true);
-    return { beginner, mid };
+    return { beginner, mid, high };
   })()`, true);
   const pageRead = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
@@ -4339,8 +4342,45 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /198 target/.test(panelStates.beginner.account)
       && /^216 · \d+%$/.test(panelStates.mid.target)
       && panelStates.mid.band === '211-221'
-      && /216 target/.test(panelStates.mid.account),
+      && /216 target/.test(panelStates.mid.account)
+      && /^230 · \d+%$/.test(panelStates.high.target)
+      && panelStates.high.band === '229-230'
+      && /230 target/.test(panelStates.high.account),
     panelStates);
+
+  // An empty or unusable account read has no target. The visual capture uses
+  // the same rule: no average/top means no pin, never a fixed fallback.
+  const pinMatrix = await cdp.evaluate(`(() => {
+    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+    const before = d.accountDump().read;
+    const run = (average, top) => {
+      d.setAccountRead(average, top);
+      const target = d.topPaceTarget(top, average);
+      return { target, pinned: d.pinTarget(target, 98) };
+    };
+    const low = run(15, 230);
+    const high = run(228, 230);
+    d.clearPinTarget();
+    if (before.average > 0 && before.top > before.average) {
+      d.setAccountRead(before.average, before.top);
+    }
+    return { low, high };
+  })()`, true);
+  check('the visual pin follows a low and a high account',
+    pinMatrix.low.target === 198 && pinMatrix.low.pinned.wpm === 198
+      && pinMatrix.high.target === 230 && pinMatrix.high.pinned.wpm === 230,
+    pinMatrix);
+  const emptyTarget = await cdp.evaluate(`(() => {
+    const d = document.querySelector('iframe').contentWindow.__ntaDebug;
+    return {
+      zero: d.topPaceTarget(0, 0),
+      noAverage: d.topPaceTarget(230, 0),
+      equal: d.topPaceTarget(230, 230),
+    };
+  })()`, true);
+  check('an empty account read has no target and no fallback',
+    emptyTarget.zero === 0 && emptyTarget.noAverage === 0 && emptyTarget.equal === 0,
+    emptyTarget);
 
   // Respaldo y trinquete: si el API responde 200 sin medias (solo contadores),
   // la media sale de `persist:nt`, pero una media corta de 108.2 no puede bajar
