@@ -4441,7 +4441,10 @@
       ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`)
       : 'waiting for keys');
     if (panel.refs.raceRealisedNote) {
-      panel.refs.raceRealisedNote.dataset.state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+      const state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+      if (panel.refs.raceRealisedNote.dataset.state !== state) {
+        panel.refs.raceRealisedNote.dataset.state = state;
+      }
     }
     flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
