@@ -160,6 +160,19 @@ test('a no-headroom account never plans under its average', () => {
   assert.equal(capped.sessionTargetBounds(228, 230).ceiling, 228);
 });
 
+test('no account read means no target, never the 15 WPM floor', () => {
+  const d = build();
+  const empty = d.sessionTargetBounds(0, 0);
+  assert.equal(empty.floor, 0);
+  assert.equal(empty.ceiling, 0);
+  assert.equal(d.clampSessionTarget(50, 0, 0), 0);
+  assert.equal(d.sessionTargetFor(196, 0, 230, 196), 0);
+  assert.equal(d.finalTargetFor(15, 0, 0), 0);
+  assert.equal(d.finalTargetFor(196, 0, 230), 0);
+  // A real beginner average still gets the beginner floor.
+  assert.equal(d.clampSessionTarget(15, 15, 30), 16);
+});
+
 test('a 228 average paints 228, not the cap', () => {
   const d = build({ wpm: { hardCap: 223 } });
   const band = d.wpmRangeFor(228, { average: 228 });

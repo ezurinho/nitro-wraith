@@ -70,6 +70,10 @@
   function sessionTargetBounds(average, top) {
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
+    // No average, no target: the beginner floor is a floor for a read person,
+    // not a number to paint when the account was not read. The same rule kills
+    // the 15 WPM target a 0 profile used to produce.
+    if (!avg) return { floor: 0, ceiling: 0 };
     const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
     const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
     // The average is the floor on every path. The usual floor is one WPM above
@@ -89,6 +93,7 @@
     const target = Number(value);
     if (!Number.isFinite(target) || target <= 0) return 0;
     const bounds = sessionTargetBounds(average, top);
+    if (!bounds.ceiling) return 0;
     return clamp(Math.round(target), bounds.floor, bounds.ceiling);
   }
 
@@ -101,9 +106,9 @@
   function finalTargetFor(target, average, top) {
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
-    // Nothing read and nothing saved: no target to paint. Without this the
-    // floor below would turn an empty profile into a 15 WPM target.
-    if (!(Number(target) > 0) && !avg && !best) return 0;
+    // No average, no target: a saved band or a climb step may not manufacture
+    // one from the beginner floor.
+    if (!avg) return 0;
     const bounds = sessionTargetBounds(avg, best);
     // The account target may sit exactly on the average; the +1 in
     // sessionTargetBounds only applies to a race drawn between average and top.

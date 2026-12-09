@@ -712,6 +712,20 @@
       user,
       picked: readPersistedUser(),
       stats: accountStats ? { ...accountStats } : null,
+      read: {
+        at: accountReadAt, source: accountReadSource,
+        average: accountPaceAverage, ok: hasAccountRead(),
+      },
+      attempts: lastAccountAttempts.slice(),
+      candidates: user
+        ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key))
+          .map((key) => [key, user[key]])
+        : [],
+      target: {
+        painted: raceWpm(),
+        band: calibratedRange ? { ...calibratedRange } : null,
+        profileTarget: profile.targetWPM,
+      },
       known: readKnownPace(),
       rejected: rejectedRead || readRejected(),
     };
@@ -4656,7 +4670,7 @@
     const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
     const target = Number(accountStats && accountStats.targetWpm)
       || Number(calibratedRange && calibratedRange.center) || 0;
-    const band = calibratedRange
+    const band = calibratedRange && hasAccountRead()
       ? (calibratedRange.min === calibratedRange.max
         ? String(calibratedRange.min)
         : `${calibratedRange.min}-${calibratedRange.max}`)
@@ -4763,7 +4777,9 @@
     paintSeason();
     // The objective that is painted is THIS race (curve of the day and drift
     // included); the center of the session remains on the count card.
-    setText(panel.refs.target, `${raceWpm()} · ${Math.round(raceAccuracyGoal())}%`);
+    setText(panel.refs.target, raceWpm() > 0
+      ? `${raceWpm()} · ${Math.round(raceAccuracyGoal())}%`
+      : '—');
     const runState = session.stopped ? 'stopped'
       : breaking ? 'break'
         : session.paused ? 'paused'
