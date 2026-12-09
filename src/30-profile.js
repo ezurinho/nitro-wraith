@@ -1518,18 +1518,82 @@
   // Every value the page parser saw, and every URL it tried, for the dump.
   let pageStatCandidates = [];
   let pageStatAttempts = [];
+  let lastApiDump = null;
 
-  // Read the numbers where the site prints them. The live DOM comes first; if
-  // this page does not show the stats block, the profile and stats pages are
-  // fetched with the session cookie and parsed the same way.
+  // The site renders its stats in the browser, so fetching the HTML gives a
+  // script shell with no numbers. A hidden same-origin frame of the racer page
+  // is rendered by the same site and is read after its labels appear.
+  function readRenderedStats(path, allowed) {
+    return new Promise((resolve) => {
+      let frame = null;
+      try {
+        frame = document.createElement('iframe');
+      } catch {
+        resolve(null);
+        return;
+      }
+      frame.style.cssText = 'position:fixed;width:320px;height:240px;left:-10000px;top:0;border:0';
+      frame.setAttribute('aria-hidden', 'true');
+      let done = false;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        try { frame.remove(); } catch { /* gone */ }
+        resolve(value);
+      };
+      const deadline = Date.now() + 1200;
+      const poll = () => {
+        if (done) return;
+        let found = [];
+        try {
+          const doc = frame.contentDocument;
+          if (doc && doc.body && allowed(doc.defaultView && doc.defaultView.location)) {
+            found = statsFromText(doc.body.innerText, 'page:frame');
+          }
+        } catch { /* loading */ }
+        if (found.some((item) => item.kind === 'average')
+          && found.some((item) => item.kind === 'top')) return finish(found);
+        if (Date.now() < deadline) setTimeout(poll, 150);
+        else finish(null);
+      };
+      try {
+        frame.addEventListener('load', () => setTimeout(poll, 100));
+        frame.src = path;
+        document.body.appendChild(frame);
+        setTimeout(poll, 250);
+        setTimeout(() => finish(null), 1350);
+      } catch {
+        finish(null);
+      }
+    });
+  }
+
+  // Read the numbers where the site prints them. A racer profile that is not
+  // the signed-in account is skipped, so a visited profile cannot supply the
+  // numbers. The live DOM comes first; if this page has no stats block, the
+  // signed-in racer page is rendered in a hidden frame.
   async function readPageStats() {
     const candidates = [];
+    const attempts = [];
+    const own = (readPersistedUser() || {}).username || '';
+    const ownRacer = own ? `/racer/${encodeURIComponent(own)}`.toLowerCase() : '';
+    const allowed = (loc) => {
+      if (!loc) return true;
+      const path = String(loc.pathname || '').toLowerCase().replace(/\/$/, '');
+      if (!path.startsWith('/racer/')) return true;
+      return Boolean(ownRacer) && path === ownRacer;
+    };
     const harvest = (doc, where) => {
       try {
-        const text = doc && doc.body ? doc.body.innerText : '';
-        if (text) candidates.push(...statsFromText(text, where));
-      } catch { /* cross-origin frame */ }
+        if (!doc || !doc.body || !allowed(doc.defaultView && doc.defaultView.location)) return [];
+        const found = statsFromText(doc.body.innerText, where);
+        candidates.push(...found);
+        return found;
+      } catch { return []; }
     };
+    const pick = (kind) => candidates
+      .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
+      .sort((a, b) => a.context.length - b.context.length)[0] || null;
     if (typeof document !== 'undefined') {
       harvest(document, 'page:dom');
       try {
@@ -1538,37 +1602,15 @@
         }
       } catch { /* no frames */ }
     }
-    const pick = (kind) => candidates
-      .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
-      .sort((a, b) => a.context.length - b.context.length)[0] || null;
     let average = pick('average');
     let top = pick('top');
-    const attempts = [];
-    if ((!average || !top) && typeof fetch === 'function') {
-      const saved = readPersistedUser();
-      const urls = [];
-      if (saved && saved.username) urls.push(`/racer/${encodeURIComponent(saved.username)}`);
-      if (typeof location !== 'undefined' && /^\/racer\//.test(location.pathname)) urls.push(location.pathname);
-      if (typeof location !== 'undefined' && location.pathname !== '/stats') urls.push('/stats');
-      for (const url of urls.slice(0, 3)) {
-        const attempt = { url, status: 0 };
-        attempts.push(attempt);
-        noteAccountAttempt({ stage: 'page', url });
-        try {
-          const response = await fetch(url, { credentials: 'include', headers: { accept: 'text/html' } });
-          attempt.status = response.status;
-          noteAccountAttempt({ stage: 'page', url, status: response.status });
-          if (!response.ok) continue;
-          const html = await response.text();
-          const doc = new DOMParser().parseFromString(html, 'text/html');
-          harvest(doc, `page:${url}`);
-          average = pick('average');
-          top = pick('top');
-          if (average && top) break;
-        } catch {
-          attempt.error = 'network';
-        }
-      }
+    if ((!average || !top) && ownRacer && typeof document !== 'undefined') {
+      attempts.push({ url: `/racer/${own}`, mode: 'frame' });
+      const rendered = await readRenderedStats(`/racer/${encodeURIComponent(own)}`, allowed);
+      if (rendered) candidates.push(...rendered);
+      average = pick('average');
+      top = pick('top');
+      if (!average || !top) attempts[attempts.length - 1].error = 'no labels';
     }
     pageStatCandidates = candidates;
     pageStatAttempts = attempts;
@@ -1618,11 +1660,19 @@
       if (readAccountIdentity() !== accountId) return failed('account changed');
       const lifetimeWpm = lifetime ? lifetime.wpm : null;
       const page = await pagePromise;
+      lastApiDump = {
+        url: '/api/v2/stats/summary',
+        status: response.status,
+        body: (() => {
+          try { return JSON.stringify(data || null).slice(0, 1200); } catch { return 'unreadable'; }
+        })(),
+        picked: { wpm: Number(apiWpm) || 0, top: Number(apiTop) || 0, accuracy: Number(accuracy) || 0 },
+      };
       // One pair, one source. A lifetime figure never stands in for the average.
       const sources = [
         { name: 'page', wpm: Number(page.wpm) || 0, top: Number(page.bestWpm) || 0 },
-        { name: 'api', wpm: Number(apiWpm) || 0, top: Number(apiTop) || 0 },
         { name: 'profile', wpm: Number(persisted && persisted.wpm) || 0, top: Number(persisted && persisted.bestWpm) || 0 },
+        { name: 'api', wpm: Number(apiWpm) || 0, top: Number(apiTop) || 0 },
       ];
       const pair = sources.find((item) => item.wpm > 0 && item.top > item.wpm) || null;
       const source = pair ? pair.name : 'partial';
@@ -1740,7 +1790,7 @@
         // Only an applied read moves the reference. A blocked drop keeps the
         // old average, so the 70% rule cannot be walked down one read at a
         // time.
-        if (applied.applied) rememberKnownPace(pace.average, accountTop);
+        if (applied.applied)       rememberKnownPace(accountPaceAverage, accountTop);
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
           const profileAverage = Number(stats.wpm) || 0;

@@ -2424,30 +2424,46 @@ All of this only aims at believable statistics. It is your call and your risk.
       .split(/\n+/)
       .map((line) => line.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
+    const marksOn = (line) => {
+      const lower = line.toLowerCase();
+      const marks = [];
+      const add = (kind, match) => marks.push({
+        kind, start: match.index, end: match.index + match[0].length,
+      });
+      // A bare label is valid on its own line, where the value is below it.
+      if (line.length <= 10 && /^(average|avg\.?|best|top|highest|max)$/.test(lower)) {
+        add(/^(average|avg\.?)$/.test(lower) ? 'average' : 'top', { index: 0, 0: line });
+        return marks;
+      }
+      for (const match of lower.matchAll(/(average|avg\.?)\s*(speed|wpm)?/g)) {
+        if (/speed|wpm/.test(match[0])) add('average', match);
+      }
+      for (const match of lower.matchAll(/(best|top|highest|max)\s*(speed|wpm)?/g)) {
+        if (/speed|wpm/.test(match[0])) add('top', match);
+      }
+      return marks.sort((a, b) => a.start - b.start);
+    };
     const found = [];
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
-      if (line.length > 60) continue;
-      const lower = line.toLowerCase();
-      const isTop = /(best|top|highest|max)\s*(speed|wpm)?/.test(lower)
-        && /speed|wpm/.test(lower);
-      const isAverage = !isTop && /(average|avg\.?)\s*(speed|wpm)?/.test(lower)
-        && /speed|wpm/.test(lower);
-      if (!isAverage && !isTop) continue;
-      const sameLine = line.match(/\d+(?:\.\d+)?/g);
-      let value = sameLine && sameLine.length ? Number(sameLine[sameLine.length - 1]) : NaN;
-      let context = line;
-      if (!Number.isFinite(value) && index + 1 < lines.length) {
-        const next = lines[index + 1].match(/^\d+(?:\.\d+)?/);
-        if (next) {
-          value = Number(next[0]);
-          context = `${line} ${lines[index + 1]}`;
+      if (line.length > 90) continue;
+      const marks = marksOn(line);
+      for (let m = 0; m < marks.length; m += 1) {
+        const mark = marks[m];
+        const stop = m + 1 < marks.length ? marks[m + 1].start : line.length;
+        let match = line.slice(mark.end, stop).match(/\d+(?:\.\d+)?/);
+        let context = line;
+        if (!match && index + 1 < lines.length) {
+          match = lines[index + 1].match(/^\s*(\d+(?:\.\d+)?)/);
+          if (match) context = `${line} ${lines[index + 1]}`;
         }
+        if (!match) continue;
+        const value = Number(match[1] || match[0]);
+        if (!Number.isFinite(value)) continue;
+        found.push({
+          kind: mark.kind, label: line.slice(mark.start, mark.end), value, context, source,
+        });
       }
-      if (!Number.isFinite(value)) continue;
-      found.push({
-        kind: isTop ? 'top' : 'average', label: line, value, context, source,
-      });
     }
     return found;
   }
@@ -4278,18 +4294,82 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Every value the page parser saw, and every URL it tried, for the dump.
   let pageStatCandidates = [];
   let pageStatAttempts = [];
+  let lastApiDump = null;
 
-  // Read the numbers where the site prints them. The live DOM comes first; if
-  // this page does not show the stats block, the profile and stats pages are
-  // fetched with the session cookie and parsed the same way.
+  // The site renders its stats in the browser, so fetching the HTML gives a
+  // script shell with no numbers. A hidden same-origin frame of the racer page
+  // is rendered by the same site and is read after its labels appear.
+  function readRenderedStats(path, allowed) {
+    return new Promise((resolve) => {
+      let frame = null;
+      try {
+        frame = document.createElement('iframe');
+      } catch {
+        resolve(null);
+        return;
+      }
+      frame.style.cssText = 'position:fixed;width:320px;height:240px;left:-10000px;top:0;border:0';
+      frame.setAttribute('aria-hidden', 'true');
+      let done = false;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        try { frame.remove(); } catch { /* gone */ }
+        resolve(value);
+      };
+      const deadline = Date.now() + 1200;
+      const poll = () => {
+        if (done) return;
+        let found = [];
+        try {
+          const doc = frame.contentDocument;
+          if (doc && doc.body && allowed(doc.defaultView && doc.defaultView.location)) {
+            found = statsFromText(doc.body.innerText, 'page:frame');
+          }
+        } catch { /* loading */ }
+        if (found.some((item) => item.kind === 'average')
+          && found.some((item) => item.kind === 'top')) return finish(found);
+        if (Date.now() < deadline) setTimeout(poll, 150);
+        else finish(null);
+      };
+      try {
+        frame.addEventListener('load', () => setTimeout(poll, 100));
+        frame.src = path;
+        document.body.appendChild(frame);
+        setTimeout(poll, 250);
+        setTimeout(() => finish(null), 1350);
+      } catch {
+        finish(null);
+      }
+    });
+  }
+
+  // Read the numbers where the site prints them. A racer profile that is not
+  // the signed-in account is skipped, so a visited profile cannot supply the
+  // numbers. The live DOM comes first; if this page has no stats block, the
+  // signed-in racer page is rendered in a hidden frame.
   async function readPageStats() {
     const candidates = [];
+    const attempts = [];
+    const own = (readPersistedUser() || {}).username || '';
+    const ownRacer = own ? `/racer/${encodeURIComponent(own)}`.toLowerCase() : '';
+    const allowed = (loc) => {
+      if (!loc) return true;
+      const path = String(loc.pathname || '').toLowerCase().replace(/\/$/, '');
+      if (!path.startsWith('/racer/')) return true;
+      return Boolean(ownRacer) && path === ownRacer;
+    };
     const harvest = (doc, where) => {
       try {
-        const text = doc && doc.body ? doc.body.innerText : '';
-        if (text) candidates.push(...statsFromText(text, where));
-      } catch { /* cross-origin frame */ }
+        if (!doc || !doc.body || !allowed(doc.defaultView && doc.defaultView.location)) return [];
+        const found = statsFromText(doc.body.innerText, where);
+        candidates.push(...found);
+        return found;
+      } catch { return []; }
     };
+    const pick = (kind) => candidates
+      .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
+      .sort((a, b) => a.context.length - b.context.length)[0] || null;
     if (typeof document !== 'undefined') {
       harvest(document, 'page:dom');
       try {
@@ -4298,37 +4378,15 @@ All of this only aims at believable statistics. It is your call and your risk.
         }
       } catch { /* no frames */ }
     }
-    const pick = (kind) => candidates
-      .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
-      .sort((a, b) => a.context.length - b.context.length)[0] || null;
     let average = pick('average');
     let top = pick('top');
-    const attempts = [];
-    if ((!average || !top) && typeof fetch === 'function') {
-      const saved = readPersistedUser();
-      const urls = [];
-      if (saved && saved.username) urls.push(`/racer/${encodeURIComponent(saved.username)}`);
-      if (typeof location !== 'undefined' && /^\/racer\//.test(location.pathname)) urls.push(location.pathname);
-      if (typeof location !== 'undefined' && location.pathname !== '/stats') urls.push('/stats');
-      for (const url of urls.slice(0, 3)) {
-        const attempt = { url, status: 0 };
-        attempts.push(attempt);
-        noteAccountAttempt({ stage: 'page', url });
-        try {
-          const response = await fetch(url, { credentials: 'include', headers: { accept: 'text/html' } });
-          attempt.status = response.status;
-          noteAccountAttempt({ stage: 'page', url, status: response.status });
-          if (!response.ok) continue;
-          const html = await response.text();
-          const doc = new DOMParser().parseFromString(html, 'text/html');
-          harvest(doc, `page:${url}`);
-          average = pick('average');
-          top = pick('top');
-          if (average && top) break;
-        } catch {
-          attempt.error = 'network';
-        }
-      }
+    if ((!average || !top) && ownRacer && typeof document !== 'undefined') {
+      attempts.push({ url: `/racer/${own}`, mode: 'frame' });
+      const rendered = await readRenderedStats(`/racer/${encodeURIComponent(own)}`, allowed);
+      if (rendered) candidates.push(...rendered);
+      average = pick('average');
+      top = pick('top');
+      if (!average || !top) attempts[attempts.length - 1].error = 'no labels';
     }
     pageStatCandidates = candidates;
     pageStatAttempts = attempts;
@@ -4378,11 +4436,19 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (readAccountIdentity() !== accountId) return failed('account changed');
       const lifetimeWpm = lifetime ? lifetime.wpm : null;
       const page = await pagePromise;
+      lastApiDump = {
+        url: '/api/v2/stats/summary',
+        status: response.status,
+        body: (() => {
+          try { return JSON.stringify(data || null).slice(0, 1200); } catch { return 'unreadable'; }
+        })(),
+        picked: { wpm: Number(apiWpm) || 0, top: Number(apiTop) || 0, accuracy: Number(accuracy) || 0 },
+      };
       // One pair, one source. A lifetime figure never stands in for the average.
       const sources = [
         { name: 'page', wpm: Number(page.wpm) || 0, top: Number(page.bestWpm) || 0 },
-        { name: 'api', wpm: Number(apiWpm) || 0, top: Number(apiTop) || 0 },
         { name: 'profile', wpm: Number(persisted && persisted.wpm) || 0, top: Number(persisted && persisted.bestWpm) || 0 },
+        { name: 'api', wpm: Number(apiWpm) || 0, top: Number(apiTop) || 0 },
       ];
       const pair = sources.find((item) => item.wpm > 0 && item.top > item.wpm) || null;
       const source = pair ? pair.name : 'partial';
@@ -4500,7 +4566,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         // Only an applied read moves the reference. A blocked drop keeps the
         // old average, so the 70% rule cannot be walked down one read at a
         // time.
-        if (applied.applied) rememberKnownPace(pace.average, accountTop);
+        if (applied.applied)       rememberKnownPace(accountPaceAverage, accountTop);
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
           const profileAverage = Number(stats.wpm) || 0;
@@ -13894,6 +13960,7 @@ function dayCurveAt(at = Date.now()) {
       attempts: lastAccountAttempts.slice(),
       page: pageStatCandidates.slice(),
       pageAttempts: pageStatAttempts.slice(),
+      api: lastApiDump ? { ...lastApiDump } : null,
       candidates: user
         ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key)).map(candidate)
         : [],

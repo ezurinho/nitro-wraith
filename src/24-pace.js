@@ -81,30 +81,46 @@
       .split(/\n+/)
       .map((line) => line.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
+    const marksOn = (line) => {
+      const lower = line.toLowerCase();
+      const marks = [];
+      const add = (kind, match) => marks.push({
+        kind, start: match.index, end: match.index + match[0].length,
+      });
+      // A bare label is valid on its own line, where the value is below it.
+      if (line.length <= 10 && /^(average|avg\.?|best|top|highest|max)$/.test(lower)) {
+        add(/^(average|avg\.?)$/.test(lower) ? 'average' : 'top', { index: 0, 0: line });
+        return marks;
+      }
+      for (const match of lower.matchAll(/(average|avg\.?)\s*(speed|wpm)?/g)) {
+        if (/speed|wpm/.test(match[0])) add('average', match);
+      }
+      for (const match of lower.matchAll(/(best|top|highest|max)\s*(speed|wpm)?/g)) {
+        if (/speed|wpm/.test(match[0])) add('top', match);
+      }
+      return marks.sort((a, b) => a.start - b.start);
+    };
     const found = [];
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
-      if (line.length > 60) continue;
-      const lower = line.toLowerCase();
-      const isTop = /(best|top|highest|max)\s*(speed|wpm)?/.test(lower)
-        && /speed|wpm/.test(lower);
-      const isAverage = !isTop && /(average|avg\.?)\s*(speed|wpm)?/.test(lower)
-        && /speed|wpm/.test(lower);
-      if (!isAverage && !isTop) continue;
-      const sameLine = line.match(/\d+(?:\.\d+)?/g);
-      let value = sameLine && sameLine.length ? Number(sameLine[sameLine.length - 1]) : NaN;
-      let context = line;
-      if (!Number.isFinite(value) && index + 1 < lines.length) {
-        const next = lines[index + 1].match(/^\d+(?:\.\d+)?/);
-        if (next) {
-          value = Number(next[0]);
-          context = `${line} ${lines[index + 1]}`;
+      if (line.length > 90) continue;
+      const marks = marksOn(line);
+      for (let m = 0; m < marks.length; m += 1) {
+        const mark = marks[m];
+        const stop = m + 1 < marks.length ? marks[m + 1].start : line.length;
+        let match = line.slice(mark.end, stop).match(/\d+(?:\.\d+)?/);
+        let context = line;
+        if (!match && index + 1 < lines.length) {
+          match = lines[index + 1].match(/^\s*(\d+(?:\.\d+)?)/);
+          if (match) context = `${line} ${lines[index + 1]}`;
         }
+        if (!match) continue;
+        const value = Number(match[1] || match[0]);
+        if (!Number.isFinite(value)) continue;
+        found.push({
+          kind: mark.kind, label: line.slice(mark.start, mark.end), value, context, source,
+        });
       }
-      if (!Number.isFinite(value)) continue;
-      found.push({
-        kind: isTop ? 'top' : 'average', label: line, value, context, source,
-      });
     }
     return found;
   }

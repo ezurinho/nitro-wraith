@@ -113,6 +113,15 @@ test('the page labels are parsed, not guessed', () => {
   assert.equal(oneNumber[0].kind, 'average');
   assert.equal(oneNumber[0].value, 135);
   assert.equal(d.statsFromText('Best Speed —').length, 0);
+  const inline = d.statsFromText('Average Speed 135 WPM Best Speed 230 WPM');
+  assert.equal(inline.find((item) => item.kind === 'average').value, 135);
+  assert.equal(inline.find((item) => item.kind === 'top').value, 230);
+  const reversed = d.statsFromText('Best Speed 230 WPM Average Speed 135 WPM');
+  assert.equal(reversed.find((item) => item.kind === 'average').value, 135);
+  assert.equal(reversed.find((item) => item.kind === 'top').value, 230);
+  const stacked = d.statsFromText('Average\n135 WPM\nBest\n230 WPM');
+  assert.equal(stacked.find((item) => item.kind === 'average').value, 135);
+  assert.equal(stacked.find((item) => item.kind === 'top').value, 230);
 });
 
 test('the band sits around the target inside the account bounds', () => {
