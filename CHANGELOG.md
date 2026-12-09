@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.204 — 2026-12-09
+
+- Live checks follow the single-source read.
+- Read the average and top where the site prints them.
+
 ## 8.14.203 — 2026-12-09
 
 - The account formula owns the target on every path.
