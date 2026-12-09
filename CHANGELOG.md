@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.201 — 2026-12-09
+
+- Drop an expired token before the account read.
+
 ## 8.14.200 — 2026-12-09
 
 - Bound the plan by the live ceiling.

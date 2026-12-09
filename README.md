@@ -2,22 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.200-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.200) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.201-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.201) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.200](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.200)** · 2026-12-09
+**[8.14.201](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.201)** · 2026-12-09
 
-- Bound the plan by the live ceiling.
-- Follow the formula in the last two live checks.
-- Seed a real read in the fixtures that need a target.
-- Move the live checks to the top formula.
-- Aim 15% of the gap below the account top.
-- Keep the pace math internal; block only the start.
-- Never paint a target the account was not read for.
-- Show the account accuracy on the first screen before a live sample.
-- Prove the five big numbers and drop the last gradients on paper.
+- Drop an expired token before the account read.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
