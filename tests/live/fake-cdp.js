@@ -1,17 +1,16 @@
 'use strict';
 
 /*
- * Un Chrome de mentira para probar `npm run live` sin cuenta.
+ * A fake Chrome to try `npm run live` without an account.
  *
- * Habla lo justo del protocolo: `/json/version`, `/json/list` y un WebSocket
- * que responde a `Runtime.enable`, `Page.enable` y `Runtime.evaluate`, además
- * de emitir eventos `Runtime.consoleAPICalled`. Nada de DOM ni de Nitro Type:
- * lo que se prueba es el cableado de live.js (descubrir la pestaña, leer la
- * sesión, pulsar Race Now, escuchar la línea de precisión y comparar muestras),
- * no el juego.
+ * It speaks only the protocol: `/json/version`, `/json/list` and a WebSocket
+ * that answers `Runtime.enable`, `Page.enable` and `Runtime.evaluate`, and
+ * emits `Runtime.consoleAPICalled` events. No DOM or Nitro Type: the test
+ * covers the wiring of live.js (find the tab, read the session, press Race
+ * Now, listen for the accuracy line and compare samples), not the game.
  *
- * Sin dependencias: el WebSocket se arma a mano sobre `http` (handshake RFC
- * 6455 y frames de texto), que es todo lo que necesita el cliente de Node 22.
+ * No dependencies: the WebSocket is assembled by hand on `http` (RFC 6455
+ * handshake and text frames), all the Node 22 client needs.
  */
 
 const http = require('http');
@@ -24,8 +23,8 @@ function acceptKey(key) {
   return crypto.createHash('sha1').update(key + GUID).digest('base64');
 }
 
-// Servidor -> cliente: frames de texto sin mascara (el protocolo solo exige
-// mascara en el sentido cliente -> servidor).
+// Server -> client: unmasked text frames (the protocol only requires
+// mask in the client -> server direction).
 function encodeFrame(text) {
   const payload = Buffer.from(String(text), 'utf8');
   const length = payload.length;
@@ -95,15 +94,15 @@ function decodeFrames(socket, onText) {
 }
 
 const DEFAULTS = {
-  session: { username: 'TestRacer' },   // null = pestaña sin sesión
-  racing: false,                        // ya hay una carrera abierta
-  raceNow: true,                        // existe el botón Race Now
-  samples: 1,                           // líneas "Accuracy model" de la carrera
+  session: { username: 'TestRacer' }, // Null = tab without session
+  racing: false, // There is already an open race
+  raceNow: true, // There is the Race Now button
+  samples: 1, // "Accuracy model" lines of the race
   missingProgress: false,               // el update no trae typed/skipped/errors
-  baseSamples: 1,                       // muestras que ya había antes de la carrera
+  baseSamples: 1, // Samples that were already there before the race
   sampleDelayMs: 250,
-  panel: null,                          // lo que "vería" live.js del panel, si hay
-  deltas: [0],                          // un delta por carrera, en ciclo
+  panel: null, // What live.js would "see" from the panel, if any
+  deltas: [0], // One delta per stroke, in cycle
   history: [],                          // filas de autoTyperRaceHistory (WPM oficial)
   scriptVersion: '7.37.0',              // null = userscript ausente
 };
@@ -207,7 +206,7 @@ function startFakeCdp(options = {}) {
       const expression = String(message.params.expression || '');
       state.evaluations.push(expression);
 
-      // Handshake del userscript: el dry-run pide la version.
+      // Userscript handshake: dry-run asks for version.
       if (expression.includes('__ntaVersion')) {
         const value = config.scriptVersion
           ? { version: config.scriptVersion, panel: false, panelVersion: '' }
@@ -216,7 +215,7 @@ function startFakeCdp(options = {}) {
         return;
       }
 
-      // Sesión: live.js lee `persist:nt` y espera { ok, username }.
+      // Session: live.js reads `persist:nt` and waits for { ok, username }.
       if (expression.includes('persist:nt')) {
         const session = config.session;
         const name = session && (session.username || session.userID);
@@ -226,9 +225,9 @@ function startFakeCdp(options = {}) {
             ok: Boolean(name && !guest),
             guest,
             username: name,
-            reason: guest ? 'la pestaña está como invitado' : 'sin usuario con sesión',
+            reason: guest ? 'the tab is a guest' : 'no user with a session',
           }
-          : { ok: false, guest: false, reason: 'no hay persist:nt en esta pestaña' };
+          : { ok: false, guest: false, reason: 'no persist:nt in this tab' };
         reply({ result: { type: 'object', value } });
         return;
       }
@@ -238,22 +237,22 @@ function startFakeCdp(options = {}) {
         return;
       }
 
-      // El clic en Race Now: la expresion trae el texto del boton.
+      // Clicking on Race Now: the expression brings up the button text.
       if (expression.includes('Race Now') || expression.includes('race again')) {
         const value = config.raceNow
           ? { ok: true, text: 'Race Now' }
           : { ok: false, buttons: ['Garage', 'Friends', 'Settings'] };
         reply({ result: { type: 'object', value } });
 
-        // Solo un clic real arranca una carrera; el probe del dry-run no debe
-        // emitir nada. El clic lleva `el.click()` en la expresion.
+        // Only one real click starts a race; the dry-run probe should not
+        // emit nothing. The click has `el.click()` in the expression.
         if (config.raceNow && expression.includes('.click()')) {
           setTimeout(emitRace, config.sampleDelayMs);
         }
         return;
       }
 
-      // Lectura del panel en el marco de la carrera (opcional).
+      // Reading the panel within the framework of the race (optional).
       if (expression.includes('nt-autotyper-panel')) {
         reply({ result: { type: 'object', value: config.panel } });
         return;
@@ -261,20 +260,20 @@ function startFakeCdp(options = {}) {
 
       if (expression.includes('autoTyperAccDeltas')) {
         sampleReads++;
-        // El userscript recorta a 20: el CDP falso imita ese tope para que
-        // live.js vea el mismo array lleno que veria en una cuenta real.
+        // The userscript cuts to 20: the fake CDP imitates that cap so that
+        // live.js see the same filled array that you would see in a live account.
         const total = Math.min(base + emittedRaces, 20);
         const list = Array.from({ length: total }, (_, i) => ({ stamp: i + 1, delta: 0 }));
         reply({ result: { type: 'string', value: JSON.stringify(list) } });
 
-        // Sin clic previo (ya habia una carrera abierta) el evento se emite
-        // despues de la primera lectura.
+        // Without a prior click (there was already an open race) the event is broadcast
+        // after the first reading.
         if (config.racing && sampleReads === 1) setTimeout(emitRace, config.sampleDelayMs);
         return;
       }
 
-      // Historial de carreras: live.js lo lee al final para comparar el WPM
-      // oficial (`serverWpm`) con el modelo. Cada escenario trae sus filas.
+      // Race history: live.js reads it at the end to compare the WPM
+      // official (`serverWpm`) with the model. Each scenario brings its ranks.
       if (expression.includes('autoTyperRaceHistory')) {
         reply({ result: { type: 'string', value: JSON.stringify(config.history) } });
         return;

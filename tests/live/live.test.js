@@ -1,15 +1,15 @@
 'use strict';
 
 /*
- * Prueba automatica del modo live, sin cuenta y sin navegador.
+ * Automatic test of live mode, without an account and without a browser.
  *
- * Arranca `tests/live/fake-cdp.js` en un puerto libre, apunta el propio CLI de
- * `npm run live` ahi y comprueba lo que el modo live ACEPTA y lo que RECHAZA:
- * una muestra por carrera, dos muestras, un update sin progreso, una pestaña
- * sin sesion, la falta de Race Now y un puerto donde no escucha nadie.
+ * Start `tests/live/fake-cdp.js` on a free port, point the CLI itself
+ * (`npm run live`) there and check what live mode ACCEPTS and what it REJECTS:
+ * one sample per race, two samples, an update without progress, a tab with no
+ * session, a missing Race Now and a port where nobody listens.
  *
- * Se ejecuta el CLI de verdad (no una copia de su logica), asi que cubre el
- * mismo camino que `npm run live`.
+ * It runs the real CLI (not a copy of its logic), so it covers the same path
+ * as `npm run live`.
  *
  *   npm run live:test
  */
@@ -35,11 +35,11 @@ const SRC_DIR = path.join(ROOT_DIR, 'src');
 const SCRIPT_PATH = path.join(ROOT_DIR, 'nitro-wraith.user.js');
 const SPAWN_TIMEOUT_MS = 25000;
 
-// El CSS del panel vive en su propio modulo, diferido tras panelCss(). Se
-// resuelve la plantilla igual que lo hara el navegador, y si algun dia el CSS
-// vuelve a ir en linea se acepta esa forma tambien: lo que no se acepta es un
-// CSS que no se puede leer, porque entonces las comprobaciones de paleta y
-// contraste pasarian a mirar una cadena vacia y dirian que todo esta bien.
+// The panel's CSS lives in its own module, deferred after panelCss(). If
+// resolves the template just as the browser will, and if one day the CSS
+// goes back online, that form is also accepted: what is not accepted is a
+// CSS that cannot be read, because then the palette checks and
+// In contrast, they would look at an empty chain and say that everything is fine.
 function panelCssFrom(script) {
   const marker = 'panelCssCache = `';
   const at = script.indexOf(marker);
@@ -53,8 +53,8 @@ function panelCssFrom(script) {
 }
 
 function garageCssFrom(script) {
-  // La plantilla vive en 89-queue-garage-html.js desde 8.14.87; el bundle la
-  // concatena, asi que la funcion sigue siendo la unica marca estable.
+  // The template lives in 89-queue-garage-html.js since 8.14.87; the bundle
+  // concatenates, so the function remains the only stable brand.
   const at = script.indexOf('function garagePanelHtml(');
   if (at < 0) return '';
   const style = script.indexOf('<style>', at);
@@ -62,9 +62,9 @@ function garageCssFrom(script) {
   return end < 0 ? '' : script.slice(style + 7, end);
 }
 
-// Los artefactos se comparan sin finales de linea: el contrato es que el build
-// de prueba no cambie su CONTENIDO, y en un checkout CRLF (core.autocrlf sin
-// .gitattributes aplicado) una igualdad byte a byte daba un falso negativo.
+// Artifacts are compared without line endings: the contract is that the build
+// test does not change its CONTENT, and in a CRLF checkout (core.autocrlf without
+// .gitattributes applied) a byte-by-byte equality gave a false negative.
 function readNormalized(file) {
   return fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
 }
@@ -109,13 +109,13 @@ function runLive(env, args = []) {
   });
 }
 
-// Escenarios que el Chrome falso puede representar. `has` son trozos ASCII del
-// mensaje que debe imprimir live.js; `absent` lo que no debe salir.
+// Scenarios that fake Chrome can represent. `has` are ASCII chunks of the
+// message to print live.js; `absent` what should not come out.
 const CASES = [
   {
     name: 'live accepts one race with one sample',
     fake: {},
-    expect: { code: 0, has: ['PASS: una sola muestra'], absent: ['live error'] },
+    expect: { code: 0, has: ['PASS: one sample'], absent: ['live error'] },
     after(fake) {
       const calls = fake.state.evaluations;
       return calls.some((text) => /race now/i.test(text))
@@ -131,7 +131,7 @@ const CASES = [
     expect: {
       code: 0,
       has: ['server 104.9 WPM', 'model 104.2 WPM', '(-0.7)',
-        'WPM oficial: server 104.9 · model 104.2 (-0.7)'],
+        'Official WPM: server 104.9 · model 104.2 (-0.7)'],
     },
     checkCsv(file) {
       const reportFile = path.join(path.dirname(file), 'live-history.json');
@@ -154,13 +154,13 @@ const CASES = [
     expect: {
       code: 0,
       has: ['hud 105 WPM', 'model 106.1 WPM', '(+1.1)',
-        'WPM oficial: hud 105.0 · model 106.1 (+1.1)'],
+        'Official WPM: hud 105.0 · model 106.1 (+1.1)'],
     },
   },
   {
     name: 'live accepts a race when the 20-sample buffer is full',
     fake: { baseSamples: 20 },
-    expect: { code: 0, has: ['PASS: una sola muestra', 'buffer full'] },
+    expect: { code: 0, has: ['PASS: one sample', 'buffer full'] },
     after(fake) {
       return fake.state.emitted === 1;
     },
@@ -169,7 +169,7 @@ const CASES = [
     name: 'live --inject registers the userscript for the race',
     fake: {},
     args: ['--inject'],
-    expect: { code: 0, has: ['Userscript inyectado', 'PASS: una sola muestra'] },
+    expect: { code: 0, has: ['Userscript injected', 'PASS: one sample'] },
     after(fake) {
       return fake.state.scripts.length === 1
         && fake.state.scripts[0].includes('NTAuto')
@@ -198,7 +198,7 @@ const CASES = [
     expect: {
       code: 0,
       has: ['races 4 / 20', 'today 2,400 XP', 'model delta +0.3 pts · n=5',
-        'season T6 · 34%', '1.2k/day · on pace', 'Temporada: Spirit Racers · T6'],
+        'season T6 · 34%', '1.2k/day · on pace', 'Season: Spirit Racers · T6'],
     },
     checkCsv(file) {
       const reportFile = path.join(path.dirname(file), 'live-history.json');
@@ -225,7 +225,7 @@ const CASES = [
     name: 'live --dry-run refuses when Race Now is missing',
     fake: { raceNow: false },
     args: ['--dry-run'],
-    expect: { code: 2, has: ['No encontr'] },
+    expect: { code: 2, has: ['Did not find'] },
   },
   {
     name: 'live --dry-run shows the userscript version',
@@ -237,13 +237,13 @@ const CASES = [
     name: 'live --dry-run refuses when the userscript is missing',
     fake: { scriptVersion: null },
     args: ['--dry-run'],
-    expect: { code: 2, has: ['No encontré el userscript'] },
+    expect: { code: 2, has: ['Did not find the active userscript'] },
   },
   {
     name: 'live --dry-run --inject probes the project script',
     fake: {},
     args: ['--dry-run', '--inject'],
-    expect: { code: 0, has: ['Userscript inyectado', 'userscript v7.37.0', 'dry-run OK'] },
+    expect: { code: 0, has: ['Userscript injected', 'userscript v7.37.0', 'dry-run OK'] },
     after(fake) {
       return fake.state.scripts.length === 2
         && fake.state.scripts.some((source) => source.includes('__ntaDryProbe'))
@@ -255,7 +255,7 @@ const CASES = [
     name: 'live repeats N races and reports the dispersion',
     fake: {},
     env: { LIVE_RACES: '3' },
-    expect: { code: 0, has: ['3 carreras, una sola muestra por carrera', 'mean', 'sd', 'n=3'] },
+    expect: { code: 0, has: ['3 races, one sample per race', 'mean', 'sd', 'n=3'] },
     after(fake) {
       const clicks = fake.state.evaluations.filter((text) => /race now|race again/i.test(text)).length;
       return clicks === 3 && fake.state.emitted === 3;
@@ -265,19 +265,19 @@ const CASES = [
     name: 'live warns when a sample leaves the 2 pt band',
     fake: { deltas: [0.1, 2.4, -0.5] },
     env: { LIVE_RACES: '3' },
-    expect: { code: 0, has: ['AVISO: 1/3 muestras fuera de ±2 pts', 'race 2: +2.4'] },
+    expect: { code: 0, has: ['WARN: 1/3 samples outside ±2 pts', 'race 2: +2.4'] },
   },
   {
     name: 'live stays quiet when every sample is inside the band',
     fake: { deltas: [0.1, -0.2] },
     env: { LIVE_RACES: '2' },
-    expect: { code: 0, has: ['todas dentro de ±2 pts'], absent: ['AVISO'] },
+    expect: { code: 0, has: ['all inside ±2 pts'], absent: ['WARN'] },
   },
   {
     name: 'live appends one row per pass to the CSV',
     fake: { deltas: [0.1, -0.3] },
     env: { LIVE_RACES: '2' },
-    expect: { code: 0, has: ['Saved:', 'histórico de pasadas', '1 de 1 pasada', 'Tendencia: hace falta otra pasada', 'Report:'] },
+    expect: { code: 0, has: ['Saved:', 'pass history', '1 of 1 pass', 'Trend: one more pass is needed', 'Report:'] },
     checkCsv(file) {
       const lines = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
       if (lines.length !== 2) return `${lines.length} lines`;
@@ -289,7 +289,7 @@ const CASES = [
       if (cells[9] !== 'TestRacer') return `user ${cells[9]}`;
       if (!/\+0\.1 -0\.3$/.test(lines[1])) return `deltas ${cells[11]}`;
 
-      // El informe JSON se escribe junto al CSV, con la pasada recien medida.
+      // The JSON report is written next to the CSV, with the newly measured pass.
       const reportFile = path.join(path.dirname(file), 'live-history.json');
       if (!fs.existsSync(reportFile)) return 'no JSON report';
       let report;
@@ -304,7 +304,7 @@ const CASES = [
   {
     name: 'live rejects two samples for the same race',
     fake: { samples: 2 },
-    expect: { code: 2, has: ['se esperaba exactamente 1 muestra'] },
+    expect: { code: 2, has: ['expected exactly 1 sample'] },
   },
   {
     name: 'live rejects an update without typed/skipped/errors',
@@ -314,23 +314,23 @@ const CASES = [
   {
     name: 'live refuses a tab with no session',
     fake: { session: null },
-    expect: { code: 2, has: ['no tiene una sesi'] },
+    expect: { code: 2, has: ['has no valid session'] },
   },
   {
     name: 'live refuses a guest session',
     fake: { session: { username: 'g0.10731081513806806', loggedIn: false } },
-    expect: { code: 2, has: ['invitado'] },
+    expect: { code: 2, has: ['guest'] },
   },
   {
     name: 'live refuses when Race Now is missing',
     fake: { raceNow: false },
-    expect: { code: 2, has: ['No encontr'] },
+    expect: { code: 2, has: ['Did not find'] },
   },
   {
     name: 'live refuses when nothing listens on the port',
     fake: null,
     env: { CDP_PORT: '1' },
-    expect: { code: 2, has: ['no escucha'] },
+    expect: { code: 2, has: ['not listening'] },
   },
 ];
 
@@ -343,7 +343,7 @@ async function runCase(item) {
     env = { ...env, CDP_PORT: String(fake.port) };
   }
 
-  // Ninguna pasada de prueba escribe en el CSV del proyecto.
+  // No test passes write to the project CSV.
   const csvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-live-csv-'));
   const csvFile = path.join(csvDir, 'live-history.csv');
   env = { ...env, LIVE_CSV: csvFile };
@@ -390,11 +390,11 @@ async function runCase(item) {
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${detail || ''}`}`);
   };
 
-  // El manifiesto del build es la unica lista que decide que acaba dentro del
-  // userscript: un fragmento nuevo en src/ que nadie anade a MODULES no se
-  // publica y no se nota (el build sigue "en sync"). Se comprueba en los dos
-  // sentidos, y que el orden coincida con la tabla de src/README.md, porque el
-  // orden es semantico: los fragmentos comparten un unico ambito lexico.
+  // The build manifest is the only list that decides what ends up inside the
+  // userscript: a new fragment in src/ that no one adds to MODULES is not
+  // publishes and it is not noticed (the build is still "in sync"). It is checked in both
+  // senses, and that the order matches the table in src/README.md, because the
+  // order is semantic: the fragments share a single lexical scope.
   const buildSource = fs.readFileSync(BUILD_TOOL, 'utf8');
   const manifestBlock = (buildSource.match(/const MODULES = \[([\s\S]*?)\];/) || [])[1] || '';
   const modules = [...manifestBlock.matchAll(/'([^']+\.js)'/g)].map((match) => match[1]);
@@ -414,14 +414,14 @@ async function runCase(item) {
   unit('src/README.md lists the modules in concatenation order',
     orderProblems.length === 0, orderProblems.join(' · '));
 
-  // Gate de estilo sin dependencias. Tres reglas que ya costaron un bug real y
-  // que se pueden comprobar sobre el codigo fuente, donde el aviso apunta al
-  // archivo y a la linea, en vez de sobre el artefacto concatenado.
-  //   - `==` y `!=` solo contra null: es el unico uso que no esconde una
-  //     conversion de tipo (un `'0' == 0` convertido en bug de conteo).
-  //   - nada de `debugger;` que se cuele en una release.
-  //   - ni `.only(` ni `.skip(` en los tests: un foco olvidado encoge el gate y
-  //     lo deja verde con la mitad de las comprobaciones.
+  // Style gate without dependencies. Three rules that already cost a real bug and
+  // that can be checked on the source code, where the warning points to the
+  // file and to the line, instead of on the concatenated artifact.
+  // - `==` and `!=` only against null: it is the only use that does not hide a
+  // type conversion (a `'0' == 0` turned into counting bug).
+  // - no `debugger;` that sneaks into a release.
+  // - neither `.only(` nor `.skip(` in the tests: a forgotten focus shrinks the gate and
+  // leaves it green with half the checks.
   const looseEquality = [];
   const debuggers = [];
   for (const name of onDisk) {
@@ -458,7 +458,7 @@ async function runCase(item) {
   unit('no test file leaves a focused or skipped case behind',
     focusedTests.length === 0, focusedTests.join(', '));
 
-  // El lanzador se prueba por su comando, sin abrir un navegador de verdad.
+  // The launcher is tested by your command, without opening a real browser.
   const args = buildArgs({ port: 9333, profile: 'C:\\profile test' });
   unit('chrome launcher passes the debugging port',
     args.includes('--remote-debugging-port=9333'), args.join(' '));
@@ -472,7 +472,7 @@ async function runCase(item) {
   unit('chrome launcher silences the dedicated window',
     args.includes('--mute-audio'), args.join(' '));
 
-  // Listado de pestañas contra el mismo CDP falso.
+  // Listing tabs against the same fake CDP.
   const tabsFake = await startFakeCdp({});
   try {
     const tabsRun = await runNode(TABS, [], { CDP_PORT: String(tabsFake.port) });
@@ -495,7 +495,7 @@ async function runCase(item) {
     await guestFake.close();
   }
 
-  // De punta a punta: el comando real, sin abrir Chrome.
+  // From end to end: the real command, without opening Chrome.
   const dryChrome = await runNode(CHROME, ['--dry-run'], { CDP_PORT: '', LIVE_PROFILE: '' });
   unit('live:chrome --dry-run prints the dedicated command',
     dryChrome.code === 0
@@ -506,7 +506,7 @@ async function runCase(item) {
       && !/Chrome abierto/.test(dryChrome.output),
     dryChrome.output.trim().split('\n').pop());
 
-  // Historico: la cabecera se queda y las pasadas viejas se van.
+  // Historical: the header stays and the old passages go away.
   const longCsv = [HEADER, ...Array.from({ length: MAX_ROWS + 3 }, (_, i) => `row,${i + 1}`)]
     .join('\r\n') + '\r\n';
   const kept = String(trimHistory(longCsv) || '').split(/\r?\n/).filter(Boolean);
@@ -529,7 +529,7 @@ async function runCase(item) {
     parseHistory(`${HEADER}\r\nnot,a,pass\r\n2026-11-02T10:00:00.000Z,2,2,+0.30,0.10,0.2,0.4,0,2,idkgng,v7.39.0,+0.2 +0.4\r\n`).bad === 1,
     'did not count the broken row');
 
-  // `--since` comparte formatos con `--compare`; el dia suelto es medianoche local.
+  // `--since` shares formats with `--compare`; The day off is midnight local.
   const midnight = parseDateArg('2026-11-02');
   unit('live:history parses --since as local midnight',
     Boolean(midnight) && midnight.getFullYear() === 2026 && midnight.getMonth() === 10
@@ -560,7 +560,7 @@ async function runCase(item) {
   unit('live:history still accepts a real leap day',
     parseDateArg('2028-02-29') !== null, 'rejected 29 February 2028');
 
-  // Informe del historico: se ejecuta el CLI de verdad sobre archivos temporales.
+  // History report: the real CLI is executed on temporary files.
   const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-report-'));
   try {
     const reportCsv = path.join(reportDir, 'live-history.csv');
@@ -574,10 +574,10 @@ async function runCase(item) {
     const report = await runNode(REPORT, ['--limit', '2'], { LIVE_CSV: reportCsv });
     unit('live:history prints the latest passes, newest first',
       report.code === 0
-        && report.output.includes('2 de 3 pasadas')
+        && report.output.includes('2 of 3 passes')
         && report.output.includes('WARN')
-        && report.output.includes('AVISO')
-        && report.output.includes('Racha: 2 seguidas')
+        && report.output.includes('WARN')
+        && report.output.includes('Streak: 2 in a row')
         && report.output.indexOf('+1.80') < report.output.indexOf('+1.10'),
       report.output.trim().split('\n').slice(-3).join(' | '));
 
@@ -607,7 +607,7 @@ async function runCase(item) {
     const compared = await runNode(REPORT, ['--compare', '2026-11-02T11:00', '2026-11-02T12:00'], { LIVE_CSV: reportCsv });
     unit('live:history compares two passes by date',
       compared.code === 0
-        && compared.output.includes('Δ media')
+        && compared.output.includes('Δ mean')
         && compared.output.includes('+0.70')
         && compared.output.includes('(B - A)'),
       compared.output.trim().split('\n').slice(-6).join(' | '));
@@ -623,26 +623,26 @@ async function runCase(item) {
 
     const ambiguous = await runNode(REPORT, ['--compare', '11-02', '2026-11-01T10:00'], { LIVE_CSV: reportCsv });
     unit('live:history rejects an ambiguous date',
-      ambiguous.code === 1 && ambiguous.output.includes('coincide con 2 pasadas'),
+      ambiguous.code === 1 && ambiguous.output.includes('matches 2 passes'),
       ambiguous.output.trim().split('\n').pop());
 
     const noMatch = await runNode(REPORT, ['--compare', '2020-01-01', '2026-11-02T12:00'], { LIVE_CSV: reportCsv });
     unit('live:history explains a date with no pass',
-      noMatch.code === 1 && noMatch.output.includes('no encontré ninguna pasada'),
+      noMatch.code === 1 && noMatch.output.includes('no pass found'),
       noMatch.output.trim().split('\n').pop());
 
     const halfCompare = await runNode(REPORT, ['--compare', '2026-11-02T12:00'], { LIVE_CSV: reportCsv });
     unit('live:history asks for both dates to compare',
-      halfCompare.code === 1 && halfCompare.output.includes('necesita dos fechas'),
+      halfCompare.code === 1 && halfCompare.output.includes('needs two dates'),
       halfCompare.output.trim().split('\n').pop());
 
     const vsAverage = await runNode(REPORT, ['--compare', 'last'], { LIVE_CSV: reportCsv });
     unit('live:history --compare last compares with the average',
       vsAverage.code === 0
-        && vsAverage.output.includes('Comparación con la media')
-        && vsAverage.output.includes('2 anteriores')
+        && vsAverage.output.includes('Comparison with the mean')
+        && vsAverage.output.includes('2 previous')
         && vsAverage.output.includes('+1.20')
-        && vsAverage.output.includes('(última - media)'),
+        && vsAverage.output.includes('(latest - mean)'),
       vsAverage.output.trim().split('\n').slice(-6).join(' | '));
 
     const vsAverageJson = await runNode(REPORT, ['--json', '--compare', 'last'], { LIVE_CSV: reportCsv });
@@ -660,7 +660,7 @@ async function runCase(item) {
     fs.writeFileSync(singleCsv, `${HEADER}\r\n2026-11-02T12:00:00.000Z,1,1,+0.10,0.00,0.1,0.1,0,2,Ana,v7.41.0,+0.1\r\n`);
     const single = await runNode(REPORT, ['--compare', 'last'], { LIVE_CSV: singleCsv });
     unit('live:history --compare last needs two passes',
-      single.code === 1 && single.output.includes('más de una pasada'),
+      single.code === 1 && single.output.includes('more than one pass'),
       single.output.trim().split('\n').pop());
 
     const window = await runNode(REPORT, ['--json', '--since', '2026-11-02T00:00:00.000Z'], { LIVE_CSV: reportCsv });
@@ -677,17 +677,18 @@ async function runCase(item) {
 
     const windowTable = await runNode(REPORT, ['--since', '2026-11-02T00:00:00.000Z'], { LIVE_CSV: reportCsv });
     unit('live:history --since prints the window it used',
-      windowTable.code === 0 && windowTable.output.includes('Desde')
-        && windowTable.output.includes('2 de 3 pasadas')
-        && windowTable.output.includes('2 de 2 pasadas'),
+      windowTable.code === 0 && windowTable.output.includes('Since')
+        && windowTable.output.includes('2 of 3 passes')
+        && windowTable.output.includes('2 of 2 passes'),
       windowTable.output.trim().split('\n').slice(0, 4).join(' | '));
 
     const emptyWindow = await runNode(REPORT, ['--since', '2027-01-01'], { LIVE_CSV: reportCsv });
     unit('live:history explains an empty --since window',
-      emptyWindow.code === 1 && emptyWindow.output.includes('no hay ninguna pasada desde'),
+      emptyWindow.code === 1 && emptyWindow.output.includes('no passes since'),
       emptyWindow.output.trim().split('\n').pop());
 
-    // Ventana relativa: se arman las pasadas respecto a ahora, sin depender del huso.
+    // Relative window: the passes are assembled with respect to now, without depending on the
+    // zone.
     const recentCsv = path.join(reportDir, 'recent.csv');
     const ago = (ms) => new Date(Date.now() - ms).toISOString();
     fs.writeFileSync(recentCsv, [
@@ -709,18 +710,18 @@ async function runCase(item) {
 
     const weekTable = await runNode(REPORT, ['--since', '7d'], { LIVE_CSV: recentCsv });
     unit('live:history --since 7d prints the resolved window',
-      weekTable.code === 0 && weekTable.output.includes('Desde')
-        && weekTable.output.includes('2 de 3 pasadas'),
+      weekTable.code === 0 && weekTable.output.includes('Since')
+        && weekTable.output.includes('2 of 3 passes'),
       weekTable.output.trim().split('\n').slice(0, 4).join(' | '));
 
     const badSince = await runNode(REPORT, ['--since', 'ayer'], { LIVE_CSV: reportCsv });
     unit('live:history rejects an unreadable --since date',
-      badSince.code === 1 && badSince.output.includes('no entiendo la fecha'),
+      badSince.code === 1 && badSince.output.includes('cannot read the date'),
       badSince.output.trim().split('\n').pop());
 
     const missingSince = await runNode(REPORT, ['--since'], { LIVE_CSV: reportCsv });
     unit('live:history asks for the --since date',
-      missingSince.code === 1 && missingSince.output.includes('--since necesita una fecha'),
+      missingSince.code === 1 && missingSince.output.includes('--since needs a date'),
       missingSince.output.trim().split('\n').pop());
 
     const missing = await runNode(REPORT, [], { LIVE_CSV: path.join(reportDir, 'nope.csv') });
@@ -732,17 +733,17 @@ async function runCase(item) {
     fs.writeFileSync(foreign, 'foo,bar\r\n1,2\r\n');
     const rejected = await runNode(REPORT, [], { LIVE_CSV: foreign });
     unit('live:history rejects a foreign CSV',
-      rejected.code === 1 && rejected.output.includes('cabecera'),
+      rejected.code === 1 && rejected.output.includes('header'),
       rejected.output.trim().split('\n').pop());
 
     const empty = path.join(reportDir, 'empty.csv');
     fs.writeFileSync(empty, `${HEADER}\r\n`);
     const noRows = await runNode(REPORT, [], { LIVE_CSV: empty });
     unit('live:history says when there are no passes yet',
-      noRows.code === 1 && noRows.output.includes('ninguna pasada legible'),
+      noRows.code === 1 && noRows.output.includes('no readable pass'),
       noRows.output.trim().split('\n').pop());
 
-    // Filtro por cuenta, solo y combinado con la ventana de fecha.
+    // Filter by account, alone and combined with the date window.
     const usersCsv = path.join(reportDir, 'users.csv');
     fs.writeFileSync(usersCsv, [
       HEADER,
@@ -766,8 +767,8 @@ async function runCase(item) {
 
     const userTable = await runNode(REPORT, ['--user', 'Ana'], { LIVE_CSV: usersCsv });
     unit('live:history --user prints the account it used',
-      userTable.code === 0 && userTable.output.includes('Usuario Ana')
-        && userTable.output.includes('2 de 3 pasadas'),
+      userTable.code === 0 && userTable.output.includes('User Ana')
+        && userTable.output.includes('2 of 3 passes'),
       userTable.output.trim().split('\n').slice(0, 4).join(' | '));
 
     const userSince = await runNode(REPORT, ['--json', '--user', 'Ana', '--since', '2026-11-02T10:30:00.000Z'], { LIVE_CSV: usersCsv });
@@ -796,19 +797,19 @@ async function runCase(item) {
 
     const userMissing = await runNode(REPORT, ['--user', 'nadie'], { LIVE_CSV: usersCsv });
     unit('live:history explains an account with no passes',
-      userMissing.code === 1 && userMissing.output.includes('no hay ninguna pasada de "nadie"'),
+      userMissing.code === 1 && userMissing.output.includes('no passes for "nadie"'),
       userMissing.output.trim().split('\n').pop());
 
     const userEmpty = await runNode(REPORT, ['--user'], { LIVE_CSV: usersCsv });
     unit('live:history asks for the --user name',
-      userEmpty.code === 1 && userEmpty.output.includes('--user necesita un nombre'),
+      userEmpty.code === 1 && userEmpty.output.includes('--user needs a name'),
       userEmpty.output.trim().split('\n').pop());
   } finally {
     fs.rmSync(reportDir, { recursive: true, force: true });
   }
 
-  // Exportacion: se ejecuta el CLI real contra dos directorios temporales,
-  // nunca contra el Downloads ni la carpeta del chat de la persona.
+  // Export: the real CLI is executed against two temporary directories,
+  // never against the Downloads or the person's chat folder.
   const exportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-export-'));
   const localDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-export-chat-'));
   const scriptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-export-src-'));
@@ -832,9 +833,9 @@ async function runCase(item) {
         && fs.existsSync(local) && fs.readFileSync(local, 'utf8') === scriptText,
       exported.output.trim().split('\n').slice(-3).join(' | '));
 
-    // La segunda pasada sobrescribe cada fichero, borra las copias con version
-    // de su propio nombre y, en el chat, retira la copia vieja con el nombre
-    // largo de Downloads. Los archivos ajenos se quedan.
+    // The second pass overwrites each file, deletes the versioned copies
+    // of your own name and, in the chat, remove the old copy with the name
+    // long of Downloads. Other people's files stay.
     const oldDownload = 'NITRO WRAITH-0.0.1.txt';
     const notesDownload = 'NITRO WRAITH-notas.txt';
     const oldChat = 'Nitro Type userscript-0.0.1.txt';
@@ -878,9 +879,9 @@ async function runCase(item) {
     fs.rmSync(scriptDir, { recursive: true, force: true });
   }
 
-  // Tema del panel: las seis paletas viven en el CSS, la rejilla de TUNE las
-  // lista todas, la eleccion se guarda con su propia clave y el panel pequeno
-  // del garaje recibe la misma piel.
+  // Panel theme: the six palettes live in the CSS, the TUNE grid them
+  // list all, the choice is saved with its own key and the small panel
+  // from the garage it receives the same skin.
   const themeScript = fs.readFileSync(SCRIPT_PATH, 'utf8');
   const themeCss = panelCssFrom(themeScript);
   const themeNames = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
@@ -902,8 +903,8 @@ async function runCase(item) {
       && /color-mix\(in srgb, var\(--acc\)/.test(themeCss),
     (themeCss.match(/rgba\(53, 234, 134[^)]*\)/g) || []).slice(0, 3).join(' '));
 
-  // La hoja y la plantilla se arman al montar el panel, no al evaluar el
-  // script: un garaje no paga el texto del panel de carrera.
+  // The sheet and template are assembled when assembling the panel, not when evaluating the
+  // script: a garage does not pay career panel text.
   unit('the panel assets are lazy and built once',
     /function panelCss\(\)/.test(themeScript)
       && /function panelHtml\(\)/.test(themeScript)
@@ -918,9 +919,9 @@ async function runCase(item) {
     themeScript.includes('panelResizeBound') && themeScript.includes('updateTickerBound'),
     'the resize listener or the update interval is added on every mount');
 
-  // Piso de diseno (DESIGN.md): una sola pila de fuentes declarada como token,
-  // ninguna animacion de layout y salida para movimiento reducido. Se mira la
-  // hoja real del panel, no una copia.
+  // Design Floor (DESIGN.md): A single font stack declared as a token,
+  // no layout animation and output for reduced movement. You look at the
+  // actual panel sheet, not a copy.
   const fontStacks = (themeCss.match(/--font-ui:/g) || []).length;
   const monoStacks = (themeCss.match(/--font-mono: var\(--font-ui\)/g) || []).length;
   unit('the panel sheet keeps the design floor: one family, no layout animation',
@@ -931,9 +932,9 @@ async function runCase(item) {
       && /:focus-visible/.test(themeCss),
     `ui=${fontStacks} mono=${monoStacks}`);
 
-  // El garaje es la otra superficie visual y vive en su propio shadow root, asi
-  // que repite los tokens. Se le exige el mismo piso, incluida la cuenta atras
-  // de Race Now, que antes animaba `width` y ahora usa scaleX.
+  // The garage is the other visual surface and lives in its own shadow root, so
+  // that repeats the tokens. The same floor is required, including the countdown
+  // from Race Now, which previously animated `width` and now uses scaleX.
   const garageCss = garageCssFrom(themeScript);
   const garageUi = (garageCss.match(/--font-ui:/g) || []).length;
   const garageMono = (garageCss.match(/--font-mono: var\(--font-ui\)/g) || []).length;
@@ -946,8 +947,8 @@ async function runCase(item) {
       && /:focus-visible/.test(garageCss),
     `bytes=${garageCss.length} ui=${garageUi} mono=${garageMono}`);
 
-  // Los ganchos de depuracion existen para el banco (localhost) y para quien los
-  // abre a mano; en el sitio real se retiran al terminar boot.
+  // Debug hooks exist for the bank (localhost) and whoever they use them for.
+  // open by hand; on the real site they are removed at the end of boot.
   unit('debug hooks stay out of the real site',
     /const DEBUG_HOOKS = \(\(\) => \{/.test(themeScript)
       && themeScript.includes("return localStorage.getItem('ntaDebug') === '1';")
@@ -960,10 +961,10 @@ async function runCase(item) {
       && themeScript.includes('data-field="aboutVer">v${VERSION}</span>'),
     'a hardcoded version string is still in the panel template');
 
-  // Contraste de las seis pieles: los textos pequenos (--dim y --dim-2) tienen
-  // que llegar a 4.5:1 sobre el fondo mas claro del panel. Se leen las paletas
-  // del propio CSS, no una copia en el test, para que un cambio de color sin
-  // revisar la legibilidad falle aqui.
+  // Contrast of the six skins: small texts (--dim and --dim-2) have
+  // You have to reach 4.5:1 on the lightest background of the panel. The palettes are read
+  // of the CSS itself, not a copy in the test, so that a color change without
+  // check readability failed here.
   const themePalettes = (() => {
     const read = (block) => {
       const value = (name) => {
@@ -993,7 +994,7 @@ async function runCase(item) {
     const rgba = raw.match(/rgba?\(([^)]+)\)/);
     if (!rgba) return null;
     const [r, g, b, a = 1] = rgba[1].split(',').map((part) => Number(part.trim()));
-    return [r * a, g * a, b * a];   // el panel se apoya en negro
+    return [r * a, g * a, b * a]; // The panel rests in black
   };
   const contrastRatio = (fg, bg) => {
     const l1 = luminance(fg);
@@ -1015,9 +1016,9 @@ async function runCase(item) {
       && contrast.every((item) => item.dim >= 4.5 && item.dim2 >= 4.5),
     contrast.map((item) => `${item.name} ${item.dim.toFixed(2)}/${item.dim2.toFixed(2)}`).join(' · '));
 
-  // Piso de tipografia: a 1x, por debajo de 9 px el texto fino se ve borroso.
-  // Se miran las dos hojas reales para que una etiqueta nueva no vuelva a
-  // colarse por un barrido manual.
+  // Typography floor: at 1x, below 9 px fine text looks blurry.
+  // The two real sheets are looked at so that a new label does not repeat
+  // sneak through a manual sweep.
   const smallType = (css) => [...css.matchAll(/font(?:-size)?:\s*[^;{}]*?(\d+(?:\.\d+)?)px/g)]
     .map((hit) => Number(hit[1]))
     .filter((size) => size < 9);
@@ -1027,9 +1028,9 @@ async function runCase(item) {
     panelSmall.length === 0 && garageSmall.length === 0,
     `panel ${panelSmall.join(',') || 'ok'} · garage ${garageSmall.join(',') || 'ok'}`);
 
-  // Las dos hojas (panel y garaje) viven en shadow roots distintos y copian
-  // los tokens. Si una cambia el grosor de la linea y la otra no, las dos
-  // superficies dejan de pertenecer al mismo producto sin que nada falle.
+  // The two leaves (panel and garage) live in different shadow roots and copy
+  // the tokens. If one changes the thickness of the line and the other does not, both
+  // surfaces stop belonging to the same product without anything failing.
   const token = (css, name) => {
     const hit = css.match(new RegExp(`--${name}:\\s*([^;]+);`));
     return hit ? hit[1].trim() : '';
@@ -1040,9 +1041,9 @@ async function runCase(item) {
     drift.length === 0,
     drift.map((name) => `${name} panel=${token(themeCss, name)} garage=${token(garageCss, name)}`).join(' · '));
 
-  // Canal canary: se ejecuta la herramienta real y se comprueba que el build de
-  // prueba queda aislado del estable (version de cuatro partes, URLs propias y
-  // vuelta al Gist), sin tocar los artefactos que se publican en main.
+  // Canary channel: the real tool is executed and the build of
+  // test is isolated from the stable (four-part version, own URLs and
+  // back to the Gist), without touching the artifacts that are published in main.
   const canaryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-canary-'));
   try {
     const stableScript = readNormalized(SCRIPT_PATH);
@@ -1088,9 +1089,9 @@ async function runCase(item) {
     fs.rmSync(canaryDir, { recursive: true, force: true });
   }
 
-  // Tag inmutable del canary: GitHub rechaza crear un ref cuyo arbol cambie
-  // .github/workflows con el token de Actions (justo lo que pasa al hacer un
-  // rollback a un tag viejo), asi que el plan debe omitir el tag sin fallar.
+  // Immutable canary tag: GitHub refuses to create a ref whose tree changes
+  // .github/workflows with the Actions token (just what happens when doing a
+  // rollback to an old tag), so the plan must skip the tag without failing.
   const tagRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-tag-'));
   const tagToolDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-tool-'));
   const tagTool = path.join(tagToolDir, 'canary.js');
@@ -1103,8 +1104,8 @@ async function runCase(item) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, text);
     };
-    // El workflow copia el helper de main a un temporal y lo ejecuta con
-    // --repo: el checkout de un rollback trae un tools/canary.js viejo.
+    // The workflow copies the main helper to a temporary one and executes it with
+    // --repo: A rollback checkout brings an old tools/canary.js.
     const plan = async (args) => {
       const result = await runNode(tagTool, ['tag-plan', '--repo', tagRepo, ...args]);
       let data = null;

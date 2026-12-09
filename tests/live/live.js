@@ -1,12 +1,13 @@
 'use strict';
 
 /*
- * Modo de prueba en vivo.
+ * Live test mode.
  *
- * No lanza Chrome ni crea un perfil: se conecta al Chrome que ya tienes
- * abierto con `--remote-debugging-port=9222` y a la sesión de Nitro Type que
- * ya está iniciada. Pulsa `Race Now` si hace falta y espera la línea
- * `Accuracy model` que imprime el userscript al terminar la carrera.
+ * It does not launch Chrome or create a profile: it connects to the Chrome you
+ * already have open with `--remote-debugging-port=9222` and to the Nitro Type
+ * session that is already started. It presses `Race Now` if needed and waits
+ * for the `Accuracy model` line that the userscript prints at the end of the
+ * race.
  *
  *   npm run live
  *   npm run live -- --dry-run
@@ -17,18 +18,13 @@
  *   CDP_PORT=9333 npm run live
  *   LIVE_TIMEOUT_MS=240000 npm run live
  *
- * `LIVE_RACES=N` encadena N carreras y resume la dispersión de model Δ (media,
- * desviación típica y rango). Cada carrera tiene que dejar exactamente una
- * muestra. `--dry-run` valida el puerto, la pestaña, la sesión, la versión del
- * userscript y Race Now sin arrancar la carrera ni escribir el histórico.
- * `--inject` registra el userscript en la sesión CDP para perfiles sin
- * Tampermonkey; junto a `--dry-run`, recarga el garaje en modo sonda para
- * comprobar la versión sin pulsar nada.
- *
- * Requiere el userscript instalado y activo (Tampermonkey) y Node 22+.
- * Falla si no hay puerto, si no hay pestaña de Nitro Type, si no hay sesión,
- * si el evento no trae `typed/skipped/errors` o si una carrera deja más de una
- * muestra.
+ * `LIVE_RACES=N` chains N races and summarizes the spread of model Δ (mean,
+ * standard deviation and range). Each race has to leave exactly one sample.
+ * `--dry-run` validates the port, tab, session, userscript version and Race
+ * Now without starting the race or writing the history. `--inject` registers
+ * the userscript in the CDP session for profiles without Tampermonkey;
+ * together with `--dry-run`, it reloads the garage in probe mode to check the
+ * version without pressing anything.
  */
 
 const fs = require('fs');
@@ -42,8 +38,8 @@ const PORT = Number(process.env.CDP_PORT || 9222);
 const TIMEOUT_MS = Math.max(30000, Number(process.env.LIVE_TIMEOUT_MS || 180000));
 const RACES = Math.max(1, Math.floor(Number(process.env.LIVE_RACES || 1)) || 1);
 const TOLERANCE = Math.abs(Number(process.env.LIVE_TOLERANCE || 2)) || 2;
-// El userscript guarda como maximo 20 muestras de model Δ: al llegar al tope,
-// una carrera nueva entra y desplaza la mas vieja, no hace crecer el array.
+// The userscript saves a maximum of 20 samples of model Δ: when reaching the top,
+// A new race enters and displaces the oldest one, it does not make the array grow.
 const SAMPLE_CAP = 20;
 const DRY = process.argv.includes('--dry-run') || process.env.LIVE_DRY === '1';
 const INJECT = process.argv.includes('--inject') || process.env.LIVE_INJECT === '1';
@@ -55,8 +51,8 @@ function bail(message) {
   process.exit(2);
 }
 
-// Los campos del panel son texto ya formateado; el JSON del informe conserva
-// exactamente lo que se ve, para no inventar un tier que la tarjeta no pinta.
+// The panel fields are already formatted text; the JSON of the report preserves
+// exactly what you see, so as not to invent a tier that the card does not paint.
 function seasonFromPanel(panel) {
   if (!panel || !panel.seasonTier || panel.seasonTier === '—') return null;
   return {
@@ -142,14 +138,14 @@ function parseSamples(raw) {
   }
 }
 
-// WPM oficial de la pantalla de resultados. Es el numero que el juego muestra
-// al terminar, no la ultima lectura del HUD en vivo (que puede ir un segundo
-// atrasada y no es el que se lleva el resultado). Si la carrera vive en un
-// iframe, se lee de su documento; si es la pagina entera, del documento top.
+// Official WPM results screen. It is the number that the game shows
+// when finished, not the last live HUD reading (which can go a second
+// late and is not the one who gets the result). If the race lives in a
+// iframe, read from your document; If it is the entire page, of the top document.
 const GAME_WPM_READ = `(() => {
-  // En la carrera real el userscript vive en el documento top; solo se mira un
-  // iframe si no hay __ntaDebug arriba. Antes se cogia el primer iframe de la
-  // pagina (un anuncio) y el results screen nunca aparecia.
+  // In the real race the userscript lives in the top document; you only look at one
+  // iframe if there is no __ntaDebug above. Before, the first iframe of the
+  // page (an ad) and the results screen never appeared.
   const frame = window.__ntaDebug ? null : document.querySelector('iframe');
   const doc = frame && frame.contentDocument ? frame.contentDocument : document;
   const box = doc.querySelector('.race-results .dash-metrics');
@@ -165,7 +161,7 @@ const GAME_WPM_READ = `(() => {
   return null;
 })()`;
 
-// La linea del userscript termina en "-> +0.0 pts." (o "-0.4 pts.").
+// The userscript line ends in "-> +0.0 pts." (or "-0.4 pts.").
 function parseDelta(line) {
   const match = String(line || '').match(/->\s*([+-]?\d+(?:\.\d+)?)\s*pts/);
   return match ? Number(match[1]) : null;
@@ -175,8 +171,8 @@ function signed(value, digits = 1) {
   return `${value >= 0 ? '+' : ''}${value.toFixed(digits)}`;
 }
 
-// Media y desviacion tipica muestral (n-1): con dos carreras la poblacional
-// saldria mas plana de lo que es.
+// Sample mean and standard deviation (n-1): with two races the population
+// It would come out flatter than it is.
 function summarize(values) {
   const n = values.length;
   const mean = values.reduce((sum, value) => sum + value, 0) / n;
@@ -187,8 +183,8 @@ function summarize(values) {
   return { n, mean, sd: Math.sqrt(variance), min: Math.min(...values), max: Math.max(...values) };
 }
 
-// El userscript publica __ntaVersion en cualquier ventana donde corra. Se lee
-// tambien el panel por si una version antigua no tiene el handshake.
+// The userscript publishes __ntaVersion to any window it runs on. It is read
+// Also the panel in case an old version does not have the handshake.
 async function scriptVersion(cdp) {
   try {
     return await cdp.evaluate(`(() => {
@@ -200,7 +196,7 @@ async function scriptVersion(cdp) {
       return { version, panel: Boolean(panel), panelVersion };
     })()`);
   } catch {
-    return null; // el documento puede estar navegando
+    return null; // The document may be browsing
   }
 }
 
@@ -223,12 +219,12 @@ async function waitForScriptVersion(cdp, ms) {
   try {
     targets = await httpJson(`http://127.0.0.1:${PORT}/json/list`);
   } catch {
-    bail(`Chrome no escucha en el puerto ${PORT}. Cierra Chrome y ábrelo con --remote-debugging-port=${PORT}, con la sesión de Nitro Type iniciada.`);
+    bail(`Chrome is not listening on port ${PORT}. Close Chrome and open it with --remote-debugging-port=${PORT}, with the Nitro Type session signed in.`);
   }
 
   const target = targets.find((item) => item.type === 'page' && /nitrotype\.com/.test(item.url));
   if (!target) {
-    bail('No hay una pestaña de nitrotype.com. Abre https://www.nitrotype.com/garage en ese Chrome.');
+    bail('No nitrotype.com tab. Open https://www.nitrotype.com/garage in that Chrome.');
   }
 
   const cdp = await connect(target.webSocketDebuggerUrl);
@@ -238,18 +234,18 @@ async function waitForScriptVersion(cdp, ms) {
   const who = await cdp.evaluate(`(() => {
     try {
       const raw = localStorage.getItem('persist:nt');
-      if (!raw) return { ok: false, reason: 'no hay persist:nt en esta pestaña' };
+      if (!raw) return { ok: false, reason: 'no persist:nt in this tab' };
       const store = JSON.parse(raw);
       const user = typeof store.user === 'string' ? JSON.parse(store.user) : store.user;
       const name = user && (user.username || user.userID);
-      // Un invitado (g0.*) tambien deja persist:nt; no es una sesion con la
-      // que se pueda correr, asi que no debe pasar la validacion.
+      // A guest (g0.*) also lets persist:nt; It is not a session with
+      // that can be run, so it should not pass validation.
       const guest = Boolean(user && (user.loggedIn === false || /^g0\./i.test(String(name || ''))));
       return {
         ok: Boolean(name && !guest),
         guest,
         username: name,
-        reason: guest ? 'la pestaña está como invitado' : 'no hay un usuario con sesión',
+        reason: guest ? 'the tab is a guest' : 'no user with a session',
       };
     } catch (error) {
       return { ok: false, reason: String(error) };
@@ -257,17 +253,17 @@ async function waitForScriptVersion(cdp, ms) {
   })()`);
   if (!who.ok) {
     const detail = who.guest
-      ? `la pestaña está como invitado (${who.username || 'Guest Racer'})`
+      ? `the tab is a guest (${who.username || 'Guest Racer'})`
       : who.reason;
-    bail(`La pestaña no tiene una sesión válida (${detail}). Inicia sesión en Nitro Type en ese Chrome.`);
+    bail(`The tab has no valid session (${detail}). Sign in to Nitro Type in that Chrome.`);
   }
-  console.log(`Nitro Type · sesión de ${who.username}${RACES > 1 ? ` · ${RACES} carreras` : ''}`);
+  console.log(`Nitro Type · session of ${who.username}${RACES > 1 ? ` · ${RACES} races` : ''}`);
 
-  // El boton cambia de texto y de marco: Race Now en el garaje o en el lobby,
-  // Race Again en los resultados, y el juego lo pinta dentro de un iframe del
-  // mismo origen. Se recorren los marcos y los shadow roots; se descarta lo
-  // oculto (la cabecera tiene un Race Now de 0x0) y se prefiere Race Again al
-  // enlace suelto Race del pie. `click` separa la sonda del dry-run del clic.
+  // The button changes text and frame: Race Now in the garage or lobby,
+  // Race Again in the results, and the game paints it inside an iframe of the
+  // same origin. The frames and shadow roots are explored; is discarded
+  // hidden (the header has a Race Now of 0x0) and Race Again is preferred to
+  // Race foot loose link. `click` separates the dry-run probe from the click.
   const raceButton = (click) => cdp.evaluate(`(() => {
     const nodes = [];
     const visit = (root, depth) => {
@@ -318,8 +314,8 @@ async function waitForScriptVersion(cdp, ms) {
     return { ok: true, text, score: bestScore };
   })()`);
 
-  // La pantalla de resultados puede tardar unos segundos: se espera al boton
-  // en vez de darlo por perdido en el primer latido.
+  // The results screen may take a few seconds: wait for the button
+  // instead of giving it up for lost at the first beat.
   const waitForRaceButton = async (click, timeoutMs = 20000) => {
     const until = Date.now() + timeoutMs;
     let last = { ok: false, buttons: [] };
@@ -333,79 +329,79 @@ async function waitForScriptVersion(cdp, ms) {
 
   const alreadyRacing = await cdp.evaluate(`location.pathname.includes('/race')`);
 
-  // Un perfil dedicado no tiene por que llevar Tampermonkey. Con --inject el
-  // userscript se registra en esta misma sesion CDP, que sigue viva durante la
-  // carrera: el documento nuevo y el iframe de /race lo reciben al cargar.
+  // A dedicated profile does not have to have Tampermonkey. With --inject the
+  // userscript registers in this same CDP session, which is still alive during the
+  // race: new document and iframe from /race receive it on upload.
   if (INJECT) {
     const source = fs.readFileSync(SCRIPT_PATH, 'utf8');
 
-    // En dry-run se recarga el garaje para comprobar la version sin pulsar
-    // Race Now: la sonda desactiva la cola de la ventana de arriba.
+    // In dry-run the garage is reloaded to check the version without pressing
+    // Race Now: The probe disables the queue in the window above.
     if (DRY && !alreadyRacing) {
       await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__ntaDryProbe = true;' });
     }
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
-    console.log(`Userscript inyectado en esta sesión (${source.length} bytes).`);
+    console.log(`Userscript injected into this session (${source.length} bytes).`);
 
     if (DRY && !alreadyRacing) {
       await cdp.send('Page.reload', { ignoreCache: false });
       const detected = await waitForScriptVersion(cdp, 10000);
       if (!detected) {
-        bail('Inyecté el userscript pero no respondió con su versión en 10 s. Revisa la consola de la pestaña.');
+        bail('Injected the userscript but it did not report its version in 10 s. Check the tab console.');
       }
     }
   }
 
-  // Dry-run: valida puerto, pestaña, sesion, version del userscript y boton, y
-  // se va sin tocar nada. No lee muestras ni escribe el CSV.
+  // Dry-run: validates port, tab, session, userscript version and button, and
+  // It leaves without touching anything. It does not read samples or write the CSV.
   if (DRY) {
     const bot = await waitForScriptVersion(cdp, 5000);
     if (!bot || !bot.version) {
-      bail('No encontré el userscript activo en la pestaña (¿Tampermonkey actualizado?). Instálalo en este perfil o valida el proyecto con: npm run live -- --dry-run --inject');
+      bail('Did not find the active userscript in the tab (is Tampermonkey up to date?). Install it in this profile or validate the project with: npm run live -- --dry-run --inject');
     }
 
     const version = /^v/i.test(bot.version) ? bot.version : `v${bot.version}`;
     if (bot.panelVersion) {
       const panelVersion = /^v/i.test(bot.panelVersion) ? bot.panelVersion : `v${bot.panelVersion}`;
       if (panelVersion !== version) {
-        bail(`El panel muestra ${bot.panelVersion} y el userscript responde ${bot.version}. Recarga la pestaña.`);
+        bail(`The panel shows ${bot.panelVersion} and the userscript reports ${bot.version}. Reload the tab.`);
       }
     }
     const scriptLabel = `userscript ${version}`;
 
     if (alreadyRacing) {
-      console.log(`dry-run OK: puerto ${PORT} · pestaña Nitro Type · sesión ${who.username} · ${scriptLabel} · carrera ya abierta.`);
+      console.log(`dry-run OK: port ${PORT} · Nitro Type tab · session ${who.username} · ${scriptLabel} · race already open.`);
     } else {
       const found = await waitForRaceButton(false, 4000);
       if (!found.ok) {
-        bail(`No encontré Race Now. Botones visibles: ${found.buttons.join(' | ') || '(ninguno)'}. Abre el garaje con la sesión iniciada y el userscript activo.`);
+        bail(`Did not find Race Now. Visible buttons: ${found.buttons.join(' | ') || '(none)'}. Open the garage with the session signed in and the userscript active.`);
       }
-      console.log(`dry-run OK: puerto ${PORT} · pestaña Nitro Type · sesión ${who.username} · ${scriptLabel} · botón "${found.text}".`);
+      console.log(`dry-run OK: port ${PORT} · Nitro Type tab · session ${who.username} · ${scriptLabel} · button "${found.text}".`);
     }
     cdp.close();
     return;
   }
 
   if (alreadyRacing) {
-    // /race es tambien el lobby y la pantalla de resultados: si hay un Race
-    // Again visible, la carrera anterior termino y se arranca la siguiente.
-    // Un "Race" suelto del pie NO se pulsa: podria abandonar una carrera viva.
+    // /race is also the lobby and results screen: if there is a Race
+    // Again visible, the previous race ended and the next one starts.
+    // A "Race" released from the foot is NOT pressed: you could abandon a live race.
     const found = await waitForRaceButton(false, 1500);
     if (found.ok && /race again|play again/i.test(found.text)) {
       const clicked = await waitForRaceButton(true, 5000);
       if (!clicked.ok) {
-        bail(`No encontré Race Again. Botones visibles: ${clicked.buttons.join(' | ') || '(ninguno)'}.`);
+        bail(`Did not find Race Again. Visible buttons: ${clicked.buttons.join(' | ') || '(none)'}.`);
       }
-      console.log(`Pulsado: ${clicked.text} (resultados)`);
+      console.log(`Clicked: ${clicked.text} (results)`);
     } else {
-      console.log('Ya hay una carrera abierta; se observa esa.');
+      console.log('A race is already open; observing it.');
     }
   } else {
     const clicked = await waitForRaceButton(true, 5000);
     if (!clicked.ok) {
-      bail(`No encontré Race Now. Botones visibles: ${clicked.buttons.join(' | ') || '(ninguno)'}. Abre el garaje con la sesión iniciada y el userscript activo.`);
+      bail(`Did not find Race Now. Visible buttons: ${clicked.buttons.join(' | ') || '(none)'}. Open the garage with the session signed in and the userscript active.`);
     }
-    console.log(`Pulsado: ${clicked.text}`);
+    console.log(`Clicked: ${clicked.text}`);
   }
 
   const before = parseSamples(await cdp.evaluate(`localStorage.getItem('autoTyperAccDeltas') || '[]'`));
@@ -426,14 +422,14 @@ async function waitForScriptVersion(cdp, ms) {
 
       const missing = fresh.find((line) => /Accuracy delta:/.test(line));
       if (missing) {
-        bail(`Race ${race}/${RACES}: el evento update no trae typed/skipped/errors; model Δ no puede medir. Consola: ${missing}`);
+        bail(`Race ${race}/${RACES}: the update event has no typed/skipped/errors; model Δ cannot measure. Console: ${missing}`);
       }
     }
 
     if (!sampleLines.length) {
-      console.log('Últimas líneas de consola:');
+      console.log('Last console lines:');
       for (const line of cdp.consoleLines.slice(-12)) console.log(`  ${line}`);
-      bail(`Race ${race}/${RACES}: no llegó ninguna línea Accuracy model en ${Math.round(TIMEOUT_MS / 1000)} s. ¿Está el bot corriendo? Pulsa Alt+A en la pestaña de la carrera.`);
+      bail(`Race ${race}/${RACES}: no Accuracy model line arrived in ${Math.round(TIMEOUT_MS / 1000)} s. Is the bot running? Press Alt+A in the race tab.`);
     }
 
     const after = parseSamples(await cdp.evaluate(`localStorage.getItem('autoTyperAccDeltas') || '[]'`));
@@ -441,11 +437,11 @@ async function waitForScriptVersion(cdp, ms) {
     const full = before.length >= SAMPLE_CAP;
     const delta = parseDelta(sampleLines[0]);
 
-    console.log(`\nRace ${race}/${RACES}: ${sampleLines.length} línea(s) · muestras ${after.length}/${expected}${full ? ' · buffer full' : ''}`);
+    console.log(`\nRace ${race}/${RACES}: ${sampleLines.length} line(s) · samples ${after.length}/${expected}${full ? ' · buffer full' : ''}`);
     for (const line of sampleLines) console.log(`  ${line}`);
 
-    // El resultado oficial aparece a veces unos cientos de ms despues de la
-    // linea: se sondea hasta 2 s, sin bloquear la carrera.
+    // The official result sometimes appears a few hundred more after the
+    // line: it is polled for up to 2 s, without blocking the stroke.
     let gameWpm = null;
     for (let attempt = 0; attempt < 8 && gameWpm === null; attempt++) {
       if (attempt) await sleep(250);
@@ -454,46 +450,46 @@ async function waitForScriptVersion(cdp, ms) {
     gameWpms.push({ race, value: Number.isFinite(gameWpm) ? gameWpm : null });
     if (Number.isFinite(gameWpm)) console.log(`  game ${gameWpm} WPM`);
 
-    // El nitro no siempre se gasta (depende de la leccion), pero si se gasto
-    // esta linea lo dice con la palabra saltada. Se imprime, no se exige.
+    // Nitro is not always spent (depends on the lesson), but it is spent
+    // This line says it with the word skipped. It is printed, not required.
     const nitroLines = cdp.consoleLines.slice(logStart).filter((line) => /Nitro: skipped/.test(line));
     for (const line of nitroLines) console.log(`  ${line}`);
     if (delta !== null) deltas.push({ race, value: delta });
 
     if (sampleLines.length !== 1) {
-      bail(`Race ${race}/${RACES}: se esperaba exactamente 1 muestra y llegaron ${sampleLines.length}.`);
+      bail(`Race ${race}/${RACES}: expected exactly 1 sample and got ${sampleLines.length}.`);
     }
     if (after.length !== expected) {
-      bail(`Race ${race}/${RACES}: se esperaban ${expected} muestras guardadas (tope ${SAMPLE_CAP}) y hay ${after.length}.`);
+      bail(`Race ${race}/${RACES}: expected ${expected} saved samples (cap ${SAMPLE_CAP}) and found ${after.length}.`);
     }
 
-    // Con el buffer lleno el conteo no puede crecer: la prueba de que la
-    // muestra entro es que la ultima del array sea el delta de esta carrera.
-    // Si el array guarda objetos (como el CDP falso), se omite esta parte.
+    // With the buffer full the count cannot grow: proof that the
+    // sample between is that the last one in the array is the delta of this race.
+    // If the array holds objects (such as the fake CDP), this part is omitted.
     const lastValue = after.length && typeof after[after.length - 1] === 'number'
       ? after[after.length - 1]
       : null;
     if (full && Number.isFinite(delta) && lastValue !== null && Math.abs(lastValue - delta) > 0.05) {
-      bail(`Race ${race}/${RACES}: el buffer está lleno y su última muestra (${lastValue}) no es la de esta carrera (${delta}).`);
+      bail(`Race ${race}/${RACES}: the buffer is full and its last sample (${lastValue}) is not from this race (${delta}).`);
     }
 
     if (race < RACES) {
       const clicked = await waitForRaceButton(true, 30000);
       if (!clicked.ok) {
-        bail(`Race ${race}/${RACES}: no encontré el botón para la siguiente (${clicked.buttons.join(' | ') || 'ninguno'}).`);
+        bail(`Race ${race}/${RACES}: did not find the next button (${clicked.buttons.join(' | ') || 'none'}).`);
       }
       console.log(`  next: ${clicked.text}`);
     }
   }
 
-  // Lo que el panel dice de la tanda, leído del marco donde vive. Es un extra:
-  // si el userscript no está activo se avisa y se sigue, porque la comprobación
-  // que importa es la de las muestras.
+  // What the panel says about the batch, read from the frame where it lives. It's an extra:
+  // If the userscript is not active, it is warned and continues, because the verification
+  // What matters is the samples.
   const panel = await cdp.evaluate(PANEL_READ).catch(() => null);
   const season = seasonFromPanel(panel);
 
   if (panel) {
-    console.log(`\nPanel ${panel.version || '(sin versión)'}`);
+    console.log(`\nPanel ${panel.version || '(no version)'}`);
     console.log(`  races ${panel.races || '—'} · session ${panel.session || '—'} · today ${panel.dayXp || '—'}`);
     if (panel.result) console.log(`  last result ${panel.result}`);
     if (panel.delta) console.log(`  model delta ${panel.delta}`);
@@ -503,13 +499,13 @@ async function waitForScriptVersion(cdp, ms) {
         + `${season.name ? ` · ${season.name}` : ''}`);
     }
   } else {
-    console.log('\nPanel: no está en el marco de la carrera (¿userscript activo?).');
+    console.log('\nPanel: not in the race frame (is the userscript active?).');
   }
 
-  // WPM oficial frente al modelo. Se prefiere `serverWpm` (el reloj del propio
-  // paquete de meta, exacto); despues la pantalla de resultados y, por ultimo,
-  // `gameWpm` (la ultima lectura del HUD, redondeada a entero). Es la
-  // comprobacion de que el reloj calibrado no se queda corto ni largo.
+  // Official WPM vs. Model. `serverWpm` (own clock) is preferred.
+  // meta package, exact); then the results screen and, finally,
+  // `gameWpm` (the last HUD reading, rounded to the nearest integer). It is the
+  // checking that the calibrated watch is neither short nor long.
   const recentRaw = await cdp.evaluate(`(() => {
     try {
       const h = JSON.parse(localStorage.getItem('autoTyperRaceHistory') || '[]');
@@ -524,8 +520,9 @@ async function waitForScriptVersion(cdp, ms) {
     const served = Number(race.serverWpm);
     const results = gameWpms[index] && Number.isFinite(gameWpms[index].value) ? gameWpms[index].value : null;
     const hud = Number(race.gameWpm);
-    // La fila ya guarda el oficial como `wpm`; el modelo va en `modelWpm`.
-    // Se compara contra ese para no acabar comparando el oficial consigo mismo.
+    // The row already saves the officer as `wpm`; The model goes in `modelWpm`.
+    // It compares against that one so it does not compare the official value with
+    // itself.
     const storedModel = Number(race.modelWpm);
     const model = Number.isFinite(storedModel) && storedModel > 0 ? storedModel : race.wpm;
 
@@ -542,7 +539,7 @@ async function waitForScriptVersion(cdp, ms) {
   }).filter(Boolean);
 
   if (wpmRows.length) {
-    console.log('\nWPM oficial vs modelo');
+    console.log('\nOfficial WPM vs model');
     for (const row of wpmRows) {
       const diff = row.model - row.official;
       console.log(`  race ${row.race}: ${row.source} ${row.official} WPM · model ${row.model} WPM`
@@ -559,24 +556,24 @@ async function waitForScriptVersion(cdp, ms) {
     console.log(`  mean ${signed(stats.mean, 2)} pts · sd ${stats.sd.toFixed(2)} · `
       + `range ${signed(stats.min)} .. ${signed(stats.max)} · n=${stats.n}`);
 
-    // La banda que importa: una muestra suelta fuera de ±2 pts ya dice que el
-    // modelo se esta separando del juego, aunque la media salga centrada.
+    // The band that matters: a loose sample outside ±2 pts already says that the
+    // model is separating itself from the game, although the average is centered.
     if (outside.length) {
-      console.log(`  AVISO: ${outside.length}/${stats.n} muestras fuera de ±${TOLERANCE} pts`
+      console.log(`  WARN: ${outside.length}/${stats.n} samples outside ±${TOLERANCE} pts`
         + ` (${outside.map((item) => `race ${item.race}: ${signed(item.value)}`).join(', ')})`);
     } else {
-      console.log(`  todas dentro de ±${TOLERANCE} pts`);
+      console.log(`  all inside ±${TOLERANCE} pts`);
     }
 
     if (stats.n < RACES) {
-      console.log(`  aviso: solo pude leer el delta en ${stats.n}/${RACES} líneas.`);
+      console.log(`  warning: could only read the delta in ${stats.n}/${RACES} lines.`);
     }
   } else {
-    console.log('\nmodel Δ: no pude leer el delta de las líneas (¿formato distinto?).');
+    console.log('\nmodel Δ: could not read the delta from the lines (different format?).');
   }
 
-  // Una fila por pasada, con los deltas ya formateados: la hoja de calculo ve
-  // numeros y comparar sesiones no depende de leer la consola de ayer.
+  // One row per pass, with the deltas already formatted: the spreadsheet sees
+  // numbers and comparing sessions does not depend on reading yesterday's console.
   const saved = appendHistory({
     at: new Date().toISOString(),
     races: RACES,
@@ -590,15 +587,15 @@ async function waitForScriptVersion(cdp, ms) {
   });
   console.log(saved
     ? `\nSaved: ${path.relative(process.cwd(), saved) || saved}`
-    : '\nSaved: no (no pude escribir el CSV)');
+    : '\nSaved: no (could not write the CSV)');
 
   console.log(RACES === 1
-    ? '\nPASS: una sola muestra para una sola carrera.'
-    : `\nPASS: ${RACES} carreras, una sola muestra por carrera.`);
+    ? '\nPASS: one sample for one race.'
+    : `\nPASS: ${RACES} races, one sample per race.`);
 
-  // El informe del historico, con la pasada que se acaba de guardar: la deriva
-  // se ve sin abrir el panel ni ejecutar otro comando. Es un extra: si la
-  // lectura falla, la pasada ya medida no se toca.
+  // The historical report, with the pass that was just saved: the drift
+  // is seen without opening the panel or executing another command. It's an extra: if the
+  // reading fails, the already measured pass is not touched.
   if (saved) {
     try {
       const reportFile = process.env.LIVE_JSON
@@ -607,29 +604,29 @@ async function waitForScriptVersion(cdp, ms) {
         file: path.relative(process.cwd(), saved) || saved,
         limit: 5,
         season,
-        // El WPM oficial de estas carreras viaja al informe y a su JSON; el
-        // CSV no lo guarda porque es una lectura de esta pasada, no una columna
-        // historica mas.
+        // The official WPM of these races travels to the report and its JSON; the
+        // CSV doesn't save it because it's a read from this pass, not a column
+        // more historical.
         wpm: wpmRows,
       });
 
       if (history.error) {
-        console.log(`\nHistórico: ${history.error}`);
+        console.log(`\nHistory: ${history.error}`);
       } else {
         console.log('');
         for (const line of history.lines) console.log(line);
 
-        // El mismo informe, legible por otros scripts, se reescribe junto al
-        // CSV. No es un historico paralelo: es la foto de la ultima pasada.
+        // The same report, readable by other scripts, is rewritten along with the
+        // CSV. It is not a historical parallel: it is the photo of the last pass.
         try {
           fs.writeFileSync(reportFile, `${JSON.stringify(history.data, null, 2)}\n`);
           console.log(`Report: ${path.relative(process.cwd(), reportFile) || reportFile}`);
         } catch (error) {
-          console.log(`Report: no pude escribirlo (${error.message})`);
+          console.log(`Report: could not write it (${error.message})`);
         }
       }
     } catch {
-      console.log('\nHistórico: no pude leerlo para el informe.');
+      console.log('\nHistory: could not read it for the report.');
     }
   }
 

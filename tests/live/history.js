@@ -1,16 +1,16 @@
 'use strict';
 
 /*
- * Historico de las pasadas de `npm run live`.
+ * History of `npm run live` passes.
  *
- * Una fila por pasada completada: fecha, carreras, muestras, media, desviacion,
- * rango, cuantas se salieron de la banda, la banda usada, usuario, version del
- * panel y los deltas en orden. Asi la comparacion entre sesiones no depende de
- * leer la consola de ayer.
+ * One row per completed pass: date, races, samples, mean, deviation, range,
+ * how many left the band, the band used, user, panel version and the deltas in
+ * order. This way a comparison between sessions does not depend on reading
+ * yesterday's console.
  *
- * El destino se puede cambiar con `LIVE_CSV`; por defecto vive junto a este
- * archivo, fuera del userscript. `parseHistory()` es la lectura que usa
- * `npm run live:history` para resumir esas filas en la terminal.
+ * The destination can be changed with `LIVE_CSV`; by default it lives next to
+ * this file, outside the userscript. `parseHistory()` is the reader used by
+ * `npm run live:history` to summarize those rows in the terminal.
  */
 
 const fs = require('fs');
@@ -23,15 +23,15 @@ function signed(value) {
   return `${value >= 0 ? '+' : ''}${Number(value).toFixed(1)}`;
 }
 
-// Coma, comilla o salto de linea: se cita y se doblan las comillas. Un usuario
-// con coma no puede romper la fila.
+// Comma, quotation mark or line break: quote and double the quotation marks. a user
+// with comma you cannot break the row.
 function cell(value) {
   const text = value === null || value === undefined ? '' : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-// Conserva la cabecera y las ultimas MAX_ROWS pasadas. Devuelve null cuando el
-// archivo ya cabe: no hay que reescribirlo.
+// Preserves the header and the last MAX_ROWS passed. Returns null when the
+// file now fits: no need to rewrite it.
 function trimHistory(text) {
   const lines = String(text || '').split(/\r?\n/).filter(Boolean);
   if (lines.length <= MAX_ROWS + 1) return null;
@@ -62,8 +62,8 @@ function appendHistory(entry, file) {
     const fresh = !fs.existsSync(target) || fs.statSync(target).size === 0;
     fs.appendFileSync(target, `${fresh ? `${HEADER}\r\n` : ''}${line}\r\n`);
 
-    // Poda perezosa: solo reescribe cuando de verdad sobran filas. El CSV es
-    // pequeno y esta lectura no puede tumbar una pasada ya medida.
+    // Lazy pruning: only rewrites when there are actually extra rows. The CSV is
+    // small and this reading cannot knock down a pass already measured.
     try {
       const trimmed = trimHistory(fs.readFileSync(target, 'utf8'));
       if (trimmed) fs.writeFileSync(target, trimmed);
@@ -71,12 +71,13 @@ function appendHistory(entry, file) {
 
     return target;
   } catch {
-    // No poder escribir el historico no puede tumbar una pasada que ya midio.
+    // Not being able to write the history cannot overturn a pass that has already been
+    // measured.
     return null;
   }
 }
 
-// Lector de CSV con comillas: un usuario con coma no puede descolocar la fila.
+// CSV Reader with Quotes: A user with a comma cannot unplace the row.
 function parseLine(line) {
   const cells = [];
   let value = '';
@@ -98,9 +99,9 @@ function parseLine(line) {
   return cells;
 }
 
-// Devuelve las pasadas legibles del historico. Una cabecera ajena o vacia se
-// rechaza con `error` en vez de pintar ceros: el archivo tiene que ser el de
-// appendHistory(). Las filas rotas se cuentan aparte y no tumban el informe.
+// Returns the readable history passes. A foreign or empty header is
+// rejects with `error` instead of painting zeros: the file has to be the one from
+// appendHistory(). Broken rows are counted separately and do not affect the report.
 function parseHistory(text) {
   const lines = String(text || '').split(/\r?\n/).filter((line) => line.trim());
   if (!lines.length) return { error: 'empty' };

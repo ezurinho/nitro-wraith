@@ -1,12 +1,11 @@
 'use strict';
 
 /*
- * La expresion que `npm run live` evalua en la pagina para leer el panel.
+ * The expression that `npm run live` evaluates on the page to read the panel.
  *
- * Vive en su propio archivo para que el banco de pruebas evalue EXACTAMENTE la
- * misma cadena contra un DOM real: si el marco de la carrera cambia de forma o
- * el panel deja de estar donde estaba, la comprobacion falla aqui y no durante
- * una carrera de verdad.
+ * Lives in its own file so the test bench evaluates EXACTLY the same string
+ * against a real DOM: if the race frame changes shape or the panel is no
+ * longer where it was, the check fails here and not during a real race.
  */
 
 const PANEL_READ = `(() => {
