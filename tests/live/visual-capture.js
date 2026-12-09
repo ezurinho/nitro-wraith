@@ -883,10 +883,10 @@ async function capturePanelThemes(cdp, appUrl) {
           .getElementById('nt-autotyper-panel').shadowRoot;
         const panel = root.querySelector('.panel');
         if (!panel) return null;
-        try { frame.contentWindow.document.activeElement.blur(); } catch { /* sin foco */ }
-        try { document.activeElement.blur(); } catch { /* sin foco */ }
-        // El tema RGB anima el tono por CSS: se pausan TODAS las animaciones en
-        // el instante cero para que dos capturas no salgan con otro gradiente.
+        try { frame.contentWindow.document.activeElement.blur(); } catch { /* no focus */ }
+        try { document.activeElement.blur(); } catch { /* no focus */ }
+        // The RGB theme animates the hue with CSS: every animation is paused at
+        // time zero so two captures cannot show a different gradient.
         if (typeof panel.getAnimations === 'function') {
           for (const anim of panel.getAnimations({ subtree: true })) {
             try { anim.pause(); anim.currentTime = 0; } catch { /* animacion ya cancelada */ }
