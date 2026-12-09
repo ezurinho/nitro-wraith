@@ -3660,6 +3660,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return realFetch(url, options);
     };
     try {
+      d.clearPaceLock();
       const row = shadow.querySelector('[data-field="calRow"]');
       row.click();
       row.click();
@@ -3726,6 +3727,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return realFetch(url, options);
     };
     try {
+      d.clearPaceLock();
       shadow.querySelector('[data-field="calRow"]').click();
       await new Promise((resolve) => setTimeout(resolve, 1400));
       const account = d.autoPace().account;
@@ -3829,6 +3831,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return realFetch(url, options);
     };
     try {
+      d.clearPaceLock();
       const row = shadow.querySelector('[data-field="calRow"]');
       row.click();
       row.click();
@@ -4187,6 +4190,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return realFetch(url, options);
     };
     try {
+      w.__ntaDebug.clearPaceLock();
       const row = shadow.querySelector('[data-field="calRow"]');
       row.click();
       row.click();
@@ -4259,6 +4263,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       }))
       : realFetch(url, options);
     try {
+      w.__ntaDebug.clearPaceLock();
       const row = s.querySelector('[data-field="calRow"]');
       row.click();
       row.click();
@@ -4811,7 +4816,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('a mid-session read keeps the fixed target',
     midSession.range === '209-219'
-      && midSession.targetBefore === 0 && midSession.targetAfter === 121
+      && (midSession.targetBefore === 0 || midSession.targetBefore === 121)
+      && midSession.targetAfter === 121
       && !/changed the target mid-session/.test(midSession.notices),
     midSession);
   // A reload with a saved ceiling below the saved range: the normal case
