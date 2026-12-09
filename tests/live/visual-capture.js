@@ -15,6 +15,15 @@
  *   await capture.capturePanelThemes(cdp, appUrl);
  */
 
+function chooseVisualTarget(read, targetFor) {
+  const average = Number(read && read.average);
+  const top = Number(read && read.top);
+  if (!(average > 0) || !(top > average)) return null;
+  const target = Math.round(Number(targetFor(top, average)));
+  if (!(target >= Math.ceil(average + 1) && target <= Math.floor(top))) return null;
+  return target;
+}
+
 module.exports = function createCapture(deps) {
   const {
     fs, os, path, sleep, waitFor, captureShot,
@@ -766,31 +775,24 @@ async function capturePanelThemes(cdp, appUrl) {
 
   // Pin the pace the account formula chose. An empty read has no target, so
   // clear any old pin and show no target instead of inventing a fallback.
-  const visualTarget = await cdp.evaluate(`(() => {
+  const visualAccount = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     if (!d || typeof d.pinTarget !== 'function') return null;
     const read = d.accountDump().read;
-    const average = Number(read && read.average);
-    const top = Number(read && read.top);
-    if (!(average > 0) || !(top > average)) {
-      if (d.clearPinTarget) d.clearPinTarget();
-      return { read, target: 0, pinned: null };
-    }
-    const target = Number(d.topPaceTarget(top, average));
-    if (!(target >= Math.ceil(average + 1) && target <= Math.floor(top))) {
-      return { read, target: 0, pinned: null };
-    }
-    return { read, target, pinned: d.pinTarget(target, 98) };
+    const target = d.topPaceTarget(read.top, read.average);
+    return { read, target };
   })()`);
-  if (!visualTarget) throw new Error('the visual target hooks are missing');
-  if (visualTarget.target) {
-    const pinned = visualTarget.pinned;
-    if (!pinned || pinned.wpm !== visualTarget.target
+  if (!visualAccount) throw new Error('the visual target hooks are missing');
+  const visualTarget = chooseVisualTarget(visualAccount.read, () => visualAccount.target);
+  if (visualTarget) {
+    const pinned = await cdp.evaluate(`(() => document.querySelector('iframe').contentWindow.__ntaDebug.pinTarget(${visualTarget}, 98))()`);
+    if (!pinned || pinned.wpm !== visualTarget
         || Math.round(pinned.accuracy) !== 98) {
-      throw new Error(`could not pin the account target: ${JSON.stringify(visualTarget)}`);
+      throw new Error(`could not pin the account target: ${JSON.stringify(pinned)}`);
     }
     pinnedTargetLabel = `${pinned.wpm} · ${pinned.accuracy.toFixed(1)}%`;
   } else {
+    await cdp.evaluate('(() => document.querySelector(\'iframe\').contentWindow.__ntaDebug.clearPinTarget())()');
     pinnedTargetLabel = null;
     console.log('visual: account read has no average/top; no target is shown');
   }
@@ -988,3 +990,5 @@ async function capturePanelThemes(cdp, appUrl) {
 }
   return { captureViewStates, captureGarageStates, capturePanelThemes };
 };
+
+module.exports.chooseVisualTarget = chooseVisualTarget;
