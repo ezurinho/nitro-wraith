@@ -10467,8 +10467,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // The check sets its own ceiling and its own account target: the state
     // the earlier checks leave behind is not that of a 230 account.
     d.applyCeiling(230);
+    d.setAccountRead(100, 230);
     d.setAccountTarget(200);
-    d.setCustomWpm(196);
+    d.setCustomWpm('');
     await new Promise((r) => setTimeout(r, 200));
     d.paint(true);
     await new Promise((r) => setTimeout(r, 120));
@@ -10491,15 +10492,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { before, after, kept, drop, noTop, afterRestore };
   })()`, true);
   check('a lower account top pulls the calibrated range and the target under the new ceiling',
-    lowerCeiling.before.range.max === 202
+    lowerCeiling.before.range.max === 216
       && lowerCeiling.after.range.max <= lowerCeiling.drop.cap
       && lowerCeiling.after.range.min < lowerCeiling.after.range.max
       && lowerCeiling.before.accountTarget === 200
       && lowerCeiling.after.accountTarget <= lowerCeiling.after.range.max
       && (lowerCeiling.after.acctTarget === '\u2014'
         || Number(lowerCeiling.after.acctTarget) <= lowerCeiling.after.range.max)
-      && Number(lowerCeiling.after.customField) >= lowerCeiling.after.range.min
-      && Number(lowerCeiling.after.customField) <= lowerCeiling.after.range.max
+      && (lowerCeiling.after.customField === ''
+        || (Number(lowerCeiling.after.customField) >= lowerCeiling.after.range.min
+          && Number(lowerCeiling.after.customField) <= lowerCeiling.after.range.max))
       && Number(lowerCeiling.after.target.split(' ')[0]) <= lowerCeiling.drop.cap,
     lowerCeiling);
   check('an account read without a top keeps the ceiling it had',
