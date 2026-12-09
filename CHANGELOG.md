@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.210 — 2026-12-09
+
+- Match the harness path with its trailing slash.
+- Delete the hidden racer frame.
+
 ## 8.14.209 — 2026-12-09
 
 - Sandbox the page read and keep the race tab on /race.
