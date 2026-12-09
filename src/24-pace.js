@@ -87,16 +87,18 @@
       const add = (kind, match) => marks.push({
         kind, start: match.index, end: match.index + match[0].length,
       });
+      // "Avg: 135" and "Top: 230" print the label without the word speed.
+      const valueSoon = (at) => /^\s*:?\s*\d/.test(lower.slice(at));
       // A bare label is valid on its own line, where the value is below it.
-      if (line.length <= 10 && /^(average|avg\.?|best|top|highest|max)$/.test(lower)) {
+      if (line.length <= 12 && /^(average|avg\.?|best|top|highest|max)$/.test(lower)) {
         add(/^(average|avg\.?)$/.test(lower) ? 'average' : 'top', { index: 0, 0: line });
         return marks;
       }
       for (const match of lower.matchAll(/(average|avg\.?)\s*(speed|wpm)?/g)) {
-        if (/speed|wpm/.test(match[0])) add('average', match);
+        if (/speed|wpm/.test(match[0]) || valueSoon(match.index + match[0].length)) add('average', match);
       }
       for (const match of lower.matchAll(/(best|top|highest|max)\s*(speed|wpm)?/g)) {
-        if (/speed|wpm/.test(match[0])) add('top', match);
+        if (/speed|wpm/.test(match[0]) || valueSoon(match.index + match[0].length)) add('top', match);
       }
       return marks.sort((a, b) => a.start - b.start);
     };
@@ -111,8 +113,16 @@
         let match = line.slice(mark.end, stop).match(/\d+(?:\.\d+)?/);
         let context = line;
         if (!match && index + 1 < lines.length) {
-          match = lines[index + 1].match(/^\s*(\d+(?:\.\d+)?)/);
-          if (match) context = `${line} ${lines[index + 1]}`;
+          // A stacked block can put the unit line between the label and value.
+          for (let ahead = index + 1; ahead <= index + 2 && ahead < lines.length; ahead += 1) {
+            const candidate = lines[ahead].match(/^\s*(\d+(?:\.\d+)?)/);
+            if (candidate) {
+              match = candidate;
+              context = `${line} ${lines[ahead]}`;
+              break;
+            }
+            if (!/^wpm\.?$/i.test(lines[ahead])) break;
+          }
         }
         if (!match) continue;
         const value = Number(match[1] || match[0]);

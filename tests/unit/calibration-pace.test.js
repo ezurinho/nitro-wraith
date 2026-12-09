@@ -122,6 +122,12 @@ test('the page labels are parsed, not guessed', () => {
   const stacked = d.statsFromText('Average\n135 WPM\nBest\n230 WPM');
   assert.equal(stacked.find((item) => item.kind === 'average').value, 135);
   assert.equal(stacked.find((item) => item.kind === 'top').value, 230);
+  const colon = d.statsFromText('Avg: 135\nTop: 230');
+  assert.equal(colon.find((item) => item.kind === 'average').value, 135);
+  assert.equal(colon.find((item) => item.kind === 'top').value, 230);
+  const unitLine = d.statsFromText('AVERAGE\nWPM\n135\nBEST\nWPM\n230');
+  assert.equal(unitLine.find((item) => item.kind === 'average').value, 135);
+  assert.equal(unitLine.find((item) => item.kind === 'top').value, 230);
 });
 
 test('the band sits around the target inside the account bounds', () => {
