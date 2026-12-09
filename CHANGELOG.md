@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.202 — 2026-12-09
+
+- Use the saved profile when the summary cannot answer.
+
 ## 8.14.201 — 2026-12-09
 
 - Drop an expired token before the account read.
