@@ -574,9 +574,11 @@
   function clampCalibratedRangeToCeiling() {
     const cap = wpmInt(CONFIG.wpm.hardCap);
     if (!cap || !calibratedRange || calibratedRange.max <= cap - 1) return null;
-    // The band follows the account formula, not a band around the old centre.
-    const next = hasAccountRead()
-      ? accountBand(accountPaceAverage, accountPaceTop)
+    // The band follows the account formula, bounded by the live ceiling: a
+    // lower top makes a lower target, not a band the engine cannot type.
+    const top = Math.min(Number(accountPaceTop) || 0, cap);
+    const next = hasAccountRead() && top > accountPaceAverage
+      ? accountBand(accountPaceAverage, top)
       : null;
     if (!next) {
       calibratedRange = null;
@@ -1024,11 +1026,16 @@
     const base = manual > 0
       ? clampManualTarget(manual, accountPaceTop, avg)
       : accountTarget(avg, accountPaceTop);
-    // A measured site ceiling wins over the plan: once the site cannot accept
-    // the pace, the panel and the race plan stop claiming that number.
-    const cap = Number(session && session.siteTargetCap);
-    if (!(cap > 0)) return base;
-    return clamp(Math.round(cap), Math.ceil(avg + 1), accountPaceTop);
+    // A measured site ceiling and the live hard cap win over the plan: once the
+    // site cannot accept the pace, the panel and the race plan stop claiming
+    // that number.
+    const siteCap = Number(session && session.siteTargetCap);
+    const hardCap = wpmInt(CONFIG.wpm.hardCap) || 0;
+    let bounded = base;
+    if (siteCap > 0) bounded = Math.min(bounded, Math.round(siteCap));
+    if (hardCap > 0) bounded = Math.min(bounded, hardCap);
+    if (bounded === base) return base;
+    return clamp(Math.round(bounded), Math.ceil(avg + 1), accountPaceTop);
   }
 
   function sessionTargetAccuracy() {
