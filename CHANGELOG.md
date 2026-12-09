@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.207 — 2026-12-09
+
+- Check the fixed target against the read that follows it.
+- Point the panel map at the current lines.
+- Hold the target through a reload and keep idle paint silent.
+- Keep one target per session and one plan per race.
+
 ## 8.14.206 — 2026-12-09
 
 - Accept the profile's other label shapes and cache the page pair.
