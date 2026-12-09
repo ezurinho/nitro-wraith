@@ -39,8 +39,21 @@
     // more slowly: that is what a person who has just been disqualified does,
     // and it leaves extra margin under the ceiling.
     const careful = session.carefulRaces > 0 ? CONFIG.humanize.carefulFactor : 1;
+    // Close the loop inside the race: the clock says how the plan is really
+    // going, and the remaining keys take more or less time so the race lands
+    // within 5% of the target. It waits for 40 keys and 3 seconds, so a first
+    // keystroke or a pause does not throw the delay.
+    let live = 1;
+    if (session.typing && typeof wpmNow === 'function'
+      && Number(session.chars) >= 40 && Number(session.startedAt) > 0) {
+      const elapsed = (Number(session.endedAt) || Date.now()) - Number(session.startedAt);
+      const observed = elapsed >= 3000 ? wpmNow() : 0;
+      if (observed > 0 && Number(forWpm) > 0) {
+        live = clamp(observed / Number(forWpm), 0.92, 1.08);
+      }
+    }
 
-    return Math.max(12, motor * careful);
+    return Math.max(12, motor * careful * live);
   }
 
   // Log-logistic by inverse transform: X = (U/(1-U))^(1/beta). Free typing

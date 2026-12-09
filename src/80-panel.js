@@ -632,6 +632,11 @@
   // ceiling check sees it drop.
   // Seed a whole account read in a fixture: the same path a real fetch uses.
   window.__ntaDebug.setAccountRead = (wpm, top) => {
+    // A fixture that installs a read also installs its target: clear the lock
+    // so applyCalibration adopts the new account pair.
+    session.paceTargetWpm = 0;
+    session.paceLockAverage = 0;
+    session.paceLockTop = 0;
     const result = applyCalibration({
       wpm: Number(wpm), bestWpm: Number(top), accuracy: 97, source: 'debug', races: 0,
     });
@@ -2705,6 +2710,10 @@
       acctId: pick('[data-field="acctId"]'),
       acctState: pick('[data-field="acctState"]'),
       acctAvg: pick('[data-field="acctAvg"]'),
+      acctAcc: pick('[data-field="acctAcc"]'),
+      acctSource: pick('[data-field="acctSource"]'),
+      raceRealised: pick('[data-field="raceRealised"]'),
+      raceRealisedNote: pick('[data-field="raceRealisedNote"]'),
       acctTarget: pick('[data-field="acctTarget"]'),
       acctTop: pick('[data-field="acctTop"]'),
       acctHistory: pick('[data-field="acctHistory"]'),
@@ -4422,6 +4431,18 @@
 
   function paintLiveNumbers(measured, wpm, acc, siteSourced = false) {
     const showSite = Boolean(measured && siteSourced);
+    // Realised WPM of this race from the typed characters and the race clock,
+    // next to the fixed target. Outside 5% is said in words on the row.
+    const realised = typeof wpmNow === 'function' ? wpmNow() : 0;
+    const raceTarget = sessionTargetWpm();
+    setText(panel.refs.raceRealised, realised > 0 ? wpmInt(realised) : '—');
+    const outside = realised > 0 && raceTarget > 0 && Math.abs(realised - raceTarget) > raceTarget * 0.05;
+    setText(panel.refs.raceRealisedNote, realised > 0
+      ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`)
+      : 'waiting for keys');
+    if (panel.refs.raceRealisedNote) {
+      panel.refs.raceRealisedNote.dataset.state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+    }
     flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
     setText(panel.refs.liveWpmLabel, 'site wpm');

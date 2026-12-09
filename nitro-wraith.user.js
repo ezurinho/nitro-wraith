@@ -2559,6 +2559,41 @@ All of this only aims at believable statistics. It is your call and your risk.
     return clampSessionTarget(finalTargetFor(average, top), average, top);
   }
 
+  // The target is fixed when the session starts. A later read may inform the
+  // panel, but it cannot move the number the races are typed against.
+  function lockedSessionTarget(lock, average, top) {
+    const held = Number(lock);
+    if (held > 0) return Math.round(held);
+    return sessionTargetFor(average, top);
+  }
+
+  // A mid-session read is accepted only when it is close to the first good read
+  // of that session: the same account does not jump by 20% between races.
+  function readCloseEnough(previous, next, ratio = 0.2) {
+    const before = Number(previous);
+    const after = Number(next);
+    if (!(before > 0) || !(after > 0)) return false;
+    const limit = Math.abs(Number(ratio) || 0.2);
+    return Math.abs(after - before) <= before * limit;
+  }
+
+  // The pace one race may plan. The drift around the target is held to 5%, and
+  // the plan can never sit under the account average: a number under it is a
+  // bug, not a slow race.
+  function racePlanFor(target, average, drift, minWpm, cap) {
+    const goal = Number(target);
+    const avg = Number(average);
+    if (!(goal > 0)) return 0;
+    const floor = Math.max(
+      Math.max(1, wpmInt(minWpm) || 15),
+      avg > 0 ? Math.ceil(avg + 1) : 0
+    );
+    const half = Math.max(1, Math.round(goal * 0.05));
+    const planned = clamp(Math.round(goal + (Number(drift) || 0)), goal - half, goal + half);
+    const ceiling = Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : Infinity;
+    return clamp(Math.max(planned, floor), floor, ceiling);
+  }
+
   // The race row is written before `session.races` advances. Once the counter
   // moves, `raceWpm()` points at the next ramp step, so the finish path must
   // calibrate against the target saved on that row.
@@ -3815,17 +3850,20 @@ All of this only aims at believable statistics. It is your call and your risk.
     // cannot keep a number the account did not produce.
     if (!hasAccountRead()) return 0;
     const avg = Number(accountPaceAverage);
-    const base = accountTarget(avg, accountPaceTop);
-    // A measured site ceiling and the live hard cap win over the plan: once the
-    // site cannot accept the pace, the panel and the race plan stop claiming
-    // that number. A cap at or under the average leaves no valid target.
-    const siteCap = Number(session && session.siteTargetCap);
+    // The target is fixed at the session start. A later read can change the
+    // average the panel shows, not the number the races are typed against.
+    const base = lockedSessionTarget(session && session.paceTargetWpm, avg, accountPaceTop);
     const hardCap = wpmInt(CONFIG.wpm.hardCap) || 0;
     let bounded = base;
-    if (siteCap > 0) bounded = Math.min(bounded, Math.round(siteCap));
+    // A measured site ceiling may hold the plan down, but never below 95% of
+    // the fixed target: one bad site row used to drop a 216 session to 25 and
+    // every later race planned that crawl. The fixed target wins that fight.
+    const siteCap = Number(session && session.siteTargetCap);
+    const siteFloor = Math.round(base * 0.95);
+    if (siteCap > 0 && siteCap >= siteFloor) bounded = Math.min(bounded, Math.round(siteCap));
     if (hardCap > 0) bounded = Math.min(bounded, hardCap);
     if (bounded < Math.ceil(avg + 1)) return 0;
-    return bounded === base ? base : Math.round(bounded);
+    return Math.round(bounded);
   }
 
   function sessionTargetAccuracy() {
@@ -3849,11 +3887,10 @@ All of this only aims at believable statistics. It is your call and your risk.
   function raceWpmAt(base, drift) {
     const value = Number(base);
     if (!Number.isFinite(value) || value <= 0) return 0;
-    const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const hard = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    const siteCap = Number(session && session.siteTargetCap);
-    const cap = siteCap > 0 ? Math.min(hard, Math.round(siteCap)) : hard;
-    return clamp(Math.round(value + (Number(drift) || 0)), floor, cap);
+    // The plan holds within 5% of the target and never under the account
+    // average, even when the drift roll asks for a slow race.
+    return racePlanFor(value, accountPaceAverage, drift, CONFIG.calibration.minWpm, hard);
   }
 
   function plannedRaceWpmAt() {
@@ -3884,6 +3921,10 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function raceWpm() {
     if (pinnedRaceTarget) return pinnedRaceTarget.wpm;
+    // The race plan is fixed at the green light and does not move while keys
+    // are typed, even if a calibration read lands in the middle.
+    const fixed = Number(session && session.racePlanWpm);
+    if (fixed > 0) return Math.round(fixed);
     return raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
   }
 
@@ -3922,8 +3963,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
     session.raceAccDrift = accuracyOffsetFor(Math.random());
     session.raceAccPhase = Math.random();
+    session.racePlanWpm = raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
     return {
-      wpm: raceWpm(),
+      wpm: session.racePlanWpm,
       accuracy: raceAccuracyGoal(),
       wpmDrift: session.raceWpmDrift,
       accDrift: session.raceAccDrift,
@@ -4503,6 +4545,16 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (!(wpm > 0)) wpm = null;
       // A target exists only when both numbers come from the same read.
       const targetWpm = Number(bestWpm) > Number(wpm) ? accountTarget(wpm, bestWpm) : 0;
+      // A read that jumps by more than 20% from the first good read of this
+      // session is not this account's afternoon: reject it and keep the fixed
+      // target. A lifetime figure or a partial page used to move the plan here.
+      const lockAvg = Number(session && session.paceLockAverage);
+      const lockTop = Number(session && session.paceLockTop);
+      if (session && session.races > 0 && lockAvg > 0
+        && (!readCloseEnough(lockAvg, wpm) || (lockTop > 0 && bestWpm > 0 && !readCloseEnough(lockTop, bestWpm)))) {
+        log(`Account read rejected mid-session: ${Math.round(Number(wpm) || 0)} avg / ${Math.round(Number(bestWpm) || 0)} top differs by more than 20% from this session's first read ${lockAvg} avg / ${lockTop} top; keeping ${sessionTargetWpm()} WPM.`);
+        return { rejectedMidSession: true, reason: 'mid-session read rejected' };
+      }
       const recovery = {
         average: wpm || null,
         top: Number(bestWpm) > 0 ? Number(bestWpm) : null,
@@ -4690,8 +4742,14 @@ All of this only aims at believable statistics. It is your call and your risk.
       // The plan starts on the target itself: there is no climb from the
       // average to the formula, so the first race is the number on the panel.
       const chosen = sessionTargetFor(accountPaceAverage, accountTop);
-      session.paceTargetWpm = chosen;
-      session.paceStartWpm = chosen;
+      // The first good read of the session fixes the target. A later read
+      // updates the account card, not the number the races type against.
+      if (!(Number(session.paceTargetWpm) > 0) || session.races === 0) {
+        session.paceTargetWpm = chosen;
+        session.paceStartWpm = chosen;
+        session.paceLockAverage = Number(accountPaceAverage) || 0;
+        session.paceLockTop = Number(accountTop) || 0;
+      }
       session.paceAccuracy = clamp(
         session.paceAccuracy || profile.accuracyGoal,
         CONFIG.accuracy.min,
@@ -4761,6 +4819,13 @@ All of this only aims at believable statistics. It is your call and your risk.
         // One line, the rejected values, and no change to the pace the race
         // actually uses.
         log(`Account read rejected: ${result.rejected.average} WPM average is below 70% of the known ${result.rejected.known} for this account; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+        paintCalibration();
+        updatePanel();
+        return;
+      }
+      if (result.rejectedMidSession) {
+        // fetchAccountStats already logged the reason. The session target and
+        // the account numbers stay as they were.
         paintCalibration();
         updatePanel();
         return;
@@ -4879,7 +4944,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       acctHistory, acctRead, calibrating, calibrationError, calibrationRetryAt,
       Number(accountStats && accountStats.targetWpm) || 0,
       Number(accountStats && accountStats.bestWpm) || 0,
-      Number(accountStats && accountStats.races) || 0].join('|');
+      Number(accountStats && accountStats.races) || 0,
+      String((accountStats && accountStats.source) || '')].join('|');
     if (panel.calSig === calSig) {
       paintAccuracyDelta();
       return;
@@ -4902,6 +4968,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       ? String(Math.round(Number(accountStats.targetWpm))) : '—');
     setText(panel.refs.acctTop, accountStats && Number(accountStats.bestWpm) > 0
       ? String(Math.round(Number(accountStats.bestWpm))) : '—');
+    setText(panel.refs.acctAcc, accountStats && Number(accountStats.accuracy) > 0
+      ? `${Math.round(Number(accountStats.accuracy))}%` : '—');
+    setText(panel.refs.acctSource, accountStats && accountStats.source
+      ? String(accountStats.source) : '—');
     setText(panel.refs.acctHistory, acctHistory);
     setText(panel.refs.acctRange, wpmText === '—' ? '—' : `${wpmText} wpm`);
     setText(panel.refs.acctHours, planHours);
@@ -6964,6 +7034,11 @@ function dayCurveAt(at = Date.now()) {
       CONFIG.accuracy.min,
       CONFIG.accuracy.max
     ),
+    // The first good read of this session: a later read more than 20% away
+    // from it is rejected and the fixed target stays.
+    paceLockAverage: Number(accountPaceAverage) || 0,
+    paceLockTop: Number(accountStats && accountStats.bestWpm) || 0,
+    racePlanWpm: 0,       // fixed at the green light
     // The site's measured input ceiling. Set only after the delay floor is
     // reached twice below target; 0 means the planned target still stands.
     siteTargetCap: 0,
@@ -7397,6 +7472,9 @@ function dayCurveAt(at = Date.now()) {
         carefulRaces: session.carefulRaces,
         paceStartWpm: session.paceStartWpm,
         paceTargetWpm: session.paceTargetWpm,
+        paceLockAverage: session.paceLockAverage,
+        paceLockTop: session.paceLockTop,
+        racePlanWpm: session.racePlanWpm,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -7474,6 +7552,18 @@ function dayCurveAt(at = Date.now()) {
     const savedPaceTarget = Number(resumedCounters.paceTargetWpm);
     if (Number.isFinite(savedPaceTarget) && savedPaceTarget > 0) {
       session.paceTargetWpm = savedPaceTarget;
+    }
+    const savedLockAverage = Number(resumedCounters.paceLockAverage);
+    if (Number.isFinite(savedLockAverage) && savedLockAverage > 0) {
+      session.paceLockAverage = savedLockAverage;
+    }
+    const savedLockTop = Number(resumedCounters.paceLockTop);
+    if (Number.isFinite(savedLockTop) && savedLockTop > 0) {
+      session.paceLockTop = savedLockTop;
+    }
+    const savedRacePlan = Number(resumedCounters.racePlanWpm);
+    if (Number.isFinite(savedRacePlan) && savedRacePlan > 0) {
+      session.racePlanWpm = savedRacePlan;
     }
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
@@ -7746,8 +7836,21 @@ function dayCurveAt(at = Date.now()) {
     // more slowly: that is what a person who has just been disqualified does,
     // and it leaves extra margin under the ceiling.
     const careful = session.carefulRaces > 0 ? CONFIG.humanize.carefulFactor : 1;
+    // Close the loop inside the race: the clock says how the plan is really
+    // going, and the remaining keys take more or less time so the race lands
+    // within 5% of the target. It waits for 40 keys and 3 seconds, so a first
+    // keystroke or a pause does not throw the delay.
+    let live = 1;
+    if (session.typing && typeof wpmNow === 'function'
+      && Number(session.chars) >= 40 && Number(session.startedAt) > 0) {
+      const elapsed = (Number(session.endedAt) || Date.now()) - Number(session.startedAt);
+      const observed = elapsed >= 3000 ? wpmNow() : 0;
+      if (observed > 0 && Number(forWpm) > 0) {
+        live = clamp(observed / Number(forWpm), 0.92, 1.08);
+      }
+    }
 
-    return Math.max(12, motor * careful);
+    return Math.max(12, motor * careful * live);
   }
 
   // Log-logistic by inverse transform: X = (U/(1-U))^(1/beta). Free typing
@@ -8291,6 +8394,9 @@ function dayCurveAt(at = Date.now()) {
     const target = sessionTargetFor(average, top);
     session.paceStartWpm = target || 0;
     session.paceTargetWpm = target || 0;
+    session.paceLockAverage = average;
+    session.paceLockTop = Number(top) || 0;
+    session.racePlanWpm = 0;
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
     fatigueAt = Date.now();   // fatigue counts from the block start
     saveCounters();
@@ -10043,8 +10149,18 @@ function dayCurveAt(at = Date.now()) {
     if (!(measured > 0) || !(target > 0)) return false;
     const best = acceptanceLimit();
     const acceptedPace = best && best.siteWpm > 0 ? best.siteWpm : measured;
+    // One low site row (a cut race, a stalled clock) used to lower the session
+    // to a crawl: 25 WPM planned for a 216 target. The cap may hold the plan
+    // down, never below the fixed target's 5% band or under the account average.
+    const fixed = Number(session && session.paceTargetWpm) > 0
+      ? Number(session.paceTargetWpm) : Number(target);
+    const hold = Math.max(
+      Math.ceil((Number(accountPaceAverage) || 0) + 1),
+      Math.round(fixed * 0.95)
+    );
     const cap = Math.max(
       wpmInt(CONFIG.calibration.minWpm) || 15,
+      hold,
       Math.min(Math.round(target), Math.round(acceptedPace))
     );
     const previous = Number(session.siteTargetCap) || 0;
@@ -13260,7 +13376,29 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .prog,
         .v-stats .rhythm,
         .v-stats .spark,
+        .v-stats .ghost,
         .v-stats .live-card .rows { display: none; }
+        /* Simple, hand-made layout: one race block and one account block. */
+        .v-stats .live-card,
+        .v-stats .account-card {
+          background: var(--card);
+          border: 1px solid var(--line);
+          box-shadow: none;
+          border-radius: 6px;
+        }
+        .v-stats .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .v-stats .hero-grid .hg:nth-child(2),
+        .v-stats .hero-grid .hg:nth-child(5) { display: none; }
+        .v-stats .hg-live { grid-column: auto; }
+        .v-stats .hg-live b { font-size: 26px; color: var(--ink); }
+        .v-stats .hg b { font-size: 22px; }
+        .v-stats .race-note {
+          margin: 6px 2px 2px;
+          font: 500 11px/1.4 var(--font-ui);
+          color: var(--dim);
+        }
+        .v-stats .race-note[data-state="warn"] { color: #e0a33a; }
+        .v-stats .race-note[data-state="ok"] { color: #74b87a; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -13899,6 +14037,11 @@ function dayCurveAt(at = Date.now()) {
   // ceiling check sees it drop.
   // Seed a whole account read in a fixture: the same path a real fetch uses.
   window.__ntaDebug.setAccountRead = (wpm, top) => {
+    // A fixture that installs a read also installs its target: clear the lock
+    // so applyCalibration adopts the new account pair.
+    session.paceTargetWpm = 0;
+    session.paceLockAverage = 0;
+    session.paceLockTop = 0;
     const result = applyCalibration({
       wpm: Number(wpm), bestWpm: Number(top), accuracy: 97, source: 'debug', races: 0,
     });
@@ -15972,6 +16115,10 @@ function dayCurveAt(at = Date.now()) {
       acctId: pick('[data-field="acctId"]'),
       acctState: pick('[data-field="acctState"]'),
       acctAvg: pick('[data-field="acctAvg"]'),
+      acctAcc: pick('[data-field="acctAcc"]'),
+      acctSource: pick('[data-field="acctSource"]'),
+      raceRealised: pick('[data-field="raceRealised"]'),
+      raceRealisedNote: pick('[data-field="raceRealisedNote"]'),
       acctTarget: pick('[data-field="acctTarget"]'),
       acctTop: pick('[data-field="acctTop"]'),
       acctHistory: pick('[data-field="acctHistory"]'),
@@ -17689,6 +17836,18 @@ function dayCurveAt(at = Date.now()) {
 
   function paintLiveNumbers(measured, wpm, acc, siteSourced = false) {
     const showSite = Boolean(measured && siteSourced);
+    // Realised WPM of this race from the typed characters and the race clock,
+    // next to the fixed target. Outside 5% is said in words on the row.
+    const realised = typeof wpmNow === 'function' ? wpmNow() : 0;
+    const raceTarget = sessionTargetWpm();
+    setText(panel.refs.raceRealised, realised > 0 ? wpmInt(realised) : '—');
+    const outside = realised > 0 && raceTarget > 0 && Math.abs(realised - raceTarget) > raceTarget * 0.05;
+    setText(panel.refs.raceRealisedNote, realised > 0
+      ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`)
+      : 'waiting for keys');
+    if (panel.refs.raceRealisedNote) {
+      panel.refs.raceRealisedNote.dataset.state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+    }
     flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
     setText(panel.refs.liveWpmLabel, 'site wpm');
@@ -19372,12 +19531,13 @@ function dayCurveAt(at = Date.now()) {
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero-grid">
-                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>live wpm</span></div>
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>realised</span></div>
                   <div class="hg"><b data-field="heroAvg">—</b><span>average</span></div>
                   <div class="hg"><b data-field="heroTarget">—</b><span>target</span></div>
-                  <div class="hg"><b data-field="heroBand">—</b><span>pace band</span></div>
+                  <div class="hg"><b data-field="heroBand">—</b><span>band</span></div>
                   <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
                 </div>
+                <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="races-line"><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
@@ -19441,6 +19601,8 @@ function dayCurveAt(at = Date.now()) {
                   <div><b data-field="acctAvg">—</b><span>avg</span></div>
                   <div><b data-field="acctTarget">—</b><span>target</span></div>
                   <div><b data-field="acctTop">—</b><span>top</span></div>
+                  <div><b data-field="acctAcc">—</b><span>acc</span></div>
+                  <div><b data-field="acctSource">—</b><span>source</span></div>
                 </div>
                 <div class="rows">
                   <div class="row"><span>history</span><b data-field="acctHistory">—</b></div>

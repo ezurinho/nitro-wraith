@@ -212,8 +212,18 @@
     if (!(measured > 0) || !(target > 0)) return false;
     const best = acceptanceLimit();
     const acceptedPace = best && best.siteWpm > 0 ? best.siteWpm : measured;
+    // One low site row (a cut race, a stalled clock) used to lower the session
+    // to a crawl: 25 WPM planned for a 216 target. The cap may hold the plan
+    // down, never below the fixed target's 5% band or under the account average.
+    const fixed = Number(session && session.paceTargetWpm) > 0
+      ? Number(session.paceTargetWpm) : Number(target);
+    const hold = Math.max(
+      Math.ceil((Number(accountPaceAverage) || 0) + 1),
+      Math.round(fixed * 0.95)
+    );
     const cap = Math.max(
       wpmInt(CONFIG.calibration.minWpm) || 15,
+      hold,
       Math.min(Math.round(target), Math.round(acceptedPace))
     );
     const previous = Number(session.siteTargetCap) || 0;

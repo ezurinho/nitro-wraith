@@ -216,6 +216,41 @@
     return clampSessionTarget(finalTargetFor(average, top), average, top);
   }
 
+  // The target is fixed when the session starts. A later read may inform the
+  // panel, but it cannot move the number the races are typed against.
+  function lockedSessionTarget(lock, average, top) {
+    const held = Number(lock);
+    if (held > 0) return Math.round(held);
+    return sessionTargetFor(average, top);
+  }
+
+  // A mid-session read is accepted only when it is close to the first good read
+  // of that session: the same account does not jump by 20% between races.
+  function readCloseEnough(previous, next, ratio = 0.2) {
+    const before = Number(previous);
+    const after = Number(next);
+    if (!(before > 0) || !(after > 0)) return false;
+    const limit = Math.abs(Number(ratio) || 0.2);
+    return Math.abs(after - before) <= before * limit;
+  }
+
+  // The pace one race may plan. The drift around the target is held to 5%, and
+  // the plan can never sit under the account average: a number under it is a
+  // bug, not a slow race.
+  function racePlanFor(target, average, drift, minWpm, cap) {
+    const goal = Number(target);
+    const avg = Number(average);
+    if (!(goal > 0)) return 0;
+    const floor = Math.max(
+      Math.max(1, wpmInt(minWpm) || 15),
+      avg > 0 ? Math.ceil(avg + 1) : 0
+    );
+    const half = Math.max(1, Math.round(goal * 0.05));
+    const planned = clamp(Math.round(goal + (Number(drift) || 0)), goal - half, goal + half);
+    const ceiling = Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : Infinity;
+    return clamp(Math.max(planned, floor), floor, ceiling);
+  }
+
   // The race row is written before `session.races` advances. Once the counter
   // moves, `raceWpm()` points at the next ramp step, so the finish path must
   // calibrate against the target saved on that row.
