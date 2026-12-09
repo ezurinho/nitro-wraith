@@ -743,6 +743,7 @@
       attempts: lastAccountAttempts.slice(),
       page: pageStatCandidates.slice(),
       pageAttempts: pageStatAttempts.slice(),
+      api: lastApiDump ? { ...lastApiDump } : null,
       candidates: user
         ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key)).map(candidate)
         : [],
