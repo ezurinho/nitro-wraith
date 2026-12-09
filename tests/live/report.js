@@ -95,6 +95,22 @@ function plural(count, one, many) {
 // `YYYY-MM-DD HH:mm`, `MM-DD HH:mm` (ano actual) y ventanas relativas como
 // `7d`, `12h` o `30m`, contadas desde ahora. Una fecha sin formato conocido se
 // deja a Date; si tampoco la entiende, devuelve null.
+function localDate(year, month, day, hours = '0', minutes = '0') {
+  const y = Number(year);
+  const mo = Number(month);
+  const d = Number(day);
+  const h = Number(hours);
+  const mi = Number(minutes);
+  if (![y, mo, d, h, mi].every(Number.isInteger)) return null;
+  if (mo < 1 || mo > 12 || h < 0 || h > 23 || mi < 0 || mi > 59) return null;
+  const date = new Date(y, mo - 1, d, h, mi);
+  // Date normalizes 31 February to 3 March. The CLI must reject it instead of
+  // silently moving the --since window to another day.
+  if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d
+    || date.getHours() !== h || date.getMinutes() !== mi) return null;
+  return date;
+}
+
 function parseDateArg(text) {
   const value = String(text || '').trim();
   if (!value) return null;
@@ -107,7 +123,9 @@ function parseDateArg(text) {
     return new Date(Date.now() - amount * step);
   }
 
-  if (/^\d{4}-\d{2}-\d{2}T/.test(value)) {
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})T/);
+  if (iso) {
+    if (!localDate(iso[1], iso[2], iso[3])) return null;
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date;
   }
@@ -115,13 +133,13 @@ function parseDateArg(text) {
   let match = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
   if (match) {
     const [, year, month, day, hours = '0', minutes = '0'] = match;
-    return new Date(Number(year), Number(month) - 1, Number(day), Number(hours), Number(minutes));
+    return localDate(year, month, day, hours, minutes);
   }
 
   match = value.match(/^(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
   if (match) {
     const [, month, day, hours = '0', minutes = '0'] = match;
-    return new Date(new Date().getFullYear(), Number(month) - 1, Number(day), Number(hours), Number(minutes));
+    return localDate(new Date().getFullYear(), month, day, hours, minutes);
   }
 
   const fallback = new Date(value);

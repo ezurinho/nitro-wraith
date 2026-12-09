@@ -553,6 +553,12 @@ async function runCase(item) {
   unit('live:history rejects an unreadable date argument',
     parseDateArg('ayer') === null && parseDateArg('') === null && parseDateArg('7x') === null,
     'accepted an unreadable date');
+  unit('live:history rejects a calendar date that does not exist',
+    parseDateArg('2026-02-31') === null && parseDateArg('2026-13-01') === null
+      && parseDateArg('2026-04-31 10:00') === null && parseDateArg('2026-02-29T10:00') === null,
+    'accepted an impossible calendar date');
+  unit('live:history still accepts a real leap day',
+    parseDateArg('2028-02-29') !== null, 'rejected 29 February 2028');
 
   // Informe del historico: se ejecuta el CLI de verdad sobre archivos temporales.
   const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-report-'));
