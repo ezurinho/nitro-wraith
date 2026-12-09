@@ -72,6 +72,43 @@
     return accountTarget(average, best);
   }
 
+  // The page prints the two numbers next to their labels. Read those labels,
+  // not an API key: "Average Speed 135 WPM" and "Best Speed 230 WPM". The
+  // parser takes one number per label and records the text it came from, so a
+  // wrong value can be traced to the line that produced it.
+  function statsFromText(text, source = 'page') {
+    const lines = String(text || '')
+      .split(/\n+/)
+      .map((line) => line.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    const found = [];
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      if (line.length > 60) continue;
+      const lower = line.toLowerCase();
+      const isTop = /(best|top|highest|max)\s*(speed|wpm)?/.test(lower)
+        && /speed|wpm/.test(lower);
+      const isAverage = !isTop && /(average|avg\.?)\s*(speed|wpm)?/.test(lower)
+        && /speed|wpm/.test(lower);
+      if (!isAverage && !isTop) continue;
+      const sameLine = line.match(/\d+(?:\.\d+)?/g);
+      let value = sameLine && sameLine.length ? Number(sameLine[sameLine.length - 1]) : NaN;
+      let context = line;
+      if (!Number.isFinite(value) && index + 1 < lines.length) {
+        const next = lines[index + 1].match(/^\d+(?:\.\d+)?/);
+        if (next) {
+          value = Number(next[0]);
+          context = `${line} ${lines[index + 1]}`;
+        }
+      }
+      if (!Number.isFinite(value)) continue;
+      found.push({
+        kind: isTop ? 'top' : 'average', label: line, value, context, source,
+      });
+    }
+    return found;
+  }
+
   // The session target must stay inside the account: above its average and
   // under its top minus the same safety margin used by the plan. Without this
   // a 45/62 account could draw 63 from its display band and plan a race at the

@@ -741,6 +741,8 @@
         average: accountPaceAverage, top: accountPaceTop, ok: hasAccountRead(),
       },
       attempts: lastAccountAttempts.slice(),
+      page: pageStatCandidates.slice(),
+      pageAttempts: pageStatAttempts.slice(),
       candidates: user
         ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key)).map(candidate)
         : [],

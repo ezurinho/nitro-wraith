@@ -3618,7 +3618,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('LOG shows the last calibration',
     calibration.logWpm === '207-217 WPM' && calibration.logWhen !== 'never', calibration);
   check('the account row says the average AND the target it is aiming at',
-    calibration.account === '112 avg · 212 target · 230 top · 99%', calibration);
+    /^112 avg · 212 target · 230 top · 99% · (page|api|profile)$/.test(calibration.account), calibration);
   check('auto pace cannot be switched off from the panel',
     calibration.auto === true && calibration.autoText === 'on', calibration);
   check('Live shows the auto pace and the account top WPM',
@@ -3679,7 +3679,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('the account top prevents a low recent profile from dragging the target down',
     lifetimeCalibration.range === '209-219'
-      && lifetimeCalibration.account === '120 avg · 214 target · 230 top · 99%'
+      && /^120 avg · 214 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeCalibration.account)
       && lifetimeCalibration.paceSource === 'auto · 214 target · 230 top'
       && lifetimeCalibration.stored && lifetimeCalibration.stored.min === 209
       && lifetimeCalibration.stored.max === 219
@@ -3845,7 +3845,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('a stale lifetime cache survives a monthly API failure',
     lifetimeFallback.range === '209-219'
-      && lifetimeFallback.account === '120 avg · 214 target · 230 top · 99%'
+      && /^120 avg · 214 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeFallback.account)
       && lifetimeFallback.accountInfo && lifetimeFallback.accountInfo.lifetime
       && lifetimeFallback.accountInfo.lifetime.stale === true
       && lifetimeFallback.accountInfo.lifetime.rows === 8
@@ -4203,7 +4203,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('a collapsed read is used and the formula lifts the target',
     collapsedAccount.range === '196-206'
-      && collapsedAccount.account === '38 avg · 201 target · 230 top · 99%'
+      && /^38 avg · 201 target · 230 top · 99% · (page|api|profile)$/.test(collapsedAccount.account)
       && collapsedAccount.paceSource === 'auto · 201 target · 230 top',
     collapsedAccount);
   check('calibration records the script version that produced the range',
@@ -4244,6 +4244,41 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     d.paint(true);
     return { beginner, mid };
   })()`, true);
+  const pageRead = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const host = w.document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-9999px;top:0;white-space:pre-line;font:12px sans-serif';
+    host.textContent = 'Average Speed 135 WPM\\nBest Speed 230 WPM';
+    w.document.body.appendChild(host);
+    const realFetch = w.fetch;
+    w.fetch = (url, options) => String(url).includes('/api/v2/stats/summary')
+      ? Promise.resolve(new w.Response(JSON.stringify({ success: true, data: {} }), {
+        status: 200, headers: { 'content-type': 'application/json' },
+      }))
+      : realFetch(url, options);
+    try {
+      const row = s.querySelector('[data-field="calRow"]');
+      row.click();
+      row.click();
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+      return {
+        account: s.querySelector('[data-field="calAccount"]').textContent,
+        target: s.querySelector('[data-field="target"]').textContent,
+        source: w.__ntaDebug.accountDump().read.source,
+      };
+    } finally {
+      w.fetch = realFetch;
+      host.remove();
+    }
+  })()`, true);
+  check('the page labels supply the average and top for any account',
+    /135 avg/.test(pageRead.account) && /216 target/.test(pageRead.account)
+      && /230 top/.test(pageRead.account) && /page/.test(pageRead.account)
+      && /^216 · \d+%$/.test(pageRead.target)
+      && pageRead.source === 'page',
+    pageRead);
+
   check('the panel paints 198 for a 15 average and 216 for a 135 average',
     /^198 · \d+%$/.test(panelStates.beginner.target)
       && panelStates.beginner.band === '193-203'

@@ -28,6 +28,7 @@ function build(overrides = {}) {
   const pace = loadFragment('24-pace.js', [
     'accountTarget',
     'accountBand',
+    'statsFromText',
     'wpmRangeFor',
     'topPaceTarget',
     'recoveryPaceFloor',
@@ -96,6 +97,22 @@ test('a saved band cannot move the target', () => {
   assert.equal(d.finalTargetFor(135, 230), 216);
   assert.equal(d.sessionTargetFor(15, 230), 198);
   assert.equal(d.sessionTargetFor(135, 230), 216);
+});
+
+test('the page labels are parsed, not guessed', () => {
+  const d = build();
+  const twoLines = d.statsFromText('Average Speed\n135 WPM\nBest Speed\n230 WPM');
+  assert.equal(twoLines.length, 2);
+  assert.equal(twoLines.find((item) => item.kind === 'average').value, 135);
+  assert.equal(twoLines.find((item) => item.kind === 'top').value, 230);
+  const sameLine = d.statsFromText('AVG. SPEED 89 WPM\nBEST SPEED 230 WPM');
+  assert.equal(sameLine.find((item) => item.kind === 'average').value, 89);
+  assert.equal(sameLine.find((item) => item.kind === 'top').value, 230);
+  const oneNumber = d.statsFromText('Races 49,226\nAccuracy 98.7%\nAverage WPM 135');
+  assert.equal(oneNumber.length, 1);
+  assert.equal(oneNumber[0].kind, 'average');
+  assert.equal(oneNumber[0].value, 135);
+  assert.equal(d.statsFromText('Best Speed —').length, 0);
 });
 
 test('the band sits around the target inside the account bounds', () => {
