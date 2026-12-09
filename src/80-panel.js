@@ -734,9 +734,10 @@
   window.__ntaDebug.navigationGuard = () => ({
     frame: window !== window.top,
     path: location.pathname,
-    sandbox: PAGE_FRAME_SANDBOX,
-    frameOpen: Boolean(pageReadFrame),
-    cancelledAt: pageReadCancelledAt,
+    pageFrames: document.querySelectorAll('iframe').length,
+    pageRead: 'dom only',
+    storedPair: session.pageName === ((readPersistedUser() || {}).username || '')
+      ? [Number(session.pageWpm) || 0, Number(session.pageTop) || 0] : [0, 0],
   });
   window.__ntaDebug.accountDump = () => {
     let user = null;

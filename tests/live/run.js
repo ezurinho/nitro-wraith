@@ -4282,6 +4282,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const w = document.querySelector('iframe').contentWindow;
     const doc = w.document;
     const before = doc.location.pathname;
+    const guard = w.__ntaDebug.navigationGuard();
     const frame = doc.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-same-origin allow-scripts');
     frame.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;height:480px;border:0';
@@ -4295,14 +4296,34 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const sandbox = frame.getAttribute('sandbox') || '';
     const parsed = w.__ntaDebug.parseStats(text);
     frame.remove();
-    return { before, after, sandbox, parsed };
+    return { before, after, sandbox, parsed, guard };
   })()`, true);
-  check('a sandboxed read cannot move the page and still parses',
+  check('a frame that tries to move the parent leaves the page and the read works',
     sandboxedRead.before === sandboxedRead.after
+      && sandboxedRead.before === '/race'
       && !/allow-top-navigation/.test(sandboxedRead.sandbox)
+      && sandboxedRead.guard.frame === false
+      && sandboxedRead.guard.pageRead === 'dom only'
       && sandboxedRead.parsed.some((item) => item.kind === 'average' && item.value === 135)
       && sandboxedRead.parsed.some((item) => item.kind === 'top' && item.value === 230),
     sandboxedRead);
+
+  const greenLight = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const doc = w.document;
+    const before = doc.location.pathname;
+    const framesBefore = doc.querySelectorAll('iframe').length;
+    w.__ntaDebug.rollRaceDrift();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const after = doc.location.pathname;
+    const framesAfter = doc.querySelectorAll('iframe').length;
+    return { before, after, framesBefore, framesAfter, guard: w.__ntaDebug.navigationGuard() };
+  })()`, true);
+  check('the green light opens no frame and keeps /race',
+    greenLight.before === '/race' && greenLight.after === '/race'
+      && greenLight.framesBefore === greenLight.framesAfter
+      && greenLight.guard.pageRead === 'dom only',
+    greenLight);
 
   check('the page labels supply the average and top for any account',
     /135 avg/.test(pageRead.account) && /216 target/.test(pageRead.account)

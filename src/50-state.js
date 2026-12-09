@@ -109,6 +109,7 @@
     // The page pair read before the first race of this session.
     pageWpm: 0,
     pageTop: 0,
+    pageName: '',
     // The site's measured input ceiling. Set only after the delay floor is
     // reached twice below target; 0 means the planned target still stands.
     siteTargetCap: 0,
@@ -546,6 +547,7 @@
         paceLockTop: session.paceLockTop,
         pageWpm: session.pageWpm,
         pageTop: session.pageTop,
+        pageName: session.pageName,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -640,6 +642,7 @@
     if (Number.isFinite(savedPageTop) && savedPageTop > 0) {
       session.pageTop = savedPageTop;
     }
+    if (resumedCounters.pageName) session.pageName = String(resumedCounters.pageName);
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
       session.paceAccuracy = savedPaceAccuracy;
