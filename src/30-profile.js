@@ -269,10 +269,12 @@
     } catch { /* already registered or browser unsupported */ }
   }
 
+  // The names select a shift around the account band. They do not carry a
+  // speed of their own: without an account read every tier is empty.
   const PACE_PROFILES = {
-    soft: { min: 98, max: 108 },
-    balanced: { min: CONFIG.wpm.min, max: CONFIG.wpm.max },
-    fast: { min: 110, max: 119 },
+    soft: { min: 0, max: 0 },
+    balanced: { min: 0, max: 0 },
+    fast: { min: 0, max: 0 },
   };
   const PACE_ORDER = ['soft', 'balanced', 'fast'];
   const NITRO_STRATEGIES = ['longest', 'first', 'last'];
@@ -763,10 +765,9 @@
       return { min: Math.min(min, max), max };
     }
 
-    const tier = PACE_PROFILES[name] || PACE_PROFILES.balanced;
-    const max = clamp(tier.max, floor, cap);
-    const min = clamp(tier.min, floor, max);
-    return { min: Math.min(min, max), max };
+    // No account read: no range. The old fixed tier planned 104-117 before
+    // the first read, which is exactly the fallback this rule removes.
+    return { min: 0, max: 0 };
   }
 
   // autoTyperPrefs object version. The reader still accepts objects without

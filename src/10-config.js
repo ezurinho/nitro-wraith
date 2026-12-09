@@ -3,15 +3,15 @@
    * 1. CONFIGURATION
    * ========================================================================== */
   const CONFIG = {
-    // Fallback only. A normal install reads the account from `persist:nt` and
-    // the stats API before the first race: average, top, race count and the
-    // last races this browser recorded. Targets come from that account, never
-    // from a fixed 104-117 range that would expose a 30 WPM account.
+    // No account read means no range and no target. The script waits for the
+    // signed-in account instead of starting from a fixed 104-117 band that
+    // would expose a 30 WPM account.
     //
-    // hardCap is a ceiling for the whole script, not a suggestion: the planner
-    // never plans above it, the live governor slows a race down if its running
-    // average reaches it, and the guard aborts if the game's own HUD goes past it.
-    wpm: { min: 104, max: 117, hardCap: 120 },
+    // hardCap is a safety stop, not a target: the planner never plans above it,
+    // the live governor slows a race down if its running average reaches it,
+    // and the guard aborts if the game's own HUD goes past it. An account read
+    // replaces it with a ceiling derived from that account's top.
+    wpm: { min: 0, max: 0, hardCap: 120 },
     // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
     // band itself is derived from the account average and its last races.
     accuracy: { min: 88, max: 98 },
@@ -48,7 +48,7 @@
       // Hard ceiling: 97% of the top, never above the account's own mark. Not
       // below the historical ceiling (120) and not above the maximum.
       ceilingTopShare: 0.97,
-      ceilingMin: 120,
+      ceilingMin: 120,          // safety floor for the ceiling, never a target
       ceilingMax: 300,
       // One calibration cannot more than double the saved center: a 25% step
       // per read (race close or the 5-minute fallback) took an account from 104

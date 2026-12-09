@@ -487,15 +487,15 @@ All of this only aims at believable statistics. It is your call and your risk.
    * 1. CONFIGURATION
    * ========================================================================== */
   const CONFIG = {
-    // Fallback only. A normal install reads the account from `persist:nt` and
-    // the stats API before the first race: average, top, race count and the
-    // last races this browser recorded. Targets come from that account, never
-    // from a fixed 104-117 range that would expose a 30 WPM account.
+    // No account read means no range and no target. The script waits for the
+    // signed-in account instead of starting from a fixed 104-117 band that
+    // would expose a 30 WPM account.
     //
-    // hardCap is a ceiling for the whole script, not a suggestion: the planner
-    // never plans above it, the live governor slows a race down if its running
-    // average reaches it, and the guard aborts if the game's own HUD goes past it.
-    wpm: { min: 104, max: 117, hardCap: 120 },
+    // hardCap is a safety stop, not a target: the planner never plans above it,
+    // the live governor slows a race down if its running average reaches it,
+    // and the guard aborts if the game's own HUD goes past it. An account read
+    // replaces it with a ceiling derived from that account's top.
+    wpm: { min: 0, max: 0, hardCap: 120 },
     // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
     // band itself is derived from the account average and its last races.
     accuracy: { min: 88, max: 98 },
@@ -532,7 +532,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       // Hard ceiling: 97% of the top, never above the account's own mark. Not
       // below the historical ceiling (120) and not above the maximum.
       ceilingTopShare: 0.97,
-      ceilingMin: 120,
+      ceilingMin: 120,          // safety floor for the ceiling, never a target
       ceilingMax: 300,
       // One calibration cannot more than double the saved center: a 25% step
       // per read (race close or the 5-minute fallback) took an account from 104
@@ -3124,10 +3124,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     } catch { /* already registered or browser unsupported */ }
   }
 
+  // The names select a shift around the account band. They do not carry a
+  // speed of their own: without an account read every tier is empty.
   const PACE_PROFILES = {
-    soft: { min: 98, max: 108 },
-    balanced: { min: CONFIG.wpm.min, max: CONFIG.wpm.max },
-    fast: { min: 110, max: 119 },
+    soft: { min: 0, max: 0 },
+    balanced: { min: 0, max: 0 },
+    fast: { min: 0, max: 0 },
   };
   const PACE_ORDER = ['soft', 'balanced', 'fast'];
   const NITRO_STRATEGIES = ['longest', 'first', 'last'];
@@ -3618,10 +3620,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       return { min: Math.min(min, max), max };
     }
 
-    const tier = PACE_PROFILES[name] || PACE_PROFILES.balanced;
-    const max = clamp(tier.max, floor, cap);
-    const min = clamp(tier.min, floor, max);
-    return { min: Math.min(min, max), max };
+    // No account read: no range. The old fixed tier planned 104-117 before
+    // the first read, which is exactly the fallback this rule removes.
+    return { min: 0, max: 0 };
   }
 
   // autoTyperPrefs object version. The reader still accepts objects without
@@ -13820,9 +13821,10 @@ function dayCurveAt(at = Date.now()) {
 
     // Theme and range of the active profile, on the rhythm card and on the guard card.
     const tier = paceRange();
-    setText(panel.refs.tuneCap, Number.isFinite(CONFIG.wpm.hardCap) ? `≤ ${CONFIG.wpm.hardCap} wpm` : 'no cap');
-    setText(panel.refs.tuneRange, `${tier.min}-${tier.max}`);
-    setText(panel.refs.infoCap, String(CONFIG.wpm.hardCap));
+    const hasRange = Boolean(calibratedRange && tier.max > 0);
+    setText(panel.refs.tuneCap, hasRange && Number.isFinite(CONFIG.wpm.hardCap) ? `≤ ${CONFIG.wpm.hardCap} wpm` : 'no cap');
+    setText(panel.refs.tuneRange, hasRange ? `${tier.min}-${tier.max}` : '—');
+    setText(panel.refs.infoCap, hasRange ? String(CONFIG.wpm.hardCap) : '—');
     paintHealthCenter();
 
     // Manual overrides are not pressed while the user is typing.
