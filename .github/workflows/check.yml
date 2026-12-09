@@ -25,6 +25,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.22.x'
       - name: Install dependencies
         run: npm ci
       - name: Audit the shipped dependencies
@@ -37,9 +40,9 @@ jobs:
           "$CHROME" --version
       - name: Run the static checks
         # `test:coverage` runs `npm test`, which already covers the build
-        # check, lint, panel map, archive and the suite. Only the README
-        # and release consistency checks are missing from it.
-        run: node tools/readme.js check && node tools/release.js check
+        # check, lint, panel map, archive and the suite. Only the README,
+        # release and shipped-command checks are missing from it.
+        run: node tools/readme.js check && node tools/release.js check && node tools/readme-truth.js
       - name: Run the coverage floor
         # This runs the suite once, under the stricter local floors.
         run: npm run test:coverage
