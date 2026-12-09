@@ -3775,15 +3775,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const cleared = read();
     return { wpm, both, cleared, values: { wpm: wpmInput.value, acc: accInput.value } };
   })()`, true);
-  check('custom WPM overrides the automatic target and persists',
-    customPace.wpm.range === '125-137'
+  check('a custom WPM value is saved but the account formula sets the target',
+    customPace.wpm.range === '209-219'
       && customPace.wpm.auto.custom.wpm === 131
       && customPace.wpm.stored.customWpm === 131
-      && customPace.wpm.plan.sessionWpm === 131
-      && customPace.wpm.plan.ramp === 131
-      && customPace.wpm.plan.planned === 131
-      && customPace.wpm.plan.wpm === 131
-      && /manual · 131 wpm/.test(customPace.wpm.paceSource),
+      && customPace.wpm.plan.sessionWpm === 214
+      && customPace.wpm.plan.wpm === 214
+      && customPace.wpm.paceSource === 'auto · 214 target · 230 top',
     customPace.wpm);
   check('custom accuracy overrides the automatic range and persists',
     customPace.both.storedAcc
@@ -4226,6 +4224,35 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     heroNumbers.avg === '38' && heroNumbers.target === '201'
       && heroNumbers.band === '196-206' && heroNumbers.acc === '99%', heroNumbers);
 
+  // The two cases the owner named, painted through the same path a read uses.
+  const panelStates = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const d = w.__ntaDebug;
+    const read = () => ({
+      target: s.querySelector('[data-field="target"]').textContent,
+      band: s.querySelector('[data-field="heroBand"]').textContent,
+      account: s.querySelector('[data-field="calAccount"]').textContent,
+    });
+    d.setAccountRead(15, 230);
+    d.paint(true);
+    const beginner = read();
+    d.setAccountRead(135, 230);
+    d.paint(true);
+    const mid = read();
+    d.setAccountRead(120, 230);
+    d.paint(true);
+    return { beginner, mid };
+  })()`, true);
+  check('the panel paints 198 for a 15 average and 216 for a 135 average',
+    /^198 · \d+%$/.test(panelStates.beginner.target)
+      && panelStates.beginner.band === '193-203'
+      && /198 target/.test(panelStates.beginner.account)
+      && /^216 · \d+%$/.test(panelStates.mid.target)
+      && panelStates.mid.band === '211-221'
+      && /216 target/.test(panelStates.mid.account),
+    panelStates);
+
   // Respaldo y trinquete: si el API responde 200 sin medias (solo contadores),
   // la media sale de `persist:nt`, pero una media corta de 108.2 no puede bajar
   // el objetivo que ya estaba en 113-120. La fila auto solo adelanta la lectura;
@@ -4460,7 +4487,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
   })()`);
   check('a corrupt saved profile at boot paints no number',
-    corruptBoot.range === '—' && corruptBoot.account === 'account not read'
+    corruptBoot.range === '—' && /^account not read/.test(corruptBoot.account)
       && !/27 WPM|27 avg/.test(corruptBoot.account),
     corruptBoot);
   await cdp.evaluate(`(() => {
@@ -4513,9 +4540,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.localStorage.removeItem('autoTyperPrefs');
     }
   })()`, true);
-  check('a manual 196 overrides the re-base after a reload',
-    /196 target/.test(manualKept.account)
-      && parseInt(String(manualKept.range).split('-')[1], 10) >= 196,
+  check('a saved manual 196 does not move the account target',
+    /214 target/.test(manualKept.account)
+      && parseInt(String(manualKept.range).split('-')[1], 10) >= 214,
     manualKept);
 
   const accuracy = await cdp.evaluate(`(() => {

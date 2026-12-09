@@ -147,12 +147,7 @@
     // the top minus its safety margin.
     const average = Number(accountPaceAverage) || 0;
     const top = accountStats && accountStats.bestWpm;
-    const target = sessionTargetFor(
-      profile.targetWPM,
-      average,
-      top,
-      customWpm()
-    );
+    const target = sessionTargetFor(average, top);
     session.paceStartWpm = target || 0;
     session.paceTargetWpm = target || 0;
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);

@@ -72,12 +72,7 @@ function runProfile(profile) {
     raceAccDrift: 0,
     raceAccPhase: 0,
   };
-  const sessionTarget = pace.sessionTargetFor(
-    profile.sessionHint,
-    profile.average,
-    profile.top,
-    profile.manual || 0
-  );
+  const sessionTarget = pace.sessionTargetFor(profile.average, profile.top);
   const sessionAccuracy = 97;
   let raceWpm = profile.average;
   const sandbox = {
@@ -165,7 +160,7 @@ const PROFILES = [
   { name: '130/230', average: 130, top: 230, hardCap: 223, sessionHint: 196, races: 40, seed: 130230 },
   { name: '45/62', average: 45, top: 62, hardCap: 120, sessionHint: 57, races: 40, seed: 4562 },
   { name: '228/230 capped', average: 228, top: 230, hardCap: 223, sessionHint: 228, races: 40, seed: 228230 },
-  { name: 'manual 131 above 130 avg', average: 130, top: 230, hardCap: 223, sessionHint: 196, manual: 131, races: 40, seed: 131130 },
+  { name: '131/230', average: 131, top: 230, hardCap: 223, sessionHint: 196, races: 40, seed: 131230 },
 ];
 
 const results = PROFILES.map(runProfile);
@@ -179,8 +174,6 @@ for (const result of results) {
       // The average is the floor even when the top margin and the hard cap sit
       // under it: the target is 228, and the engine caps its own typing.
       assert.ok(target >= result.profile.average, `${target} under ${result.profile.average}`);
-    } else if (result.profile.manual) {
-      assert.equal(target, result.profile.manual);
     } else {
       assert.ok(target > result.profile.average, `${target} not above ${result.profile.average}`);
     }

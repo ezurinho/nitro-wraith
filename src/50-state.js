@@ -93,10 +93,8 @@
     // phase are drawn at each race start.
     paceStartWpm: Number(accountPaceAverage) || 0,
     paceTargetWpm: sessionTargetFor(
-      profile && profile.targetWPM,
       accountPaceAverage,
-      accountStats && accountStats.bestWpm,
-      customWpm()
+      accountStats && accountStats.bestWpm
     ) || 0,
     paceAccuracy: clamp(
       Number(profile && profile.accuracyGoal) || 0,

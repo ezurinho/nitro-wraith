@@ -727,8 +727,8 @@
       if (!/wpm|speed/i.test(key)) return { field: key, value, verdict: 'not a speed field; ignored' };
       if (!Number.isFinite(number)) return { field: key, value, verdict: 'not a number; ignored' };
       if (number < 15 || number > 400) return { field: key, value, verdict: 'outside 15-400; ignored' };
-      if (picked && number === picked.wpm && /avg/i.test(key)) return { field: key, value, verdict: 'picked as the average' };
-      if (picked && number === picked.bestWpm && /high|best|top/i.test(key)) return { field: key, value, verdict: 'picked as the top' };
+      if (picked && key === picked.avgKey) return { field: key, value, verdict: 'picked as the average' };
+      if (picked && key === picked.topKey) return { field: key, value, verdict: 'picked as the top' };
       if (picked && picked.wpm && picked.bestWpm && picked.bestWpm <= picked.wpm) return { field: key, value, verdict: 'top is not above the average; no target' };
       return { field: key, value, verdict: 'valid but another field was picked' };
     };

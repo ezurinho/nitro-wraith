@@ -350,6 +350,13 @@
     if (lastAccountAttempts.length > 4) lastAccountAttempts.shift();
   }
 
+  function accountReadShort() {
+    const last = lastAccountAttempts[lastAccountAttempts.length - 1];
+    if (!last) return 'account not read';
+    const what = last.status ? `HTTP ${last.status}` : last.error || 'no answer';
+    return `account not read · ${what}${last.url ? ` · ${last.url}` : ''}`;
+  }
+
   function accountReadTitle() {
     if (hasAccountRead()) {
       const when = new Date(accountReadAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1018,24 +1025,21 @@
   // during a race would move the plan under the ramp. The session snapshot is
   // the value the panel, the log and the engine all use until the next session.
   function sessionTargetWpm() {
-    // The account formula is the target. A saved snapshot cannot keep an old
-    // number (a 15 floor, a band from another account) alive.
+    // The account formula is the target. A saved snapshot or a manual value
+    // cannot keep a number the account did not produce.
     if (!hasAccountRead()) return 0;
     const avg = Number(accountPaceAverage);
-    const manual = customWpm();
-    const base = manual > 0
-      ? clampManualTarget(manual, accountPaceTop, avg)
-      : accountTarget(avg, accountPaceTop);
+    const base = accountTarget(avg, accountPaceTop);
     // A measured site ceiling and the live hard cap win over the plan: once the
     // site cannot accept the pace, the panel and the race plan stop claiming
-    // that number.
+    // that number. A cap at or under the average leaves no valid target.
     const siteCap = Number(session && session.siteTargetCap);
     const hardCap = wpmInt(CONFIG.wpm.hardCap) || 0;
     let bounded = base;
     if (siteCap > 0) bounded = Math.min(bounded, Math.round(siteCap));
     if (hardCap > 0) bounded = Math.min(bounded, hardCap);
-    if (bounded === base) return base;
-    return clamp(Math.round(bounded), Math.ceil(avg + 1), accountPaceTop);
+    if (bounded < Math.ceil(avg + 1)) return 0;
+    return bounded === base ? base : Math.round(bounded);
   }
 
   function sessionTargetAccuracy() {
@@ -1203,29 +1207,15 @@
 
     CONFIG.calibration.customWpm = next;
     if (options.persist !== false) savePrefs();
+    // The account formula owns the target. A manual value is kept as a note and
+    // never painted as the plan, because the app did not read it.
     if (next) {
-      applyCalibratedRange(next, { allowLower: true, manual: true, top });
-      if (session) session.paceTargetWpm = next;
-      setPaceProfile(paceProfile, { force: true });
-      log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
+      log(`Custom WPM: ${next} saved. The account formula sets the target; this value is not used.`);
       if (Math.round(raw) !== next) {
-        log(`Custom WPM: ${Math.round(raw)} is outside the ${Math.ceil(avg + 1)}-${Math.floor(top)} WPM account range, so the target stays at ${next}.`);
+        log(`Custom WPM: ${Math.round(raw)} is outside the ${Math.ceil(avg + 1)}-${Math.floor(top)} WPM account range; saved as ${next}.`);
       }
     } else {
-      // Clearing goes back to the account formula. Without a read there is no
-      // target and no band.
-      const fallback = accountTarget(avg, top);
-      if (fallback) {
-        applyCalibratedRange(fallback, { allowLower: true, average: avg, top });
-        if (session) session.paceTargetWpm = fallback;
-        setPaceProfile(paceProfile, { force: true });
-        log(`Custom WPM cleared; automatic target ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM.`);
-      } else {
-        calibratedRange = null;
-        disk.remove(KEYS.calibratedRange);
-        if (session) session.paceTargetWpm = 0;
-        log('Custom WPM cleared; the account is not read, so there is no target.');
-      }
+      log('Custom WPM cleared; the account formula sets the target.');
     }
     paintConfig();
     paintCalibration();
@@ -1296,21 +1286,24 @@
       // The garage has carried the top under several names; a missing top used
       // to send the target back to the short average alone, which is how a
       // 135/230 account ended up aiming at 76.
-      const pick = (keys, min, max) => {
-        const key = keys.find((name) => Number.isFinite(Number(user[name]))
-          && Number(user[name]) >= min && Number(user[name]) <= max);
-        return key ? Number(user[key]) : NaN;
-      };
       // Only the fields that mean what they say. A bare `wpm`, `speed` or
       // `topSpeed` can be a per-race value or a rate, and taking one is how a
       // 135 average became 27.
-      const avgWpm = pick(['avgSpeed', 'averageSpeed', 'avgWpm', 'averageWpm'], 15, 300);
-      const bestWpm = usableTop(pick(['highestSpeed', 'bestSpeed'], 15, 400), avgWpm);
+      const avgKey = ['avgSpeed', 'averageSpeed', 'avgWpm', 'averageWpm']
+        .find((name) => Number.isFinite(Number(user[name]))
+          && Number(user[name]) >= 15 && Number(user[name]) <= 300);
+      const avgWpm = avgKey ? Number(user[avgKey]) : NaN;
+      const topKey = ['highestSpeed', 'bestSpeed']
+        .find((name) => Number.isFinite(Number(user[name]))
+          && Number(user[name]) >= 15 && Number(user[name]) <= 400);
+      const bestWpm = usableTop(topKey ? Number(user[topKey]) : NaN, avgWpm);
       const races = Number(user.racesPlayed !== undefined ? user.racesPlayed : user.races);
       return {
         wpm: Number.isFinite(avgWpm) && avgWpm >= 15 && avgWpm <= 300 ? avgWpm : null,
         accuracy: Number.isFinite(accuracy) && accuracy >= 50 && accuracy <= 100 ? accuracy : null,
         bestWpm: bestWpm || null,
+        avgKey: avgKey || null,
+        topKey: bestWpm ? topKey || null : null,
         races: Number.isFinite(races) && races >= 0 ? Math.round(races) : null,
         source: 'persist:nt',
       };
@@ -1579,7 +1572,8 @@
       rejectedRead = null;
       disk.remove(KEYS.paceRejected);
       const pace = effectivePaceCenter({ wpm, currentWpm, lifetimeWpm, bestWpm });
-      const targetWpm = pace.center || wpm;
+      // A target exists only when both numbers are in this read.
+      const targetWpm = Number(bestWpm) > Number(wpm) ? accountTarget(wpm, bestWpm) : 0;
       const recovery = {
         average: pace.average || wpm || null,
         top: Number(bestWpm) > 0 ? Number(bestWpm) : null,
@@ -1604,7 +1598,7 @@
         accountStats = {
           ...persisted,
           wpm: Number(lifetimeWpm) > Number(persisted.wpm) ? lifetimeWpm : persisted.wpm,
-          targetWpm: persistedCenter.center || persisted.wpm,
+          targetWpm: Number(bestWpm) > Number(persisted.wpm) ? accountTarget(persisted.wpm, bestWpm) : 0,
           recovery: {
             average: persistedCenter.average || persisted.wpm || null,
             top: persisted.bestWpm || null,
@@ -1620,7 +1614,7 @@
         accountPaceAverage = Number(lifetimeWpm) || 0;
         accountStats = {
           wpm: lifetimeWpm,
-          targetWpm: lifetimeWpm,
+          targetWpm: 0,
           recovery: { average: lifetimeWpm, top: Number(bestWpm) || null, floor: null },
           currentWpm: null,
           lifetimeWpm,
@@ -1701,19 +1695,15 @@
     if (Number(stats && stats.wpm) > 0) {
       accountPaceTop = usableTop(accountTop, accountPaceAverage);
     }
-    // The account formula decides. A manual value still wins, but only inside
-    // the read account; nothing is painted without both numbers.
-    const target = manualWpm
-      ? clampManualTarget(manualWpm, accountTop, pace.average)
-      : accountTarget(pace.average, accountTop);
+    // The account formula decides; nothing else sets the target.
+    const target = accountTarget(pace.average, accountTop);
 
     if (target) {
       // No ratchet: the read decides, so the target can follow a lower average.
       const applied = applyCalibratedRange(target, {
         allowLower: true,
-        average: manualWpm > 0 ? 0 : pace.average,
+        average: pace.average,
         top: accountTop,
-        manual: manualWpm > 0,
       });
       if (applied.range) {
         const range = applied.range;
@@ -1732,9 +1722,7 @@
           const provenance = info && info.rows
             ? `; ${info.rows} month${info.rows === 1 ? '' : 's'} / ${info.pages} page${info.pages === 1 ? '' : 's'}${info.stale ? ' cached' : ''}`
             : '';
-          const source = manualWpm
-            ? 'manual override'
-            : `${wpmInt(stats.bestWpm)} WPM top and ${wpmInt(profileAverage)} WPM average (top formula)`;
+          const source = `${wpmInt(stats.bestWpm)} WPM top and ${wpmInt(profileAverage)} WPM average (top formula)`;
           const count = Number(stats.races) > 0 ? `, ${Number(stats.races).toLocaleString()} races` : '';
           log(`Pace auto-calibrated: ${wpmInt(target)} WPM target (${source}${top}${provenance}${count}) -> ${range.min}-${range.max} under a ${CONFIG.wpm.hardCap} WPM ceiling.`);
         } else if (applied.blocked) {
@@ -1746,7 +1734,8 @@
 
     if (!target) {
       // A read without a usable average/top pair leaves no target: drop any band
-      // and the session plan that came from an older read.
+      // and the card target that an older read left behind.
+      if (accountStats) accountStats.targetWpm = 0;
       if (calibratedRange) {
         calibratedRange = null;
         disk.remove(KEYS.calibratedRange);
@@ -1810,9 +1799,7 @@
     if (session) {
       // The plan starts on the target itself: there is no climb from the
       // average to the formula, so the first race is the number on the panel.
-      const chosen = sessionTargetFor(
-        profile.targetWPM, pace.average, accountTop, manualWpm
-      );
+      const chosen = sessionTargetFor(pace.average, accountTop);
       session.paceTargetWpm = chosen;
       session.paceStartWpm = chosen;
       session.paceAccuracy = clamp(
@@ -1948,11 +1935,12 @@
         accountRaised ? `${Math.round(accountTarget)} target` : '',
         accountRaised && accountTop > 0 ? `${Math.round(accountTop)} top` : '',
         accountStats.accuracy ? `${accInt(accountStats.accuracy)}%` : '',
+        accountTop > 0 ? '' : 'no top',
         rejected ? `${rejected.average} read rejected` : '',
       ].filter(Boolean).join(' · ')
       : rejected
         ? `${rejected.average} read rejected · known ${rejected.known}`
-        : hasAccountRead() ? '—' : 'account not read';
+        : hasAccountRead() ? '—' : accountReadShort();
 
     const wpmText = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
     const accText = calibratedAccuracy ? `${calibratedAccuracy.min}-${calibratedAccuracy.max}%` : '—';
@@ -2224,9 +2212,11 @@
   function paintPace() {
     if (!panel.refs || !panel.refs.pace) return;
 
-    const tier = paceRange();
+    const tier = calibratedRange;
     setText(panel.refs.pace, `LEGIT · ${paceProfile}`);
-    const paceTitle = `Pace profile: ${paceProfile} (target ${tier.min}-${tier.max} WPM, hard ceiling ${CONFIG.wpm.hardCap}). Click to change; all three keep the human cadence.`;
+    const paceTitle = tier
+      ? `Pace profile: ${paceProfile} (target ${tier.min}-${tier.max} WPM, hard ceiling ${CONFIG.wpm.hardCap}). Click to change; all three keep the human cadence.`
+      : `Pace profile: ${paceProfile} (no band: the account is not read; hard ceiling ${CONFIG.wpm.hardCap}). Click to change; all three keep the human cadence.`;
     if (panel.refs.pace.title !== paceTitle) panel.refs.pace.title = paceTitle;
     if (panel.root && panel.root.dataset.paceProfile !== paceProfile) panel.root.dataset.paceProfile = paceProfile;
 
