@@ -3772,7 +3772,6 @@ All of this only aims at believable statistics. It is your call and your risk.
   // session target on a smoothstep curve. The ramp key is the number of races
   // already counted, so a lost race does not skip a step.
   function sessionPaceStart() {
-    if (!hasAccountRead()) return 0;
     const saved = Number(session && session.paceStartWpm);
     if (Number.isFinite(saved) && saved > 0) return saved;
     if (Number.isFinite(accountPaceAverage) && accountPaceAverage > 0) return accountPaceAverage;
@@ -3784,9 +3783,6 @@ All of this only aims at believable statistics. It is your call and your risk.
   // during a race would move the plan under the ramp. The session snapshot is
   // the value the panel, the log and the engine all use until the next session.
   function sessionTargetWpm() {
-    // No read, no target: the profile series is not a number read from the
-    // account either.
-    if (!hasAccountRead()) return 0;
     const saved = Number(session && session.paceTargetWpm);
     const target = Number.isFinite(saved) && saved > 0 ? saved : profile.targetWPM;
     // A measured site ceiling wins over the account formula: once the site
@@ -4684,9 +4680,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         ? `${rejected.average} read rejected · known ${rejected.known}`
         : hasAccountRead() ? '—' : 'account not read';
 
-    const wpmText = hasAccountRead() && calibratedRange
-      ? `${calibratedRange.min}-${calibratedRange.max}`
-      : '—';
+    const wpmText = calibratedRange ? `${calibratedRange.min}-${calibratedRange.max}` : '—';
     const accText = calibratedAccuracy ? `${calibratedAccuracy.min}-${calibratedAccuracy.max}%` : '—';
     const at = calibrationStamp();
     const accountId = disk.get(KEYS.calibrationAccount, '') || readAccountIdentity() || '';
@@ -17785,7 +17779,7 @@ function dayCurveAt(at = Date.now()) {
     const avg = Number(accountStats && accountStats.wpm) || Number(accountPaceAverage) || 0;
     const target = Number(accountStats && accountStats.targetWpm)
       || Number(calibratedRange && calibratedRange.center) || 0;
-    const band = calibratedRange && hasAccountRead()
+    const band = calibratedRange
       ? (calibratedRange.min === calibratedRange.max
         ? String(calibratedRange.min)
         : `${calibratedRange.min}-${calibratedRange.max}`)
