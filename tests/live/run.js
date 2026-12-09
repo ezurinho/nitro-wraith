@@ -10215,6 +10215,44 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && raceCalibration.summaryCalls >= 1,
     raceCalibration);
 
+  // A read that is far from the session's first good read must not move the
+  // fixed target; the rejection is visible in the panel log.
+  const rejectedRead = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const d = w.__ntaDebug;
+    d.setAccountRead(135, 230);
+    d.patchSession({ races: 5 });
+    const realFetch = w.fetch;
+    w.fetch = (url, options) => {
+      if (String(url).includes('/api/v2/stats/summary')) {
+        return Promise.resolve(new w.Response(
+          JSON.stringify({ success: true, data: { stats: { wpm: 25, accuracy: 97, highestSpeed: 230 } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ));
+      }
+      return realFetch(url, options);
+    };
+    try {
+      const targetBefore = d.raceTarget().sessionWpm;
+      const row = s.querySelector('[data-field="calRow"]');
+      row.click();
+      row.click();
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+      return {
+        targetBefore,
+        targetAfter: d.raceTarget().sessionWpm,
+        notices: s.querySelector('[data-field="noticeList"]').textContent,
+      };
+    } finally {
+      w.fetch = realFetch;
+    }
+  })()`, true);
+  check('a read more than 20% away is rejected and the target stays',
+    rejectedRead.targetBefore === 216 && rejectedRead.targetAfter === 216
+      && /Account read rejected mid-session/.test(rejectedRead.notices),
+    rejectedRead);
+
   const inFlightAccount = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;

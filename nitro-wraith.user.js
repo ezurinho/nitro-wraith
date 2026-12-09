@@ -2567,6 +2567,20 @@ All of this only aims at believable statistics. It is your call and your risk.
     return sessionTargetFor(average, top);
   }
 
+  // An old install can carry a target from a bad site row (25 for a 216
+  // session). The first good read of the session repairs it when it is under
+  // the average or more than 5% away from the account formula.
+  function repairedSessionTarget(lock, average, top) {
+    const held = Number(lock);
+    const pair = sessionTargetFor(average, top);
+    const avg = Number(average);
+    if (!(pair > 0)) return held > 0 ? Math.round(held) : 0;
+    if (!(held > 0)) return pair;
+    const under = avg > 0 && held < Math.ceil(avg + 1);
+    const off = Math.abs(held - pair) > pair * 0.05;
+    return under || off ? pair : Math.round(held);
+  }
+
   // A mid-session read is accepted only when it is close to the first good read
   // of that session: the same account does not jump by 20% between races.
   function readCloseEnough(previous, next, ratio = 0.2) {
@@ -3861,8 +3875,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     const siteCap = Number(session && session.siteTargetCap);
     const siteFloor = Math.round(base * 0.95);
     if (siteCap > 0 && siteCap >= siteFloor) bounded = Math.min(bounded, Math.round(siteCap));
-    if (hardCap > 0) bounded = Math.min(bounded, hardCap);
-    if (bounded < Math.ceil(avg + 1)) return 0;
+    // A hard cap under the average cannot erase the target: the target stands
+    // and the governor limits what is typed, as the 228/230 account does.
+    if (hardCap > 0 && hardCap >= Math.ceil(avg + 1)) bounded = Math.min(bounded, hardCap);
+    if (bounded < Math.ceil(avg + 1)) return Math.round(avg) || 0;
     return Math.round(bounded);
   }
 
@@ -4550,7 +4566,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       // target. A lifetime figure or a partial page used to move the plan here.
       const lockAvg = Number(session && session.paceLockAverage);
       const lockTop = Number(session && session.paceLockTop);
-      if (session && session.races > 0 && lockAvg > 0
+      if (session && lockAvg > 0
         && (!readCloseEnough(lockAvg, wpm) || (lockTop > 0 && bestWpm > 0 && !readCloseEnough(lockTop, bestWpm)))) {
         log(`Account read rejected mid-session: ${Math.round(Number(wpm) || 0)} avg / ${Math.round(Number(bestWpm) || 0)} top differs by more than 20% from this session's first read ${lockAvg} avg / ${lockTop} top; keeping ${sessionTargetWpm()} WPM.`);
         return { rejectedMidSession: true, reason: 'mid-session read rejected' };
@@ -4743,10 +4759,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       // average to the formula, so the first race is the number on the panel.
       const chosen = sessionTargetFor(accountPaceAverage, accountTop);
       // The first good read of the session fixes the target. A later read
-      // updates the account card, not the number the races type against.
-      if (!(Number(session.paceTargetWpm) > 0) || session.races === 0) {
-        session.paceTargetWpm = chosen;
-        session.paceStartWpm = chosen;
+      // updates the account card, not the number the races type against. An old
+      // saved target under the average or off the formula is repaired here.
+      if (!(Number(session.paceTargetWpm) > 0) || !(Number(session.paceLockAverage) > 0)) {
+        const repaired = repairedSessionTarget(session.paceTargetWpm, accountPaceAverage, accountTop);
+        session.paceTargetWpm = repaired || chosen;
+        session.paceStartWpm = session.paceTargetWpm;
         session.paceLockAverage = Number(accountPaceAverage) || 0;
         session.paceLockTop = Number(accountTop) || 0;
       }
@@ -8026,7 +8044,9 @@ function dayCurveAt(at = Date.now()) {
 
     // The site's own result corrects the whole interval (base, word pauses and
     // punctuation) when Nitro Type measures slower or faster than planned.
-    const siteScale = clamp(Number(session.siteDelayScale) || 1, 0.65, 2);
+    // A site correction may not throw a race outside target ±5%; the in-race
+    // loop closes the rest against the clock.
+    const siteScale = clamp(Number(session.siteDelayScale) || 1, 0.95, 1.05);
     // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
     // add up to exactly the time it would take to type what it skipped.
     return clamp((delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread) * siteScale, 10, 4000);
@@ -13394,6 +13414,8 @@ function dayCurveAt(at = Date.now()) {
         }
         .v-stats .race-note[data-state="warn"] { color: #e0a33a; }
         .v-stats .race-note[data-state="ok"] { color: #74b87a; }
+        .v-stats .account-card .acct-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        .v-stats .account-card .acct-metrics > div { box-shadow: none; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
