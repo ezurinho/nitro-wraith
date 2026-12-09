@@ -3677,12 +3677,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.localStorage.removeItem('autoTyperLifetimeWpm');
     }
   })()`, true);
-  check('the account top prevents a low recent profile from dragging the target down',
-    lifetimeCalibration.range === '209-219'
-      && /^120 avg · 214 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeCalibration.account)
-      && lifetimeCalibration.paceSource === 'auto · 214 target · 230 top'
-      && lifetimeCalibration.stored && lifetimeCalibration.stored.min === 209
-      && lifetimeCalibration.stored.max === 219
+  check('a low recent average cannot drag the target below the formula',
+    lifetimeCalibration.range === '199-209'
+      && /^57 avg · 204 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeCalibration.account)
+      && lifetimeCalibration.paceSource === 'auto · 204 target · 230 top'
+      && lifetimeCalibration.stored && lifetimeCalibration.stored.min === 199
+      && lifetimeCalibration.stored.max === 209
       && lifetimeCalibration.accountInfo && lifetimeCalibration.accountInfo.lifetime
       && lifetimeCalibration.accountInfo.lifetime.rows === 1
       && lifetimeCalibration.accountInfo.lifetime.pages === 1
@@ -3763,6 +3763,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       stored: JSON.parse(w.localStorage.getItem('autoTyperPrefs') || '{}'),
       storedAcc: JSON.parse(w.localStorage.getItem('autoTyperCalibratedAccuracy') || 'null'),
     });
+    w.__ntaDebug.setAccountRead(120, 230);
+    w.__ntaDebug.paint(true);
     set(wpmInput, '131');
     await new Promise((resolve) => setTimeout(resolve, 120));
     const wpm = read();
@@ -3844,8 +3846,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a stale lifetime cache survives a monthly API failure',
-    lifetimeFallback.range === '209-219'
-      && /^120 avg · 214 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeFallback.account)
+    lifetimeFallback.range === '199-209'
+      && /^57 avg · 204 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeFallback.account)
       && lifetimeFallback.accountInfo && lifetimeFallback.accountInfo.lifetime
       && lifetimeFallback.accountInfo.lifetime.stale === true
       && lifetimeFallback.accountInfo.lifetime.rows === 8
