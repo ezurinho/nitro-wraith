@@ -3913,43 +3913,37 @@ All of this only aims at believable statistics. It is your call and your risk.
   // the pace down.
   function setCustomWpm(value, options = {}) {
     const raw = Number(value);
-    const top = accountStats && accountStats.bestWpm;
-    // Without account stats, clampManualTarget still uses hardCap - 2, the same
-    // ceiling as a painted range; hardCap - 1 alone left the field one above
-    // the range until the next read.
-    const ceiling = clampManualTarget(Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1), top);
-    const next = !Number.isFinite(raw) || raw <= 0
-      ? 0 : clamp(Math.round(raw), 15, ceiling);
+    const top = Number(accountPaceTop) || 0;
+    const avg = Number(accountPaceAverage) || 0;
+    // A manual target lives inside the read account. Without both numbers there
+    // is nothing to override, so the field clears.
+    const next = !Number.isFinite(raw) || raw <= 0 ? 0 : clampManualTarget(raw, top, avg);
     if (next === customWpm()) return false;
 
     CONFIG.calibration.customWpm = next;
     if (options.persist !== false) savePrefs();
     if (next) {
-      applyCalibratedRange(next, { allowLower: true, manual: true });
-      if (session) session.paceTargetWpm = clampManualTarget(next, top);
+      applyCalibratedRange(next, { allowLower: true, manual: true, top });
+      if (session) session.paceTargetWpm = next;
       setPaceProfile(paceProfile, { force: true });
       log(`Custom WPM: ${next} target, range ${CONFIG.wpm.min}-${CONFIG.wpm.max}. Automatic calibration is overridden until you clear it.`);
-      const asked = Math.round(raw);
-      if (asked > ceiling) {
-        log(`Custom WPM: ${asked} is above the account top margin, so the target stays at ${next}.`);
+      if (Math.round(raw) !== next) {
+        log(`Custom WPM: ${Math.round(raw)} is outside the ${Math.ceil(avg + 1)}-${Math.floor(top)} WPM account range, so the target stays at ${next}.`);
       }
     } else {
-      const source = accountStats || readPersistedUser();
-      const center = effectivePaceCenter(source || {}).center;
-      if (center && applyCalibratedRange(center, { allowLower: true, average: accountPaceAverage }).applied) {
-        if (session) {
-          const chosen = sessionTargetFor(
-            profile.targetWPM,
-            accountPaceAverage,
-            accountStats && accountStats.bestWpm,
-            0
-          );
-          if (chosen) session.paceTargetWpm = chosen;
-        }
+      // Clearing goes back to the account formula. Without a read there is no
+      // target and no band.
+      const fallback = accountTarget(avg, top);
+      if (fallback) {
+        applyCalibratedRange(fallback, { allowLower: true, average: avg, top });
+        if (session) session.paceTargetWpm = fallback;
         setPaceProfile(paceProfile, { force: true });
         log(`Custom WPM cleared; automatic target ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM.`);
       } else {
-        log('Custom WPM cleared; keeping the current automatic range.');
+        calibratedRange = null;
+        disk.remove(KEYS.calibratedRange);
+        if (session) session.paceTargetWpm = 0;
+        log('Custom WPM cleared; the account is not read, so there is no target.');
       }
     }
     paintConfig();
@@ -13695,6 +13689,14 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.paceSignature = () => disk.get(`${KEYS.wpmSeries}:signature`, '');
   // The account card target (the row the user reported) is seeded so the
   // ceiling check sees it drop.
+  // Seed a whole account read in a fixture: the same path a real fetch uses.
+  window.__ntaDebug.setAccountRead = (wpm, top) => {
+    const result = applyCalibration({
+      wpm: Number(wpm), bestWpm: Number(top), accuracy: 97, source: 'debug', races: 0,
+    });
+    updatePanel(true);
+    return result;
+  };
   window.__ntaDebug.setAccountTarget = (wpm) => {
     // A fixture that pins the card target: seed the row if no read happened.
     if (!accountStats) accountStats = { wpm: 0, targetWpm: 0, source: 'debug' };
