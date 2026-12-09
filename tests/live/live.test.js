@@ -581,6 +581,15 @@ async function runCase(item) {
         && report.output.indexOf('+1.80') < report.output.indexOf('+1.10'),
       report.output.trim().split('\n').slice(-3).join(' | '));
 
+    // A limit that is not a whole number in range used to fall back to 10
+    // silently, so a typo printed a valid-looking report of the wrong length.
+    const badLimits = await Promise.all(['abc', '0', '201', '2.5'].map((value) =>
+      runNode(REPORT, ['--limit', value], { LIVE_CSV: reportCsv })));
+    unit('live:history rejects a limit that is not a whole number in range',
+      badLimits.every((result) => result.code === 1
+        && result.output.includes('--limit needs a whole number between 1 and 200')),
+      badLimits.map((result) => `${result.code}:${result.output.trim().split('\n').pop()}`).join(' | '));
+
     const machine = await runNode(REPORT, ['--json', '--limit', '2'], { LIVE_CSV: reportCsv });
     let payload = null;
     try { payload = JSON.parse(machine.output); } catch { payload = null; }
