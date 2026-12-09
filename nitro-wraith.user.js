@@ -2430,16 +2430,18 @@ All of this only aims at believable statistics. It is your call and your risk.
       const add = (kind, match) => marks.push({
         kind, start: match.index, end: match.index + match[0].length,
       });
+      // "Avg: 135" and "Top: 230" print the label without the word speed.
+      const valueSoon = (at) => /^\s*:?\s*\d/.test(lower.slice(at));
       // A bare label is valid on its own line, where the value is below it.
-      if (line.length <= 10 && /^(average|avg\.?|best|top|highest|max)$/.test(lower)) {
+      if (line.length <= 12 && /^(average|avg\.?|best|top|highest|max)$/.test(lower)) {
         add(/^(average|avg\.?)$/.test(lower) ? 'average' : 'top', { index: 0, 0: line });
         return marks;
       }
       for (const match of lower.matchAll(/(average|avg\.?)\s*(speed|wpm)?/g)) {
-        if (/speed|wpm/.test(match[0])) add('average', match);
+        if (/speed|wpm/.test(match[0]) || valueSoon(match.index + match[0].length)) add('average', match);
       }
       for (const match of lower.matchAll(/(best|top|highest|max)\s*(speed|wpm)?/g)) {
-        if (/speed|wpm/.test(match[0])) add('top', match);
+        if (/speed|wpm/.test(match[0]) || valueSoon(match.index + match[0].length)) add('top', match);
       }
       return marks.sort((a, b) => a.start - b.start);
     };
@@ -2454,8 +2456,16 @@ All of this only aims at believable statistics. It is your call and your risk.
         let match = line.slice(mark.end, stop).match(/\d+(?:\.\d+)?/);
         let context = line;
         if (!match && index + 1 < lines.length) {
-          match = lines[index + 1].match(/^\s*(\d+(?:\.\d+)?)/);
-          if (match) context = `${line} ${lines[index + 1]}`;
+          // A stacked block can put the unit line between the label and value.
+          for (let ahead = index + 1; ahead <= index + 2 && ahead < lines.length; ahead += 1) {
+            const candidate = lines[ahead].match(/^\s*(\d+(?:\.\d+)?)/);
+            if (candidate) {
+              match = candidate;
+              context = `${line} ${lines[ahead]}`;
+              break;
+            }
+            if (!/^wpm\.?$/i.test(lines[ahead])) break;
+          }
         }
         if (!match) continue;
         const value = Number(match[1] || match[0]);
@@ -4294,12 +4304,13 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Every value the page parser saw, and every URL it tried, for the dump.
   let pageStatCandidates = [];
   let pageStatAttempts = [];
+  let pagePairCache = null;
   let lastApiDump = null;
 
   // The site renders its stats in the browser, so fetching the HTML gives a
   // script shell with no numbers. A hidden same-origin frame of the racer page
   // is rendered by the same site and is read after its labels appear.
-  function readRenderedStats(path, allowed) {
+  function readRenderedStats(path, requirePath) {
     return new Promise((resolve) => {
       let frame = null;
       try {
@@ -4308,7 +4319,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         resolve(null);
         return;
       }
-      frame.style.cssText = 'position:fixed;width:320px;height:240px;left:-10000px;top:0;border:0';
+      frame.style.cssText = 'position:fixed;width:1024px;height:768px;left:-10000px;top:0;border:0';
       frame.setAttribute('aria-hidden', 'true');
       let done = false;
       const finish = (value) => {
@@ -4323,7 +4334,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         let found = [];
         try {
           const doc = frame.contentDocument;
-          if (doc && doc.body && allowed(doc.defaultView && doc.defaultView.location)) {
+          const loc = doc && doc.defaultView && doc.defaultView.location;
+          const seen = loc ? String(loc.pathname || '').toLowerCase().replace(/\/$/, '') : '';
+          if (doc && doc.body && (!requirePath || seen === requirePath)) {
             found = statsFromText(doc.body.innerText, 'page:frame');
           }
         } catch { /* loading */ }
@@ -4353,6 +4366,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     const attempts = [];
     const own = (readPersistedUser() || {}).username || '';
     const ownRacer = own ? `/racer/${encodeURIComponent(own)}`.toLowerCase() : '';
+    // A rendered profile load costs about a second. Its pair is reused for the
+    // refresh window; the owner's manual refresh clears it.
+    if (pagePairCache && pagePairCache.name === own && own
+      && Date.now() - pagePairCache.at < 5 * 60 * 1000) {
+      return {
+        wpm: pagePairCache.wpm, bestWpm: pagePairCache.bestWpm,
+        averageText: 'cached rendered page', topText: 'cached rendered page',
+      };
+    }
     const allowed = (loc) => {
       if (!loc) return true;
       const path = String(loc.pathname || '').toLowerCase().replace(/\/$/, '');
@@ -4380,22 +4402,30 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
     let average = pick('average');
     let top = pick('top');
+    let fromFrame = false;
     if ((!average || !top) && ownRacer && typeof document !== 'undefined') {
       attempts.push({ url: `/racer/${own}`, mode: 'frame' });
-      const rendered = await readRenderedStats(`/racer/${encodeURIComponent(own)}`, allowed);
-      if (rendered) candidates.push(...rendered);
+      const rendered = await readRenderedStats(`/racer/${encodeURIComponent(own)}`, ownRacer);
+      if (rendered) {
+        candidates.push(...rendered);
+        fromFrame = true;
+      }
       average = pick('average');
       top = pick('top');
       if (!average || !top) attempts[attempts.length - 1].error = 'no labels';
     }
     pageStatCandidates = candidates;
     pageStatAttempts = attempts;
-    return {
+    const result = {
       wpm: average ? average.value : null,
       bestWpm: top ? top.value : null,
       averageText: average ? average.context : '',
       topText: top ? top.context : '',
     };
+    if (fromFrame && result.wpm && result.bestWpm) {
+      pagePairCache = { ...result, name: own, at: Date.now() };
+    }
+    return result;
   }
 
   async function fetchAccountStats(accountId = readAccountIdentity()) {
@@ -4772,6 +4802,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // forward. There is no "off" state that could freeze the pace.
   function refreshCalibration() {
     clearPersistRaw();
+    pagePairCache = null;
     // The owner's gesture is the only one that skips a failure backoff: if they
     // ask for the refresh, it is tried now instead of waiting 2 or 15 minutes.
     calibrationRetryAt = 0;

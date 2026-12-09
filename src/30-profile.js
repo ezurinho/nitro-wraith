@@ -1518,12 +1518,13 @@
   // Every value the page parser saw, and every URL it tried, for the dump.
   let pageStatCandidates = [];
   let pageStatAttempts = [];
+  let pagePairCache = null;
   let lastApiDump = null;
 
   // The site renders its stats in the browser, so fetching the HTML gives a
   // script shell with no numbers. A hidden same-origin frame of the racer page
   // is rendered by the same site and is read after its labels appear.
-  function readRenderedStats(path, allowed) {
+  function readRenderedStats(path, requirePath) {
     return new Promise((resolve) => {
       let frame = null;
       try {
@@ -1532,7 +1533,7 @@
         resolve(null);
         return;
       }
-      frame.style.cssText = 'position:fixed;width:320px;height:240px;left:-10000px;top:0;border:0';
+      frame.style.cssText = 'position:fixed;width:1024px;height:768px;left:-10000px;top:0;border:0';
       frame.setAttribute('aria-hidden', 'true');
       let done = false;
       const finish = (value) => {
@@ -1547,7 +1548,9 @@
         let found = [];
         try {
           const doc = frame.contentDocument;
-          if (doc && doc.body && allowed(doc.defaultView && doc.defaultView.location)) {
+          const loc = doc && doc.defaultView && doc.defaultView.location;
+          const seen = loc ? String(loc.pathname || '').toLowerCase().replace(/\/$/, '') : '';
+          if (doc && doc.body && (!requirePath || seen === requirePath)) {
             found = statsFromText(doc.body.innerText, 'page:frame');
           }
         } catch { /* loading */ }
@@ -1577,6 +1580,15 @@
     const attempts = [];
     const own = (readPersistedUser() || {}).username || '';
     const ownRacer = own ? `/racer/${encodeURIComponent(own)}`.toLowerCase() : '';
+    // A rendered profile load costs about a second. Its pair is reused for the
+    // refresh window; the owner's manual refresh clears it.
+    if (pagePairCache && pagePairCache.name === own && own
+      && Date.now() - pagePairCache.at < 5 * 60 * 1000) {
+      return {
+        wpm: pagePairCache.wpm, bestWpm: pagePairCache.bestWpm,
+        averageText: 'cached rendered page', topText: 'cached rendered page',
+      };
+    }
     const allowed = (loc) => {
       if (!loc) return true;
       const path = String(loc.pathname || '').toLowerCase().replace(/\/$/, '');
@@ -1604,22 +1616,30 @@
     }
     let average = pick('average');
     let top = pick('top');
+    let fromFrame = false;
     if ((!average || !top) && ownRacer && typeof document !== 'undefined') {
       attempts.push({ url: `/racer/${own}`, mode: 'frame' });
-      const rendered = await readRenderedStats(`/racer/${encodeURIComponent(own)}`, allowed);
-      if (rendered) candidates.push(...rendered);
+      const rendered = await readRenderedStats(`/racer/${encodeURIComponent(own)}`, ownRacer);
+      if (rendered) {
+        candidates.push(...rendered);
+        fromFrame = true;
+      }
       average = pick('average');
       top = pick('top');
       if (!average || !top) attempts[attempts.length - 1].error = 'no labels';
     }
     pageStatCandidates = candidates;
     pageStatAttempts = attempts;
-    return {
+    const result = {
       wpm: average ? average.value : null,
       bestWpm: top ? top.value : null,
       averageText: average ? average.context : '',
       topText: top ? top.context : '',
     };
+    if (fromFrame && result.wpm && result.bestWpm) {
+      pagePairCache = { ...result, name: own, at: Date.now() };
+    }
+    return result;
   }
 
   async function fetchAccountStats(accountId = readAccountIdentity()) {
@@ -1996,6 +2016,7 @@
   // forward. There is no "off" state that could freeze the pace.
   function refreshCalibration() {
     clearPersistRaw();
+    pagePairCache = null;
     // The owner's gesture is the only one that skips a failure backoff: if they
     // ask for the refresh, it is tried now instead of waiting 2 or 15 minutes.
     calibrationRetryAt = 0;
