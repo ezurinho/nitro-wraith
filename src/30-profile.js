@@ -1656,7 +1656,9 @@
       const persisted = readPersistedUser();
       const races = pickAccountStat(data, ['racesPlayed', 'totalRaces', 'races'], 0, 100000000)
         || (persisted && persisted.races) || null;
-      const lifetime = await fetchLifetimeWpm(races, accountId);
+      // A failed summary needs no month walk: it only delays the error state
+      // and keeps the next read blocked. The page or the store can still pair.
+      const lifetime = response.ok ? await fetchLifetimeWpm(races, accountId) : null;
       if (readAccountIdentity() !== accountId) return failed('account changed');
       const lifetimeWpm = lifetime ? lifetime.wpm : null;
       // A failed summary must report at once. A rendered page can still answer,
