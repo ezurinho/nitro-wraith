@@ -1634,11 +1634,32 @@
       }
       return failed(response.ok ? 'no average in the response' : `HTTP ${response.status}`);
     } catch (error) {
-      noteAccountAttempt({
-        stage: 'summary', url: '/api/v2/stats/summary',
-        error: error && error.name === 'AbortError' ? 'timeout' : 'network',
-      });
-      return failed(error && error.name === 'AbortError' ? 'timeout' : 'network');
+      const reason = error && error.name === 'AbortError' ? 'timeout' : 'network';
+      // The site's own profile is still a read of this account. A blocked or
+      // timed-out summary must not throw away the average and top the garage
+      // already saved: that was the silent path that left the panel empty.
+      const saved = readPersistedUser();
+      const avg = Number(saved && saved.wpm) || 0;
+      const top = Number(saved && saved.bestWpm) || 0;
+      if (avg > 0 && top > avg) {
+        accountStats = {
+          ...saved,
+          wpm: avg,
+          targetWpm: accountTarget(avg, top),
+          recovery: { average: avg, top, floor: null },
+          currentWpm: avg,
+          lifetimeWpm: null,
+          lifetime: null,
+          accuracy: saved.accuracy,
+          bestWpm: top,
+          races: saved.races,
+          source: 'persist:nt',
+        };
+        noteAccountAttempt({ stage: 'summary', url: '/api/v2/stats/summary', error: `${reason}; used persist:nt` });
+        return { ...accountStats, reason: null };
+      }
+      noteAccountAttempt({ stage: 'summary', url: '/api/v2/stats/summary', error: reason });
+      return failed(reason);
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -1875,8 +1896,12 @@
       disk.set(KEYS.calibrationAt, String(Date.now()));
       // One notice per failure, not per race: the first time and when the
       // backoff relaxes to 15 min. The manual refresh already logs its own line.
-      if (calibrationFailures === 1 || retryMs >= 15 * 60 * 1000) {
-        log(`Pace calibration: ${reason}; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Retrying in ${Math.round(retryMs / 60000)} min.`);
+      if (calibrationFailures === 1) {
+        const last = lastAccountAttempts[lastAccountAttempts.length - 1];
+        const detail = last
+          ? `${last.error || (last.status ? `HTTP ${last.status}` : 'no answer')} ${last.url || ''}`.trim()
+          : 'no attempt recorded';
+        log(`Account not read: ${reason} (${detail}). No target and no band. Retrying in ${Math.round(retryMs / 60000)} min.`);
       }
     } finally {
       if (readAccountIdentity() === accountId) disk.set(KEYS.calibrationVersion, VERSION);

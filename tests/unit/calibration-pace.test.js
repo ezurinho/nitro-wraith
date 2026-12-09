@@ -84,7 +84,7 @@ test('no average or no top means no target, never the 15 floor', () => {
   assert.equal(empty.floor, 0);
   assert.equal(empty.ceiling, 0);
   assert.equal(d.clampSessionTarget(50, 0, 0), 0);
-  assert.equal(d.finalTargetFor(198, 0, 230), 0);
+  assert.equal(d.finalTargetFor(0, 230), 0);
   assert.equal(d.sessionTargetFor(196, 0, 230, 0), 0);
   assert.equal(d.sessionTargetFor(196, 15, 0, 0), 0);
 });
@@ -92,8 +92,8 @@ test('no average or no top means no target, never the 15 floor', () => {
 test('a saved band cannot move the target', () => {
   const d = build();
   // The saved target is ignored: the account numbers decide every time.
-  assert.equal(d.finalTargetFor(15, 15, 230), 198);
-  assert.equal(d.finalTargetFor(76, 135, 230), 216);
+  assert.equal(d.finalTargetFor(15, 230), 198);
+  assert.equal(d.finalTargetFor(135, 230), 216);
   assert.equal(d.sessionTargetFor(15, 15, 230, 0), 198);
   assert.equal(d.sessionTargetFor(196, 135, 230, 0), 216);
 });

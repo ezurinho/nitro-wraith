@@ -99,7 +99,7 @@
   // the top share. A 135-average / 230-top account aimed at 76 because a stale
   // 61 band climbed 25% and the panel painted that midpoint; the rule now keeps
   // the account numbers in charge. Whole WPM only.
-  function finalTargetFor(target, average, top) {
+  function finalTargetFor(average, top) {
     // The account numbers decide; a saved band or a climb step cannot move it.
     return accountTarget(average, top);
   }
@@ -153,7 +153,7 @@
       return clampManualTarget(manual, top, average);
     }
     // The session target is the account formula, not a saved series value.
-    return clampSessionTarget(finalTargetFor(seriesTarget, average, top), average, top);
+    return clampSessionTarget(finalTargetFor(average, top), average, top);
   }
 
   // The race row is written before `session.races` advances. Once the counter
