@@ -630,6 +630,14 @@
   window.__ntaDebug.paceSignature = () => disk.get(`${KEYS.wpmSeries}:signature`, '');
   // The account card target (the row the user reported) is seeded so the
   // ceiling check sees it drop.
+  // Seed a whole account read in a fixture: the same path a real fetch uses.
+  window.__ntaDebug.setAccountRead = (wpm, top) => {
+    const result = applyCalibration({
+      wpm: Number(wpm), bestWpm: Number(top), accuracy: 97, source: 'debug', races: 0,
+    });
+    updatePanel(true);
+    return result;
+  };
   window.__ntaDebug.setAccountTarget = (wpm) => {
     // A fixture that pins the card target: seed the row if no read happened.
     if (!accountStats) accountStats = { wpm: 0, targetWpm: 0, source: 'debug' };

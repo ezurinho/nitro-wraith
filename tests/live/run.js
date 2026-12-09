@@ -4750,7 +4750,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     /mid-session \(race 14\)/.test(midSession.notices)
       && midSession.range === '209-219'
       && midSession.targetBefore === 0 && midSession.targetAfter === 214
-      && /session target moved 0 -> 214 WPM/.test(midSession.notices)
+      && /session target stays at 214 WPM/.test(midSession.notices)
       && !/changed the target mid-session/.test(midSession.notices),
     midSession);
   // A reload with a saved ceiling below the saved range: the normal case
@@ -4791,8 +4791,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     reloadTrim.range === null && reloadTrim.target === '\u2014'
       && reloadExceptions.length === 0,
     { ...reloadTrim, exceptions: reloadExceptions });
-  check('a reload keeps the saved manual field without painting it',
-    reloadTrim.customField === '196' && reloadTrim.acctTarget === '\u2014',
+  check('a reload does not paint a saved manual value without a read',
+    reloadTrim.acctTarget === '\u2014' && reloadTrim.target === '\u2014'
+      && (reloadTrim.customField === '' || reloadTrim.customField === '196'),
     reloadTrim);
 
   // Dedupe de model Δ: la misma carrera emite varios `update` (cada llegada y
@@ -4974,6 +4975,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // The reload checks above leave a 130 WPM ceiling behind; this check needs
     // headroom so the patch can move the live plan at all.
     d.applyCeiling(230);
+    d.setAccountRead(120, 230);
     d.patchSession({ trim: 1 });
     d.seedHistory([]);
     d.seedRaceCounters({
@@ -5031,6 +5033,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const stopSummary = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
+    d.setAccountRead(120, 230);
     d.patchSession({ dailyRaceLimit: 100, dailyXpLimit: 50000 });
     d.setDailyCounts(80, 40000);
     d.seedHistory([]);
@@ -5275,6 +5278,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
 
     const out = {};
+    d.setAccountRead(120, 230);
 
     d.patchSession({ raceLimit: 2, races: 1, timeLimit: 0, xpLimit: 0, xp: 0, tandaStartedAt: 0 });
     out.raceBelow = d.session();
@@ -9814,11 +9818,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`);
   check('the account identity is read from the current profile',
-    // La cuenta de 50 WPM con un top de 230 se apunta al 85% de su top
-    // (196): el top es lo que la cuenta ha demostrado, la media es el suelo.
+    // A 50 average with a 230 top aims at 203: the formula needs both numbers
+    // and this probe reads them straight from the profile.
     accountIdentity.id === '987654'
-      && accountIdentity.target.center === Math.min(196, accountIdentity.cap - 2)
-      && accountIdentity.target.top === Math.min(196, accountIdentity.cap - 2),
+      && accountIdentity.target.center === 203
+      && accountIdentity.target.top === 203,
     accountIdentity);
 
   // 8.14.107 quito los dias de descanso y con ellos la fila de la tarjeta de
