@@ -4688,8 +4688,15 @@ All of this only aims at believable statistics. It is your call and your risk.
   let calibrating = false;
   let calibrationProbeAt = 0;
 
+  let calibrationQueued = false;
+
   async function maybeCalibrate(force = false) {
-    if (calibrating) return;
+    // A race can end while a read is in flight. Do not drop that read: queue
+    // it and start it as soon as the current one frees the reader.
+    if (calibrating) {
+      if (force) calibrationQueued = true;
+      return;
+    }
     // Do not compete with a live race: the fetch waits for the typist to stop.
     if (session && session.typing) return;
 
@@ -4754,6 +4761,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (readAccountIdentity() === accountId) disk.set(KEYS.calibrationVersion, VERSION);
       calibrating = false;
       paintCalibration();
+      if (calibrationQueued) {
+        calibrationQueued = false;
+        setTimeout(() => maybeCalibrate(true), 0);
+      }
     }
   }
 
