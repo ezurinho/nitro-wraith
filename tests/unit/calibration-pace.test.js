@@ -85,8 +85,8 @@ test('no average or no top means no target, never the 15 floor', () => {
   assert.equal(empty.ceiling, 0);
   assert.equal(d.clampSessionTarget(50, 0, 0), 0);
   assert.equal(d.finalTargetFor(0, 230), 0);
-  assert.equal(d.sessionTargetFor(196, 0, 230, 0), 0);
-  assert.equal(d.sessionTargetFor(196, 15, 0, 0), 0);
+  assert.equal(d.sessionTargetFor(0, 230), 0);
+  assert.equal(d.sessionTargetFor(15, 0), 0);
 });
 
 test('a saved band cannot move the target', () => {
@@ -94,8 +94,8 @@ test('a saved band cannot move the target', () => {
   // The saved target is ignored: the account numbers decide every time.
   assert.equal(d.finalTargetFor(15, 230), 198);
   assert.equal(d.finalTargetFor(135, 230), 216);
-  assert.equal(d.sessionTargetFor(15, 15, 230, 0), 198);
-  assert.equal(d.sessionTargetFor(196, 135, 230, 0), 216);
+  assert.equal(d.sessionTargetFor(15, 230), 198);
+  assert.equal(d.sessionTargetFor(135, 230), 216);
 });
 
 test('the band sits around the target inside the account bounds', () => {
@@ -118,7 +118,7 @@ test('the band sits around the target inside the account bounds', () => {
   assert.equal(d.accountBand(135, 135), null);
 });
 
-test('a manual target stays inside the read account', () => {
+test('a manual value is bounded by the read account and never sets the target', () => {
   const d = build();
   assert.equal(d.clampManualTarget(119, 230, 135), 136);
   assert.equal(d.clampManualTarget(119, 62, 45), 62);
@@ -126,8 +126,8 @@ test('a manual target stays inside the read account', () => {
   assert.equal(d.clampManualTarget(140, 230, 135), 140);
   assert.equal(d.clampManualTarget(119, 230, 0), 0);
   assert.equal(d.clampManualTarget(119, 0, 135), 0);
-  assert.equal(d.sessionTargetFor(196, 135, 230, 119), 136);
-  assert.equal(d.sessionTargetFor(196, 135, 230, 0), 216);
+  // The formula decides even while a manual value is saved.
+  assert.equal(d.sessionTargetFor(135, 230), 216);
   const painted = d.boundRangeToTop({ min: 54, max: 66, center: 57 }, 62, 45);
   assert.equal(painted.min, 54);
   assert.equal(painted.max, 62);

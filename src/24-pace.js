@@ -147,12 +147,9 @@
   // One session target: the account formula decides the target, the saved
   // series only supplies a small deterministic offset (at most 3 WPM) so two
   // sessions do not aim at the same integer without leaving the account bounds.
-  function sessionTargetFor(seriesTarget, average, top, manualTarget = 0) {
-    const manual = Number(manualTarget);
-    if (Number.isFinite(manual) && manual > 0) {
-      return clampManualTarget(manual, top, average);
-    }
-    // The session target is the account formula, not a saved series value.
+  // The session target is the account formula. A series value or a manual
+  // number cannot replace it: both are inputs the account did not produce.
+  function sessionTargetFor(average, top) {
     return clampSessionTarget(finalTargetFor(average, top), average, top);
   }
 
