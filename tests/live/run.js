@@ -4771,6 +4771,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     w.localStorage.setItem('autoTyperCalibratedAccuracy', JSON.stringify({ min: 96, max: 96, center: 96 }));
     w.localStorage.setItem('autoTyperSessionCounters', JSON.stringify({
       races: 14,
+      paceLockAverage: 120,
+      paceLockTop: 230,
       sumRaces: 14,
       sumWpm: 1540,
       sumTarget: 1540,
