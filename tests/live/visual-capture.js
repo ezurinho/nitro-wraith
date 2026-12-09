@@ -730,13 +730,13 @@ async function capturePanelThemes(cdp, appUrl) {
     return { ready: true, theme: panel.dataset.theme, races: d.session().races };
   })()`);
   if (!seeded.ready) throw new Error('the panel is not ready for screenshots');
-  // El objetivo automatico depende de la calibracion de la cuenta y cambia
-  // entre corridas. La foto fija un valor manual para que el texto no sea una
-  // diferencia falsa; las pruebas de calibracion ya cubren el modo automatico.
+  // The screenshot target comes from the account it is showing. Clear any
+  // manual value first, then read the average and top the panel already has.
   await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
-    if (d && d.setCustomWpm) d.setCustomWpm(120);
-    if (d && d.setCustomAccuracy) d.setCustomAccuracy(98);
+    if (!d) return false;
+    if (d.setCustomWpm) d.setCustomWpm('');
+    if (d.setCustomAccuracy) d.setCustomAccuracy(98);
     d.paint(true);
     return true;
   })()`);
@@ -764,18 +764,36 @@ async function capturePanelThemes(cdp, appUrl) {
     await cdp.evaluate('(() => document.querySelector(\'iframe\').contentWindow.__ntaDebug.paint(true))()');
   }
 
-  // La serie de objetivos se sortea al arrancar; la foto fija 120 WPM y 98%
-  // para que el target no cambie entre runners. Se hace antes de la galeria
-  // de temas, que tambien pinta la tarjeta LIVE.
-  const pinned = await cdp.evaluate(`(() => {
+  // Pin the pace the account formula chose. An empty read has no target, so
+  // clear any old pin and show no target instead of inventing a fallback.
+  const visualTarget = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     if (!d || typeof d.pinTarget !== 'function') return null;
-    return d.pinTarget(120, 98);
+    const read = d.accountDump().read;
+    const average = Number(read && read.average);
+    const top = Number(read && read.top);
+    if (!(average > 0) || !(top > average)) {
+      if (d.clearPinTarget) d.clearPinTarget();
+      return { read, target: 0, pinned: null };
+    }
+    const target = Number(d.topPaceTarget(top, average));
+    if (!(target >= Math.ceil(average + 1) && target <= Math.floor(top))) {
+      return { read, target: 0, pinned: null };
+    }
+    return { read, target, pinned: d.pinTarget(target, 98) };
   })()`);
-  if (!pinned || pinned.wpm !== 120 || Math.round(pinned.accuracy) !== 98) {
-    throw new Error(`could not pin the visual target: ${JSON.stringify(pinned)}`);
+  if (!visualTarget) throw new Error('the visual target hooks are missing');
+  if (visualTarget.target) {
+    const pinned = visualTarget.pinned;
+    if (!pinned || pinned.wpm !== visualTarget.target
+        || Math.round(pinned.accuracy) !== 98) {
+      throw new Error(`could not pin the account target: ${JSON.stringify(visualTarget)}`);
+    }
+    pinnedTargetLabel = `${pinned.wpm} · ${pinned.accuracy.toFixed(1)}%`;
+  } else {
+    pinnedTargetLabel = null;
+    console.log('visual: account read has no average/top; no target is shown');
   }
-  pinnedTargetLabel = `${pinned.wpm} · ${pinned.accuracy.toFixed(1)}%`;
 
   // La galeria de temas tambien ensena la tarjeta LIVE. Se deja una carrera
   // viva con el mismo fixture que las vistas para que la captura no salga a
