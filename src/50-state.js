@@ -541,7 +541,6 @@
         paceTargetWpm: session.paceTargetWpm,
         paceLockAverage: session.paceLockAverage,
         paceLockTop: session.paceLockTop,
-        racePlanWpm: session.racePlanWpm,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -627,10 +626,6 @@
     const savedLockTop = Number(resumedCounters.paceLockTop);
     if (Number.isFinite(savedLockTop) && savedLockTop > 0) {
       session.paceLockTop = savedLockTop;
-    }
-    const savedRacePlan = Number(resumedCounters.racePlanWpm);
-    if (Number.isFinite(savedRacePlan) && savedRacePlan > 0) {
-      session.racePlanWpm = savedRacePlan;
     }
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {

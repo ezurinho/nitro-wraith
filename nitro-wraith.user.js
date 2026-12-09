@@ -7474,7 +7474,6 @@ function dayCurveAt(at = Date.now()) {
         paceTargetWpm: session.paceTargetWpm,
         paceLockAverage: session.paceLockAverage,
         paceLockTop: session.paceLockTop,
-        racePlanWpm: session.racePlanWpm,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -7560,10 +7559,6 @@ function dayCurveAt(at = Date.now()) {
     const savedLockTop = Number(resumedCounters.paceLockTop);
     if (Number.isFinite(savedLockTop) && savedLockTop > 0) {
       session.paceLockTop = savedLockTop;
-    }
-    const savedRacePlan = Number(resumedCounters.racePlanWpm);
-    if (Number.isFinite(savedRacePlan) && savedRacePlan > 0) {
-      session.racePlanWpm = savedRacePlan;
     }
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
@@ -17846,7 +17841,10 @@ function dayCurveAt(at = Date.now()) {
       ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`)
       : 'waiting for keys');
     if (panel.refs.raceRealisedNote) {
-      panel.refs.raceRealisedNote.dataset.state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+      const state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+      if (panel.refs.raceRealisedNote.dataset.state !== state) {
+        panel.refs.raceRealisedNote.dataset.state = state;
+      }
     }
     flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
