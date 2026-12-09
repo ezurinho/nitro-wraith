@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.14.200 — 2026-12-09
+
+- Bound the plan by the live ceiling.
+- Follow the formula in the last two live checks.
+- Seed a real read in the fixtures that need a target.
+- Move the live checks to the top formula.
+- Aim 15% of the gap below the account top.
+- Keep the pace math internal; block only the start.
+- Never paint a target the account was not read for.
+- Show the account accuracy on the first screen before a live sample.
+- Prove the five big numbers and drop the last gradients on paper.
+
 ## 8.14.199 — 2026-12-08
 
 - The average bounds the band centre, not its lower edge.
