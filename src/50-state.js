@@ -96,9 +96,8 @@
       profile && profile.targetWPM,
       accountPaceAverage,
       accountStats && accountStats.bestWpm,
-      calibratedRange && calibratedRange.center,
       customWpm()
-    ) || Math.max(Number(accountPaceAverage) || 0, Number(profile && profile.targetWPM) || 0),
+    ) || 0,
     paceAccuracy: clamp(
       Number(profile && profile.accuracyGoal) || 0,
       CONFIG.accuracy.min,

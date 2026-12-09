@@ -329,6 +329,9 @@
   // and reset when the account changes; the race frame reads it through the
   // session snapshot, never from a constant.
   let accountPaceAverage = 0;
+  // The top read with the average. Both are needed for a target: the formula
+  // lives between them, so a read without a top has no target either.
+  let accountPaceTop = 0;
   // When this session last read the signed-in account, and where the average
   // came from. No target is painted before this is set: the beginner floor is
   // a floor for a read person, not a number for an empty panel.
@@ -337,7 +340,9 @@
   let lastAccountAttempts = [];
 
   function hasAccountRead() {
-    return accountReadAt > 0 && Number(accountPaceAverage) > 0;
+    const avg = Number(accountPaceAverage) || 0;
+    const top = Number(accountPaceTop) || 0;
+    return accountReadAt > 0 && avg > 0 && top > avg;
   }
 
   function noteAccountAttempt(entry) {
@@ -416,6 +421,8 @@
     calibratedAccuracy = null;
     accountReadAt = 0;
     accountReadSource = '';
+    accountPaceAverage = 0;
+    accountPaceTop = 0;
     lastAccountAttempts = [];
     // The previous account's accuracy band cannot survive the switch either.
     CONFIG.accuracy.min = 88;
@@ -552,7 +559,9 @@
     const best = Number(top);
     if (!Number.isFinite(best) || best <= 0) return floor;
     const share = clamp(Number(CONFIG.calibration.ceilingTopShare) || 0.97, 0.5, 1);
-    return clamp(Math.round(best * share), floor, max);
+    // The target may sit on the top itself (228/230 plans 230), so the ceiling
+    // never lands below the top the account proved.
+    return clamp(Math.max(Math.round(best * share), Math.ceil(best)), floor, max);
   }
 
   // Applies the ceiling and saves it with the top it came from: on reload it is
@@ -565,7 +574,15 @@
   function clampCalibratedRangeToCeiling() {
     const cap = wpmInt(CONFIG.wpm.hardCap);
     if (!cap || !calibratedRange || calibratedRange.max <= cap - 1) return null;
-    const next = wpmRangeFor(Math.min(calibratedRange.center || cap, cap - 1));
+    // The band follows the account formula, not a band around the old centre.
+    const next = hasAccountRead()
+      ? accountBand(accountPaceAverage, accountPaceTop)
+      : null;
+    if (!next) {
+      calibratedRange = null;
+      disk.remove(KEYS.calibratedRange);
+      return null;
+    }
     if (!next || (next.min === calibratedRange.min && next.max === calibratedRange.max)) return null;
     const previous = calibratedRange;
     calibratedRange = next;
@@ -630,7 +647,12 @@
   // down.
   function applyCalibratedRange(value, options = {}) {
     const average = options.manual ? 0 : Number(options.average) || 0;
-    let range = wpmRangeFor(value, { average });
+    const top = options.manual ? 0 : Number(options.top) || 0;
+    // Automatic calibration is the account formula, not a band around a saved
+    // centre. A manual value keeps its symmetric band, bounded by the account.
+    let range = !options.manual && average > 0 && top > 0
+      ? accountBand(average, top)
+      : wpmRangeFor(value, { average });
     if (!range) return { applied: false, range: calibratedRange, blocked: false };
     const previous = calibratedRange && Number.isFinite(calibratedRange.center)
       ? calibratedRange.center : null;
@@ -646,7 +668,8 @@
       const capped = climbedCenter(previous, range.center, CONFIG.calibration.maxStepRatio);
       if (capped !== range.center) range = wpmRangeFor(capped) || range;
     }
-    range = boundRangeToTop(range, accountStats && accountStats.bestWpm, average);
+    range = boundRangeToTop(range, top || (accountStats && accountStats.bestWpm), average);
+    if (!range) return { applied: false, range: calibratedRange, blocked: false };
     calibratedRange = range;
     disk.set(KEYS.calibratedRange, JSON.stringify(range));
     return { applied: true, range, blocked: false };
@@ -877,18 +900,11 @@
     // a higher one. Before, this line overwrote 110-116 with an avgSpeed of 38
     // on every reload.
     const persisted = readPersistedUser();
-    // A band left by an older session is used only if it is plausible. A band
-    // built on the beginner floor (15-33 from a failed read) is discarded, not
-    // clamped, and nothing is painted from it until the account answers.
-    if (calibratedRange) {
-      const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
-      const savedCenter = Number(calibratedRange.center) || 0;
-      if (!(calibratedRange.min > floor) || savedCenter < floor * 1.5
-        || !(calibratedRange.max > calibratedRange.min)) {
-        calibratedRange = null;
-        disk.remove(KEYS.calibratedRange);
-      }
-    }
+    // A saved band is not a read. Drop it at boot, whatever its numbers: the
+    // panel shows no target and the engine waits until this page reads the
+    // account average and top. A 15-33 band from a failed read is gone with it.
+    calibratedRange = null;
+    disk.remove(KEYS.calibratedRange);
     if (CONFIG.calibration.auto && hasAccountRead()) {
       const manual = customWpm();
       if (manual) {
@@ -990,9 +1006,8 @@
   // session target on a smoothstep curve. The ramp key is the number of races
   // already counted, so a lost race does not skip a step.
   function sessionPaceStart() {
-    const saved = Number(session && session.paceStartWpm);
-    if (Number.isFinite(saved) && saved > 0) return saved;
-    if (Number.isFinite(accountPaceAverage) && accountPaceAverage > 0) return accountPaceAverage;
+    // The plan starts on the target. A saved start from an older session (the
+    // 15 floor) is not used.
     return sessionTargetWpm();
   }
 
@@ -1001,13 +1016,19 @@
   // during a race would move the plan under the ramp. The session snapshot is
   // the value the panel, the log and the engine all use until the next session.
   function sessionTargetWpm() {
-    const saved = Number(session && session.paceTargetWpm);
-    const target = Number.isFinite(saved) && saved > 0 ? saved : profile.targetWPM;
-    // A measured site ceiling wins over the account formula: once the site
-    // cannot accept the planned pace, the panel and the race plan stop
-    // claiming a number the site has already refused.
+    // The account formula is the target. A saved snapshot cannot keep an old
+    // number (a 15 floor, a band from another account) alive.
+    if (!hasAccountRead()) return 0;
+    const avg = Number(accountPaceAverage);
+    const manual = customWpm();
+    const base = manual > 0
+      ? clampManualTarget(manual, accountPaceTop, avg)
+      : accountTarget(avg, accountPaceTop);
+    // A measured site ceiling wins over the plan: once the site cannot accept
+    // the pace, the panel and the race plan stop claiming that number.
     const cap = Number(session && session.siteTargetCap);
-    return cap > 0 ? Math.min(Math.round(target), Math.round(cap)) : target;
+    if (!(cap > 0)) return base;
+    return clamp(Math.round(cap), Math.ceil(avg + 1), accountPaceTop);
   }
 
   function sessionTargetAccuracy() {
@@ -1195,7 +1216,6 @@
             profile.targetWPM,
             accountPaceAverage,
             accountStats && accountStats.bestWpm,
-            calibratedRange && calibratedRange.center,
             0
           );
           if (chosen) session.paceTargetWpm = chosen;
@@ -1487,7 +1507,10 @@
   async function fetchAccountStats(accountId = readAccountIdentity()) {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), CONFIG.calibration.timeoutMs) : null;
-    const failed = (reason) => ({ wpm: null, accuracy: null, reason });
+    const failed = (reason) => {
+      noteAccountAttempt({ stage: 'result', url: '/api/v2/stats/summary', error: reason });
+      return { wpm: null, accuracy: null, reason };
+    };
 
     try {
       let data = null;
@@ -1532,21 +1555,10 @@
           : persistedWpm > 0 ? 'persist:nt' : '';
       // A top under the average is not a ceiling.
       bestWpm = usableTop(bestWpm, wpm) || null;
-      // A read that collapses far below the accepted average for this account
-      // is corruption: keep the last good pace and show the read as rejected.
-      const known = readKnownPace(accountId);
-      if (suspiciousAverage(wpm, known && known.average)) {
-        const rejected = {
-          average: Math.round(Number(wpm)),
-          top: Math.round(Number(bestWpm) || 0),
-          known: Math.round(Number(known.average)),
-          at: Date.now(),
-        };
-        disk.set(KEYS.paceRejected, JSON.stringify(rejected));
-        if (accountStats) accountStats.rejected = rejected;
-        rejectedRead = rejected;
-        return { wpm: null, accuracy: null, reason: 'read rejected', rejected };
-      }
+      // A low average is not corruption: the target formula tolerates it (15
+      // average with a 230 top aims at 198). Only a missing number or a top
+      // under the average leaves no target. The old 70% rejection dropped real
+      // reads of a slower account and was why the panel had no number.
       rejectedRead = null;
       disk.remove(KEYS.paceRejected);
       const pace = effectivePaceCenter({ wpm, currentWpm, lifetimeWpm, bestWpm });
@@ -1619,7 +1631,7 @@
   // decides the width; the hard ceiling is applied there. Automatic calibration
   // only rises: a short average cannot erase a high target.
 
-  function applyCalibration(stats, options = {}) {
+  function applyCalibration(stats) {
     // A full read clears the previous error and the retry backoff.
     if (Number(stats && stats.wpm) > 0) {
       accountReadAt = Date.now();
@@ -1636,27 +1648,33 @@
     const manualWpm = customWpm();
     const manualAcc = customAccuracy();
     const pace = effectivePaceCenter(stats || {});
-    accountPaceAverage = pace.average || accountPaceAverage;
+    // The formula uses the average this read returned, not a recovery floor
+    // that another model derived from the top.
+    const readAverage = Number(stats && (stats.wpm || stats.currentWpm)) || 0;
+    accountPaceAverage = readAverage > 0 ? readAverage : (pace.average || accountPaceAverage);
     // The target comes from the account as it is now, not from the number saved
     // on disk: keeping the saved 111 with a 230 top was why the account never
     // reached its own top share. The manual override still wins.
     const accountTop = Number(stats && stats.bestWpm)
       || Number(stats && stats.recovery && stats.recovery.top)
       || 0;
-    // One rule for the number and the re-base, shared with boot. A rise follows
-    // the account at once; the 25% climb only remains for a drop, where the
-    // ratchet stops one slow read from rewriting the history.
-    const previousCenter = Number(calibratedRange && calibratedRange.center) || 0;
-    const step = calibrationStep(pace.center, previousCenter, pace.average, accountTop);
-    const target = manualWpm || step.target;
+    // Both numbers come from this read: a top under the average is discarded,
+    // and a read without a top leaves no target. No saved top fills in.
+    if (Number(stats && stats.wpm) > 0) {
+      accountPaceTop = usableTop(accountTop, accountPaceAverage);
+    }
+    // The account formula decides. A manual value still wins, but only inside
+    // the read account; nothing is painted without both numbers.
+    const target = manualWpm
+      ? clampManualTarget(manualWpm, accountTop, pace.average)
+      : accountTarget(pace.average, accountTop);
 
     if (target) {
-      // A new version changes the calibration formula: the saved range left by
-      // the old formula is re-based entirely on the first read. The manual
-      // override also skips the ratchet.
+      // No ratchet: the read decides, so the target can follow a lower average.
       const applied = applyCalibratedRange(target, {
-        allowLower: manualWpm > 0 || options.reBase === true || step.allowLower,
+        allowLower: true,
         average: manualWpm > 0 ? 0 : pace.average,
+        top: accountTop,
         manual: manualWpm > 0,
       });
       if (applied.range) {
@@ -1671,30 +1689,36 @@
         if (applied.applied) rememberKnownPace(pace.average, accountTop);
         if (applied.applied) {
           const top = Number(stats.bestWpm) > 0 ? `; top ${Number(stats.bestWpm).toFixed(0)} WPM` : '';
-          const recent = Number(stats.currentWpm) || 0;
-          const lifetime = Number(stats.lifetimeWpm) || 0;
-          const profileAverage = Number(stats.wpm) || Math.max(recent, lifetime) || 0;
-          const floor = Number(stats.recovery && stats.recovery.floor) || 0;
+          const profileAverage = Number(stats.wpm) || 0;
           const info = stats.lifetime;
           const provenance = info && info.rows
             ? `; ${info.rows} month${info.rows === 1 ? '' : 's'} / ${info.pages} page${info.pages === 1 ? '' : 's'}${info.stale ? ' cached' : ''}`
             : '';
-          const topTarget = Number(pace.top) || 0;
           const source = manualWpm
             ? 'manual override'
-            : topTarget > 0 && topTarget >= profileAverage
-              ? `${wpmInt(Number(CONFIG.calibration.topShare) * 100)}% of the ${wpmInt(stats.bestWpm)} WPM account top (short average ${wpmInt(profileAverage)})`
-              : floor > profileAverage + 0.5
-              ? `recovery floor from the ${Number(stats.bestWpm).toFixed(0)} WPM top (short average ${wpmInt(profileAverage)})`
-              : lifetime > recent + 0.5
-                ? `lifetime ${Math.round(lifetime)}; short profile ${Math.round(recent)}`
-                : 'account average';
+            : `${wpmInt(stats.bestWpm)} WPM top and ${wpmInt(profileAverage)} WPM average (top formula)`;
           const count = Number(stats.races) > 0 ? `, ${Number(stats.races).toLocaleString()} races` : '';
           log(`Pace auto-calibrated: ${wpmInt(target)} WPM target (${source}${top}${provenance}${count}) -> ${range.min}-${range.max} under a ${CONFIG.wpm.hardCap} WPM ceiling.`);
         } else if (applied.blocked) {
           log(`Pace kept at ${range.min}-${range.max}: the latest data would lower it to ${wpmInt(target)} WPM. Use custom WPM or clear the override to reset it; reload the page to try the re-base again.`);
         }
         setPaceProfile(paceProfile, { force: true });
+      }
+    }
+
+    if (!target) {
+      // A read without a usable average/top pair leaves no target: drop any band
+      // and the session plan that came from an older read.
+      if (calibratedRange) {
+        calibratedRange = null;
+        disk.remove(KEYS.calibratedRange);
+        const empty = paceRange();
+        CONFIG.wpm.min = empty.min;
+        CONFIG.wpm.max = empty.max;
+      }
+      if (session) {
+        session.paceTargetWpm = 0;
+        session.paceStartWpm = 0;
       }
     }
 
@@ -1746,23 +1770,13 @@
     // calibration center. The accuracy goal is clamped to the final band for
     // the same reason: the panel and the log must agree with the band.
     if (session) {
-      if (session.races === 0) {
-        const average = pace.average || accountPaceAverage;
-        if (average > 0) session.paceStartWpm = average;
-        const chosen = sessionTargetFor(
-          profile.targetWPM,
-          average,
-          stats && stats.bestWpm,
-          calibratedRange && calibratedRange.center,
-          manualWpm
-        );
-        if (chosen) session.paceTargetWpm = chosen;
-      } else {
-        const bounded = manualWpm
-          ? clampManualTarget(session.paceTargetWpm, stats && stats.bestWpm)
-          : clampSessionTarget(session.paceTargetWpm, accountPaceAverage, stats && stats.bestWpm);
-        if (bounded) session.paceTargetWpm = bounded;
-      }
+      // The plan starts on the target itself: there is no climb from the
+      // average to the formula, so the first race is the number on the panel.
+      const chosen = sessionTargetFor(
+        profile.targetWPM, pace.average, accountTop, manualWpm
+      );
+      session.paceTargetWpm = chosen;
+      session.paceStartWpm = chosen;
       session.paceAccuracy = clamp(
         session.paceAccuracy || profile.accuracyGoal,
         CONFIG.accuracy.min,
@@ -1830,7 +1844,7 @@
         return;
       }
       if (result.wpm || result.accuracy) {
-        applyCalibration(result, { reBase: versionChanged });
+        applyCalibration(result);
         return;
       }
       // A failure also marks the time: otherwise the heartbeat would retry

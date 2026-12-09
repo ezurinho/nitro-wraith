@@ -631,6 +631,8 @@
   // The account card target (the row the user reported) is seeded so the
   // ceiling check sees it drop.
   window.__ntaDebug.setAccountTarget = (wpm) => {
+    // A fixture that pins the card target: seed the row if no read happened.
+    if (!accountStats) accountStats = { wpm: 0, targetWpm: 0, source: 'debug' };
     if (!accountStats) return null;
     accountStats.targetWpm = Math.max(0, wpmInt(Number(wpm)) || 0);
     return accountStats.targetWpm;
@@ -4777,8 +4779,9 @@
     paintSeason();
     // The objective that is painted is THIS race (curve of the day and drift
     // included); the center of the session remains on the count card.
-    setText(panel.refs.target, raceWpm() > 0
-      ? `${raceWpm()} · ${Math.round(raceAccuracyGoal())}%`
+    const paintedTarget = sessionTargetWpm();
+    setText(panel.refs.target, paintedTarget > 0
+      ? `${paintedTarget} · ${Math.round(raceAccuracyGoal())}%`
       : '—');
     const runState = session.stopped ? 'stopped'
       : breaking ? 'break'

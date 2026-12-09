@@ -10448,7 +10448,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && ['all clear', '1 to review', '2 to review', '3 to review', '4 to review'].includes(safety.health.summary)
       && Boolean(safety.health.account) && Boolean(safety.health.afk)
       && Boolean(safety.health.update) && Boolean(safety.health.freeze)
-      && /Account|Review/.test(safety.health.note || ''),
+      && /Account|Review/i.test(safety.health.note || ''),
     safety);
 
   // The ceiling is hard and wins over the ratchet: when the account top
