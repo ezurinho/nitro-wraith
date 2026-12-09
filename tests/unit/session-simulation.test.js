@@ -107,8 +107,10 @@ function runProfile(profile) {
   const correction = average(CONFIG.humanize.correctionMs);
 
   for (let number = 1; number <= profile.races; number++) {
+    // The plan starts on the fixed target: there is no climb from the
+    // average, so the first race is the number on the panel.
     const planned = pace.sessionRampTarget(
-      profile.average,
+      sessionTarget,
       sessionTarget,
       number - 1,
       CONFIG.calibration.rampRaces
@@ -161,6 +163,7 @@ const PROFILES = [
   { name: '45/62', average: 45, top: 62, hardCap: 120, sessionHint: 57, races: 40, seed: 4562 },
   { name: '228/230 capped', average: 228, top: 230, hardCap: 223, sessionHint: 228, races: 40, seed: 228230 },
   { name: '131/230', average: 131, top: 230, hardCap: 223, sessionHint: 196, races: 40, seed: 131230 },
+  { name: '135/230', average: 135, top: 230, hardCap: 223, sessionHint: 216, races: 10, seed: 135230 },
 ];
 
 const results = PROFILES.map(runProfile);
@@ -203,5 +206,16 @@ for (const result of results) {
     }
   });
 }
+
+const fixed216 = results.find((result) => result.profile.name === '135/230');
+test('135/230: the fixed clock at 216 lands within 5%', () => {
+  assert.equal(fixed216.sessionTarget, 216);
+  const first = fixed216.races[0];
+  assert.equal(first.planned, 216);
+  assert.ok(
+    Math.abs(first.achieved - 216) <= 216 * 0.05,
+    `achieved ${first.achieved} against 216`
+  );
+});
 
 summary('session simulation');

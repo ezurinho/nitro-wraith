@@ -71,12 +71,13 @@
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero-grid">
-                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>live wpm</span></div>
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>realised</span></div>
                   <div class="hg"><b data-field="heroAvg">—</b><span>average</span></div>
                   <div class="hg"><b data-field="heroTarget">—</b><span>target</span></div>
-                  <div class="hg"><b data-field="heroBand">—</b><span>pace band</span></div>
+                  <div class="hg"><b data-field="heroBand">—</b><span>band</span></div>
                   <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
                 </div>
+                <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="races-line"><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
@@ -140,6 +141,8 @@
                   <div><b data-field="acctAvg">—</b><span>avg</span></div>
                   <div><b data-field="acctTarget">—</b><span>target</span></div>
                   <div><b data-field="acctTop">—</b><span>top</span></div>
+                  <div><b data-field="acctAcc">—</b><span>acc</span></div>
+                  <div><b data-field="acctSource">—</b><span>source</span></div>
                 </div>
                 <div class="rows">
                   <div class="row"><span>history</span><b data-field="acctHistory">—</b></div>

@@ -1029,17 +1029,20 @@
     // cannot keep a number the account did not produce.
     if (!hasAccountRead()) return 0;
     const avg = Number(accountPaceAverage);
-    const base = accountTarget(avg, accountPaceTop);
-    // A measured site ceiling and the live hard cap win over the plan: once the
-    // site cannot accept the pace, the panel and the race plan stop claiming
-    // that number. A cap at or under the average leaves no valid target.
-    const siteCap = Number(session && session.siteTargetCap);
+    // The target is fixed at the session start. A later read can change the
+    // average the panel shows, not the number the races are typed against.
+    const base = lockedSessionTarget(session && session.paceTargetWpm, avg, accountPaceTop);
     const hardCap = wpmInt(CONFIG.wpm.hardCap) || 0;
     let bounded = base;
-    if (siteCap > 0) bounded = Math.min(bounded, Math.round(siteCap));
+    // A measured site ceiling may hold the plan down, but never below 95% of
+    // the fixed target: one bad site row used to drop a 216 session to 25 and
+    // every later race planned that crawl. The fixed target wins that fight.
+    const siteCap = Number(session && session.siteTargetCap);
+    const siteFloor = Math.round(base * 0.95);
+    if (siteCap > 0 && siteCap >= siteFloor) bounded = Math.min(bounded, Math.round(siteCap));
     if (hardCap > 0) bounded = Math.min(bounded, hardCap);
     if (bounded < Math.ceil(avg + 1)) return 0;
-    return bounded === base ? base : Math.round(bounded);
+    return Math.round(bounded);
   }
 
   function sessionTargetAccuracy() {
@@ -1063,11 +1066,10 @@
   function raceWpmAt(base, drift) {
     const value = Number(base);
     if (!Number.isFinite(value) || value <= 0) return 0;
-    const floor = Math.max(1, wpmInt(CONFIG.calibration.minWpm) || 15);
     const hard = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    const siteCap = Number(session && session.siteTargetCap);
-    const cap = siteCap > 0 ? Math.min(hard, Math.round(siteCap)) : hard;
-    return clamp(Math.round(value + (Number(drift) || 0)), floor, cap);
+    // The plan holds within 5% of the target and never under the account
+    // average, even when the drift roll asks for a slow race.
+    return racePlanFor(value, accountPaceAverage, drift, CONFIG.calibration.minWpm, hard);
   }
 
   function plannedRaceWpmAt() {
@@ -1098,6 +1100,10 @@
 
   function raceWpm() {
     if (pinnedRaceTarget) return pinnedRaceTarget.wpm;
+    // The race plan is fixed at the green light and does not move while keys
+    // are typed, even if a calibration read lands in the middle.
+    const fixed = Number(session && session.racePlanWpm);
+    if (fixed > 0) return Math.round(fixed);
     return raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
   }
 
@@ -1136,8 +1142,9 @@
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
     session.raceAccDrift = accuracyOffsetFor(Math.random());
     session.raceAccPhase = Math.random();
+    session.racePlanWpm = raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
     return {
-      wpm: raceWpm(),
+      wpm: session.racePlanWpm,
       accuracy: raceAccuracyGoal(),
       wpmDrift: session.raceWpmDrift,
       accDrift: session.raceAccDrift,
@@ -1717,6 +1724,16 @@
       if (!(wpm > 0)) wpm = null;
       // A target exists only when both numbers come from the same read.
       const targetWpm = Number(bestWpm) > Number(wpm) ? accountTarget(wpm, bestWpm) : 0;
+      // A read that jumps by more than 20% from the first good read of this
+      // session is not this account's afternoon: reject it and keep the fixed
+      // target. A lifetime figure or a partial page used to move the plan here.
+      const lockAvg = Number(session && session.paceLockAverage);
+      const lockTop = Number(session && session.paceLockTop);
+      if (session && session.races > 0 && lockAvg > 0
+        && (!readCloseEnough(lockAvg, wpm) || (lockTop > 0 && bestWpm > 0 && !readCloseEnough(lockTop, bestWpm)))) {
+        log(`Account read rejected mid-session: ${Math.round(Number(wpm) || 0)} avg / ${Math.round(Number(bestWpm) || 0)} top differs by more than 20% from this session's first read ${lockAvg} avg / ${lockTop} top; keeping ${sessionTargetWpm()} WPM.`);
+        return { rejectedMidSession: true, reason: 'mid-session read rejected' };
+      }
       const recovery = {
         average: wpm || null,
         top: Number(bestWpm) > 0 ? Number(bestWpm) : null,
@@ -1904,8 +1921,14 @@
       // The plan starts on the target itself: there is no climb from the
       // average to the formula, so the first race is the number on the panel.
       const chosen = sessionTargetFor(accountPaceAverage, accountTop);
-      session.paceTargetWpm = chosen;
-      session.paceStartWpm = chosen;
+      // The first good read of the session fixes the target. A later read
+      // updates the account card, not the number the races type against.
+      if (!(Number(session.paceTargetWpm) > 0) || session.races === 0) {
+        session.paceTargetWpm = chosen;
+        session.paceStartWpm = chosen;
+        session.paceLockAverage = Number(accountPaceAverage) || 0;
+        session.paceLockTop = Number(accountTop) || 0;
+      }
       session.paceAccuracy = clamp(
         session.paceAccuracy || profile.accuracyGoal,
         CONFIG.accuracy.min,
@@ -1975,6 +1998,13 @@
         // One line, the rejected values, and no change to the pace the race
         // actually uses.
         log(`Account read rejected: ${result.rejected.average} WPM average is below 70% of the known ${result.rejected.known} for this account; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%.`);
+        paintCalibration();
+        updatePanel();
+        return;
+      }
+      if (result.rejectedMidSession) {
+        // fetchAccountStats already logged the reason. The session target and
+        // the account numbers stay as they were.
         paintCalibration();
         updatePanel();
         return;
@@ -2093,7 +2123,8 @@
       acctHistory, acctRead, calibrating, calibrationError, calibrationRetryAt,
       Number(accountStats && accountStats.targetWpm) || 0,
       Number(accountStats && accountStats.bestWpm) || 0,
-      Number(accountStats && accountStats.races) || 0].join('|');
+      Number(accountStats && accountStats.races) || 0,
+      String((accountStats && accountStats.source) || '')].join('|');
     if (panel.calSig === calSig) {
       paintAccuracyDelta();
       return;
@@ -2116,6 +2147,10 @@
       ? String(Math.round(Number(accountStats.targetWpm))) : '—');
     setText(panel.refs.acctTop, accountStats && Number(accountStats.bestWpm) > 0
       ? String(Math.round(Number(accountStats.bestWpm))) : '—');
+    setText(panel.refs.acctAcc, accountStats && Number(accountStats.accuracy) > 0
+      ? `${Math.round(Number(accountStats.accuracy))}%` : '—');
+    setText(panel.refs.acctSource, accountStats && accountStats.source
+      ? String(accountStats.source) : '—');
     setText(panel.refs.acctHistory, acctHistory);
     setText(panel.refs.acctRange, wpmText === '—' ? '—' : `${wpmText} wpm`);
     setText(panel.refs.acctHours, planHours);

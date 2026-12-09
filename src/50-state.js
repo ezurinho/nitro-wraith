@@ -101,6 +101,11 @@
       CONFIG.accuracy.min,
       CONFIG.accuracy.max
     ),
+    // The first good read of this session: a later read more than 20% away
+    // from it is rejected and the fixed target stays.
+    paceLockAverage: Number(accountPaceAverage) || 0,
+    paceLockTop: Number(accountStats && accountStats.bestWpm) || 0,
+    racePlanWpm: 0,       // fixed at the green light
     // The site's measured input ceiling. Set only after the delay floor is
     // reached twice below target; 0 means the planned target still stands.
     siteTargetCap: 0,
@@ -534,6 +539,9 @@
         carefulRaces: session.carefulRaces,
         paceStartWpm: session.paceStartWpm,
         paceTargetWpm: session.paceTargetWpm,
+        paceLockAverage: session.paceLockAverage,
+        paceLockTop: session.paceLockTop,
+        racePlanWpm: session.racePlanWpm,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -611,6 +619,18 @@
     const savedPaceTarget = Number(resumedCounters.paceTargetWpm);
     if (Number.isFinite(savedPaceTarget) && savedPaceTarget > 0) {
       session.paceTargetWpm = savedPaceTarget;
+    }
+    const savedLockAverage = Number(resumedCounters.paceLockAverage);
+    if (Number.isFinite(savedLockAverage) && savedLockAverage > 0) {
+      session.paceLockAverage = savedLockAverage;
+    }
+    const savedLockTop = Number(resumedCounters.paceLockTop);
+    if (Number.isFinite(savedLockTop) && savedLockTop > 0) {
+      session.paceLockTop = savedLockTop;
+    }
+    const savedRacePlan = Number(resumedCounters.racePlanWpm);
+    if (Number.isFinite(savedRacePlan) && savedRacePlan > 0) {
+      session.racePlanWpm = savedRacePlan;
     }
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {

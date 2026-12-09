@@ -1482,7 +1482,29 @@
         .v-stats .prog,
         .v-stats .rhythm,
         .v-stats .spark,
+        .v-stats .ghost,
         .v-stats .live-card .rows { display: none; }
+        /* Simple, hand-made layout: one race block and one account block. */
+        .v-stats .live-card,
+        .v-stats .account-card {
+          background: var(--card);
+          border: 1px solid var(--line);
+          box-shadow: none;
+          border-radius: 6px;
+        }
+        .v-stats .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .v-stats .hero-grid .hg:nth-child(2),
+        .v-stats .hero-grid .hg:nth-child(5) { display: none; }
+        .v-stats .hg-live { grid-column: auto; }
+        .v-stats .hg-live b { font-size: 26px; color: var(--ink); }
+        .v-stats .hg b { font-size: 22px; }
+        .v-stats .race-note {
+          margin: 6px 2px 2px;
+          font: 500 11px/1.4 var(--font-ui);
+          color: var(--dim);
+        }
+        .v-stats .race-note[data-state="warn"] { color: #e0a33a; }
+        .v-stats .race-note[data-state="ok"] { color: #74b87a; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;

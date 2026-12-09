@@ -29,6 +29,9 @@ function build(overrides = {}) {
     'accountTarget',
     'accountBand',
     'statsFromText',
+    'lockedSessionTarget',
+    'readCloseEnough',
+    'racePlanFor',
     'wpmRangeFor',
     'topPaceTarget',
     'recoveryPaceFloor',
@@ -128,6 +131,27 @@ test('the page labels are parsed, not guessed', () => {
   const unitLine = d.statsFromText('AVERAGE\nWPM\n135\nBEST\nWPM\n230');
   assert.equal(unitLine.find((item) => item.kind === 'average').value, 135);
   assert.equal(unitLine.find((item) => item.kind === 'top').value, 230);
+});
+
+test('the session target stays fixed when a later read differs', () => {
+  const d = build();
+  assert.equal(d.lockedSessionTarget(216, 135, 230), 216);
+  assert.equal(d.lockedSessionTarget(216, 60, 230), 216);
+  assert.equal(d.lockedSessionTarget(0, 135, 230), 216);
+  assert.equal(d.readCloseEnough(135, 155), true);
+  assert.equal(d.readCloseEnough(135, 170), false);
+  assert.equal(d.readCloseEnough(230, 180), false);
+});
+
+test('no race plans under the average and a 25 never appears for 216', () => {
+  const d = build();
+  assert.equal(d.racePlanFor(216, 135, 0), 216);
+  assert.equal(d.racePlanFor(216, 135, -10), 206);
+  assert.equal(d.racePlanFor(216, 135, -120), 205);
+  assert.equal(d.racePlanFor(216, 135, -200, 15, 223), 205);
+  assert.ok(d.racePlanFor(216, 135, -200) >= 136);
+  assert.equal(d.racePlanFor(62, 60, -9), 61);
+  assert.equal(d.racePlanFor(0, 135, 0), 0);
 });
 
 test('the band sits around the target inside the account bounds', () => {

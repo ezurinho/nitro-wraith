@@ -150,6 +150,9 @@
     const target = sessionTargetFor(average, top);
     session.paceStartWpm = target || 0;
     session.paceTargetWpm = target || 0;
+    session.paceLockAverage = average;
+    session.paceLockTop = Number(top) || 0;
+    session.racePlanWpm = 0;
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
     fatigueAt = Date.now();   // fatigue counts from the block start
     saveCounters();
