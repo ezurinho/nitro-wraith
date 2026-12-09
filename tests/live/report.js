@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Informe del historico de pasadas (tests/live/live-history.csv).
+ * Pass history report (tests/live/live-history.csv).
  *
  *   npm run live:history
  *   npm run live:history -- --limit 5
@@ -9,19 +9,19 @@
  *   npm run live:history -- --since "11-02"
  *   npm run live:history -- --compare "11-02 11:00" "11-02 12:00"
  *   npm run live:history -- --compare last
- *   LIVE_CSV=C:\\otro\\live-history.csv npm run live:history
+ *   LIVE_CSV=C:\\other\\live-history.csv npm run live:history
  *
- * Imprime las ultimas pasadas de la mas nueva a la mas vieja, con la media de
- * `model delta`, su desviacion, el rango y cuantas muestras se salieron de la
- * banda. Cada pasada con `outside > 0` lleva `WARN`.
+ * Prints the latest passes, newest first, with the mean of `model delta`, its
+ * standard deviation, the range and how many samples fell outside the band.
+ * Each pass with `outside > 0` carries `WARN`.
  *
- * La fila `Tendencia` compara la ultima pasada con la media de las anteriores
- * y avisa cuando la deriva pasa de +-0.5 pts, el mismo umbral que la tarjeta
- * Live passes del panel. `formatHistory()` es lo que usa tambien `npm run live`
- * para imprimir el informe al terminar una pasada.
+ * The `Trend` row compares the last pass with the mean of the previous ones
+ * and warns when the drift passes +-0.5 pts, the same threshold as the panel's
+ * Live passes card. `formatHistory()` is also what `npm run live` uses to
+ * print the report after a pass.
  *
- * Sale con 1 si no hay archivo, si la cabecera no es la del historico, si no
- * queda ninguna fila legible o si `--compare` no resuelve sus dos fechas.
+ * Exits with 1 if there is no file, if the header is not the history header,
+ * if no readable row remains, or if `--compare` cannot resolve its two dates.
  */
 
 const fs = require('fs');
@@ -59,7 +59,7 @@ function parseAt(iso) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// Fecha local corta; una fecha ilegible se deja tal cual en vez de inventarse.
+// Short local date; an illegible date is left as is rather than invented.
 function shortStamp(iso) {
   const date = parseAt(iso);
   if (!date) return String(iso).slice(0, 16);
@@ -72,8 +72,8 @@ function longStamp(iso) {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
-// Claves con las que `--compare` reconoce una pasada: ISO completo, fecha y
-// hora local, y solo el dia. Se comparan por prefijo.
+// Keys with which `--compare` recognizes a pass: complete ISO, date and
+// local time, and only the day. They are compared by prefix.
 function matchKeys(iso) {
   const long = longStamp(iso);
   const keys = [
@@ -91,10 +91,10 @@ function plural(count, one, many) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-// Fecha del argumento -> instante local. Acepta ISO completo, `YYYY-MM-DD`,
-// `YYYY-MM-DD HH:mm`, `MM-DD HH:mm` (ano actual) y ventanas relativas como
-// `7d`, `12h` o `30m`, contadas desde ahora. Una fecha sin formato conocido se
-// deja a Date; si tampoco la entiende, devuelve null.
+// Argument date -> local instant. Accepts full ISO, `YYYY-MM-DD`,
+// `YYYY-MM-DD HH:mm`, `MM-DD HH:mm` (current year) and relative windows like
+// `7d`, `12h` or `30m`, counted from now. A date with no known format is
+// leaves Date; if it doesn't understand it either, it returns null.
 function localDate(year, month, day, hours = '0', minutes = '0') {
   const y = Number(year);
   const mo = Number(month);
@@ -146,7 +146,7 @@ function parseDateArg(text) {
   return Number.isNaN(fallback.getTime()) ? null : fallback;
 }
 
-// Ventana de `--since`: se queda con las pasadas en o despues del corte.
+// `--since` window: keeps the passes on or after the cut.
 function filterSince(rows, since) {
   if (!since) return rows;
   const cutoff = new Date(since.at).getTime();
@@ -156,7 +156,7 @@ function filterSince(rows, since) {
   });
 }
 
-// `--user`: la cuenta del CSV, sin distinguir mayusculas.
+// `--user`: The CSV count, not case sensitive.
 function filterUser(rows, user) {
   if (!user) return rows;
   const needle = String(user).toLowerCase();
@@ -169,25 +169,25 @@ function applyFilters(rows, { since = null, user = null } = {}) {
 
 function noWindowError({ since = null, user = null } = {}) {
   const bits = [];
-  if (user) bits.push(`de "${user}"`);
-  if (since) bits.push(`desde ${since.label}`);
-  return `no hay ninguna pasada ${bits.join(' ')}`.trim();
+  if (user) bits.push(`for "${user}"`);
+  if (since) bits.push(`since ${since.label}`);
+  return `no passes ${bits.join(' ')}`.trim();
 }
 
-// Cuentas distintas del archivo, ordenadas. No depende de `--user`: el filtro
-// recorta las pasadas, no la lista de cuentas que trae el historico.
+// Accounts other than the file, sorted. Does not depend on `--user`: the filter
+// Cut out the passes, not the list of accounts that the history brings.
 function accountsOf(rows) {
   return [...new Set(rows.map((row) => String(row.user || '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
 }
 
-// Cabecera de la ventana: usuario y fecha, con cuantas pasadas quedan del archivo.
+// Window header: user and date, with how many passes are left of the file.
 function filterLine(parsed, rows, since, user) {
   const bits = [];
-  if (user) bits.push(`Usuario ${user}`);
-  if (since) bits.push(`Desde ${since.label}`);
+  if (user) bits.push(`User ${user}`);
+  if (since) bits.push(`Since ${since.label}`);
   if (!bits.length) return null;
-  return `${bits.join(' · ')} · ${rows.length} de ${plural(parsed.rows.length, 'pasada', 'pasadas')}`;
+  return `${bits.join(' · ')} · ${rows.length} of ${plural(parsed.rows.length, 'pass', 'passes')}`;
 }
 
 function passJson(row) {
@@ -224,9 +224,9 @@ function trendOf(rows) {
   };
 }
 
-// Racha final: pasadas seguidas cuya media se separa de la media de las que
-// la preceden. Es la misma cuenta que el panel, pero sobre toda la ventana
-// del informe; dos seguidas ya no son una pasada rara.
+// Final streak: consecutive passes whose average is separated from the average of which
+// they precede it. It is the same calculation as the panel, but over the entire window
+// of the report; two in a row are no longer a rare occurrence.
 function streakOf(rows) {
   if (rows.length < 2) return null;
 
@@ -242,9 +242,9 @@ function streakOf(rows) {
   return drifts.length >= 2 ? { count: drifts.length, drifts } : null;
 }
 
-// WPM oficial del paquete de meta frente al modelo. Solo lo manda `npm run
-// live`, que es quien acaba de leer el historial del userscript; el informe
-// del CSV (`live:history`) lo deja en null en vez de inventarlo.
+// Official WPM meta package vs. model. It is only sent by `npm run
+// live`, which has just read the userscript history; the report
+// of the CSV (`live:history`) leaves it null instead of inventing it.
 function serverWpmSummary(rows) {
   if (!Array.isArray(rows)) return null;
 
@@ -302,24 +302,24 @@ function listing(parsed, { file, limit, since = null, user = null, season = null
     passes: shown.map(passJson),
   };
 
-  const lines = [`Nitro Type · histórico de pasadas (${file})`];
+  const lines = [`Nitro Type · pass history (${file})`];
   const filter = filterLine(parsed, rows, since, user);
   if (filter) lines.push(filter);
   if (season) {
     const bits = [season.name, season.tier, season.xp, season.next, season.pace, season.ends].filter(Boolean);
-    lines.push(`Temporada: ${bits.join(' · ')}`);
+    lines.push(`Season: ${bits.join(' · ')}`);
   }
   lines.push('');
 
   lines.push([
     pad('#', 3),
-    pad('fecha', 12),
-    pad('carreras', 9, 'right'),
-    pad('muestras', 9, 'right'),
-    pad('media', 9, 'right'),
+    pad('date', 12),
+    pad('races', 9, 'right'),
+    pad('samples', 9, 'right'),
+    pad('mean', 9, 'right'),
     pad('sd', 6, 'right'),
-    pad('rango', 16, 'right'),
-    pad('fuera', 7, 'right'),
+    pad('range', 16, 'right'),
+    pad('out', 7, 'right'),
     '',
   ].join(' ').trimEnd());
 
@@ -338,39 +338,39 @@ function listing(parsed, { file, limit, since = null, user = null, season = null
     ].join(' ').trimEnd());
   }
 
-  const unreadable = parsed.bad ? ` · ${parsed.bad} fila(s) ilegible(s)` : '';
+  const unreadable = parsed.bad ? ` · ${parsed.bad} unreadable row(s)` : '';
   lines.push('');
-  lines.push(`${shown.length} de ${plural(rows.length, 'pasada', 'pasadas')} · última ${shortStamp(last.at)}`
-    + ` · ${outside} con muestras fuera de banda${unreadable}`);
+  lines.push(`${shown.length} of ${plural(rows.length, 'pass', 'passes')} · latest ${shortStamp(last.at)}`
+    + ` · ${outside} with samples outside the band${unreadable}`);
 
-  // Antes del retorno de "una sola pasada": el WPM oficial de esa carrera
-  // también tiene que salir en el primer informe.
+  // Before the return of "one pass": the official WPM of that race
+  // It also has to appear in the first report.
   const official = data.server_wpm;
   if (official) {
-    const label = official.sources.length === 1 ? official.sources[0] : 'media';
-    lines.push(`WPM oficial: ${label} ${official.mean_official.toFixed(1)}`
+    const label = official.sources.length === 1 ? official.sources[0] : 'mean';
+    lines.push(`Official WPM: ${label} ${official.mean_official.toFixed(1)}`
       + ` · model ${official.mean_model.toFixed(1)} (${signed(official.mean_delta, 1)})`
-      + ` · ${plural(official.races, 'carrera', 'carreras')}`
+      + ` · ${plural(official.races, 'race', 'races')}`
       + (official.sources.length > 1 ? ` · ${official.sources.join('/')}` : ''));
   }
 
   if (!trend) {
-    lines.push('Tendencia: hace falta otra pasada para comparar.');
+    lines.push('Trend: one more pass is needed to compare.');
     return { data, lines };
   }
 
-  lines.push(`Tendencia: ${signed(trend.mean, 2)} vs ${signed(trend.previous, 2)} de las ${rows.length - 1} anteriores`
-    + ` (${signed(trend.delta, 2)}) · ${trend.warn ? 'AVISO' : 'ok'}`);
+  lines.push(`Trend: ${signed(trend.mean, 2)} vs ${signed(trend.previous, 2)} of the previous ${rows.length - 1}`
+    + ` (${signed(trend.delta, 2)}) · ${trend.warn ? 'WARN' : 'ok'}`);
   if (trend.warn) {
-    lines.push(`El modelo se separó ${Math.abs(trend.delta).toFixed(2)} pts de la media: revisa el histórico antes de fiarte de una sola pasada.`);
+    lines.push(`The model moved ${Math.abs(trend.delta).toFixed(2)} pts from the mean: review the history before trusting one pass.`);
   }
 
   const streak = data.streak;
   if (streak) {
-    lines.push(`Racha: ${streak.count} seguidas fuera de ±${DRIFT_PTS} pts `
-      + `(${streak.drifts.map((item) => signed(item.drift, 2)).join(', ')}) · AVISO`);
+    lines.push(`Streak: ${streak.count} in a row outside ±${DRIFT_PTS} pts `
+      + `(${streak.drifts.map((item) => signed(item.drift, 2)).join(', ')}) · WARN`);
   } else {
-    lines.push('Racha: ninguna de dos seguidas fuera de la banda.');
+    lines.push('Streak: no two in a row outside the band.');
   }
 
   return { data, lines };
@@ -384,12 +384,12 @@ function findPasses(rows, selector) {
 
 function matchError(selector, matches, rows) {
   if (!matches.length) {
-    return `no encontré ninguna pasada para "${selector}". `
-      + `Disponibles: ${rows.map((row) => shortStamp(row.at)).join(' · ')}.`;
+    return `no pass found for "${selector}". `
+      + `Available: ${rows.map((row) => shortStamp(row.at)).join(' · ')}.`;
   }
 
-  return `"${selector}" coincide con ${matches.length} pasadas `
-    + `(${matches.map((row) => shortStamp(row.at)).join(' · ')}); afina la fecha.`;
+  return `"${selector}" matches ${matches.length} passes `
+    + `(${matches.map((row) => shortStamp(row.at)).join(' · ')}); narrow the date.`;
 }
 
 function comparison(parsed, first, second, { file, since = null, user = null }) {
@@ -422,22 +422,22 @@ function comparison(parsed, first, second, { file, since = null, user = null }) 
     same: a.at === b.at,
   };
 
-  const describe = (label, row) => `  ${label}  ${shortStamp(row.at)} · ${plural(row.races, 'carrera', 'carreras')}`
-    + ` · media ${signed(row.mean, 2)} · sd ${row.sd.toFixed(2)}`
-    + ` · ${signed(row.min, 1)}..${signed(row.max, 1)} · ${row.outside}/${row.samples} fuera`;
+  const describe = (label, row) => `  ${label}  ${shortStamp(row.at)} · ${plural(row.races, 'race', 'races')}`
+    + ` · mean ${signed(row.mean, 2)} · sd ${row.sd.toFixed(2)}`
+    + ` · ${signed(row.min, 1)}..${signed(row.max, 1)} · ${row.outside}/${row.samples} out`;
 
-  const lines = [`Comparación de pasadas (${file})`];
+  const lines = [`Pass comparison (${file})`];
   const filter = filterLine(parsed, rows, since, user);
   if (filter) lines.push(filter);
   lines.push('', describe('A', a), describe('B', b), '');
   const row = (label, value, suffix = '') => `  ${pad(label, 10)} ${pad(value, 7, 'right')}${suffix}`;
 
-  lines.push(row('Δ media', signed(diff.mean, 2), ' pts  (B - A)'));
+  lines.push(row('Δ mean', signed(diff.mean, 2), ' pts  (B - A)'));
   lines.push(row('Δ sd', signed(diff.sd, 2)));
-  lines.push(row('Δ carreras', signedInt(diff.races)));
-  lines.push(row('Δ muestras', signedInt(diff.samples)));
-  lines.push(row('Δ fuera', signedInt(diff.outside)));
-  if (data.same) lines.push('', '  (la misma pasada)');
+  lines.push(row('Δ races', signedInt(diff.races)));
+  lines.push(row('Δ samples', signedInt(diff.samples)));
+  lines.push(row('Δ out', signedInt(diff.outside)));
+  if (data.same) lines.push('', '  (the same pass)');
 
   return { data, lines };
 }
@@ -446,12 +446,12 @@ function isLastSelector(value) {
   return /^(last|latest|ultima|última)$/i.test(String(value || '').trim());
 }
 
-// `--compare last`: la ultima pasada contra la media de las anteriores, con
-// la misma banda de deriva que la fila Tendencia.
+// `--compare last`: the last pass against the average of the previous ones, with
+// the same drift band as the Trend row.
 function averageComparison(parsed, { file, since = null, user = null }) {
   const rows = applyFilters(parsed.rows, { since, user });
   if (rows.length < 2) {
-    return { error: 'hace falta más de una pasada para comparar con la media' };
+    return { error: 'more than one pass is needed to compare with the mean' };
   }
 
   const last = rows[rows.length - 1];
@@ -489,41 +489,41 @@ function averageComparison(parsed, { file, since = null, user = null }) {
     warn: Math.abs(last.mean - mean) > DRIFT_PTS,
   };
 
-  const lines = [`Comparación con la media (${file})`];
+  const lines = [`Comparison with the mean (${file})`];
   const filter = filterLine(parsed, rows, since, user);
   if (filter) lines.push(filter);
   lines.push('');
-  lines.push(`  última  ${shortStamp(last.at)} · ${plural(last.races, 'carrera', 'carreras')}`
-    + ` · media ${signed(last.mean, 2)} · sd ${last.sd.toFixed(2)}`
-    + ` · ${signed(last.min, 1)}..${signed(last.max, 1)} · ${last.outside}/${last.samples} fuera`);
-  lines.push(`  media   ${previous.length} anteriores · media ${signed(mean, 2)} · sd ${sd.toFixed(2)}`
-    + ` · ${signed(min, 1)}..${signed(max, 1)} · ${outside} fuera`);
+  lines.push(`  latest  ${shortStamp(last.at)} · ${plural(last.races, 'race', 'races')}`
+    + ` · mean ${signed(last.mean, 2)} · sd ${last.sd.toFixed(2)}`
+    + ` · ${signed(last.min, 1)}..${signed(last.max, 1)} · ${last.outside}/${last.samples} out`);
+  lines.push(`  mean    ${previous.length} previous · mean ${signed(mean, 2)} · sd ${sd.toFixed(2)}`
+    + ` · ${signed(min, 1)}..${signed(max, 1)} · ${outside} out`);
   lines.push('');
 
   const row = (label, value, suffix = '') => `  ${pad(label, 10)} ${pad(value, 7, 'right')}${suffix}`;
-  lines.push(row('Δ media', signed(data.diff.mean, 2), ' pts  (última - media)'));
+  lines.push(row('Δ mean', signed(data.diff.mean, 2), ' pts  (latest - mean)'));
   lines.push(row('Δ sd', signed(data.diff.sd, 2)));
-  lines.push(row('Δ fuera', signedInt(data.diff.outside)));
+  lines.push(row('Δ out', signedInt(data.diff.outside)));
   if (data.warn) {
-    lines.push('', `AVISO: la última pasada está a ${Math.abs(data.diff.mean).toFixed(2)} pts de la media`
+    lines.push('', `WARN: the latest pass is ${Math.abs(data.diff.mean).toFixed(2)} pts from the mean`
       + ` (banda ±${DRIFT_PTS}).`);
   }
 
   return { data, lines };
 }
 
-// Texto del CSV -> informe listo para imprimir. No imprime ni sale: el CLI y
-// `npm run live` comparten esta lectura.
+// CSV text -> print-ready report. Does not print or output: the CLI and
+// `npm run live` share this reading.
 function formatHistory(text, {
   file = DEFAULT_CSV, limit = DEFAULT_LIMIT, since = null, user = null, season = null, wpm = null,
 } = {}) {
   const parsed = parseHistory(text);
 
-  if (parsed.error === 'empty') return { error: `${file} está vacío` };
+  if (parsed.error === 'empty') return { error: `${file} is empty` };
   if (parsed.error === 'header') {
-    return { error: `${file} no trae la cabecera del histórico (faltan: ${parsed.missing.join(', ')})` };
+    return { error: `${file} does not have the history header (missing: ${parsed.missing.join(', ')})` };
   }
-  if (!parsed.rows.length) return { error: `${file} no tiene ninguna pasada legible` };
+  if (!parsed.rows.length) return { error: `${file} has no readable pass` };
 
   return listing(parsed, { file, limit, since, user, season, wpm });
 }
@@ -554,8 +554,8 @@ function parseArgs(argv) {
   const compareAt = argv.indexOf('--compare');
   let compare = null;
   if (compareAt >= 0) {
-    // Un valor que empieza por `--` es la siguiente bandera, no una fecha:
-    // `--compare last --user Ana` tiene una sola fecha y va contra la media.
+    // A value starting with `--` is the following flag, not a date:
+    // `--compare last --user Ana` has only one date and goes against the average.
     const first = argv[compareAt + 1];
     const second = argv[compareAt + 2];
     compare = {
@@ -587,7 +587,7 @@ function main() {
   const file = process.env.LIVE_CSV || DEFAULT_CSV;
 
   if (!fs.existsSync(file)) {
-    fail(`no existe ${file}\nEjecuta \`npm run live\` para añadir la primera pasada, o apunta LIVE_CSV al histórico.`);
+    fail(`no such file: ${file}\nRun \`npm run live\` to add the first pass, or point LIVE_CSV at the history.`);
     return;
   }
 
@@ -595,28 +595,28 @@ function main() {
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
-    fail(`no se pudo leer ${file}: ${error.message}`);
+    fail(`could not read ${file}: ${error.message}`);
     return;
   }
 
   if (compare && !compare.first) {
-    fail('--compare necesita dos fechas: npm run live:history -- --compare "11-02 11:00" "11-02 12:00"');
+    fail('--compare needs two dates: npm run live:history -- --compare "11-02 11:00" "11-02 12:00"');
     return;
   }
   if (compare && !compare.second && !isLastSelector(compare.first)) {
-    fail('--compare necesita dos fechas o `--compare last`: npm run live:history -- --compare last');
+    fail('--compare needs two dates or `--compare last`: npm run live:history -- --compare last');
     return;
   }
 
   let since = null;
   if (sinceArg) {
     if (!sinceArg.value) {
-      return fail('--since necesita una fecha: npm run live:history -- --since "11-02"');
+      return fail('--since needs a date: npm run live:history -- --since "11-02"');
     }
 
     const cutoff = parseDateArg(sinceArg.value);
     if (!cutoff) {
-      return fail(`no entiendo la fecha "${sinceArg.value}". Usa 2026-11-02, "11-02 17:04", un ISO completo o una ventana como "7d".`);
+      return fail(`cannot read the date "${sinceArg.value}". Use 2026-11-02, "11-02 17:04", a full ISO date or a window such as "7d".`);
     }
 
     since = {
@@ -629,24 +629,24 @@ function main() {
   let user = null;
   if (userArg) {
     if (!userArg.value) {
-      return fail('--user necesita un nombre: npm run live:history -- --user idkgng');
+      return fail('--user needs a name: npm run live:history -- --user idkgng');
     }
     user = userArg.value.trim();
   }
 
   const parsed = parseHistory(text);
   if (parsed.error === 'empty') {
-    return fail(`${file} está vacío\nEjecuta \`npm run live\` para añadir la primera pasada.`);
+    return fail(`${file} is empty\nRun \`npm run live\` to add the first pass.`);
   }
   if (parsed.error === 'header') {
-    return fail(`${file} no trae la cabecera del histórico (faltan: ${parsed.missing.join(', ')})\nEjecuta \`npm run live\` para añadir la primera pasada.`);
+    return fail(`${file} does not have the history header (missing: ${parsed.missing.join(', ')})\nRun \`npm run live\` to add the first pass.`);
   }
   if (!parsed.rows.length) {
-    return fail(`${file} no tiene ninguna pasada legible\nEjecuta \`npm run live\` para añadir la primera pasada.`);
+    return fail(`${file} has no readable pass\nRun \`npm run live\` to add the first pass.`);
   }
   if ((since || user) && !applyFilters(parsed.rows, { since, user }).length) {
     const latest = parsed.rows[parsed.rows.length - 1];
-    return fail(`${noWindowError({ since, user })}.\nLa más reciente es ${shortStamp(latest.at)}.`);
+    return fail(`${noWindowError({ since, user })}.\nThe latest is ${shortStamp(latest.at)}.`);
   }
 
   let report;

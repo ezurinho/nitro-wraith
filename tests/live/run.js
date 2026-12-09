@@ -1,18 +1,17 @@
 'use strict';
 
 /*
- * Banco de pruebas en vivo del userscript.
+ * Live userscript testbench.
  *
- * Levanta un servidor local, arranca un Chrome headless con un perfil temporal
- * limpio, carga el userscript dentro de un iframe `/race/` (que es el unico
- * marco donde vive el panel) y comprueba lo que no se puede ver con un `node
- * --check`: el CSV, la vuelta desde bfcache, los tres topes y el aviso de
- * calibracion a mitad de sesion.
+ * Start a local server, start headless Chrome with a clean temporary profile,
+ * load the userscript inside a `/race/` iframe (the only frame where the panel
+ * lives) and check what `node --check` cannot see: the CSV, the return from
+ * bfcache, the three stops and the mid-session calibration warning.
  *
- * Sin dependencias: Chrome y el WebSocket nativo de Node 22+.
+ * No dependencies: Chrome and the native WebSocket of Node 22+.
  *
  *   npm test
- *   CHROME_PATH=/ruta/a/chrome npm test
+ *   CHROME_PATH=/path/to/chrome npm test
  */
 
 const http = require('http');
@@ -20,7 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// La captura visual vive aparte; se arma una sola vez con sus dependencias.
+// The visual capture lives apart; It is assembled only once with its dependencies.
 const createCapture = require('./visual-capture');
 const { killTree, launchChrome } = require('./chrome');
 const { spawn, spawnSync } = require('child_process');
@@ -32,11 +31,11 @@ const SCRIPT = path.join(ROOT, 'nitro-wraith.user.js');
 const BUILD_TOOL = path.join(ROOT, 'tools', 'build.js');
 const SCRIPT_VERSION = (fs.readFileSync(SCRIPT, 'utf8').match(/@version\s+(\S+)/) || [])[1] || '';
 const SHOT_DIR = process.env.SHOT_DIR ? path.resolve(ROOT, process.env.SHOT_DIR) : '';
-// La regresion visual necesita una foto reproducible: reloj congelado y sin
-// animaciones. El check normal no activa nada de esto.
+// Visual regression needs a reproducible photo: clock frozen and without
+// animations. The normal check does not activate any of this.
 const VISUAL_CAPTURE = process.env.VISUAL_CAPTURE === '1';
-// Segundo ancho de captura (300 px utiles por defecto). Llega como JSON desde
-// `tools/visual.js` para que el config sea la unica fuente.
+// Second capture width (300 px useful by default). Arrives as JSON from
+// `tools/visual.js` so that the config is the only source.
 const VISUAL_NARROW = (() => {
   if (!VISUAL_CAPTURE || !process.env.VISUAL_NARROW) return null;
   try {
@@ -47,13 +46,13 @@ const VISUAL_NARROW = (() => {
     return null;
   }
 })();
-// Mediodia local del 18/11/2026: la fecha congelada sigue siendo la misma en
-// cualquier zona horaria y las etiquetas de "hoy" no dependen del dia real.
+// Local noon 11/18/2026: frozen date remains the same on
+// any time zone and the "today" labels do not depend on the actual day.
 const VISUAL_FROZEN_AT = new Date(2026, 10, 18, 12, 0, 0).getTime();
-// Presupuesto del arranque. En una maquina de desarrollo mide 54-90 ms; un
-// runner de CI compartido ha llegado a 280 ms con el mismo bundle, asi que el
-// techo cubre esa varianza (mas de 3x lo medido). Lo que protege de verdad es
-// el resto del check: cero assets del panel en garaje, uno de cada en carrera.
+// Startup budget. On a development machine it measures 54-90 ms; a
+// shared CI runner has reached 280 ms with the same bundle, so the
+// ceiling covers that variance (more than 3x what was measured). What really protects is
+// the rest of the check: zero panel assets in the garage, one of each in the race.
 const BOOT_BUDGET_MS = 600;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -62,10 +61,10 @@ const TYPES = {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Arrastra el tirador de un panel con eventos de puntero reales y devuelve el
-// tamano arrastrado y lo guardado; con `reset` un doble clic vuelve al tamano
-// automatico (sin clave). El garaje vive en la ventana de arriba y la carrera
-// en el iframe, asi que el mismo tirador cambia de raiz, no de logica.
+// Drags the handle of a panel with actual pointer events and returns the
+// size dragged and saved; with `reset` a double click returns to the size
+// automatic (without key). The garage lives in the window above and the race
+// in the iframe, so the handle itself changes the root, not the logic.
 async function dragGrip(cdp, options = {}) {
   const { frame = false, key, dx = 40, dy = 30, reset = false } = options;
   const hostId = frame ? 'nt-autotyper-panel' : 'nt-queue-panel';
@@ -80,9 +79,9 @@ async function dragGrip(cdp, options = {}) {
     const panel = root && root.querySelector('${panelSelector}');
     const grip = root && root.querySelector('${gripSelector}');
     if (!panel || !grip) return { missing: true };
-    // pointerId 9 es el que usa la captura del tirador en la suite: con otro id
-    // el arrastre sintetico no engancha y una comprobacion posterior pierde
-    // el estado armado del garaje.
+    // PointerId 9 is the one used by the shooter capture in the suite: with another id
+    // The synthetic drag does not engage and a subsequent check loses
+    // the armed status of the garage.
     const send = (type, x, y) => grip.dispatchEvent(new PointerEvent(type, {
       bubbles: true, cancelable: true, composed: true, button: 0,
       pointerId: 9, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y,
@@ -136,8 +135,8 @@ function findChrome() {
 const chromePath = findChrome();
 if (!chromePath) bail('Chrome not found. Point CHROME_PATH at the binary.');
 
-// El userscript se sirve desde la raiz del proyecto, no desde una copia: lo que
-// se prueba es exactamente el archivo que se instala.
+// The userscript is served from the root of the project, not from a copy: what
+// it is tested is exactly the file that is installed.
 function serve() {
   const server = http.createServer((req, res) => {
     const requestUrl = new URL(req.url, 'http://127.0.0.1');
@@ -153,8 +152,8 @@ function serve() {
     // The queue lives in the top window: login is tested in its own tab at
     // this route, not inside the race iframe.
     else if (pathname === '/login' || pathname === '/login/') file = path.join(FIXTURES, 'login', 'index.html');
-    // Amigos/Equipo usan el panel de solo lectura. Los dos endpoints se
-    // responden aqui para probar los contadores sin una cuenta real.
+    // Friends/Team use the read-only panel. The two endpoints are
+    // They answer here to test the counters without a real account.
     else if (pathname === '/friends' || pathname === '/friends/') file = path.join(FIXTURES, 'social', 'index.html');
     else if (pathname === '/team' || pathname === '/team/') file = path.join(FIXTURES, 'social', 'index.html');
     else if (pathname === '/api/v2/friends') {
@@ -168,8 +167,8 @@ function serve() {
       res.end(JSON.stringify({ status: 'success', results: { requests: [{}], totalRecords: 1 } }));
       return;
     } else if (pathname === '/api/v2/stats/data/bymonth') {
-      // La calibracion pide la media de toda la cuenta; por defecto el banco
-      // responde vacio y cada prueba que necesite historia la sustituye.
+      // The calibration asks for the average of the entire count; by default the bank
+      // responds empty and every test that needs history replaces it.
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       res.end(JSON.stringify({ status: 'success', data: [] }));
       return;
@@ -270,8 +269,8 @@ function connect(wsUrl) {
   });
 }
 
-// Abre una pestaña nueva en el mismo Chrome/perfil y devuelve su CDP. Se usa
-// para comprobar el limite real del guardia: dos pestañas no comparten window.
+// Open a new tab in the same Chrome/profile and return your CDP. It is used
+// to check the real limit of the guard: two tabs do not share a window.
 async function openTab(port, url) {
   const response = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, {
     method: 'PUT',
@@ -283,11 +282,11 @@ async function openTab(port, url) {
   const tab = await connect(target.webSocketDebuggerUrl);
   await tab.send('Page.enable');
   await tab.send('Runtime.enable');
-  // Cerrar el websocket deja la pestaña viva: sigue ejecutando el userscript
-  // con el reloj real, pintando el panel y podando el almacenamiento del origen
-  // por detras de la captura visual (era lo que borraba el resumen del dia
-  // sembrado antes de las fotos). close() cierra la pestaña entera; el websocket
-  // muere con ella.
+  // Closing the websocket leaves the tab alive: it continues executing the userscript
+  // with the actual clock, painting the panel and pruning the origin storage
+  // behind the visual capture (it was what erased the summary of the day
+  // planted before the photos). close() closes the entire tab; the websocket
+  // dies with her.
   const closeTab = async () => {
     try {
       await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
@@ -297,8 +296,8 @@ async function openTab(port, url) {
   return { ...tab, close: closeTab, closeTarget: closeTab };
 }
 
-// Despacha un clic nativo por CDP: no es un element.click(), asi que el evento
-// llega con isTrusted=true y pasa por el mismo camino que un dedo o el raton.
+// Dispatches a native click by CDP: it is not an element.click(), so the event
+// It arrives with isTrusted=true and goes through the same path as a finger or mouse.
 async function clickSelector(tab, selector) {
   const point = await tab.evaluate(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)});
@@ -333,9 +332,9 @@ async function captureShot(cdp, file, clip) {
   console.log(`screenshot: ${path.relative(ROOT, file)}`);
 }
 
-// La captura visual (temas, TUNE, LOG y garaje) vive en su propio modulo desde
-// que este banco paso de 7 k lineas. Se arma una sola vez, aqui, con las piezas
-// que necesita: el reloj congelado, el directorio de fotos y tres ayudas.
+// The visual capture (themes, TUNE, LOG and garage) lives in its own module from
+// That this bank passed 7 k lines. It is assembled only once, here, with the pieces
+// What you need: the frozen clock, the photo directory and three helps.
 const capture = createCapture({
   fs, os, path, sleep, waitFor, captureShot,
   SCRIPT, SCRIPT_VERSION, SHOT_DIR, VISUAL_CAPTURE, VISUAL_FROZEN_AT, VISUAL_NARROW,
@@ -352,8 +351,9 @@ async function waitForLoginHooks(tab) {
   }, 15000, 'the login hooks for real input');
 }
 
-// Prepara una pantalla /login con un SSO falso y el hash de timeout. Devuelve
-// cuando el aviso ya esta en el DOM, sin pulsar nada: el clic lo hace CDP.
+// Prepare a /login screen with a fake SSO and the timeout hash. Returns
+// when the notice is already in the DOM, without clicking anything: the click is done by
+// CDP.
 async function armRefreshBadge(tab, probe) {
   const armed = await tab.evaluate(`(() => {
     const d = window.__ntaDebug;
@@ -452,13 +452,13 @@ const READ = `(() => {
   };
 })()`;
 
-// Auditoria de contraste sobre los colores COMPUTADOS de cada tema, con la
-// formula WCAG 2.1 (luminancia relativa). Se resuelve cada token pintandolo en
-// un elemento oculto, asi que `color-mix`, `hsl()` y las variables anidadas
-// llegan ya en rgb(); el fondo se compone como lo pinta el navegador: bg-lo
-// sobre blanco (la pagina real puede ser clara, ese es el peor caso), bg-hi
-// encima y, en el panel grande, el relleno de tarjeta (--card). El tema RGB
-// se fija en el tono azul, donde su giro mide menos contraste.
+// Contrast audit on the COMPUTERED colors of each subject, with the
+// WCAG 2.1 formula (relative luminance). Each token is resolved by painting it in
+// a hidden element, so `color-mix`, `hsl()` and nested variables
+// they arrive now in rgb(); the background is composed as the browser paints it: bg-lo
+// on white (the real page may be clear, that's the worst case), bg-hi
+// above and, in the large panel, the card fill (--card). The RGB theme
+// It focuses on the blue tone, where its spin measures less contrast.
 function auditTokensScript({ windowExpr, panelExpr, themes, tokens, cardToken, inkOnAcc }) {
   return `(() => {
   const w = ${windowExpr};
@@ -575,10 +575,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('panel startup mounts only the live view',
     startup.nodes > 0 && startup.nodes < 400 && startup.views === 1
-      // Claves distintas, no llamadas: el total de lecturas depende de si las
-      // caches de 500 ms caducan durante el arranque (80 en un runner lento, 54
-      // en uno rapido). El presupuesto real es cuantas claves toca el arranque;
-      // el tope de llamadas por clave sigue cazando un bucle de lecturas.
+      // Different keys, not called: The total number of reads depends on whether the
+      // 500 ms caches expire during boot (80 on a slow runner, 54
+      // in a quick one). The real budget is how many keys the starter touches;
+      // The call cap per key continues to cause a loop of reads.
       && startup.storageKeys < 80
       && startup.storageReads <= startup.storageKeys * 3, startup);
 
@@ -673,7 +673,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
   const state = await cdp.evaluate(READ);
   check('panel mounted inside the race frame', state.panel === true, state);
-  // La version se lee del propio userscript: subirla no obliga a tocar el test.
+  // The version is read from the userscript itself: uploading it does not require touching
+  // the test.
   const scriptVersion = (fs.readFileSync(SCRIPT, 'utf8').match(/@version\s+(\S+)/) || [])[1];
   check('panel version matches the userscript header',
     Boolean(scriptVersion) && state.ver === `v${scriptVersion}`, { panel: state.ver, header: scriptVersion });
@@ -760,8 +761,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     /^(idle|waiting|results|countdown|racing|paused|break|blocked|dq|stopped)\b/.test(watchText)
       && /(this tab|other tab|no lease)/.test(watchText), { watch: watchText });
 
-  // La version no puede vivir en cuatro sitios y separarse: el README ya se
-  // quedo atras una vez mientras el script seguia avanzando.
+  // The version cannot live in four places and be separated: the README is already
+  // was left behind once while the script continued to advance.
   const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
   const readmeVersion = (fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
     .match(/badge\/version-([\d.]+)-/) || [])[1];
@@ -771,11 +772,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && constVersion === scriptVersion && readmeVersion === scriptVersion,
     { package: pkgVersion, header: scriptVersion, constant: constVersion, readme: readmeVersion });
 
-  // El artefacto instalable se genera desde fragmentos ordenados; esta prueba
-  // compara el contenido completo para que un build olvidado no llegue al Gist.
-  // El orden se lee del manifiesto de tools/build.js y no de una copia local:
-  // la copia se desincronizo en silencio al partir el tema del panel, y esta
-  // prueba siguio comparando quince modulos contra un artefacto de diecisiete.
+  // The installable artifact is generated from ordered fragments; this test
+  // compares the entire content so that a forgotten build does not reach the Gist.
+  // The order is read from the tools/build.js manifest and not from a local copy:
+  // the copy silently desynced when the panel topic left, and this
+  // The test continued comparing fifteen modules against a device of seventeen.
   const buildManifest = (fs.readFileSync(BUILD_TOOL, 'utf8').match(/const MODULES = \[([\s\S]*?)\];/) || [])[1] || '';
   const sourceOrder = [...buildManifest.matchAll(/'([^']+\.js)'/g)].map((match) => match[1]);
   const sourceDir = path.join(ROOT, 'src');
@@ -789,9 +790,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     { modules: sourceOrder.length, bytes: sourceText.length,
       missing: sourceOrder.filter((name) => !fs.existsSync(path.join(sourceDir, name))) });
 
-  // Auto-update barato: el @updateURL apunta al meta pequeno de la ultima
-  // release y el @downloadURL al script completo. Sin SHA en la URL, para que
-  // no se congele.
+  // Cheap auto-update: the @updateURL points to the small meta of the latest
+  // release and the @downloadURL to the full script. Without SHA in the URL, so
+  // don't freeze.
   const scriptText = fs.readFileSync(SCRIPT, 'utf8');
   const socialStart = scriptText.indexOf('function socialPanelRoute()');
   const socialEnd = scriptText.indexOf('function syncGaragePanel()');
@@ -831,10 +832,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /^https:\/\/gist\.githubusercontent\.com\/[^/]+\/[0-9a-f]+\/raw\/nitro-wraith\.user\.js$/.test(gistMirror),
     { updateDownload, downloadURL, gistMirror });
 
-  // Un 404 ya no se guarda como «sin novedades»: deja estado y error visibles,
-  // y una respuesta buena posterior los limpia. El fetch se sustituye solo
-  // dentro del marco para no tocar la red ni el Gist. El timeout de 8 s se
-  // adelanta a 0 para probar el AbortController sin esperar.
+  // A 404 is no longer saved as "no news": it leaves status and error visible,
+  // and a subsequent good response clears them. The fetch replaces itself
+  // inside the frame so as not to touch the network or the Gist. The 8 s timeout is
+  // advances to 0 to test the AbortController without waiting.
   const updateHealth = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -867,9 +868,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const recoveredRow = row ? row.textContent.trim() : '';
       const recoveredTitle = row ? row.title : '';
 
-      // El fetch no responde nunca. El timeout real de 8 s se adelanta a 0
-      // solo dentro de este marco; el AbortController sigue siendo el del
-      // script, asi que se prueba el mismo camino que una red colgada.
+      // The fetch never responds. The actual timeout of 8 s is advanced to 0
+      // only within this framework; the AbortController remains the one of the
+      // script, so the same path as a hung network is tested.
       w.fetch = (url, options) => new Promise((resolve, reject) => {
         const signal = options && options.signal;
         if (!signal) return;
@@ -949,10 +950,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && scriptText.includes('__ntaNeedGarage: true, reason:')
       && scriptText.includes('Number(saved.holdMs) > 2 * 60000'));
 
-  // Auto-instalacion: 12 s de cuenta, solo sin carrera tecleando y con la
-  // ventana visible. El dry-run devuelve la URL en vez de navegar, asi que la
-  // prueba comprueba todo el recorrido sin salir de la pagina, incluido el
-  // clic "instalar ahora" y el Escape que cancela.
+  // Auto-installation: 12 seconds count, only without typing and with the
+  // visible window. The dry-run returns the URL instead of browsing, so the
+  // test checks the entire route without leaving the page, including the
+  // Click "install now" and Escape cancels it.
   const newerVersion = scriptVersion.replace(/(\d+)$/, (digits) => String(Number(digits) + 1));
   const autoUpdateLab = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
@@ -986,19 +987,19 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const checked = toggle.getAttribute('aria-checked');
       const half = d.tickAutoUpdate(6000);
       const halfText = badge.textContent;
-      // "Instalar ahora": un clic en la fila entrega la release ya, sin esperar.
+      // "Install now": a click on the row delivers the release now, without waiting.
       row.click();
       const clicked = d.lastAutoUpdate();
       const clickPhase = d.autoUpdate().phase;
       const clickText = badge.textContent;
-      // Con una carrera tecleando la cuenta se pausa sola.
+      // With a dash of typing the count pauses by itself.
       d.patchSession({ typing: true });
       d.setAutoUpdate(true);
       const typingArm = d.armAutoUpdate();
       const typingText = badge.textContent;
       d.patchSession({ typing: false });
       d.setAutoUpdate(true);
-      // Escape cancela sin instalar: el aviso sigue y el reintento espera 30 min.
+      // Escape cancels without installing: the warning continues and the retry waits 30 min.
       d.armAutoUpdate();
       row.focus();
       row.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -1062,8 +1063,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && autoUpdateLab.cancelledPhase === 'waiting'
       && autoUpdateLab.afterCancelPhase === 'waiting', autoUpdateLab);
 
-  // Tema: se aplica en el DOM real, marca la muestra y queda guardado para la
-  // proxima carga. Se vuelve a carbon para no dejar el resto del banco teñido.
+  // Theme: applied to the actual DOM, marks the sample, and is saved for the
+  // next load. It is turned to charcoal so as not to leave the rest of the bench stained.
   const themePick = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -1082,8 +1083,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     themePick.count === 7 && themePick.theme === 'violet'
       && themePick.name === 'Violet' && themePick.stored === 'violet', themePick);
 
-  // Que el CSS resuelva de verdad: seis acentos distintos y fondos propios, no
-  // solo el atributo puesto. Si un bloque de paleta se rompe, aqui se ve.
+  // Let CSS really solve: six different accents and own funds, not
+  // just the put attribute. If a pallet block breaks, you can see it here.
   const themeVars = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -1117,7 +1118,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     paperSkin.bg >= 690 && paperSkin.ink >= 0 && paperSkin.ink <= 240
       && /light/.test(paperSkin.scheme), paperSkin);
 
-  // La primera pantalla: cinco numeros enteros y la linea de carreras.
+  // The first screen: five integers and the racing line.
   const heroSummary = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -1147,7 +1148,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     document.querySelector('iframe').contentWindow.localStorage.removeItem('autoTyperDailyRaces');
   })()`);
 
-  // AA sobre el fondo propio y sobre el relleno de tarjeta, en los seis temas.
+  // AA on own funds and on card filling, in the six topics.
   const panelContrast = await cdp.evaluate(auditTokensScript({
     windowExpr: `document.querySelector('iframe').contentWindow`,
     panelExpr: `w.document.getElementById('nt-autotyper-panel').shadowRoot.querySelector('.panel')`,
@@ -1270,8 +1271,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && rgbRaceModes[2].border === 'running' && rgbRaceModes[2].title === 'running',
     rgbRaceModes);
 
-  // Mini-HUD de la barra inferior: precision y hueco de reloj junto al WPM,
-  // visibles tambien con el panel minimizado.
+  // Mini-HUD on the lower bar: precision and clock gap next to the WPM,
+  // also visible with the panel minimized.
   const footStrip = await cdp.evaluate(`(() => {
     const s = document.querySelector('iframe').contentWindow.document
       .getElementById('nt-autotyper-panel').shadowRoot;
@@ -1284,9 +1285,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the status bar carries accuracy and a race clock slot',
     Boolean(footStrip.acc) && Boolean(footStrip.clock) && /Alt\+S/.test(footStrip.hint), footStrip);
 
-  // Alt+M recorre los tres estados del mini-HUD. El test normaliza primero a
-  // completo (por si una prueba anterior dejo otro estado guardado), mide el
-  // ciclo y termina en completo para no contaminar las siguientes pruebas.
+  // Alt+M cycles through the three states of the mini-HUD. The test first normalizes
+  // complete (in case a previous test left another saved state), measures the
+  // cycle and ends completely so as not to contaminate the following tests.
   const footModes = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -1329,9 +1330,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && footModes.restored.stored === 'full',
     footModes);
 
-  // RGB: se muestrea el tono y el acento con 900 ms de diferencia. Si
-  // `@property` no estuviera registrado, el tono saltaria de 0 a 360 en seco y
-  // las dos lecturas caerian en rojo (0/360), que es el fallo que se veia.
+  // RGB: Hue and accent are sampled 900 ms apart. Yes
+  // `@property` was not registered, the tone would jump from 0 to 360 suddenly and
+  // The two readings would fall in red (0/360), which is the error that was seen.
   await cdp.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
   });
@@ -1375,7 +1376,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const panel = root.querySelector('.panel');
     const hue = panel.getAnimations().filter((animation) => animation.animationName === 'nt-rgb-hue');
-    // Los bucles ambientales nuevos tampoco deben correr sin movimiento.
+    // New environmental loops should also not run without motion.
     const prevState = panel.dataset.state;
     panel.dataset.state = 'running';
     const loops = {
@@ -1467,9 +1468,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && displayLab.reset.density === 'comfortable' && displayLab.reset.scale === '100'
       && displayLab.reset.contrast === 'normal' && displayLab.reset.focus === 'on', displayLab);
 
-  // Tres niveles de movimiento. Se leen los animation-name reales del DOM:
-  // full conserva escaner, anillo, ecualizador, brillo y entradas; standard
-  // apaga los bucles; calm ademas quita la entrada de la vista.
+  // Three levels of movement. The actual animation-names are read from the DOM:
+  // full preserves scanner, ring, equalizer, brightness and inputs; standard
+  // turn off loops; calm also removes the entrance from view.
   const motionLab = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -1683,8 +1684,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     String(csv.text || '').includes(',1240,limit 10 races'), csvLines[1]);
   check('CSV note reports sessions and days', /Exported 2 closed sessions \+ 2 days/.test(csv.note || ''), csv.note);
 
-  // El historico tambien cuenta retos: se siembra una parte de hace tres dias
-  // con dos claves y se espera a que la tarjeta vuelva a leer localStorage.
+  // The history also tells of challenges: a part of three days ago is planted
+  // with two keys and wait for the card to read localStorage again.
   const challengeHistory = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const store = w.localStorage;
@@ -1698,9 +1699,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       xp: 0, best: 0, bestAcc: 0, clean: 0, firstAt: 0, lastAt: 0, dqAt: 0,
       cash: 0, chKeys: ['11', '12'], updatedAt: Date.now(),
     }));
-    // El panel normal pinta cada 2 s y el historico tiene 1.5 s de cache. El
-    // hook de prueba invalida esa cache y fuerza un pintado real: la prueba no
-    // depende de que la pestana este visible ni del borde de un temporizador.
+    // The normal panel paints every 2 s and the historical one has 1.5 s of cache. The
+    // test hook invalidates that cache and forces a real paint: the test does not
+    // It depends on whether the tab is visible or the border of a timer.
     w.__ntaDebug.panelRefresh();
     await new Promise((resolve) => setTimeout(resolve, 80));
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -1712,9 +1713,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the 7-day card counts completed challenges per day',
     /2 challenges/.test(challengeHistory.text), challengeHistory);
 
-  // XP del dia en STATS: se siembra una parte del dia de hoy y se espera a que
-  // la fila la pinte. Va en las claves del dia, no en las del historico de 7
-  // dias, asi que no puede mover las comprobaciones de la tarjeta semanal.
+  // XP of the day in STATS: you plant a part of today's day and wait for it to
+  // I painted the row. It goes in the keys of the day, not in those of the history of 7
+  // days, so you can't move the weekly card checks.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = new Date();
@@ -1731,9 +1732,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const todayText = (await cdp.evaluate(READ)).today;
   check('LOG Today summary carries the same XP', /777 XP/.test(todayText || ''), todayText);
 
-  // La misma expresion que usa `npm run live`, contra el DOM real del banco:
-  // si el marco o el panel se mueven, esto falla antes que una carrera de
-  // verdad. Se compara la version y un valor que acaba de cambiar.
+  // The same expression that `npm run live` uses, against the bank's real DOM:
+  // If the frame or panel moves, this fails before a stroke.
+  // true. The version and a value that just changed are compared.
   const livePanel = await cdp.evaluate(PANEL_READ);
   check('live panel reader finds the panel in a real DOM',
     Boolean(livePanel)
@@ -1741,9 +1742,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && livePanel.dayXp === '777 XP',
     livePanel);
 
-  // Arranque medido: el CSS y el HTML del panel son perezosos y memoizados. En
-  // una ventana de carrera se arman una vez; el arranque entero (evaluacion del
-  // IIFE hasta el final de boot) tiene que caber de sobra en el presupuesto.
+  // Measured startup: The CSS and HTML of the panel are lazy and memoized. In
+  // a race window is set once; the entire startup (evaluation of the
+  // IIFE until the end of boot) has to fit in the budget.
   const bootCost = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const b = w.__ntaDebug.boot ? w.__ntaDebug.boot() : null;
@@ -1757,16 +1758,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && bootCost.ms > 0 && bootCost.ms < BOOT_BUDGET_MS,
     bootCost);
 
-  // Rendimiento del latido: 20 ticks seguidos no pueden repetir el escaneo de
-  // localStorage ni la lectura del HUD, y el tick medio debe caber de sobra en
-  // un frame. Los contadores miden trabajo real (DOM/almacenamiento), no
-  // llamadas, asi que un memo roto los hace subir.
+  // Heartbeat performance: 20 ticks in a row cannot repeat scan
+  // localStorage nor the HUD reading, and the middle tick should fit
+  // a frame. Counters measure actual work (DOM/storage), not
+  // calls, so a broken memo brings them up.
   const perf = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
-    // El latido sigue vivo durante la prueba, asi que la cache puede llegar
-    // caliente: lo que se exige es que 20 ticks no repitan el escaneo, no que
-    // empiecen en frio.
+    // The heartbeat is still alive during the test, so the cache can reach
+    // hot: what is required is that 20 ticks do not repeat the scan, not that
+    // start cold.
     d.perfReset();
     const before = d.perf();
     for (let i = 0; i < 20; i++) d.paint();
@@ -1797,10 +1798,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('panel ticks still repaint a connected panel', perf.paints === 20, perf);
   check('a steady panel tick stays well inside a frame', perf.medianMs < 8, perf);
 
-  // Un tick con datos quietos no puede reescribir lo que ya esta bien: ni los
-  // title largos de las cifras vivas ni la polilinea del ritmo. El reloj de
-  // frescura si cambia con el tiempo (es informacion), por eso se observan
-  // solo esos nodos y ese atributo.
+  // A tick with still data cannot rewrite what is already good: neither do
+  // long titles of the live figures nor the polyline of the rhythm. The clock of
+  // freshness does change over time (it is information), that is why they are observed
+  // just those nodes and that attribute.
   const idle = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -1824,9 +1825,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('an idle tick rewrites neither the live titles nor the rhythm line',
     idle.has && idle.titleWrites === 0 && idle.pointsWrites === 0, idle);
 
-  // El diseno promete cero escrituras DOM con el panel quieto (DESIGN.md,
-  // Motion): si el dato no cambio, ninguna tarjeta, texto ni title se toca.
-  // Se observa el arbol entero durante 20 ticks forzados con la sesion parada.
+  // The design promises zero DOM writes with the panel still (DESIGN.md,
+  // Motion): If the data does not change, no card, text or title is touched.
+  // The entire tree is observed for 20 forced ticks with the session stopped.
   const quiet = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -1846,9 +1847,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     for (let i = 0; i < 20; i++) d.paint();
     const records = observer.takeRecords();
     observer.disconnect();
-    // La fila del vigilante lleva un reloj vivo (los segundos que le quedan al
-    // lease), asi que cambia sola aunque nadie toque nada: se deja fuera igual
-    // que el reloj de frescura del readout en el chequeo anterior.
+    // The guard's line has a live clock (the seconds left to the
+    // lease), so it changes by itself even if no one touches anything: it is left out the same
+    // than the readout freshness clock in the previous check.
     const seen = records
       .filter((m) => !(m.target && m.target.closest && m.target.closest('.watch-row')))
       .map((m) => {
@@ -1865,8 +1866,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('an idle panel performs no DOM writes', quiet.has && quiet.count === 0, quiet);
 
-  // En espera el panel no necesita 1 Hz: baja a 2 s. Durante el tecleo vuelve
-  // a 1 Hz para no perder ningun cambio visible de la carrera.
+  // In standby the panel does not need 1 Hz: it drops to 2 s. During the click it returns
+  // at 1 Hz so as not to miss any visible changes in the race.
   const cadence = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -1881,10 +1882,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the panel halves its paint cadence while waiting',
     cadence.waiting === 2000 && cadence.racing === 1000 && cadence.restored, cadence);
 
-  // Perfil de rendimiento del panel: el mismo tick con datos nuevos cuesta
-  // distinto plegado, desplegado y con la pestaña en segundo plano. El plegado
-  // solo pinta las acciones; el fondo no toca el DOM. Se comparan medianas y
-  // contadores de trabajo real, no solo llamadas.
+  // Dashboard Performance Profile: Same tick with new data costs
+  // different folding, unfolding and with the tab in the background. The folding
+  // just paint the actions; the background does not touch the DOM. Medians and
+  // real working counters, not just calls.
   const panelPerf = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -1896,7 +1897,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const original = d.session();
     const count = 80;
     const bench = () => {
-      // Calienta caches y deja un valor visible distinto en cada tick.
+      // It warms up caches and leaves a different visible value on each tick.
       for (let i = 0; i < 6; i++) d.patchSession({ races: original.races + i });
       d.perfReset();
       const observer = new w.MutationObserver(() => {});
@@ -1930,9 +1931,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { has: true, count, expanded, collapsed };
   })()`, true);
 
-  // El coste que importa es el trabajo de DOM: con el panel plegado no se
-  // escribe ninguna fila. Los totales de reloj a sub-milisegundo son ruido del
-  // runner y hacian fallar el CI por una diferencia de pocos milisegundos.
+  // The cost that matters is the DOM work: with the folded panel there is no
+  // write no row. Sub-millisecond clock totals are clock noise.
+  // runner and caused the IC to fail by a difference of a few milliseconds.
   check('the folded panel does less DOM work than the expanded panel',
     panelPerf.has
       && panelPerf.expanded.collapsed === 'false'
@@ -1944,8 +1945,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && panelPerf.expanded.p95Ms < 16,
     panelPerf);
 
-  // La pestaña en segundo plano es real: se abre otra pestaña, se lleva al
-  // frente y se mide el iframe original mientras su documento esta oculto.
+  // The background tab is real: another tab is opened, taken to the
+  // front and measure the original iframe while your document is hidden.
   let backgroundPerf = { has: false };
   let backgroundTab = null;
   try {
@@ -2011,22 +2012,22 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && backgroundPerf.totalMs <= panelPerf.expanded.totalMs,
     backgroundPerf);
 
-  // El memo del HUD no puede contaminar la calibracion del reloj: mientras
-  // quedan muestras (`clockDone` falso) el guardia necesita una lectura fresca
-  // por muestra; despues comparte el memo con el panel.
+  // The HUD memo cannot contaminate the clock calibration: while
+  // samples left (`clockDone` false) guard needs a fresh reading
+  // per sample; then share the memo with the panel.
   const clockHud = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
-    // Se guarda el estado para devolverlo: las comprobaciones que vienen
-    // despues siembran la sesion y no deben heredar una carrera a medias.
+    // The state is saved to return it: the checks that come
+    // Then they seed the session and should not inherit a half-career.
     const before = d.clock();
     d.patchSession({ clockDone: false, startedAt: Date.now() - 1000, endedAt: 0 });
     d.perfReset();
     d.hudWpm(true);      // deja el memo caliente
-    d.hudForGuard(60);   // calibracion pendiente: debe volver al DOM
+    d.hudForGuard(60); // Calibration pending: must return to the DOM
     const fresh = d.perf().hudReads;
     d.patchSession({ clockDone: true });
-    d.hudForGuard(60);   // ya calibrada: comparte el memo
+    d.hudForGuard(60); // Already calibrated: share the memo
     const cached = d.perf().hudReads;
     d.patchSession({ clockDone: before.done, startedAt: before.startedAt, endedAt: before.endedAt });
     return { fresh, cached };
@@ -2035,9 +2036,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     clockHud.fresh === 2, clockHud);
   check('after calibration the guard shares the HUD memo', clockHud.cached === 2, clockHud);
 
-  // Invariantes de las refs: dos tarjetas no pueden compartir nodo (la fila de
-  // tendencia llego a robarle la del resumen del dia) y una ref con data-field
-  // debe apuntar a su propio campo.
+  // Refs invariants: two cards cannot share a node (the row of
+  // trend came to steal the summary of the day) and a ref with data-field
+  // it must aim at its own field.
   const refs = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     return w.__ntaDebug.refsAudit();
@@ -2047,8 +2048,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const refByNode = new Map();
   const sharedRefs = [];
   const mislabeledRefs = [];
-  // Dos refs llevan el nombre de otro campo a proposito: `breakLeft` pinta el
-  // valor de `break` y `progFill` el relleno de `progfill`. No son refs cruzadas.
+  // Two refs are named after another field on purpose: `breakLeft` paints the
+  // value of `break` and `progFill` the padding of `progfill`. They are not crossrefs.
   const refAliases = new Map([['breakLeft', 'break'], ['progFill', 'progfill']]);
 
   for (const [key, info] of refEntries) {
@@ -2068,8 +2069,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && refs.todayRow.id && refs.todayRow.id !== refs.liveDriftRow.id),
     { today: refs && refs.todayRow, drift: refs && refs.liveDriftRow });
 
-  // Season tracker: el parser lee la tarjeta activa y las props de React. El
-  // banco le pone una fibra falsa para probar el XP exacto sin una cuenta.
+  // Season tracker: The parser reads the active card and React props. The
+  // bank puts a fake fiber on it to test the exact XP without an account.
   const seasonParsed = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const box = w.document.createElement('div');
@@ -2141,8 +2142,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     seasonEmpty.tag === 'no snapshot' && /account xp/i.test(seasonEmpty.note)
       && seasonEmpty.fill === 'scaleX(0)', seasonEmpty);
 
-  // Sin abrir /season: el XP persistido por el juego y el bootstrap bastan
-  // para pintar el tier actual, el siguiente y el progreso.
+  // Without opening /season: the XP persisted by the game and the bootstrap are enough
+  // to paint the current tier, the next one and the progress.
   const seasonAuto = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.removeItem('autoTyperSeason');
@@ -2224,8 +2225,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /Season ends in 2d/.test(seasonAlert.text)
       && /3,500 XP to next reward/.test(seasonAlert.text), seasonAlert);
 
-  // Proyeccion de temporada: el banco siembra cinco dias con XP y comprueba
-  // que la fila pace y el aviso salen del ritmo real, no de un numero fijo.
+  // Season projection: the bank sows five days with XP and checks
+  // that the line paces and the notice comes from the real rhythm, not from a fixed number.
   const seasonPace = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const store = w.localStorage;
@@ -2310,7 +2311,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && seasonPace.short.display !== 'none'
       && /≈ 2k XP\/day to reach T7/.test(seasonPace.short.alert), seasonPace.short);
 
-  // El HUD vivo y el de la carrera anterior comparten clase: manda el visible.
+  // The live HUD and the one from the previous race share a class: the visible one rules.
   const hudPick = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -2556,8 +2557,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && floorCap.planned === Math.min(186, floorCap.hardCap - 2),
     floorCap);
 
-  // Reloj: 200 teclas y 20 s dan 120 WPM; el HUD dice 100, asi que el arranque
-  // real fue 4 s antes. Tras ocho lecturas el panel cae a 100 sin tocar el HUD.
+  // Clock: 200 keys and 20s give 120 WPM; the HUD says 100, so start
+  // real was 4 s before. After eight readings the panel drops to 100 without touching the
+  // HUD.
   const clockCal = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -2588,8 +2590,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && clockCal.after.startedAt < clockCal.before.startedAt - 3000
       && clockCal.after.done === true, clockCal);
 
-  // Tarjeta Live passes: se le da un CSV como el de tests/live/history.js por
-  // el input de archivo, igual que lo haria una persona.
+  // Live passes card: you are given a CSV like the one in tests/live/history.js for
+  // the file input, just as a person would.
   const liveCard = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -2720,8 +2722,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && liveClear.stored === null,
     liveClear);
 
-  // Dos pasadas seguidas fuera de la banda: el panel lo dice como racha, no
-  // como una pasada rara. Cada deriva se mide contra la media anterior.
+  // Two consecutive passes outside the band: the panel says it as a streak, not
+  // like a strange pass. Each drift is measured against the previous mean.
   const liveStreak = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -2753,7 +2755,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /2 passes in a row are off the average before them/.test(liveStreak.notices || ''),
     liveStreak);
 
-  // Tres seguidas: la racha deja de ser una anomalia y pasa a "sustained".
+  // Three in a row: the streak is no longer an anomaly and becomes "sustained".
   const liveSustained = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -2792,7 +2794,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && liveSustained.count === '4 stored · 1 account',
     liveSustained);
 
-  // El JSON que escribe npm run live se carga igual que el CSV (ultimas cinco).
+  // The JSON that npm run live writes is loaded the same as the CSV (last five).
   const liveJson = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -2827,7 +2829,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && liveJson.stored === true,
     liveJson);
 
-  // Un JSON sin pasadas no borra la lista cargada: avisa y se queda como esta.
+  // A JSON without passes does not delete the loaded list: it warns and remains as is.
   const liveEmptyJson = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -2837,7 +2839,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     dt.items.add(file);
     input.files = dt.files;
     input.dispatchEvent(new w.Event('change', { bubbles: true }));
-    // El aviso llega cuando termina el FileReader: se espera al texto exacto.
+    // The warning comes when the FileReader ends: it is waiting for the exact text.
     const noticeText = () => (shadow.querySelector('[data-field="noticeList"]') || {}).textContent || '';
     const emptyUntil = Date.now() + 2500;
     while (Date.now() < emptyUntil && !/no readable rows/.test(noticeText())) {
@@ -2857,7 +2859,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && liveEmptyJson.stored === true,
     liveEmptyJson);
 
-  // Una pasada sin cuenta se rotula `unknown` cuando la lista mezcla cuentas.
+  // A pass without an account is labeled `unknown` when the list mixes accounts.
   const liveNoUser = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -2885,8 +2887,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && liveNoUser.count === '3 stored · 2 accounts',
     liveNoUser);
 
-  // El aviso de dispersion solo mira bloques de 10+ carreras y solo se enciende
-  // cuando la sd supera 0.10. Un bloque de 10 con sd 0.14 avisa; uno con 0.06 no.
+  // The scatter warning only looks at blocks of 10+ races and only turns on
+  // when the sd exceeds 0.10. A block of 10 with sd 0.14 warns; one with 0.06 no.
   const liveSpread = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -2923,8 +2925,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     liveSpread.low.shown === 'none',
     liveSpread.low);
 
-  // Historial de carreras: diez filas con hora, puesto, XP y WPM. Se siembra
-  // por el gancho del banco y se lee el DOM real de la tarjeta.
+  // Race history: ten rows with time, position, XP and WPM. It is planted
+  // by the bank's hook and the actual DOM of the card is read.
   const historyCard = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -2962,8 +2964,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a race that used nitro carries its badge in the history row',
     historyCard.badge === 'N' && /nitro 1 word · 8 ch/.test(historyCard.title), historyCard);
 
-  // El tope de carreras ya no ofrece 20: 25 es donde el bonus de sesión llega
-  // a su techo de 250 XP. El primer clic desde libre tiene que caer ahí.
+  // The race cap no longer offers 20: 25 is where the session bonus comes in
+  // to its 250 XP ceiling. The first click from free has to land there.
   const limitStep = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -2972,7 +2974,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     shadow.querySelector('[data-field="limit"]').parentElement.click();
     const text = shadow.querySelector('[data-field="limit"]').textContent.trim();
     const stored = w.localStorage.getItem('autoTyperRaceLimit');
-    // Se deja libre otra vez: el test siguiente parte de cero.
+    // It is left free again: the next test starts from scratch.
     d.patchSession({ raceLimit: 0 });
     w.localStorage.setItem('autoTyperRaceLimit', '0');
     return { text, stored };
@@ -3177,8 +3179,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('active hours gate blocks the gap of an overnight window',
     hoursGate.overnight && /opens at 22:00/.test(hoursGate.overnight.reason), hoursGate.overnight);
 
-  // Sincronizacion entre ventanas: un storage event con la clave de un tope
-  // tiene que cambiar la sesion de este marco, que es lo que lee la cola.
+  // Synchronization between windows: a storage event with the key of a stop
+  // You have to change the session of this frame, which is what the queue reads.
   const sync = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -3197,8 +3199,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
     fire('autoTyperActiveOn', '0');
     d.patchSession({ raceLimit: 0, timeLimit: 0, xpLimit: 0, dailyRaceLimit: 0, dailyXpLimit: 0, activeOn: false, activeStart: 8, activeEnd: 23 });
-    // No se toca localStorage: los topes de tiempo/XP guardados tienen que
-    // seguir ahi para la prueba de recarga inmediatamente posterior.
+    // LocalStorage is not touched: saved time/XP caps have to be
+    // continue there for the reload test immediately afterwards.
     return out;
   })()`);
 
@@ -3217,7 +3219,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       stored: w.localStorage.getItem('autoTyperRaceLimit'),
     };
   })()`);
-  // La fila añade el ETA cuando hay tope: "25 · ≈18m".
+  // The row adds the ETA when there is a limit: "25 · ≈18m".
   check('race limit cycles to 25, where the session bonus caps',
     String(race.label).startsWith('25') && race.stored === '25', race);
 
@@ -3228,8 +3230,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('time-left row still visible after reload', reloaded.timeLeftShown === 'flex', reloaded.timeLeftShown);
   check('xp limit survives a reload', reloaded.xpLimit === '50k', reloaded.xpLimit);
 
-  // Un 0 guardado es «sin tope», no un dato ausente: el cargador no puede
-  // devolverlo al default al recargar.
+  // A stored 0 is "uncapped", not missing data: the loader cannot
+  // return it to default when reloading.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperTimeLimit', '0');
@@ -3284,15 +3286,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     else w.localStorage.setItem('ntQueue:stoppedAt', previous);
   })()`);
 
-  // Comportamiento, no solo UI: se inyecta el popup que el juego pinta al
-  // completar un challenge y se comprueba que el latido lo cierra solo.
+  // Behavior, not just UI: the popup that the game paints is injected
+  // complete a challenge and it is verified that the heartbeat closes it alone.
   const challenge = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const doc = w.document;
     w.__challengeClicked = false;
     const box = doc.createElement('div');
-    // Marcado real del juego: el overlay .race-results contiene la fila del
-    // challenge, pero el boton de continuar cuelga del overlay, no de la fila.
+    // Actual game markup: the .race-results overlay contains the row of the
+    // challenge, but the continue button hangs from the overlay, not from the row.
     box.className = 'race-results';
     box.style.cssText = 'position:fixed;left:40px;top:40px;width:320px;height:160px;background:#111;z-index:99999';
     box.innerHTML = '<div class="raceResults--dailyChallenge"><h2>Daily Challenge complete!</h2><p>Typing 3 races without a mistake</p></div><button type="button">Continue</button>';
@@ -3306,8 +3308,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('daily challenge popup closes by itself', challenge.clicked && challenge.removed, challenge);
 
-  // Si el popup ofrece Collect y Continue, se cobra. Cerrar con el boton
-  // generico dejaria el premio sin reclamar.
+  // If the popup offers Collect and Continue, it is charged. Close with the button
+  // generic would leave the prize unclaimed.
   await sleep(6500);
   const challengeClaim = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
@@ -3327,9 +3329,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a challenge popup claims instead of just closing when both buttons exist',
     challengeClaim.picked === 'collect' && challengeClaim.removed, challengeClaim);
 
-  // Selector propio: el popup de prueba no tiene clase "challenge" ni ".modal",
-  // asi que el barrido por defecto no lo ve. Solo se cierra si el selector
-  // configurado manda. Se espera el cooldown de 6 s del cierre anterior.
+  // Own selector: the test popup does not have a "challenge" or ".modal" class,
+  // so the default sweep does not see it. It is only closed if the selector
+  // configured commands. The 6 s cooldown from the previous closure is expected.
   await sleep(6500);
   const custom = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
@@ -3357,8 +3359,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('custom challenge selector reaches a popup the default scan ignores',
     custom.clicked && custom.stored === '#boss-modal' && custom.label === 'on · sel', custom);
 
-  // Un selector roto no puede dejar el popup sin cerrar: se avisa una vez y se
-  // vuelve al barrido por texto.
+  // A broken selector cannot leave the popup unclosed: it is warned once and
+  // returns to text scanning.
   await sleep(6500);
   const fallback = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
@@ -3378,7 +3380,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
     await new Promise((resolve) => setTimeout(resolve, 4000));
 
-    // Se limpia el selector roto para no dejar el panel con un CSS invalido.
+    // The broken selector is cleaned to not leave the panel with invalid CSS.
     w.prompt = () => '';
     shadow.querySelector('[data-field="chRow"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, shiftKey: true }));
     w.prompt = realPrompt;
@@ -3391,8 +3393,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('invalid selector falls back to text detection',
     fallback.clicked && fallback.stored === '' && fallback.label === 'on', fallback);
 
-  // El reto de stickers: la politica manda uno en cada carrera. Las
-  // definiciones viven en la ventana de arriba; el tipador corre en un iframe.
+  // The sticker challenge: politics dictates one in each race. The
+  // definitions live in the window above; the typer runs in an iframe.
   const stickerChallenge = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const oldFrame = w.NTGLOBALS;
@@ -3456,8 +3458,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && stickerChallenge.firstRemaining === 6 && stickerChallenge.capped === true,
     stickerChallenge);
 
-  // El aviso de sesion real recarga la app al pulsar; aqui el boton es falso,
-  // pero el latido debe encontrarlo y pulsarlo sin tocar la sesion.
+  // The real session notice reloads the app when you press; here the button is fake,
+  // but the beat must be found and pressed without touching the session.
   const sessionWarning = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     try { w.top.__ntaSessionKickAt = 0; } catch { /* otro origen */ }
@@ -3476,8 +3478,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('session warning is answered automatically',
     sessionWarning.clicked && sessionWarning.removed, sessionWarning);
 
-  // El marcado real puede cambiar: apostrofo tipografico, boton <input> o un
-  // aviso sin la clase .modal. El buscador tiene que encontrarlo igual.
+  // The actual markup may change: typographical apostrophe, <input> button or a
+  // notice without the .modal class. The search engine has to find it the same.
   const warningVariants = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -3514,8 +3516,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('session warning: finds it without a .modal wrapper',
     warningVariants.hasHook && warningVariants.plain.found, warningVariants);
 
-  // Si el aviso se desmonta antes del clic, el enfriamiento compartido no puede
-  // quedarse 15 s: un aviso nuevo tiene que poder programarse otra vez.
+  // If the prompt is dismantled before the click, shared cooldown cannot
+  // stay 15 s: a new message must be programmable again.
   const kickReset = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -3543,9 +3545,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && kickReset.after.local === 0 && kickReset.after.shared === 0,
     kickReset);
 
-  // La calibracion lee el API: se sustituye fetch por una respuesta con las
-  // medias de la cuenta y se fuerza una lectura con la fila auto. La fila ya no
-  // apaga nada: solo adelanta el refresco.
+  // The calibration reads the API: fetch is replaced by a response with the
+  // count means and a reading is forced with the auto row. The line no longer
+  // It turns off nothing: it just advances the refreshment.
   const calibration = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -3593,11 +3595,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.fetch = realFetch;
     }
   })()`, true);
-  // El objetivo sale del TOP de la cuenta (85%), no de su media: con un top de
-  // 230 y una media de 112 el centro es 196. La media solo actua de suelo,
-  // asi que el bot no se queda calibrado por debajo de lo que la cuenta ya
-  // ha demostrado. El ancient clamp de 1.08x la media daba 111 y la cuenta
-  // seguia bajando de media en cada carrera.
+  // The objective comes from the TOP of the account (85%), not from its average: with a top
+  // of
+  // 230 and an average of 112 the center is 196. The average only acts as a ground,
+  // so the bot does not stay calibrated below what the account already
+  // has shown. The ancient clamp of 1.08x the average gave 111 and the account
+  // I kept going down on average in each race.
   check('the pace target follows the account top, not its short average',
     calibration.range === '207-217' && calibration.stored
       && calibration.stored.min === 207 && calibration.stored.max === 217
@@ -3631,9 +3634,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && calibration.acct.refreshDisabled === false,
     calibration.acct);
 
-  // La media corta del perfil puede caer porque las propias carreras del bot
-  // son lentas. La media mensual de toda la cuenta tiene que mandar cuando es
-  // mas alta, para que la calibracion no se retroalimente hacia abajo.
+  // The profile's short average may drop because the bot's own runs
+  // They are slow. The monthly average of the entire account must be sent when it is
+  // higher, so that the calibration does not feed back downwards.
   const lifetimeCalibration = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -3693,9 +3696,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && lifetimeCalibration.report.calibration.lifetime.pages === 1,
     lifetimeCalibration);
 
-  // Una pagina mensual que falla se reintenta una vez: el historico completo
-  // no se pierde por un 503 transitorio y la tarjeta puede decir que esta
-  // sincronizada en vez de quedarse con el perfil corto.
+  // A monthly page that fails is retried once: the complete history
+  // is not lost due to a temporary 503 and the card can say that this
+  // synchronized instead of staying with the short profile.
   const pageRetry = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -3743,9 +3746,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && pageRetry.lifetime.cached === false,
     pageRetry);
 
-  // Overrides manuales: se aplican al instante, se guardan y al vaciarlos
-  // vuelven al objetivo automatico. Se prueban por el mismo `change` que usa
-  // el usuario, no llamando al hook interno.
+  // Manual overrides: applied instantly, saved and when emptied
+  // They return to the automatic objective. They are tested by the same `change` that uses
+  // the user, not calling the internal hook.
   const customPace = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -3805,8 +3808,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && customPace.values.wpm === '' && customPace.values.acc === '',
     customPace.cleared);
 
-  // Si el historico falla despues de 24 h, la ultima foto buena sigue siendo
-  // valida: el objetivo no puede volver a la media corta y empezar a bajar.
+  // If the history fails after 24 hours, the last good photo is still
+  // valid: the target cannot return to the short average and start going down.
   const lifetimeFallback = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -3856,8 +3859,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && lifetimeFallback.accountInfo.lifetime.pages === 2,
     lifetimeFallback);
 
-  // La media de una cuenta principiante tambien manda: 30 WPM no puede caer
-  // en el 40+ del suelo viejo, y 43 WPM tiene que quedar centrado en 43.
+  // The average of a beginner account also rules: 30 WPM cannot fall
+  // in the 40+ of the old soil, and 43 WPM has to be centered at 43.
   const paceMath = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     return { low: d.paceRangeFor(30), mid: d.paceRangeFor(43), high: d.paceRangeFor(112) };
@@ -3869,9 +3872,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the target range still wraps a 112 WPM account',
     paceMath.high && paceMath.high.min === 106 && paceMath.high.max === 118, paceMath.high);
 
-  // El gobernador del techo no puede retener 15 s: el servidor DQ por
-  // inactividad a los ~12 s. Aunque la deuda de ritmo sea mayor, se corta en
-  // 5.5 s y se manda la tecla.
+  // Ceiling governor cannot hold 15s: DQ server for
+  // inactivity at ~12 s. Although the rhythm debt is greater, it is cut
+  // 5.5 s and the key is sent.
   const capWaitLimit = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     return {
@@ -3884,16 +3887,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && capWaitLimit.short >= 0 && capWaitLimit.short <= 5500,
     capWaitLimit);
 
-  // Invariante del techo, simulado con el nucleo puro del gobernador y el reloj
-  // inyectado: se teclea una carrera entera a distintas velocidades y se mira la
-  // media que el servidor ve DESPUES DE CADA TECLA, no solo al final. Es la
-  // promesa central del script (nunca 120 WPM) y hasta ahora no la comprobaba
-  // ningun test: solo se medía el tope de retencion.
+  // Ceiling invariant, simulated with the pure kernel of the governor and the clock
+  // injected: you type an entire race at different speeds and look at the
+  // means that the server sees AFTER EVERY KEY, not just at the end. It is the
+  // central promise of the script (never 120 WPM) and until now it did not check it
+  // no test: only the retention stop was measured.
   const ceilingSim = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     const { cap, maxHold, msPerChar } = d.wpmCeiling();
     const limit = cap - 1;
-    // keyDelay = ms entre teclas SIN gobernador (la velocidad del dedo).
+    // KeyDelay = ms between keys WITHOUT governor (finger speed).
     const runRace = (keyDelay, keys, nitro = 0) => {
       const startedAt = 1000000;
       let now = startedAt;
@@ -3902,8 +3905,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       let worstHold = 0;
       let worstDebt = 0;
       for (let i = 0; i < keys; i += 1) {
-        // Mismo orden que el bucle real (72-results): primero la cadencia del
-        // dedo, despues el gobernador, y por ultimo la tecla.
+        // Same order as the actual loop (72-results): first the cadence of the
+        // finger, then the governor, and finally the key.
         now += keyDelay;
         const g = d.paceGovernorFor(startedAt, typed, now);
         worstHold = Math.max(worstHold, g.wait);
@@ -3915,16 +3918,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return { keyDelay, worstWpm: Number(worstWpm.toFixed(2)), worstHold: Math.round(worstHold),
         worstDebt: Math.round(worstDebt), finalWpm: Number(((typed / 5) / ((now - startedAt) / 60000)).toFixed(2)) };
     };
-    // 600, 200, 133, 119 y 86 WPM de dedo: las tres primeras van por encima del
-    // techo y el gobernador tiene que sujetarlas; la cuarta es el ritmo
-    // planificado y la quinta un dia lento, donde no debe retener nada.
+    // 600, 200, 133, 119 and 86 finger WPM: the first three are above the
+    // roof and the governor has to hold them; the fourth is the rhythm
+    // planned and the fifth a slow day, where you should not retain anything.
     const races = [20, 60, 90, 101, 140].map((delay) => runRace(delay, 300));
-    // Carrera que YA se paso: 100 teclas enviadas en 100 ms (1200 WPM). Es lo
-    // que pasa si otra copia del script teclea en la misma carrera. Aqui el
-    // recorte de 5,5 s no llega, y eso tiene que ser VISIBLE.
-    // La carrera se paso de largo: tres veces el cap de teclas en 100 ms es muy
-    // por encima del techo, y la deuda tiene que superar el tope de retencion en
-    // cualquier cap. Sin acentos ni comillas raras: esto vive en un template.
+    // Race that has ALREADY been passed: 100 keys sent in 100 ms (1200 WPM). It is what
+    // What happens if another copy of the script types in the same run. Here he
+    // 5.5 s clipping is not enough, and that has to be VISIBLE.
+    // The race went too far: three times the key cap in 100 ms is very
+    // above the ceiling, and the debt has to exceed the retention limit in
+    // any chapter Without accents or strange quotes: this lives in a template.
     const overshot = d.paceGovernorFor(1000000 - 100, Math.round(cap * 3), 1000000);
     return { cap, limit, maxHold, msPerChar: Number(msPerChar.toFixed(2)), races, overshot };
   })()`);
@@ -3939,33 +3942,33 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     ceilingSim.races.filter((race) => race.keyDelay > ceilingSim.msPerChar)
       .every((race) => race.worstHold === 0),
     `msPerChar ${ceilingSim.msPerChar} · ${ceilingSim.races.map((race) => `${race.keyDelay}ms->hold ${race.worstHold}`).join(' · ')}`);
-  // Documenta el unico agujero que queda: si la carrera ya se paso (otra copia
-  // tecleando, o un nitro enorme), la deuda supera el tope de 5,5 s y el techo
-  // se escapa. El gobernador no puede arreglar lo que ya paso; lo que si hace
-  // es decirlo, y por eso se guarda la deuda sin recortar.
+  // Document the only hole left: if the race has already passed (another copy
+  // typing, or a huge nitro), the debt exceeds the limit of 5.5 s and the ceiling
+  // escapes The governor cannot fix what has already happened; what it does
+  // That is to say, and that is why the debt is kept without cutting.
   check('a race that already overshot is reported instead of silently clamped',
     ceilingSim.overshot.wait === ceilingSim.maxHold && ceilingSim.overshot.debt > ceilingSim.maxHold,
     ceilingSim.overshot);
 
-  // Seis copias del script vivas en la misma pagina es justo el caso que una vez
-  // llevo el contador del juego a 6696 WPM: lo que importa no es solo quien
-  // manda, sino que el registro que se comparte no pueda cambiar de lider por
-  // recortarse. Antes se tiraba por orden de insercion y se caia la copia con el
-  // turno.
+  // Six copies of the script live on the same page is just the case that once
+  // I bring the game counter to 6696 WPM: what matters is not just who
+  // commands, but that the record that is shared cannot change leader by
+  // cut back. Before, it was thrown in order of insertion and the copy fell with the
+  // shift.
   const election = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
     const key = '__ntaElectProbe';
     const stale = 10000;
     const now = Date.now();
-    // Copia lider: la mas antigua. Las otras cinco llegan despues.
+    // Leading copy: the oldest. The other five arrive later.
     const ids = ['leader', 'c2', 'c3', 'c4', 'c5', 'c6'];
     for (let round = 0; round < ids.length; round += 1) {
       d.electInstance(key, ids[round], now - (ids.length - round) * 1000, stale);
     }
     const last = d.electInstance(key, 'c6', now - 1000, stale);
     const registry = (w[key] || []).map((item) => item.id);
-    // Una copia que deja de latir sale del registro y la siguiente hereda.
+    // A copy that stops beating leaves the registry and the next one inherits.
     const before = registry.length;
     w[key] = (w[key] || []).filter((item) => item.id !== 'leader');
     const after = d.electInstance(key, 'c6', now - 1000, stale);
@@ -3986,9 +3989,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a copy that stops beating hands the turn to the next oldest',
     election.successor === 'c2', election);
 
-  // La media corta puede estar en 38 mientras el top sigue en 230: el objetivo
-  // sigue al top (196) y la media no lo arrastra. Una cuenta principiante con
-  // top 50 se queda en su propio 85% (43), no en un 110 de otra cuenta.
+  // The short average can be at 38 while the top is still at 230: the objective
+  // It follows the top (196) and the average does not drag it. A beginner account with
+  // top 50 stays at its own 85% (43), not at another account's 110.
   const recoveryPace = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     return {
@@ -4016,9 +4019,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     recoveryPace.normal.center === 212 && recoveryPace.normal.top === 212,
     recoveryPace.normal);
 
-  // El techo sale del mismo top: justo por debajo de la marca de la cuenta, con
-  // el 120 historico como suelo y un maximo para que una cuenta imposible no
-  // abra un agujero. Sin cuenta leida manda el 120.
+  // The ceiling comes from the same top: just below the bead mark, with
+  // the historical 120 as a floor and a maximum so that an impossible account does not
+  // open a hole. Without the account read, it sends 120.
   const ceilingMath = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     return {
@@ -4037,17 +4040,17 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     ceilingMath.none === 120 && ceilingMath.low === 120 && ceilingMath.typical === 230
       && ceilingMath.insane === 300,
     ceilingMath);
-  // El tope del top es una comparacion de la cuenta consigo misma: sin margen
-  // sobre SU media no se toca nada, y un top de 20 WPM es una carrera de tres
-  // palabras, no una capacidad.
+  // The top of the top is a comparison of the account with itself: no margin
+  // Above SU average nothing is touched, and a top of 20 WPM is a three-way race
+  // words, not a capacity.
   check('the top formula needs an average and a top above it',
     ceilingMath.share === 0 && ceilingMath.tinyTop === 0
       && ceilingMath.noHeadroom === 49 && ceilingMath.headroom === 47,
     ceilingMath);
 
-  // Tres cuentas distintas, tres ritmos distintos: nada esta atado a una cuenta
-  // concreta. La de 45 escribe a 45 porque su mejor carrera apenas supera su
-  // media; la de 83 sube al 85% de su top; la de 180 tambien.
+  // Three different accounts, three different rhythms: nothing is tied to one account
+  // concrete. The 45-year-old writes at 45 because her best career barely surpasses her
+  // average; that of 83 rises to 85% of its top; the 180 too.
   const perAccount = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     return {
@@ -4055,8 +4058,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       mid: d.paceCenter({ wpm: 83, currentWpm: 83, bestWpm: 230 }),
       fast: d.paceCenter({ wpm: 180, currentWpm: 180, bestWpm: 300 }),
       ceilings: [d.ceilingFor(50), d.ceilingFor(230), d.ceilingFor(300)],
-      // El planificador nunca pasa del techo vivo de esta sesion: la cuenta de
-      // 300 llegaria a 255 cuando su techo suba a 291 en la proxima lectura.
+      // The planner never goes beyond the live ceiling of this session: the account of
+      // 300 would reach 255 when its ceiling rises to 291 in the next reading.
       cap: d.wpmCeiling().cap,
     };
   })()`);
@@ -4068,14 +4071,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && perAccount.ceilings[2] === 300,
     perAccount);
 
-  // El motor es lo que de verdad limita la velocidad. Si la cadencia no llega,
-  // subir el techo solo cambia el numero del panel: se mide la cadencia pura a
-  // tres objetivos y se compara el WPM implicado con el pedido.
+  // The engine is what really limits the speed. If the cadence does not arrive,
+  // Raising the roof only changes the number of the panel: the pure cadence is measured at
+  // three objectives and the implied WPM is compared with the order.
   //
-  // 40 000 teclas, no 2 000: la log-logistica del modelo tiene cola derecha
-  // pesada, asi que su media muestral converge despacio y con dos mil teclas el
-  // propio muestreo movia el resultado un 3-5% (daba 187 donde se pedia 196).
-  // No era el motor: era el tamano de la muestra.
+  // 40,000 keys, not 2,000: the log-logistics of the model has a right tail
+  // heavy, so its sample mean converges slowly and with two thousand keys the
+  // Sampling itself moved the result by 3-5% (it gave 187 where 196 was requested).
+  // It wasn't the engine: it was the sample size.
   const paceSamples = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     return [110, 150, 196].map((target) => d.paceSample(target, 40000));
@@ -4087,10 +4090,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     paceSamples.every((sample) => sample.msPerChar > 20),
     paceSamples.map((sample) => `${sample.target} -> ${sample.msPerChar} ms`).join(' · '));
 
-  // El anti-cheat del sitio mira una velocidad demasiado plana (docs/RESEARCH.md,
-  // seccion 1). La tanda comparte objetivo entre sus carreras; el desvio por
-  // carrera existe para que dos carreras seguidas no sean la misma foto, y se
-  // queda dentro de la banda calibrada para no mover la media de la tanda.
+  // The site's anti-cheat watches too flat speed (docs/RESEARCH.md,
+  // section 1). The group shares a goal between their races; the detour
+  // race exists so that two races in a row are not the same photo, and
+  // It remains within the calibrated band so as not to move the average of the batch.
   const raceDrift = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     const plan = d.raceTarget();
@@ -4123,16 +4126,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && raceDrift.state.accuracy <= raceDrift.state.accuracyBand.max,
     raceDrift);
 
-  // Actividad humana: el ritmo sigue la hora local. No hay dias de descanso:
-  // la cola nunca se detiene por calendario.
+  // Human activity: rhythm follows local time. There are no days off:
+  // The queue never stops per calendar.
   const calendar = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
     const start = new Date(2026, 0, 1, 9, 0, 0).getTime();
     const day = 24 * 60 * 60 * 1000;
     const today = start + 30 * day;
-    // Se pregunta al calendario por los 365 dias: cada dia tiene que devolver
-    // una curva en rango y ningun gate de espera. No se miran nombres de
-    // propiedades, se mira lo que la funcion devuelve para cada dia.
+    // The calendar is asked for 365 days: each day it has to give back
+    // a curve in range and no waiting gate. Names are not looked at
+    // properties, you look at what the function returns for each day.
     let restGates = 0;
     let curveDays = 0;
     for (let i = 0; i < 365; i += 1) {
@@ -4167,9 +4170,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && calendar.race.sessionWpm > 0,
     `${calendar.race.ramp} ramp, curve ${calendar.now.curve} (display only) = ${calendar.race.planned}; session ${calendar.race.sessionWpm}`);
 
-  // Cuando el trinquete conserva un rango mas alto, la fila no puede seguir
-  // enseñando la media corta como si fuera el objetivo: avg, target y top van
-  // juntos y el target es el centro del rango que de verdad se teclea.
+  // When the ratchet retains a higher rank, the row cannot continue
+  // showing the short average as if it were the objective: avg, target and top go
+  // together and the target is the center of the range that is actually typed.
   const collapsedAccount = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -4382,10 +4385,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     emptyTarget.zero === 0 && emptyTarget.noAverage === 0 && emptyTarget.equal === 0,
     emptyTarget);
 
-  // Respaldo y trinquete: si el API responde 200 sin medias (solo contadores),
-  // la media sale de `persist:nt`, pero una media corta de 108.2 no puede bajar
-  // el objetivo que ya estaba en 113-120. La fila auto solo adelanta la lectura;
-  // no cambia el modo.
+  // Backup and ratchet: If the API responds 200 with no halfs (counters only),
+  // the average leaves `persist:nt`, but a short average of 108.2 cannot go down
+  // the target that was already at 113-120. The auto row only advances the reading;
+  // does not change the mode.
   const persisted = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -4426,9 +4429,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && persisted.acc === `${persisted.storedAcc.min}-${persisted.storedAcc.max}%`,
     persisted);
 
-  // La instalacion que ya guardo 190-202 con una media de 120 y un top de 230:
-  // al recargar y recalibrar, el rango tiene que SEGUIR en el 196 del top; la
-  // media corta no lo baja.
+  // The installation that already saved 190-202 with an average of 120 and a top of 230:
+  // when recharging and recalibrating, the range has to STAY at 196 from the top; the
+  // short stocking does not lower it.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 190, max: 202, center: 196 }));
@@ -4491,8 +4494,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && upgradePath.planned === Math.round(upgradePath.ramp),
     upgradePath);
 
-  // La otra mitad del reporte: media 130 y top 230 con el rango guardado en
-  // 196. El objetivo sigue siendo el 196 del top, no el 140 de la media.
+  // The other half of the report: average 130 and top 230 with the range saved in
+  // 196. The goal is still 196 from the top, not 140 from the average.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 190, max: 202, center: 196 }));
@@ -4538,10 +4541,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && parseInt(String(highAverage.range).split('-')[1], 10) <= 225,
     highAverage);
 
-  // Una instalacion de una version vieja guardo el rango recortado (112-124)
-  // con una media de 100 y un top de 230. El primer leido despues de la
-  // actualizacion tiene que re-basear el objetivo al 85% del top (196), no
-  // quedarse en 111 para siempre.
+  // An install of an older version kept the range trimmed (112-124)
+  // with an average of 100 and a top of 230. The first read after the
+  // update has to rebase the target to 85% of the top (196), no
+  // stay on 111 forever.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 112, max: 124, center: 118 }));
@@ -4572,8 +4575,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
     try {
       const row = shadow.querySelector('[data-field="calRow"]');
-      // Dos lecturas seguidas: la segunda tiene que subir el objetivo, pero
-      // nunca por encima del 85% del top.
+      // Two readings in a row: the second one has to raise the target, but
+      // never above 85% of the top.
       row.click();
       row.click();
       await new Promise((resolve) => setTimeout(resolve, 1600));
@@ -4592,9 +4595,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /211 target/.test(oldInstall.account),
     oldInstall);
 
-  // Un perfil guardado que se derrumbo muy por debajo de la media conocida no
-  // puede pintar un objetivo de 27 antes del primer leido: el guardia de boot
-  // conserva la banda guardada y marca el numero como rechazado.
+  // A saved profile that collapsed well below the known average does not
+  // can paint a target of 27 before the first read: the boot guard
+  // Keep the saved band and mark the number as rejected.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('persist:nt', JSON.stringify({
@@ -4626,8 +4629,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     w.localStorage.removeItem('persist:nt');
   })()`);
 
-  // El override manual del dueno es exacto: 196 escrito a mano con un top de
-  // 230 y una media de 120 tiene que seguir en 196 al recargar, no bajar a 130.
+  // The owner's manual override is exact: 196 handwritten with a top of
+  // 230 and an average of 120 has to remain at 196 when reloading, not drop to 130.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 190, max: 202, center: 196 }));
@@ -4684,9 +4687,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       range,
     };
   })()`);
-  // La serie se muestrea dentro del rango activo; el rango puede haber subido
-  // por el trinquete, asi que la prueba lee el rango guardado en vez de fijar
-  // el 96-98 viejo.
+  // The series is sampled within the active range; the rank may have gone up
+  // by the ratchet, so the test reads the saved range instead of setting
+  // the old 96-98.
   check('accuracy series stays inside the calibrated range',
     accuracy.range && accuracy.min >= accuracy.range.min && accuracy.max <= accuracy.range.max,
     accuracy);
@@ -4710,8 +4713,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       >= (accuracyTrial.band.max - accuracyTrial.band.min) * 0.6,
     accuracyTrial);
 
-  // Progreso de challenges: se siembra persist:nt y NTGLOBALS como los deja el
-  // juego y se espera a que expire la cache de 5 s.
+  // Challenges progress: persist:nt and NTGLOBALS are planted as the
+  // game and wait for the 5 s cache to expire.
   const challenges = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -4750,9 +4753,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     seed();
     await new Promise((resolve) => setTimeout(resolve, 6000));
     let out = read();
-    // La web puede reescribir persist:nt sin challenges mientras el banco
-    // espera. Si la foto llego vacia, se vuelve a sembrar y se fuerza la misma
-    // lectura que usa el latido; no se da por bueno un panel vacio.
+    // The web can rewrite persist:nt without challenges while the bank
+    // wait. If the photo arrived empty, it is planted again and the same is forced
+    // reading that uses the heartbeat; An empty panel is not considered good.
     if (out.count === 'no data') {
       seed();
       w.__ntaDebug.refreshChallenges();
@@ -4765,8 +4768,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('LOG shows the daily challenge progress',
     challenges.count === '2/3' && challenges.rows === 3 && /40\/100/.test(challenges.text), challenges);
 
-  // Un reto que cruza su meta deja un aviso en el LOG. La primera lectura solo
-  // siembra: el aviso tiene que salir del salto 4/5 -> 5/5, no de la carga.
+  // A challenge that crosses its goal leaves a notice in the LOG. The first reading alone
+  // seeding: the warning has to come from the jump 4/5 -> 5/5, not from the load.
   const challengeNotice = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -4849,10 +4852,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /41\/100/.test(challengeResultRefresh.text), challengeResultRefresh);
 
 
-  // Aviso de calibracion a mitad de sesion: se restaura una tanda de 14
-  // carreras y se fuerza una calibracion que mueve el rango (120 -> 113-120).
-  // El aviso tiene que quedar en el anillo de LOG, que es donde se ve. Se parte
-  // de un rango mas bajo para que el trinquete no bloquee el movimiento.
+  // Mid-session calibration notice: a batch of 14 is restored
+  // races and a calibration is forced that moves the range (120 -> 113-120).
+  // The notice must remain in the LOG ring, which is where it is seen. It leaves
+  // of a lower range so that the ratchet does not block the movement.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 100, max: 112, center: 106 }));
@@ -4919,12 +4922,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperWpmCeiling', JSON.stringify({ top: 134, cap: 130, at: Date.now() }));
     w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 190, max: 202, center: 196 }));
-    // La partida de verdad: el garaje del juego deja el top en persist:nt y
-    // el arranque deriva el techo de ahi antes de que exista el panel.
+    // The real game: the game's garage leaves the top in persist:nt and
+    // The boot derives the roof from there before the panel exists.
     w.localStorage.setItem('persist:nt', JSON.stringify({
       user: JSON.stringify({ avgSpeed: 50, avgAcc: 97, highestSpeed: 134, racesPlayed: 120 }),
     }));
-    // El TUNE del reporte: el override manual en 196 sobrevive a la recarga.
+    // The TUNE of the report: the manual override on 196 survives reloading.
     w.localStorage.setItem('autoTyperPrefs', JSON.stringify({ customWpm: 196 }));
   })()`);
   await cdp.send('Page.reload', { ignoreCache: true });
@@ -4953,10 +4956,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (reloadTrim.customField === '' || reloadTrim.customField === '196'),
     reloadTrim);
 
-  // Dedupe de model Δ: la misma carrera emite varios `update` (cada llegada y
-  // los premios). Se monta un `server` falso con el enganche de React que usa el
-  // juego y se emite el mismo paquete de meta dos veces. La muestra crece una
-  // vez; una carrera nueva, con otro completeStamp, suma otra.
+  // Dedupe of model Δ: the same race emits several `update` (each arrival and
+  // prizes). A fake `server` is assembled with the React hook that uses the
+  // game and the same goal packet is issued twice. The sample grows
+  // time; a new run, with another completeStamp, adds another.
   const dedupe = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const read = () => {
@@ -4983,7 +4986,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       chars: 200, errors: 4, correct: 180, nitroChars: 0,
       startedAt: Date.now() - 30000,
     });
-    w.__ntaDebug.watchRaceResults();   // engancha el server falso sin esperar al latido
+    w.__ntaDebug.watchRaceResults(); // Hook up fake server without waiting for heartbeat
 
     const racer = (stamp) => ({
       userID: 4242,
@@ -4997,7 +5000,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     await new Promise((resolve) => setTimeout(resolve, 60));
     const afterSame = read();
 
-    // Carrera nueva: otro startedAt y otro completeStamp. Debe sumar otra.
+    // New race: another startedAt and another completeStamp. You must add another.
     w.__ntaDebug.seedRaceCounters({
       chars: 200, errors: 2, correct: 190, nitroChars: 0,
       startedAt: Date.now() - 20000,
@@ -5020,9 +5023,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('model Δ samples the next race separately',
     dedupe.afterNew === dedupe.afterSame + 1, dedupe);
 
-  // La media de la tanda tiene que seguir al WPM oficial aunque el paquete
-  // llegue tras una recarga: entre carrera y carrera la cola cambia de pagina,
-  // asi que una variable en memoria no basta para casar la correccion.
+  // The batch average has to follow the official WPM even if the package
+  // arrive after a recharge: between races the queue changes pages,
+  // so a variable in memory is not enough to match the correction.
   const serverAvg = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5068,8 +5071,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       - serverAvgAfter.totals.sumWpm / serverAvgAfter.totals.sumRaces) <= 0.02,
     serverAvgAfter.totals);
 
-  // Una tanda nueva empieza con la media y su libro a cero: sumWpmLedger es
-  // parte del mismo numero y no puede quedarse con aportaciones de la anterior.
+  // A new batch starts with the average and its ledger at zero: sumWpmLedger is
+  // part of the same number and cannot keep contributions from the previous one.
   const freshLedger = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5090,8 +5093,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && freshLedger.after.sumWpm === 0 && freshLedger.after.sumRaces === 0,
     freshLedger);
 
-  // Un paquete repetido para una carrera que ya lleva el oficial no puede
-  // quedar aparcado: al registrar la siguiente se estamparia en su fila.
+  // A repeated package for a race already carried by the official cannot
+  // being parked: when registering the next one it would be stamped in its row.
   const staleServerWpm = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5123,9 +5126,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && Math.abs(staleServerWpm.wpm - 64.6) <= 0.3,
     staleServerWpm);
 
-  // La calibracion del ritmo se cierra con el WPM del modelo, pero el oficial
-  // de esa misma carrera llega despues: debe rehacerla desde la base, no
-  // apilar una segunda correccion sobre la primera.
+  // The pace calibration is closed with the model's WPM, but the official
+  // of that same career comes later: he must remake it from the base, not
+  // stack a second correction on top of the first.
   const trimCalibration = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5154,8 +5157,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     });
     const advanced = d.trimState().target;
 
-    // Un oficial muy por encima del objetivo separa la correccion correcta de
-    // la que usaria el objetivo nuevo.
+    // An officer far above the target separates correct correction from
+    // the one that would use the new objective.
     const official = Math.round(before.target * 1.25 * 10) / 10;
     const accepted = d.serverWpm(official, 'trim:1');
     const after = d.trimState();
@@ -5188,8 +5191,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && trimCalibration.saved.trimAt === 0,
     trimCalibration);
 
-  // El cierre dice como va el dia solo cuando hay presupuesto: sin topes la
-  // linea no debe crecer con un contador que no decide nada.
+  // The closing tells how the day is going only when there is a budget: without limits the
+  // line should not grow with an accountant who decides nothing.
   const stopSummary = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5215,9 +5218,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && !/today/.test(stopSummary.withoutBudget),
     stopSummary);
 
-  // WPM oficial del paquete de meta: el servidor manda su propio reloj, asi
-  // que el numero no depende del tick del HUD. La fila del historial debe
-  // guardarlo junto al modelo y no duplicarlo con los update repetidos.
+  // Official WPM meta package: the server sends its own clock, so
+  // that the number does not depend on the HUD tick. The history row must
+  // Save it next to the model and not duplicate it with repeated updates.
   const serverWpm = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5244,8 +5247,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     out.missingClock = d.progressWpm({ completeStamp: 9000000, typed: 350, skipped: 0 });
 
     d.patchSession({ raceLimit: 0, timeLimit: 0, xpLimit: 0 });
-    // Reloj del modelo 5 s largo a proposito: el paquete oficial (60 s) debe
-    // pasar a ser el valor principal y el modelo quedar como referencia.
+    // Model watch 5s long on purpose: official package (60s) must
+    // becomes the main value and the model remains as a reference.
     d.seedRaceCounters({
       chars: 350, errors: 3, correct: 347, nitroChars: 0, startedAt: Date.now() - 65000,
     });
@@ -5274,8 +5277,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     out.modelWpm = last && last.modelWpm;
     out.progressKeys = Object.keys(d.lastProgress() || {}).sort().join(',');
 
-    // La fila de la ultima carrera debe pintar el oficial junto al modelo, y
-    // hacerlo al llegar el paquete (no en la carrera siguiente).
+    // The row of the last race must be painted by the official next to the model, and
+    // Do it when the package arrives (not in the next run).
     const shadow = doc.getElementById('nt-autotyper-panel').shadowRoot;
     const row = shadow.querySelector('[data-field="history"] .hist-row');
     out.rowWpm = row && row.querySelector('.wpm') ? row.querySelector('.wpm').textContent.trim() : '';
@@ -5299,9 +5302,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     serverWpm.rowModel === 'model 65' && serverWpm.rowWpm.startsWith('70')
       && /server 70 wpm \(packet clock\)/.test(serverWpm.rowTitle), serverWpm);
 
-  // La mini-grafica vive en la tarjeta LIVE y se actualiza al mismo tiempo que
-  // el promedio. Tras el dedupe hay al menos dos muestras: debe tener linea y
-  // area cerrada, no quedarse en el estado vacio.
+  // The mini-graph lives on the LIVE card and is updated at the same time as
+  // the average. After dedupe there are at least two samples: it must have a line and
+  // closed area, do not stay in the empty state.
   const spark = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -5321,9 +5324,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (spark.area || '').startsWith('M0,24 L')
       && (spark.aria || '').includes('Accuracy model delta history'), spark);
 
-  // Racha limpia y destello de cierre: los dos viven en la tarjeta Live. El
-  // banco usa el mismo noteKeystroke del bucle y el mismo applyRaceResult del
-  // evento del juego; las animaciones se leen del computed style real.
+  // Clean streak and closing flash: both live on the Live card. The
+  // bank uses the same noteKeystroke from the loop and the same applyRaceResult from the
+  // game event; The animations are read from the real computed style.
   const streakFlash = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5338,8 +5341,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const frame = () => new Promise((resolve) => w.requestAnimationFrame(() => w.requestAnimationFrame(resolve)));
     const calmBtn = s.querySelector('[data-motion-btn="calm"]');
     const fullBtn = s.querySelector('[data-motion-btn="full"]');
-    // El premio sembrado suma al resumen de hoy por la clave de esta ventana;
-    // el banco fotografia todas las partes del dia y las restaura al salir.
+    // The seeded prize adds to today's summary for the key to this window;
+    // The bank photographs all parts of the day and restores them when you leave.
     const dayPrefixes = ['ntQueue:todayPart:', 'ntQueue:dayHist:'];
     const dayKeys = () => Object.keys(w.localStorage).filter((key) => dayPrefixes.some((prefix) => key.startsWith(prefix)));
     const daySaved = {};
@@ -5425,9 +5428,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /read from the game's own race result/.test(streakFlash.flash.title || '')
       && streakFlash.calmFlash === 'none', streakFlash);
 
-  // Auditoria de los tres topes en sus bordes: por debajo, justo en el tope y
-  // por encima. Se mueven los contadores de la tanda con el gancho del banco y
-  // se lee lo que el propio script decide, no una copia de la regla.
+  // Audit of the three stops on its edges: below, right at the top and
+  // above. The batch counters are moved with the bench hook and
+  // it reads what the script itself decides, not a copy of the rule.
   const caps = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5460,14 +5463,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     out.xpEtaText = text('xpTotal');
     out.xpEtaTitle = shadow.querySelector('[data-field="xpRow"]').title;
 
-    // Ritmo de la tanda: 11.000 XP en 30 minutos son 22.0k XP/h.
+    // Batch pace: 11,000 XP in 30 minutes is 22.0k XP/h.
     d.patchSession({ xp: 11000, tandaStartedAt: Date.now() - 30 * 60000 });
     out.rateText = text('rate');
     out.rateTitle = shadow.querySelector('[data-field="rate"]').title;
     d.patchSession({ xp: 0, tandaStartedAt: 0 });
 
-    // Nitro: la tanda lleva 3 carreras con nitro de 10 y 29 caracteres. La
-    // fila resume la tanda; el tooltip conserva el detalle de la ultima.
+    // Nitro: the round has 3 races with nitro of 10 and 29 characters. The
+    // row summarizes the batch; The tooltip retains the detail of the last one.
     d.seedHistory([{
       wpm: 104, acc: 97.5, target: 104, at: Date.now(),
       nitroWords: 1, nitroChars: 11,
@@ -5477,8 +5480,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     out.nitroTitle = shadow.querySelector('[data-field="nitro"]').title;
     out.nitroDeltaMissing = text('nitroDelta');
 
-    // Dos carreras con nitro (104 y 103 de media 103.5) contra dos sin nitro
-    // (104 y 106 de media 105): la diferencia es -1.5 WPM, que no es subida.
+    // Two races with nitro (104 and 103 average 103.5) against two without nitro
+    // (104 and 106 on average 105): the difference is -1.5 WPM, which is not an increase.
     d.seedHistory([
       { wpm: 104, acc: 97, target: 104, at: Date.now(), nitroWords: 1, nitroChars: 11 },
       { wpm: 103, acc: 97, target: 104, at: Date.now(), nitroWords: 1, nitroChars: 9 },
@@ -5490,7 +5493,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     out.nitroDeltaTitle = shadow.querySelector('[data-field="nitroDelta"]').title;
     out.nitroDeltaGood = shadow.querySelector('[data-field="nitroDelta"]').dataset.good;
 
-    // El signo positivo tambien se mide y se marca en ambar, sin esconderlo.
+    // The positive sign is also measured and marked in amber, without hiding it.
     d.seedHistory([
       { wpm: 108, acc: 97, target: 104, at: Date.now(), nitroWords: 1, nitroChars: 11 },
       { wpm: 104, acc: 97, target: 104, at: Date.now() },
@@ -5500,14 +5503,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     out.nitroDeltaRiseGood = shadow.querySelector('[data-field="nitroDelta"]').dataset.good;
     d.seedHistory([]);
 
-    // Hueco entre carreras: 4 s, 5 s y 6 s. La mediana es 5.0 y el mejor 4.0.
+    // Gap between races: 4 s, 5 s and 6 s. The median is 5.0 and the best is 4.0.
     d.seedGaps([4000, 6000, 5000]);
     out.cycleText = text('cycle');
     out.cycleTitle = shadow.querySelector('[data-field="cycle"]').title;
     d.seedGaps([]);
 
-    // XP de una carrera: 480 de puesto + 220 de velocidad (110 WPM) + 50 de
-    // precision (98%) + 250 de sesion/otros = 1.000.
+    // Race XP: 480 Position + 220 Speed (110 WPM) + 50 Speed
+    // precision (98%) + 250 session/others = 1,000.
     d.seedHistory([{
       wpm: 110, acc: 98, target: 104, at: Date.now(), place: 1, xp: 1000,
     }]);
@@ -5516,8 +5519,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     out.xpBreakTitle = shadow.querySelector('[data-field="xpBreak"]').title;
     d.seedHistory([]);
 
-    // Presupuesto del dia: 80 de 100 carreras y 40k de 50k XP abren; justo en
-    // el tope, cierran. Los contadores se inyectan para no mover el dia real.
+    // Budget of the day: 80 of 100 races and 40k of 50k XP open; right in
+    // the top, they close. The counters are injected so as not to move the actual day.
     d.patchSession({ raceLimit: 0, xpLimit: 0, timeLimit: 0, dailyRaceLimit: 100, dailyXpLimit: 50000 });
     d.setDailyCounts(80, 40000);
     out.dailyBelow = d.daily();
@@ -5620,8 +5623,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('time row shows 0s, never a negative clock',
     caps.timeLeftText === '0s', caps.timeLeftText);
 
-  // El reloj del tope no puede perderse al pasar por bfcache: pagehide/pageshow
-  // paran y reanudan el bot, pero no reinician la tanda ni regalan una ventana.
+  // The top clock cannot be lost when going through bfcache: pagehide/pageshow
+  // They stop and restart the bot, but do not restart the batch or give away a window.
   const bfcacheCap = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5653,8 +5656,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('time cap still trips on the same clock after bfcache',
     bfcacheCap.expired.reached === true && bfcacheCap.expired.timeLeft === 0, bfcacheCap.expired);
 
-  // Guardia de copias: entra una copia rival mas antigua, esta pasa a esperar y
-  // deja de publicarse como tipadora; cuando la rival desaparece, retoma.
+  // Copy guard: an older rival copy enters, it waits and
+  // stops publishing as a typist; When the rival disappears, it resumes.
   const copies = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5664,9 +5667,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return el ? (el.textContent || '').trim() : '';
     };
 
-    // El rol se recalcula en el latido (500 ms) y, tras un relevo o una vuelta
-    // de la cache, la lectura inicial puede caer entre dos latidos. Se espera a
-    // que la copia se declare primaria en vez de leer a un plazo fijo.
+    // The role is recalculated in the beat (500 ms) and, after a relay or a turn
+    // from the cache, the initial reading may fall between two heartbeats. It waits for
+    // that the copy be declared primary instead of reading for a fixed period.
     const roleUntil = async (test, ms) => {
       const until = Date.now() + ms;
       let r = d.role();
@@ -5684,10 +5687,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     registry.push({ id: 'peer-copy', at: Date.now(), since: Date.now() - 5000 });
     w.__ntaInstances = registry;
 
-    // El latido corre cada 500 ms, pero el repintado completo que publica el
-    // estado y el guardia espera 1-2 s (panelPaintEveryMs). Hay que dejar pasar
-    // ese repintado entero o la prueba lee el estado anterior y falla segun la
-    // carga de la maquina.
+    // The heartbeat runs every 500 ms, but the full repaint that the
+    // status and the guard waits 1-2 s (panelPaintEveryMs). You have to let it go
+    // that entire repaint or the test reads the previous state and fails according to the
+    // machine load.
     await new Promise((resolve) => setTimeout(resolve, 3000));
     const standby = d.role();
     const row = guardText();
@@ -5722,8 +5725,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     copies.back.primary === true && copies.back.standby === false && copies.back.peers === 1,
     copies.back);
 
-  // Tope por XP de punta a punta: una carrera registrada por el camino normal y
-  // el premio real del `update` (rewards.xpBonuses) cruzando el tope.
+  // End-to-end XP cap: a recorded race along the normal path and
+  // the actual prize of `update` (rewards.xpBonuses) crossing the cap.
   const xpCross = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5751,9 +5754,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return: null,
     };
 
-    // Si el banco cruza la medianoche local entre la siembra de 777 y esta
-    // carrera, esa parte queda fechada ayer y el resumen solo contaria 320.
-    // Re-fecharla aqui mantiene determinista la suma 777 + 320.
+    // If the bank crosses local midnight between planting 777 and this
+    // race, that part is dated yesterday and the summary would only count 320.
+    // Re-dating it here keeps the sum 777 + 320 deterministic.
     try {
       const key = 'ntQueue:todayPart:harness';
       const part = JSON.parse(w.localStorage.getItem(key) || 'null');
@@ -5784,7 +5787,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     await new Promise((resolve) => setTimeout(resolve, 80));
     const after = d.session();
 
-    // El mismo paquete otra vez: no puede sumar el premio dos veces.
+    // The same package again: you cannot add the prize twice.
     server.emit({ racers: [racer] });
     await new Promise((resolve) => setTimeout(resolve, 80));
     const again = d.session();
@@ -5826,8 +5829,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('xp cap: the same reward reaches the day summary',
     /1,097 XP/.test(xpCross.dayXp || ''), xpCross.dayXp);
 
-  // Tope de carreras con carreras de verdad: cada vuelta pasa por countRace,
-  // que es la misma funcion que usa finishRace al terminar una carrera.
+  // Top racing with real racing: each lap goes through countRace,
+  // which is the same function that finishRace uses when finishing a race.
   const raceCap = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -5873,15 +5876,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('race cap: the panel shows 3 / 3, without overshoot',
     raceCap.text === '3 / 3', raceCap.text);
 
-  // Dos copias REALES del script en el mismo marco: se inyecta el userscript
-  // una segunda vez, como haria un segundo gestor, y la eleccion debe dejar una
-  // sola primaria. Va al final: la copia extra se queda viva hasta cerrar Chrome.
+  // Two REAL copies of the script in the same frame - the userscript is injected
+  // a second time, as a second manager would do, and the choice must leave a
+  // single primary. It goes to the end: the extra copy stays alive until you close Chrome.
   const dual = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const doc = w.document;
     const d = w.__ntaDebug;
-    // Los ganchos se reemplazan al inyectar la copia nueva; se guardan los de
-    // la primaria para poder pararla de verdad al final de la prueba.
+    // The hooks are replaced when the new copy is injected; those of are saved
+    // the primary to be able to really stop it at the end of the test.
     const firstStop = d.stop;
     const firstResume = d.resume;
     const firstRole = d.role;
@@ -5893,9 +5896,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     doc.body.appendChild(script);
     await new Promise((resolve) => setTimeout(resolve, 1500));
 
-    // El userscript de la copia nueva reemplaza los ganchos de __ntaDebug:
-    // role() ya responde con la instancia recien inyectada, que es la que debe
-    // quedarse en espera.
+    // The new copy userscript replaces the __ntaDebug hooks:
+    // role() already responds with the newly injected instance, which is what should
+    // stay on hold.
     const after = d.role();
     const secondStop = d.stop;
     const shadow = doc.getElementById('nt-autotyper-panel').shadowRoot;
@@ -5904,29 +5907,30 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const registry = (Array.isArray(w.__ntaInstances) ? w.__ntaInstances : [])
       .map((item) => item && item.id).filter(Boolean);
 
-    // La primaria se para: su latido la borra del registro y la copia en espera
-    // debe quedarse con el mando sin recargar la pagina.
+    // The primary stops: its heartbeat erases it from the registry and puts it on standby
+    // You must stay in control without reloading the page.
     firstStop();
-    // El latido que borra la copia parada no es instantaneo: se espera al
-    // relevo real en vez de leer el registro en el mismo tick (era flaky).
+    // The heartbeat that erases the stopped copy is not instantaneous: it waits until
+    // actual relay instead of reading the register in the same tick (it was flaky).
     let released = firstRole();
     const releaseUntil = Date.now() + 2500;
     while (released.primary && Date.now() < releaseUntil) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       released = firstRole();
     }
-    // El claim del lease es asincrono (Web Lock + token): el relevo llega en
-    // el siguiente latido, no en el mismo tick. Se espera al rol real en vez
-    // de leer a un plazo fijo que en un runner lento caia antes del claim.
+    // The lease claim is asynchronous (Web Lock + token): the relay arrives in
+    // the next beat, not on the same tick. Waiting for the real role instead
+    // to read in a fixed period that in a slow runner he fell before the claim.
     let takeover = d.role();
     const takeoverUntil = Date.now() + 3000;
     while (!takeover.primary && Date.now() < takeoverUntil) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       takeover = d.role();
     }
-    // El aviso lo publica el repintado del panel (cada 1-2 s), no el latido que
-    // decide el relevo: se sondea el texto en vez de leer a un plazo fijo, que
-    // en un runner lento leia la lista anterior al relevo.
+    // The notice is published by the repainting of the panel (every 1-2 s), not the heartbeat
+    // that
+    // decides the relay: the text is probed instead of reading for a fixed period, which
+    // In a slow runner I read the list before the relay.
     const noticeText = () => {
       const el = shadow.querySelector('[data-field="noticeList"]');
       let ring = '';
@@ -5940,16 +5944,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       notices = noticeText();
     }
 
-    // La primaria vuelve: debe entrar como la mas nueva y no quitarle el turno
-    // a la copia que ya esta escribiendo.
+    // The primary school returns: you must enter as the newest and not take your turn
+    // to the copy you are already writing.
     firstResume();
     await new Promise((resolve) => setTimeout(resolve, 350));
     const returned = d.role();
     const back = firstRole();
 
-    // Y cuando la que escribe se para, la que volvio retoma el mando. El
-    // relevo llega en el siguiente latido de la copia en espera, no en el acto:
-    // se espera hasta 3 s a que lo tome en vez de leer a un plazo fijo.
+    // And when the one who writes stops, the one who returned takes back the command. The
+    // relay arrives on the next heartbeat of the waiting copy, not on the spot:
+    // You wait up to 3 seconds for it to be taken instead of reading it for a fixed period.
     secondStop();
     d.role();
     let final = firstRole();
@@ -6001,24 +6005,24 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     dual.final.primary === true && dual.final.standby === false,
     dual.final);
 
-  // Panel del garaje: el fixture no carga el userscript en la ventana de
-  // arriba, asi que se inyecta aqui al final (ya no quedan comprobaciones que
-  // puedan interferir) y se cambia el tema desde el iframe. Cubre el aviso de
-  // storage y que la paleta se aplique sin panel grande en esa pagina.
+  // Garage panel: the fixture does not load the userscript in the window
+  // above, so it is injected here at the end (there are no more checks that
+  // may interfere) and the theme is changed from the iframe. Cubre el aviso de
+  // storage and that the palette is applied without a large panel on that page.
   try {
-    // El fixture del garaje es la misma pagina con iframe de carrera, pero en
-    // `/garage/`: el panel pequeno solo se monta en esa ruta.
+    // The garage fixture is the same page with the race iframe, but in
+    // `/garage/`: The small panel is only mounted on that path.
     await cdp.evaluate(`location.href = '/garage/'`);
     await waitFor(async () => (await cdp.evaluate(
       `location.pathname === '/garage/' && document.readyState === 'complete' && Boolean(document.querySelector('iframe'))`
     )), 10000, 'the garage page');
-    // El panel del garaje se inyecta ahora: los topes diarios ya tienen que
-    // estar en localStorage para que su sesion los lea al arrancar.
+    // The garage panel is now injected: the daily stops already have to
+    // be in localStorage so that your session reads them at boot.
     await cdp.evaluate(`
       localStorage.setItem('autoTyperDailyRaceLimit', '100');
       localStorage.setItem('autoTyperDailyXpLimit', '50000');
-      // Una parada de 24 h del watchdog retirado tiene que desaparecer al
-      // arrancar el garaje, no solo en el sandbox de las pruebas unitarias.
+      // A 24-hour shutdown of the retired watchdog must disappear
+      // start the garage, not only in the unit testing sandbox.
       localStorage.setItem('ntQueue:stoppedAt', JSON.stringify({
         at: Date.now(), reason: 'account not crediting races (local 6, remote 0)', holdMs: 86400000
       }));
@@ -6034,8 +6038,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     `);
     await cdp.evaluate(fs.readFileSync(SCRIPT, 'utf8'));
     await waitFor(async () => (await cdp.evaluate(`Boolean(document.getElementById('nt-queue-panel'))`)), 8000, 'the garage panel');
-    // La parada sembrada se borra al leerla, pero el garaje solo pinta la
-    // accion primaria en su propio latido: se espera a que vuelva a armar.
+    // The planted stop is erased when reading it, but the garage only paints the
+    // primary action in its own heartbeat: waiting for it to reassemble.
     await waitFor(async () => (await cdp.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host && host.shadowRoot;
@@ -6061,9 +6065,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageUi.title && garageUi.primary,
       garageUi);
 
-    // Ritmo local: una hora de carreras medidas y la cola armada desde antes.
-    // El panel tiene que enseñar la media y los minutos quietos de esa hora,
-    // calculados con el mismo registro que escribe finishRace.
+    // Local rhythm: an hour of measured races and the queue set up beforehand.
+    // The panel must show the average and still minutes of that hour,
+    // calculated with the same register that writes finishRace.
     await cdp.evaluate(`(() => {
       const now = Date.now();
       sessionStorage.setItem('ntQueue:armedAt', String(now - 8 * 60000));
@@ -6107,9 +6111,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return true;
     })()`);
 
-    // El garaje lee su tarjeta de parada con lastStopInfo(), asi que la
-    // limpieza no puede depender del latido de la cola: al arrancar, la fila
-    // ya tiene que estar oculta y las claves del watchdog retirado, fuera.
+    // The garage reads your stop card with lastStopInfo(), so the
+    // cleanliness cannot depend on the queue beat: at startup, the queue
+    // It already has to be hidden and the watchdog keys removed, outside.
     const retired = await cdp.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host && host.shadowRoot;
@@ -6130,9 +6134,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && !/crediting/i.test(String(retired.text || '')),
       retired);
 
-    // Meta diaria: la fila sale con 12/20 cuando hay meta y la cola armada,
-    // y se esconde si la cola se desarma o la meta se apaga. El resumen del
-    // dia se siembra y se devuelve a su valor para no ensuciar el resto.
+    // Daily goal: the line goes 12/20 when there is a goal and the line is set,
+    // and hides if the queue disarms or the goal goes out. The summary of
+    // day it is planted and returned to its value so as not to dirty the rest.
     const goalCheck = await cdp.evaluate(`(async () => {
       const host = document.getElementById('nt-queue-panel');
       const root = host && host.shadowRoot;
@@ -6182,8 +6186,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       goalCheck.offArmed === true && goalCheck.offGoal === false
         && goalCheck.offGoalText === 'off, click to set', goalCheck);
 
-    // La meta se enciende sin consola: su fila es el control y el clic sube al
-    // siguiente escalon, que ademas sobrevive a la recarga.
+    // The goal is turned on without a console: its row is the control and the click goes up to
+    // the
+    // next step, which also survives recharging.
     const goalCycle = await cdp.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host && host.shadowRoot;
@@ -6224,9 +6229,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && goalCycle.stored === '10' && goalCycle.off === 'off, click to set'
         && goalCycle.tag === 'BUTTON', goalCycle);
 
-    // La meta guardada tiene que volver sola: una recarga real (Page.reload)
-    // arranca el garaje de nuevo y el userscript se inyecta como al principio.
-    // Sin la carga de goalValue la fila saldria apagada.
+    // The saved meta has to return itself: a real reload (Page.reload)
+    // The garage starts again and the userscript is injected as at the beginning.
+    // Without loading goalValue the row would be blank.
     await cdp.evaluate(`(() => {
       localStorage.setItem('ntQueue:raceGoal', '20');
       return true;
@@ -6286,9 +6291,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && goalReload.hidden === false && goalReload.off === 'off, click to set',
       goalReload);
 
-    // Los dos paneles se estiran desde su tirador como una ventana: 40 px de
-    // arrastre cambian el tamano, se guarda, y el doble clic vuelve al tamano
-    // automatico (sin clave).
+    // The two panels stretch from their handle like a window: 40 px wide
+    // drag changes the size, it saves, and double click returns the size
+    // automatic (without key).
     const gripResize = {
       garage: await dragGrip(cdp, {
         key: 'ntQueue:garagePanelSize', dx: 40, dy: 30, reset: true,
@@ -6303,8 +6308,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     check('both panels resize from their corner grip and double-click resets them',
       grew(gripResize.garage, 292) && grew(gripResize.race, 322), gripResize);
 
-    // El tirador tambien es de teclado: flechas 8 px, Shift 24 y Home vuelve
-    // al tamano automatico, igual que el puntero.
+    // The handle is also keyboard: arrows 8 px, Shift 24 and Home returns
+    // to automatic size, just like the pointer.
     const gripKeys = await cdp.evaluate(`(() => {
       const frame = document.querySelector('iframe');
       const host = frame && frame.contentWindow
@@ -6342,8 +6347,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && gripKeys.resetStored === null,
       gripKeys);
 
-    // El tamano en vivo se ve mientras se estira y se va al soltar: el usuario
-    // lee "340 x 260" en el panel sin adivinar el resultado del arrastre.
+    // Live size seen while stretched and left on release - user
+    // reads "340 x 260" on the panel without guessing the drag result.
     const gripLabel = await cdp.evaluate(`(async () => {
       const frame = document.querySelector('iframe');
       const win = frame && frame.contentWindow;
@@ -6368,8 +6373,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         painted: win.getComputedStyle(grip, '::after').content,
       };
       const dragged = panel.getBoundingClientRect();
-      // El estilo inline es el tamano APLICADO durante el arrastre: se lee antes
-      // de soltar, porque al soltar el panel se recorta a su caja pintada.
+      // The inline style is the size APPLIED during dragging: it is read before
+      // to release, because when you release the panel it is trimmed to its painted box.
       const applied = { width: panel.style.width, height: panel.style.height };
       send('pointerup', rect.right + 40, rect.bottom + 30);
       await new Promise((resolve) => setTimeout(resolve, 120));
@@ -6382,8 +6387,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         width: Math.round(dragged.width), height: Math.round(dragged.height),
       };
     })()`, true);
-    // La etiqueta dice el tamano aplicado, no el que el CSS deja pintar: el
-    // alto inline puede ser mayor que la caja final por el max-height del panel.
+    // The label says the size applied, not the one that the CSS allows to be painted: the
+    // inline height can be greater than the final box due to the max-height of the panel.
     const appliedSize = Math.round(parseFloat(gripLabel.applied.width)) + ' x '
       + Math.round(parseFloat(gripLabel.applied.height));
     check('the size readout follows the grip and is gone on release',
@@ -6394,8 +6399,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && gripLabel.after === undefined,
       gripLabel);
 
-    // Un panel de carrera estirado sin moverlo tambien se recorta cuando su
-    // marco se achica: antes el reclamp salia temprano sin posicion guardada.
+    // A running panel stretched without moving it is also trimmed when its
+    // Marco shrinks: before the reclamp came out early without a saved position.
     const autoFitSet = await cdp.evaluate(`(() => {
       const frame = document.querySelector('iframe');
       if (!frame) return { missing: true };
@@ -6434,10 +6439,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       autoFitSet.viewport === '420x320' && autoFit.inline === '404pxx304px',
       { ...autoFitSet, ...autoFit });
 
-    // El tamano guardado tiene que sobrevivir una recarga real. El panel vive
-    // en el iframe `/race/`, que se vuelve a montar: la marca `__ntaFresh`
-    // distingue la ventana nueva de la vieja, y se lee el panel nuevo, no el
-    // que la prueba anterior dejo en la maqueta.
+    // The saved size has to survive an actual reload. The panel lives
+    // in the iframe `/race/`, which is remounted: the marking `__ntaFresh`
+    // distinguishes the new window from the old, and reads the new panel, not the
+    // that the previous test left in the model.
     const sizeBeforeReload = await dragGrip(cdp, {
       frame: true, key: 'autoTyperPanelSize', dx: 40, dy: 40,
     });
@@ -6451,8 +6456,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       await waitFor(async () => (await cdp.evaluate(
         `location.pathname === '/garage/' && document.readyState === 'complete' && Boolean(document.querySelector('iframe'))`
       )), 15000, 'the garage page after the size reload');
-      // La maqueta no carga el userscript en la ventana de arriba: se inyecta
-      // otra vez, como en la recarga de la meta, para que el garaje vuelva.
+      // The mockup does not load the userscript in the window above: it is injected
+      // again, as in reloading the goal, so that the garage returns.
       await cdp.evaluate(fs.readFileSync(SCRIPT, 'utf8'));
       await waitFor(async () => (await cdp.evaluate(
         `Boolean(document.getElementById('nt-queue-panel'))`
@@ -6464,8 +6469,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         const root = host && host.shadowRoot;
         return Boolean(root && root.querySelector('.panel') && !win.__ntaFresh);
       })()`)) === true, 20000, 'the panel after the size reload');
-      // El panel entra con una animacion de escala: se espera a que el tamano
-      // pintado coincida con el guardado antes de medirlo.
+      // The panel enters with a scaling animation: wait for the size
+      // painted matches the saved one before measuring it.
       await waitFor(async () => (await cdp.evaluate(`(() => {
         const win = document.querySelector('iframe').contentWindow;
         const host = win && win.document.getElementById('nt-autotyper-panel');
@@ -6501,9 +6506,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && sameSize(sizeAfterReload.stored, sizeAfterReload),
       { before: sizeBeforeReload, after: sizeAfterReload });
 
-    // La cabecera del garaje es el mismo control que la del panel de carrera:
-    // flechas 8 px, Shift 24 y Home a la esquina. Sin foco de teclado el panel
-    // solo se podia mover con el puntero.
+    // The garage header is the same control as the race panel:
+    // arrows 8 px, Shift 24 and Home to the corner. Without keyboard focus on the panel
+    // It could only be moved with the pointer.
     const garageKeyboard = await cdp.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host && host.shadowRoot;
@@ -6543,9 +6548,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageKeyboard.home.right === '16px' && garageKeyboard.home.bottom === '16px'
         && /Arrow/.test(garageKeyboard.shortcuts), garageKeyboard);
 
-    // El AFK y la recuperacion de foco viven en el marco de la carrera, pero el
-    // panel del garaje se pinta en la ventana de arriba. Un freeze/resume real
-    // del iframe tiene que repintar el estado sin recargar la pagina.
+    // The AFK and focus recovery live in the frame of the race, but the
+    // garage panel is painted on the window above. A real freeze/summary
+    // The iframe has to repaint the state without reloading the page.
     const garagePaintBridge = await cdp.evaluate(`(async () => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const state = root.querySelector('[data-f="state"]');
@@ -6571,9 +6576,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       garagePaintBridge.has && /site block 10m/.test(garagePaintBridge.painted),
       garagePaintBridge);
 
-    // El arranque de garaje es el que paga el coste completo del IIFE sin
-    // panel: sus dos plantillas grandes tienen que quedarse sin armar y el
-    // boot entero dentro del mismo presupuesto que la carrera.
+    // The garage starter is the one that pays the full cost of the IIFE without
+    // panel: its two large templates have to be left unassembled and the
+    // entire boot within the same budget as the race.
     const garageBoot = await cdp.evaluate(`(() => {
       const b = window.__ntaDebug.boot ? window.__ntaDebug.boot() : null;
       return b
@@ -6622,9 +6627,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       }),
       garageContextMatrix);
 
-    // El modal real de DQ ofrece «Try Again» y «Garage». El bot tiene que
-    // pulsar Garage; se inyecta Try Again primero para que el orden del DOM no
-    // decida por nosotros.
+    // The actual DQ modal offers “Try Again” and “Garage.” The bot has to
+    // press Garage; Try Again is injected first so that the DOM order is not
+    // decide for us.
     const dqPriority = await cdp.evaluate(`(() => {
       const style = 'position:fixed;left:0;top:0;padding:4px;z-index:1';
       const again = document.createElement('button');
@@ -6642,8 +6647,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     check('DQ modal prefers Garage over Try Again regardless of DOM order',
       dqPriority.target === 'garage', dqPriority);
 
-    // La fila `login` dice que camino usara el re-login y cuanto le queda al
-    // recuerdo. Se pintan los dos casos que no dependen de una sesion real.
+    // The `login` row says which path the re-login will use and how much time the user has
+    // left.
+    // I remember. The two cases that do not depend on a real session are painted.
     const garageLogin = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const row = root.querySelector('[data-f="login"]');
@@ -6671,8 +6677,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && /Google/.test(garageLogin.google.title),
       garageLogin);
 
-    // Indicador AFK y cita real del reintento. Se arma una cita corta desde el
-    // mismo gancho de la cola y se comprueba que el panel la pinta y la retira.
+    // AFK indicator and actual retry quote. A short appointment is made from
+    // same tail hook and check that the panel paints it and removes it.
     const garageAfk = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const d = window.__ntaDebug;
@@ -6713,9 +6719,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageAfk.cleared.stored === null,
       garageAfk);
 
-    // AFK tiene que cruzar las dos ventanas: TUNE vive en el iframe y la cola
-    // que abre carreras ocultas vive arriba. Antes el cambio solo se aplicaba al
-    // recargar, asi que el interruptor parecia no hacer nada.
+    // AFK has to cross the two windows: TUNE lives in the iframe and the queue
+    // that opens hidden careers lives above. Previously the change only applied to
+    // recharge, so the switch seemed to do nothing.
     const afkSync = await cdp.evaluate(`(async () => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const btn = root.querySelector('[data-act="afk"]');
@@ -6758,8 +6764,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && afkSync.back.label === 'AFK off',
       afkSync);
 
-    // El boton aparece solo con una cita y la adelanta. Con una sesion viva no
-    // navega: retira la cita, que es el caso seguro para probar el clic real.
+    // The button appears only with an appointment and advances it. With a live session no
+    // browse: remove the quote, which is the safe case to test the real click.
     const garageRetryNow = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const row = root.querySelector('[data-f="retryRow"]');
@@ -6804,8 +6810,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageRetryNow.after.stored === null,
       garageRetryNow);
 
-    // El mismo aviso de temporada que la tarjeta, en la franja del garaje:
-    // se siembra una temporada que acaba en dos dias y se pinta a mano.
+    // The same seasonal notice as the card, on the garage strip:
+    // A season is planted that ends in two days and it is painted by hand.
     const garageSeason = await cdp.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host.shadowRoot;
@@ -6827,8 +6833,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && /Season ends in 2d/.test(garageSeason.text)
         && /3,500 XP to next reward/.test(garageSeason.text), garageSeason);
 
-    // Presupuesto diario en la barra del garaje: se siembra el dia real por
-    // localStorage y se espera el latido que repinta el panel pequeno.
+    // Daily budget on the garage bar: the actual day is planted by
+    // localStorage and wait for the heartbeat that repaints the small panel.
     const garageBudget = await cdp.evaluate(`(async () => {
       const d = new Date();
       const date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -6843,8 +6849,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       for (const k of Object.keys(saved)) localStorage.removeItem(k);
       const savedBase = localStorage.getItem(baseKey);
 
-      // El dia base arrastra lo que dejaron las pruebas del tope por XP; se
-      // aparca para que el presupuesto empiece en cero y se restaura al final.
+      // The base day carries over what the XP cap tests left; if
+      // parked so that the budget starts at zero and is restored at the end.
       localStorage.setItem(baseKey, JSON.stringify({
         date, races: 0, sumWpm: 0, sumTarget: 0, boxes: 0, dq: 0, xp: 0,
         clean: 1, firstAt: 0, lastAt: 0, dqAt: 0, updatedAt: Date.now(),
@@ -6856,8 +6862,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         dqAt: 0, updatedAt: Date.now(),
       }));
       await new Promise((resolve) => setTimeout(resolve, 700));
-      // El cache del dia dura 500 ms; este evento, que ya escucha el panel
-      // del garaje, fuerza el repintado en cuanto el cache esta fresco.
+      // The day cache lasts 500 ms; this event, which the panel is already listening to
+      // from the garage, force the repainting as soon as the cache is fresh.
       window.dispatchEvent(new StorageEvent('storage', { key: 'autoTyperDailyRaceLimit', newValue: '100' }));
       await new Promise((resolve) => setTimeout(resolve, 120));
       const shadow = document.getElementById('nt-queue-panel').shadowRoot;
@@ -6896,8 +6902,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       await new Promise((r) => setTimeout(r, 450));
       const after = { theme: p.dataset.theme, acc: getComputedStyle(p).getPropertyValue('--acc').trim() };
       s.querySelector('[data-theme-btn="carbon"]').click();
-      // Deja que el storage de vuelta llegue antes de que el siguiente caso
-      // lea el tema; si no, el carbon pendiente pisa el ciclo del garaje.
+      // Let the return storage arrive before the next case
+      // read the topic; If not, the pending carbon steps into the garage cycle.
       await new Promise((r) => setTimeout(r, 450));
       s.querySelector('[data-theme-btn="rgb"]').click();
       s.querySelector('[data-rgb-speed="2"]').click();
@@ -6925,8 +6931,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageTheme.visuals.color === '#123456'
         && /8s/.test(garageTheme.visuals.duration), garageTheme.visuals);
 
-    // Y al reves: el garaje tambien puede cambiar la piel. El ciclo debe
-    // guardarse y llegar al panel de la carrera por el evento storage.
+    // And the other way around: the garage can also change the skin. The cycle must
+    // be saved and reach the race panel by the storage event.
     const garageControl = await cdp.evaluate(`(async () => {
       const host = document.getElementById('nt-queue-panel');
       const p = host.shadowRoot.querySelector('.p');
@@ -6958,8 +6964,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageControl.tag === 'BUTTON' && garageControl.tab >= 0
         && new RegExp(garageControl.expected, 'i').test(garageControl.aria || ''), garageControl);
 
-    // El garaje repite la paleta a mano (otro shadow root), asi que se audita
-    // aparte: un tema puede estar bien en el panel grande y roto aqui.
+    // The garage repeats the trowel by hand (another shadow root), so it is audited
+    // aside: a theme may be fine on the big, broken panel here.
     const garageContrast = await cdp.evaluate(auditTokensScript({
       windowExpr: 'window',
       panelExpr: `document.getElementById('nt-queue-panel').shadowRoot.querySelector('.p')`,
@@ -7017,8 +7023,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageRgbPolicy[2].border === 'running' && garageRgbPolicy[2].title === 'running',
       garageRgbPolicy);
 
-    // El Stop del garaje es la salida cuando el panel de carrera no esta a la
-    // vista (resultados, DQ o garaje): debe ser un boton real, no una etiqueta.
+    // The Garage Stop is the output when the race panel is not on.
+    // view (results, DQ or garage): must be a real button, not a label.
     const garageStopAction = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const btn = root.querySelector('[data-act="stop"]');
@@ -7034,8 +7040,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       garageStopAction.present && garageStopAction.text === 'Stop' && garageStopAction.type === 'button'
         && garageStopAction.danger && /stop/i.test(garageStopAction.title), garageStopAction);
 
-    // Plegar el garaje: el boton de la cabecera deja solo la cabecera, guarda
-    // el estado y Alt+G lo vuelve a abrir sin tocar el raton.
+    // Fold the garage: the headboard button leaves the headboard alone, saves
+    // the state and Alt+G reopens it without touching the mouse.
     const garageFold = await cdp.evaluate(`(async () => {
       const host = document.getElementById('nt-queue-panel');
       const root = host.shadowRoot;
@@ -7072,8 +7078,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageFold.opened.fold === '0' && garageFold.opened.rows !== 'none',
       garageFold);
 
-    // Fila de parada: mientras la marca esta viva dice "stopped", la categoria
-    // (DQ / limit / manual) y lo que le queda; despues pasa a "last stop".
+    // Stop row: while the mark is alive it says "stopped", the category
+    // (DQ / limit / manual) and what is left; then it goes to "last stop".
     const garageStop = await cdp.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host.shadowRoot;
@@ -7170,9 +7176,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       }));
       paint();
       const banned = { context: panel.dataset.context, label: resume.textContent.trim() };
-      // El garaje responde en un tick de la cola: esperar el estado, no un
-      // setTimeout(0), que bajo carga leia el estado anterior y ponia roja la
-      // comprobacion sin que el boton fallara.
+      // The garage responds in a queue tick: wait for the status, not a
+      // setTimeout(0), which under load read the previous state and turned the
+      // verification without the button failing.
       const waitForState = async (check, limit) => {
         for (let i = 0; i < limit && !check(); i++) {
           await new Promise((resolve) => setTimeout(resolve, 20));
@@ -7201,8 +7207,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && banRecovery.resumed.armed === '1',
       banRecovery);
 
-    // Resumen de las ultimas paradas: cuenta motivos, no la ultima marca. Una
-    // entrada de hace ocho dias no debe contaminar la ventana de siete dias.
+    // Summary of the last stops: count reasons, not the last mark. one
+    // entry from eight days ago should not contaminate the seven-day window.
     const stopMix = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const row = root.querySelector('[data-f="stopHistoryRow"]');
@@ -7237,9 +7243,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && stopMix.afterHidden === true
         && Array.isArray(stopMix.stored) && stopMix.stored.length === 5, stopMix);
 
-    // El garaje tambien avisa de una version nueva: es donde suele estar el
-    // usuario cuando el panel de carrera no esta montado. Comparte el mismo
-    // estado `nta:update` y la misma descarga que la cabecera.
+    // The garage also warns of a new version: it is where the
+    // user when the stroke panel is not mounted. Share the same
+    // state `nta:update` and the same discharge as the header.
     const garageUpdate = await cdp.evaluate(`(async () => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const btn = root.querySelector('[data-act="update"]');
@@ -7325,9 +7331,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && garageUpdate.compactClick && /nitro-wraith\.user\.js/.test(garageUpdate.compactClick.url),
       garageUpdate);
 
-    // El mismo contrato que el panel de carrera: un latido del garaje sin
-    // cambios no toca el DOM. Se fuerza el repintado varias veces seguidas, sin
-    // dejar correr timers, y se observa todo el arbol del panel pequeno.
+    // The same contract as the career panel: a garage beat without
+    // changes do not touch the DOM. The repainting is forced several times in a row, without
+    // let timers run, and observe the entire tree of the small panel.
     const garageIdle = await cdp.evaluate(`(() => {
       const d = window.__ntaDebug;
       if (!d || !d.garagePaint) return { has: false };
@@ -7354,8 +7360,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     check('an idle garage panel performs no DOM writes',
       garageIdle.has && garageIdle.count === 0, garageIdle);
 
-    // Los tres Daily Challenges en el garaje, con su reinicio. Se siembra el
-    // mismo estado que deja el juego y se fuerza la cache de 5 s.
+    // The three Daily Challenges in the garage, with their restart. The
+    // same state that leaves the game and forces the 5 s cache.
     const garageChallenges = await cdp.evaluate(`(() => {
       const raw = localStorage.getItem('persist:nt');
       const soon = Math.floor(Date.now() / 1000) + 3600;
@@ -7408,8 +7414,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && /Closest Daily Challenge: Reach 100% accuracy/.test(garageChallenges.nextTitle),
       garageChallenges);
 
-    // La tarjeta visible manda: un boxNextAt viejo no puede tapar el Claim Now!
-    // y el formateador conserva los minutos en vez de redondear a horas.
+    // The visible card rules: an old boxNextAt cannot cover the Claim Now!
+    // and the formatter keeps the minutes instead of rounding to hours.
     const garageBox = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const row = root.querySelector('[data-f="box"]');
@@ -7423,8 +7429,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       localStorage.setItem('ntQueue:boxTriedAt', String(Date.now()));
       localStorage.setItem('ntQueue:boxLastAt', '0');
       localStorage.setItem('ntQueue:boxFailAt', '0');
-      // Clase cambiada a proposito: el respaldo por texto debe encontrar la
-      // tarjeta aunque ya no sea .mysteryBox.is-here.
+      // Class changed on purpose: text backup should find the
+      // card even though it is no longer .mysteryBox.is-here.
       const card = document.createElement('div');
       card.className = 'reward-card is-here';
       card.style.cssText = 'position:fixed;left:8px;top:8px;width:180px;height:80px';
@@ -7434,7 +7440,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const ready = row.textContent;
       card.remove();
 
-      // Marcado exacto de produccion (ga.js): la tarjeta real usa
+      // Exact production markup (ga.js): the actual card uses
       // .mysteryBox.is-here > .mysteryBox-action > button.btn--gold.
       const real = document.createElement('div');
       real.className = 'mysteryBox is-here';
@@ -7470,8 +7476,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       garageBox.formatter && garageBox.formatter[0] === '56 min'
         && garageBox.formatter[1] === '21h 30m', garageBox);
 
-    // El panel de carrera comparte localStorage con el garaje: al ver la
-    // tarjeta alli, no puede seguir pintando los 56 min locales.
+    // The career panel shares localStorage with the garage: when viewing the
+    // card there, you can't continue painting the local 56 min.
     const raceBox = await cdp.evaluate(`(() => {
       const w = document.querySelector('iframe').contentWindow;
       const save = (key) => w.localStorage.getItem(key);
@@ -7499,8 +7505,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     check('the race panel says ready when the garage saw the claim card',
       /ready now/.test(raceBox.text) && raceBox.display !== 'none', raceBox);
 
-    // Auditoria de panel estrecho: 320 px de ventana, sin desbordar a la
-    // derecha y sin que los cuatro botones se salgan del panel.
+    // Narrow panel audit: 320 px window, without overflowing to the
+    // right and without the four buttons leaving the panel.
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 320, height: 800, deviceScaleFactor: 1, mobile: false,
     });
@@ -7517,9 +7523,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       };
     })()`);
 
-    // La fila nueva tambien tiene que caber en el panel de carrera a 320 px.
-    // El iframe del banco mide 420 px por defecto; se estrecha solo aqui y se
-    // restaura al terminar para no contaminar las comprobaciones siguientes.
+    // The new row also has to fit in the career panel at 320 px.
+    // The bank iframe measures 420px by default; it narrows only here and
+    // restore when finished so as not to contaminate subsequent checks.
     const narrowRace = await cdp.evaluate(`(() => {
       const frame = document.querySelector('iframe');
       const w = frame.contentWindow;
@@ -7587,8 +7593,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && !narrowRace.strategyOverflow,
       narrowRace);
 
-    // Buscador de TUNE: filtra tarjetas y secciones, cuenta lo visible y deja
-    // un aviso cuando no hay coincidencias. El boton de limpiar lo restaura.
+    // TUNE Finder: filter cards and sections, count what is visible and leave
+    // a warning when there are no matches. The clear button restores it.
     const tuneFilter = await cdp.evaluate(`(() => {
       const w = document.querySelector('iframe').contentWindow;
       const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -7772,9 +7778,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && logFilterLive.cleared.visible === 0 && logFilterLive.cleared.empty,
       logFilterLive);
 
-    // 320 px fisicos al 200 % son 160 CSS: el rail lateral no cabe y el panel
-    // pasa a columna con el rail arriba. La cabecera tiene que seguir visible
-    // dentro del viewport y los controles no pueden desbordar a la derecha.
+    // 320 physical px at 200% are 160 CSS: the side rail does not fit and the panel
+    // goes to column with the rail up. The header must remain visible
+    // inside the viewport and controls cannot overflow to the right.
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 160, height: 450, deviceScaleFactor: 2, mobile: false,
     });
@@ -7890,10 +7896,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && !shortRace.overflow,
       shortRace);
 
-    // Resume del garaje: con un tipador vivo solo reenvia Alt+A (la marca de
-    // parada sigue en pie hasta que el marco acepte); sin tipador borra la
-    // marca y arma la cola. Se hace en un solo bloque sincrono para que el
-    // latido del iframe no republique entre las dos lecturas.
+    // Garage summary: with a live typer just forward Alt+A (the
+    // stop remains in place until the frame accepts); without typer erase the
+    // mark and assemble the queue. It is done in a single synchronous block so that the
+    // iframe heartbeat do not republish between the two reads.
     const garageResume = await cdp.evaluate(`(async () => {
       const host = document.getElementById('nt-queue-panel');
       const root = host.shadowRoot;
@@ -7955,9 +7961,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     check('the garage panel follows the race panel theme without reloading', false, String(error && error.message));
   }
 
-  // Nitro: se prueban las piezas sin una carrera real. `dddd` es la unica
-  // palabra de 4+ letras que cabe; las de 1-3 se descartan a proposito. La
-  // primera palabra tampoco se elige: el bucle no dispara en index 0.
+  // Nitro: Parts are tested without a real race. `dddd` is the only one
+  // 4+ letter word that fits; those from 1-3 are discarded on purpose. The
+  // first word is also not chosen: the loop does not fire at index 0.
   const nitro = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -7991,9 +7997,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('nitro fallback sends one real Enter keydown/keyup',
     nitro.fallback.join(',') === 'keydown,keyup', nitro);
 
-  // La vista previa es una fila real de TUNE: antes del salto dice la palabra
-  // y sus caracteres; despues del unico nitro dice `used` y no deja estado
-  // viejo en el gancho de diagnostico.
+  // The preview is a real TUNE row: before the jump it says the word
+  // and their characters; after the only nitro it says `used` and leaves no status
+  // old on the diagnostic hook.
   const nitroPreview = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8052,8 +8058,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && nitroPreview.blocked.text === 'blocked',
     nitroPreview);
 
-  // Auto nitro es un interruptor visible, no una preferencia escondida: apagarlo
-  // debe desarmar el salto, guardarse y volver por import; export lo conserva.
+  // Auto nitro is a visible switch, not a hidden preference: turn it off
+  // must unset the jump, save and return by import; export preserves it.
   const autoNitro = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8105,8 +8111,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && autoNitro.imported.stored === true && autoNitro.exported === true,
     autoNitro);
 
-  // AFK farming viene apagado: una pestana oculta puede congelarse y esa
-  // carrera acaba en DQ. El interruptor debe existir, persistir e importarse.
+  // AFK farming comes off: a hidden tab can freeze and that
+  // race ends in DQ. The switch must exist, persist, and be imported.
   const afkSwitch = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8155,10 +8161,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && afkSwitch.exported === false && afkSwitch.after.on === false,
     afkSwitch);
 
-  // El keep-alive es opcional: no debe existir audio si esta apagado ni si AFK
-  // esta apagado, y al encenderlo usa una fuente constante a 0.001 (sin tono
-  // audible). El estado se publica como on/blocked/ready para no mentir sobre
-  // una pestaña que el navegador puede seguir congelando.
+  // The keep-alive is optional: there should be no audio if it is off or if AFK
+  // is off, and when turned on it uses a constant source at 0.001 (no tone
+  // audible). The status is posted as on/blocked/ready so as not to lie about
+  // a tab that the browser may keep freezing.
   const keepAliveSwitch = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8182,7 +8188,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     });
 
     const before = state();
-    // AFK y keep-alive en el mismo clic: el clic de AFK es el gesto del audio.
+    // AFK and keep-alive in the same click: The AFK click is the audio gesture.
     d.setBackgroundFarm(true);
     const on = state();
     box.value = '{"keepAlive":false}';
@@ -8227,8 +8233,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && keepAliveSwitch.after.heartbeat === false,
     keepAliveSwitch);
 
-  // La salud de AFK no es un adorno: dice si la pestana esta visible, si el
-  // keep-alive esta realmente activo y cuantos freezes ha visto el navegador.
+  // AFK health is not a decoration: it tells if the tab is visible, if the
+  // keep-alive is really active and how many freezes has the browser seen.
   const afkHealth = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8263,9 +8269,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && afkHealth.reset.count === 0,
     afkHealth);
 
-  // La estrategia se prueba en la funcion pura y en el selector real: primero
-  // elige la palabra mas corta valida, ultima la mas atrasada y la estrategia
-  // desconocida cae en longest para no apagar el nitro de una config vieja.
+  // The strategy is tested on the pure function and on the real selector: first
+  // choose the shortest valid word, last the most delayed and the strategy
+  // unknown falls to longest to avoid turning off the nitro of an old config.
   const nitroStrategy = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8354,8 +8360,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && nitroStrategy.restored === 'longest',
     nitroStrategy);
 
-  // recordRace suma la contabilidad del nitro a la tanda una sola vez, con lo
-  // que dejo la carrera en sus contadores (no con el historial recortado).
+  // RecordRace adds the nitro accounting to the batch only once, thus
+  // that he left the race in his accountants (not with the record cut).
   const nitroSession = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8373,8 +8379,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     nitroSession.recorded === true && nitroSession.after.nitroRaces === 1
       && nitroSession.after.nitroCharsTotal === 9, nitroSession);
 
-  // El hueco se mide del final de una carrera al arranque de la siguiente. Un
-  // descanso de 10 minutos no es tiempo muerto: no entra en la muestra.
+  // The gap is measured from the end of one race to the start of the next. A
+  // 10-minute rest is not time-out: it does not enter the sample.
   const gapMeasure = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8395,8 +8401,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a break longer than the gap ceiling is not counted as dead time',
     gapMeasure.afterLong.length === 1, gapMeasure);
 
-  // La caja no puede leer un error generico solo porque diga "error". Se
-  // inyectan los dos modales a la vez y el detector tiene que elegir el bueno.
+  // The box cannot read a generic error just because it says "error." If
+  // They inject both modals at the same time and the detector has to choose the good one.
   const boxPick = await cdp.evaluate(`(() => {
     const build = (text, setup) => {
       const el = document.createElement('div');
@@ -8407,13 +8413,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return el;
     };
     const error = build('Error: the garage failed to load. Try again.', (el) => { el.className = 'modal'; });
-    // Una caja que el sitio dejo oculta no debe leerse aunque sea un .modal.
+    // A box that the site left hidden should not be read even if it is a .modal.
     const hiddenBox = build('Mystery Box opened! You earned 500 cash. Claim', (el) => {
       el.className = 'modal';
       el.setAttribute('aria-hidden', 'true');
     });
-    // El aviso de sesion y la caja comparten selector: un role=dialog sin
-    // clase .modal tambien tiene que encontrarse.
+    // The session prompt and the box share a selector: a role=dialog without
+    // class .modal also has to be found.
     const box = build('Mystery Box opened! You earned 750 cash. Claim', (el) => {
       el.setAttribute('role', 'dialog');
     });
@@ -8428,9 +8434,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('boxModal picks a Mystery Box in an ARIA dialog and skips hidden ones',
     boxPick.hasHook && boxPick.picked, boxPick);
 
-  // El aviso "Communications Error / Connection Closed" tapa la app y deja las
-  // teclas sin efecto. Tiene que reconocerse y tomar la salida del juego
-  // (garaje), sin contar esa carrera como medida.
+  // The "Communications Error / Connection Closed" warning hides the app and leaves the
+  // keys without effect. You have to recognize yourself and exit the game
+  // (garage), without counting that race as a measure.
   const connection = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8438,9 +8444,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
     const top = w.top;
     top.__ntaGarageAsks = 0;
-    // La cola del marco superior escucha este aviso y navega a /garage. En el
-    // banco eso recarga la pagina y cierra el target de CDP a mitad de la
-    // prueba, asi que se intercepta: se cuenta el aviso sin entregarlo.
+    // The upper frame queue listens to this prompt and navigates to /garage. in the
+    // bank that reloads the page and closes the CDP target in the middle of the
+    // test, so it is intercepted: the notice is counted without delivering it.
     const originalPost = top.postMessage;
     top.postMessage = function (data, origin) {
       if (data && data.__ntaNeedGarage === true) {
@@ -8485,8 +8491,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a lost race-server connection is not recorded as a race',
     connection.exit === false && connection.ended === 0, connection);
 
-  // El aviso «Too Many Disqualifications» no se cierra ni se reintenta. Antes
-  // el modal dejaba seguir pulsando botones y el garaje abria otra carrera.
+  // The “Too Many Disqualifications” notice is not closed or retried. Before
+  // The modal let you continue pressing buttons and the garage opened another race.
   const dqBlock = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8510,8 +8516,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const clicks = w.__dqBlockClicks.slice();
     const counted = Boolean(d.clock && d.clock().endedAt);
 
-    // Pasada la espera, el aviso viejo se abandona por el garaje; nunca por
-    // «Race Again», que abriria una carrera sin comprobar antes el castigo.
+    // After the wait, the old notice is abandoned in the garage; never for
+    // "Race Again", which would open a race without first checking the punishment.
     modal.remove();
     d.clearSiteBlock();
     w.localStorage.setItem('ntQueue:dqBlockUntil', String(Date.now() - 1000));
@@ -8542,8 +8548,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && dqBlock.expiredClicks.includes('garage')
       && !dqBlock.expiredClicks.includes('retry'), dqBlock);
 
-  // Con el bot parado, el modal de DQ no debe seguir pulsando Race Again: es
-  // justo el bucle que el Stop del garaje tiene que cortar.
+  // With the bot stopped, the DQ modal should not continue pressing Race Again: it is
+  // just the loop that the garage Stop has to cut.
   const dqStopped = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8574,8 +8580,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a stopped bot leaves the DQ modal alone instead of pressing Race Again',
     dqStopped.hasHook && dqStopped.result === true && dqStopped.clicks.length === 0, dqStopped);
 
-  // Un baneo permanente tampoco es una DQ: no hay «Race Again» que valga. El
-  // bot tiene que pararse, no caducar solo y no reanudar con Alt+A.
+  // A permanent ban is not a DQ either: there is no "Race Again" that is worth it. The
+  // bot has to stop, not expire on its own and not resume with Alt+A.
   const terminalBan = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8601,8 +8607,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const resumed = d.resume();
     const stillStopped = JSON.parse(w.localStorage.getItem('ntQueue:stoppedAt') || 'null');
 
-    // Aunque pase la retencion de 24 h, el aviso terminal sigue mandando: no
-    // debe reabrirse solo por reloj ni saltarse con A.
+    // Even if the 24-hour hold passes, the terminal message continues to send: no
+    // should be reopened only by clock or skipped with A.
     const past = JSON.parse(w.localStorage.getItem('ntQueue:lastStop') || 'null');
     if (past) {
       past.at = Date.now() - 25 * 3600000;
@@ -8641,9 +8647,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /clear the stop in the garage/.test(terminalBan.panelTitle),
     terminalBan);
 
-  // La firma de la serie tiene que llevar el perfil: antes setPaceProfile la
-  // llamaba sin el y la firma quedaba en ':count:min:max', asi que la serie de
-  // otro perfil con el mismo rango se reutilizaba.
+  // The signature of the series has to carry the profile: before setPaceProfile the
+  // called without it and the signature was ':count:min:max', so the series of
+  // another profile with the same rank was reused.
   const paceSig = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8662,8 +8668,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && paceSig.restored === paceSig.original
       && paceSig.restored.startsWith(`${paceSig.before}:`), paceSig);
 
-  // El contador de sesión empieza en 1, pero 0 significa "sin ciclo": el
-  // primer bump debe dar 1. Un valor corrupto tampoco puede devolver 1.
+  // The session counter starts at 1, but 0 means "no cycle": the
+  // first bump must return 1. A corrupted value cannot return 1 either.
   const countRead = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8683,21 +8689,21 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     countRead.hook && countRead.zero === 0 && countRead.bad === 0
       && countRead.three === 3, countRead);
 
-  // Tendencia de precision: se puede empezar de cero sin borrar carreras.
+  // Precision trend: you can start from scratch without deleting races.
   const accReset = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
     if (!d.seedRaceCounters || !d.noteAccuracyDelta || !d.resetAccuracy || !d.accuracyTrend) {
       return { hasHook: false };
     }
-    // Primero de cero: la memoria puede traer muestras de pruebas anteriores.
+    // First from scratch: memory can bring samples of previous tests.
     d.resetAccuracy();
     d.seedRaceCounters({ chars: 100, correct: 95, errors: 5 });
     d.noteAccuracyDelta(95, 'reset-test');
     const before = d.accuracyTrend();
     d.resetAccuracy();
     const after = d.accuracyTrend();
-    // Se lee antes de sembrar la muestra del informe: el reset borra la clave.
+    // It is read before seeding the report sample: the reset erases the key.
     const stored = w.localStorage.getItem('autoTyperAccDeltas');
     d.noteAccuracyDelta(95, 'diag-test');
     const report = d.diagnostic ? d.diagnostic() : null;
@@ -8723,7 +8729,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     typeof accReset.title === 'string'
       && /last /.test(accReset.title) && /Alt\+Shift\+C/.test(accReset.title), accReset.title);
 
-  // CSV del panel: una pasada sin mean_pts no puede pintarse como +0.00 pts.
+  // Panel CSV: A pass without mean_pts cannot be painted as +0.00 pts.
   const liveCsv = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -8742,8 +8748,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a live pass without mean or sd stays unscored, CSV and JSON alike',
     liveCsv.hasHook && liveCsv.meanNaN && liveCsv.sdNaN && liveCsv.jsonSdNaN, liveCsv);
 
-  // Topes diarios: la foto de la tanda rellena el hueco si la clave suelta
-  // falta; si la clave existe manda ella, aunque la foto traiga otro valor.
+  // Daily bumpers: batch photo fills in the gap if the key comes loose
+  // missing; If the key exists, it sends it, even if the photo has another value.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.setItem('autoTyperSessionCounters', JSON.stringify({
@@ -8835,20 +8841,20 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && tabActionAtomic.calls === 1,
     tabActionAtomic);
 
-  // Dos pestañas REALES del mismo perfil. El guardia local elige una copia por
-  // ventana; el lease de localStorage elige una pestaña. Solo la que lo tiene
-  // puede escribir, mandar stickers o abrir/reclamar; la otra espera y releva.
-  // Se carga el mismo fixture que el resto del banco: el panel vive en el
-  // iframe `/race/`, no en la pagina de arriba.
+  // Two REAL tabs from the same profile. The home guard chooses one copy per
+  // window; localStorage lease chooses a tab. Only the one who has it
+  // you can write, send stickers or open/claim; the other waits and relieves.
+  // The same fixture is loaded as the rest of the bank: the panel lives in the
+  // iframe `/race/`, not on the page above.
   let tabA = null;
   let tabB = null;
   let closedTab = '';
   try {
-    // El banco principal ya termino. Su iframe sigue latiendo y renovaria el
-    // lease de su pestaña, dejando a las dos nuevas en espera para siempre; se
-    // para primero (un unload lento en CI puede seguir reclamando el lease), se
-    // saca de la pagina y se limpia el almacenamiento del origen. Las dos
-    // pestañas de prueba empiezan asi con el mismo estado vacio.
+    // The main bank is already finished. Your iframe is still beating and I would renew the
+    // lease your tab, leaving the two new ones on hold forever; if
+    // for first (a slow unload in CI can still claim the lease), it is
+    // removed from the page and the source storage is cleared. The two
+    // Test tabs thus start with the same empty state.
     try {
       await cdp.evaluate(`(() => {
         const w = document.querySelector('iframe').contentWindow;
@@ -8930,9 +8936,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       actionResults.filter((result) => result && result.ok).length === 1 && actionCount === 1,
       { actionResults, actionCount, actionDiag });
 
-    // El primer latido puede pillar a las dos antes de que la segunda lea el
-    // lease; se espera a que la eleccion se asiente en vez de leer el mismo tick.
-    // Si no se asienta, el error lleva los dos roles y leases para no adivinar.
+    // The first beat can catch both before the second reads the
+    // lease; You wait for the election to settle instead of reading the tick itself.
+    // If it does not settle, the error carries both roles and leases so as not to guess.
     let a0 = await tabA.evaluate(roleRead);
     let b0 = await tabB.evaluate(roleRead);
     const leaseUntil = Date.now() + 15000;
@@ -8951,11 +8957,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       ? { tab: tabA, name: 'A' }
       : { tab: tabB, name: 'B' };
     const follower = leader.name === 'A' ? tabB : tabA;
-    // La pestaña que tiene el turno puede ser la que Chrome dejo en segundo
-    // plano (la primera que se abrio). Su bucle no pide el Web Lock mientras
-    // esta oculta, y la standby no debe pedirlo: parece que no hay titular
-    // aunque el reparto sea correcto. Traer al frente al titular hace que el
-    // test mida el reparto real en vez de una pestaña dormida.
+    // The tab that has the turn may be the one that Chrome left in second
+    // flat (the first one that was opened). Your loop doesn't ask for the Web Lock while
+    // It is hidden, and the standby should not ask for it: it seems that there is no owner
+    // although the distribution is correct. Bringing the starter to the front makes the
+    // test measures the real distribution instead of a sleeping tab.
     try { await leader.tab.send('Page.bringToFront'); } catch { /* target cerrado */ }
     await sleep(200);
     check('two tabs: each tab mounts its own panel and guard',
@@ -8975,9 +8981,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && a0.lease.mine !== b0.lease.mine,
       { a: a0.lease, b: b0.lease });
 
-    // El lease de localStorage puede perder una carrera read-check-write; el
-    // Web Lock es la exclusion atomica. La pestaña que manda tiene que ser la
-    // unica que lo sostiene.
+    // The localStorage lease may miss a read-check-write race; the
+    // Web Lock is atomic exclusion. The tab that controls has to be the
+    // the only one that holds it.
     let lockA = null;
     let lockB = null;
     const lockUntil = Date.now() + 10000;
@@ -9015,9 +9021,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && (ownerLock.role.primary ? otherLock.typingLock.held === false : ownerLock.typingLock.held === false),
       { a: { role: ownerLock.role, lock: ownerLock.typingLock }, b: { role: otherLock.role, lock: otherLock.typingLock } });
 
-    // Parar la pestaña que lleva el turno lo suelta de verdad: el guardia de
-    // esa pestaña ya no lo renueva y la otra toma el lease en su siguiente
-    // latido, sin recargar ni tocar la carrera de la primera.
+    // Stopping the tab that takes the turn really lets it go: the guard
+    // that tab no longer renews it and the other takes the lease in its next
+    // beat, without reloading or touching the stroke of the first.
     await leader.tab.evaluate(`(() => {
       const w = document.querySelector('iframe').contentWindow;
       if (w.__ntaDebug && w.__ntaDebug.stop) w.__ntaDebug.stop();
@@ -9027,8 +9033,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const next = await follower.evaluate(roleRead);
       return Boolean(next.role) && next.role.primary === true;
     }, 5000, 'the other tab to take the lease');
-    // La pestaña que solto el turno puede tardar un latido en pintar su propio
-    // rol: se espera a que se declare standby antes de comparar los dos estados.
+    // The tab I released the turn may take a beat to paint its own
+    // role: waits for standby to be declared before comparing the two states.
     await waitFor(async () => {
       const next = await leader.tab.evaluate(roleRead);
       return Boolean(next.role) && next.role.primary === false && next.role.standby === true;
@@ -9042,11 +9048,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && stopped.role.primary === false && stopped.role.standby === true,
       { after: afterStop, stopped });
 
-    // El relevo del lock depende del siguiente latido de la pestaña que toma el
-    // turno. En un runner lento puede pasar de 5 s sin que el estado sea
-    // incorrecto; la condicion sigue siendo la misma, solo se le da margen.
-    // Igual que antes, se trae al frente al nuevo titular: una pestaña oculta
-    // no pide el lock y el test confundiria rol con adquisicion.
+    // The release of the lock depends on the next beat of the tab that takes the
+    // shift. In a slow runner, 5 s can pass without the state being
+    // incorrect; The condition remains the same, only margin is given.
+    // As before, the new headline is brought to the fore: a hidden tab
+    // It does not ask for the lock and the test would confuse role with acquisition.
     try { await follower.send('Page.bringToFront'); } catch { /* target cerrado */ }
     await sleep(200);
     await waitFor(async () => {
@@ -9062,8 +9068,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         && lockStopped.typingLock && lockStopped.typingLock.held === false,
       { after: lockAfter.typingLock, stopped: lockStopped.typingLock });
 
-    // Cerrar la pestaña que ya solto el turno no puede dejar a la otra en
-    // espera: el lease sigue siendo de la superviviente.
+    // Closing the tab that already released the turn cannot leave the other one in
+    // wait: the lease remains with the survivor.
     try { await leader.tab.send('Page.close'); } catch { /* ya cerro */ }
     try { leader.tab.close(); } catch { /* ws cerrado */ }
     closedTab = leader.name;
@@ -9085,11 +9091,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   }
 
-  // El lease pertenece a la PESTAÑA, no a la mitad que lo escribio: la cola de
-  // arriba y el tipador del marco tienen INSTANCE_ID distinto. Se escribe un
-  // lease con el tabId de esta pestaña y un id ajeno (la mitad hermana) y se
-  // suelta por el camino normal, sin force: tiene que desaparecer. El de otra
-  // pestaña no se toca.
+  // The lease belongs to the TAB, not to the half that wrote it: the queue
+  // above and the frame typer have different INSTANCE_ID. You write a
+  // lease with the tabId of this tab and a foreign id (the half sister) and
+  // released through the normal path, without force: it has to disappear. That of another
+  // tab is not touched.
   await cdp.send('Page.navigate', { url: appUrl });
   await waitFor(panelReady, 15000, 'the panel for the lease release test');
   const leaseRelease = await cdp.evaluate(`(() => {
@@ -9124,8 +9130,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     try {
       d.patchSession({ stopped: false });
       d.stop();
-      // El bucle real puede estar esperando la pantalla de resultados: se le da
-      // hasta 6 s para soltar el flag de carrera antes de probar el arranque.
+      // The actual loop may be waiting for the results screen: it is given
+      // up to 6 s to release the race flag before testing the start.
       for (let i = 0; i < 120 && d.autoRunning(); i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
@@ -9153,9 +9159,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && durableStop.running === false && durableStop.recent === true,
     durableStop);
 
-  // El boton Stop del panel de carrera no se queda muerto: cuando el bot esta
-  // parado pasa a Resume y hace lo mismo que Alt+A. Se prueba al final para
-  // que el arranque de la tanda no interfiera con otras comprobaciones.
+  // The Stop button on the race panel does not stay dead: when the bot is
+  // standing still goes to Resume and does the same as Alt+A. It is tested at the end to
+  // that the start of the batch does not interfere with other checks.
   await waitFor(panelReady, 15000, 'the panel for the resume button test');
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
@@ -9201,8 +9207,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the race panel Resume button clears the stop like Alt+A',
     panelResume.after.text === 'Stop' && panelResume.after.marker === null, panelResume);
 
-  // La comparacion de versiones es numerica por segmento, no lexica: 8.100.0
-  // tiene que ser mas nueva que 8.99.0.
+  // The comparison of versions is numerical per segment, not lexical: 8.100.0
+  // It has to be newer than 8.99.0.
   const versionCheck = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     return {
@@ -9268,8 +9274,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && githubUpdate.shown.width > 0 && /99\.0\.0/.test(githubUpdate.shown.title)
       && /download/i.test(githubUpdate.shown.aria), githubUpdate);
 
-  // Las dos puertas que no se saltan con Resume: tope diario y horas activas.
-  // Se usa el override del banco para no depender de las carreras de hoy.
+  // The two doors that cannot be skipped with Resume: daily limit and active hours.
+  // The bank override is used to not depend on today's races.
   const gateResume = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -9306,10 +9312,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the race Resume clears the stop once both gates are open',
     gateResume.cleared.text === 'Stop' && gateResume.cleared.marker === null, gateResume);
 
-  // Re-login con el metodo recordado: la ultima forma de entrar (SSO o el
-  // formulario) manda sobre CONFIG mientras el recuerdo sea reciente. La cola
-  // solo corre en una ventana de arriba, asi que esto va en su propia pestaña
-  // /login con botones falsos, no en el iframe de la carrera.
+  // Re-login with the remembered method: the last way to log in (SSO or the
+  // form) commands CONFIG while the memory is recent. The tail
+  // It only runs in an overhead window, so this goes in its own tab.
+  // /login with fake buttons, not in the race iframe.
   const loginTab = await openTab(devtoolsPort, new URL('/login', appUrl).href);
   let loginMemory = { hasHook: false };
   let loginAlways = { hasHook: false };
@@ -9359,8 +9365,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       empty: d.loginReason(''),
     };
 
-    // Recordado google, pero su boton no esta en la pagina: NO se cambia a
-    // classlink, aunque ese si este; pulsar otro SSO podria abrir otra cuenta.
+    // Remembered Google, but its button is not on the page: it is NOT changed to
+    // classlink, although that one is; Pressing another SSO could open another account.
     w.localStorage.setItem('ntQueue:lastLogin', JSON.stringify({ method: 'google', at: now }));
     const googleBtn = byText('Log In with Google');
     googleBtn.remove();
@@ -9388,7 +9394,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       if (!d.loginTick || !d.loginScheduled || !d.loginCancel || !d.loginReloadPlan || !d.loginReloadPending || !d.loginRetryPending) return { hasHook: false };
       const previousStop = w.localStorage.getItem('ntQueue:stoppedAt');
 
-      // Aisla de lo que el latido de la pagina haya podido programar ya.
+      // Isolate from what the heartbeat of the page has already been able to program.
       d.loginCancel();
       sessionStorage.removeItem('ntQueue:reloginPending');
       sessionStorage.removeItem('ntQueue:reloginAttempts');
@@ -9411,22 +9417,22 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       d.loginTick();
       const manualScheduled = d.loginScheduled();
 
-      // SSO recordado: se programa siempre, sin hash de caducidad y con el bot
-      // desarmado. Esta pestaña esta en /login y no tiene sesion.
+      // Remembered SSO: always scheduled, without expiration hash and with the bot
+      // disarmed. This tab is in /login and does not have a session.
       localStorage.setItem('ntQueue:lastLogin', JSON.stringify({ method: 'google', at: now }));
       d.loginTick();
       const ssoScheduled = d.loginScheduled();
       const ssoClicks = clicks;
       d.loginCancel();
 
-      // Una recarga reciente deja 2/3: el aviso debe decir el presupuesto real.
+      // A recent recharge leaves 2/3: the notice must say the actual budget.
       sessionStorage.setItem('ntQueue:loginReloads', JSON.stringify([Date.now() - 1000]));
 
-      // Una recarga reciente deja 2/3: el aviso debe decir el presupuesto real.
+      // A recent recharge leaves 2/3: the notice must say the actual budget.
       sessionStorage.setItem('ntQueue:loginReloads', JSON.stringify([Date.now() - 1000]));
 
-      // El hash #timeout-... deja la pantalla muerta: primero se recarga sin el
-      // hash y, en el siguiente pase, se pulsa el SSO recordado.
+      // The #timeout-... hash leaves the screen dead: it first reloads without the
+      // hash and, in the next pass, the remembered SSO is pressed.
       history.replaceState(null, '', location.pathname + location.search + '#timeout-1800-1794025546-1794023746');
       d.loginTick();
       const timeout = {
@@ -9453,8 +9459,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       timeout.afterBadge = Boolean(document.querySelector('[data-nta-login-refresh]'));
       d.loginCancel();
 
-      // Presupuesto de recargas: tres recientes bloquean la cuarta; pasada la
-      // ventana de 30 min vuelve a haber margen.
+      // Recharge budget: three recent ones block the fourth; past the
+      // 30 min window there is room again.
       sessionStorage.removeItem('ntQueue:loginReloads');
       const reloadFree = d.loginReloadPlan();
       sessionStorage.setItem('ntQueue:loginReloads',
@@ -9464,8 +9470,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         JSON.stringify([now - 31 * 60000, now - 32 * 60000, now - 33 * 60000]));
       const reloadExpired = d.loginReloadPlan();
 
-      // Presupuesto gastado: no se recarga en silencio; queda un aviso visible
-      // que pide entrar a mano. Después se salda para el caso de recuperación.
+      // Budget spent: does not recharge silently; a notice remains visible
+      // that asks to enter by hand. Then it is settled for the recovery case.
       sessionStorage.setItem('ntQueue:loginReloads',
         JSON.stringify([now - 1000, now - 2000, now - 3000]));
       history.replaceState(null, '', location.pathname + location.search + '#timeout-1800-1794025546-1794023746');
@@ -9494,16 +9500,16 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         } : null,
       };
 
-      // El presupuesto corto no es una rendicion: queda programado otro intento
-      // desatendido con el mismo SSO recordado.
+      // The short budget is not a surrender: another attempt is scheduled
+      // unattended with the same remembered SSO.
       const retryAfterSpent = {
         pending: d.loginRetryPending(),
         inMs: d.loginRetryIn(),
         stored: Number(sessionStorage.getItem('ntQueue:loginRetryAt')) || 0,
       };
 
-      // La tarjeta se retira sola: no se deja un aviso permanente tapando el
-      // login. Se espera al temporizador real, no se simula el reloj.
+      // The card is removed by itself: no permanent notice is left covering the
+      // login. Waiting for the real timer, not simulating the clock.
       await new Promise((resolve) => setTimeout(resolve, 9600));
       reloadSpent.dismissed = !document.querySelector('[data-nta-login-status="budget"]');
       const retryAfterWait = { pending: d.loginRetryPending(), inMs: d.loginRetryIn() };
@@ -9513,13 +9519,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         stored: sessionStorage.getItem('ntQueue:loginRetryAt'),
       };
 
-      // Un login bueno salda el presupuesto: intentos y recargas vuelven a cero.
+      // A good login balances the budget: attempts and reloads return to zero.
       sessionStorage.setItem('ntQueue:loginReloads', JSON.stringify([now - 1000, now - 2000, now - 3000]));
       sessionStorage.setItem('ntQueue:reloginAttempts', '3');
       const recovery = d.loginRecoveryClear();
 
-      // Un login manual puede llegar horas despues. La cola debe rearmarse si
-      // el pendiente sigue dentro del margen de 24 h, y no si es de otro dia.
+      // A manual login can arrive hours later. The queue must be rearmed if
+      // The earring is still within the 24 hour window, and not if it is from another day.
       d.armedReset();
       sessionStorage.setItem('ntQueue:reloginPending', JSON.stringify({ at: Date.now() - 20 * 3600000 }));
       const resumeFresh = d.reloginResume();
@@ -9676,8 +9682,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && loginAlways.recovery.gaveUp === false,
     loginAlways.recovery);
 
-  // Clic real, no element.click(): CDP manda el evento con isTrusted=true. La
-  // pestaña es nueva para que el aviso no herede temporizadores del banco.
+  // Actual click, not element.click(): CDP sends the event with isTrusted=true. The
+  // tab is new so that the prompt does not inherit timers from the bank.
   let cancelTab = null;
   let cancelled = { trusted: null, badge: true, pending: true, scheduled: true, alive: false };
   try {
@@ -9709,8 +9715,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /Auto-refresh off/.test(cancelled.noticeText),
     cancelled);
 
-  // Reload now tiene que recargar la MISMA pestaña: la marca de sessionStorage
-  // sobrevive a la recarga y el tipo de navegacion pasa a 'reload'.
+  // Reload now has to reload the SAME tab: sessionStorage flag
+  // It survives the reload and the navigation type becomes 'reload'.
   let reloadTab = null;
   let reloadReached = false;
   let reloadState = { type: '', marker: null, trusted: null, path: '', hash: '' };
@@ -9754,9 +9760,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     reloadState);
   try { await cdp.evaluate("localStorage.removeItem('ntQueue:lastLogin'); true"); } catch { /* sin sesion que limpiar */ }
 
-  // Estado activo del indicador: una sesion viva, la cola armada y ninguna
-  // puerta deben dar `on`. Se hace en una pestaña nueva de garaje, al final,
-  // para no depender de la ruta del tab principal ni contaminar lo anterior.
+  // Active status of the indicator: one session alive, the queue armed and none
+  // door should give `on`. It is done in a new garage tab, at the end,
+  // so as not to depend on the path of the main tab or contaminate the above.
   let afkTab = null;
   let garageActive = { hasRow: false };
   try {
@@ -9798,7 +9804,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       sessionStorage.removeItem('ntQueue:raceNowBounces');
       sessionStorage.removeItem('ntQueue:raceNowBounceAt');
 
-      // La red es una puerta mas: offline no se abre nada y la fila lo dice.
+      // The network is another door: offline nothing opens and the line says so.
       let offline = null;
       try {
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
@@ -9838,8 +9844,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     garageActive.hasRow && garageActive.offline === 'waiting · offline',
     garageActive);
 
-  // Panel social de solo lectura. Se abre una pestaña nueva y se inyecta el
-  // userscript alli: montar el panel en /friends y /team no debe armar la cola.
+  // Read-only social panel. A new tab is opened and the
+  // userscript there: mount the panel on /friends and /team should not arm the queue.
   const socialRead = `(() => {
     const host = document.getElementById('nt-queue-panel');
     const root = host && host.shadowRoot;
@@ -9950,8 +9956,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   }
 
-  // La calibracion es del navegador; al cambiar de cuenta se borra y se lee
-  // la nueva. La identidad sale del userID del perfil o del JWT.
+  // The calibration is from the browser; When changing accounts it is deleted and read
+  // the new one. The identity comes from the userID of the profile or the JWT.
   const accountIdentity = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -9961,15 +9967,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.localStorage.setItem('persist:nt', JSON.stringify({
         user: JSON.stringify({ userID: 987654, username: 'scope-test', avgSpeed: 50, highestSpeed: 230 }),
       }));
-      // La prueba escribe localStorage directamente; invalidar la cache de un
-      // segundo que usa siteUser para que lea el perfil nuevo.
+      // The test writes localStorage directly; invalidate the cache of a
+      // second that uses siteUser to read the new profile.
       d.refreshChallenges();
       return {
         id: d.accountIdentity(),
         target: d.paceCenter({ wpm: 50, currentWpm: 50, bestWpm: 230 }),
-        // El centro no puede pasar del techo vivo: la lectura real sube el
-        // techo con el top antes de mirar el objetivo (applyCeiling), y esta
-        // sonda solo mira las funciones puras.
+        // The center cannot go beyond the live ceiling: the actual reading raises the
+        // ceiling with the top before looking at the target (applyCeiling), and this
+        // probe only looks at the pure functions.
         cap: d.wpmCeiling().cap,
       };
     } finally {
@@ -9985,9 +9991,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && accountIdentity.target.top === 203,
     accountIdentity);
 
-  // 8.14.107 quito los dias de descanso y con ellos la fila de la tarjeta de
-  // cuenta. Se comprueba la tarjeta renderizada: sin fila, sin etiqueta "rest",
-  // y las filas que quedan siguen leyendo la cuenta.
+  // 8.14.107 removed the rest days and with them the queue for the card
+  // account. The rendered card is checked: no row, no "rest" label,
+  // and the remaining rows continue reading the account.
   const accountCard = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -10024,8 +10030,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && typeof accountCard.read === 'string' && accountCard.read.length > 0,
     accountCard);
 
-  // La lectura viva: la formula del ritmo reciente y el aviso de telemetria
-  // congelada. Se restaura la sesion al terminar para no contaminar el resto.
+  // Living reading: the recent rhythm formula and telemetry warning
+  // frozen. The session is restored at the end so as not to contaminate the rest.
   const liveReadout = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -10076,9 +10082,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && Math.abs(liveReadout.state.wpm - 120) < 0.5,
     liveReadout);
 
-  // La precision reciente comparte la ventana, la formula del juego y el mismo
-  // aviso de lectura congelada que el WPM reciente. Se siembran las muestras
-  // para ver el numero pintado sin teclear seis segundos.
+  // The recent precision shares the window, the game formula and the same
+  // frozen reading notice than the recent WPM. The samples are planted
+  // to see the painted number without typing six seconds.
   const liveRecent = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -10122,8 +10128,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       age: read('liveAge'),
       state: d.liveReadout(),
     };
-    // Al volver una tecla el aviso se retira y las cifras reaparecen: el freeze
-    // solo tapa el display, no borra la ventana de muestras.
+    // When you return a key the warning is removed and the figures reappear: the freeze
+    // It only covers the display, it does not erase the sample window.
     d.patchSession({ lastAcceptedAt: Date.now() });
     d.paint(true);
     const recovered = {
@@ -10173,8 +10179,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && !/frozen, not current/.test(liveRecent.recovered.acc.title),
     liveRecent.recovered);
 
-  // Un fallo del API no puede dejar la cuenta sin reintento hasta media hora:
-  // el backoff corto se ve en el estado de la tarjeta y en el reloj expuesto.
+  // An API failure may not leave the account without retry for up to half an hour:
+  // The short backoff is seen in the card state and the exposed clock.
   const calibrationRetry = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -10210,10 +10216,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /^retry /.test(calibrationRetry.label),
     calibrationRetry);
 
-  // La prueba de arriba dejo un backoff vivo: el cierre de una carrera no
-  // puede lanzar un fetch que se quedaria ocho segundos esperando, y el
-  // refresco manual del dueno si lo salta. Sin esta prueba, borrar la guarda
-  // del backoff volvia a dejar un timeout por carrera con la API caida.
+  // The test above left a backoff alive: the closing of a race did not
+  // can launch a fetch that would wait eight seconds, and the
+  // owner's manual soda if you skip it. Without this test, delete the save
+  // The backoff once again left a timeout per race with the API down.
   const backoffReads = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -10258,11 +10264,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && backoffReads.afterManual === 1,
     backoffReads);
 
-  // La foto tambien se refresca por uso, no solo por reloj: al cerrar cada
-  // carrera se pide la cuenta otra vez aunque la ultima lectura sea reciente.
-  // La prueba anterior dejo un backoff vivo tras el fallo simulado, y el
-  // backoff tambien frena la lectura que pide una carrera: el banco limpia la
-  // espera en memoria (el perfil guardado no se toca) antes de esta prueba.
+  // The photo is also refreshed by use, not just by clock: when closing each
+  // race, the account is requested again even if the last reading is recent.
+  // The previous test left a live backoff after the simulated failure, and the
+  // backoff also stops the reading that calls for a race: the bank clears the
+  // waits in memory (the saved profile is not touched) before this test.
   const raceCalibration = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -10413,8 +10419,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && inFlightAccount.calibrated === null,
     inFlightAccount);
 
-  // Cambio de cuenta: la identidad anterior no puede conservar el rango ni
-  // datos de carrera. Se restaura el almacenamiento al terminar.
+  // Account change: The previous identity cannot retain rank or
+  // race data. Storage is restored upon completion.
   const accountReset = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -10505,8 +10511,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && accountReset.preserved.autoTyperPaceProfile === 'soft',
     accountReset);
 
-  // Bloque de seguridad: ajustes nuevos, grabador de vuelo e interlock AFK.
-  // Se ejecuta al final porque toca el estado AFK real y las prefs compartidas.
+  // Safety block: new settings, flight recorder and AFK interlock.
+  // It runs last because it touches the actual AFK state and shared prefs.
   const safety = await cdp.evaluate(`(async () => {
     const frame = document.querySelector('iframe');
     const fd = frame && frame.contentWindow.__ntaDebug;
@@ -10519,15 +10525,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const oldGuard = fd.afkFreezeGuard();
 
     try {
-      // Una instalación vieja no tiene schema ni los campos nuevos: se leen con
-      // defaults seguros y el primer guardado sube a schema 2.
+      // An old installation does not have a schema or new fields: they are read with
+      // safe defaults and the first save goes up to schema 2.
       localStorage.setItem('autoTyperPrefs', JSON.stringify({ backgroundFarm: false }));
       const oldPrefs = fd.prefs();
       fd.setAfkRequireKeepAlive(true);
       const migrated = JSON.parse(localStorage.getItem('autoTyperPrefs') || '{}');
       fd.setAfkRequireKeepAlive(false);
 
-      // El grabador sanea un token y persiste el anillo sin romper el diagnóstico.
+      // The recorder sanitizes a token and persists the ring without breaking the diagnosis.
       fd.clearFlight();
       fd.noteFlight('test', 'token=SUPERSECRETO1234567890');
       fd.noteFlight('test', 'Session resumed: 5 races so far.');
@@ -10538,8 +10544,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const flightStored = JSON.parse(localStorage.getItem('nta:flight') || '[]');
       const diagnostic = fd.diagnostic();
 
-      // El interlock bloquea una pestaña oculta sin keep-alive; una visible no
-      // se bloquea nunca y AFK sin modo estricto conserva el comportamiento viejo.
+      // The interlock locks a hidden tab without keep-alive; one not visible
+      // It never crashes and AFK without strict mode retains the old behavior.
       fd.setBackgroundFarm(true);
       fd.setAfkRequireKeepAlive(true);
       const strictOff = fd.afkKeepAliveConfirmed();
@@ -10549,7 +10555,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const looseOff = fd.afkKeepAliveConfirmed();
       const looseHidden = fd.afkHiddenBlocked(true);
 
-      // La decisión del guardián: freeze reciente + AFK + guardia = trip.
+      // The guardian's decision: recent freeze + AFK + guard = trip.
       localStorage.setItem('nta:afkFreeze', JSON.stringify({ count: 1, lastAt: Date.now(), lastDurationMs: 1000, totalMs: 1000 }));
       fd.setBackgroundFarm(true);
       fd.setAfkFreezeGuard(true);
@@ -10705,11 +10711,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && lowerCeiling.kept.range.max === lowerCeiling.after.range.max,
     lowerCeiling.noTop);
 
-  // Un paquete que llega antes que su fila espera en `pendingResult`. Alt+R
-  // borra el historial: ese paquete apunta a una carrera que ya no existe y no
-  // puede pegarse a la siguiente (su dinero y su XP contarian dos veces, en la
-  // carrera equivocada). El aviso posterior de la misma carrera rellena huecos;
-  // no puede borrar con un cero el premio que el primero ya escribio.
+  // A packet that arrives before its queue waits at `pendingResult`. Alt+R
+  // clear history: that packet points to a race that no longer exists and does not
+  // can stick to the next one (your money and XP would count twice, in the
+  // wrong race). The subsequent notice of the same race fills in gaps;
+  // You cannot erase with a zero the prize that the first one already wrote.
   const staleResult = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -10756,15 +10762,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     staleResult.has && staleResult.filled.cash === 500 && staleResult.filled.xp === 700
       && staleResult.filled.place === 2, staleResult);
 
-  // La galeria va al final: navega y siembra el panel para las fotos, y ese
-  // estado no puede decidir ninguna comprobacion anterior.
+  // The gallery goes to the end: navigate and plant the panel for the photos, and that
+  // state cannot decide any previous check.
   if (SHOT_DIR) await capturePanelThemesFor(cdp, appUrl);
 
-  // El aviso de sesion se prueba en una pestaña realmente oculta: se abre otra
-  // pestaña y se trae al frente, se arranca el script en la ventana de arriba de
-  // la app en modo sonda (sin cola ni panel), se quita el marco de la carrera y
-  // se apaga la red. Lo unico que puede pulsar el boton es el vigilante, que
-  // corre con el reloj del Worker.
+  // The session notice is tested in a really hidden tab: another one opens
+  // tab and brought to the front, the script is started in the window above
+  // the app in probe mode (without queue or panel), the race frame is removed and
+  // the network is turned off. The only thing that can press the button is the guard, who
+  // runs on the Worker's clock.
   let hiddenTab = null;
   let topWarning = { clicked: false, removed: false, booted: false, hidden: false };
   try {

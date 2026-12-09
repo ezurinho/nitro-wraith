@@ -1,18 +1,18 @@
 'use strict';
 
 /*
- * Captura de pantalla del panel para la regresion visual.
+ * Screenshot of the panel for visual regression.
  *
- * Vivio dentro de tests/live/run.js hasta que el banco paso de 7 k lineas. No
- * comparte estado con las comprobaciones: solo necesita el CDP, el reloj
- * congelado, el directorio de fotos y tres ayudas (sleep, waitFor, captureShot).
- * Por eso entra como fabrica con dependencias explicitas y el cuerpo de las
- * funciones se movio tal cual, sin reescribir una linea.
+ * It lived inside tests/live/run.js until the bench went past 7k lines. It
+ * shares no state with the checks: it only needs the CDP, the frozen clock,
+ * the photos directory and three helpers (sleep, waitFor, captureShot). That
+ * is why it enters as a factory with explicit dependencies and the function
+ * bodies moved as they were, without rewriting a line.
  *
- *   const capture = createCapture({ fs, os, path, sleep, waitFor, captureShot,
- *     SCRIPT, SCRIPT_VERSION, SHOT_DIR, VISUAL_CAPTURE, VISUAL_FROZEN_AT,
- *     VISUAL_NARROW });
- *   await capture.capturePanelThemes(cdp, appUrl);
+ * const capture = createCapture({ fs, os, path, sleep, waitFor, captureShot,
+ * SCRIPT, SCRIPT_VERSION, SHOT_DIR, VISUAL_CAPTURE, VISUAL_FROZEN_AT,
+ * VISUAL_NARROW });
+ * await capture.capturePanelThemes(cdp, appUrl);
  */
 
 function chooseVisualTarget(read, targetFor) {
@@ -30,14 +30,15 @@ module.exports = function createCapture(deps) {
     SCRIPT, SCRIPT_VERSION, SHOT_DIR, VISUAL_CAPTURE, VISUAL_FROZEN_AT, VISUAL_NARROW,
   } = deps;
 
-// Se mide el panel con la vista ya montada y se le da al iframe ese alto: el
-// panel es fixed al borde inferior y, si el marco se queda corto, la cabecera
-// saldria fuera de la foto. Con `width` se estrecha el marco ANTES de medir:
-// el panel recorta su ancho a `100vw - 32px` y ese es el layout que se
-// documenta; el alto se vuelve a medir porque la columna crece al envolver.
-// La version cambia con cada release y no describe el layout: se fija una
-// etiqueta estable para que una subida de version no obligue a regenerar las
-// 30 baselines. El resto de la cabecera se sigue leyendo de la UI real.
+// The panel is measured with the view already mounted and the iframe is given that height:
+// the
+// panel is fixed to the bottom edge and, if the frame falls short, the header
+// I would go out of the photo. With `width` the frame is narrowed BEFORE measuring:
+// the panel cuts its width to `100vw - 32px` and that is the layout that is
+// documents; The height is remeasured because the column grows by wrapping.
+// The version changes with each release and does not describe the layout: a
+// stable label so that a version upload does not force you to regenerate the
+// 30 baselines. The rest of the header is still read from the actual UI.
 async function pinVisibleVersion(cdp) {
   const pinned = await cdp.evaluate(`(() => {
     const root = document.querySelector('iframe').contentWindow.document
@@ -168,10 +169,10 @@ async function captureViewStates(cdp) {
     if (!root || root.getElementById('nta-visual-expand')) return false;
     const style = document.createElement('style');
     style.id = 'nta-visual-expand';
-    // Sin el tope de alto del panel: con la vista sin scroll pero el panel
-    // recortado a 100vh, el pie y las acciones (sticky) se pintaban ENCIMA de
-    // las tarjetas y la foto documentaba un layout que nadie ve. Con el alto
-    // en auto la columna entera fluye y la foto es la UI real.
+    // Without the panel height stop: with the view without scroll but the panel
+    // cropped at 100vh, the foot and actions (sticky) were painted ON TOP of
+    // The cards and the photo documented a layout that no one sees. With the high
+    // in auto the entire column flows and the photo is the real UI.
     style.textContent = '.views{max-height:none!important;overflow:visible!important;}'
       + '.panel{height:auto!important;max-height:none!important;}';
     root.appendChild(style);
@@ -179,8 +180,8 @@ async function captureViewStates(cdp) {
   })()`);
   if (!expanded) throw new Error('could not expand the views for screenshots');
 
-  // Carbon: las baselines de TUNE/LOG no pueden depender del ultimo tema que
-  // recorrio la galeria.
+  // Carbon: TUNE/LOG baselines cannot depend on the last topic you
+  // I toured the gallery.
   await cdp.evaluate(`(() => {
     const root = document.querySelector('iframe').contentWindow.document
       .getElementById('nt-autotyper-panel').shadowRoot;
@@ -189,8 +190,8 @@ async function captureViewStates(cdp) {
     return Boolean(button);
   })()`);
 
-  // La vista Live tambien se fotografia fuera del muestrario de temas: sus
-  // estados y el ancho estrecho se ejercen aqui, no solo a 520.
+  // The Live view is also photographed outside of the theme list: its
+  // states and the narrow width are exercised here, not only at 520.
   const views = ['stats', 'tune', 'log'];
   const states = ['idle', 'racing', 'stopped'];
   for (const view of views) {
@@ -258,11 +259,11 @@ async function captureViewStates(cdp) {
       await sleep(120);
 
       const defaultHeight = await shootViewState(cdp, `${view}/${state}`, `view-${view}-${state}.png`);
-      // Mismo estado con el marco estrecho: el panel limita su ancho a
-      // `100vw - 32px`, asi que solo asi se ejerce el ajuste de la columna.
-      // El alto que deja la pasada estrecha es mayor (la columna envuelve), y
-      // el panel se recorta a 100vh: hay que devolver el marco a la caja de la
-      // foto normal o la siguiente captura sale con otro recorte.
+      // Same status with the narrow frame: the panel limits its width to
+      // `100vw - 32px`, so only in this way is the adjustment of the column exercised.
+      // The height left by the narrow pass is greater (the column wraps), and
+      // the panel is trimmed at 100vh: the frame must be returned to the box
+      // normal photo or the next capture comes out with another crop.
       if (VISUAL_NARROW) {
         await shootViewState(cdp, `${view}/${state} · narrow`,
           `narrow-view-${view}-${state}.png`, Number(VISUAL_NARROW.width));
@@ -279,9 +280,9 @@ async function captureViewStates(cdp) {
   }
 }
 
-// El panel pequeno del garaje vive en la ventana de arriba. Se siembra un dia
-// fijo y se borra lo que dejaron las pruebas; despues se fuerzan los tres
-// estados de la cola: armed (en carrera), waiting (en espera) y stopped.
+// The small garage panel lives in the upstairs window. It is planted one day
+// fixed and erases what the evidence left behind; then the three force each other
+// queue states: armed (running), waiting (waiting) and stopped.
 async function captureGarageStates(cdp, appUrl) {
   const garageUrl = new URL('/garage/', appUrl).toString();
   await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -313,9 +314,9 @@ async function captureGarageStates(cdp, appUrl) {
     localStorage.setItem('autoTyperPanelTheme', 'carbon');
     localStorage.setItem('autoTyperCalibrationAccount', '7');
     localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 103, max: 117 }));
-    // La captura fija la foto de la demo, no una lectura: la marca queda
-    // dentro de la ventana de refresco (5 min) para que el arranque no pida
-    // una lectura que la captura no puede contestar.
+    // The capture fixes the photo of the demo, not a reading: the mark remains
+    // within the refresh window (5 min) so that the boot does not ask
+    // a reading that the capture cannot answer.
     localStorage.setItem('autoTyperCalibrationAt', String(now - 60000));
     localStorage.setItem('autoTyperCalibrationVersion', version);
     localStorage.setItem('persist:nt', JSON.stringify({
@@ -341,9 +342,9 @@ async function captureGarageStates(cdp, appUrl) {
     return true;
   })()`);
 
-  // El fixture del garaje no carga el userscript en la ventana de arriba: el
-  // banco lo inyecta. Se hace despues de navegar para que el panel pequeno
-  // tenga la ruta correcta desde su arranque.
+  // The garage fixture does not load the userscript in the window above:
+  // bank injects it. It is done after browsing so that the small panel
+  // have the correct path from boot.
   const bootGarage = async () => {
     await waitFor(async () => {
       try {
@@ -363,9 +364,9 @@ async function captureGarageStates(cdp, appUrl) {
         return false;
       }
     }, 15000, 'the garage panel for screenshots');
-    // El iframe de carrera del fixture no existe en el garaje real y su panel
-    // grande se asomaria por el margen de la foto. Se oculta (sus timers y su
-    // publicacion de __ntaFrame siguen vivos).
+    // The fixture race iframe does not exist in the actual garage and its panel
+    // large would peek out of the margin of the photo. It hides itself (its timers and its
+    // __ntaFrame publication are still alive).
     await cdp.evaluate(`(() => {
       const frame = document.querySelector('iframe');
       if (frame) frame.style.display = 'none';
@@ -388,10 +389,10 @@ async function captureGarageStates(cdp, appUrl) {
   }, 10000, 'the garage queue to arm');
 
   if (SHOT_DIR) {
-    // El garaje se fotografia con el resumen del dia sembrado. Si el seed no
-    // llega, la foto sigue siendo valida pero sale vacia: las baselines dejan
-    // de significar lo mismo y el gate visual se queda ciego sin avisar. Falla
-    // aqui, con el motivo, en vez de guardar una foto que no documenta nada.
+    // The garage is photographed with the summary of the day planted. If the seed does not
+    // arrives, the photo is still valid but it comes out empty: the baselines leave
+    // to mean the same thing and the visual gate goes blind without warning. Failure
+    // here, with the reason, instead of saving a photo that documents nothing.
     const state = await cdp.evaluate(`(() => {
       const day = window.__ntaDebug && window.__ntaDebug.diagnostic
         ? (window.__ntaDebug.diagnostic().day || null) : null;
@@ -412,8 +413,8 @@ async function captureGarageStates(cdp, appUrl) {
     }
   }
 
-  // Sin animacion de entrada ni transiciones de color: el LED cambia de estado
-  // entre capturas y una transicion a medio camino no es una regresion.
+  // No entrance animation or color transitions: the LED changes state
+  // between captures and a halfway transition is not a regression.
   await cdp.evaluate(`(() => {
     const root = document.getElementById('nt-queue-panel').shadowRoot;
     if (!root || root.getElementById('nta-visual-freeze')) return false;
@@ -452,8 +453,8 @@ async function captureGarageStates(cdp, appUrl) {
     if (!clip) throw new Error(`garage clip not found: ${name}`);
     await captureShot(cdp, path.join(SHOT_DIR, `view-garage-${name}.png`), clip);
 
-    // La hoja del garaje tambien limita su ancho a `100vw - 32px`: la captura
-    // estrecha la ventana y vuelve a medir su caja.
+    // The garage leaf also limits its width to `100vw - 32px`: the capture
+    // It narrows the window and measures its box again.
     if (VISUAL_NARROW) {
       const width = Math.round(Number(VISUAL_NARROW.width));
       await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -491,18 +492,18 @@ async function captureGarageStates(cdp, appUrl) {
     return true;
   })()`);
 
-  // En espera: el tipador del iframe se declara parado, que es la condicion que
-  // de verdad frena el rearme automatico del garaje, y se suelta el armed. Asi
-  // el LED queda ambar y el estado dice "waiting · starts by itself" sin una
-  // parada real ni una puerta inventada.
+  // Waiting: the iframe typer is declared stopped, which is the condition that
+  // It really stops the automatic rearming of the garage, and the armed is released. So
+  // the LED turns amber and the status says "waiting · starts by itself" without a
+  // real stop nor an invented door.
   await cdp.evaluate(`(() => {
     const frame = document.querySelector('iframe');
     const typer = frame && frame.contentWindow && frame.contentWindow.__ntaDebug;
     if (typer && typer.patchSession) typer.patchSession({ typing: 0, stopped: 1, endedAt: 0 });
     const d = window.__ntaDebug;
     if (d && d.armedReset) d.armedReset();
-    // El aviso de la cola dice "queue armed" de la captura anterior; en espera
-    // no hay nada que anunciar y la fila "why" se oculta sola.
+    // The queue notice says "queue armed" from the previous capture; waiting
+    // There is nothing to announce and the "why" row hides itself.
     try { sessionStorage.removeItem('ntQueue:why'); } catch { /* bloqueado */ }
     if (d && d.garagePaint) d.garagePaint();
     return true;
@@ -510,9 +511,9 @@ async function captureGarageStates(cdp, appUrl) {
   await sleep(400);
   await captureGarageShot('idle');
 
-  // Una parada en curso: la cola no se arma sola y el panel ensena las filas
-  // "waiting on" y "stopped". Se recarga para que garageAutoDone vuelva a
-  // empezar y respete la marca.
+  // A stop in progress: the queue does not arm itself and the panel shows the rows
+  // "waiting on" and "stopped". It is reloaded so that garageAutoDone starts again.
+  // start and respect the brand.
   await cdp.evaluate(`(() => {
     const now = Date.now();
     const stop = { at: now - 120000, reason: 'limit 50 races', holdMs: 600000 };
@@ -547,16 +548,16 @@ async function captureGarageStates(cdp, appUrl) {
   await captureGarageShot('stopped');
 }
 
-// Genera la galeria que usa el README. Solo corre cuando el workflow manual
-// pasa SHOT_DIR; el check normal no escribe archivos ni cambia su resultado.
+// Generate the gallery that uses the README. Only runs when manual workflow
+// pass SHOT_DIR; The normal check does not write files or change its result.
 async function capturePanelThemes(cdp, appUrl) {
   if (!SHOT_DIR) return;
   let pinnedTargetLabel = null;
 
-  // Reloj congelado solo durante la captura visual: las etiquetas relativas
-  // ("just now", "27d", "closed 14:05") dejan de cambiar entre ejecuciones.
-  // Se inyecta antes de navegar y se retira al terminar, para que el resto del
-  // banco siga con el reloj real. El script se aplica tambien al iframe.
+  // Clock frozen only during visual capture - relative tags
+  // ("just now", "27d", "closed 14:05") stop switching between runs.
+  // It is injected before sailing and removed when finished, so that the rest of the
+  // bank follow with the real clock. The script is also applied to the iframe.
   let freezeId = null;
   if (VISUAL_CAPTURE) {
     const frozen = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -578,17 +579,17 @@ async function capturePanelThemes(cdp, appUrl) {
     freezeId = frozen.identifier || null;
   }
 
-  // La captura documenta la funcion nueva: una cuenta de 110 WPM con top 230.
-  // Se deja la calibracion y el perfil en el almacenamiento antes de navegar
-  // para que el panel arranque como en una instalacion real, sin esperar al API.
+  // The screenshot documents the new feature: a 110 WPM account with top 230.
+  // Leave calibration and profile in storage before browsing
+  // so that the panel starts as in a real installation, without waiting for the API.
   //
-  // Se navega ANTES de sembrar: el documento que dejo vivo el resto del banco
-  // corre con el reloj real, y leer un resumen fechado en el instante congelado
-  // lo toma por de otro dia y lo borra (era el motivo de que las fotos del
-  // garaje y del log salieran sin races, boxes ni alerts). Con la navegacion
-  // delante, el que siembra ya es un documento con el reloj congelado, y el
-  // segundo salto deja al panel arrancando sobre el estado sembrado: las caches
-  // de 1,5 s no caducan con el reloj fijo, asi que no basta con hidratar.
+  // You navigate BEFORE sowing: the document that left the rest of the bank alive
+  // run with the real clock, and read a summary dated in the frozen instant
+  // he takes it for another day and deletes it (it was the reason that the photos of the
+  // garage and the log would come out without roots, boxes or alerts). with navigation
+  // ahead, the one who sows is already a document with the clock frozen, and the
+  // second jump leaves the panel starting on the seeded state: the caches
+  // 1.5 seconds do not expire with the clock fixed, so hydrating is not enough.
   const panelReady = `(() => {
     const frame = document.querySelector('iframe');
     return Boolean(frame && frame.contentWindow.__ntaDebug
@@ -610,15 +611,15 @@ async function capturePanelThemes(cdp, appUrl) {
         avgSpeed: 110, avgAcc: 98.7, highestSpeed: 230, racesPlayed: 48756,
       }),
     }));
-    // Temporada y resumen del dia ANTES de navegar. Con el reloj congelado las
-    // caches de 1,5 s no caducan, asi que sembrarlos despues dejaria la foto
-    // con guiones donde deberia estar el XP real.
+    // Season and summary of the day BEFORE sailing. With the clock frozen
+    // 1.5 s caches do not expire, so planting them later would leave the photo
+    // with dashes where the real XP should be.
     if (${VISUAL_CAPTURE}) {
       const now = ${VISUAL_FROZEN_AT};
       const version = '8.14.0';
-      // Las pruebas escriben dias, cajas y una calibracion con la hora real
-      // antes de llegar aqui. La foto visual necesita el mismo juego de datos
-      // en cada ejecucion, asi que se limpian esas claves y se siembran a mano.
+      // The tests write days, boxes and a calibration with the real time
+      // before getting here. The visual photo needs the same set of data
+      // on each run, so those keys are cleaned and seeded by hand.
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
         if (key && (key.startsWith('ntQueue:todayPart:') || key.startsWith('ntQueue:dayHist:')
@@ -626,9 +627,9 @@ async function capturePanelThemes(cdp, appUrl) {
           localStorage.removeItem(key);
         }
       }
-      // La captura fija la foto de la demo, no una lectura: la marca queda
-    // dentro de la ventana de refresco (5 min) para que el arranque no pida
-    // una lectura que la captura no puede contestar.
+      // The capture fixes the photo of the demo, not a reading: the mark remains
+      // within the refresh window (5 min) so that the boot does not ask
+      // a reading that the capture cannot answer.
     localStorage.setItem('autoTyperCalibrationAt', String(now - 60000));
       localStorage.setItem('autoTyperCalibrationVersion', version);
       localStorage.setItem('nta:update', JSON.stringify({
@@ -651,8 +652,8 @@ async function capturePanelThemes(cdp, appUrl) {
         boxes: 2, dq: 0, xp: 1240, clean: 120, firstAt: now - 7200000,
         lastAt: now, dqAt: 0, updatedAt: now,
       }));
-      // La vista LOG dibuja la semana pasada; sin esto dependeria de las
-      // claves relativas del fixture, que caen fuera de la ventana congelada.
+      // The LOG view draws the last week; Without this it would depend on the
+      // relative keys of the fixture, which fall outside the frozen window.
       const week = [
         { ago: 1, races: 42, wpm: 111, dq: 0, boxes: 1, xp: 5120 },
         { ago: 2, races: 56, wpm: 110, dq: 1, boxes: 1, xp: 6480 },
@@ -686,9 +687,9 @@ async function capturePanelThemes(cdp, appUrl) {
       return false;
     }
   }, 15000, 'the panel for screenshots');
-  // Deja que boot termine de cargar contadores antes de sembrar la demo. No se
-  // llama a stop(): en este fixture no hay carrera que arrancar y la parada
-  // dejaria una tanda "debug stop" en la vista LOG que no es del usuario.
+  // Let boot finish loading counters before seeding the demo. I don't know
+  // call stop(): in this fixture there is no race to start and the stop
+  // I would leave a "debug stop" batch in the LOG view that is not the user's.
   await sleep(900);
 
   await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -730,11 +731,11 @@ async function capturePanelThemes(cdp, appUrl) {
       const collapse = root.querySelector('.collapse');
       if (collapse) collapse.click();
     }
-    // La barra compacta evita que el estado vivo (WPM y precision) empuje el
-    // texto del pie fuera del ancho fijo del panel en la captura.
+    // The compact bar prevents the live state (WPM and precision) from pushing the
+    // Footer text outside the fixed width of the panel in the screenshot.
     panel.dataset.foot = 'compact';
-    // La pagina del harness queda en segundo plano durante la captura: se pide
-    // el repintado forzado para que el panel no dependa de document.hidden.
+    // The harness page remains in the background during the capture: it is requested
+    // Forced repaint so that the panel does not depend on document.hidden.
     d.paint(true);
     return { ready: true, theme: panel.dataset.theme, races: d.session().races };
   })()`);
@@ -749,14 +750,14 @@ async function capturePanelThemes(cdp, appUrl) {
     d.paint(true);
     return true;
   })()`);
-  // La fila `today` cachea 1.5 s; se deja pasar la cache y se repinta antes de
-  // fotografiar para no ensenar un guion junto a una sesion viva.
+  // Row `today` caches 1.5 s; the cache is passed and repainted before
+  // photograph so as not to show a script next to a live session.
   await sleep(1700);
   await cdp.evaluate(`(() => document.querySelector('iframe').contentWindow.__ntaDebug.paint(true))()`);
 
-  // Una regresion visual no puede comparar una animacion a medio camino: se
-  // apagan animaciones y transiciones dentro del shadow root. Los colores de
-  // cada tema siguen intactos.
+  // A visual regression cannot compare a halfway animation: it
+  // turn off animations and transitions within shadow root. The colors of
+  // each theme remain intact.
   if (VISUAL_CAPTURE) {
     await cdp.evaluate(`(() => {
       const root = document.querySelector('iframe').contentWindow.document
@@ -797,9 +798,9 @@ async function capturePanelThemes(cdp, appUrl) {
     console.log('visual: account read has no average/top; no target is shown');
   }
 
-  // La galeria de temas tambien ensena la tarjeta LIVE. Se deja una carrera
-  // viva con el mismo fixture que las vistas para que la captura no salga a
-  // guiones y el README pueda mostrar la telemetria real del panel.
+  // The theme gallery also shows the LIVE card. A career is left
+  // live with the same fixture as the views so that the capture does not come out
+  // scripts and the README can show the real telemetry of the panel.
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
@@ -834,12 +835,13 @@ async function capturePanelThemes(cdp, appUrl) {
   })()`);
   await sleep(120);
 
-  // El acento o el ambar de los dos numeros grandes depende del objetivo del
-  // perfil, que se sortea al arrancar y que la calibracion manual vuelve a
-  // sortear. Se fija al suelo de su banda y se comprueba en el DOM que la foto
-  // sale en acento: sin esto, una corrida guarda la tarjeta LIVE en ambar y la
-  // siguiente compara contra una baseline en acento. El fixture teclea por
-  // encima de cualquier objetivo de la banda, asi que los dos quedan en verde.
+  // The accent or amber of the two large numbers depends on the objective of the
+  // profile, which is bypassed at startup and manual calibration returns to
+  // sort out It is fixed to the floor of its band and it is checked in the DOM that the
+  // photo
+  // comes out in accent: without this, a run saves the LIVE card in amber and the
+  // The following compares against a baseline in accent. The fixture types by
+  // above any target in the raid, so they are both green.
   const goal = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -911,22 +913,22 @@ async function capturePanelThemes(cdp, appUrl) {
       await captureShot(cdp, path.join(SHOT_DIR, `theme-${theme}.png`), clip);
     }
 
-    // Fuera de Live: las vistas y los estados que el usuario pidio cubrir.
+    // Outside of Live: the views and statuses that the user asked to cover.
     await captureViewStates(cdp);
     await captureGarageStates(cdp, appUrl);
   } finally {
     try { await cdp.send('Emulation.clearDeviceMetricsOverride'); } catch { /* ya cerro */ }
 
-    // La huella dice con que navegador y plataforma se tomaron las fotos: las
-    // fuentes no son iguales en todas partes y el informe lo avisa antes de
-    // mandar a nadie a mirar un diff que solo es texto con otra tipografia.
+    // The fingerprint says with which browser and platform the photos were taken:
+    // sources are not the same everywhere and the report warns this before
+    // send anyone to look at a diff that is just text with another font.
     //
-    // Ademas guarda los dos valores que cambian solos de una corrida a otra y
-    // que no son regresiones: la version del script (sube con cada release, se
-    // ve en el panel) y el objetivo de ritmo que el panel pinta ("110 · 97.0%"),
-    // que sale de una serie sorteada por perfil mas el contador de sesion que
-    // avanzan las carreras del banco. Con esto el informe puede decir "la linea
-    // de ritmo cambio de 110 a 104" en vez de mandar a recortar PNGs.
+    // It also saves the two values that change alone from one run to another and
+    // that are not regressions: the version of the script (it rises with each release, it is
+    // see on the panel) and the pace target that the panel paints ("110 · 97.0%"),
+    // that comes from a series drawn by profile plus the session counter that
+    // bank careers advance. With this the report can say "the line
+    // The pace changed from 110 to 104" instead of having to cut PNGs.
     if (VISUAL_CAPTURE) {
       try {
         const version = await cdp.send('Browser.getVersion');
@@ -971,9 +973,9 @@ async function capturePanelThemes(cdp, appUrl) {
       } catch { /* el target ya cerro */ }
     }
 
-    // El resto del banco comprueba tiempos reales (reintentos, esperas). Se
-    // descongela el reloj EN EL SITIO, sin navegar: recargar desmontaria las
-    // vistas que las pruebas siguientes ya tenian hidratadas.
+    // The rest of the bank checks real times (retries, waits). If
+    // defrost the watch ON SITE, without navigating: recharging would dismantle the
+    // views that the following tests already had hydrated.
     if (VISUAL_CAPTURE) {
       try {
         await cdp.evaluate(`(() => {

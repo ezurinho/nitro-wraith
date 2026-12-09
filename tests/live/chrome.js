@@ -1,17 +1,17 @@
 'use strict';
 
 /*
- * Abre Chrome con el puerto de depuracion y un perfil dedicado.
+ * Open Chrome with the debug port and a dedicated profile.
  *
- * `npm run live` no lanza nada: se conecta a un Chrome ya abierto. Este comando
- * prepara ese Chrome sin tocar el perfil de todos los dias. La primera vez hay
- * que iniciar sesion en la ventana que aparece; despues la sesion vive en
- * `.live-profile/`.
+ * `npm run live` does not launch anything: it connects to an already open
+ * Chrome. This command prepares that Chrome without touching your everyday
+ * profile. The first time, sign in in the window that appears; after that the
+ * session lives in `.live-profile/`.
  *
  *   npm run live:chrome
  *   npm run live:chrome -- --dry-run
  *   CDP_PORT=9333 npm run live:chrome
- *   LIVE_PROFILE=/ruta/al/perfil npm run live:chrome
+ *   LIVE_PROFILE=/path/to/profile npm run live:chrome
  */
 
 const fs = require('fs');
@@ -50,12 +50,12 @@ function buildArgs({ port = PORT, profile = PROFILE, loginUrl = LOGIN_URL } = {}
     `--user-data-dir=${profile}`,
     '--no-first-run',
     '--no-default-browser-check',
-    // Una carrera en segundo plano no puede depender de que Chrome decida
-    // despertar los timers: el tecleo va en milisegundos.
+    // A background race cannot depend on Chrome to decide
+    // wake up timers: the click takes milliseconds.
     '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
-    // Este Chrome es solo del harness: que no suene nunca, ni con anuncios.
+    // This Chrome is harness only: it never rings, not even with ads.
     '--mute-audio',
     loginUrl,
   ];
@@ -99,21 +99,21 @@ async function main() {
   const dryRun = process.argv.includes('--dry-run');
 
   if (dryRun) {
-    console.log(`Chrome: ${chrome || '(no encontrado)'}`);
-    console.log(`Perfil: ${PROFILE}`);
-    console.log(`Comando: ${[chrome || 'chrome', ...buildArgs()].map(quote).join(' ')}`);
+    console.log(`Chrome: ${chrome || '(not found)'}`);
+    console.log(`Profile: ${PROFILE}`);
+    console.log(`Command: ${[chrome || 'chrome', ...buildArgs()].map(quote).join(' ')}`);
     return 0;
   }
 
   const running = await portInfo(PORT);
   if (running) {
-    console.log(`El puerto ${PORT} ya esta abierto (${running.Browser || 'Chrome'}).`);
-    console.log('Usa esa ventana o cierrala antes de abrir otra.');
+    console.log(`Port ${PORT} is already open (${running.Browser || 'Chrome'}).`);
+    console.log('Use that window or close it before opening another.');
     return 0;
   }
 
   if (!chrome) {
-    console.error('No encontre Chrome. Define CHROME_PATH con la ruta al ejecutable.');
+    console.error('Chrome not found. Set CHROME_PATH to the executable path.');
     return 1;
   }
 
@@ -123,7 +123,7 @@ async function main() {
   try {
     child = spawn(chrome, buildArgs(), { detached: true, stdio: 'ignore' });
   } catch (error) {
-    console.error(`No pude abrir Chrome: ${error.message}`);
+    console.error(`Could not open Chrome: ${error.message}`);
     return 1;
   }
   child.on('error', (error) => { console.error(`Chrome: ${error.message}`); });
@@ -131,17 +131,17 @@ async function main() {
 
   const info = await waitForPort(PORT, READY_MS);
   if (!info) {
-    console.error(`Chrome no abrio el puerto ${PORT} en ${READY_MS / 1000}s.`);
-    console.error('Si ya habia un Chrome con este perfil, cierralo y vuelve a intentarlo.');
+    console.error(`Chrome did not open port ${PORT} in ${READY_MS / 1000}s.`);
+    console.error('If a Chrome with this profile was already open, close it and try again.');
     return 1;
   }
 
-  console.log(`Chrome abierto en el puerto ${PORT}${info.Browser ? ` · ${info.Browser}` : ''}`);
-  console.log(`Perfil: ${PROFILE}`);
+  console.log(`Chrome open on port ${PORT}${info.Browser ? ` · ${info.Browser}` : ''}`);
+  console.log(`Profile: ${PROFILE}`);
   console.log('');
-  console.log('Inicia sesion en la ventana que se abrio. Solo hace falta una vez:');
-  console.log('el perfil guarda la sesion para las proximas pasadas.');
-  console.log('Despues, con esa ventana abierta:');
+  console.log('Sign in in the window that opened. You only need to do this once:');
+  console.log('the profile keeps the session for later passes.');
+  console.log('Then, with that window open:');
   console.log('');
   console.log('  npm run live');
   return 0;

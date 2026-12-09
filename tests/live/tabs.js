@@ -1,9 +1,9 @@
 'use strict';
 
 /*
- * Lista las pestañas de Nitro Type del Chrome de depuracion y dice cual tiene
- * sesion. No lanza ni navega nada: lee /json/list y `persist:nt` de cada
- * pestaña, igual que hace `npm run live`.
+ * Lists the Nitro Type tabs in the debugging Chrome and says which one has a
+ * session. It does not launch or navigate anything: it reads /json/list and
+ * `persist:nt` from each tab, just as `npm run live` does.
  *
  *   npm run live:tabs
  *   CDP_PORT=9333 npm run live:tabs
@@ -41,7 +41,7 @@ const SESSION_EXPRESSION = `(() => {
       ok: Boolean(name && !guest),
       guest,
       username: name || '',
-      reason: guest ? 'invitado' : 'sin usuario con sesión',
+      reason: guest ? 'invitado' : 'no user with a session',
     };
   } catch (error) {
     return { ok: false, guest: false, username: '', reason: String(error) };
@@ -58,7 +58,7 @@ function readSession(wsUrl) {
       try { ws.close(); } catch { /* ya cerrado */ }
       fn(value);
     };
-    const timer = setTimeout(() => done(reject, new Error('sin respuesta del CDP')), TIMEOUT_MS);
+    const timer = setTimeout(() => done(reject, new Error('no CDP response')), TIMEOUT_MS);
 
     ws.onopen = () => {
       ws.send(JSON.stringify({
@@ -83,7 +83,7 @@ function readSession(wsUrl) {
     ws.onclose = () => {
       if (settled) return;
       clearTimeout(timer);
-      done(reject, new Error('el CDP cerró sin responder'));
+      done(reject, new Error('the CDP closed without a response'));
     };
     ws.onerror = () => {
       clearTimeout(timer);
@@ -102,7 +102,7 @@ function labelOf(who) {
   if (!who) return '[none] sin datos';
   if (who.guest) return `[guest] ${who.username || 'invitado'}`;
   if (who.ok) return `[session] ${who.username}`;
-  return `[none] ${who.reason || 'sin sesión'}`;
+  return `[none] ${who.reason || 'no session'}`;
 }
 
 async function main() {
@@ -115,18 +115,18 @@ async function main() {
   try {
     targets = await getJson(`http://127.0.0.1:${PORT}/json/list`);
   } catch {
-    console.error(`live:tabs: Chrome no escucha en el puerto ${PORT}. Abre el Chrome dedicado con npm run live:chrome.`);
+    console.error(`live:tabs: Chrome is not listening on port ${PORT}. Open the dedicated Chrome with npm run live:chrome.`);
     return 1;
   }
 
   const pages = targets.filter((target) => target.type === 'page' && /nitrotype\.com/.test(target.url));
   if (!pages.length) {
-    console.error(`live:tabs: no hay pestañas de nitrotype.com en el puerto ${PORT}.`);
-    console.error('Abre https://www.nitrotype.com/garage en ese Chrome.');
+    console.error(`live:tabs: no nitrotype.com tabs on port ${PORT}.`);
+    console.error('Open https://www.nitrotype.com/garage in that Chrome.');
     return 1;
   }
 
-  console.log(`Nitro Type · ${pages.length} pestaña(s) en el puerto ${PORT}`);
+  console.log(`Nitro Type · ${pages.length} tab(s) on port ${PORT}`);
   console.log('');
 
   const counts = { session: 0, guest: 0, none: 0, error: 0 };
@@ -144,13 +144,13 @@ async function main() {
     counts[state] += 1;
     const mark = state === 'session' ? '*' : ' ';
     console.log(` ${mark}${i + 1}. ${error ? `[error] ${error}` : labelOf(who)}`);
-    console.log(`    ${page.title || '(sin título)'}`);
+    console.log(`    ${page.title || '(no title)'}`);
     console.log(`    ${page.url}`);
-    if (state === 'session') console.log('    lista para npm run live');
+    if (state === 'session') console.log('    ready for npm run live');
     console.log('');
   }
 
-  console.log(`Resumen: ${counts.session} con sesión · ${counts.guest} invitado(s) · ${counts.none} sin sesión · ${counts.error} sin respuesta.`);
+  console.log(`Summary: ${counts.session} with a session · ${counts.guest} guest(s) · ${counts.none} with no session · ${counts.error} with no response.`);
   return 0;
 }
 
