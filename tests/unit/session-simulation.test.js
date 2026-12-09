@@ -76,7 +76,6 @@ function runProfile(profile) {
     profile.sessionHint,
     profile.average,
     profile.top,
-    profile.sessionHint,
     profile.manual || 0
   );
   const sessionAccuracy = 97;
@@ -166,7 +165,7 @@ const PROFILES = [
   { name: '130/230', average: 130, top: 230, hardCap: 223, sessionHint: 196, races: 40, seed: 130230 },
   { name: '45/62', average: 45, top: 62, hardCap: 120, sessionHint: 57, races: 40, seed: 4562 },
   { name: '228/230 capped', average: 228, top: 230, hardCap: 223, sessionHint: 228, races: 40, seed: 228230 },
-  { name: 'manual 118 below 130 avg', average: 130, top: 230, hardCap: 223, sessionHint: 196, manual: 118, races: 40, seed: 118130 },
+  { name: 'manual 131 above 130 avg', average: 130, top: 230, hardCap: 223, sessionHint: 196, manual: 131, races: 40, seed: 131130 },
 ];
 
 const results = PROFILES.map(runProfile);
@@ -185,7 +184,7 @@ for (const result of results) {
     } else {
       assert.ok(target > result.profile.average, `${target} not above ${result.profile.average}`);
     }
-    assert.ok(target < result.profile.top, `${target} not below ${result.profile.top}`);
+    assert.ok(target <= result.profile.top, `${target} not at or below ${result.profile.top}`);
   });
   test(`${result.profile.name}: the first race reaches its planned pace`, () => {
     const first = result.races[0];

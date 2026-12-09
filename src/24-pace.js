@@ -41,26 +41,35 @@
   // lowers the average, the average lowers the target, and a 230 WPM account
   // ends up racing at 111. The average is only a floor; the top is the proof of
   // what the account can do.
-  function topPaceTarget(best, average = 0) {
-    const top = Number(best);
-    const avg = Number(average) > 0 ? Number(average) : 0;
-    const floorTop = wpmInt(CONFIG.calibration.topFloorWpm) || 30;
-    if (!Number.isFinite(top) || top < floorTop) return 0;
-    const headroom = Number(CONFIG.calibration.topHeadroomRatio) || 1.15;
-    if (avg > 0 && top < avg * headroom) return 0;
+  // The target comes from the account's own two numbers. Start at the top and
+  // come down by 15% of the gap to the average: 15/230 aims at 198, 135/230 at
+  // 216, and 228/230 stays on 230. The average and the top must both be read
+  // and the top must be above the average; otherwise there is no target at all.
+  // No constant, no saved band and no floor may stand in for a number that was
+  // not read.
+  function accountTarget(average, top) {
+    const avg = Number(average);
+    const best = Number(top);
+    if (!(avg > 0) || !(best > 0) || best <= avg) return 0;
+    const raw = Math.round(best - 0.15 * (best - avg));
+    return clamp(raw, Math.ceil(avg + 1), Math.floor(best));
+  }
 
-    const share = clamp(Number(CONFIG.calibration.topShare) || 0.85, 0.5, 1);
-    const gapShare = clamp(Number(CONFIG.calibration.gapShare) || 0.65, 0, 1);
-    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    const fromTop = Math.round(top * share);
-    const fromGap = avg > 0 ? Math.ceil(avg + (top - avg) * gapShare) : 0;
-    const requested = Math.max(fromTop, fromGap);
-    // Never plan a race on the account's best mark: a 3% margin (at least two
-    // WPM) leaves room for the HUD and the game's own rounding.
-    const margin = Math.max(2, Math.round(top * 0.03));
-    const ceiling = Math.min(cap, top - margin);
-    const floor = Math.max(wpmInt(CONFIG.calibration.minWpm) || 15, Math.round(avg));
-    return clamp(requested, floor, Math.max(floor, ceiling));
+  // The band around that target: 2% of the top, at least 3 WPM, kept inside
+  // the account bounds. It exists only when the target does.
+  function accountBand(average, top) {
+    const target = accountTarget(average, top);
+    if (!target) return null;
+    const avg = Number(average);
+    const best = Number(top);
+    const half = Math.max(3, Math.round(0.02 * best));
+    const min = clamp(target - half, Math.ceil(avg + 1), target);
+    const max = clamp(target + half, target, Math.floor(best));
+    return { min, max, center: target };
+  }
+
+  function topPaceTarget(best, average = 0) {
+    return accountTarget(average, best);
   }
 
   // The session target must stay inside the account: above its average and
@@ -70,23 +79,10 @@
   function sessionTargetBounds(average, top) {
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
-    // No average, no target: the beginner floor is a floor for a read person,
-    // not a number to paint when the account was not read. The same rule kills
-    // the 15 WPM target a 0 profile used to produce.
-    if (!avg) return { floor: 0, ceiling: 0 };
-    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
-    // The average is the floor on every path. The usual floor is one WPM above
-    // it, but when the top margin or the hard cap sits below that, the floor
-    // drops to the average itself and the ceiling rises to meet it. The target
-    // never lands under the average: 228/230 plans 228, not 221.
-    const wanted = avg > 0 ? Math.ceil(avg) + 1 : 0;
-    const headroom = best > 0 ? Math.min(cap, best - margin) : cap;
-    const floor = Math.max(
-      wpmInt(CONFIG.calibration.minWpm) || 15,
-      avg > 0 ? (wanted <= headroom ? wanted : Math.ceil(avg)) : 0
-    );
-    return { floor, ceiling: Math.max(floor, headroom) };
+    // No average or no top above it: no target. The old beginner floor used to
+    // fill this in with 15.
+    if (!avg || !best || best <= avg) return { floor: 0, ceiling: 0 };
+    return { floor: Math.ceil(avg + 1), ceiling: Math.floor(best) };
   }
 
   function clampSessionTarget(value, average, top) {
@@ -104,30 +100,8 @@
   // 61 band climbed 25% and the panel painted that midpoint; the rule now keeps
   // the account numbers in charge. Whole WPM only.
   function finalTargetFor(target, average, top) {
-    const avg = Number(average) > 0 ? Number(average) : 0;
-    const best = Number(top) > 0 ? Number(top) : 0;
-    // No average, no target: a saved band or a climb step may not manufacture
-    // one from the beginner floor.
-    if (!avg) return 0;
-    const bounds = sessionTargetBounds(avg, best);
-    // The account target may sit exactly on the average; the +1 in
-    // sessionTargetBounds only applies to a race drawn between average and top.
-    const floor = Math.max(wpmInt(CONFIG.calibration.minWpm) || 15, Math.ceil(avg));
-    const wanted = Math.max(
-      Number(target) || 0,
-      avg > 0 ? Math.ceil(avg) : 0,
-      topPaceTarget(best, avg)
-    );
-    return clamp(Math.round(wanted), Math.min(floor, bounds.ceiling), bounds.ceiling);
-  }
-
-  // A read that collapses far below the last accepted average for the same
-  // account is corruption, not progress: a 135 WPM average does not become 27
-  // between two races. The threshold is the one the owner asked for.
-  function suspiciousAverage(average, knownAverage) {
-    const read = Number(average) > 0 ? Number(average) : 0;
-    const known = Number(knownAverage) > 0 ? Number(knownAverage) : 0;
-    return read > 0 && known > 0 && read < known * 0.7;
+    // The account numbers decide; a saved band or a climb step cannot move it.
+    return accountTarget(average, top);
   }
 
   // A top below the average is corruption, not a ceiling. Trusting one held a
@@ -140,76 +114,46 @@
     return best;
   }
 
-  // One decision for startup and for every account read: the target the
-  // account numbers allow, the band it needs, and whether a saved band may be
-  // re-based at once. A rise follows the account; a drop keeps the ratchet
-  // that stops one slow read from rewriting the history.
-  function calibrationStep(target, previousCenter, average, top) {
-    const wanted = finalTargetFor(target, average, top);
-    const previous = Number(previousCenter) || 0;
-    return {
-      target: wanted,
-      allowLower: !previous || wanted > previous,
-    };
-  }
-
   // A manual target may go below the account average (that is the point of the
   // override) but still cannot cross the top's safety margin.
   // Keep the painted range under the account top margin too. A manual 60 on a
   // 45/62 account otherwise painted 54-66, above the account's best race.
   function boundRangeToTop(range, top, average = 0) {
     if (!range) return range;
-    const ceiling = clampManualTarget(
-      Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1),
-      top
-    );
-    const lower = Number(average) > 0 ? Math.ceil(Number(average)) : 0;
-    if (!ceiling || (range.max <= ceiling && range.min >= lower)) return range;
-    // A saved manual range can sit entirely above the new top (113-120 after
-    // signing into a 45/62 account). Clamp both bounds, not just the maximum.
-    // The automatic path also never drops under the average: when that leaves
-    // no room, the band collapses on the average.
-    let min = Math.min(range.min, ceiling);
-    let max = Math.min(range.max, ceiling);
-    if (max < min) max = min;
-    let center = clamp(Number(range.center) || max, min, max);
-    // The average is the floor of the centre, not of the band's minimum: a
-    // 114-126 band around a 120 target is valid. Only when the top clamp cuts
-    // the centre under the average does the band collapse on the average.
-    if (lower && center < lower) {
-      min = lower;
-      max = lower;
-      center = lower;
-    }
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    // A band needs a top; a manual band may exist below the average, but never
+    // above the top. Without a top there is no band.
+    if (!best || (avg > 0 && best <= avg)) return null;
+    const ceiling = Math.floor(best);
+    const lower = avg > 0 ? Math.ceil(avg + 1) : 1;
+    const min = clamp(Math.round(range.min), lower, Math.max(lower, ceiling));
+    const max = clamp(Math.round(range.max), min, Math.max(min, ceiling));
+    const center = clamp(Math.round(Number(range.center) || max), min, max);
     return { min, max, center };
   }
 
-  function clampManualTarget(value, top) {
+  // A manual target is allowed, but only inside the read account: above its
+  // average and never above its top. Without a read it is not painted.
+  function clampManualTarget(value, top, average = 0) {
     const target = Number(value);
     if (!Number.isFinite(target) || target <= 0) return 0;
+    const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
-    const cap = Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 2);
-    const margin = best > 0 ? Math.max(2, Math.round(best * 0.03)) : 0;
-    const floor = wpmInt(CONFIG.calibration.minWpm) || 15;
-    const ceiling = best > 0 ? Math.min(cap, best - margin) : cap;
-    return clamp(Math.round(target), floor, Math.max(floor, ceiling));
+    if (!avg || !best || best <= avg) return 0;
+    return clamp(Math.round(target), Math.ceil(avg + 1), Math.floor(best));
   }
 
   // One session target: the account formula decides the target, the saved
   // series only supplies a small deterministic offset (at most 3 WPM) so two
   // sessions do not aim at the same integer without leaving the account bounds.
-  function sessionTargetFor(seriesTarget, average, top, reference = 0, manualTarget = 0) {
+  function sessionTargetFor(seriesTarget, average, top, manualTarget = 0) {
     const manual = Number(manualTarget);
     if (Number.isFinite(manual) && manual > 0) {
-      return clampManualTarget(manual, top);
+      return clampManualTarget(manual, top, average);
     }
-    const bounds = sessionTargetBounds(average, top);
-    const base = topPaceTarget(top, average);
-    const anchor = Number(reference) > 0 ? Number(reference) : (base || 0);
-    const series = Number(seriesTarget) > 0 ? Math.round(Number(seriesTarget)) : 0;
-    const offset = series && anchor ? clamp(series - Math.round(anchor), -3, 3) : 0;
-    const preferred = (base || anchor || series) + (series ? offset : 0);
-    return clamp(Math.round(preferred), bounds.floor, bounds.ceiling);
+    // The session target is the account formula, not a saved series value.
+    return clampSessionTarget(finalTargetFor(seriesTarget, average, top), average, top);
   }
 
   // The race row is written before `session.races` advances. Once the counter
