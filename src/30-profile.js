@@ -1302,6 +1302,7 @@
         wpm: Number.isFinite(avgWpm) && avgWpm >= 15 && avgWpm <= 300 ? avgWpm : null,
         accuracy: Number.isFinite(accuracy) && accuracy >= 50 && accuracy <= 100 ? accuracy : null,
         bestWpm: bestWpm || null,
+        username: String(user.username || ''),
         avgKey: avgKey || null,
         topKey: bestWpm ? topKey || null : null,
         races: Number.isFinite(races) && races >= 0 ? Math.round(races) : null,
@@ -1514,6 +1515,71 @@
     }
   }
 
+  // Every value the page parser saw, and every URL it tried, for the dump.
+  let pageStatCandidates = [];
+  let pageStatAttempts = [];
+
+  // Read the numbers where the site prints them. The live DOM comes first; if
+  // this page does not show the stats block, the profile and stats pages are
+  // fetched with the session cookie and parsed the same way.
+  async function readPageStats() {
+    const candidates = [];
+    const harvest = (doc, where) => {
+      try {
+        const text = doc && doc.body ? doc.body.innerText : '';
+        if (text) candidates.push(...statsFromText(text, where));
+      } catch { /* cross-origin frame */ }
+    };
+    if (typeof document !== 'undefined') {
+      harvest(document, 'page:dom');
+      try {
+        for (const frame of Array.from(document.querySelectorAll('iframe'))) {
+          harvest(frame.contentDocument, 'page:frame');
+        }
+      } catch { /* no frames */ }
+    }
+    const pick = (kind) => candidates
+      .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
+      .sort((a, b) => a.context.length - b.context.length)[0] || null;
+    let average = pick('average');
+    let top = pick('top');
+    const attempts = [];
+    if ((!average || !top) && typeof fetch === 'function') {
+      const saved = readPersistedUser();
+      const urls = [];
+      if (saved && saved.username) urls.push(`/racer/${encodeURIComponent(saved.username)}`);
+      if (typeof location !== 'undefined' && /^\/racer\//.test(location.pathname)) urls.push(location.pathname);
+      if (typeof location !== 'undefined' && location.pathname !== '/stats') urls.push('/stats');
+      for (const url of urls.slice(0, 3)) {
+        const attempt = { url, status: 0 };
+        attempts.push(attempt);
+        noteAccountAttempt({ stage: 'page', url });
+        try {
+          const response = await fetch(url, { credentials: 'include', headers: { accept: 'text/html' } });
+          attempt.status = response.status;
+          noteAccountAttempt({ stage: 'page', url, status: response.status });
+          if (!response.ok) continue;
+          const html = await response.text();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          harvest(doc, `page:${url}`);
+          average = pick('average');
+          top = pick('top');
+          if (average && top) break;
+        } catch {
+          attempt.error = 'network';
+        }
+      }
+    }
+    pageStatCandidates = candidates;
+    pageStatAttempts = attempts;
+    return {
+      wpm: average ? average.value : null,
+      bestWpm: top ? top.value : null,
+      averageText: average ? average.context : '',
+      topText: top ? top.context : '',
+    };
+  }
+
   async function fetchAccountStats(accountId = readAccountIdentity()) {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), CONFIG.calibration.timeoutMs) : null;
@@ -1524,6 +1590,7 @@
 
     try {
       let data = null;
+      const pagePromise = readPageStats();
       noteAccountAttempt({ stage: 'summary', url: '/api/v2/stats/summary' });
       const response = await fetch('/api/v2/stats/summary', {
         method: 'GET',
@@ -1539,90 +1606,49 @@
         data = (body && (body.data || body.results)) || body;
       }
 
-      // `speed` was dropped: it can be a rate, not the average the profile
-      // paints. The bare `wpm` stays last because the summary has used it.
-      const currentWpm = pickAccountStat(data, ['avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'wpm'], 15, 300);
+      // What the API calls an average is a guess at a key name. The page shows
+      // the number next to the label the site prints, so that read comes first.
+      const apiWpm = pickAccountStat(data, ['avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'wpm'], 15, 300);
       const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100);
-      // The summary has no stable public contract either. It looks for the
-      // names the profile uses; if they are missing, persist:nt fills them in.
+      const apiTop = pickAccountStat(data, ['highestSpeed', 'bestWpm', 'bestSpeed'], 15, 400);
       const persisted = readPersistedUser();
-      let bestWpm = pickAccountStat(data, ['highestSpeed', 'bestWpm', 'bestSpeed'], 15, 400)
-        || (persisted && persisted.bestWpm) || null;
       const races = pickAccountStat(data, ['racesPlayed', 'totalRaces', 'races'], 0, 100000000)
         || (persisted && persisted.races) || null;
       const lifetime = await fetchLifetimeWpm(races, accountId);
       if (readAccountIdentity() !== accountId) return failed('account changed');
       const lifetimeWpm = lifetime ? lifetime.wpm : null;
-      // The site's own profile store is a read of the signed-in account too. It
-      // is used only when the API returns no average, and it goes through the
-      // same 70% guard below.
-      const persistedWpm = Number(persisted && persisted.wpm) || 0;
-      const wpm = Number(currentWpm) > 0 || Number(lifetimeWpm) > 0
-        ? Math.max(Number(currentWpm) || 0, Number(lifetimeWpm) || 0)
-        : persistedWpm > 0 ? persistedWpm : null;
-      const wpmSource = Number(currentWpm) > 0 ? 'summary'
-        : Number(lifetimeWpm) > 0 ? 'monthly'
-          : persistedWpm > 0 ? 'persist:nt' : '';
-      // A top under the average is not a ceiling.
-      bestWpm = usableTop(bestWpm, wpm) || null;
-      // A low average is not corruption: the target formula tolerates it (15
-      // average with a 230 top aims at 198). Only a missing number or a top
-      // under the average leaves no target. The old 70% rejection dropped real
-      // reads of a slower account and was why the panel had no number.
+      const page = await pagePromise;
+      // One pair, one source. A lifetime figure never stands in for the average.
+      const sources = [
+        { name: 'page', wpm: Number(page.wpm) || 0, top: Number(page.bestWpm) || 0 },
+        { name: 'api', wpm: Number(apiWpm) || 0, top: Number(apiTop) || 0 },
+        { name: 'profile', wpm: Number(persisted && persisted.wpm) || 0, top: Number(persisted && persisted.bestWpm) || 0 },
+      ];
+      const pair = sources.find((item) => item.wpm > 0 && item.top > item.wpm) || null;
+      const source = pair ? pair.name : 'partial';
+      let wpm = pair ? pair.wpm
+        : (Number(page.wpm) || Number(apiWpm) || Number(persisted && persisted.wpm) || 0);
+      let bestWpm = pair ? pair.top
+        : (Number(page.bestWpm) || Number(apiTop) || Number(persisted && persisted.bestWpm) || 0);
+      // A low average is not corruption: the formula tolerates it (15 average
+      // with a 230 top aims at 198). Only a missing number or a top under the
+      // average leaves no target.
       rejectedRead = null;
       disk.remove(KEYS.paceRejected);
-      const pace = effectivePaceCenter({ wpm, currentWpm, lifetimeWpm, bestWpm });
-      // A target exists only when both numbers are in this read.
+      bestWpm = usableTop(bestWpm, wpm) || null;
+      if (!(wpm > 0)) wpm = null;
+      // A target exists only when both numbers come from the same read.
       const targetWpm = Number(bestWpm) > Number(wpm) ? accountTarget(wpm, bestWpm) : 0;
       const recovery = {
-        average: pace.average || wpm || null,
+        average: wpm || null,
         top: Number(bestWpm) > 0 ? Number(bestWpm) : null,
-        floor: pace.floor || null,
+        floor: null,
       };
 
       if (wpm || targetWpm || accuracy) {
         accountStats = {
-          wpm, targetWpm, recovery, currentWpm, lifetimeWpm, lifetime,
-          accuracy, bestWpm, races, source: wpmSource || 'api',
-        };
-        return { ...accountStats, reason: null };
-      }
-
-      if (persisted && (persisted.wpm || persisted.accuracy)) {
-        const persistedCenter = effectivePaceCenter({
-          ...persisted,
-          currentWpm: persisted.wpm,
-          lifetimeWpm,
-        });
-        accountPaceAverage = persistedCenter.average || persisted.wpm || 0;
-        accountStats = {
-          ...persisted,
-          wpm: Number(lifetimeWpm) > Number(persisted.wpm) ? lifetimeWpm : persisted.wpm,
-          targetWpm: Number(bestWpm) > Number(persisted.wpm) ? accountTarget(persisted.wpm, bestWpm) : 0,
-          recovery: {
-            average: persistedCenter.average || persisted.wpm || null,
-            top: persisted.bestWpm || null,
-            floor: persistedCenter.floor || null,
-          },
-          currentWpm: persisted.wpm,
-          lifetimeWpm,
-          lifetime,
-        };
-        return { ...accountStats, reason: null };
-      }
-      if (lifetimeWpm) {
-        accountPaceAverage = Number(lifetimeWpm) || 0;
-        accountStats = {
-          wpm: lifetimeWpm,
-          targetWpm: 0,
-          recovery: { average: lifetimeWpm, top: Number(bestWpm) || null, floor: null },
-          currentWpm: null,
-          lifetimeWpm,
-          lifetime,
-          accuracy: null,
-          bestWpm,
-          races,
-          source: 'monthly',
+          wpm, targetWpm, recovery, currentWpm: Number(apiWpm) || null, lifetimeWpm, lifetime,
+          accuracy, bestWpm, races, source,
         };
         return { ...accountStats, reason: null };
       }
@@ -1696,13 +1722,13 @@
       accountPaceTop = usableTop(accountTop, accountPaceAverage);
     }
     // The account formula decides; nothing else sets the target.
-    const target = accountTarget(pace.average, accountTop);
+    const target = accountTarget(accountPaceAverage, accountTop);
 
     if (target) {
       // No ratchet: the read decides, so the target can follow a lower average.
       const applied = applyCalibratedRange(target, {
         allowLower: true,
-        average: pace.average,
+        average: accountPaceAverage,
         top: accountTop,
       });
       if (applied.range) {
@@ -1799,7 +1825,7 @@
     if (session) {
       // The plan starts on the target itself: there is no climb from the
       // average to the formula, so the first race is the number on the panel.
-      const chosen = sessionTargetFor(pace.average, accountTop);
+      const chosen = sessionTargetFor(accountPaceAverage, accountTop);
       session.paceTargetWpm = chosen;
       session.paceStartWpm = chosen;
       session.paceAccuracy = clamp(
@@ -1935,6 +1961,7 @@
         accountRaised ? `${Math.round(accountTarget)} target` : '',
         accountRaised && accountTop > 0 ? `${Math.round(accountTop)} top` : '',
         accountStats.accuracy ? `${accInt(accountStats.accuracy)}%` : '',
+        accountStats.source ? accountStats.source : '',
         accountTop > 0 ? '' : 'no top',
         rejected ? `${rejected.average} read rejected` : '',
       ].filter(Boolean).join(' · ')

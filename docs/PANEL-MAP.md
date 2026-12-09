@@ -12,18 +12,18 @@ line count or any row below stops matching `src/80-panel.js`.
 
 ## `80-panel.js`
 
-The file is **5630 lines**. The largest declarations are not "views": they are
+The file is **5632 lines**. The largest declarations are not "views": they are
 two functions plus a few report and render helpers.
 
 | Line | Kind | Name | Lines to the next declaration |
 | --- | --- | --- | --- |
-| 2519 | fn | `createPanel` | 896 |
-| 4711 | fn | `updatePanel` | 745 |
-| 2058 | fn | `siteAcceptanceSnapshot` | 23 |
-| 2081 | fn | `diagnosticReport` | 238 |
-| 1709 | fn | `paintLogLists` | 134 |
-| 1925 | fn | `importConfig` | 133 |
-| 5511 | fn | `renderHistory` | 120 |
+| 2521 | fn | `createPanel` | 896 |
+| 4713 | fn | `updatePanel` | 745 |
+| 2060 | fn | `siteAcceptanceSnapshot` | 23 |
+| 2083 | fn | `diagnosticReport` | 238 |
+| 1711 | fn | `paintLogLists` | 134 |
+| 1927 | fn | `importConfig` | 133 |
+| 5513 | fn | `renderHistory` | 120 |
 
 `createPanel` holds the HTML template and the event wiring, and `updatePanel`
 holds the refresh path; splitting "by view" (garage, TUNE, LOG) forces a change
