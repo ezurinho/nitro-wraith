@@ -106,6 +106,9 @@
     paceLockAverage: Number(accountPaceAverage) || 0,
     paceLockTop: Number(accountStats && accountStats.bestWpm) || 0,
     racePlanWpm: 0,       // fixed at the green light
+    // The page pair read before the first race of this session.
+    pageWpm: 0,
+    pageTop: 0,
     // The site's measured input ceiling. Set only after the delay floor is
     // reached twice below target; 0 means the planned target still stands.
     siteTargetCap: 0,
@@ -541,6 +544,8 @@
         paceTargetWpm: session.paceTargetWpm,
         paceLockAverage: session.paceLockAverage,
         paceLockTop: session.paceLockTop,
+        pageWpm: session.pageWpm,
+        pageTop: session.pageTop,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -626,6 +631,14 @@
     const savedLockTop = Number(resumedCounters.paceLockTop);
     if (Number.isFinite(savedLockTop) && savedLockTop > 0) {
       session.paceLockTop = savedLockTop;
+    }
+    const savedPageWpm = Number(resumedCounters.pageWpm);
+    if (Number.isFinite(savedPageWpm) && savedPageWpm > 0) {
+      session.pageWpm = savedPageWpm;
+    }
+    const savedPageTop = Number(resumedCounters.pageTop);
+    if (Number.isFinite(savedPageTop) && savedPageTop > 0) {
+      session.pageTop = savedPageTop;
     }
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {

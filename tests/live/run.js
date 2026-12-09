@@ -4278,6 +4278,32 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       host.remove();
     }
   })()`, true);
+  const sandboxedRead = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const doc = w.document;
+    const before = doc.location.pathname;
+    const frame = doc.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-same-origin allow-scripts');
+    frame.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;height:480px;border:0';
+    frame.srcdoc = '<body><div>Average Speed 135 WPM</div><div>Best Speed 230 WPM</div>'
+      + '<script>try{top.location="/racer/hacked"}catch(e){}</scr' + 'ipt></body>';
+    doc.body.appendChild(frame);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    let text = '';
+    try { text = frame.contentDocument.body.innerText; } catch { text = ''; }
+    const after = doc.location.pathname;
+    const sandbox = frame.getAttribute('sandbox') || '';
+    const parsed = w.__ntaDebug.parseStats(text);
+    frame.remove();
+    return { before, after, sandbox, parsed };
+  })()`, true);
+  check('a sandboxed read cannot move the page and still parses',
+    sandboxedRead.before === sandboxedRead.after
+      && !/allow-top-navigation/.test(sandboxedRead.sandbox)
+      && sandboxedRead.parsed.some((item) => item.kind === 'average' && item.value === 135)
+      && sandboxedRead.parsed.some((item) => item.kind === 'top' && item.value === 230),
+    sandboxedRead);
+
   check('the page labels supply the average and top for any account',
     /135 avg/.test(pageRead.account) && /216 target/.test(pageRead.account)
       && /230 top/.test(pageRead.account) && /page/.test(pageRead.account)

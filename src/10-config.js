@@ -717,6 +717,11 @@
     autoUpdateBlockedUntil = Date.now() + UPDATE_AUTO_COOLDOWN_MS;
     try {
       if (window.__ntaAutoUpdateDryRun) return url;
+      // The update is the only navigation. Inside a frame it is refused: the
+      // race tab must stay where it is.
+      if (typeof refusedTopNavigation === 'function' && refusedTopNavigation('update install')) {
+        return null;
+      }
       location.assign(url);
       return url;
     } catch {

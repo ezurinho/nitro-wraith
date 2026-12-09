@@ -1201,6 +1201,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     autoUpdateBlockedUntil = Date.now() + UPDATE_AUTO_COOLDOWN_MS;
     try {
       if (window.__ntaAutoUpdateDryRun) return url;
+      // The update is the only navigation. Inside a frame it is refused: the
+      // race tab must stay where it is.
+      if (typeof refusedTopNavigation === 'function' && refusedTopNavigation('update install')) {
+        return null;
+      }
       location.assign(url);
       return url;
     } catch {
@@ -2340,6 +2345,21 @@ All of this only aims at believable statistics. It is your call and your risk.
     // arrives during capture must not change it mid-picture.
     if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
+
+  // No code path in this script may move the top window from a frame. The one
+  // navigation (the update install) asks here first: inside a frame the answer
+  // is no, and the refusal is logged instead of moving the race tab.
+  function refusedTopNavigation(where = 'code') {
+    let top = null;
+    try { top = window.top; } catch { top = null; }
+    if (top && top !== window) {
+      let path = '';
+      try { path = location.pathname; } catch { path = ''; }
+      log(`Navigation refused: ${where} tried to move the top window from a frame; this tab stays on ${path || 'its page'}.`);
+      return true;
+    }
+    return false;
+  }
 
   /* ==========================================================================
    * 2b. PACE RULES
@@ -4365,11 +4385,32 @@ All of this only aims at believable statistics. It is your call and your risk.
   let pagePairCache = null;
   let lastApiDump = null;
 
+  let pageReadFrame = null;
+  let pageReadCancelledAt = 0;
+
+  function cancelPageRead(reason = '') {
+    const frame = pageReadFrame;
+    pageReadFrame = null;
+    if (!frame) return false;
+    try { frame.remove(); } catch { /* gone */ }
+    pageReadCancelledAt = Date.now();
+    if (reason) log(`Account page read cancelled: ${reason}.`);
+    return true;
+  }
+
+  // The one place this script loads a site page. The sandbox has no
+  // allow-top-navigation, so the site's own scripts cannot move the race tab.
+  const PAGE_FRAME_SANDBOX = 'allow-same-origin allow-scripts';
+
   // The site renders its stats in the browser, so fetching the HTML gives a
-  // script shell with no numbers. A hidden same-origin frame of the racer page
-  // is rendered by the same site and is read after its labels appear.
+  // script shell with no numbers. A hidden sandboxed frame of the racer page is
+  // rendered by the same site and is read after its labels appear.
   function readRenderedStats(path, requirePath) {
     return new Promise((resolve) => {
+      if (session && session.typing) {
+        resolve(null);
+        return;
+      }
       let frame = null;
       try {
         frame = document.createElement('iframe');
@@ -4379,10 +4420,14 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
       frame.style.cssText = 'position:fixed;width:1024px;height:768px;left:-10000px;top:0;border:0';
       frame.setAttribute('aria-hidden', 'true');
+      frame.setAttribute('sandbox', PAGE_FRAME_SANDBOX);
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      pageReadFrame = frame;
       let done = false;
       const finish = (value) => {
         if (done) return;
         done = true;
+        if (pageReadFrame === frame) pageReadFrame = null;
         try { frame.remove(); } catch { /* gone */ }
         resolve(value);
       };
@@ -4433,6 +4478,20 @@ All of this only aims at believable statistics. It is your call and your risk.
         averageText: 'cached rendered page', topText: 'cached rendered page',
       };
     }
+    // The session keeps the pair it read before its first race. A later read
+    // never loads the page again, and a race in progress never starts one.
+    if (session && Number(session.pageWpm) > 0
+      && Number(session.pageTop) > Number(session.pageWpm)) {
+      return {
+        wpm: Number(session.pageWpm), bestWpm: Number(session.pageTop),
+        averageText: 'stored session pair', topText: 'stored session pair',
+      };
+    }
+    if (session && session.typing) {
+      pageStatCandidates = [];
+      pageStatAttempts = [{ mode: 'frame', error: 'race in progress' }];
+      return { wpm: null, bestWpm: null, averageText: '', topText: '' };
+    }
     const allowed = (loc) => {
       if (!loc) return true;
       const path = String(loc.pathname || '').toLowerCase().replace(/\/$/, '');
@@ -4482,6 +4541,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
     if (fromFrame && result.wpm && result.bestWpm) {
       pagePairCache = { ...result, name: own, at: Date.now() };
+      if (session) {
+        session.pageWpm = result.wpm;
+        session.pageTop = result.bestWpm;
+        if (typeof saveCounters === 'function') saveCounters();
+      }
     }
     return result;
   }
@@ -7057,6 +7121,9 @@ function dayCurveAt(at = Date.now()) {
     paceLockAverage: Number(accountPaceAverage) || 0,
     paceLockTop: Number(accountStats && accountStats.bestWpm) || 0,
     racePlanWpm: 0,       // fixed at the green light
+    // The page pair read before the first race of this session.
+    pageWpm: 0,
+    pageTop: 0,
     // The site's measured input ceiling. Set only after the delay floor is
     // reached twice below target; 0 means the planned target still stands.
     siteTargetCap: 0,
@@ -7492,6 +7559,8 @@ function dayCurveAt(at = Date.now()) {
         paceTargetWpm: session.paceTargetWpm,
         paceLockAverage: session.paceLockAverage,
         paceLockTop: session.paceLockTop,
+        pageWpm: session.pageWpm,
+        pageTop: session.pageTop,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -7577,6 +7646,14 @@ function dayCurveAt(at = Date.now()) {
     const savedLockTop = Number(resumedCounters.paceLockTop);
     if (Number.isFinite(savedLockTop) && savedLockTop > 0) {
       session.paceLockTop = savedLockTop;
+    }
+    const savedPageWpm = Number(resumedCounters.pageWpm);
+    if (Number.isFinite(savedPageWpm) && savedPageWpm > 0) {
+      session.pageWpm = savedPageWpm;
+    }
+    const savedPageTop = Number(resumedCounters.pageTop);
+    if (Number.isFinite(savedPageTop) && savedPageTop > 0) {
+      session.pageTop = savedPageTop;
     }
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
@@ -8412,6 +8489,8 @@ function dayCurveAt(at = Date.now()) {
     session.paceLockAverage = average;
     session.paceLockTop = Number(top) || 0;
     session.racePlanWpm = 0;
+    session.pageWpm = 0;
+    session.pageTop = 0;
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
     fatigueAt = Date.now();   // fatigue counts from the block start
     saveCounters();
@@ -9660,6 +9739,9 @@ function dayCurveAt(at = Date.now()) {
         session.lastKeyAt = Date.now();
         session.lastAcceptedAt = Date.now();
         session.typing = true;
+        // A page read must not keep a frame alive during a race: the tab stays
+        // on /race and the fixed target does not need a new read.
+        cancelPageRead('race started');
         // Variation by race, drawn here: the block maintains its objective and this race is a
         // little faster or slower than the previous one.
         const race = rollRaceDrift();
@@ -14059,6 +14141,8 @@ function dayCurveAt(at = Date.now()) {
     session.paceTargetWpm = 0;
     session.paceLockAverage = 0;
     session.paceLockTop = 0;
+    session.pageWpm = 0;
+    session.pageTop = 0;
     const result = applyCalibration({
       wpm: Number(wpm), bestWpm: Number(top), accuracy: 97, source: 'debug', races: 0,
     });
@@ -14072,6 +14156,8 @@ function dayCurveAt(at = Date.now()) {
     session.paceStartWpm = 0;
     session.paceLockAverage = 0;
     session.paceLockTop = 0;
+    session.pageWpm = 0;
+    session.pageTop = 0;
     return true;
   };
   window.__ntaDebug.setAccountTarget = (wpm) => {
@@ -14148,6 +14234,14 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.paceCenter = (stats) => effectivePaceCenter(stats || {});
   // The raw profile and the fields the reader picks, so a bad number can be
   // traced to the exact field that produced it.
+  window.__ntaDebug.parseStats = (text) => statsFromText(String(text || ''), 'debug');
+  window.__ntaDebug.navigationGuard = () => ({
+    frame: window !== window.top,
+    path: location.pathname,
+    sandbox: PAGE_FRAME_SANDBOX,
+    frameOpen: Boolean(pageReadFrame),
+    cancelledAt: pageReadCancelledAt,
+  });
   window.__ntaDebug.accountDump = () => {
     let user = null;
     try {

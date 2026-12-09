@@ -153,6 +153,8 @@
     session.paceLockAverage = average;
     session.paceLockTop = Number(top) || 0;
     session.racePlanWpm = 0;
+    session.pageWpm = 0;
+    session.pageTop = 0;
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
     fatigueAt = Date.now();   // fatigue counts from the block start
     saveCounters();
@@ -1401,6 +1403,9 @@
         session.lastKeyAt = Date.now();
         session.lastAcceptedAt = Date.now();
         session.typing = true;
+        // A page read must not keep a frame alive during a race: the tab stays
+        // on /race and the fixed target does not need a new read.
+        cancelPageRead('race started');
         // Variation by race, drawn here: the block maintains its objective and this race is a
         // little faster or slower than the previous one.
         const race = rollRaceDrift();
