@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.206 — 2026-12-09
+
+- Accept the profile's other label shapes and cache the page pair.
+
 ## 8.14.205 — 2026-12-09
 
 - Do not assert cache origin on the low-average fixture.
