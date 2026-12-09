@@ -4382,105 +4382,22 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Every value the page parser saw, and every URL it tried, for the dump.
   let pageStatCandidates = [];
   let pageStatAttempts = [];
-  let pagePairCache = null;
   let lastApiDump = null;
-
-  let pageReadFrame = null;
-  let pageReadCancelledAt = 0;
-
-  function cancelPageRead(reason = '') {
-    const frame = pageReadFrame;
-    pageReadFrame = null;
-    if (!frame) return false;
-    try { frame.remove(); } catch { /* gone */ }
-    pageReadCancelledAt = Date.now();
-    if (reason) log(`Account page read cancelled: ${reason}.`);
-    return true;
-  }
-
-  // The one place this script loads a site page. The sandbox has no
-  // allow-top-navigation, so the site's own scripts cannot move the race tab.
-  const PAGE_FRAME_SANDBOX = 'allow-same-origin allow-scripts';
-
-  // The site renders its stats in the browser, so fetching the HTML gives a
-  // script shell with no numbers. A hidden sandboxed frame of the racer page is
-  // rendered by the same site and is read after its labels appear.
-  function readRenderedStats(path, requirePath) {
-    return new Promise((resolve) => {
-      if (session && session.typing) {
-        resolve(null);
-        return;
-      }
-      let frame = null;
-      try {
-        frame = document.createElement('iframe');
-      } catch {
-        resolve(null);
-        return;
-      }
-      frame.style.cssText = 'position:fixed;width:1024px;height:768px;left:-10000px;top:0;border:0';
-      frame.setAttribute('aria-hidden', 'true');
-      frame.setAttribute('sandbox', PAGE_FRAME_SANDBOX);
-      frame.setAttribute('referrerpolicy', 'no-referrer');
-      pageReadFrame = frame;
-      let done = false;
-      const finish = (value) => {
-        if (done) return;
-        done = true;
-        if (pageReadFrame === frame) pageReadFrame = null;
-        try { frame.remove(); } catch { /* gone */ }
-        resolve(value);
-      };
-      const deadline = Date.now() + 1200;
-      const poll = () => {
-        if (done) return;
-        let found = [];
-        try {
-          const doc = frame.contentDocument;
-          const loc = doc && doc.defaultView && doc.defaultView.location;
-          const seen = loc ? String(loc.pathname || '').toLowerCase().replace(/\/$/, '') : '';
-          if (doc && doc.body && (!requirePath || seen === requirePath)) {
-            found = statsFromText(doc.body.innerText, 'page:frame');
-          }
-        } catch { /* loading */ }
-        if (found.some((item) => item.kind === 'average')
-          && found.some((item) => item.kind === 'top')) return finish(found);
-        if (Date.now() < deadline) setTimeout(poll, 150);
-        else finish(null);
-      };
-      try {
-        frame.addEventListener('load', () => setTimeout(poll, 100));
-        frame.src = path;
-        document.body.appendChild(frame);
-        setTimeout(poll, 250);
-        setTimeout(() => finish(null), 1350);
-      } catch {
-        finish(null);
-      }
-    });
-  }
 
   // Read the numbers where the site prints them. A racer profile that is not
   // the signed-in account is skipped, so a visited profile cannot supply the
-  // numbers. The live DOM comes first; if this page has no stats block, the
-  // signed-in racer page is rendered in a hidden frame.
+  // numbers. The live DOM is the only source: this script never loads a site
+  // page in a frame, so no site script can move the race tab.
   async function readPageStats() {
     const candidates = [];
     const attempts = [];
     const own = (readPersistedUser() || {}).username || '';
     const ownRacer = own ? `/racer/${encodeURIComponent(own)}`.toLowerCase() : '';
-    // A rendered profile load costs about a second. Its pair is reused for the
-    // refresh window; the owner's manual refresh clears it.
-    if (pagePairCache && pagePairCache.name === own && own
-      && Date.now() - pagePairCache.at < 5 * 60 * 1000) {
-      return {
-        wpm: pagePairCache.wpm, bestWpm: pagePairCache.bestWpm,
-        averageText: 'cached rendered page', topText: 'cached rendered page',
-      };
-    }
-    // The session keeps the pair it read before its first race. A later read
-    // never loads the page again, and a race in progress never starts one.
-    if (session && Number(session.pageWpm) > 0
+    // The session keeps the pair it read before its first race, keyed by the
+    // account name. A later read never loads the page again, and a race in
+    // progress never reads.
+    if (session && own && session.pageName === own
+      && Number(session.pageWpm) > 0
       && Number(session.pageTop) > Number(session.pageWpm)) {
       return {
         wpm: Number(session.pageWpm), bestWpm: Number(session.pageTop),
@@ -4489,7 +4406,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
     if (session && session.typing) {
       pageStatCandidates = [];
-      pageStatAttempts = [{ mode: 'frame', error: 'race in progress' }];
+      pageStatAttempts = [{ mode: 'page', error: 'race in progress' }];
       return { wpm: null, bestWpm: null, averageText: '', topText: '' };
     }
     const allowed = (loc) => {
@@ -4509,28 +4426,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     const pick = (kind) => candidates
       .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
       .sort((a, b) => a.context.length - b.context.length)[0] || null;
-    if (typeof document !== 'undefined') {
-      harvest(document, 'page:dom');
-      try {
-        for (const frame of Array.from(document.querySelectorAll('iframe'))) {
-          harvest(frame.contentDocument, 'page:frame');
-        }
-      } catch { /* no frames */ }
-    }
-    let average = pick('average');
-    let top = pick('top');
-    let fromFrame = false;
-    if ((!average || !top) && ownRacer && typeof document !== 'undefined') {
-      attempts.push({ url: `/racer/${own}`, mode: 'frame' });
-      const rendered = await readRenderedStats(`/racer/${encodeURIComponent(own)}`, ownRacer);
-      if (rendered) {
-        candidates.push(...rendered);
-        fromFrame = true;
-      }
-      average = pick('average');
-      top = pick('top');
-      if (!average || !top) attempts[attempts.length - 1].error = 'no labels';
-    }
+    if (typeof document !== 'undefined') harvest(document, 'page:dom');
+    const average = pick('average');
+    const top = pick('top');
     pageStatCandidates = candidates;
     pageStatAttempts = attempts;
     const result = {
@@ -4539,13 +4437,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       averageText: average ? average.context : '',
       topText: top ? top.context : '',
     };
-    if (fromFrame && result.wpm && result.bestWpm) {
-      pagePairCache = { ...result, name: own, at: Date.now() };
-      if (session) {
-        session.pageWpm = result.wpm;
-        session.pageTop = result.bestWpm;
-        if (typeof saveCounters === 'function') saveCounters();
-      }
+    // Store the pair once, with the account name, for the rest of the session.
+    if (session && own && result.wpm && result.bestWpm) {
+      session.pageWpm = result.wpm;
+      session.pageTop = result.bestWpm;
+      session.pageName = own;
+      if (typeof saveCounters === 'function') saveCounters();
     }
     return result;
   }
@@ -4949,7 +4846,6 @@ All of this only aims at believable statistics. It is your call and your risk.
   // forward. There is no "off" state that could freeze the pace.
   function refreshCalibration() {
     clearPersistRaw();
-    pagePairCache = null;
     // The owner's gesture is the only one that skips a failure backoff: if they
     // ask for the refresh, it is tried now instead of waiting 2 or 15 minutes.
     calibrationRetryAt = 0;
@@ -7124,6 +7020,7 @@ function dayCurveAt(at = Date.now()) {
     // The page pair read before the first race of this session.
     pageWpm: 0,
     pageTop: 0,
+    pageName: '',
     // The site's measured input ceiling. Set only after the delay floor is
     // reached twice below target; 0 means the planned target still stands.
     siteTargetCap: 0,
@@ -7561,6 +7458,7 @@ function dayCurveAt(at = Date.now()) {
         paceLockTop: session.paceLockTop,
         pageWpm: session.pageWpm,
         pageTop: session.pageTop,
+        pageName: session.pageName,
         paceAccuracy: session.paceAccuracy,
         siteTargetCap: session.siteTargetCap,
         blockRaces: session.blockRaces,
@@ -7655,6 +7553,7 @@ function dayCurveAt(at = Date.now()) {
     if (Number.isFinite(savedPageTop) && savedPageTop > 0) {
       session.pageTop = savedPageTop;
     }
+    if (resumedCounters.pageName) session.pageName = String(resumedCounters.pageName);
     const savedPaceAccuracy = Number(resumedCounters.paceAccuracy);
     if (Number.isFinite(savedPaceAccuracy) && savedPaceAccuracy > 0) {
       session.paceAccuracy = savedPaceAccuracy;
@@ -8491,6 +8390,7 @@ function dayCurveAt(at = Date.now()) {
     session.racePlanWpm = 0;
     session.pageWpm = 0;
     session.pageTop = 0;
+    session.pageName = '';
     session.paceAccuracy = clamp(profile.accuracyGoal, CONFIG.accuracy.min, CONFIG.accuracy.max);
     fatigueAt = Date.now();   // fatigue counts from the block start
     saveCounters();
@@ -9739,9 +9639,8 @@ function dayCurveAt(at = Date.now()) {
         session.lastKeyAt = Date.now();
         session.lastAcceptedAt = Date.now();
         session.typing = true;
-        // A page read must not keep a frame alive during a race: the tab stays
-        // on /race and the fixed target does not need a new read.
-        cancelPageRead('race started');
+        // A race never reads the account: the pair is fixed before the first
+        // race of the session, so the tab stays on /race.
         // Variation by race, drawn here: the block maintains its objective and this race is a
         // little faster or slower than the previous one.
         const race = rollRaceDrift();
@@ -14238,9 +14137,10 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.navigationGuard = () => ({
     frame: window !== window.top,
     path: location.pathname,
-    sandbox: PAGE_FRAME_SANDBOX,
-    frameOpen: Boolean(pageReadFrame),
-    cancelledAt: pageReadCancelledAt,
+    pageFrames: document.querySelectorAll('iframe').length,
+    pageRead: 'dom only',
+    storedPair: session.pageName === ((readPersistedUser() || {}).username || '')
+      ? [Number(session.pageWpm) || 0, Number(session.pageTop) || 0] : [0, 0],
   });
   window.__ntaDebug.accountDump = () => {
     let user = null;
