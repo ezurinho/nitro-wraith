@@ -2,17 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.208-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.208) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.209-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.209) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.208](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.208)** · 2026-12-09
+**[8.14.209](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.209)** · 2026-12-09
 
-- Seed the lock in the mid-session fixture.
-- Correct the panel map line count.
-- Give the live fixtures a fresh pace lock.
-- Repair a saved crawl and reject reads once a target is fixed.
+- Sandbox the page read and keep the race tab on /race.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

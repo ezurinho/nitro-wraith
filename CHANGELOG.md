@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.209 — 2026-12-09
+
+- Sandbox the page read and keep the race tab on /race.
+
 ## 8.14.208 — 2026-12-09
 
 - Seed the lock in the mid-session fixture.
