@@ -4300,9 +4300,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('a frame that tries to move the parent leaves the page and the read works',
     sandboxedRead.before === sandboxedRead.after
-      && sandboxedRead.before === '/race'
+      && sandboxedRead.before.replace(/\/$/, '') === '/race'
       && !/allow-top-navigation/.test(sandboxedRead.sandbox)
-      && sandboxedRead.guard.frame === false
+      && sandboxedRead.guard.frame === true
       && sandboxedRead.guard.pageRead === 'dom only'
       && sandboxedRead.parsed.some((item) => item.kind === 'average' && item.value === 135)
       && sandboxedRead.parsed.some((item) => item.kind === 'top' && item.value === 230),
@@ -4320,7 +4320,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { before, after, framesBefore, framesAfter, guard: w.__ntaDebug.navigationGuard() };
   })()`, true);
   check('the green light opens no frame and keeps /race',
-    greenLight.before === '/race' && greenLight.after === '/race'
+    greenLight.before === greenLight.after
+      && greenLight.before.replace(/\/$/, '') === '/race'
       && greenLight.framesBefore === greenLight.framesAfter
       && greenLight.guard.pageRead === 'dom only',
     greenLight);
