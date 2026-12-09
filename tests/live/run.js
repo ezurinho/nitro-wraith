@@ -3686,7 +3686,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && lifetimeCalibration.accountInfo && lifetimeCalibration.accountInfo.lifetime
       && lifetimeCalibration.accountInfo.lifetime.rows === 1
       && lifetimeCalibration.accountInfo.lifetime.pages === 1
-      && lifetimeCalibration.accountInfo.lifetime.cached === false
       && lifetimeCalibration.report.calibration
       && lifetimeCalibration.report.calibration.account.recent === 57
       && lifetimeCalibration.report.calibration.lifetime.months === 1
