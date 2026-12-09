@@ -535,10 +535,21 @@ function fail(message) {
 
 function parseArgs(argv) {
   const flag = argv.indexOf('--limit');
-  const rawLimit = flag >= 0 ? Number(argv[flag + 1]) : NaN;
-  const limit = Number.isFinite(rawLimit)
-    ? Math.max(1, Math.min(MAX_LIMIT, Math.floor(rawLimit)))
-    : DEFAULT_LIMIT;
+  let limit = DEFAULT_LIMIT;
+  let limitError = '';
+  if (flag >= 0) {
+    const raw = String(argv[flag + 1] === undefined ? '' : argv[flag + 1]).trim();
+    // A typo used to fall back to 10 and print a valid-looking report of the
+    // wrong length. The limit must be a whole number in the documented range.
+    if (!/^\d+$/.test(raw)) {
+      limitError = '--limit needs a whole number between 1 and 200: npm run live:history -- --limit 5';
+    } else {
+      limit = Number(raw);
+      if (limit < 1 || limit > MAX_LIMIT) {
+        limitError = '--limit needs a whole number between 1 and 200: npm run live:history -- --limit 5';
+      }
+    }
+  }
 
   const compareAt = argv.indexOf('--compare');
   let compare = null;
@@ -567,11 +578,12 @@ function parseArgs(argv) {
     user = { value: value && !value.startsWith('--') ? value : '' };
   }
 
-  return { limit, compare, since, user, json: argv.includes('--json') };
+  return { limit, limitError, compare, since, user, json: argv.includes('--json') };
 }
 
 function main() {
-  const { limit, compare, json, since: sinceArg, user: userArg } = parseArgs(process.argv.slice(2));
+  const { limit, limitError, compare, json, since: sinceArg, user: userArg } = parseArgs(process.argv.slice(2));
+  if (limitError) return fail(limitError);
   const file = process.env.LIVE_CSV || DEFAULT_CSV;
 
   if (!fs.existsSync(file)) {
