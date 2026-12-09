@@ -1659,7 +1659,13 @@
       const lifetime = await fetchLifetimeWpm(races, accountId);
       if (readAccountIdentity() !== accountId) return failed('account changed');
       const lifetimeWpm = lifetime ? lifetime.wpm : null;
-      const page = await pagePromise;
+      // A failed summary must report at once. A rendered page can still answer,
+      // but it must not hold the error state for a second.
+      const page = (response.ok ? await pagePromise
+        : await Promise.race([
+          pagePromise,
+          new Promise((done) => { setTimeout(() => done(null), 150); }),
+        ])) || {};
       lastApiDump = {
         url: '/api/v2/stats/summary',
         status: response.status,
