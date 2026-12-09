@@ -147,11 +147,11 @@ function serve() {
     if (pathname === '/nitro-wraith.user.js') file = SCRIPT;
     else if (pathname === '/' || pathname === '/index.html') file = path.join(FIXTURES, 'index.html');
     else if (pathname === '/race' || pathname === '/race/') file = path.join(FIXTURES, 'race', 'index.html');
-    // El panel pequeno solo existe en la ruta del garaje: el banco necesita
-    // una pagina real con esa ruta para probar que hereda el tema.
+    // The narrow panel exists only on the garage route: the harness needs a
+    // real page at that route to prove it inherits the theme.
     else if (pathname === '/garage' || pathname === '/garage/') file = path.join(FIXTURES, 'index.html');
-    // La cola vive en la ventana de arriba: el login se prueba en una pestaña
-    // propia con esta ruta, no dentro del iframe de la carrera.
+    // The queue lives in the top window: login is tested in its own tab at
+    // this route, not inside the race iframe.
     else if (pathname === '/login' || pathname === '/login/') file = path.join(FIXTURES, 'login', 'index.html');
     // Amigos/Equipo usan el panel de solo lectura. Los dos endpoints se
     // responden aqui para probar los contadores sin una cuenta real.
