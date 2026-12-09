@@ -417,9 +417,10 @@
 
     // Theme and range of the active profile, on the rhythm card and on the guard card.
     const tier = paceRange();
-    setText(panel.refs.tuneCap, Number.isFinite(CONFIG.wpm.hardCap) ? `≤ ${CONFIG.wpm.hardCap} wpm` : 'no cap');
-    setText(panel.refs.tuneRange, `${tier.min}-${tier.max}`);
-    setText(panel.refs.infoCap, String(CONFIG.wpm.hardCap));
+    const hasRange = Boolean(calibratedRange && tier.max > 0);
+    setText(panel.refs.tuneCap, hasRange && Number.isFinite(CONFIG.wpm.hardCap) ? `≤ ${CONFIG.wpm.hardCap} wpm` : 'no cap');
+    setText(panel.refs.tuneRange, hasRange ? `${tier.min}-${tier.max}` : '—');
+    setText(panel.refs.infoCap, hasRange ? String(CONFIG.wpm.hardCap) : '—');
     paintHealthCenter();
 
     // Manual overrides are not pressed while the user is typing.
