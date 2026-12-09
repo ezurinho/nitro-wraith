@@ -2442,7 +2442,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // the top share. A 135-average / 230-top account aimed at 76 because a stale
   // 61 band climbed 25% and the panel painted that midpoint; the rule now keeps
   // the account numbers in charge. Whole WPM only.
-  function finalTargetFor(target, average, top) {
+  function finalTargetFor(average, top) {
     // The account numbers decide; a saved band or a climb step cannot move it.
     return accountTarget(average, top);
   }
@@ -2496,7 +2496,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       return clampManualTarget(manual, top, average);
     }
     // The session target is the account formula, not a saved series value.
-    return clampSessionTarget(finalTargetFor(seriesTarget, average, top), average, top);
+    return clampSessionTarget(finalTargetFor(average, top), average, top);
   }
 
   // The race row is written before `session.races` advances. Once the counter
@@ -4360,11 +4360,32 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
       return failed(response.ok ? 'no average in the response' : `HTTP ${response.status}`);
     } catch (error) {
-      noteAccountAttempt({
-        stage: 'summary', url: '/api/v2/stats/summary',
-        error: error && error.name === 'AbortError' ? 'timeout' : 'network',
-      });
-      return failed(error && error.name === 'AbortError' ? 'timeout' : 'network');
+      const reason = error && error.name === 'AbortError' ? 'timeout' : 'network';
+      // The site's own profile is still a read of this account. A blocked or
+      // timed-out summary must not throw away the average and top the garage
+      // already saved: that was the silent path that left the panel empty.
+      const saved = readPersistedUser();
+      const avg = Number(saved && saved.wpm) || 0;
+      const top = Number(saved && saved.bestWpm) || 0;
+      if (avg > 0 && top > avg) {
+        accountStats = {
+          ...saved,
+          wpm: avg,
+          targetWpm: accountTarget(avg, top),
+          recovery: { average: avg, top, floor: null },
+          currentWpm: avg,
+          lifetimeWpm: null,
+          lifetime: null,
+          accuracy: saved.accuracy,
+          bestWpm: top,
+          races: saved.races,
+          source: 'persist:nt',
+        };
+        noteAccountAttempt({ stage: 'summary', url: '/api/v2/stats/summary', error: `${reason}; used persist:nt` });
+        return { ...accountStats, reason: null };
+      }
+      noteAccountAttempt({ stage: 'summary', url: '/api/v2/stats/summary', error: reason });
+      return failed(reason);
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -4601,8 +4622,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       disk.set(KEYS.calibrationAt, String(Date.now()));
       // One notice per failure, not per race: the first time and when the
       // backoff relaxes to 15 min. The manual refresh already logs its own line.
-      if (calibrationFailures === 1 || retryMs >= 15 * 60 * 1000) {
-        log(`Pace calibration: ${reason}; keeping ${CONFIG.wpm.min}-${CONFIG.wpm.max} WPM / ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%. Retrying in ${Math.round(retryMs / 60000)} min.`);
+      if (calibrationFailures === 1) {
+        const last = lastAccountAttempts[lastAccountAttempts.length - 1];
+        const detail = last
+          ? `${last.error || (last.status ? `HTTP ${last.status}` : 'no answer')} ${last.url || ''}`.trim()
+          : 'no attempt recorded';
+        log(`Account not read: ${reason} (${detail}). No target and no band. Retrying in ${Math.round(retryMs / 60000)} min.`);
       }
     } finally {
       if (readAccountIdentity() === accountId) disk.set(KEYS.calibrationVersion, VERSION);
@@ -9217,7 +9242,7 @@ function dayCurveAt(at = Date.now()) {
   // during the countdown.
   async function waitForRaceStart(app) {
     if (!hasAccountRead()) {
-      if (!startBlockLoggedAt || Date.now() - startBlockLoggedAt > 60000) {
+      if (!startBlockLoggedAt) {
         startBlockLoggedAt = Date.now();
         log('No race started: the account was not read, so there is no target. See the Account row for the reason.');
       }
@@ -13800,21 +13825,34 @@ function dayCurveAt(at = Date.now()) {
       const raw = JSON.parse(persistRaw());
       user = raw && raw.user ? JSON.parse(raw.user) : null;
     } catch { /* unreadable profile */ }
+    const picked = readPersistedUser();
+    // Every candidate carries why it was used or refused, so a failed read can
+    // be diagnosed from the console without seeing the page.
+    const candidate = (key) => {
+      const value = user[key];
+      const number = Number(value);
+      if (!/wpm|speed/i.test(key)) return { field: key, value, verdict: 'not a speed field; ignored' };
+      if (!Number.isFinite(number)) return { field: key, value, verdict: 'not a number; ignored' };
+      if (number < 15 || number > 400) return { field: key, value, verdict: 'outside 15-400; ignored' };
+      if (picked && number === picked.wpm && /avg/i.test(key)) return { field: key, value, verdict: 'picked as the average' };
+      if (picked && number === picked.bestWpm && /high|best|top/i.test(key)) return { field: key, value, verdict: 'picked as the top' };
+      if (picked && picked.wpm && picked.bestWpm && picked.bestWpm <= picked.wpm) return { field: key, value, verdict: 'top is not above the average; no target' };
+      return { field: key, value, verdict: 'valid but another field was picked' };
+    };
     return {
       user,
-      picked: readPersistedUser(),
+      picked,
       stats: accountStats ? { ...accountStats } : null,
       read: {
         at: accountReadAt, source: accountReadSource,
-        average: accountPaceAverage, ok: hasAccountRead(),
+        average: accountPaceAverage, top: accountPaceTop, ok: hasAccountRead(),
       },
       attempts: lastAccountAttempts.slice(),
       candidates: user
-        ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key))
-          .map((key) => [key, user[key]])
+        ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key)).map(candidate)
         : [],
       target: {
-        painted: raceWpm(),
+        painted: sessionTargetWpm(),
         band: calibratedRange ? { ...calibratedRange } : null,
         profileTarget: profile.targetWPM,
       },

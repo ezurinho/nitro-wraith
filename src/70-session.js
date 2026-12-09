@@ -1266,7 +1266,7 @@
   // during the countdown.
   async function waitForRaceStart(app) {
     if (!hasAccountRead()) {
-      if (!startBlockLoggedAt || Date.now() - startBlockLoggedAt > 60000) {
+      if (!startBlockLoggedAt) {
         startBlockLoggedAt = Date.now();
         log('No race started: the account was not read, so there is no target. See the Account row for the reason.');
       }

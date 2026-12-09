@@ -718,21 +718,34 @@
       const raw = JSON.parse(persistRaw());
       user = raw && raw.user ? JSON.parse(raw.user) : null;
     } catch { /* unreadable profile */ }
+    const picked = readPersistedUser();
+    // Every candidate carries why it was used or refused, so a failed read can
+    // be diagnosed from the console without seeing the page.
+    const candidate = (key) => {
+      const value = user[key];
+      const number = Number(value);
+      if (!/wpm|speed/i.test(key)) return { field: key, value, verdict: 'not a speed field; ignored' };
+      if (!Number.isFinite(number)) return { field: key, value, verdict: 'not a number; ignored' };
+      if (number < 15 || number > 400) return { field: key, value, verdict: 'outside 15-400; ignored' };
+      if (picked && number === picked.wpm && /avg/i.test(key)) return { field: key, value, verdict: 'picked as the average' };
+      if (picked && number === picked.bestWpm && /high|best|top/i.test(key)) return { field: key, value, verdict: 'picked as the top' };
+      if (picked && picked.wpm && picked.bestWpm && picked.bestWpm <= picked.wpm) return { field: key, value, verdict: 'top is not above the average; no target' };
+      return { field: key, value, verdict: 'valid but another field was picked' };
+    };
     return {
       user,
-      picked: readPersistedUser(),
+      picked,
       stats: accountStats ? { ...accountStats } : null,
       read: {
         at: accountReadAt, source: accountReadSource,
-        average: accountPaceAverage, ok: hasAccountRead(),
+        average: accountPaceAverage, top: accountPaceTop, ok: hasAccountRead(),
       },
       attempts: lastAccountAttempts.slice(),
       candidates: user
-        ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key))
-          .map((key) => [key, user[key]])
+        ? Object.keys(user).filter((key) => /wpm|speed|acc|race/i.test(key)).map(candidate)
         : [],
       target: {
-        painted: raceWpm(),
+        painted: sessionTargetWpm(),
         band: calibratedRange ? { ...calibratedRange } : null,
         profileTarget: profile.targetWPM,
       },
