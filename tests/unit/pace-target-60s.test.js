@@ -1,0 +1,185 @@
+'use strict';
+
+/*
+ * A 60 second race typed by the shipped pacer. The test measures the WPM the
+ * engine really emits, not the number on the panel, and fails when the result
+ * sits more than 10 WPM under the session target.
+ *
+ * Everything here is the real code: `nextDelay` and `rollError` come from
+ * `src/60-pacing.js`, the target from `src/24-pace.js`, and the caps from the
+ * same formulas the script uses at run time (paceCap = hardCap - 2).
+ */
+
+const assert = require('node:assert/strict');
+const { loadFragment, test, summary } = require('./harness');
+
+const STORE = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+  length: 0,
+  key: () => null,
+};
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const average = ([min, max]) => (min + max) / 2;
+const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const wpmInt = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.round(number) : 0;
+};
+
+function seededMath(seed) {
+  let state = seed >>> 0;
+  const math = Object.create(Math);
+  math.random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  return math;
+}
+
+const LESSON = (
+  'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. '
+  + 'a steady pace wins races, but nobody types the same way twice. '
+).repeat(16);
+
+// One race of `seconds` simulated seconds against the real delay function.
+function typeForSeconds(profile) {
+  const CONFIG = loadFragment('10-config.js', ['CONFIG'], { window: {}, localStorage: STORE }).CONFIG;
+  // What the account read does: the ceiling follows the top of the account.
+  CONFIG.wpm.hardCap = Math.max(Number(profile.ceilingTop || 0), profile.top);
+  CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
+
+  const pace = loadFragment('24-pace.js', [
+    'sessionTargetFor',
+    'ceilingForTarget',
+    'racePlanFor',
+    'typingMsForAccepted',
+    'acceptedMsForTyping',
+    'mistakeRate',
+    'accuracyGoalAt',
+  ], { CONFIG, clamp, average, wpmInt });
+
+  const target = pace.sessionTargetFor(profile.average, profile.top);
+  // The ceiling rule the script uses when the account read lands. A stale cap
+  // from an older read must not survive a higher target.
+  CONFIG.wpm.hardCap = pace.ceilingForTarget(profile.top, target, CONFIG.calibration.ceilingMin);
+  CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
+  // The plan cap and the trim cap are the shipped ones: hardCap - 2.
+  const cap = CONFIG.wpm.hardCap;
+  const ceilingRose = cap > Math.max(Number(profile.ceilingTop || 0), 0);
+  const paceCap = () => (Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity);
+  const racePlan = pace.racePlanFor(target, profile.average, 0, CONFIG.calibration.minWpm, cap - 2);
+
+  const session = {
+    chars: 0,
+    total: 0,
+    errors: 0,
+    errorBudget: 0,
+    lastErrorAt: 0,
+    nitroSpread: 0,
+    trim: 1,
+    carefulRaces: 0,
+    raceAccDrift: 0,
+    raceAccPhase: 0,
+    typing: true,
+    startedAt: 1000,
+    endedAt: 0,
+  };
+
+  const deltas = [];
+  // The game counts accepted characters, not attempts. The live correction
+  // reads that number, so the test feeds it here too.
+  const accepted = { value: 0 };
+  const sandbox = {
+    CONFIG,
+    session,
+    clamp,
+    average,
+    randInt,
+    log: () => {},
+    raceWpm: () => racePlan,
+    // The real script fixes the accuracy goal for the race, so the delay model
+    // and the error rolls use one number. Re-rolling the wave here made the
+    // error budget move every key and the measurement noise, not the pace.
+    raceAccuracyGoal: () => 97,
+    sessionTargetWpm: () => target,
+    paceCap,
+    typingMsForAccepted: pace.typingMsForAccepted,
+    acceptedMsForTyping: pace.acceptedMsForTyping,
+    mistakeRate: pace.mistakeRate,
+    // The live loop reads the clock. Report the simulated time so it measures
+    // the pace of this race, exactly as it does in the browser.
+    wpmNow: () => (session.endedAt > session.startedAt
+      ? (accepted.value * 12000) / (session.endedAt - session.startedAt)
+      : 0),
+    Math: seededMath(profile.seed),
+  };
+  const engine = loadFragment('60-pacing.js', ['nextDelay', 'rollError'], sandbox);
+
+  const correction = average(CONFIG.humanize.correctionMs);
+  session.total = LESSON.length;
+  let correct = 0;
+  let attempts = 0;
+  let time = 0;
+  const limit = profile.seconds * 1000;
+
+  while (time < limit && correct < LESSON.length && attempts < LESSON.length * 2) {
+    session.chars = attempts;
+    session.endedAt = 1000 + time;
+    const fail = engine.rollError(LESSON);
+    const delay = engine.nextDelay(LESSON, correct % (LESSON.length - 1), racePlan);
+    deltas.push(delay);
+    time += delay;
+    attempts += 1;
+    if (fail) time += correction;
+    else {
+      correct += 1;
+      accepted.value = correct;
+    }
+  }
+
+  const meanDelay = deltas.reduce((sum, value) => sum + value, 0) / deltas.length;
+  const wpm = (correct * 12000) / time;
+  return {
+    target, racePlan, cap, ceilingRose, meanDelay, wpm,
+    accuracy: Math.round(100 * correct / attempts),
+    seconds: time / 1000,
+  };
+}
+
+const PROFILES = [
+  // ceilingTop 145 is the stale saved cap that held this account on its own
+  // average while the panel asked for 217.
+  { name: '145/230 stale cap 145', average: 145, top: 230, ceilingTop: 145, seconds: 60, seed: 145230 },
+  { name: '135/230', average: 135, top: 230, seconds: 60, seed: 135230 },
+  { name: '45/62', average: 45, top: 62, seconds: 60, seed: 4562 },
+];
+
+for (const profile of PROFILES) {
+  const run = typeForSeconds(profile);
+  console.log(
+    `${profile.name}: target ${run.target}, plan ${run.racePlan}, cap ${run.cap}, `
+    + `delay ${run.meanDelay.toFixed(2)} ms/key, emitted ${run.wpm.toFixed(1)} WPM `
+    + `over ${run.seconds.toFixed(1)} s, accuracy ${run.accuracy}%`
+  );
+  test(`${profile.name}: the ceiling rises above the target`, () => {
+    assert.ok(
+      run.cap >= run.target + 2,
+      `cap ${run.cap} under target ${run.target}`
+    );
+    if (profile.ceilingTop) assert.ok(run.ceilingRose, `ceiling stayed on ${profile.ceilingTop}`);
+  });
+  test(`${profile.name}: the typer emits within 10 WPM of the target in 60 s`, () => {
+    assert.ok(run.target > 0, `no target for ${profile.name}`);
+    const gap = run.target - run.wpm;
+    assert.ok(
+      gap <= 10,
+      `target ${run.target}, emitted ${run.wpm.toFixed(1)} (gap ${gap.toFixed(1)}), `
+      + `delay ${run.meanDelay.toFixed(2)} ms, cap ${run.cap}`
+    );
+  });
+}
+
+summary('pace target 60s');

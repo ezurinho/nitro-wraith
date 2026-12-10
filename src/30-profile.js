@@ -1033,12 +1033,12 @@
   function ensureCeilingForTarget(target) {
     const goal = Number(target);
     const top = Number(accountPaceTop);
-    if (!(goal > 0) || !(top > goal)) return;
-    const safe = Math.max(ceilingFor(top), Math.round(goal) + 2);
+    if (!(goal > 0)) return;
+    // The ceiling follows the target, never the other way around. A saved cap
+    // from an older read used to win here, so a 145 average account kept a 145
+    // cap while the panel asked for 217 and every race typed the average.
+    const safe = ceilingForTarget(top, goal, CONFIG.calibration.ceilingMin);
     const cap = wpmInt(CONFIG.wpm.hardCap) || 0;
-    // Only the historical default is stale. A real account with a lower top
-    // must keep its lower ceiling; a fresh read moves the target with it.
-    if (cap > 120) return;
     const guard = wpmInt(CONFIG.guard.maxWpmLegit) || 0;
     if (cap >= safe && guard >= safe) return;
     CONFIG.wpm.hardCap = safe;
