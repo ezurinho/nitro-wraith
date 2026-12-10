@@ -2,17 +2,15 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.218-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.218) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.219-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.219) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.218](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.218)** · 2026-12-10
+**[8.14.219](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.219)** · 2026-12-10
 
-- Stop a fractional read from aiming under the average.
-- Keep the ceiling above the target.
-- Keep the target margin inside the saved max.
-- Accept the Windows baselines from the same runner.
+- Check every fractional read against the account bounds.
+- Run a fractional read through the whole planner.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
