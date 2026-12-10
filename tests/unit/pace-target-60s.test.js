@@ -186,4 +186,22 @@ for (const profile of PROFILES) {
   });
 }
 
+// The ceiling is one pure rule now. It must never sit under the target it was
+// asked to reach, for any account pair, including the one where target equals
+// top (228/230). This is the assertion the old `cap > 120` early exit broke.
+const ceiling = loadFragment('24-pace.js', ['sessionTargetFor', 'ceilingForTarget'], {
+  CONFIG: { wpm: { hardCap: 120 }, calibration: { minWpm: 15, halfWidth: 6, rampRaces: 5, maxStepRatio: 1.25, recoveryTopMin: 80, recoveryTopRatio: 0.48, recoveryTopCap: 110, recoveryTopJumpRatio: 1.25, ceilingMin: 120, ceilingMax: 300, ceilingTopShare: 0.97 } },
+  clamp,
+  wpmInt,
+  average,
+});
+
+for (const [averageWpm, topWpm] of [[145, 230], [135, 230], [228, 230], [45, 62], [250, 300]]) {
+  const target = ceiling.sessionTargetFor(averageWpm, topWpm);
+  const cap = ceiling.ceilingForTarget(topWpm, target, 120, 300, 0.97);
+  test(`ceiling ${averageWpm}/${topWpm}: room for target ${target}`, () => {
+    assert.ok(cap >= target + 2, `cap ${cap} under target ${target}`);
+  });
+}
+
 summary('pace target 60s');

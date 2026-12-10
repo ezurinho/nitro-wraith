@@ -562,15 +562,28 @@
   // is still a real ceiling: the planner does not go above it, the governor
   // slows a race that touches it and the guard aborts if the game HUD goes
   // over. Without an account read the historical 120 wins.
+  // The rule lives in 24-pace.js next to the target, and every caller here
+  // reads it, so the cap and the target can never disagree.
   function ceilingFor(top) {
-    const floor = clamp(wpmInt(CONFIG.calibration.ceilingMin) || 120, 120, 400);
-    const max = Math.max(floor, wpmInt(CONFIG.calibration.ceilingMax) || 300);
+    return paceCeilingFor(
+      top,
+      CONFIG.calibration.ceilingMin,
+      CONFIG.calibration.ceilingMax,
+      CONFIG.calibration.ceilingTopShare
+    );
+  }
+
+  // The ceiling that fits both the account top and the target it asks for.
+  function accountCeiling(top) {
     const best = Number(top);
-    if (!Number.isFinite(best) || best <= 0) return floor;
-    const share = clamp(Number(CONFIG.calibration.ceilingTopShare) || 0.97, 0.5, 1);
-    // The target may sit on the top itself (228/230 plans 230), so the ceiling
-    // never lands below the top the account proved.
-    return clamp(Math.max(Math.round(best * share), Math.ceil(best)), floor, max);
+    const goal = Number(accountPaceAverage) > 0 ? accountTarget(accountPaceAverage, best) : 0;
+    return ceilingForTarget(
+      best,
+      goal,
+      CONFIG.calibration.ceilingMin,
+      CONFIG.calibration.ceilingMax,
+      CONFIG.calibration.ceilingTopShare
+    );
   }
 
   // Applies the ceiling and saves it with the top it came from: on reload it is
@@ -627,7 +640,7 @@
     if (!Number.isFinite(best) || best <= 0) {
       return { cap: previous, previous, changed: false, trimmed: null };
     }
-    const cap = ceilingFor(best);
+    const cap = accountCeiling(best);
     CONFIG.wpm.hardCap = cap;
     // The guard compares the game HUD with this number: if the ceiling rises
     // and the tripwire stays at 120, the first fast race aborts by itself.
@@ -646,7 +659,7 @@
     try {
       const raw = JSON.parse(disk.get(KEYS.wpmCeiling, 'null'));
       if (!raw || !Number.isFinite(Number(raw.top)) || Number(raw.top) <= 0) return;
-      const cap = ceilingFor(raw.top);
+      const cap = accountCeiling(raw.top);
       CONFIG.wpm.hardCap = cap;
       CONFIG.guard.maxWpmLegit = cap;
       clampCalibratedRangeToCeiling();
@@ -1037,7 +1050,13 @@
     // The ceiling follows the target, never the other way around. A saved cap
     // from an older read used to win here, so a 145 average account kept a 145
     // cap while the panel asked for 217 and every race typed the average.
-    const safe = ceilingForTarget(top, goal, CONFIG.calibration.ceilingMin);
+    const safe = ceilingForTarget(
+      top,
+      goal,
+      CONFIG.calibration.ceilingMin,
+      CONFIG.calibration.ceilingMax,
+      CONFIG.calibration.ceilingTopShare
+    );
     const cap = wpmInt(CONFIG.wpm.hardCap) || 0;
     const guard = wpmInt(CONFIG.guard.maxWpmLegit) || 0;
     if (cap >= safe && guard >= safe) return;
