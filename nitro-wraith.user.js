@@ -2656,6 +2656,20 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Math.max(base, goal + 3);
   }
 
+  // The cap a session needs to type its target. The old code only raised the
+  // ceiling when the account top was already in memory and above the target.
+  // A cap restored from an older read (or the 120 default) then stayed under
+  // the target: the panel said 217 and the engine planned 118. A cap under the
+  // target is never valid. The top sets the cap with the 3% share; when the
+  // top is not read yet, the target itself sets it. The cap only rises here:
+  // a lower top is handled by the target formula, not by typing under it.
+  function ceilingForSession(cap, top, target, floor = 120, max = 300, share = 0.97) {
+    const current = Math.max(0, wpmInt(cap) || 0);
+    const goal = Math.round(Number(target) || 0);
+    if (!(goal > 0)) return current;
+    return Math.max(current, ceilingForTarget(top, goal, floor, max, share));
+  }
+
   function racePlanFor(target, average, drift, minWpm, cap) {
     const goal = Number(target);
     const avg = Number(average);
@@ -3952,22 +3966,21 @@ All of this only aims at believable statistics. It is your call and your risk.
   // account top supports the target, raise the ceiling and the guard with it.
   // The top is the proof; no saved number or constant may hold the race down.
   function ensureCeilingForTarget(target) {
-    const goal = Number(target);
-    const top = Number(accountPaceTop);
-    // Only an account top that reaches the target may lift the ceiling. When the
-    // top drops, the lower cap wins and the target follows it down; without this
-    // a 134 top still raised the cap to the old 211 target.
-    if (!(goal > 0) || !(top > goal)) return;
     // The ceiling follows the target, never the other way around. A saved cap
     // from an older read used to win here, so a 145 average account kept a 145
-    // cap while the panel asked for 217 and every race typed the average.
-    const safe = ceilingForTarget(
-      top,
-      goal,
+    // cap while the panel asked for 217 and every race typed the average. The
+    // rule now covers the case where the top is not in memory yet: the target
+    // itself sets the floor, so the cap can never sit under it.
+    const safe = ceilingForSession(
+      CONFIG.wpm.hardCap,
+      accountPaceTop,
+      target,
       CONFIG.calibration.ceilingMin,
       CONFIG.calibration.ceilingMax,
       CONFIG.calibration.ceilingTopShare
     );
+    const goal = Number(target);
+    if (!(goal > 0)) return;
     const cap = wpmInt(CONFIG.wpm.hardCap) || 0;
     const guard = wpmInt(CONFIG.guard.maxWpmLegit) || 0;
     if (cap >= safe && guard >= safe) return;
@@ -4712,7 +4725,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       || 0;
     // Both numbers come from this read: a top under the average is discarded,
     // and a read without a top leaves no target. No saved top fills in.
-    if (Number(stats && stats.wpm) > 0) {
+    // The top is saved whenever it is there, even when the average in this
+    // answer is missing. The recovery path (a top in persist:nt while the
+    // summary has no bestWpm) used to leave the old top in place, so the
+    // ceiling could not follow the target this read had just built.
+    if (accountTop > 0) {
       accountPaceTop = usableTop(accountTop, accountPaceAverage);
     }
     // The account formula decides; nothing else sets the target.
