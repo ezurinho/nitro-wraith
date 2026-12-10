@@ -4,10 +4,23 @@
    * ========================================================================== */
   const FIBER_KEY = /^__reactFiber\$/;
   const PROPS_KEY = /^__reactProps\$/;
+  let cachedCopyContainer = null;
+  let cachedFiberKey = null;
+
+  function findCopyContainer() {
+    if (cachedCopyContainer && cachedCopyContainer.isConnected) return cachedCopyContainer;
+    cachedCopyContainer = document.querySelector('div.dash-copyContainer')
+      || document.querySelector('[class*="copyContainer"]');
+    return cachedCopyContainer;
+  }
 
   function getFiber(node) {
     if (!node) return null;
+    if (cachedFiberKey && Object.prototype.hasOwnProperty.call(node, cachedFiberKey)) {
+      return node[cachedFiberKey];
+    }
     const key = Object.keys(node).find((name) => FIBER_KEY.test(name));
+    if (key) cachedFiberKey = key;
     return key ? node[key] : null;
   }
 
@@ -24,8 +37,7 @@
   // `startStamp` opens at the lights and `secs` is the race timer. Reading it is
   // how the engine stops comparing its first-key clock with the site's clock.
   function findRaceState() {
-    const container = document.querySelector('div.dash-copyContainer')
-      || document.querySelector('[class*="copyContainer"]');
+    const container = findCopyContainer();
     if (!container) return null;
 
     let fiber = getFiber(container);
@@ -42,8 +54,7 @@
   }
 
   function findTypingApp() {
-    const container = document.querySelector('div.dash-copyContainer')
-      || document.querySelector('[class*="copyContainer"]');
+    const container = findCopyContainer();
     if (!container) return null;
 
     // 1) Walk up the React tree to the component that knows how to type.
