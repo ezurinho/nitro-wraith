@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.219 — 2026-12-10
+
+- Check every fractional read against the account bounds.
+- Run a fractional read through the whole planner.
+
 ## 8.14.218 — 2026-12-10
 
 - Stop a fractional read from aiming under the average.
