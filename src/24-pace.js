@@ -238,6 +238,18 @@
     return sessionTargetFor(average, top);
   }
 
+  // A saved target is fixed for the session, unless the account top proves it
+  // cannot be typed: a 217 target under a 150 top would put the race above the
+  // account's own best. That one case repairs to the formula; the lock holds
+  // for every target the account can prove.
+  function sessionTargetForLock(lock, average, top) {
+    const held = Number(lock) > 0 ? Math.round(Number(lock)) : 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    if (held > 0 && best > 0 && held > best) return repairedSessionTarget(held, avg, best);
+    return lockedSessionTarget(held, avg, best);
+  }
+
   // An old install can carry a target from a bad site row (25 for a 216
   // session). The first good read of the session repairs it when it is under
   // the average or more than 5% away from the account formula.
@@ -274,9 +286,10 @@
     const best = Number(top);
     if (!Number.isFinite(best) || best <= 0) return low;
     const part = clamp(Number(share) || 0.97, 0.5, 1);
-    // The target may sit on the top itself (228/230 plans 230), so the ceiling
-    // never lands below the top the account proved.
-    return clamp(Math.max(Math.round(best * part), Math.ceil(best)), low, high);
+    // The 3% share keeps the cap just under the account's own best. The target
+    // floor in ceilingForTarget can raise it when the target sits on the top
+    // (228/230 plans 230); the base cap itself never goes above the top.
+    return clamp(Math.round(best * part), low, Math.min(high, Math.ceil(best)));
   }
 
   // The ceiling must leave room for the target and the 2 WPM pacing margin.

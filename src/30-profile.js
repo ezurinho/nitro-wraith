@@ -649,7 +649,7 @@
     // The guard compares the game HUD with this number: if the ceiling rises
     // and the tripwire stays at 120, the first fast race aborts by itself.
     CONFIG.guard.maxWpmLegit = cap;
-    disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(best), cap, at: Date.now() }));
+    disk.set(KEYS.wpmCeiling, JSON.stringify(ceilingRecord(best, cap)));
     if (cap !== previous) {
       log(`Pace ceiling: ${previous} -> ${cap} WPM (account top ${wpmInt(best)}).`);
     }
@@ -1081,7 +1081,7 @@
     const avg = Number(accountPaceAverage);
     // The target is fixed at the session start. A later read can change the
     // average the panel shows, not the number the races are typed against.
-    const base = lockedSessionTarget(session && session.paceTargetWpm, avg, accountPaceTop);
+    const base = sessionTargetForLock(session && session.paceTargetWpm, avg, accountPaceTop);
     ensureCeilingForTarget(base);
     const hardCap = wpmInt(CONFIG.wpm.hardCap) || 0;
     let bounded = base;
