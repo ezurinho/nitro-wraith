@@ -2665,8 +2665,6 @@
       rhythmBand: pick('[data-field="rhythmBand"]'),
       rhythmTarget: pick('[data-field="rhythmTarget"]'),
       rhythmNote: pick('[data-field="rhythmNote"]'),
-      rhythmMax: pick('[data-field="rhythmMax"]'),
-      rhythmMin: pick('[data-field="rhythmMin"]'),
       panelDensity: pick('[data-field="panelDensity"]'),
       panelScale: pick('[data-field="panelScale"]'),
       liveNow: pick('[data-field="liveNow"]'),
@@ -4617,8 +4615,6 @@
     const line = panel.refs.rhythmLine;
     if (!ready) {
       if (line) line.setAttribute('points', '');
-      setText(panel.refs.rhythmMax, '—');
-      setText(panel.refs.rhythmMin, '—');
       return;
     }
     const avgRaw = rhythmSamples.reduce((sum, value) => sum + value, 0) / rhythmSamples.length;
@@ -4645,8 +4641,6 @@
         .join(' ');
       line.setAttribute('points', points);
     }
-    setText(panel.refs.rhythmMax, String(Math.round(max)));
-    setText(panel.refs.rhythmMin, String(Math.round(min)));
     const bandTop = yFor(target + 2);
     const bandBottom = yFor(target - 2);
     if (panel.refs.rhythmBand) {
