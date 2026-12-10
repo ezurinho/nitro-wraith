@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.214
+// @version      8.14.216
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.214';
+  const VERSION = '8.14.216';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -13437,107 +13437,6 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .race-note[data-state="ok"] { color: #74b87a; }
         .v-stats .account-card .acct-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .v-stats .account-card .acct-metrics > div { box-shadow: none; }
-
-        /* ---------- flat skin ------------------------------------------------ */
-        /* One solid tone per surface, 1px rules, no gradient, glow or shadow.
-         * The paper theme proved the flat chrome; every theme now shares it. */
-        .panel,
-        .panel *,
-        .panel *::before,
-        .panel *::after {
-          box-shadow: none !important;
-          text-shadow: none !important;
-          filter: none !important;
-        }
-        .panel .head::before,
-        .panel .head .dot::after,
-        .panel .race-line::after,
-        .panel .ghost { display: none; }
-        .panel .mark,
-        .panel .grip,
-        .panel .context-banner,
-        .panel .prog i,
-        .panel .race-line i,
-        .panel .card,
-        .panel .rail,
-        .panel .toggle,
-        .panel .stop,
-        .panel .theme,
-        .panel .theme i,
-        .panel .rail-glide { background-image: none !important; }
-        .panel .mark { background: var(--acc-dim); border: 1px solid var(--line-strong); }
-        .panel .grip { background: var(--line-strong); opacity: .55; }
-        .panel .context-banner { background: var(--card); }
-        .panel .prog i,
-        .panel .race-line i { background: var(--acc); }
-        .panel .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
-        .panel .card.live-card { border-color: var(--line-strong); }
-        .panel .rail { background: transparent; }
-        .panel .rail-glide { display: none; }
-        .panel .rail-btn[aria-selected="true"] { background: var(--acc-dim); color: var(--acc); }
-        .panel .toggle { background: var(--acc-dim); color: var(--ink); border: 1px solid var(--line-strong); }
-        .panel .stop {
-          background: color-mix(in srgb, var(--bad) 12%, transparent);
-          color: var(--ink-bad);
-          border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
-        }
-        .panel .theme { background: var(--card); }
-        .panel .theme[aria-pressed="true"] { background: var(--acc-dim); border-color: var(--line-strong); }
-        .panel .theme i { background-color: var(--acc); }
-        .panel .theme i.sw-paper { background-color: #f2f0e8; }
-        .panel .theme i.sw-carbon { background-color: #35ea86; }
-        .panel .theme i.sw-aurora { background-color: #3fe0c5; }
-        .panel .theme i.sw-sunset { background-color: #ff9a5c; }
-        .panel .theme i.sw-ice { background-color: #66e3ff; }
-        .panel .theme i.sw-violet { background-color: #c08bff; }
-        .panel .theme i.sw-rgb { background-color: #ff5f6d; }
-        .panel[data-theme="rgb"] .title {
-          background: none;
-          color: var(--ink);
-          -webkit-text-fill-color: var(--ink);
-          -webkit-background-clip: border-box;
-          background-clip: border-box;
-        }
-        .panel[data-theme="rgb"]::after {
-          background: none;
-          -webkit-mask: none;
-          mask: none;
-          border: 1px solid var(--acc);
-          opacity: var(--nt-rgb-border-opacity, .9);
-        }
-
-        /* Typography and spacing: one family, one rhythm, larger key numbers. */
-        .panel { border-radius: 10px; background: var(--bg-lo); font-size: 12.5px; line-height: 1.45; }
-        .panel .head { padding: 12px 12px 10px; gap: 9px; }
-        .panel .mark { width: 27px; height: 27px; border-radius: 6px; }
-        .panel .title { font-size: 12.5px; letter-spacing: .06em; font-weight: 750; }
-        .panel .sub { letter-spacing: .08em; }
-        .panel .chips-row { padding: 0 12px 10px; gap: 6px; }
-        .panel .card { padding: 12px; }
-        .panel .card-h { margin-bottom: 8px; padding-bottom: 7px; }
-        .panel .view-head { padding: 10px 12px 8px; }
-        .panel .rail { padding: 10px 6px; gap: 4px; }
-        .panel .rail-btn { border-radius: 7px; }
-
-        /* The rhythm chart is real race data, so it stays on the Live view. */
-        .panel .v-stats .rhythm {
-          display: block;
-          position: relative;
-          margin: 8px 0 2px;
-          padding-right: 24px;
-        }
-        .panel .v-stats .rhythm[data-ready="0"] { display: none; }
-        .panel .rhythm-chart { height: 44px; }
-        .panel .rhythm-axis {
-          position: absolute;
-          right: 0;
-          font: 600 8px/1 var(--font-ui);
-          color: var(--dim-2);
-          font-variant-numeric: tabular-nums;
-        }
-        .panel .rhythm-axis-max { top: 0; }
-        .panel .rhythm-axis-min { top: 36px; }
-        .panel .rhythm-note { margin-top: 3px; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -16209,8 +16108,6 @@ function dayCurveAt(at = Date.now()) {
       rhythmBand: pick('[data-field="rhythmBand"]'),
       rhythmTarget: pick('[data-field="rhythmTarget"]'),
       rhythmNote: pick('[data-field="rhythmNote"]'),
-      rhythmMax: pick('[data-field="rhythmMax"]'),
-      rhythmMin: pick('[data-field="rhythmMin"]'),
       panelDensity: pick('[data-field="panelDensity"]'),
       panelScale: pick('[data-field="panelScale"]'),
       liveNow: pick('[data-field="liveNow"]'),
@@ -18161,8 +18058,6 @@ function dayCurveAt(at = Date.now()) {
     const line = panel.refs.rhythmLine;
     if (!ready) {
       if (line) line.setAttribute('points', '');
-      setText(panel.refs.rhythmMax, '—');
-      setText(panel.refs.rhythmMin, '—');
       return;
     }
     const avgRaw = rhythmSamples.reduce((sum, value) => sum + value, 0) / rhythmSamples.length;
@@ -18189,8 +18084,6 @@ function dayCurveAt(at = Date.now()) {
         .join(' ');
       line.setAttribute('points', points);
     }
-    setText(panel.refs.rhythmMax, String(Math.round(max)));
-    setText(panel.refs.rhythmMin, String(Math.round(min)));
     const bandTop = yFor(target + 2);
     const bandBottom = yFor(target - 2);
     if (panel.refs.rhythmBand) {
@@ -19723,8 +19616,6 @@ function dayCurveAt(at = Date.now()) {
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
                 <div class="prog"><i data-field="progfill"></i></div>
                 <div class="rhythm" data-field="rhythmWrap" data-ready="0">
-                  <span class="rhythm-axis rhythm-axis-max" data-field="rhythmMax">—</span>
-                  <span class="rhythm-axis rhythm-axis-min" data-field="rhythmMin">—</span>
                   <svg class="rhythm-chart" data-field="rhythmChart" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Rhythm chart: waiting for enough samples.">
                     <rect class="rhythm-band" data-field="rhythmBand" x="0" y="0" width="100" height="0"></rect>
                     <line class="rhythm-target" data-field="rhythmTarget" x1="0" y1="15" x2="100" y2="15"></line>
