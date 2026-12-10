@@ -2,16 +2,17 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.217-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.217) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.218-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.218) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.217](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.217)** · 2026-12-10
+**[8.14.218](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.218)** · 2026-12-10
 
-- Record the top with the ceiling it sets.
-- Let a lower account top pull the target down.
-- Keep one rule for the pace ceiling.
+- Stop a fractional read from aiming under the average.
+- Keep the ceiling above the target.
+- Keep the target margin inside the saved max.
+- Accept the Windows baselines from the same runner.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
