@@ -204,11 +204,12 @@ for (const [averageWpm, topWpm] of [[145, 230], [135, 230], [228, 230], [45, 62]
   });
 }
 
-summary('pace target 60s');
-
 // The target wins over a stale saved max. A ceiling under the target types below
 // the number the panel shows, so the ceiling must keep the 3 WPM margin.
-test("the ceiling keeps the target even under a smaller saved max", () => {
-  assert.equal(pace.ceilingForTarget(150, 217, 120, 300), 220);
-  assert.ok(pace.ceilingForTarget(150, 217, 120, 200) >= 220);
+test('a saved max under the target cannot lower the ceiling', () => {
+  assert.equal(ceiling.ceilingForTarget(150, 217, 120, 300), 220);
+  assert.ok(ceiling.ceilingForTarget(150, 217, 120, 200) >= 220);
 });
+
+summary('pace target 60s');
+

@@ -51,8 +51,14 @@
     const avg = Number(average);
     const best = Number(top);
     if (!(avg > 0) || !(best > 0) || best <= avg) return 0;
+    // Whole WPM only. A top of 45.9 on a 45.2 average leaves no integer above
+    // the average and under the top. The old clamp then returned the top's
+    // floor, 45, which sits under the average it came from.
+    const low = Math.ceil(avg + 1);
+    const high = Math.floor(best);
+    if (low > high) return 0;
     const raw = Math.round(best - 0.15 * (best - avg));
-    return clamp(raw, Math.ceil(avg + 1), Math.floor(best));
+    return clamp(raw, low, high);
   }
 
   // The band around that target: 2% of the top, at least 3 WPM, kept inside
@@ -145,7 +151,12 @@
     // No average or no top above it: no target. The old beginner floor used to
     // fill this in with 15.
     if (!avg || !best || best <= avg) return { floor: 0, ceiling: 0 };
-    return { floor: Math.ceil(avg + 1), ceiling: Math.floor(best) };
+    const floor = Math.ceil(avg + 1);
+    const ceiling = Math.floor(best);
+    // The same missing integer. A floor above the ceiling let clamp() return
+    // the ceiling, and that number was under the account average.
+    if (floor > ceiling) return { floor: 0, ceiling: 0 };
+    return { floor, ceiling };
   }
 
   function clampSessionTarget(value, average, top) {
@@ -204,7 +215,10 @@
     const avg = Number(average) > 0 ? Number(average) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
     if (!avg || !best || best <= avg) return 0;
-    return clamp(Math.round(target), Math.ceil(avg + 1), Math.floor(best));
+    const floor = Math.ceil(avg + 1);
+    const ceiling = Math.floor(best);
+    if (floor > ceiling) return 0;
+    return clamp(Math.round(target), floor, ceiling);
   }
 
   // One session target: the account formula decides the target, the saved
