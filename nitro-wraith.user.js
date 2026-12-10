@@ -3521,6 +3521,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!Number.isFinite(best) || best <= 0) {
       return { cap: previous, previous, changed: false, trimmed: null };
     }
+    // The cap and the top it came from must be one number. The account read
+    // updates both, but a cap set on its own left the old top in place and the
+    // next paint lifted the ceiling back to it.
+    accountPaceTop = usableTop(best, accountPaceAverage) || Number(accountPaceTop) || 0;
     const cap = accountCeiling(best);
     CONFIG.wpm.hardCap = cap;
     // The guard compares the game HUD with this number: if the ceiling rises
