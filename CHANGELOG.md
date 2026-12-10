@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.14.214 — 2026-12-09
+
+- Raise the pace ceiling to the target the account asks for. A saved cap from
+  an older read kept a 145 WPM account at 145 while the panel showed 217.
+- Add a 60 second pace check on the real pacer. It fails when the typer emits
+  more than 10 WPM under the target.
+- Flatten the panel: one tone per surface, no gradient, glow or shadow, and a
+  min and max label on the rhythm chart.
+
 ## 8.14.213 — 2026-12-09
 
 - Lift a stale 120 WPM ceiling to the account top.

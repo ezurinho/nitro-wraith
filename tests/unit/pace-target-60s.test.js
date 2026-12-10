@@ -89,6 +89,10 @@ function typeForSeconds(profile) {
   };
 
   const deltas = [];
+  // One seeded stream for the whole run: the pause rolls and the error rolls
+  // must not drift between runs, or the measurement is noise.
+  const math = seededMath(profile.seed);
+  const seededRandInt = (min, max) => Math.floor(math.random() * (max - min + 1)) + min;
   // The game counts accepted characters, not attempts. The live correction
   // reads that number, so the test feeds it here too.
   const accepted = { value: 0 };
@@ -97,7 +101,7 @@ function typeForSeconds(profile) {
     session,
     clamp,
     average,
-    randInt,
+    randInt: seededRandInt,
     log: () => {},
     raceWpm: () => racePlan,
     // The real script fixes the accuracy goal for the race, so the delay model
@@ -114,7 +118,7 @@ function typeForSeconds(profile) {
     wpmNow: () => (session.endedAt > session.startedAt
       ? (accepted.value * 12000) / (session.endedAt - session.startedAt)
       : 0),
-    Math: seededMath(profile.seed),
+    Math: math,
   };
   const engine = loadFragment('60-pacing.js', ['nextDelay', 'rollError'], sandbox);
 
