@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.218 — 2026-12-10
+
+- Stop a fractional read from aiming under the average.
+- Keep the ceiling above the target.
+- Keep the target margin inside the saved max.
+- Accept the Windows baselines from the same runner.
+
 ## 8.14.217 — 2026-12-10
 
 - Record the top with the ceiling it sets.
