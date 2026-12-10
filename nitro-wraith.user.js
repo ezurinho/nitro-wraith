@@ -2637,7 +2637,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     const base = paceCeilingFor(top, floor, max, share);
     const goal = Math.round(Number(target) || 0);
     if (!(goal > 0)) return base;
-    return Math.max(base, goal + 3);
+    const high = Math.max(120, wpmInt(max) || 300);
+    // The target gets its margin, but never past the hard max the user set: a
+    // saved max of 200 used to come back as a 220 ceiling.
+    return Math.min(high, Math.max(base, goal + 3));
   }
 
   function racePlanFor(target, average, drift, minWpm, cap) {
