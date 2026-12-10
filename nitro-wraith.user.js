@@ -6734,11 +6734,12 @@ function dayCurveAt(at = Date.now()) {
   }
 
   function isVisible(el) {
-    if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+    if (!el || !el.isConnected || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
     if (el.closest('[hidden], [aria-hidden="true"]')) return false;
     const rect = el.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return false;
-    const style = getComputedStyle(el);
+    const view = (el.ownerDocument && el.ownerDocument.defaultView) || window;
+    const style = view.getComputedStyle(el);
     return style.display !== 'none' && style.visibility !== 'hidden';
   }
 
