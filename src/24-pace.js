@@ -307,6 +307,17 @@
     return Math.max(current, ceilingForTarget(top, goal, floor, max, share));
   }
 
+  // The saved ceiling keeps the top it came from, so a reload derives the cap
+  // again from that account instead of trusting a loose number. The top can be
+  // 0 before the first read; that record is ignored on boot, not reused.
+  function ceilingRecord(top, cap, at = Date.now()) {
+    return {
+      top: Math.max(0, Math.round(Number(top) || 0)),
+      cap: Math.max(0, Math.round(Number(cap) || 0)),
+      at,
+    };
+  }
+
   function racePlanFor(target, average, drift, minWpm, cap) {
     const goal = Number(target);
     const avg = Number(average);

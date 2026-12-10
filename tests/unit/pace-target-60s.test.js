@@ -3,7 +3,7 @@
 /*
  * A 60 second race typed by the shipped pacer. The test measures the WPM the
  * engine really emits, not the number on the panel, and fails when the result
- * sits more than 10 WPM under the session target.
+ * sits more than 5 WPM under the session target.
  *
  * Everything here is the real code: `nextDelay` and `rollError` come from
  * `src/60-pacing.js`, the target from `src/24-pace.js`, and the caps from the
@@ -11,6 +11,8 @@
  */
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { loadFragment, test, summary } = require('./harness');
 
 const STORE = {
@@ -220,6 +222,29 @@ for (const [averageWpm, topWpm] of [[145, 230], [135, 230], [228, 230], [45, 62]
 test('a saved max under the target cannot lower the ceiling', () => {
   assert.equal(ceiling.ceilingForTarget(150, 217, 120, 300), 220);
   assert.ok(ceiling.ceilingForTarget(150, 217, 120, 200) >= 220);
+});
+
+// The save record keeps the account top, not the window object. The first fix
+// removed the local `top` and the record then held `window.top` as null.
+const record = loadFragment('24-pace.js', ['ceilingRecord'], { clamp, wpmInt });
+test('the saved ceiling carries the account top that set it', () => {
+  const saved = record.ceilingRecord(230.4, 223, 7);
+  assert.equal(saved.top, 230);
+  assert.equal(saved.cap, 223);
+  assert.equal(saved.at, 7);
+  assert.equal(record.ceilingRecord(0, 220).top, 0);
+  assert.equal(record.ceilingRecord(0, 220).cap, 220);
+  assert.equal(record.ceilingRecord(145, 220, 123).at, 123);
+});
+
+test('the profile saves the record from the account top', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', '30-profile.js'), 'utf8');
+  const start = src.indexOf('function ensureCeilingForTarget');
+  const end = src.indexOf('function sessionTargetWpm');
+  assert.ok(start > 0 && end > start, 'ensureCeilingForTarget not found');
+  const body = src.slice(start, end);
+  assert.ok(body.includes('ceilingRecord(accountPaceTop'), 'the saved ceiling does not use the account top');
+  assert.ok(!/Math\.round\(top\)/.test(body), 'a bare top is the window, not the account top');
 });
 
 // Every way the cap can start a session: the shipped 120, a saved cap from an
