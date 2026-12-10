@@ -2601,6 +2601,18 @@ All of this only aims at believable statistics. It is your call and your risk.
     return sessionTargetFor(average, top);
   }
 
+  // A saved target is fixed for the session, unless the account top proves it
+  // cannot be typed: a 217 target under a 150 top would put the race above the
+  // account's own best. That one case repairs to the formula; the lock holds
+  // for every target the account can prove.
+  function sessionTargetForLock(lock, average, top) {
+    const held = Number(lock) > 0 ? Math.round(Number(lock)) : 0;
+    const best = Number(top) > 0 ? Number(top) : 0;
+    const avg = Number(average) > 0 ? Number(average) : 0;
+    if (held > 0 && best > 0 && held > best) return repairedSessionTarget(held, avg, best);
+    return lockedSessionTarget(held, avg, best);
+  }
+
   // An old install can carry a target from a bad site row (25 for a 216
   // session). The first good read of the session repairs it when it is under
   // the average or more than 5% away from the account formula.
@@ -2637,9 +2649,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     const best = Number(top);
     if (!Number.isFinite(best) || best <= 0) return low;
     const part = clamp(Number(share) || 0.97, 0.5, 1);
-    // The target may sit on the top itself (228/230 plans 230), so the ceiling
-    // never lands below the top the account proved.
-    return clamp(Math.max(Math.round(best * part), Math.ceil(best)), low, high);
+    // The 3% share keeps the cap just under the account's own best. The target
+    // floor in ceilingForTarget can raise it when the target sits on the top
+    // (228/230 plans 230); the base cap itself never goes above the top.
+    return clamp(Math.round(best * part), low, Math.min(high, Math.ceil(best)));
   }
 
   // The ceiling must leave room for the target and the 2 WPM pacing margin.
@@ -3578,7 +3591,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // The guard compares the game HUD with this number: if the ceiling rises
     // and the tripwire stays at 120, the first fast race aborts by itself.
     CONFIG.guard.maxWpmLegit = cap;
-    disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(best), cap, at: Date.now() }));
+    disk.set(KEYS.wpmCeiling, JSON.stringify(ceilingRecord(best, cap)));
     if (cap !== previous) {
       log(`Pace ceiling: ${previous} -> ${cap} WPM (account top ${wpmInt(best)}).`);
     }
@@ -4010,7 +4023,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const avg = Number(accountPaceAverage);
     // The target is fixed at the session start. A later read can change the
     // average the panel shows, not the number the races are typed against.
-    const base = lockedSessionTarget(session && session.paceTargetWpm, avg, accountPaceTop);
+    const base = sessionTargetForLock(session && session.paceTargetWpm, avg, accountPaceTop);
     ensureCeilingForTarget(base);
     const hardCap = wpmInt(CONFIG.wpm.hardCap) || 0;
     let bounded = base;

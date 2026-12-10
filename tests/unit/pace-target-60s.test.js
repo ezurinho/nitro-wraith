@@ -190,7 +190,7 @@ for (const profile of PROFILES) {
   });
   test(`${profile.name}: the typer emits within 5 WPM of the target in 60 s`, () => {
     assert.ok(run.target > 0, `no target for ${profile.name}`);
-    const gap = run.target - run.wpm;
+    const gap = Math.abs(run.target - run.wpm);
     assert.ok(
       gap <= 5,
       `target ${run.target}, emitted ${run.wpm.toFixed(1)} (gap ${gap.toFixed(1)}), `
@@ -226,7 +226,7 @@ test('a saved max under the target cannot lower the ceiling', () => {
 
 // The save record keeps the account top, not the window object. The first fix
 // removed the local `top` and the record then held `window.top` as null.
-const record = loadFragment('24-pace.js', ['ceilingRecord'], { clamp, wpmInt });
+const record = loadFragment('24-pace.js', ['ceilingRecord', 'sessionTargetForLock'], { clamp, wpmInt });
 test('the saved ceiling carries the account top that set it', () => {
   const saved = record.ceilingRecord(230.4, 223, 7);
   assert.equal(saved.top, 230);
@@ -235,6 +235,13 @@ test('the saved ceiling carries the account top that set it', () => {
   assert.equal(record.ceilingRecord(0, 220).top, 0);
   assert.equal(record.ceilingRecord(0, 220).cap, 220);
   assert.equal(record.ceilingRecord(145, 220, 123).at, 123);
+});
+
+test('a saved target above the account top is repaired', () => {
+  assert.equal(record.sessionTargetForLock(217, 145, 230), 217);
+  assert.equal(record.sessionTargetForLock(217, 145, 150), 149);
+  assert.equal(record.sessionTargetForLock(217, 145, 0), 217);
+  assert.equal(record.sessionTargetForLock(0, 145, 230), 217);
 });
 
 test('the profile saves the record from the account top', () => {
