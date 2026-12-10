@@ -205,3 +205,12 @@ for (const [averageWpm, topWpm] of [[145, 230], [135, 230], [228, 230], [45, 62]
 }
 
 summary('pace target 60s');
+
+// A saved max is a hard limit. The margin for the target used to ignore it, so
+// max=200 with a 217 target planned 220.
+test("the target margin never passes the saved max", () => {
+  const ceiling = pace.ceilingForTarget(150, 217, 120, 200);
+  assert.equal(ceiling, 200);
+  assert.equal(pace.ceilingForTarget(150, 120, 120, 200), 200);
+  assert.equal(pace.ceilingForTarget(150, 217, 120, 300), 220);
+});
