@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.217 — 2026-12-10
+
+- Record the top with the ceiling it sets.
+- Let a lower account top pull the target down.
+- Keep one rule for the pace ceiling.
+
 ## 8.14.216 — 2026-12-09
 
 - Raise the pace ceiling to the target the account asks for. A saved cap from
