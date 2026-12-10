@@ -293,6 +293,20 @@
     return Math.max(base, goal + 3);
   }
 
+  // The cap a session needs to type its target. The old code only raised the
+  // ceiling when the account top was already in memory and above the target.
+  // A cap restored from an older read (or the 120 default) then stayed under
+  // the target: the panel said 217 and the engine planned 118. A cap under the
+  // target is never valid. The top sets the cap with the 3% share; when the
+  // top is not read yet, the target itself sets it. The cap only rises here:
+  // a lower top is handled by the target formula, not by typing under it.
+  function ceilingForSession(cap, top, target, floor = 120, max = 300, share = 0.97) {
+    const current = Math.max(0, wpmInt(cap) || 0);
+    const goal = Math.round(Number(target) || 0);
+    if (!(goal > 0)) return current;
+    return Math.max(current, ceilingForTarget(top, goal, floor, max, share));
+  }
+
   function racePlanFor(target, average, drift, minWpm, cap) {
     const goal = Number(target);
     const avg = Number(average);

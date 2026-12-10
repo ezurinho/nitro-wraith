@@ -1048,22 +1048,21 @@
   // account top supports the target, raise the ceiling and the guard with it.
   // The top is the proof; no saved number or constant may hold the race down.
   function ensureCeilingForTarget(target) {
-    const goal = Number(target);
-    const top = Number(accountPaceTop);
-    // Only an account top that reaches the target may lift the ceiling. When the
-    // top drops, the lower cap wins and the target follows it down; without this
-    // a 134 top still raised the cap to the old 211 target.
-    if (!(goal > 0) || !(top > goal)) return;
     // The ceiling follows the target, never the other way around. A saved cap
     // from an older read used to win here, so a 145 average account kept a 145
-    // cap while the panel asked for 217 and every race typed the average.
-    const safe = ceilingForTarget(
-      top,
-      goal,
+    // cap while the panel asked for 217 and every race typed the average. The
+    // rule now covers the case where the top is not in memory yet: the target
+    // itself sets the floor, so the cap can never sit under it.
+    const safe = ceilingForSession(
+      CONFIG.wpm.hardCap,
+      accountPaceTop,
+      target,
       CONFIG.calibration.ceilingMin,
       CONFIG.calibration.ceilingMax,
       CONFIG.calibration.ceilingTopShare
     );
+    const goal = Number(target);
+    if (!(goal > 0)) return;
     const cap = wpmInt(CONFIG.wpm.hardCap) || 0;
     const guard = wpmInt(CONFIG.guard.maxWpmLegit) || 0;
     if (cap >= safe && guard >= safe) return;
@@ -1808,7 +1807,11 @@
       || 0;
     // Both numbers come from this read: a top under the average is discarded,
     // and a read without a top leaves no target. No saved top fills in.
-    if (Number(stats && stats.wpm) > 0) {
+    // The top is saved whenever it is there, even when the average in this
+    // answer is missing. The recovery path (a top in persist:nt while the
+    // summary has no bestWpm) used to leave the old top in place, so the
+    // ceiling could not follow the target this read had just built.
+    if (accountTop > 0) {
       accountPaceTop = usableTop(accountTop, accountPaceAverage);
     }
     // The account formula decides; nothing else sets the target.

@@ -47,13 +47,15 @@ const LESSON = (
 // One race of `seconds` simulated seconds against the real delay function.
 function typeForSeconds(profile) {
   const CONFIG = loadFragment('10-config.js', ['CONFIG'], { window: {}, localStorage: STORE }).CONFIG;
-  // What the account read does: the ceiling follows the top of the account.
-  CONFIG.wpm.hardCap = Math.max(Number(profile.ceilingTop || 0), profile.top);
+  // The shipped default. A saved cap may be lower (a read from an older top),
+  // so the test starts where the page starts, not where the answer ends.
+  CONFIG.wpm.hardCap = Number(profile.savedCap) || 120;
   CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
 
   const pace = loadFragment('24-pace.js', [
     'sessionTargetFor',
     'ceilingForTarget',
+    'ceilingForSession',
     'racePlanFor',
     'typingMsForAccepted',
     'acceptedMsForTyping',
@@ -62,9 +64,17 @@ function typeForSeconds(profile) {
   ], { CONFIG, clamp, average, wpmInt });
 
   const target = pace.sessionTargetFor(profile.average, profile.top);
-  // The ceiling rule the script uses when the account read lands. A stale cap
-  // from an older read must not survive a higher target.
-  CONFIG.wpm.hardCap = pace.ceilingForTarget(profile.top, target, CONFIG.calibration.ceilingMin);
+  // The shipped ceiling rule, applied to the cap the page already has. The
+  // rule cannot know every caller, so the same function serves the boot cap,
+  // the saved cap and an account read with no top in memory.
+  CONFIG.wpm.hardCap = pace.ceilingForSession(
+    CONFIG.wpm.hardCap,
+    profile.ruleTop === undefined ? profile.top : profile.ruleTop,
+    target,
+    CONFIG.calibration.ceilingMin,
+    CONFIG.calibration.ceilingMax,
+    CONFIG.calibration.ceilingTopShare
+  );
   CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
   // The plan cap and the trim cap are the shipped ones: hardCap - 2.
   const cap = CONFIG.wpm.hardCap;
@@ -154,9 +164,10 @@ function typeForSeconds(profile) {
 }
 
 const PROFILES = [
-  // ceilingTop 145 is the stale saved cap that held this account on its own
+  // savedCap 145 is the stale saved cap that held this account on its own
   // average while the panel asked for 217.
-  { name: '145/230 stale cap 145', average: 145, top: 230, ceilingTop: 145, seconds: 60, seed: 145230 },
+  { name: '145/230 stale cap 145', average: 145, top: 230, savedCap: 145, seconds: 60, seed: 145230 },
+  { name: '145/230 no top in memory', average: 145, top: 230, savedCap: 145, ruleTop: 0, seconds: 60, seed: 145230 },
   { name: '135/230', average: 135, top: 230, seconds: 60, seed: 135230 },
   { name: '45/62', average: 45, top: 62, seconds: 60, seed: 4562 },
 ];
@@ -175,11 +186,11 @@ for (const profile of PROFILES) {
     );
     if (profile.ceilingTop) assert.ok(run.ceilingRose, `ceiling stayed on ${profile.ceilingTop}`);
   });
-  test(`${profile.name}: the typer emits within 10 WPM of the target in 60 s`, () => {
+  test(`${profile.name}: the typer emits within 5 WPM of the target in 60 s`, () => {
     assert.ok(run.target > 0, `no target for ${profile.name}`);
     const gap = run.target - run.wpm;
     assert.ok(
-      gap <= 10,
+      gap <= 5,
       `target ${run.target}, emitted ${run.wpm.toFixed(1)} (gap ${gap.toFixed(1)}), `
       + `delay ${run.meanDelay.toFixed(2)} ms, cap ${run.cap}`
     );
@@ -189,7 +200,7 @@ for (const profile of PROFILES) {
 // The ceiling is one pure rule now. It must never sit under the target it was
 // asked to reach, for any account pair, including the one where target equals
 // top (228/230). This is the assertion the old `cap > 120` early exit broke.
-const ceiling = loadFragment('24-pace.js', ['sessionTargetFor', 'ceilingForTarget'], {
+const ceiling = loadFragment('24-pace.js', ['sessionTargetFor', 'ceilingForTarget', 'ceilingForSession'], {
   CONFIG: { wpm: { hardCap: 120 }, calibration: { minWpm: 15, halfWidth: 6, rampRaces: 5, maxStepRatio: 1.25, recoveryTopMin: 80, recoveryTopRatio: 0.48, recoveryTopCap: 110, recoveryTopJumpRatio: 1.25, ceilingMin: 120, ceilingMax: 300, ceilingTopShare: 0.97 } },
   clamp,
   wpmInt,
@@ -210,6 +221,26 @@ test('a saved max under the target cannot lower the ceiling', () => {
   assert.equal(ceiling.ceilingForTarget(150, 217, 120, 300), 220);
   assert.ok(ceiling.ceilingForTarget(150, 217, 120, 200) >= 220);
 });
+
+// Every way the cap can start a session: the shipped 120, a saved cap from an
+// older read, a cap on the target, and no top in memory. None may leave a cap
+// under the target. This is the sweep the old guard failed: with no top it
+// returned before it looked at the target.
+const CAP_STARTS = [0, 120, 145, 217, 223, 230, 300];
+const TOPS = [0, 120, 145, 217, 230, 300];
+for (const [averageWpm, topWpm] of [[45, 62], [135, 230], [145, 230], [228, 230], [250, 300]]) {
+  const target = ceiling.sessionTargetFor(averageWpm, topWpm);
+  for (const start of CAP_STARTS) {
+    for (const top of TOPS) {
+      test(`cap ${start} · top ${top} · ${averageWpm}/${topWpm}: covers target ${target}`, () => {
+        const cap = ceiling.ceilingForSession(start, top, target, 120, 300, 0.97);
+        if (!(target > 0)) return;
+        assert.ok(cap >= target + 2, `cap ${cap} under target ${target}`);
+        assert.ok(cap >= start, `cap ${cap} lowered the old cap ${start}`);
+      });
+    }
+  }
+}
 
 summary('pace target 60s');
 
