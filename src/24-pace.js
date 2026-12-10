@@ -251,6 +251,20 @@
   // The pace one race may plan. The drift around the target is held to 5%, and
   // the plan can never sit under the account average: a number under it is a
   // bug, not a slow race.
+  // The ceiling must leave room for the target and the 2 WPM pacing margin.
+  // A ceiling that sits under the target clamps the plan, and the race then
+  // types below the number the panel shows. A saved cap from an older read is
+  // the usual cause: the account average was 145, the target 217, and the
+  // frozen 145 cap kept every race on the average.
+  function ceilingForTarget(top, target, floor = 120) {
+    const best = Number(top);
+    const goal = Number(target);
+    const base = clamp(wpmInt(floor) || 120, 120, 400);
+    const share = Number.isFinite(best) && best > 0 ? Math.ceil(best) : 0;
+    if (!(goal > 0)) return Math.max(base, share);
+    return Math.max(base, share, Math.round(goal) + 3);
+  }
+
   function racePlanFor(target, average, drift, minWpm, cap) {
     const goal = Number(target);
     const avg = Number(average);

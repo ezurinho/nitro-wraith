@@ -92,6 +92,8 @@
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
                 <div class="prog"><i data-field="progfill"></i></div>
                 <div class="rhythm" data-field="rhythmWrap" data-ready="0">
+                  <span class="rhythm-axis rhythm-axis-max" data-field="rhythmMax">—</span>
+                  <span class="rhythm-axis rhythm-axis-min" data-field="rhythmMin">—</span>
                   <svg class="rhythm-chart" data-field="rhythmChart" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Rhythm chart: waiting for enough samples.">
                     <rect class="rhythm-band" data-field="rhythmBand" x="0" y="0" width="100" height="0"></rect>
                     <line class="rhythm-target" data-field="rhythmTarget" x1="0" y1="15" x2="100" y2="15"></line>
