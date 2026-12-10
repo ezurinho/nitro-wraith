@@ -410,7 +410,14 @@
     const race = clamp(Math.round(Number(raceNumber) || 1), 1, races);
     const t = races === 1 ? 1 : (race - 1) / (races - 1);
     const eased = t * t * (3 - 2 * t);
-    return clamp(Math.round(from + (to - from) * eased), Math.round(from), Math.round(to));
+    // The first ramp point can round down to the average itself (20.05 read,
+    // 20 typed). A typed race under the average is the defect this module
+    // exists to stop, so the low bound is the next whole number.
+    return clamp(
+      Math.round(from + (to - from) * eased),
+      Math.ceil(from),
+      Math.max(Math.ceil(from), Math.round(to))
+    );
   }
 
   // Per-race drift around the ramp point. Most races stay within ±2 WPM; a
