@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.215 — 2026-12-09
+
+- Hold the 9 px floor on the new rhythm labels.
+
 ## 8.14.214 — 2026-12-09
 
 - Raise the pace ceiling to the target the account asks for. A saved cap from

@@ -1601,7 +1601,7 @@
         .panel .rhythm-axis {
           position: absolute;
           right: 0;
-          font: 600 8px/1 var(--font-ui);
+          font: 600 9px/1 var(--font-ui);
           color: var(--dim-2);
           font-variant-numeric: tabular-nums;
         }
