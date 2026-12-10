@@ -251,18 +251,30 @@
   // The pace one race may plan. The drift around the target is held to 5%, and
   // the plan can never sit under the account average: a number under it is a
   // bug, not a slow race.
-  // The ceiling must leave room for the target and the 2 WPM pacing margin.
-  // A ceiling that sits under the target clamps the plan, and the race then
-  // types below the number the panel shows. A saved cap from an older read is
-  // the usual cause: the account average was 145, the target 217, and the
-  // frozen 145 cap kept every race on the average.
-  function ceilingForTarget(top, target, floor = 120) {
+  // One ceiling policy for the planner, the governor and the guard. The plan
+  // cap, the trim cap and the tripwire all read this, so the account read cannot
+  // set one number while the target needs another.
+  function paceCeilingFor(top, floor = 120, max = 300, share = 0.97) {
+    const low = clamp(wpmInt(floor) || 120, 120, 400);
+    const high = Math.max(low, wpmInt(max) || 300);
     const best = Number(top);
-    const goal = Number(target);
-    const base = clamp(wpmInt(floor) || 120, 120, 400);
-    const share = Number.isFinite(best) && best > 0 ? Math.ceil(best) : 0;
-    if (!(goal > 0)) return Math.max(base, share);
-    return Math.max(base, share, Math.round(goal) + 3);
+    if (!Number.isFinite(best) || best <= 0) return low;
+    const part = clamp(Number(share) || 0.97, 0.5, 1);
+    // The target may sit on the top itself (228/230 plans 230), so the ceiling
+    // never lands below the top the account proved.
+    return clamp(Math.max(Math.round(best * part), Math.ceil(best)), low, high);
+  }
+
+  // The ceiling must leave room for the target and the 2 WPM pacing margin.
+  // A ceiling under the target clamps the plan, and the race then types below
+  // the number the panel shows. A saved cap from an older read is the usual
+  // cause: the account average was 145, the target 217, and the frozen 145 cap
+  // kept every race on the average.
+  function ceilingForTarget(top, target, floor = 120, max = 300, share = 0.97) {
+    const base = paceCeilingFor(top, floor, max, share);
+    const goal = Math.round(Number(target) || 0);
+    if (!(goal > 0)) return base;
+    return Math.max(base, goal + 3);
   }
 
   function racePlanFor(target, average, drift, minWpm, cap) {
