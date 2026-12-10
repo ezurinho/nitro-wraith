@@ -1069,9 +1069,9 @@
     CONFIG.wpm.hardCap = safe;
     CONFIG.guard.maxWpmLegit = safe;
     try {
-      disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(top), cap: safe, at: Date.now() }));
+      disk.set(KEYS.wpmCeiling, JSON.stringify(ceilingRecord(accountPaceTop, safe)));
     } catch { /* no storage: the in-memory ceiling still applies */ }
-    log(`Pace ceiling: ${cap} -> ${safe} WPM (target ${Math.round(goal)}, account top ${wpmInt(top)}).`);
+    log(`Pace ceiling: ${cap} -> ${safe} WPM (target ${Math.round(goal)}, account top ${wpmInt(accountPaceTop)}).`);
   }
 
   function sessionTargetWpm() {

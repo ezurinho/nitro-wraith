@@ -2670,6 +2670,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Math.max(current, ceilingForTarget(top, goal, floor, max, share));
   }
 
+  // The saved ceiling keeps the top it came from, so a reload derives the cap
+  // again from that account instead of trusting a loose number. The top can be
+  // 0 before the first read; that record is ignored on boot, not reused.
+  function ceilingRecord(top, cap, at = Date.now()) {
+    return {
+      top: Math.max(0, Math.round(Number(top) || 0)),
+      cap: Math.max(0, Math.round(Number(cap) || 0)),
+      at,
+    };
+  }
+
   function racePlanFor(target, average, drift, minWpm, cap) {
     const goal = Number(target);
     const avg = Number(average);
@@ -3987,9 +3998,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     CONFIG.wpm.hardCap = safe;
     CONFIG.guard.maxWpmLegit = safe;
     try {
-      disk.set(KEYS.wpmCeiling, JSON.stringify({ top: Math.round(top), cap: safe, at: Date.now() }));
+      disk.set(KEYS.wpmCeiling, JSON.stringify(ceilingRecord(accountPaceTop, safe)));
     } catch { /* no storage: the in-memory ceiling still applies */ }
-    log(`Pace ceiling: ${cap} -> ${safe} WPM (target ${Math.round(goal)}, account top ${wpmInt(top)}).`);
+    log(`Pace ceiling: ${cap} -> ${safe} WPM (target ${Math.round(goal)}, account top ${wpmInt(accountPaceTop)}).`);
   }
 
   function sessionTargetWpm() {
