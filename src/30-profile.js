@@ -1046,7 +1046,10 @@
   function ensureCeilingForTarget(target) {
     const goal = Number(target);
     const top = Number(accountPaceTop);
-    if (!(goal > 0)) return;
+    // Only an account top that reaches the target may lift the ceiling. When the
+    // top drops, the lower cap wins and the target follows it down; without this
+    // a 134 top still raised the cap to the old 211 target.
+    if (!(goal > 0) || !(top > goal)) return;
     // The ceiling follows the target, never the other way around. A saved cap
     // from an older read used to win here, so a 145 average account kept a 145
     // cap while the panel asked for 217 and every race typed the average.
