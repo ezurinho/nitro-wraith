@@ -293,7 +293,7 @@
     const pause = fast ? 0 : wordPause(previous) + punctuationPause(content, index);
     // The plan is corrected for the accuracy goal, but the realized errors
     // run near it. A 2.5% trim keeps the correct-character WPM on target.
-    const tuned = fast ? delay * 0.975 + pause + session.nitroSpread : delay + pause + session.nitroSpread;
+    const tuned = fast ? delay * 0.98 + pause + session.nitroSpread : delay + pause + session.nitroSpread;
     const value = clamp(tuned * siteScale, 10, 4000);
     // A long log-logistic tail is a 100 ms gap, which reads as a stall in a
     // 55 ms cadence. At fast pace the real interval stays under 80 ms.
