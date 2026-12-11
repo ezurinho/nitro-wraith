@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.14.220 — 2026-12-11
+
+- Check the published version and cap on every release.
+- Keep the cap on the account top.
+- Keep the pacer on target across seeds.
+- Keep the pacer on target for every lesson shape.
+- Cache copyContainer and React fiber key in 40-dom.
+- Check element connection and ownerDocument view in isVisible.
+- Apply the cap share and repair an impossible target.
+- Keep the saved ceiling on the account top.
+- Keep the speed cap above the session target.
+
 ## 8.14.219 — 2026-12-10
 
 - Check every fractional read against the account bounds.
