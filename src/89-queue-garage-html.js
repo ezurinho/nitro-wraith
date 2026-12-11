@@ -33,16 +33,9 @@ function garagePanelHtml(panelTheme) {
             max-width: calc(100vw - 32px);
             border-radius: 14px;
             overflow: hidden;
+            background: var(--bg-hi);
             color: var(--ink);
-            background:
-              radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, .05), transparent 62%),
-              linear-gradient(180deg, var(--bg-hi), var(--bg-lo));
             border: 1px solid var(--line-strong);
-            box-shadow:
-              0 30px 60px -28px rgba(0, 0, 0, .98),
-              0 10px 22px -18px rgba(0, 0, 0, .85),
-              0 0 0 1px rgba(0, 0, 0, .7),
-              inset 0 1px 0 rgba(255, 255, 255, .07);
             font: 12px/1.4 var(--font-ui);
             font-variant-numeric: tabular-nums;
             color-scheme: dark;
@@ -62,8 +55,9 @@ function garagePanelHtml(panelTheme) {
             touch-action: none;
             border-radius: 0 0 13px 0;
             opacity: .7;
-            background:
-              linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--dim) 55%, transparent) 45% 55%, transparent 55% 70%, color-mix(in srgb, var(--dim) 55%, transparent) 70% 80%, transparent 80%);
+            background: transparent;
+            border-right: 1px solid var(--dim);
+            border-bottom: 1px solid var(--dim);
           }
           .grip:hover, .grip:focus-visible { opacity: 1; }
           .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
@@ -87,14 +81,13 @@ function garagePanelHtml(panelTheme) {
 
           .h { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px 9px;
                cursor: grab; user-select: none; touch-action: none;
-               background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent);
+               background: rgba(255, 255, 255, .025);
                border-bottom: 1px solid var(--line);
                transition: background .15s ease; }
           .h::after {
             content: '';
             position: absolute;
             left: 12px; right: 12px; bottom: -1px; height: 1px;
-            background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--acc) 55%, transparent), transparent);
             pointer-events: none;
           }
           .h:hover { background: rgba(255, 255, 255, .035); }
@@ -114,27 +107,21 @@ function garagePanelHtml(panelTheme) {
           .p[data-social="1"] .acts { display: none; }
 
           .dot { flex: none; width: 8px; height: 8px; border-radius: 50%;
-                 background: var(--dim-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dim-2) 14%, transparent);
-                 transition: background .25s ease, box-shadow .25s ease; }
+                 background: var(--dim-2);
+                 transition: background .25s ease; }
           .mark { position: relative; flex: none; display: grid; place-items: center;
                   width: 23px; height: 23px; border-radius: 7px; color: var(--acc);
-                  background: linear-gradient(145deg, color-mix(in srgb, var(--acc) 13%, rgba(255, 255, 255, .04)), rgba(255, 255, 255, .015));
-                  border: 1px solid var(--line-strong);
-                  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 14px -8px var(--acc); }
-          .mark svg { width: 16px; height: 16px; display: block;
-                      filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 55%, transparent)); }
-          .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px;
-                       box-shadow: 0 0 0 2px var(--bg-hi), 0 0 6px color-mix(in srgb, var(--acc) 70%, transparent); }
+                  background: var(--acc-dim);
+                  border: 1px solid var(--line-strong); }
+          .mark svg { width: 16px; height: 16px; display: block; }
+          .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; }
           /* The LED shows running or waiting; the chip no longer has an OFF
              state. */
-          .p[data-armed="1"] .dot { background: var(--acc);
-                 box-shadow: 0 0 0 3px var(--acc-dim), 0 0 9px color-mix(in srgb, var(--acc) 75%, transparent); }
-          .p[data-armed="0"] .dot { background: var(--warn);
-                 box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 16%, transparent), 0 0 9px color-mix(in srgb, var(--warn) 55%, transparent); }
+          .p[data-armed="1"] .dot { background: var(--acc); }
+          .p[data-armed="0"] .dot { background: var(--warn); }
 
           .t { display: block; font-weight: 800; font-size: 12px; line-height: 1.15;
-               letter-spacing: .13em; text-transform: uppercase; color: var(--ink);
-               text-shadow: 0 0 14px color-mix(in srgb, var(--acc) 35%, transparent); }
+               letter-spacing: .13em; text-transform: uppercase; color: var(--ink); }
           .s { display: block; margin-top: 3px; font-weight: 600; font-size: 9px;
                line-height: 1; letter-spacing: .13em; text-transform: uppercase;
                color: var(--dim-2); }
@@ -178,9 +165,6 @@ function garagePanelHtml(panelTheme) {
             padding: 7px 8px;
             border: 1px solid color-mix(in srgb, var(--ctx) 26%, transparent);
             border-radius: 9px;
-            background:
-              linear-gradient(110deg, color-mix(in srgb, var(--ctx) 12%, transparent), transparent 74%),
-              rgba(255, 255, 255, .025);
           }
           .garage-context[data-context="stopped"],
           .garage-context[data-context="signin"],
@@ -207,7 +191,7 @@ function garagePanelHtml(panelTheme) {
           .p[data-fold="1"] .garage-context,
           .p[data-social="1"] .garage-context { display: none; }
 
-          .rows { display: grid; padding: 8px 12px 6px; background: linear-gradient(180deg, rgba(0, 0, 0, .45), transparent 20px); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .55); }
+          .rows { display: grid; padding: 8px 12px 6px; }
           .r { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
                padding: 3px 0; font-weight: 500; font-size: 10.5px; line-height: 1.45;
                color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
@@ -230,8 +214,6 @@ function garagePanelHtml(panelTheme) {
             width: 100%;
             transform: scaleX(calc(var(--race-progress, 0) / 100));
             transform-origin: left center;
-            background: linear-gradient(90deg, transparent, var(--acc));
-            box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 60%, transparent);
             pointer-events: none;
             transition: transform .2s linear;
           }
@@ -255,7 +237,7 @@ function garagePanelHtml(panelTheme) {
                border-radius: 5px; }
           .r .theme::before { content: ''; display: inline-block; width: 7px; height: 7px;
                margin-right: 6px; border-radius: 50%; vertical-align: 1px;
-               background: var(--acc); box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 70%, transparent); }
+               background: var(--acc); }
           .r .theme:hover { text-decoration: underline dotted; }
           .r .theme:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
@@ -282,38 +264,10 @@ function garagePanelHtml(panelTheme) {
               nt-rgb-hue var(--nt-rgb-hue-duration, 16s) linear infinite;
           }
           @keyframes nt-rgb-hue { to { --nt-hue: 360; } }
-          @keyframes nt-rgb-angle { to { --nt-angle: 360deg; } }
-
-          .p[data-theme="rgb"]::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            z-index: 5;
-            padding: 1px;
-            border-radius: 14px;
-            background: conic-gradient(from var(--nt-angle, 0deg),
-              var(--nt-rgb-a, #ff5f6d), #ffc371, #47ffa1, #5ad1ff, var(--nt-rgb-b, #b06bff), var(--nt-rgb-a, #ff5f6d));
-            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-            -webkit-mask-composite: xor;
-            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-            mask-composite: exclude;
-            opacity: var(--nt-rgb-border-opacity, .9);
-            animation: nt-rgb-angle var(--nt-rgb-angle-duration, 8s) linear infinite;
-            pointer-events: none;
-          }
 
           /* The same rainbow title as the large panel, so the garage does not
              look like another tool in the RGB theme. */
-          .p[data-theme="rgb"] .t {
-            background: linear-gradient(90deg, var(--nt-rgb-a, #ff5f6d), #ffc371, #47ffa1, #5ad1ff, var(--nt-rgb-b, #b06bff), var(--nt-rgb-a, #ff5f6d));
-            background-size: 300% 100%;
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            text-shadow: none;
-            animation: nt-rgb-title var(--nt-rgb-title-duration, 6s) linear infinite;
-          }
-          @keyframes nt-rgb-title { to { background-position: 300% 0; } }
+          .p[data-theme="rgb"] .t { color: var(--acc); }
 
           .p[data-theme="rgb"][data-state="running"][data-rgb-race="static"],
           .p[data-theme="rgb"][data-state="running"][data-rgb-race="static"]::after,
@@ -342,36 +296,30 @@ function garagePanelHtml(panelTheme) {
                  border-radius: 9px; cursor: pointer;
                  font: 800 9.5px/1 var(--font-ui);
                  letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
-                 background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 10%, transparent));
+                 background: color-mix(in srgb, var(--acc) 16%, transparent);
                  border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent);
-                 box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
-                 transition: filter .15s ease, box-shadow .25s ease, transform .1s ease; }
-          .act:hover:not(:disabled) { filter: brightness(1.16);
-                 box-shadow: 0 0 20px -8px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .12); }
+                 transition: filter .15s ease, transform .1s ease; }
+          .act:hover:not(:disabled) { filter: brightness(1.16); }
           .act.primary { flex-basis: 100%; border-color: color-mix(in srgb, var(--acc) 58%, transparent);
-                         background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 30%, transparent), color-mix(in srgb, var(--acc) 12%, transparent));
-                         box-shadow: 0 0 20px -10px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .14); }
-          .act.primary:hover:not(:disabled) { box-shadow: 0 0 24px -8px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .16); }
+                         background: color-mix(in srgb, var(--acc) 22%, transparent); }
           .act:active:not(:disabled) { transform: translateY(1px); }
           /* Disabled still reads: the button keeps its own color, drops weight
              and loses its glow. Gray text at .38 made "RACE NOW" look broken
              instead of waiting. */
           .act:disabled { opacity: .55; cursor: not-allowed;
-                 background: rgba(255, 255, 255, .02); border-color: var(--line); box-shadow: none; }
+                 background: rgba(255, 255, 255, .02); border-color: var(--line); }
           .act.ghost { color: var(--ink-2); background: rgba(255, 255, 255, .045);
-                 border-color: var(--line); box-shadow: none; }
+                 border-color: var(--line); }
           .act.ghost:hover:not(:disabled) { color: var(--acc); background: var(--acc-dim);
                  border-color: var(--line-strong); }
           /* Stop shares space with normal actions, but its color does not invite
              a click: stopping is an exit, not the next step. */
           .act.danger { color: var(--ink-bad);
-                 background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 18%, transparent), color-mix(in srgb, var(--bad) 8%, transparent));
-                 border-color: color-mix(in srgb, var(--bad) 32%, transparent);
-                 box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+                 background: color-mix(in srgb, var(--bad) 12%, transparent);
+                 border-color: color-mix(in srgb, var(--bad) 32%, transparent); }
           .act.danger:hover:not(:disabled) { color: var(--ink);
                  background: color-mix(in srgb, var(--bad) 22%, transparent);
-                 border-color: color-mix(in srgb, var(--bad) 55%, transparent);
-                 box-shadow: 0 0 20px -9px var(--bad), inset 0 1px 0 rgba(255, 255, 255, .12); }
+                 border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
           /* "Copy" is a tool, not a race action: it stays compact so it does not
              crowd the two buttons that are actually used. */
           .act.tool { flex: 0 0 auto; padding: 9px 12px; color: var(--dim); }

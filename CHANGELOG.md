@@ -1,12 +1,12 @@
 # Changelog
 
-## 8.14.237 — 2026-12-11
+## 8.14.238 — 2026-12-11
 
 - The visual job captures only the panel. It no longer runs the 469 live checks first, so it finishes inside the Windows time limit.
 - The compare prints its declared pixel and channel tolerance when a shot fails. A local test covers the threshold, one-pixel and size cases.
 - The asset bank retries once after a zero-key start. Both attempts keep the same WPM, interval and overlay limits.
 
-## 8.14.237 — 2026-12-11
+## 8.14.238 — 2026-12-11
 
 - The fast plan caps each key at 66 ms, so press and DOM work stay under the 80 ms interval limit. The clock keeps its 30 ms guard.
 
