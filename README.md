@@ -2,15 +2,22 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.219-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.219) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.220-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.220) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.219](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.219)** · 2026-12-10
+**[8.14.220](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.220)** · 2026-12-11
 
-- Check every fractional read against the account bounds.
-- Run a fractional read through the whole planner.
+- Check the published version and cap on every release.
+- Keep the cap on the account top.
+- Keep the pacer on target across seeds.
+- Keep the pacer on target for every lesson shape.
+- Cache copyContainer and React fiber key in 40-dom.
+- Check element connection and ownerDocument view in isVisible.
+- Apply the cap share and repair an impossible target.
+- Keep the saved ceiling on the account top.
+- Keep the speed cap above the session target.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
