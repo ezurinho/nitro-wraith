@@ -61,7 +61,7 @@ const { serve, launchBrowser, openRacePage } = require('./harness');
   assert.equal(rows[0].cap, 231, 'trace cap');
   const reasons = new Set(['scheduled', 'due', 'late']);
   for (const row of rows) {
-    assert.ok(row.plan >= 10 && row.plan <= 72, `plan ${row.plan} ms`);
+    assert.ok(row.plan >= 10 && row.plan <= 60, `plan ${row.plan} ms`);
     assert.ok(row.wait >= 0 && row.wait <= row.plan, `wait ${row.wait} ms for plan ${row.plan} ms`);
     assert.ok(Number.isFinite(row.due) && row.due > 0, 'due time');
     assert.ok(reasons.has(row.why), `unknown reason ${row.why}`);

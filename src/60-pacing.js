@@ -297,7 +297,7 @@
     const value = clamp(tuned * siteScale, 10, 4000);
     // A long log-logistic tail is a 100 ms gap, which reads as a stall in a
     // 55 ms cadence. At fast pace the real interval stays under 80 ms.
-    return fast ? Math.min(72, value) : value;
+    return fast ? Math.min(60, value) : value;
   }
 
   /* ==========================================================================
