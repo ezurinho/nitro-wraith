@@ -1303,17 +1303,12 @@
   // the three counters used by paceCapWait. The clock is optional so that the
   // harness can go through an entire race without waiting in real time.
   window.__ntaDebug.paceCapWaitFor = (startedAt, chars, nitroChars = 0, now = Date.now()) => {
-    const previous = {
-      startedAt: session.startedAt,
-      chars: session.chars,
-      nitroChars: session.nitroChars,
-    };
-    session.startedAt = Number(startedAt) || 0;
-    session.chars = Number(chars) || 0;
-    session.nitroChars = Number(nitroChars) || 0;
-    const wait = paceCapWait(Number(now) || Date.now());
-    Object.assign(session, previous);
-    return wait;
+    // The harness tests the governor itself. Calling paceCapWait() here would
+    // return the policy skip (target under the ceiling) and hide a hold that
+    // the pure governor still computes.
+    const typed = Math.max(0, (Number(chars) || 0) - (Number(nitroChars) || 0));
+    return paceGovernorAt(Number(startedAt) || 0, typed,
+                          Number(now) || Date.now()).wait;
   };
   // The pure core, without effects: returns withholding and debt without cutting.
   window.__ntaDebug.paceGovernorFor = (startedAt, typed, now) =>
