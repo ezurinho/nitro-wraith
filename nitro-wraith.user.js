@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.230
+// @version      8.14.231
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.230';
+  const VERSION = '8.14.231';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2082,14 +2082,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     // whole timer quantum after its due time, which is the 80-90 ms interval
     // in the trace. Short steps keep the last overshoot to one quantum.
     const CHUNK_MS = 20;
+    const GUARD_MS = 30;
     return async (ms) => {
-      const deadline = Date.now() + Math.max(0, Number(ms) || 0);
+      const end = Date.now() + Math.max(0, Number(ms) || 0);
+      const deadline = end - GUARD_MS;
       let left = deadline - Date.now();
       while (left > CHUNK_MS) {
         await waitOnce(CHUNK_MS);
         left = deadline - Date.now();
       }
       if (left > 0) await waitOnce(left);
+      // A Windows timer can wake late. Wake 30 ms early and hold the last
+      // stretch on the clock, so the press still lands on its due time.
+      while (Date.now() < end) { /* spin the guard */ }
     };
   })() || sleep;
   // Queue timers (Continue, Race Now, DQ, re-login, box). With a hidden tab the

@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.231 — 2026-12-11
+
+- The clock wakes 30 ms early and holds the last stretch, so a late Windows timer cannot push a typing interval past 80 ms.
+
 ## 8.14.230 — 2026-12-11
 
 - A refused nitro attempt is measured as overlay work too. The next typing interval starts clean on every nitro path.
