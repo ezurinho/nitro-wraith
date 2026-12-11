@@ -2,16 +2,15 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.221-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.221) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.222-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.222) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.221](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.221)** · 2026-12-11
+**[8.14.222](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.222)** · 2026-12-11
 
-- Type on an absolute key clock and drop the stale trim.
-- Drag the panel from its corner and keep the size.
-- Ship only the userscript and its meta file.
+- Require two WPM of headroom and pin the visual box state.
+- Accept the Windows baselines for the flat panel.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
