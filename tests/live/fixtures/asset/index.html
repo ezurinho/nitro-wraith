@@ -7,10 +7,16 @@
   // The bank writes the lesson into a real DOM node, then connects it to a
   // small React-shaped object. The userscript finds that object the same way
   // it finds the real one: through the fiber on the copy container.
-  const lesson = (
+  const lessons = [
     'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. '
-    + 'a steady pace wins races, but nobody types the same way twice. '
-  ).repeat(16);
+      + 'a steady pace wins races, but nobody types the same way twice. ',
+    'pack my box with five dozen liquor jugs; the quick zebra jumps while the clock keeps time. '
+      + 'short words and long words share the same lesson, and the pace stays even. ',
+    'how vexingly quick daft zebras jump! the five boxing wizards jump quickly, then rest. '
+      + 'a calm hand wins the last word, and the timer never waits for a pause. ',
+  ];
+  const textIndex = Number(new URLSearchParams(location.search).get('text') || 0);
+  const lesson = lessons[Math.abs(textIndex) % lessons.length].repeat(16);
   let typed = 0;
   const app = {
     props: { lessonContent: lesson },

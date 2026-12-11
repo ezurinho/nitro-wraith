@@ -873,6 +873,9 @@
   // race can never average past CONFIG.wpm.hardCap - 1. It counts every character
   // already sent (wrong ones included), so it matches the game's own math.
   function paceCapWait(now = Date.now()) {
+    // A target three WPM under the ceiling is already planned under it. The
+    // governor only adds a late hold that the trace sees as a spike.
+    if (raceWpm() <= paceCap() - 3) return 0;
     // Only keys from this copy: what nitro skipped was not typed, and the cost
     // is already spread through nitroSpread. Counting it here braked the whole
     // race right after using it.

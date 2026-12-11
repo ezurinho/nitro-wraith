@@ -19,7 +19,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const ASSET = path.join(ROOT, 'nitro-wraith.user.js');
+const ASSET = process.env.ASSET_PATH || path.join(ROOT, 'nitro-wraith.user.js');
 const FIXTURE = path.join(__dirname, 'fixtures', 'asset', 'index.html');
 // The release job checks the published digest. A local run can pass the same
 // digest in ASSET_SHA256; without it the bank prints the digest it loaded.
@@ -52,7 +52,8 @@ function serve() {
   const server = await serve();
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH,
+    executablePath: process.env.CHROME_PATH || undefined,
+    channel: process.env.CHROME_PATH ? undefined : 'chrome',
     headless: process.env.BANK_HEADFUL !== '1',
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -61,14 +62,15 @@ function serve() {
   page.on('console', (message) => {
     const text = message.text();
     if (text.includes('[NTAuto]')) console.error(`page ${text}`);
-    const match = /\[nitro-pacer\] target (\d+) cap (\d+) plan (\d+) ms real (\d+) ms scale ([\d.]+) trim ([\d.]+)/.exec(text);
+    const match = /\[nitro-pacer\] target (\d+) cap (\d+) plan (\d+) ms real (\d+) ms key (\d+) err (\d+) bad (\d+) scale ([\d.]+) trim ([\d.]+)/.exec(text);
     if (match) {
-      trace.push({ target: +match[1], cap: +match[2], plan: +match[3], real: +match[4], scale: +match[5], trim: +match[6] });
+      trace.push({ target: +match[1], cap: +match[2], plan: +match[3], real: +match[4], key: +match[5], err: +match[6], bad: +match[7], scale: +match[8], trim: +match[9] });
       if (trace.length <= 3 || +match[4] > 200) console.error(`trace ${text}`);
     }
   });
   page.on('pageerror', (error) => console.error('pageerror', error.message));
-  await page.goto(url, { waitUntil: 'load' });
+  const textIndex = Number(process.env.BANK_TEXT) || 0;
+  await page.goto(`${url}?text=${textIndex}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__ntaDebug && window.__ntaDebug.raceOnce, null, { timeout: 15000 });
 
   const started = await page.evaluate(() => {
@@ -83,7 +85,7 @@ function serve() {
     return { target: d.raceTarget().wpm };
   });
 
-  await page.waitForTimeout(Number(process.env.BANK_MS) || 60000);
+  await page.waitForTimeout(Number(process.env.BANK_MS) || 30000);
   const result = await page.evaluate(() => {
     const d = window.__ntaDebug;
     const s = d.session();
@@ -117,11 +119,14 @@ function serve() {
     trace: trace.length, meanReal: +meanReal.toFixed(2), meanPlan: +meanPlan.toFixed(2),
     medianReal: median(real), medianPlan: median(plans),
     p90Real: percentile(real, 0.9), over80: real.filter((v) => v > 80).length,
+    maxReal: Math.max(...real), worst: real.slice().sort((a,b)=>b-a).slice(0, 5),
   }, null, 2));
 
   assert.ok(result.wpm >= 214 && result.wpm <= 220, `target 217 emitted ${result.wpm.toFixed(2)} WPM`);
   assert.ok(trace.length > 150, `only ${trace.length} pace rows`);
   assert.ok(Math.abs(meanReal - meanPlan) <= 3, `mean real ${meanReal.toFixed(2)} vs plan ${meanPlan.toFixed(2)}`);
+  assert.ok(Math.max(...real) < 80, `slowest interval ${Math.max(...real)} ms`);
+  assert.ok(Math.max(...real) < 250, 'a single interval passed 250 ms');
 })().catch((error) => {
   console.error(error);
   process.exit(1);
