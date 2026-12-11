@@ -17,13 +17,13 @@ two functions plus a few report and render helpers.
 
 | Line | Kind | Name | Lines to the next declaration |
 | --- | --- | --- | --- |
-| 2552 | fn | `createPanel` | 899 |
-| 4762 | fn | `updatePanel` | 738 |
-| 2091 | fn | `siteAcceptanceSnapshot` | 23 |
-| 2114 | fn | `diagnosticReport` | 238 |
-| 1742 | fn | `paintLogLists` | 134 |
-| 1958 | fn | `importConfig` | 133 |
-| 5555 | fn | `renderHistory` | 120 |
+| 2563 | fn | `createPanel` | 899 |
+| 4773 | fn | `updatePanel` | 738 |
+| 2102 | fn | `siteAcceptanceSnapshot` | 23 |
+| 2125 | fn | `diagnosticReport` | 238 |
+| 1753 | fn | `paintLogLists` | 134 |
+| 1969 | fn | `importConfig` | 133 |
+| 5566 | fn | `renderHistory` | 120 |
 
 `createPanel` holds the HTML template and the event wiring, and `updatePanel`
 holds the refresh path; splitting "by view" (garage, TUNE, LOG) forces a change
