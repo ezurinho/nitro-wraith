@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.222 — 2026-12-11
+
+- Require two WPM of headroom and pin the visual box state.
+- Accept the Windows baselines for the flat panel.
+
 ## 8.14.221 — 2026-12-11
 
 - Type on an absolute key clock and drop the stale trim.
