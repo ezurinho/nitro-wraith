@@ -72,7 +72,6 @@ function race(profile) {
     target,
     CONFIG.calibration.ceilingMin,
     CONFIG.calibration.ceilingMax,
-    CONFIG.calibration.ceilingTopShare
   );
   CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
   const cap = CONFIG.wpm.hardCap;

@@ -576,7 +576,6 @@
       top,
       CONFIG.calibration.ceilingMin,
       CONFIG.calibration.ceilingMax,
-      CONFIG.calibration.ceilingTopShare
     );
   }
 
@@ -589,7 +588,6 @@
       goal,
       CONFIG.calibration.ceilingMin,
       CONFIG.calibration.ceilingMax,
-      CONFIG.calibration.ceilingTopShare
     );
   }
 
@@ -1065,8 +1063,7 @@
       accountPaceTop,
       target,
       CONFIG.calibration.ceilingMin,
-      CONFIG.calibration.ceilingMax,
-      CONFIG.calibration.ceilingTopShare
+      CONFIG.calibration.ceilingMax
     );
     const goal = Number(target);
     if (!(goal > 0)) return;

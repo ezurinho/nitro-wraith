@@ -75,7 +75,6 @@ function typeForSeconds(profile) {
     target,
     CONFIG.calibration.ceilingMin,
     CONFIG.calibration.ceilingMax,
-    CONFIG.calibration.ceilingTopShare
   );
   CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
   // The plan cap and the trim cap are the shipped ones: hardCap - 2.
@@ -203,7 +202,7 @@ for (const profile of PROFILES) {
 // asked to reach, for any account pair, including the one where target equals
 // top (228/230). This is the assertion the old `cap > 120` early exit broke.
 const ceiling = loadFragment('24-pace.js', ['sessionTargetFor', 'ceilingForTarget', 'ceilingForSession'], {
-  CONFIG: { wpm: { hardCap: 120 }, calibration: { minWpm: 15, halfWidth: 6, rampRaces: 5, maxStepRatio: 1.25, recoveryTopMin: 80, recoveryTopRatio: 0.48, recoveryTopCap: 110, recoveryTopJumpRatio: 1.25, ceilingMin: 120, ceilingMax: 300, ceilingTopShare: 0.97 } },
+  CONFIG: { wpm: { hardCap: 120 }, calibration: { minWpm: 15, halfWidth: 6, rampRaces: 5, maxStepRatio: 1.25, recoveryTopMin: 80, recoveryTopRatio: 0.48, recoveryTopCap: 110, recoveryTopJumpRatio: 1.25, ceilingMin: 120, ceilingMax: 300 } },
   clamp,
   wpmInt,
   average,

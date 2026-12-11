@@ -5,7 +5,7 @@
  * Check one published NITRO WRAITH release.
  *
  *   1. The @version in the downloaded userscript matches the release tag.
- *   2. The cap the userscript ships is not under the target it plans for.
+ *   2. The cap the userscript ships is at least 2 WPM over the target.
  *
  * Usage: node tools/verify-release.js v8.14.220 <dir>
  *
@@ -80,8 +80,8 @@ const cases = [
 const shown = [];
 for (const [top, target] of cases) {
   const cap = rules.ceilingForTarget(top, target);
-  if (cap < target) {
-    fail(`the published cap ${cap} is under the target ${target} for a ${top} top`);
+  if (cap < target + 2) {
+    fail(`the published cap ${cap} is under the target ${target} + 2 for a ${top} top`);
   }
   shown.push(`${cap}/${target}`);
 }

@@ -504,7 +504,7 @@ async function captureGarageStates(cdp, appUrl) {
     if (d && d.armedReset) d.armedReset();
     // The queue notice says "queue armed" from the previous capture; waiting
     // There is nothing to announce and the "why" row hides itself.
-    try { sessionStorage.removeItem('ntQueue:why'); } catch { /* bloqueado */ }
+    try { sessionStorage.removeItem('ntQueue:why'); } catch { /* blocked */ }
     if (d && d.garagePaint) d.garagePaint();
     return true;
   })()`);
@@ -627,6 +627,12 @@ async function capturePanelThemes(cdp, appUrl) {
           localStorage.removeItem(key);
         }
       }
+      // Pin the Mystery Box for the photo: the next box is an hour away, the
+      // ready flag is off and the garage visit is recent. A rerun then paints
+      // the same row instead of a countdown left by the previous run.
+      localStorage.setItem('ntQueue:boxNextAt', String(now + 3600000));
+      localStorage.setItem('ntQueue:boxReadyAt', '0');
+      localStorage.setItem('ntQueue:boxVisitAt', String(now));
       // The capture fixes the photo of the demo, not a reading: the mark remains
       // within the refresh window (5 min) so that the boot does not ask
       // a reading that the capture cannot answer.
