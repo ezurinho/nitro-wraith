@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.232 — 2026-12-11
+
+- The pace trace now names the wait, late flag, reason and due time for every key. A headless bank runs the trace flag against the site fixture.
+
 ## 8.14.231 — 2026-12-11
 
 - The clock wakes 30 ms early and holds the last stretch, so a late Windows timer cannot push a typing interval past 80 ms.

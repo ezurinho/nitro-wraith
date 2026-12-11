@@ -351,9 +351,10 @@
     const last = Number(lastKeyAt) > 0 ? Number(lastKeyAt) : at;
     const due = last + gap;
     if (due < at - gap * Math.max(1, Number(maxDebt) || 2)) {
-      return { due: at, wait: 0, late: true };
+      return { due: at, wait: 0, late: true, reason: 'late' };
     }
-    return { due, wait: Math.max(0, due - at), late: false };
+    const wait = Math.max(0, due - at);
+    return { due, wait, late: false, reason: wait > 0 ? 'scheduled' : 'due' };
   }
 
   // The saved ceiling keeps the top it came from, so a reload derives the cap

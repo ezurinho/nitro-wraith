@@ -1322,7 +1322,7 @@
       noteKeystroke(!fail);
 
       if (paceTrace) {
-        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms key ${session.chars} err ${session.errors} bad ${fail ? 1 : 0} scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
+        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms key ${session.chars} err ${session.errors} bad ${fail ? 1 : 0} scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)} wait ${Math.round(keyPlan.wait)} late ${keyPlan.late ? 1 : 0} why ${keyPlan.reason} due ${keyPlan.due}`);
       }
 
       logProgress();
