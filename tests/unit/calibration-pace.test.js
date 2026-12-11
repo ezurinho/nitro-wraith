@@ -150,12 +150,12 @@ test('the session target stays fixed when a later read differs', () => {
   assert.equal(d.readCloseEnough(230, 180), false);
 });
 
-test('no race plans under the average and a 25 never appears for 216', () => {
+test('no race plans under the average and stays within three of 216', () => {
   const d = build();
   assert.equal(d.racePlanFor(216, 135, 0), 216);
-  assert.equal(d.racePlanFor(216, 135, -10), 206);
-  assert.equal(d.racePlanFor(216, 135, -120), 205);
-  assert.equal(d.racePlanFor(216, 135, -200, 15, 223), 205);
+  assert.equal(d.racePlanFor(216, 135, -10), 213);
+  assert.equal(d.racePlanFor(216, 135, -120), 213);
+  assert.equal(d.racePlanFor(216, 135, -200, 15, 223), 213);
   assert.ok(d.racePlanFor(216, 135, -200) >= 136);
   assert.equal(d.racePlanFor(62, 60, -9), 61);
   assert.equal(d.racePlanFor(0, 135, 0), 0);

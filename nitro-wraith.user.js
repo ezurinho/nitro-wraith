@@ -2738,7 +2738,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       Math.max(1, wpmInt(minWpm) || 15),
       avg > 0 ? Math.ceil(avg + 1) : 0
     );
-    const half = Math.max(1, Math.round(goal * 0.05));
+    const half = 3;
     const planned = clamp(Math.round(goal + (Number(drift) || 0)), goal - half, goal + half);
     const ceiling = Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : Infinity;
     return clamp(Math.max(planned, floor), floor, ceiling);
@@ -3690,39 +3690,13 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { applied: true, range, blocked: false };
   }
 
-  function recentAccuracyHistory() {
-    try {
-      const raw = JSON.parse(disk.get(KEYS.history, '[]'));
-      return Array.isArray(raw) ? raw : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function accuracyRangeFor(value, maxCenter = 98, exact = false) {
-    const top = clamp(Math.round(Number(maxCenter) || 98), 96, 98);
-    const history = recentAccuracyHistory();
-    const samples = history
-      .map((item) => Number(item && typeof item === 'object' ? item.acc : item))
-      .filter((number) => Number.isFinite(number) && number >= 50 && number <= 100)
-      .slice(-10);
-    const observed = samples.length
-      ? samples.reduce((sum, number) => sum + number, 0) / samples.length : null;
-    // The account API reports lifetime accuracy, which is usually higher than
-    // the race-by-race history. Center the fallback on the observed history
-    // when there is one, otherwise on 94, the user's real mean.
-    const center = clamp(exact ? Number(value) || 94 : (observed === null ? 94 : observed), 88, 98);
-    const range = accuracyBandFor(center, history, { floor: 88, ceiling: top })
-      || { min: 88, max: top, center };
-    // Keep a human spread even when the history is very consistent. A band
-    // narrower than eight points collapses every race onto two integers.
-    let min = Math.min(range.min, Math.max(88, Math.floor(center - 4)));
-    let max = Math.max(range.max, Math.min(top, Math.ceil(center + 4)));
-    if (max - min < 8) {
-      min = Math.max(88, Math.min(min, top - 8));
-      max = Math.min(top, min + 8);
-    }
-    return { min, max, center: Math.round(clamp(center, min, max) * 10) / 10 };
+  function accuracyRangeFor(value) {
+    // The band is fixed by the product rule: 93-100, centered at 96.5. The
+    // account accuracy moves the label a little, never the floor or the roof.
+    // The old path clamped the roof to 98 and pulled the center to 94, so the
+    // 100 races the panel promised could never happen.
+    const center = clamp(Number(value) || 96.5, 96.5, 100);
+    return { min: 93, max: 100, center: Math.round(center * 10) / 10 };
   }
 
   function applyCalibratedAccuracy(value, options = {}) {
@@ -3748,7 +3722,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function customAccuracy() {
     const value = Number(CONFIG.calibration.customAccuracy);
-    return Number.isFinite(value) && value >= 88 ? clamp(Math.round(value), 88, 98) : 0;
+    return Number.isFinite(value) && value >= 93 ? clamp(Math.round(value), 93, 100) : 0;
   }
 
   function paceRange(name = paceProfile) {
@@ -11181,8 +11155,11 @@ function dayCurveAt(at = Date.now()) {
     // Absolute due time of the last key. The loop adds the interval to this
     // value, not to the end of the last sleep, so the press and the DOM reads
     // count inside the cadence instead of on top of it.
-    let keyClockAt = 0;
+    // The first character already set lastKeyAt. Start the clock there, so
+    // the first loop key waits one interval from that key, not two.
+    let keyClockAt = Number(session.lastKeyAt) || 0;
     let lastKeySentAt = 0;
+    const paceTrace = disk.get('nta:paceTrace') === '1';
 
     while (!session.stopped) {
       await waitWhilePaused();
@@ -11505,7 +11482,7 @@ function dayCurveAt(at = Date.now()) {
       }
       noteKeystroke(!fail);
 
-      if (disk.get('nta:paceTrace') === '1') {
+      if (paceTrace) {
         console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
       }
 

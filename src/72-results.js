@@ -975,8 +975,11 @@
     // Absolute due time of the last key. The loop adds the interval to this
     // value, not to the end of the last sleep, so the press and the DOM reads
     // count inside the cadence instead of on top of it.
-    let keyClockAt = 0;
+    // The first character already set lastKeyAt. Start the clock there, so
+    // the first loop key waits one interval from that key, not two.
+    let keyClockAt = Number(session.lastKeyAt) || 0;
     let lastKeySentAt = 0;
+    const paceTrace = disk.get('nta:paceTrace') === '1';
 
     while (!session.stopped) {
       await waitWhilePaused();
@@ -1299,7 +1302,7 @@
       }
       noteKeystroke(!fail);
 
-      if (disk.get('nta:paceTrace') === '1') {
+      if (paceTrace) {
         console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
       }
 
