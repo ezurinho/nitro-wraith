@@ -25,9 +25,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version: '1.22.x'
       - name: Install dependencies
         run: npm ci
       - name: Audit the shipped dependencies
@@ -89,10 +86,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Un SHA y su comentario son una sola afirmacion: el script compara las
-      # etiquetas de todo el repositorio y falla si el mismo commit tiene dos.
-      # Un workflow roto no falla: no corre, y el verde del resto tapa que esa
-      # mitad nunca se ejecuto. actionlint lee el YAML y lo pone en rojo.
+      # A SHA and its comment are one claim: the script compares the labels in
+      # the whole repository and fails when the same commit has two. A broken
+      # workflow does not fail: it does not run, and the green of the rest hides
+      # that this half never ran. actionlint reads the YAML and turns it red.
       - uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2
         with:
           version: 1.7.12
