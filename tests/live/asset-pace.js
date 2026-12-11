@@ -124,7 +124,10 @@ function serve() {
 
   assert.ok(result.wpm >= 214 && result.wpm <= 220, `target 217 emitted ${result.wpm.toFixed(2)} WPM`);
   assert.ok(trace.length > 150, `only ${trace.length} pace rows`);
-  assert.ok(Math.abs(meanReal - meanPlan) <= 3, `mean real ${meanReal.toFixed(2)} vs plan ${meanPlan.toFixed(2)}`);
+  // The plan leaves out the press and DOM cost, so it is not the interval the
+  // bank must measure. The target implies 12000 / target ms per key.
+  const targetGap = 12000 / started.target;
+  assert.ok(Math.abs(meanReal - targetGap) <= 3, `mean real ${meanReal.toFixed(2)} vs target gap ${targetGap.toFixed(2)}`);
   assert.ok(Math.max(...real) < 80, `slowest interval ${Math.max(...real)} ms`);
   assert.ok(Math.max(...real) < 250, 'a single interval passed 250 ms');
 })().catch((error) => {

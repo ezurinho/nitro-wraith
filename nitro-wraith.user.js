@@ -2043,7 +2043,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     worker.onerror = degradeClock;
 
-    return (ms) => new Promise((resolve) => {
+    const waitOnce = (ms) => new Promise((resolve) => {
       const delay = Math.max(0, Number(ms) || 0);
       if (!worker) {
         setTimeout(resolve, delay);
@@ -2077,6 +2077,20 @@ All of this only aims at believable statistics. It is your call and your risk.
         degradeClock();
       }
     });
+
+    // A Windows worker timer can wake 15 ms late. One long wait then lands a
+    // whole timer quantum after its due time, which is the 80-90 ms interval
+    // in the trace. Short steps keep the last overshoot to one quantum.
+    const CHUNK_MS = 20;
+    return async (ms) => {
+      const deadline = Date.now() + Math.max(0, Number(ms) || 0);
+      let left = deadline - Date.now();
+      while (left > CHUNK_MS) {
+        await waitOnce(CHUNK_MS);
+        left = deadline - Date.now();
+      }
+      if (left > 0) await waitOnce(left);
+    };
   })() || sleep;
   // Queue timers (Continue, Race Now, DQ, re-login, box). With a hidden tab the
   // browser clamps them like typing timers: ~1/s, and 1/min after five minutes,
