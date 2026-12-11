@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.225
+// @version      8.14.226
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -14268,6 +14268,9 @@ function dayCurveAt(at = Date.now()) {
   // counters of a race and hooks the fake server without typing, to
   // try sampling model Δ by the same path as the game.
   window.__ntaDebug = window.__ntaDebug || {};
+  // The asset bank calls the real loop, not a model of it. This hook is inert
+  // unless a harness invokes it.
+  window.__ntaDebug.raceOnce = () => raceOnce();
   window.__ntaDebug.seedRaceCounters = (patch = {}) => {
     for (const key of ['chars', 'errors', 'correct', 'nitroChars', 'nitroWords', 'startedAt']) {
       const value = Number(patch[key]);
@@ -14635,6 +14638,14 @@ function dayCurveAt(at = Date.now()) {
     timeLeft: timeLimitLeft(),
     stopped: session.stopped,
     running: session.running,
+    typing: session.typing,
+    paused: session.paused,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    chars: session.chars,
+    correct: session.correct,
+    errors: session.errors,
+    sentKeys: session.sentKeys,
     siteTargetCap: Number(session.siteTargetCap) || 0,
   });
 

@@ -22,7 +22,11 @@ test('a thousand races land between 93 and 100 with a mean near 97', () => {
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   assert.ok(Math.min(...values) >= 93, `low value ${Math.min(...values)}`);
   assert.ok(Math.max(...values) <= 100, `high value ${Math.max(...values)}`);
-  assert.ok(mean >= 96 && mean <= 98, `mean ${mean.toFixed(2)}`);
+  assert.ok(mean >= 96 && mean <= 97, `mean ${mean.toFixed(2)}`);
+  const share = (low, high) => values.filter((value) => value >= low && value <= high).length / values.length;
+  assert.ok(share(96, 99) >= 0.55, `middle mass ${share(96, 99).toFixed(3)}`);
+  assert.ok(share(93, 94) >= 0.02, `low tail ${share(93, 94).toFixed(3)}`);
+  assert.ok(values.filter((value) => value === 100).length >= 5, 'no 100 race');
 });
 
 test('five races show at least three different values', () => {
