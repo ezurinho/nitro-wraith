@@ -174,6 +174,8 @@
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
                 <div class="card-h"><span class="card-t">Last 10 races</span><span class="card-s">place · xp · wpm</span></div>
                 <div class="hist">
+                  <canvas class="hist-chart" data-field="historyChart" width="420" height="104" role="img" aria-label="Recent race WPM against the target"></canvas>
+                  <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">

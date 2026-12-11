@@ -2,12 +2,12 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.239-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.239) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.240-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.240) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.239](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.239)** · 2026-12-11
+**[8.14.240](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.240)** · 2026-12-11
 
 - The visual job captures only the panel. It no longer runs the 469 live checks first, so it finishes inside the Windows time limit.
 - The compare prints its declared pixel and channel tolerance when a shot fails. A local test covers the threshold, one-pixel and size cases.

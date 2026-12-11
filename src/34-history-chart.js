@@ -1,0 +1,62 @@
+  /* ==========================================================================
+   * 3c. RACE HISTORY CHART
+   * ========================================================================== */
+  // Geometry for the flat WPM-versus-target chart in the LOG view. The panel
+  // draws it; this function stays pure so the unit test can check the scale and
+  // the points without a browser.
+  function historyChartSeries(rows, width = 420, height = 104, pad = 10) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm)))
+      .slice(-CONFIG.historySize);
+    const w = Math.max(120, Number(width) || 420);
+    const h = Math.max(40, Number(height) || 104);
+    const p = Math.max(4, Math.min(24, Number(pad) || 10));
+
+    if (!list.length) {
+      return { rows: 0, min: 0, max: 0, wpm: [], target: [], wpmPath: '', targetPath: '' };
+    }
+
+    const values = [];
+    for (const row of list) {
+      values.push(Number(row.wpm));
+      if (Number.isFinite(Number(row.target)) && Number(row.target) > 0) {
+        values.push(Number(row.target));
+      }
+    }
+    let min = Math.floor(Math.min(...values) - 4);
+    let max = Math.ceil(Math.max(...values) + 4);
+    if (max - min < 8) {
+      const middle = (min + max) / 2;
+      min = Math.floor(middle - 4);
+      max = Math.ceil(middle + 4);
+    }
+    const span = max - min || 1;
+    const xAt = (index) => p + (list.length === 1
+      ? (w - p * 2) / 2
+      : (index * (w - p * 2)) / (list.length - 1));
+    const yAt = (value) => h - p - ((Number(value) - min) / span) * (h - p * 2);
+    const path = (key) => {
+      let out = '';
+      let open = false;
+      list.forEach((row, index) => {
+        const value = Number(row[key]);
+        if (!Number.isFinite(value) || (key === 'target' && value <= 0)) { open = false; return; }
+        out += `${open ? 'L' : 'M'}${xAt(index).toFixed(1)} ${yAt(value).toFixed(1)} `;
+        open = true;
+      });
+      return out.trim();
+    };
+    return {
+      rows: list.length,
+      min,
+      max,
+      wpm: list.map((row, index) => ({ x: xAt(index), y: yAt(row.wpm), value: row.wpm })),
+      target: list.map((row, index) => ({
+        x: xAt(index),
+        y: Number(row.target) > 0 ? yAt(row.target) : null,
+        value: Number(row.target),
+      })),
+      wpmPath: path('wpm'),
+      targetPath: path('target'),
+    };
+  }

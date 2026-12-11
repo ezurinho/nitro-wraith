@@ -785,6 +785,11 @@
 
         /* ---------- history -------------------------------------------------- */
         .hist { margin-top: 8px; }
+        .hist-chart { display: block; width: 100%; height: 104px; margin: 2px 0 4px; border-top: 1px solid rgba(255, 255, 255, .10); border-bottom: 1px solid rgba(255, 255, 255, .10); }
+        .hist-chart-key { display: flex; gap: 12px; justify-content: flex-end; margin-bottom: 5px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim-2); }
+        .hist-chart-key span::before { content: ''; display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: 3px; background: var(--dim); }
+        .hist-chart-key .is-wpm::before { background: var(--acc); }
+        .hist-chart-key .is-target::before { height: 0; border-top: 1px dashed var(--dim); background: none; }
         .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim-2); }
         .hist-head span:not(:first-child), .hist-row b { text-align: right; }
@@ -792,7 +797,7 @@
         .hist-row:hover { background: rgba(255, 255, 255, .035); transform: translateX(1px); }
         .hist-row span { font-size: 9.5px; color: var(--dim); }
         .hist-row b { font-size: 11px; font-weight: 600; color: var(--ink-2); }
-        .hist-row:first-child b { color: var(--ink); text-shadow: 0 0 12px color-mix(in srgb, var(--acc) 30%, transparent); }
+        .hist-row:first-child b { color: var(--ink); }
         .hist-row:first-child span { color: var(--acc); }
         .hist-row .dev { font-size: 10px; color: var(--dim-2); }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
