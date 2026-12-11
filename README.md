@@ -9,8 +9,9 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 
 **[8.14.226](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.226)** · 2026-12-11
 
-- Follow the 93-100 accuracy band in the live checks.
-- Keep the plan within three WPM and the accuracy at 93-100.
+- Add a debug hook to run one race from a test page.
+- Add the 1000-race accuracy distribution test.
+- Add a live bank that runs the published asset. The 217 target still fails (177-190 WPM).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
