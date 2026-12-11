@@ -3610,11 +3610,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // accuracy of the last races this browser recorded for it. The old fixed
   // 96-98 band is gone, so the assertion follows the stored band instead of
   // naming one draw.
-  check('accuracy calibration keeps a human band around the account history',
+  check('accuracy calibration keeps the 93-100 band',
     calibration.storedAcc
-      && calibration.storedAcc.center >= 90 && calibration.storedAcc.center <= 96
-      && calibration.storedAcc.min >= 88 && calibration.storedAcc.max <= 98
-      && calibration.storedAcc.max >= 96
+      && calibration.storedAcc.center >= 96 && calibration.storedAcc.center <= 100
+      && calibration.storedAcc.min === 93 && calibration.storedAcc.max === 100
       && calibration.storedAcc.max > calibration.storedAcc.min
       && calibration.acc === `${calibration.storedAcc.min}-${calibration.storedAcc.max}%`,
     calibration);
@@ -3791,17 +3790,17 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     customPace.wpm);
   check('custom accuracy overrides the automatic range and persists',
     customPace.both.storedAcc
-      && customPace.both.storedAcc.center <= 98
-      && customPace.both.storedAcc.max <= 98
+      && customPace.both.storedAcc.center <= 100
+      && customPace.both.storedAcc.max <= 100
       && customPace.both.auto.custom.accuracy === 98
       && customPace.both.stored.customAccuracy === 98,
     customPace.both);
   check('clearing both custom values returns to automatic calibration',
     customPace.cleared.range === '209-219'
       && customPace.cleared.storedAcc
-      && customPace.cleared.storedAcc.center >= 90
-      && customPace.cleared.storedAcc.center <= 96
-      && customPace.cleared.storedAcc.max <= 98
+      && customPace.cleared.storedAcc.center >= 96
+      && customPace.cleared.storedAcc.center <= 100
+      && customPace.cleared.storedAcc.max <= 100
       && customPace.cleared.acc === `${customPace.cleared.storedAcc.min}-${customPace.cleared.storedAcc.max}%`
       && customPace.cleared.auto.custom.wpm === 0
       && customPace.cleared.auto.custom.accuracy === 0
@@ -4449,11 +4448,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.localStorage.removeItem('persist:nt');
     }
   })()`, true);
-  check('a read without a top paints no target and no band',
+  check('a read without a top paints no pace target but keeps the accuracy band',
     persisted.range === '—' && persisted.stored === null
-      && persisted.storedAcc && persisted.storedAcc.center >= 90
-      && persisted.storedAcc.center <= 96 && persisted.storedAcc.max <= 98
-      && persisted.storedAcc.min >= 88
+      && persisted.storedAcc && persisted.storedAcc.center >= 96
+      && persisted.storedAcc.center <= 100 && persisted.storedAcc.max === 100
+      && persisted.storedAcc.min === 93
       && persisted.acc === `${persisted.storedAcc.min}-${persisted.storedAcc.max}%`,
     persisted);
 
