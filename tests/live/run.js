@@ -34,6 +34,9 @@ const SHOT_DIR = process.env.SHOT_DIR ? path.resolve(ROOT, process.env.SHOT_DIR)
 // Visual regression needs a reproducible photo: clock frozen and without
 // animations. The normal check does not activate any of this.
 const VISUAL_CAPTURE = process.env.VISUAL_CAPTURE === '1';
+// The visual job only needs the screenshot page. The other 469 checks are
+// useful, but they pushed the Windows job past its 20-minute limit.
+const VISUAL_ONLY = process.env.VISUAL_ONLY === '1';
 // Second capture width (300 px useful by default). Arrives as JSON from
 // `tools/visual.js` so that the config is the only source.
 const VISUAL_NARROW = (() => {
@@ -10868,14 +10871,21 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     await cdp.send('Page.navigate', { url: appUrl });
 
     console.log(`\nNITRO WRAITH — live harness (${path.basename(chromePath)})\n`);
-    const results = await runChecks(cdp, devtoolsPort, appUrl);
+    let results = [];
+    if (VISUAL_ONLY) {
+      if (!SHOT_DIR) throw new Error('VISUAL_ONLY needs SHOT_DIR');
+      await capturePanelThemesFor(cdp, appUrl);
+      console.log('visual: capture only; live checks skipped');
+    } else {
+      results = await runChecks(cdp, devtoolsPort, appUrl);
+    }
 
     const failures = results.filter((item) => !item.ok);
     if (cdp.consoleLines.length) {
       console.log('\nconsole (last 14 lines):');
       for (const line of cdp.consoleLines.slice(-14)) console.log(`  ${line}`);
     }
-    console.log(`\n${results.length - failures.length}/${results.length} checks passed`);
+    if (!VISUAL_ONLY) console.log(`\n${results.length - failures.length}/${results.length} checks passed`);
     process.exitCode = failures.length ? 1 : 0;
   } catch (error) {
     console.error('\nharness error:', error.message || error);

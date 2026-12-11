@@ -350,6 +350,13 @@ function comparePair(baselineFile, currentFile, thresholds) {
   };
 }
 
+function failureMessage(failed, total, thresholds, diffDir) {
+  const ratio = (Number(thresholds.maxDiffRatio) * 100).toFixed(2);
+  const channel = Number(thresholds.channelTolerance);
+  return `visual: ${failed}/${total} shots outside the declared threshold ${ratio}% `
+    + `(channel ${channel}/255). Diff images are in ${diffDir}.`;
+}
+
 function capture() {
   fs.rmSync(CURRENT_DIR, { recursive: true, force: true });
   fs.mkdirSync(CURRENT_DIR, { recursive: true });
@@ -362,6 +369,9 @@ function capture() {
       ...process.env,
       SHOT_DIR: CURRENT_DIR,
       VISUAL_CAPTURE: '1',
+      // The capture opens its own page and seeds it. Running the 469 live
+      // checks first added ten minutes and made the Windows job time out.
+      VISUAL_ONLY: '1',
       // El ancho estrecho viaja como JSON: el harness y el config no pueden
       // separarse sin que se note.
       ...(cfg.narrow ? { VISUAL_NARROW: JSON.stringify(cfg.narrow) } : {}),
@@ -495,7 +505,7 @@ function compare() {
   }
 
   if (failed) {
-    console.error(`visual: ${failed}/${results.length} shots outside the threshold. Diff images are in ${path.relative(ROOT, CURRENT_DIR)}.`);
+    console.error(failureMessage(failed, results.length, cfg, path.relative(ROOT, CURRENT_DIR)));
     process.exitCode = 1;
     return false;
   }
@@ -585,8 +595,12 @@ function main() {
   process.exit(2);
 }
 
-try {
-  main();
-} catch (error) {
-  fail(error.message || String(error));
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    fail(error.message || String(error));
+  }
 }
+
+module.exports = { comparePair, decodePng, encodePng, config, failureMessage };

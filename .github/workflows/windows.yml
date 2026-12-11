@@ -61,9 +61,11 @@ jobs:
         run: npm test
       - name: Compare the panel against the visual baselines
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.accept != true }}
+        timeout-minutes: 8
         run: npm run visual
       - name: Regenerate the Windows visual baselines
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.accept == true }}
+        timeout-minutes: 10
         run: npm run visual:accept
       - name: Upload the baselines
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.accept == true }}
