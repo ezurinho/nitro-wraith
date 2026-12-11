@@ -1,6 +1,6 @@
 {
   "name": "nitro-wraith",
-  "version": "8.14.227",
+  "version": "8.14.228",
   "private": true,
   "overrides": {
     "glob": "^15.0.2",

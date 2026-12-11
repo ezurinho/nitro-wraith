@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.228 — 2026-12-11
+
+- The pace trace now counts the nitro overlay wait between sent keys. The worst typing interval stays under 80 ms with the full gap measured.
+
 ## 8.14.227 — 2026-12-11
 
 - A fast race keeps a flat cadence. Word pauses and long corrections no longer break the 217 WPM plan.

@@ -2,16 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.227-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.227) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.228-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.228) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.227](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.227)** · 2026-12-11
+**[8.14.228](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.228)** · 2026-12-11
 
-- A fast race keeps a flat cadence. Word pauses and long corrections no longer break the 217 WPM plan.
-- The key clock starts at the press. The measured mean now matches the plan.
-- The asset bank runs three texts inside `npm test`. Each run must stay in 214-220 WPM with every interval under 80 ms.
+- The pace trace now counts the nitro overlay wait between sent keys. The worst typing interval stays under 80 ms with the full gap measured.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
