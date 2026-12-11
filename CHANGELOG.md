@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.225 — 2026-12-11
+
+- Follow the 93-100 accuracy band in the live checks.
+- Keep the plan within three WPM and the accuracy at 93-100.
+
 ## 8.14.224 — 2026-12-11
 
 - Hold the race cap above the target and wait for the key frame.
