@@ -1999,7 +1999,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       try { await backgroundTab.send('Page.close'); } catch { /* el target ya cerro */ }
       try { backgroundTab.close(); } catch { /* el websocket ya cerro */ }
     }
-    try { await cdp.send('Page.bringToFront'); } catch { /* la pestaña ya no responde */ }
+    try { await cdp.send('Page.bringToFront'); } catch { /* the tab no longer answers */ }
     await sleep(120);
   }
 
@@ -5175,13 +5175,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const withModel = d.autocalibrate();
     const pending = JSON.parse(w.localStorage.getItem('autoTyperSessionCounters') || '{}');
 
-    // Move the live plan by hand: the session target is bounded to the
-    // account now, so two sessions can legitimately share the same target.
-    // The official packet still has to correct against the target of the race
-    // it belongs to, not the plan that is live when the packet arrives.
+    // Move the live plan by hand to a second target the account can prove:
+    // 224 sits above the 214 race target and under the 230 top. A target over
+    // the top is repaired on purpose now, so 254 would snap back to 214 and
+    // the packet would not be tested against a different live plan.
     d.patchSession({
-      paceStartWpm: before.target + 40,
-      paceTargetWpm: before.target + 40,
+      paceStartWpm: before.target + 10,
+      paceTargetWpm: before.target + 10,
     });
     const advanced = d.trimState().target;
 
@@ -9731,7 +9731,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }))()`);
   } finally {
     if (cancelTab) {
-      try { await cancelTab.evaluate('window.__ntaDebug && window.__ntaDebug.loginCancel(); true'); } catch { /* la pestaña ya no responde */ }
+      try { await cancelTab.evaluate('window.__ntaDebug && window.__ntaDebug.loginCancel(); true'); } catch { /* the tab no longer answers */ }
       try { await cancelTab.send('Page.close'); } catch { /* el target ya cerro */ }
       try { cancelTab.close(); } catch { /* el websocket ya cerro */ }
     }
@@ -9777,7 +9777,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   } finally {
     if (reloadTab) {
-      try { await reloadTab.evaluate('window.__ntaDebug && window.__ntaDebug.loginCancel(); true'); } catch { /* la pestaña ya no responde */ }
+      try { await reloadTab.evaluate('window.__ntaDebug && window.__ntaDebug.loginCancel(); true'); } catch { /* the tab no longer answers */ }
       try { await reloadTab.send('Page.close'); } catch { /* el target ya cerro */ }
       try { reloadTab.close(); } catch { /* el websocket ya cerro */ }
     }

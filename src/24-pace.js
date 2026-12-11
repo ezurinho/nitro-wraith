@@ -297,10 +297,11 @@
     const best = Number(top);
     if (!Number.isFinite(best) || best <= 0) return low;
     const part = clamp(Number(share) || 0.97, 0.5, 1);
-    // The 3% share keeps the cap just under the account's own best. The target
-    // floor in ceilingForTarget can raise it when the target sits on the top
-    // (228/230 plans 230); the base cap itself never goes above the top.
-    return clamp(Math.round(best * part), low, Math.min(high, Math.ceil(best)));
+    // The target may sit on the top itself (228/230 plans 230), so the ceiling
+    // never lands below the top the account proved. A cap of 223 under a 230
+    // target made the panel and the pin disagree, and the race could not reach
+    // the number on screen.
+    return clamp(Math.max(Math.round(best * part), Math.ceil(best)), low, high);
   }
 
   // The ceiling must leave room for the target and the 2 WPM pacing margin.
