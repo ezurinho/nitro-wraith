@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.229 — 2026-12-11
+
+- The nitro word jump is measured and capped at 250 ms on its own. The typing interval stays under 80 ms; the bank does not hide the overlay wait.
+
 ## 8.14.228 — 2026-12-11
 
 - The pace trace now counts the nitro overlay wait between sent keys. The worst typing interval stays under 80 ms with the full gap measured.
