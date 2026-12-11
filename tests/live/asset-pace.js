@@ -59,10 +59,13 @@ function serve() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.addInitScript(() => localStorage.setItem('nta:paceTrace', '1'));
   const trace = [];
+  const overlays = [];
   page.on('console', (message) => {
     const text = message.text();
     if (text.includes('[NTAuto]')) console.error(`page ${text}`);
     const match = /\[nitro-pacer\] target (\d+) cap (\d+) plan (\d+) ms real (\d+) ms key (\d+) err (\d+) bad (\d+) scale ([\d.]+) trim ([\d.]+)/.exec(text);
+    const overlay = /\[nitro-overlay\] gap (\d+) ms/.exec(text);
+    if (overlay) overlays.push(+overlay[1]);
     if (match) {
       trace.push({ target: +match[1], cap: +match[2], plan: +match[3], real: +match[4], key: +match[5], err: +match[6], bad: +match[7], scale: +match[8], trim: +match[9] });
       if (trace.length <= 3 || +match[4] > 200) console.error(`trace ${text}`);
@@ -122,7 +125,7 @@ function serve() {
     trace: trace.length, meanReal: +meanReal.toFixed(2), meanPlan: +meanPlan.toFixed(2),
     medianReal: median(real), medianPlan: median(plans),
     p90Real: percentile(real, 0.9), over80: real.filter((v) => v > 80).length,
-    maxReal: Math.max(...real), worst: real.slice().sort((a,b)=>b-a).slice(0, 5),
+    maxReal: Math.max(...real), maxOverlay: overlays.length ? Math.max(...overlays) : 0, worst: real.slice().sort((a,b)=>b-a).slice(0, 5),
   }, null, 2));
 
   assert.ok(result.wpm >= 214 && result.wpm <= 220, `target 217 emitted ${result.wpm.toFixed(2)} WPM`);
@@ -133,6 +136,7 @@ function serve() {
   assert.ok(Math.abs(meanReal - targetGap) <= 3, `mean real ${meanReal.toFixed(2)} vs target gap ${targetGap.toFixed(2)}`);
   assert.ok(Math.max(...real) < 80, `slowest interval ${Math.max(...real)} ms`);
   assert.ok(Math.max(...real) < 250, 'a single interval passed 250 ms');
+  assert.ok(!overlays.length || Math.max(...overlays) < 250, `nitro overlay ${Math.max(...overlays)} ms`);
 })().catch((error) => {
   console.error(error);
   process.exit(1);

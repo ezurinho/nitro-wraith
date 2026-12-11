@@ -1234,6 +1234,13 @@
           // paid at once when the race closes (finishRace).
           session.nitroSpread = clamp((skipped * perCharMs - left * slack) / left, 0, NITRO_MAX_SPREAD);
           session.pos = afterNitro;
+          // The overlay is a word jump, not a typing interval. Measure it on
+          // its own so the bank can bound it without hiding it.
+          if (paceTrace) {
+            const idle = lastKeySentAt ? Date.now() - lastKeySentAt : 0;
+            console.info(`[nitro-overlay] gap ${idle} ms`);
+          }
+          lastKeySentAt = Date.now();
         }
         continue;
       }
