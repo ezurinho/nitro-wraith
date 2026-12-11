@@ -10,6 +10,7 @@ const { test, summary } = require('./harness');
 const ROOT = path.join(__dirname, '..', '..');
 const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
 const checkWorkflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'check.yml'), 'utf8');
+const verifyWorkflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release-verify.yml'), 'utf8');
 const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
@@ -24,6 +25,14 @@ test('CI keeps the live Chrome harness', () => {
   // A coverage run uses the fake CDP fixture; only this step opens the real
   // browser. Removing it leaves every unit test green and the live path dark.
   assert.match(checkWorkflow, /run: npm run test:live/);
+});
+
+test('every published release rechecks its version and cap', () => {
+  // The release workflow checks its own upload. A manual release skips that
+  // path, so the release event runs the same check on the downloaded assets.
+  assert.match(verifyWorkflow, /types: \[published\]/);
+  assert.match(verifyWorkflow, /verify-release\.js/);
+  assert.match(verifyWorkflow, /gh release download/);
 });
 
 
