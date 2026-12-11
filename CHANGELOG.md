@@ -1,6 +1,6 @@
 # Changelog
 
-## 8.14.241 — 2026-12-11
+## 8.14.242 — 2026-12-11
 
 - The panel and garage use solid fills and one-pixel lines. No gradients or shadows.
 
@@ -8,7 +8,7 @@
 - The compare prints its declared pixel and channel tolerance when a shot fails. A local test covers the threshold, one-pixel and size cases.
 - The asset bank retries once after a zero-key start. Both attempts keep the same WPM, interval and overlay limits.
 
-## 8.14.241 — 2026-12-11
+## 8.14.242 — 2026-12-11
 
 - The panel and garage use solid fills and one-pixel lines. No gradients or shadows.
 
