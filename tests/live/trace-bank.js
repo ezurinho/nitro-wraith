@@ -13,45 +13,20 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const http = require('node:http');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const ASSET = process.env.ASSET_PATH || path.join(ROOT, 'nitro-wraith.user.js');
 const FIXTURE = path.join(__dirname, 'fixtures', 'asset', 'index.html');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
-
-function serve() {
-  return new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
-      const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
-      const file = pathname === '/nitro-wraith.user.js' ? ASSET : FIXTURE;
-      fs.readFile(file, (error, data) => {
-        if (error) { res.writeHead(500).end(); return; }
-        res.writeHead(200, {
-          'content-type': TYPES[path.extname(file)] || 'text/plain',
-          'cache-control': 'no-store',
-        });
-        res.end(data);
-      });
-    });
-    server.listen(0, '127.0.0.1', () => resolve(server));
-  });
-}
+const { serve, launchBrowser, openRacePage } = require('./harness');
 
 (async () => {
   const digest = crypto.createHash('sha256').update(fs.readFileSync(ASSET)).digest('hex');
   console.log(`trace asset sha256 ${digest}`);
-  const server = await serve();
+  const server = await serve(ASSET, FIXTURE);
   const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || undefined,
-    channel: process.env.CHROME_PATH ? undefined : 'chrome',
-    headless: true,
-  });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.addInitScript(() => localStorage.setItem('nta:paceTrace', '1'));
+  const browser = await launchBrowser();
+  const page = await openRacePage(browser, url);
   const rows = [];
   page.on('console', (message) => {
     const text = message.text();
@@ -65,8 +40,6 @@ function serve() {
     }
   });
   page.on('pageerror', (error) => console.error('pageerror', error.message));
-  await page.goto(`${url}?text=0`, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__ntaDebug && window.__ntaDebug.raceOnce, null, { timeout: 15000 });
   await page.evaluate(() => {
     const d = window.__ntaDebug;
     d.setAccountRead(135, 231);

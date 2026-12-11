@@ -2,14 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.232-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.232) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.233-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.233) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.232](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.232)** · 2026-12-11
+**[8.14.233](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.233)** · 2026-12-11
 
-- The pace trace now names the wait, late flag, reason and due time for every key. A headless bank runs the trace flag against the site fixture.
+- The live banks share one server and browser harness. The clock tests name `scheduled`, `due` and `late` with their wait and due time.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

@@ -306,11 +306,28 @@ test('a stale saved cap cannot hold the race under its target', () => {
   assert.equal(keyClock.raceCeilingFor(0, 59), 62);
 });
 
+test('the key clock schedules a future key and names the wait', () => {
+  const plan = keyClock.nextKeyPlan(1000, 55, 1000);
+  assert.equal(plan.due, 1055);
+  assert.equal(plan.wait, 55);
+  assert.equal(plan.late, false);
+  assert.equal(plan.reason, 'scheduled');
+});
+
+test('a key that is due now waits zero and says why', () => {
+  const plan = keyClock.nextKeyPlan(1000, 55, 1055);
+  assert.equal(plan.due, 1055);
+  assert.equal(plan.wait, 0);
+  assert.equal(plan.late, false);
+  assert.equal(plan.reason, 'due');
+});
+
 test('a stall over two keys drops the debt instead of repaying it', () => {
   const plan = keyClock.nextKeyPlan(1000, 55, 1500);
   assert.equal(plan.wait, 0);
   assert.equal(plan.due, 1500);
   assert.equal(plan.late, true);
+  assert.equal(plan.reason, 'late');
 });
 
 summary('pace target 60s');
