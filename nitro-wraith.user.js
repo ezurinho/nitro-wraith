@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.231
+// @version      8.14.232
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.231';
+  const VERSION = '8.14.232';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2733,9 +2733,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     const last = Number(lastKeyAt) > 0 ? Number(lastKeyAt) : at;
     const due = last + gap;
     if (due < at - gap * Math.max(1, Number(maxDebt) || 2)) {
-      return { due: at, wait: 0, late: true };
+      return { due: at, wait: 0, late: true, reason: 'late' };
     }
-    return { due, wait: Math.max(0, due - at), late: false };
+    const wait = Math.max(0, due - at);
+    return { due, wait, late: false, reason: wait > 0 ? 'scheduled' : 'due' };
   }
 
   // The saved ceiling keeps the top it came from, so a reload derives the cap
@@ -11536,7 +11537,7 @@ function dayCurveAt(at = Date.now()) {
       noteKeystroke(!fail);
 
       if (paceTrace) {
-        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms key ${session.chars} err ${session.errors} bad ${fail ? 1 : 0} scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
+        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms key ${session.chars} err ${session.errors} bad ${fail ? 1 : 0} scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)} wait ${Math.round(keyPlan.wait)} late ${keyPlan.late ? 1 : 0} why ${keyPlan.reason} due ${keyPlan.due}`);
       }
 
       logProgress();
