@@ -114,9 +114,9 @@ test('a whole target that fits plans above the average and under the top', () =>
 test('the account target is unchanged for the reference readings', () => {
   assert.equal(pace.accountTarget(135, 230), 216);
   assert.equal(pace.sessionTargetFor(45, 62), 59);
-  // The cap is 97% of the top: 223, still above the 216 target. The target
-  // itself is unchanged.
-  assert.equal(pace.ceilingForTarget(230, 216), 223);
+  // The cap never lands under the top: 230. A 97% cap of 223 disagreed with
+  // the panel, which shows a 230 target for a 228/230 account.
+  assert.equal(pace.ceilingForTarget(230, 216), 230);
 });
 
 summary('pace fraction end to end');
