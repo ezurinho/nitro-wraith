@@ -339,12 +339,16 @@
   // a floor for a read person, not a number for an empty panel.
   let accountReadAt = 0;
   let accountReadSource = '';
+  // Why the last read cannot be typed against. A missing top, or a top under
+  // the average, is not a slow account: it is a broken read, and the race must
+  // not start on it. The panel shows this text in the Account row.
+  let accountReadProblem = '';
   let lastAccountAttempts = [];
 
   function hasAccountRead() {
     const avg = Number(accountPaceAverage) || 0;
     const top = Number(accountPaceTop) || 0;
-    return accountReadAt > 0 && avg > 0 && top > avg;
+    return accountReadAt > 0 && !accountReadProblem && avg > 0 && top > avg;
   }
 
   function noteAccountAttempt(entry) {
@@ -353,6 +357,7 @@
   }
 
   function accountReadShort() {
+    if (accountReadProblem) return `account not usable · ${accountReadProblem}`;
     const last = lastAccountAttempts[lastAccountAttempts.length - 1];
     if (!last) return 'account not read';
     const what = last.status ? `HTTP ${last.status}` : last.error || 'no answer';
@@ -364,6 +369,7 @@
       const when = new Date(accountReadAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       return `Account read at ${when} from ${accountReadSource || 'the site'}: ${Math.round(accountPaceAverage)} WPM average.`;
     }
+    if (accountReadProblem) return `No race until the account read is usable: ${accountReadProblem}.`;
     const last = lastAccountAttempts[lastAccountAttempts.length - 1];
     if (!last) return 'Account not read yet: waiting for the first read.';
     const when = new Date(last.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -430,6 +436,7 @@
     calibratedAccuracy = null;
     accountReadAt = 0;
     accountReadSource = '';
+    accountReadProblem = '';
     accountPaceAverage = 0;
     accountPaceTop = 0;
     lastAccountAttempts = [];
@@ -1805,17 +1812,15 @@
     const accountTop = Number(stats && stats.bestWpm)
       || Number(stats && stats.recovery && stats.recovery.top)
       || 0;
-    // Both numbers come from this read: a top under the average is discarded,
-    // and a read without a top leaves no target. No saved top fills in.
-    // The top is saved whenever it is there, even when the average in this
-    // answer is missing. The recovery path (a top in persist:nt while the
-    // summary has no bestWpm) used to leave the old top in place, so the
-    // ceiling could not follow the target this read had just built.
-    if (accountTop > 0) {
-      accountPaceTop = usableTop(accountTop, accountPaceAverage);
-    }
+    // Both numbers come from this read. A top under the average, or no top at
+    // all, clears the top: keeping the previous read's top let a broken read
+    // pass hasAccountRead and start races on numbers this read never returned.
+    // The panel names the problem and waitForRaceStart refuses to type.
+    const readTop = usableTop(accountTop, accountPaceAverage);
+    accountPaceTop = readTop;
+    accountReadProblem = paceReadProblem(accountPaceAverage, accountTop);
     // The account formula decides; nothing else sets the target.
-    const target = accountTarget(accountPaceAverage, accountTop);
+    const target = accountTarget(accountPaceAverage, readTop);
 
     if (target) {
       // No ratchet: the read decides, so the target can follow a lower average.

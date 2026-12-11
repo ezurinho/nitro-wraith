@@ -49,7 +49,18 @@
       const elapsed = (Number(session.endedAt) || Date.now()) - Number(session.startedAt);
       const observed = elapsed >= 3000 ? wpmNow() : 0;
       if (observed > 0 && Number(forWpm) > 0) {
-        live = clamp(observed / Number(forWpm), 0.92, 1.08);
+        // An early pause or a run of mistakes can drag the session average
+        // under the plan. A gain of one only matched the plan from then on and
+        // never repaid the lost time: a 60 s race ended 10 WPM under its
+        // target. A gain above one repays the debt inside the same race, and
+        // the band keeps the correction human.
+        // The loop may not aim above the cap it is allowed to type. On a
+        // 228/230 account the target sits over the cap, the HUD holds the
+        // race at the cap, and comparing with the target made the loop speed
+        // up against its own governor.
+        const allowed = Math.min(Number(forWpm), paceCap());
+        const ratio = observed / allowed;
+        live = clamp(1 + 3.5 * (ratio - 1), 0.75, 1.25);
       }
     }
 
@@ -203,15 +214,21 @@
 
   const MODEL_STATS = modelStats(REFERENCE_TEXT);
 
-  // The pause model is measured on the lesson being typed, once per content
-  // string. The cache keeps the per-key path free of the model walk.
-  let pauseStatsCache = { text: '', value: MODEL_STATS.pausePerChar };
-  function pausePerCharFor(content) {
-    if (!content) return MODEL_STATS.pausePerChar;
-    if (pauseStatsCache.text !== content) {
-      pauseStatsCache = { text: content, value: modelStats(content).pausePerChar };
+  // The pause and shape model is measured on the lesson being typed, once per
+  // content string. The cache keeps the per-key path free of the model walk.
+  // The mean gain must come from this lesson too: normalizing a symbol-heavy
+  // lesson by the reference text was worth 8 WPM on the measured race.
+  let shapeStatsCache = {
+    text: '',
+    gain: MODEL_STATS.gain,
+    pausePerChar: MODEL_STATS.pausePerChar,
+  };
+  function shapeStatsFor(content) {
+    if (!content) return MODEL_STATS;
+    if (shapeStatsCache.text !== content) {
+      shapeStatsCache = { text: content, ...modelStats(content) };
     }
-    return pauseStatsCache.value;
+    return shapeStatsCache;
   }
 
   function nextDelay(content, index, forWpm = raceWpm()) {
@@ -221,16 +238,17 @@
 
     // The base cadence already takes into account the expected pauses. Here goes everything
     // else: the shape of the log-logistic (divided by its mean, which is 1), the fatigue and
-    // the character structure (digraph x word), normalized by the mean gain of the reference
-    // text so that these rules do not move the measured WPM.
+    // the character structure (digraph x word), normalized by the mean gain of this lesson
+    // so that these rules do not move the measured WPM.
     const { shape } = CONFIG.humanize;
-    const scale = (baseDelay(forWpm, pausePerCharFor(content)) / logLogisticMean(shape)) * fatigueFactor() / MODEL_STATS.gain;
+    const stats = shapeStatsFor(content);
+    const scale = (baseDelay(forWpm, stats.pausePerChar) / logLogisticMean(shape)) * fatigueFactor() / stats.gain;
     const delay = scale * digraphFactor(previous, expected) * wordShapeFactor(pos, length) * logLogistic(shape);
 
     // A non-finite interval must never happen: setTimeout(NaN) fires instantly
     // and that is machine typing (the exact bug that tripped the guard in the
     // bench tests).
-    if (!Number.isFinite(delay)) return baseDelay(forWpm, pausePerCharFor(content));
+    if (!Number.isFinite(delay)) return baseDelay(forWpm, stats.pausePerChar);
 
     // The site's own result corrects the whole interval (base, word pauses and
     // punctuation) when Nitro Type measures slower or faster than planned.
@@ -276,12 +294,15 @@
     return candidate;
   }
 
-  // Fixed mistake budget per race. The older version compared the target with the
-  // OBSERVED accuracy, which can only fall: a few early mistakes pushed accuracy
-  // below target and the controller switched itself off for good. Measured in the
-  // game: 96-97% against a 98.7% target, with the pace paying for mistakes it had
-  // not budgeted (-5.7% real WPM). Now exactly the mistakes that fit the target
-  // are allowed and spread over the remaining characters.
+  // Fixed mistake budget per race, with the mistakes placed on a schedule
+  // instead of rolled per key. The older version compared the target with the
+  // OBSERVED accuracy, which can only fall: a few early mistakes pushed
+  // accuracy below target and the controller switched itself off for good.
+  // The per-key roll then had a second defect: over a 60 s race its variance
+  // could spend 4% of the keys on a 3% budget, and the race ended 10 WPM under
+  // the target with the time already gone. The schedule keeps the budget over
+  // the whole lesson and adds a small jitter, so the realized accuracy follows
+  // the goal and the pacer can trust it.
   function rollError(content) {
     if (session.chars < 5) return false;                       // no mistakes at the start
     if (session.chars - session.lastErrorAt < 4) return false; // no clustered mistakes
@@ -296,19 +317,29 @@
     if (!session.errorBudget) {
       session.errorBudget = desired;
       session.errors = 0;
+      session.nextErrorAt = 0;
     } else if (desired !== session.errorBudget) {
+      const before = session.errorBudget;
       session.errorBudget = Math.max(session.errors, desired);
+      // A wider budget moves the next mistake earlier; a narrower one leaves
+      // the current schedule alone so the count cannot fall below the spent
+      // mistakes.
+      if (session.errorBudget > before) session.nextErrorAt = 0;
     }
     if (session.errors >= session.errorBudget) return false;
 
-    const remaining = Math.max(1, chars - session.chars);
-    const rate = (session.errorBudget - session.errors) / remaining;
-
-    if (Math.random() < rate) {
-      session.errors++;
-      return true;
+    // One mistake every `chars / errorBudget` keys, with a 0.75-1.25 jitter.
+    // The first one starts inside the first step, so a short race still spends
+    // its budget instead of loading every mistake at the end.
+    const step = chars / session.errorBudget;
+    if (!(Number(session.nextErrorAt) > 0)) {
+      session.nextErrorAt = Math.max(6, Math.round(step * (0.4 + 0.4 * Math.random())));
     }
-    return false;
+    if (session.chars < session.nextErrorAt) return false;
+
+    session.nextErrorAt += step * (0.75 + 0.5 * Math.random());
+    session.errors++;
+    return true;
   }
 
   /* ==========================================================================

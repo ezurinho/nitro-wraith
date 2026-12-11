@@ -71,6 +71,13 @@ function runProfile(profile) {
     carefulRaces: 0,
     raceAccDrift: 0,
     raceAccPhase: 0,
+    // The shipped race closes its pace against the clock. The harness used to
+    // omit these fields, so baseDelay saw no live pace and every race ran on
+    // the open-loop model. A 3% band on that model is luck, not a check.
+    typing: true,
+    startedAt: 1,
+    endedAt: 0,
+    correctChars: 0,
   };
   const sessionTarget = pace.sessionTargetFor(profile.average, profile.top);
   const sessionAccuracy = 97;
@@ -90,6 +97,9 @@ function runProfile(profile) {
       session.total > 0 ? session.chars / session.total : 0,
       0
     ),
+    wpmNow: () => (session.endedAt > session.startedAt
+      ? (session.correctChars * 12000) / (session.endedAt - session.startedAt)
+      : 0),
     sessionTargetWpm: () => sessionTarget,
     paceCap: () => CONFIG.wpm.hardCap,
     typingMsForAccepted: pace.typingMsForAccepted,
@@ -127,6 +137,8 @@ function runProfile(profile) {
     let time = 0;
     while (correct < content.length && attempts < content.length * 2) {
       session.chars = attempts;
+      session.correctChars = correct;
+      session.endedAt = 1 + time;
       const fail = engine.rollError(content);
       time += engine.nextDelay(content, correct % (content.length - 1), planned);
       attempts += 1;
