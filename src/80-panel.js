@@ -586,6 +586,9 @@
   // counters of a race and hooks the fake server without typing, to
   // try sampling model Δ by the same path as the game.
   window.__ntaDebug = window.__ntaDebug || {};
+  // The asset bank calls the real loop, not a model of it. This hook is inert
+  // unless a harness invokes it.
+  window.__ntaDebug.raceOnce = () => raceOnce();
   window.__ntaDebug.seedRaceCounters = (patch = {}) => {
     for (const key of ['chars', 'errors', 'correct', 'nitroChars', 'nitroWords', 'startedAt']) {
       const value = Number(patch[key]);
@@ -953,6 +956,14 @@
     timeLeft: timeLimitLeft(),
     stopped: session.stopped,
     running: session.running,
+    typing: session.typing,
+    paused: session.paused,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    chars: session.chars,
+    correct: session.correct,
+    errors: session.errors,
+    sentKeys: session.sentKeys,
     siteTargetCap: Number(session.siteTargetCap) || 0,
   });
 

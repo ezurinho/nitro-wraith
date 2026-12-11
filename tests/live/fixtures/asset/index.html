@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>asset pace bank</title></head>
+<body style="margin:0;background:#0b0b0b">
+<div class="dash-copyContainer" id="copy"></div>
+<script>
+  // The bank writes the lesson into a real DOM node, then connects it to a
+  // small React-shaped object. The userscript finds that object the same way
+  // it finds the real one: through the fiber on the copy container.
+  const lesson = (
+    'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. '
+    + 'a steady pace wins races, but nobody types the same way twice. '
+  ).repeat(16);
+  let typed = 0;
+  const app = {
+    props: { lessonContent: lesson },
+    state: { startStamp: 0 },
+    handleKeyPress(kind, event) {
+      const key = event && event.key;
+      const index = typed;
+      // Nitro skips the rest of the current word, as the site does.
+      if (key === '\n') {
+        const space = lesson.indexOf(' ', index);
+        typed = space < 0 ? lesson.length : space;
+        return true;
+      }
+      // Six milliseconds of handler work. The pacer must keep its absolute
+      // cadence with this cost inside the interval.
+      const until = performance.now() + 1;
+      while (performance.now() < until) { /* handler cost */ }
+      if (key === lesson[index]) typed = index + 1;
+      return true;
+    },
+  };
+  // Every index read costs two milliseconds, like a DOM read. The race loop
+  // reads it several times per key, so this is the cost it must absorb.
+  Object.defineProperty(app, 'typedIndex', {
+    get() {
+      const until = performance.now() + 1;
+      while (performance.now() < until) { /* read cost */ }
+      return typed;
+    },
+    set(value) { typed = value; },
+  });
+  const copy = document.getElementById('copy');
+  Object.defineProperty(copy, '__reactFiber$assetbank', {
+    value: { stateNode: app, return: null },
+    enumerable: true,
+  });
+  window.__assetApp = app;
+</script>
+<script src="/nitro-wraith.user.js"></script>
+</body>
+</html>

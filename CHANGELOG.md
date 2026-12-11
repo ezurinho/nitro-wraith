@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.226 — 2026-12-11
+
+- Add a debug hook to run one race from a test page.
+- Add the 1000-race accuracy distribution test.
+- Add a live bank that runs the published asset. The 217 target still fails (177-190 WPM).
+
 ## 8.14.225 — 2026-12-11
 
 - Follow the 93-100 accuracy band in the live checks.
