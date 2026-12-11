@@ -1,6 +1,6 @@
 # Changelog
 
-## 8.14.235 — 2026-12-11
+## 8.14.236 — 2026-12-11
 
 - The fast plan caps each key at 66 ms, so press and DOM work stay under the 80 ms interval limit. The clock keeps its 30 ms guard.
 
