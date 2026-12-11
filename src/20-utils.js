@@ -208,14 +208,19 @@
     // whole timer quantum after its due time, which is the 80-90 ms interval
     // in the trace. Short steps keep the last overshoot to one quantum.
     const CHUNK_MS = 20;
+    const GUARD_MS = 30;
     return async (ms) => {
-      const deadline = Date.now() + Math.max(0, Number(ms) || 0);
+      const end = Date.now() + Math.max(0, Number(ms) || 0);
+      const deadline = end - GUARD_MS;
       let left = deadline - Date.now();
       while (left > CHUNK_MS) {
         await waitOnce(CHUNK_MS);
         left = deadline - Date.now();
       }
       if (left > 0) await waitOnce(left);
+      // A Windows timer can wake late. Wake 30 ms early and hold the last
+      // stretch on the clock, so the press still lands on its due time.
+      while (Date.now() < end) { /* spin the guard */ }
     };
   })() || sleep;
   // Queue timers (Continue, Race Now, DQ, re-login, box). With a hidden tab the
