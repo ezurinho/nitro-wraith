@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "capturedAt": "2026-12-10T03:10:36.844Z",
+  "capturedAt": "2026-12-11T02:55:16.233Z",
   "engine": {
-    "product": "Chrome/158.0.8127.89",
+    "product": "Chrome/158.0.8127.108",
     "browser": "Chrome",
     "platform": "win32 10.0.26100"
   },
@@ -37,7 +37,7 @@
       "width": 732,
       "height": 546,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -46,7 +46,7 @@
       "width": 732,
       "height": 546,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -55,7 +55,7 @@
       "width": 732,
       "height": 546,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -64,7 +64,7 @@
       "width": 732,
       "height": 546,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -73,7 +73,7 @@
       "width": 732,
       "height": 546,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -82,7 +82,7 @@
       "width": 732,
       "height": 546,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -91,7 +91,7 @@
       "width": 732,
       "height": 530,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -100,7 +100,7 @@
       "width": 732,
       "height": 530,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -109,16 +109,16 @@
       "width": 732,
       "height": 530,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
     "view-tune-idle.png": {
-      "sha256": "065ce3bc7e8289fddbc98fa10775c203b34772a7d2c6a658b4ca27b22d4c2524",
+      "sha256": "1078142e5a74e7ca0110b590172cd0c0306799fa75c262586eaa332f929ed8ca",
       "width": 732,
       "height": 6286,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -127,7 +127,7 @@
       "width": 732,
       "height": 6286,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -136,7 +136,7 @@
       "width": 732,
       "height": 6286,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -145,7 +145,7 @@
       "width": 732,
       "height": 2702,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -154,7 +154,7 @@
       "width": 732,
       "height": 2702,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -163,7 +163,7 @@
       "width": 732,
       "height": 2702,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -172,7 +172,7 @@
       "width": 656,
       "height": 1058,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -181,7 +181,7 @@
       "width": 656,
       "height": 1152,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -190,7 +190,7 @@
       "width": 656,
       "height": 1294,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -199,7 +199,7 @@
       "width": 624,
       "height": 530,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -208,7 +208,7 @@
       "width": 624,
       "height": 530,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -217,7 +217,7 @@
       "width": 624,
       "height": 530,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -226,7 +226,7 @@
       "width": 624,
       "height": 6636,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -235,7 +235,7 @@
       "width": 624,
       "height": 6604,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -244,7 +244,7 @@
       "width": 624,
       "height": 6604,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -253,7 +253,7 @@
       "width": 624,
       "height": 2748,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -262,7 +262,7 @@
       "width": 624,
       "height": 2748,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -271,7 +271,7 @@
       "width": 624,
       "height": 2748,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -280,7 +280,7 @@
       "width": 608,
       "height": 1058,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -289,7 +289,7 @@
       "width": 608,
       "height": 1152,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     },
@@ -298,7 +298,7 @@
       "width": 608,
       "height": 1294,
       "state": {
-        "version": "8.14.216",
+        "version": "8.14.220",
         "target": "212 · 98.0%"
       }
     }
