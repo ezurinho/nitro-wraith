@@ -144,10 +144,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GIST_TOKEN }}
         run: |
           version="${{ steps.prepare.outputs.VERSION }}"
-          # Un solo PATCH para los dos archivos: dos `gh gist edit` seguidos
-          # chocan con el bloqueo de escritura del gist (HTTP 409) y lo dejan
-          # con el .user.js en una version y el .meta.js en la anterior.
-          # El JS usa ${...}: las comillas simples son a proposito.
+          # One PATCH for both files: two `gh gist edit` calls in a row hit the
+          # Gist write lock (HTTP 409) and leave the .user.js on one version and
+          # the .meta.js on the previous one. The JS below uses ${...}, so the
+          # single quotes are on purpose.
           # shellcheck disable=SC2016
           node -e '
             const fs = require("fs");
@@ -178,6 +178,10 @@ jobs:
           sh launcher/build.sh "$version"
           test -s dist/NITRO-WRAITH-Launcher.exe
 
+      - name: Check the asset before the upload
+        if: steps.current.outputs.skip != '1' && steps.decision.outputs.MODE != 'none'
+        run: node tools/verify-release.js "${{ steps.prepare.outputs.TAG }}" .
+
       - name: Publish release
         if: >
           steps.current.outputs.skip != '1' &&
@@ -205,10 +209,10 @@ jobs:
               --title "NITRO WRAITH — $version" \
               --notes-file .release-notes.md
           else
-            # El tag se acaba de empujar y `--verify-tag` puede no verlo en el
-            # primer intento: reintentar en vez de perder la publicacion (paso
-            # con v8.14.161). Subir y editar despues es idempotente, asi que
-            # completa un release que la primera llamada dejo a medias.
+            # The tag was just pushed and `--verify-tag` may miss it on the first
+            # try: retry instead of losing the release (this happened with
+            # v8.14.161). Upload and edit are idempotent, so they complete a
+            # release that the first call left half done.
             for attempt in 1 2 3 4; do
               gh release create "$tag" --verify-tag \
                 --title "NITRO WRAITH — $version" \
@@ -227,3 +231,22 @@ jobs:
               --title "NITRO WRAITH — $version" \
               --notes-file .release-notes.md
           fi
+
+      - name: Check the published assets
+        if: >
+          steps.current.outputs.skip != '1' &&
+          steps.decision.outputs.MODE != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.prepare.outputs.TAG }}"
+          rm -rf verify-assets
+          for attempt in 1 2 3 4; do
+            if gh release download "$tag" --dir verify-assets --clobber; then
+              break
+            fi
+            sleep $((attempt * 10))
+          done
+          test -s verify-assets/nitro-wraith.user.js
+          node tools/verify-release.js "$tag" verify-assets
+          (cd verify-assets && sha256sum -c SHA256SUMS.txt)

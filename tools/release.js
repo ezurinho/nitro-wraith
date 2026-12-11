@@ -209,13 +209,13 @@ function writeNotes(version, bullets) {
 }
 
 function prepare() {
-  // Un release nace de un arbol limpio: si el fix esta sin commitear, el diff
-  // contra el tag no lo ve, `prepare` salta el bump y el tag publica la version
-  // anterior (paso con 8.14.158).
+  // A release starts from a clean tree: an uncommitted fix is invisible to the
+  // diff against the tag, so `prepare` skips the bump and the tag publishes the
+  // previous version (this happened with 8.14.158).
   if (git(['status', '--porcelain'])) {
     throw new Error('release: commit or stash the working tree before prepare');
   }
-  // El archivo publicado tiene que ser el build exacto de src/.
+  // The published file must be the exact build of src/.
   execFileSync(process.execPath, [path.join(ROOT, 'tools', 'build.js'), '--check'], {
     cwd: ROOT,
     stdio: 'pipe',
@@ -239,9 +239,9 @@ function prepare() {
   if (mode === 'bump') {
     setVersion(next);
     addChangelog(next, bullets);
-    // El bloque generado (`<!-- release:start -->`) vive en tools/readme.js y
-    // solo se puede sincronizar cuando el changelog ya tiene la entrada nueva;
-    // en `skip`/`publish` la version no cambio y el README ya esta al dia.
+    // The generated block (`<!-- release:start -->`) lives in tools/readme.js
+    // and can only sync after the changelog has the new entry. In
+    // `skip`/`publish` the version did not change and the README is current.
     execFileSync(process.execPath, [path.join(ROOT, 'tools/readme.js'), 'sync'], {
       cwd: ROOT,
       stdio: 'ignore',
