@@ -1,0 +1,33 @@
+name: release verify
+
+# A release is a public promise: the tag, the userscript version and the cap it
+# ships must agree. The release workflow checks its own upload, but a manual
+# release can skip that path. This workflow checks every published release.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Download the published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          rm -rf verify-assets
+          gh release download "$TAG" --dir verify-assets
+      - name: Check the version and the cap
+        run: node tools/verify-release.js "${{ github.event.release.tag_name }}" verify-assets
