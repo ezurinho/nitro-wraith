@@ -125,9 +125,9 @@ function shotList(cfg) {
 }
 
 /* --------------------------------------------------------------------------
- * PNG: solo lo que produce `Page.captureScreenshot` (8 bits, sin paleta, sin
- * entrelazado). Cualquier otra cosa se rechaza con un mensaje claro en vez de
- * comparar bytes que no significan nada.
+ * PNG: only what `Page.captureScreenshot` produces (8 bits, no palette, no
+ * interlace). Any other file is rejected with a clear message instead of
+ * comparing bytes that mean nothing.
  * ------------------------------------------------------------------------ */
 
 const PNG_SIGNATURE = 0x89504e47;

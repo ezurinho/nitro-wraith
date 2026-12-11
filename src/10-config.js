@@ -47,7 +47,6 @@
       topFloorWpm: 30,
       // Hard ceiling: 97% of the top, never above the account's own mark. Not
       // below the historical ceiling (120) and not above the maximum.
-      ceilingTopShare: 0.97,
       ceilingMin: 120,          // safety floor for the ceiling, never a target
       ceilingMax: 300,
       // One calibration cannot more than double the saved center: a 25% step

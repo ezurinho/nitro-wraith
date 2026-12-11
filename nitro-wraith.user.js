@@ -531,7 +531,6 @@ All of this only aims at believable statistics. It is your call and your risk.
       topFloorWpm: 30,
       // Hard ceiling: 97% of the top, never above the account's own mark. Not
       // below the historical ceiling (120) and not above the maximum.
-      ceilingTopShare: 0.97,
       ceilingMin: 120,          // safety floor for the ceiling, never a target
       ceilingMax: 300,
       // One calibration cannot more than double the saved center: a 25% step
@@ -2654,17 +2653,16 @@ All of this only aims at believable statistics. It is your call and your risk.
   // One ceiling policy for the planner, the governor and the guard. The plan
   // cap, the trim cap and the tripwire all read this, so the account read cannot
   // set one number while the target needs another.
-  function paceCeilingFor(top, floor = 120, max = 300, share = 0.97) {
+  function paceCeilingFor(top, floor = 120, max = 300) {
     const low = clamp(wpmInt(floor) || 120, 120, 400);
     const high = Math.max(low, wpmInt(max) || 300);
     const best = Number(top);
     if (!Number.isFinite(best) || best <= 0) return low;
-    const part = clamp(Number(share) || 0.97, 0.5, 1);
     // The target may sit on the top itself (228/230 plans 230), so the ceiling
     // never lands below the top the account proved. A cap of 223 under a 230
     // target made the panel and the pin disagree, and the race could not reach
-    // the number on screen.
-    return clamp(Math.max(Math.round(best * part), Math.ceil(best)), low, high);
+    // the number on screen. A share of the top is not a cap: the top itself is.
+    return clamp(Math.ceil(best), low, high);
   }
 
   // The ceiling must leave room for the target and the 2 WPM pacing margin.
@@ -2672,8 +2670,8 @@ All of this only aims at believable statistics. It is your call and your risk.
   // the number the panel shows. A saved cap from an older read is the usual
   // cause: the account average was 145, the target 217, and the frozen 145 cap
   // kept every race on the average.
-  function ceilingForTarget(top, target, floor = 120, max = 300, share = 0.97) {
-    const base = paceCeilingFor(top, floor, max, share);
+  function ceilingForTarget(top, target, floor = 120, max = 300) {
+    const base = paceCeilingFor(top, floor, max);
     const goal = Math.round(Number(target) || 0);
     if (!(goal > 0)) return base;
     // The target wins over the saved max: a ceiling under the target types
@@ -2688,11 +2686,11 @@ All of this only aims at believable statistics. It is your call and your risk.
   // target is never valid. The top sets the cap with the 3% share; when the
   // top is not read yet, the target itself sets it. The cap only rises here:
   // a lower top is handled by the target formula, not by typing under it.
-  function ceilingForSession(cap, top, target, floor = 120, max = 300, share = 0.97) {
+  function ceilingForSession(cap, top, target, floor = 120, max = 300) {
     const current = Math.max(0, wpmInt(cap) || 0);
     const goal = Math.round(Number(target) || 0);
     if (!(goal > 0)) return current;
-    return Math.max(current, ceilingForTarget(top, goal, floor, max, share));
+    return Math.max(current, ceilingForTarget(top, goal, floor, max));
   }
 
   // The key clock is absolute. The next press is due one interval after the
@@ -3546,7 +3544,6 @@ All of this only aims at believable statistics. It is your call and your risk.
       top,
       CONFIG.calibration.ceilingMin,
       CONFIG.calibration.ceilingMax,
-      CONFIG.calibration.ceilingTopShare
     );
   }
 
@@ -3559,7 +3556,6 @@ All of this only aims at believable statistics. It is your call and your risk.
       goal,
       CONFIG.calibration.ceilingMin,
       CONFIG.calibration.ceilingMax,
-      CONFIG.calibration.ceilingTopShare
     );
   }
 
@@ -4035,8 +4031,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       accountPaceTop,
       target,
       CONFIG.calibration.ceilingMin,
-      CONFIG.calibration.ceilingMax,
-      CONFIG.calibration.ceilingTopShare
+      CONFIG.calibration.ceilingMax
     );
     const goal = Number(target);
     if (!(goal > 0)) return;

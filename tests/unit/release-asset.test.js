@@ -52,7 +52,25 @@ test('a fixed 120 cap under a fast target fails the release', () => {
   try {
     const run = verify('v8.14.220', dir);
     assert.notEqual(run.status, 0, 'a cap under the target must fail');
-    assert.match(run.stderr, /cap 120 is under the target 216/);
+    assert.match(run.stderr, /cap 120 is under the target 216 \+ 2/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a cap equal to the target fails the release', () => {
+  const dir = fixture('nitro-wraith.user.js', [
+    '// ==UserScript==',
+    `// @version      ${version}`,
+    '// ==/UserScript==',
+    'function paceCeilingFor(top, floor = 120) { return Math.max(floor, Number(top) || 0); }',
+    'function ceilingForTarget(top, target) { return paceCeilingFor(top); }',
+    '',
+  ].join('\n'));
+  try {
+    const run = verify(`v${version}`, dir);
+    assert.notEqual(run.status, 0, 'a cap equal to the target must fail');
+    assert.match(run.stderr, /cap 230 is under the target 230 \+ 2/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -291,7 +291,7 @@ async function openTab(port, url) {
     try {
       await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
     } catch { /* el navegador ya se cerro */ }
-    try { tab.close(); } catch { /* el websocket ya cerro */ }
+    try { tab.close(); } catch { /* the socket already closed */ }
   };
   return { ...tab, close: closeTab, closeTarget: closeTab };
 }
@@ -1996,8 +1996,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     backgroundPerf.visibilityState = visibility.state;
   } finally {
     if (backgroundTab) {
-      try { await backgroundTab.send('Page.close'); } catch { /* el target ya cerro */ }
-      try { backgroundTab.close(); } catch { /* el websocket ya cerro */ }
+      try { await backgroundTab.send('Page.close'); } catch { /* the target already closed */ }
+      try { backgroundTab.close(); } catch { /* the socket already closed */ }
     }
     try { await cdp.send('Page.bringToFront'); } catch { /* the tab no longer answers */ }
     await sleep(120);
@@ -9114,8 +9114,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       if (!tab) continue;
       if (closedTab === 'A' && tab === tabA) continue;
       if (closedTab === 'B' && tab === tabB) continue;
-      try { await tab.send('Page.close'); } catch { /* el target ya cerro */ }
-      try { tab.close(); } catch { /* el websocket ya cerro */ }
+      try { await tab.send('Page.close'); } catch { /* the target already closed */ }
+      try { tab.close(); } catch { /* the socket already closed */ }
     }
   }
 
@@ -9732,8 +9732,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   } finally {
     if (cancelTab) {
       try { await cancelTab.evaluate('window.__ntaDebug && window.__ntaDebug.loginCancel(); true'); } catch { /* the tab no longer answers */ }
-      try { await cancelTab.send('Page.close'); } catch { /* el target ya cerro */ }
-      try { cancelTab.close(); } catch { /* el websocket ya cerro */ }
+      try { await cancelTab.send('Page.close'); } catch { /* the target already closed */ }
+      try { cancelTab.close(); } catch { /* the socket already closed */ }
     }
   }
   check('login refresh input: a real Cancel click is trusted and stops the refresh',
@@ -9778,8 +9778,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   } finally {
     if (reloadTab) {
       try { await reloadTab.evaluate('window.__ntaDebug && window.__ntaDebug.loginCancel(); true'); } catch { /* the tab no longer answers */ }
-      try { await reloadTab.send('Page.close'); } catch { /* el target ya cerro */ }
-      try { reloadTab.close(); } catch { /* el websocket ya cerro */ }
+      try { await reloadTab.send('Page.close'); } catch { /* the target already closed */ }
+      try { reloadTab.close(); } catch { /* the socket already closed */ }
     }
   }
   check('login refresh input: a real Reload now click reloads the same tab',
@@ -9857,8 +9857,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     })()`);
   } finally {
     if (afkTab) {
-      try { await afkTab.send('Page.close'); } catch { /* el target ya cerro */ }
-      try { afkTab.close(); } catch { /* el websocket ya cerro */ }
+      try { await afkTab.send('Page.close'); } catch { /* the target already closed */ }
+      try { afkTab.close(); } catch { /* the socket already closed */ }
     }
   }
   check('the AFK indicator reads on with a live session and no gate',
@@ -9979,8 +9979,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       teamView);
   } finally {
     if (socialTab) {
-      try { await socialTab.send('Page.close'); } catch { /* el target ya cerro */ }
-      try { socialTab.close(); } catch { /* el websocket ya cerro */ }
+      try { await socialTab.send('Page.close'); } catch { /* the target already closed */ }
+      try { socialTab.close(); } catch { /* the socket already closed */ }
     }
   }
 
