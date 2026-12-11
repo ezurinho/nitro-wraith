@@ -291,13 +291,14 @@
     // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
     // add up to exactly the time it would take to type what it skipped.
     const pause = fast ? 0 : wordPause(previous) + punctuationPause(content, index);
-    // The plan is corrected for the accuracy goal, but the realized errors
-    // run near it. A 2.5% trim keeps the correct-character WPM on target.
-    const tuned = fast ? delay * 0.98 + pause + session.nitroSpread : delay + pause + session.nitroSpread;
+    // The base cadence already pays for the accuracy goal, so the fast path
+    // adds no second speed trim. That trim landed the race above target.
+    const tuned = delay + pause + session.nitroSpread;
     const value = clamp(tuned * siteScale, 10, 4000);
     // A long log-logistic tail is a 100 ms gap, which reads as a stall in a
-    // 55 ms cadence. At fast pace the real interval stays under 80 ms.
-    return fast ? Math.min(60, value) : value;
+    // 55 ms cadence. At fast pace the plan cap leaves room for the press work
+    // and the DOM update, and the real interval stays under 80 ms.
+    return fast ? Math.min(66, value) : value;
   }
 
   /* ==========================================================================
