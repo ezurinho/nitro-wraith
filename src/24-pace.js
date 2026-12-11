@@ -178,6 +178,17 @@
     return accountTarget(average, top);
   }
 
+  // Why a read cannot be typed against, in words the panel can show. An
+  // average with no top, or a top under the average, leaves no safe target.
+  function paceReadProblem(average, top) {
+    const avg = Number(average);
+    const best = Number(top);
+    if (!(avg > 0)) return 'the read has no average speed';
+    if (!(best > 0)) return 'the read has no top speed';
+    if (!(best > avg)) return `top ${wpmInt(best)} is not above the average ${wpmInt(avg)}`;
+    return '';
+  }
+
   // A top below the average is corruption, not a ceiling. Trusting one held a
   // 27 average at an 18 target because the top margin sat under the average.
   function usableTop(top, average) {
