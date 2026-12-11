@@ -9,9 +9,9 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 
 **[8.14.227](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.227)** · 2026-12-11
 
-- Add a debug hook to run one race from a test page.
-- Add the 1000-race accuracy distribution test.
-- Add a live bank that runs the published asset. The 217 target still fails (177-190 WPM).
+- A fast race keeps a flat cadence. Word pauses and long corrections no longer break the 217 WPM plan.
+- The key clock starts at the press. The measured mean now matches the plan.
+- The asset bank runs three texts inside `npm test`. Each run must stay in 214-220 WPM with every interval under 80 ms.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
