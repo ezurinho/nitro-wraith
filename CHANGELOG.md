@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.223 — 2026-12-11
+
+- Remove the last panel shadows.
+
 ## 8.14.222 — 2026-12-11
 
 - Require two WPM of headroom and pin the visual box state.
