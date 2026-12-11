@@ -132,37 +132,39 @@ function race(profile) {
   };
 }
 
+// Six seeds per case. One fixed seed hid a real failure: a late random pause
+// pulled a 240 WPM short lesson 9 WPM under its target. The seeded stream is
+// the same one the bot uses, so this is the real pacer, not a reimplementation.
+const SEEDS = [1, 7, 13, 240054, 180064, 424242];
+
 for (const target of [150, 180, 217, 240]) {
   // The pair the account formula turns into this exact target.
   const averageWpm = target - 17;
   const topWpm = target + 3;
   for (const [name, content] of SHAPES) {
-    const run = race({
-      average: averageWpm,
-      top: topWpm,
-      content,
-      seed: target * 100 + name.length,
-    });
-    test(`${target} WPM ${name}: measured pace stays within 5 WPM`, () => {
-      assert.equal(run.target, target, `formula target ${run.target}`);
-      assert.equal(run.plan, target, `plan ${run.plan}`);
-      assert.ok(run.seconds >= 59, `race stopped after ${run.seconds.toFixed(1)} s`);
-      assert.ok(
-        Math.abs(run.wpm - target) <= 5,
-        `target ${target}, measured ${run.wpm.toFixed(1)} over ${run.seconds.toFixed(1)} s, `
-        + `plan ${run.plan}, cap ${run.cap}`
-      );
-    });
-    test(`${target} WPM ${name}: accuracy stays in the human band`, () => {
-      assert.ok(
-        run.accuracy >= 88 && run.accuracy <= 98,
-        `accuracy ${run.accuracy}% is outside 88-98%`
-      );
-    });
-    test(`${target} WPM ${name}: the cap leaves room for the target`, () => {
-      assert.ok(run.cap >= target + 2, `cap ${run.cap} under ${target}`);
-      assert.ok(run.wpm <= run.cap + 1, `measured ${run.wpm.toFixed(1)} over cap ${run.cap}`);
-    });
+    for (const seed of SEEDS) {
+      const run = race({ average: averageWpm, top: topWpm, content, seed });
+      test(`${target} WPM ${name} seed ${seed}: measured pace stays within 5 WPM`, () => {
+        assert.equal(run.target, target, `formula target ${run.target}`);
+        assert.equal(run.plan, target, `plan ${run.plan}`);
+        assert.ok(run.seconds >= 59, `race stopped after ${run.seconds.toFixed(1)} s`);
+        assert.ok(
+          Math.abs(run.wpm - target) <= 5,
+          `target ${target}, measured ${run.wpm.toFixed(1)} over ${run.seconds.toFixed(1)} s, `
+          + `plan ${run.plan}, cap ${run.cap}`
+        );
+      });
+      test(`${target} WPM ${name} seed ${seed}: accuracy stays in the human band`, () => {
+        assert.ok(
+          run.accuracy >= 88 && run.accuracy <= 98,
+          `accuracy ${run.accuracy}% is outside 88-98%`
+        );
+      });
+      test(`${target} WPM ${name} seed ${seed}: the cap leaves room for the target`, () => {
+        assert.ok(run.cap >= target + 2, `cap ${run.cap} under ${target}`);
+        assert.ok(run.wpm <= run.cap + 1, `measured ${run.wpm.toFixed(1)} over cap ${run.cap}`);
+      });
+    }
   }
 }
 

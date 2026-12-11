@@ -8016,7 +8016,7 @@ function dayCurveAt(at = Date.now()) {
         // up against its own governor.
         const allowed = Math.min(Number(forWpm), paceCap());
         const ratio = observed / allowed;
-        live = clamp(1 + 3.5 * (ratio - 1), 0.75, 1.25);
+        live = clamp(1 + 5 * (ratio - 1), 0.7, 1.3);
       }
     }
 
@@ -8104,13 +8104,41 @@ function dayCurveAt(at = Date.now()) {
   }
 
   // Pauses at the start of a word. The "thinking" pause exceeds 500 ms, the
-  // threshold the literature uses to classify an interval as a pause.
+  // threshold the literature uses to classify an interval as a pause. The
+  // pauses are placed on a schedule, not rolled at every space: a 60 s race
+  // has about 550 spaces, so a rolled 1% hesitation could land two long
+  // pauses in the last ten seconds and pull the measured WPM 9 under target
+  // with no time left to repay them. A scheduled pause keeps the same mean
+  // spacing and cost, and spreads the long ones across the race.
   function wordPause(previous) {
     if (previous !== ' ') return 0;
     const { wordPauseChance, wordPauseMs, hesitationChance, hesitationMs } = CONFIG.humanize;
-
-    if (Math.random() < hesitationChance) return randInt(hesitationMs[0], hesitationMs[1]);
-    if (Math.random() < wordPauseChance) return randInt(wordPauseMs[0], wordPauseMs[1]);
+    if (session.pauseKey !== session.startedAt) {
+      session.pauseKey = session.startedAt;
+      session.pauseSpaces = 0;
+      session.nextHesitation = 0;
+      session.nextWordPause = 0;
+    }
+    session.pauseSpaces = (Number(session.pauseSpaces) || 0) + 1;
+    const gap = (chance, low) => Math.max(
+      low,
+      Math.round((1 / Math.max(0.0001, Number(chance) || 0))
+        * (0.75 + 0.5 * Math.random()))
+    );
+    if (!(Number(session.nextHesitation) > 0)) {
+      session.nextHesitation = gap(hesitationChance, 1);
+    }
+    if (session.pauseSpaces >= session.nextHesitation) {
+      session.nextHesitation = session.pauseSpaces + gap(hesitationChance, 1);
+      return randInt(hesitationMs[0], hesitationMs[1]);
+    }
+    if (!(Number(session.nextWordPause) > 0)) {
+      session.nextWordPause = gap(wordPauseChance, 1);
+    }
+    if (session.pauseSpaces >= session.nextWordPause) {
+      session.nextWordPause = session.pauseSpaces + gap(wordPauseChance, 1);
+      return randInt(wordPauseMs[0], wordPauseMs[1]);
+    }
     return 0;
   }
 
