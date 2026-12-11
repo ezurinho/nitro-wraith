@@ -14,7 +14,7 @@
     wpm: { min: 0, max: 0, hardCap: 120 },
     // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
     // band itself is derived from the account average and its last races.
-    accuracy: { min: 88, max: 98 },
+    accuracy: { min: 93, max: 100 },
     sessions: 10,
 
     // Auto-calibration of the balanced profile against the account's real
@@ -331,6 +331,7 @@
     startLagMaxMs: 800,    // cap on the start-line correction when the clock opens
     idleLimit: 40,
     stallLimit: 15,        // correct keys in a row without progress => possible lock
+    keyUpdateGraceMs: 120,
     stallGraceMs: 6000,    // how long to keep trying without progress
     stallGiveUpMs: 30000,  // no progress and no DQ: stop the bot, do not abandon a live race
 
