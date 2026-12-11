@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.221 — 2026-12-11
+
+- Type on an absolute key clock and drop the stale trim.
+- Drag the panel from its corner and keep the size.
+- Ship only the userscript and its meta file.
+
 ## 8.14.220 — 2026-12-11
 
 - Check the published version and cap on every release.

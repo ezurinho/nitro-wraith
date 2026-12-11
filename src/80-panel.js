@@ -1164,7 +1164,9 @@
     ramp: sessionRampWpm(),
     rampFrom: sessionPaceStart(),
     rampRaces: CONFIG.calibration.rampRaces,
-    drift: Number(session.raceWpmDrift) || 0,
+    // The race row prints planned + drift; report the same integer the panel
+    // shows so the two values cannot disagree by one rounding step.
+    drift: raceWpm() - plannedRaceWpm(),
     accDrift: Number(session.raceAccDrift) || 0,
   });
   window.__ntaDebug.raceWpmFor = (base, drift) => raceWpmAt(base, drift);
@@ -2629,8 +2631,7 @@
       dqRow: pick('.dq-row'),
       dq: pick('[data-field="dq"]'),
       status: pick('[data-field="status"]'),
-      trimRow: pick('.trim-row'),
-      trim: pick('[data-field="trim"]'),
+
       history: pick('[data-field="history"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
@@ -5197,13 +5198,6 @@
         : 0;
       setText(panel.refs.breakLeft, untilBreak > 0 ? `in ${untilBreak}` : '—');
     }
-
-    // Autocalibration is only shown once it has moved: at 1.00 it contributes
-    // nothing and takes a row.
-    const trimmed = Math.abs(session.trim - 1) >= 0.005;
-    setDisplay(panel.refs.trimRow, trimmed);
-    if (trimmed) setText(panel.refs.trim, `x${Math.round(session.trim * 100)}%`);
-
 
     // Disqualification streak: only appears when there is one. It is the reason
     // the bot stops only after two in a row.

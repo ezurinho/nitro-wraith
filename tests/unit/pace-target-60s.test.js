@@ -274,5 +274,32 @@ for (const [averageWpm, topWpm] of [[45, 62], [135, 230], [145, 230], [228, 230]
   }
 }
 
+// The real loop pays about 28 ms for the press and 2 ms for the two DOM
+// reads. A relative sleep added those 30 ms on top of the plan: a 217 target
+// typed at about 143 WPM. The virtual clock below runs the same planner as the
+// loop and keeps the key cost inside the interval.
+const keyClock = loadFragment('24-pace.js', ['nextKeyPlan'], { clamp, wpmInt });
+test('the absolute key clock reaches 217 with 30 ms of key cost', () => {
+  const delay = 60000 / (217 * 5);
+  let due = 0;
+  let now = 1000;
+  let keys = 0;
+  while (now - 1000 < 60000) {
+    const plan = keyClock.nextKeyPlan(due, delay, now);
+    now += plan.wait + 28 + 2;
+    due = plan.due;
+    keys += 1;
+  }
+  const wpm = (keys / 5) / ((now - 1000) / 60000);
+  assert.ok(Math.abs(wpm - 217) <= 5, `target 217, emitted ${wpm.toFixed(1)}`);
+});
+
+test('a stall over two keys drops the debt instead of repaying it', () => {
+  const plan = keyClock.nextKeyPlan(1000, 55, 1500);
+  assert.equal(plan.wait, 0);
+  assert.equal(plan.due, 1500);
+  assert.equal(plan.late, true);
+});
+
 summary('pace target 60s');
 

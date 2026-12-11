@@ -332,6 +332,22 @@
     return Math.max(current, ceilingForTarget(top, goal, floor, max, share));
   }
 
+  // The key clock is absolute. The next press is due one interval after the
+  // previous due time, not one interval after the previous sleep. The press and
+  // the DOM reads cost real time, so a relative sleep added about 30 ms to every
+  // key and the race landed far under its target. A debt over two intervals is
+  // dropped: a stalled tab must not burst to repay it.
+  function nextKeyPlan(lastKeyAt, delay, now = Date.now(), maxDebt = 2) {
+    const at = Number(now);
+    const gap = Math.max(1, Number(delay) || 1);
+    const last = Number(lastKeyAt) > 0 ? Number(lastKeyAt) : at;
+    const due = last + gap;
+    if (due < at - gap * Math.max(1, Number(maxDebt) || 2)) {
+      return { due: at, wait: 0, late: true };
+    }
+    return { due, wait: Math.max(0, due - at), late: false };
+  }
+
   // The saved ceiling keeps the top it came from, so a reload derives the cap
   // again from that account instead of trusting a loose number. The top can be
   // 0 before the first read; that record is ignored on boot, not reused.
