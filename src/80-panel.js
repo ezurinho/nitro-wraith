@@ -2639,6 +2639,8 @@
       status: pick('[data-field="status"]'),
 
       history: pick('[data-field="history"]'),
+      historyChart: pick('[data-field="historyChart"]'),
+      historyChartKey: pick('[data-field="historyChartKey"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
@@ -5558,9 +5560,62 @@
     };
   }
 
+  // Flat line chart: the real WPM is solid, the race target is dashed. A user
+  // opens LOG to see whether the plan holds, not to read ten rows of numbers.
+  function paintHistoryChart() {
+    const canvas = panel.refs && panel.refs.historyChart;
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const key = panel.refs && panel.refs.historyChartKey;
+    canvas.style.display = 'block';
+    if (key) key.style.display = 'flex';
+    const width = Math.max(220, Math.round(canvas.clientWidth || 420));
+    const height = 104;
+    const ratio = Math.max(1, Math.min(3, Number(canvas.ownerDocument.defaultView.devicePixelRatio) || 1));
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const series = historyChartSeries(raceHistory, width, height, 12);
+    if (!series.rows) {
+      // An empty LOG keeps the old height: the chart appears with the first race.
+      canvas.style.display = 'none';
+      if (key) key.style.display = 'none';
+      return;
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,.10)';
+    for (let i = 0; i < 3; i += 1) {
+      const y = 12 + (i * (height - 24)) / 2;
+      ctx.beginPath();
+      ctx.moveTo(12, y);
+      ctx.lineTo(width - 12, y);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#7cc7ff';
+    ctx.beginPath();
+    ctx.stroke(new Path2D(series.wpmPath));
+    if (series.targetPath) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#8a93a2';
+      ctx.stroke(new Path2D(series.targetPath));
+      ctx.restore();
+    }
+    ctx.fillStyle = '#8a93a2';
+    ctx.font = '9px sans-serif';
+    ctx.fillText(String(series.max), 12, 9);
+    ctx.fillText(String(series.min), 12, height - 2);
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
+    paintHistoryChart();
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
     const ownerDoc = box.ownerDocument;

@@ -21,10 +21,16 @@ test('CI audits the shipped dependencies', () => {
   assert.match(checkWorkflow, /npm audit --omit=dev --audit-level=high/);
 });
 
-test('CI keeps the live Chrome harness', () => {
+test('CI keeps the live Chrome harness with a bounded timeout', () => {
   // A coverage run uses the fake CDP fixture; only this step opens the real
   // browser. Removing it leaves every unit test green and the live path dark.
-  assert.match(checkWorkflow, /run: npm run test:live/);
+  assert.match(checkWorkflow, /timeout --signal=TERM 480s npm run test:live/);
+  assert.match(checkWorkflow, /live Chrome harness failed or passed 8 minutes/);
+});
+
+test('the release waits for the Windows visual job', () => {
+  assert.match(workflow, /Wait for the Windows visual job/);
+  assert.match(workflow, /the Windows visual job is red; release blocked/);
 });
 
 test('every published release rechecks its version and cap', () => {

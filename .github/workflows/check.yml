@@ -46,7 +46,14 @@ jobs:
       - name: Run the live Chrome harness
         # `npm test` loads the live fixture with a fake CDP; only this
         # drives the real Chrome found above against the live page.
-        run: npm run test:live
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          if ! timeout --signal=TERM 480s npm run test:live; then
+            code=$?
+            echo "::error::live Chrome harness failed or passed 8 minutes (exit $code)"
+            exit "$code"
+          fi
 
   # The CDP harness only drives Chrome. This job boots the same userscript and
   # fixtures in Firefox and WebKit so an engine-specific regression (shadow DOM,

@@ -23,7 +23,7 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     env:
       GIST_ID: 88f8b25546f8bb0ea588291bab8ffa58
     steps:
@@ -44,6 +44,29 @@ jobs:
             echo "skip=1" >> "$GITHUB_OUTPUT"
             echo "A newer main commit is already pending; this run will not publish."
           fi
+
+      - name: Wait for the Windows visual job
+        if: steps.current.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          for attempt in $(seq 1 40); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&per_page=50" \
+              --jq '[.workflow_runs[] | select(.name == "windows")] | sort_by(.created_at) | last | "\(.status // "missing")|\(.conclusion // "")"')"
+            echo "windows visual: $state (attempt $attempt)"
+            if [ "$state" = "completed|success" ]; then
+              exit 0
+            fi
+            if [ "$state" = "completed|failure" ] || [ "$state" = "completed|cancelled" ] \
+              || [ "$state" = "completed|timed_out" ]; then
+              echo "::error::the Windows visual job is red; release blocked"
+              exit 1
+            fi
+            sleep 20
+          done
+          echo "::error::the Windows visual job did not finish within 13 minutes"
+          exit 1
 
       - name: Configure git
         if: steps.current.outputs.skip != '1'

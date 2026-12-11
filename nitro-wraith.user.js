@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.239
+// @version      8.14.240
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.239';
+  const VERSION = '8.14.240';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6401,6 +6401,68 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
 
     return rows.map((row) => row.map(historyCsvCell).join(',')).join('\r\n');
+  }
+  /* ==========================================================================
+   * 3c. RACE HISTORY CHART
+   * ========================================================================== */
+  // Geometry for the flat WPM-versus-target chart in the LOG view. The panel
+  // draws it; this function stays pure so the unit test can check the scale and
+  // the points without a browser.
+  function historyChartSeries(rows, width = 420, height = 104, pad = 10) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm)))
+      .slice(-CONFIG.historySize);
+    const w = Math.max(120, Number(width) || 420);
+    const h = Math.max(40, Number(height) || 104);
+    const p = Math.max(4, Math.min(24, Number(pad) || 10));
+
+    if (!list.length) {
+      return { rows: 0, min: 0, max: 0, wpm: [], target: [], wpmPath: '', targetPath: '' };
+    }
+
+    const values = [];
+    for (const row of list) {
+      values.push(Number(row.wpm));
+      if (Number.isFinite(Number(row.target)) && Number(row.target) > 0) {
+        values.push(Number(row.target));
+      }
+    }
+    let min = Math.floor(Math.min(...values) - 4);
+    let max = Math.ceil(Math.max(...values) + 4);
+    if (max - min < 8) {
+      const middle = (min + max) / 2;
+      min = Math.floor(middle - 4);
+      max = Math.ceil(middle + 4);
+    }
+    const span = max - min || 1;
+    const xAt = (index) => p + (list.length === 1
+      ? (w - p * 2) / 2
+      : (index * (w - p * 2)) / (list.length - 1));
+    const yAt = (value) => h - p - ((Number(value) - min) / span) * (h - p * 2);
+    const path = (key) => {
+      let out = '';
+      let open = false;
+      list.forEach((row, index) => {
+        const value = Number(row[key]);
+        if (!Number.isFinite(value) || (key === 'target' && value <= 0)) { open = false; return; }
+        out += `${open ? 'L' : 'M'}${xAt(index).toFixed(1)} ${yAt(value).toFixed(1)} `;
+        open = true;
+      });
+      return out.trim();
+    };
+    return {
+      rows: list.length,
+      min,
+      max,
+      wpm: list.map((row, index) => ({ x: xAt(index), y: yAt(row.wpm), value: row.wpm })),
+      target: list.map((row, index) => ({
+        x: xAt(index),
+        y: Number(row.target) > 0 ? yAt(row.target) : null,
+        value: Number(row.target),
+      })),
+      wpmPath: path('wpm'),
+      targetPath: path('target'),
+    };
   }
 /* =============================================================================
  * 35. CALENDARIO
@@ -13008,6 +13070,11 @@ function dayCurveAt(at = Date.now()) {
 
         /* ---------- history -------------------------------------------------- */
         .hist { margin-top: 8px; }
+        .hist-chart { display: block; width: 100%; height: 104px; margin: 2px 0 4px; border-top: 1px solid rgba(255, 255, 255, .10); border-bottom: 1px solid rgba(255, 255, 255, .10); }
+        .hist-chart-key { display: flex; gap: 12px; justify-content: flex-end; margin-bottom: 5px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim-2); }
+        .hist-chart-key span::before { content: ''; display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: 3px; background: var(--dim); }
+        .hist-chart-key .is-wpm::before { background: var(--acc); }
+        .hist-chart-key .is-target::before { height: 0; border-top: 1px dashed var(--dim); background: none; }
         .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim-2); }
         .hist-head span:not(:first-child), .hist-row b { text-align: right; }
@@ -13015,7 +13082,7 @@ function dayCurveAt(at = Date.now()) {
         .hist-row:hover { background: rgba(255, 255, 255, .035); transform: translateX(1px); }
         .hist-row span { font-size: 9.5px; color: var(--dim); }
         .hist-row b { font-size: 11px; font-weight: 600; color: var(--ink-2); }
-        .hist-row:first-child b { color: var(--ink); text-shadow: 0 0 12px color-mix(in srgb, var(--acc) 30%, transparent); }
+        .hist-row:first-child b { color: var(--ink); }
         .hist-row:first-child span { color: var(--acc); }
         .hist-row .dev { font-size: 10px; color: var(--dim-2); }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
@@ -16381,6 +16448,8 @@ function dayCurveAt(at = Date.now()) {
       status: pick('[data-field="status"]'),
 
       history: pick('[data-field="history"]'),
+      historyChart: pick('[data-field="historyChart"]'),
+      historyChartKey: pick('[data-field="historyChartKey"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
@@ -19300,9 +19369,62 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
+  // Flat line chart: the real WPM is solid, the race target is dashed. A user
+  // opens LOG to see whether the plan holds, not to read ten rows of numbers.
+  function paintHistoryChart() {
+    const canvas = panel.refs && panel.refs.historyChart;
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const key = panel.refs && panel.refs.historyChartKey;
+    canvas.style.display = 'block';
+    if (key) key.style.display = 'flex';
+    const width = Math.max(220, Math.round(canvas.clientWidth || 420));
+    const height = 104;
+    const ratio = Math.max(1, Math.min(3, Number(canvas.ownerDocument.defaultView.devicePixelRatio) || 1));
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const series = historyChartSeries(raceHistory, width, height, 12);
+    if (!series.rows) {
+      // An empty LOG keeps the old height: the chart appears with the first race.
+      canvas.style.display = 'none';
+      if (key) key.style.display = 'none';
+      return;
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,.10)';
+    for (let i = 0; i < 3; i += 1) {
+      const y = 12 + (i * (height - 24)) / 2;
+      ctx.beginPath();
+      ctx.moveTo(12, y);
+      ctx.lineTo(width - 12, y);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#7cc7ff';
+    ctx.beginPath();
+    ctx.stroke(new Path2D(series.wpmPath));
+    if (series.targetPath) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#8a93a2';
+      ctx.stroke(new Path2D(series.targetPath));
+      ctx.restore();
+    }
+    ctx.fillStyle = '#8a93a2';
+    ctx.font = '9px sans-serif';
+    ctx.fillText(String(series.max), 12, 9);
+    ctx.fillText(String(series.min), 12, height - 2);
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
+    paintHistoryChart();
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
     const ownerDoc = box.ownerDocument;
@@ -19997,6 +20119,8 @@ function dayCurveAt(at = Date.now()) {
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
                 <div class="card-h"><span class="card-t">Last 10 races</span><span class="card-s">place · xp · wpm</span></div>
                 <div class="hist">
+                  <canvas class="hist-chart" data-field="historyChart" width="420" height="104" role="img" aria-label="Recent race WPM against the target"></canvas>
+                  <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">
