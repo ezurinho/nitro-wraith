@@ -331,6 +331,15 @@
     return Math.max(current, ceilingForTarget(top, goal, floor, max));
   }
 
+  // The race needs its own headroom even when the saved cap came from an older
+  // account read. A cap of 145 under a 217 target plans 143 and the governor
+  // holds every key there, no matter what the panel says.
+  function raceCeilingFor(cap, target) {
+    const current = Math.max(0, wpmInt(cap) || 0);
+    const goal = Math.round(Number(target) || 0);
+    return goal > 0 ? Math.max(current, goal + 3) : current;
+  }
+
   // The key clock is absolute. The next press is due one interval after the
   // previous due time, not one interval after the previous sleep. The press and
   // the DOM reads cost real time, so a relative sleep added about 30 ms to every
@@ -561,12 +570,16 @@
   // occasional rather than the norm. Whole integers only.
   function accuracyOffsetFor(roll) {
     const value = clamp(Number(roll), 0, 0.999999);
-    if (value < 0.06) return -4;
-    if (value < 0.18) return -2;
-    if (value < 0.54) return -1;
-    if (value < 0.78) return 0;
-    if (value < 0.94) return 1;
-    if (value < 0.96) return 2;
+    // Center 96.5, so this table lands 93-100 with a mean near 97 and most
+    // races at 96-99. The low tail is rare and 100 appears often enough to
+    // show in a short history.
+    if (value < 0.02) return -4;
+    if (value < 0.05) return -3;
+    if (value < 0.13) return -2;
+    if (value < 0.33) return -1;
+    if (value < 0.60) return 0;
+    if (value < 0.82) return 1;
+    if (value < 0.94) return 2;
     if (value < 0.99) return 3;
     return 4;
   }

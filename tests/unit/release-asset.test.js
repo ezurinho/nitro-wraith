@@ -28,6 +28,13 @@ test('the built asset matches its tag and keeps the cap over the target', () => 
   assert.match(run.stdout, new RegExp(`user.js ${version.replace(/\./g, '\\.')}`));
 });
 
+test('the built asset carries the race ceiling and the frame grace', () => {
+  const source = fs.readFileSync(SCRIPT, 'utf8');
+  assert.match(source, /function raceCeilingFor\(/);
+  assert.match(source, /keyUpdateGraceMs/);
+  assert.match(source, /nta:paceTrace/);
+});
+
 test('a userscript from another version fails the release', () => {
   const dir = fixture('nitro-wraith.user.js',
     `// ==UserScript==\n// @version      8.14.1\n// ==/UserScript==\n`);

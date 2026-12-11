@@ -498,7 +498,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     wpm: { min: 0, max: 0, hardCap: 120 },
     // Reward floor is 96%: the game pays no accuracy bonus from 0 to 95%. The
     // band itself is derived from the account average and its last races.
-    accuracy: { min: 88, max: 98 },
+    accuracy: { min: 93, max: 100 },
     sessions: 10,
 
     // Auto-calibration of the balanced profile against the account's real
@@ -815,6 +815,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     startLagMaxMs: 800,    // cap on the start-line correction when the clock opens
     idleLimit: 40,
     stallLimit: 15,        // correct keys in a row without progress => possible lock
+    keyUpdateGraceMs: 120,
     stallGraceMs: 6000,    // how long to keep trying without progress
     stallGiveUpMs: 30000,  // no progress and no DQ: stop the bot, do not abandon a live race
 
@@ -2693,6 +2694,15 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Math.max(current, ceilingForTarget(top, goal, floor, max));
   }
 
+  // The race needs its own headroom even when the saved cap came from an older
+  // account read. A cap of 145 under a 217 target plans 143 and the governor
+  // holds every key there, no matter what the panel says.
+  function raceCeilingFor(cap, target) {
+    const current = Math.max(0, wpmInt(cap) || 0);
+    const goal = Math.round(Number(target) || 0);
+    return goal > 0 ? Math.max(current, goal + 3) : current;
+  }
+
   // The key clock is absolute. The next press is due one interval after the
   // previous due time, not one interval after the previous sleep. The press and
   // the DOM reads cost real time, so a relative sleep added about 30 ms to every
@@ -2923,12 +2933,16 @@ All of this only aims at believable statistics. It is your call and your risk.
   // occasional rather than the norm. Whole integers only.
   function accuracyOffsetFor(roll) {
     const value = clamp(Number(roll), 0, 0.999999);
-    if (value < 0.06) return -4;
-    if (value < 0.18) return -2;
-    if (value < 0.54) return -1;
-    if (value < 0.78) return 0;
-    if (value < 0.94) return 1;
-    if (value < 0.96) return 2;
+    // Center 96.5, so this table lands 93-100 with a mean near 97 and most
+    // races at 96-99. The low tail is rare and 100 appears often enough to
+    // show in a short history.
+    if (value < 0.02) return -4;
+    if (value < 0.05) return -3;
+    if (value < 0.13) return -2;
+    if (value < 0.33) return -1;
+    if (value < 0.60) return 0;
+    if (value < 0.82) return 1;
+    if (value < 0.94) return 2;
     if (value < 0.99) return 3;
     return 4;
   }
@@ -4145,8 +4159,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Long and fast races cost a point: a human loses accuracy as the text and
     // the pace stretch, instead of printing the same number every race.
     const long = Number(session && session.total) > 450;
-    const fast = sessionTargetWpm() >= 150;
-    return clamp(goal - (long ? 1 : 0) - (fast ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
+    return clamp(goal - (long ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
   }
 
   function pinRaceTarget(wpm, accuracy) {
@@ -4162,6 +4175,11 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function rollRaceDrift() {
+    // A saved cap from an older read can sit under this session target. Raise
+    // it before the plan is fixed: the governor reads the same number.
+    const targetWpm = sessionTargetWpm();
+    CONFIG.wpm.hardCap = raceCeilingFor(CONFIG.wpm.hardCap, targetWpm);
+    CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
     // Most races stay within ±2 WPM of the ramp point. A short dip and now and
     // then a slower race are part of a human session; both scale with speed.
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
@@ -11164,6 +11182,7 @@ function dayCurveAt(at = Date.now()) {
     // value, not to the end of the last sleep, so the press and the DOM reads
     // count inside the cadence instead of on top of it.
     let keyClockAt = 0;
+    let lastKeySentAt = 0;
 
     while (!session.stopped) {
       await waitWhilePaused();
@@ -11293,9 +11312,15 @@ function dayCurveAt(at = Date.now()) {
       // out: you keep retrying and wait for the result or the DQ modal.
       if (expectedAfter >= 0) {
         if (index < expectedAfter) {
-          if (!blockedSince) {
-            blockedSince = Date.now();
-            log('The race is not accepting keys; giving it a few seconds before calling it finished.');
+          // React updates typedIndex after handleKeyPress returns. A missing
+          // index right after the press is a pending frame, not a blocked
+          // race. Without this grace the loop counted a stall every few keys
+          // and slept 400 ms, which is the missing 30 ms per key.
+          if (!blockedSince) blockedSince = Date.now();
+          if (Date.now() - blockedSince < CONFIG.keyUpdateGraceMs) {
+            await preciseSleep(6);
+            expectedAfter = -1;
+            continue;
           }
 
           stalls++;
@@ -11413,7 +11438,8 @@ function dayCurveAt(at = Date.now()) {
       // maintains the rhythm when the tab is hidden. The plan is absolute: the
       // press and the two DOM reads below take about 30 ms and belong inside the
       // interval, not on top of it.
-      const keyPlan = nextKeyPlan(keyClockAt, nextDelay(content, index));
+      const gap = nextDelay(content, index);
+      const keyPlan = nextKeyPlan(keyClockAt, gap);
       keyClockAt = keyPlan.due;
       if (keyPlan.wait > 0) await preciseSleep(keyPlan.wait);
 
@@ -11452,6 +11478,9 @@ function dayCurveAt(at = Date.now()) {
 
       const expected = freshContent[freshIndex];
       const fail = rollError(freshContent);
+      const sentAt = Date.now();
+      const realGap = lastKeySentAt ? sentAt - lastKeySentAt : 0;
+      lastKeySentAt = sentAt;
 
       // If the component rejects the call (instance dead, method changed) the key is not
       // counted: if not, the WPM of the panel invents letters that the game never saw.
@@ -11475,6 +11504,10 @@ function dayCurveAt(at = Date.now()) {
         expectedAfter = freshIndex + 1;
       }
       noteKeystroke(!fail);
+
+      if (disk.get('nta:paceTrace') === '1') {
+        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
+      }
 
       logProgress();
 

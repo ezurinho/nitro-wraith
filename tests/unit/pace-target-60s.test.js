@@ -277,7 +277,7 @@ for (const [averageWpm, topWpm] of [[45, 62], [135, 230], [145, 230], [228, 230]
 // reads. A relative sleep added those 30 ms on top of the plan: a 217 target
 // typed at about 143 WPM. The virtual clock below runs the same planner as the
 // loop and keeps the key cost inside the interval.
-const keyClock = loadFragment('24-pace.js', ['nextKeyPlan'], { clamp, wpmInt });
+const keyClock = loadFragment('24-pace.js', ['nextKeyPlan', 'raceCeilingFor'], { clamp, wpmInt });
 test('the absolute key clock reaches 217 with 30 ms of key cost', () => {
   const delay = 60000 / (217 * 5);
   let due = 0;
@@ -291,6 +291,12 @@ test('the absolute key clock reaches 217 with 30 ms of key cost', () => {
   }
   const wpm = (keys / 5) / ((now - 1000) / 60000);
   assert.ok(Math.abs(wpm - 217) <= 5, `target 217, emitted ${wpm.toFixed(1)}`);
+});
+
+test('a stale saved cap cannot hold the race under its target', () => {
+  assert.equal(keyClock.raceCeilingFor(145, 217), 220);
+  assert.equal(keyClock.raceCeilingFor(230, 217), 230);
+  assert.equal(keyClock.raceCeilingFor(0, 59), 62);
 });
 
 test('a stall over two keys drops the debt instead of repaying it', () => {

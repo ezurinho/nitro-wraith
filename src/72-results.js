@@ -976,6 +976,7 @@
     // value, not to the end of the last sleep, so the press and the DOM reads
     // count inside the cadence instead of on top of it.
     let keyClockAt = 0;
+    let lastKeySentAt = 0;
 
     while (!session.stopped) {
       await waitWhilePaused();
@@ -1105,9 +1106,15 @@
       // out: you keep retrying and wait for the result or the DQ modal.
       if (expectedAfter >= 0) {
         if (index < expectedAfter) {
-          if (!blockedSince) {
-            blockedSince = Date.now();
-            log('The race is not accepting keys; giving it a few seconds before calling it finished.');
+          // React updates typedIndex after handleKeyPress returns. A missing
+          // index right after the press is a pending frame, not a blocked
+          // race. Without this grace the loop counted a stall every few keys
+          // and slept 400 ms, which is the missing 30 ms per key.
+          if (!blockedSince) blockedSince = Date.now();
+          if (Date.now() - blockedSince < CONFIG.keyUpdateGraceMs) {
+            await preciseSleep(6);
+            expectedAfter = -1;
+            continue;
           }
 
           stalls++;
@@ -1225,7 +1232,8 @@
       // maintains the rhythm when the tab is hidden. The plan is absolute: the
       // press and the two DOM reads below take about 30 ms and belong inside the
       // interval, not on top of it.
-      const keyPlan = nextKeyPlan(keyClockAt, nextDelay(content, index));
+      const gap = nextDelay(content, index);
+      const keyPlan = nextKeyPlan(keyClockAt, gap);
       keyClockAt = keyPlan.due;
       if (keyPlan.wait > 0) await preciseSleep(keyPlan.wait);
 
@@ -1264,6 +1272,9 @@
 
       const expected = freshContent[freshIndex];
       const fail = rollError(freshContent);
+      const sentAt = Date.now();
+      const realGap = lastKeySentAt ? sentAt - lastKeySentAt : 0;
+      lastKeySentAt = sentAt;
 
       // If the component rejects the call (instance dead, method changed) the key is not
       // counted: if not, the WPM of the panel invents letters that the game never saw.
@@ -1287,6 +1298,10 @@
         expectedAfter = freshIndex + 1;
       }
       noteKeystroke(!fail);
+
+      if (disk.get('nta:paceTrace') === '1') {
+        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
+      }
 
       logProgress();
 

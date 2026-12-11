@@ -1177,8 +1177,7 @@
     // Long and fast races cost a point: a human loses accuracy as the text and
     // the pace stretch, instead of printing the same number every race.
     const long = Number(session && session.total) > 450;
-    const fast = sessionTargetWpm() >= 150;
-    return clamp(goal - (long ? 1 : 0) - (fast ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
+    return clamp(goal - (long ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
   }
 
   function pinRaceTarget(wpm, accuracy) {
@@ -1194,6 +1193,11 @@
   }
 
   function rollRaceDrift() {
+    // A saved cap from an older read can sit under this session target. Raise
+    // it before the plan is fixed: the governor reads the same number.
+    const targetWpm = sessionTargetWpm();
+    CONFIG.wpm.hardCap = raceCeilingFor(CONFIG.wpm.hardCap, targetWpm);
+    CONFIG.guard.maxWpmLegit = CONFIG.wpm.hardCap;
     // Most races stay within ±2 WPM of the ramp point. A short dip and now and
     // then a slower race are part of a human session; both scale with speed.
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
