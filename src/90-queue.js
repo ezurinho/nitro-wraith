@@ -3656,7 +3656,6 @@
         'color:#dfe9e3',
         'font:600 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif',
         'letter-spacing:.01em',
-        'box-shadow:0 8px 28px rgba(0,0,0,.38)',
         'pointer-events:none',
       ].join(';');
       notice.textContent = text;
@@ -3699,7 +3698,6 @@
         'color:#eaf2ee',
         'font:600 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif',
         'letter-spacing:.01em',
-        'box-shadow:0 8px 28px rgba(0,0,0,.38)',
         'pointer-events:none',
       ].join(';');
       const title = document.createElement('div');
