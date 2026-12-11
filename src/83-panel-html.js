@@ -119,7 +119,6 @@
                   <div class="row cycle-row secondary" title="Dead time between races: median and best gap from the end of one race to the first key of the next"><span>cycle</span><b data-field="cycle">—</b></div>
                   <div class="row xp-break-row secondary" title="Last race XP split into place, speed, accuracy and session or other bonuses"><span>xp/race</span><b data-field="xpBreak">—</b></div>
                   <div class="row session-row" style="display:none" title="Site session token: time left before it expires. The queue renews it on the garage, between races"><span>login</span><b data-field="sessionLeft">—</b></div>
-                  <div class="row trim-row" style="display:none"><span>trim</span><b data-field="trim">—</b></div>
                   <div class="row hud-row" style="display:none" title="The WPM Nitro Type itself is printing right now, next to the hard ceiling"><span>game</span><b data-field="hud">—</b></div>
                   <div class="row result-row" style="display:none" title="Place and prize of the last race, read from the game's own race result"><span>result</span><b data-field="result">—</b></div>
                   <div class="row clock-row" style="display:none" title="The precise clock could not start (the site's CSP blocked the Worker). In a background tab the browser slows page timers down and typing can stall long enough for a disqualification."><span>clock</span><b data-field="clock">page</b></div>
@@ -591,6 +590,7 @@
             <span data-field="footCap">cap 120</span>
             <span class="hint" data-field="footHint">Alt+S stop</span>
           </div>
+          <div class="made">made by ezur</div>
         </div>
         <div class="actions">
           <button class="toggle" type="button">Pause</button>

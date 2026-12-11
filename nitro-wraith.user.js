@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.220
+// @version      8.14.221
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.220';
+  const VERSION = '8.14.221';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2693,6 +2693,22 @@ All of this only aims at believable statistics. It is your call and your risk.
     const goal = Math.round(Number(target) || 0);
     if (!(goal > 0)) return current;
     return Math.max(current, ceilingForTarget(top, goal, floor, max, share));
+  }
+
+  // The key clock is absolute. The next press is due one interval after the
+  // previous due time, not one interval after the previous sleep. The press and
+  // the DOM reads cost real time, so a relative sleep added about 30 ms to every
+  // key and the race landed far under its target. A debt over two intervals is
+  // dropped: a stalled tab must not burst to repay it.
+  function nextKeyPlan(lastKeyAt, delay, now = Date.now(), maxDebt = 2) {
+    const at = Number(now);
+    const gap = Math.max(1, Number(delay) || 1);
+    const last = Number(lastKeyAt) > 0 ? Number(lastKeyAt) : at;
+    const due = last + gap;
+    if (due < at - gap * Math.max(1, Number(maxDebt) || 2)) {
+      return { due: at, wait: 0, late: true };
+    }
+    return { due, wait: Math.max(0, due - at), late: false };
   }
 
   // The saved ceiling keeps the top it came from, so a reload derives the cap
@@ -7084,6 +7100,19 @@ function dayCurveAt(at = Date.now()) {
   /* ==========================================================================
    * 5. STATE
    * ========================================================================== */
+  // The old relative clock ignored about 30 ms per key, so a trim learned by
+  // that clock overcorrects the fixed one. Drop it once, then let the next race
+  // write a fresh correction.
+  const TRIM_CLOCK_FIX = 'ntQueue:trimClockFix';
+  function trimAfterClockFix() {
+    if (disk.get(TRIM_CLOCK_FIX)) {
+      return clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1);
+    }
+    disk.remove(KEYS.trim);
+    disk.set(TRIM_CLOCK_FIX, '1');
+    return 1;
+  }
+
   const session = {
     // Fixed: there is no other mode. Any old value left on disk is ignored,
     // and nothing writes it again.
@@ -7198,7 +7227,7 @@ function dayCurveAt(at = Date.now()) {
     raceWpmDrift: 0,
     raceAccDrift: 0,
     raceAccPhase: 0,
-    trim: clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1),
+    trim: trimAfterClockFix(),
     // Pace correction closes with the model WPM. The official WPM for the same
     // race may arrive later: the starting point is saved to recalculate it, not
     // to stack a second correction on the first.
@@ -8448,6 +8477,7 @@ function dayCurveAt(at = Date.now()) {
    * 9. LOGS
    * ========================================================================== */
   function logStart() {
+    log('NITRO WRAITH · made by ezur');
     log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
     log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${accInt(sessionTargetAccuracy())}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
     log(`LEGIT pace · ${Math.round(baseDelay())} ms/char base · trim x${Math.round(session.trim * 100)}% · mode AUTO`);
@@ -11135,6 +11165,10 @@ function dayCurveAt(at = Date.now()) {
     let stallNoted = false;
     let expectedAfter = -1;
     let lastProgressAt = Date.now();
+    // Absolute due time of the last key. The loop adds the interval to this
+    // value, not to the end of the last sleep, so the press and the DOM reads
+    // count inside the cadence instead of on top of it.
+    let keyClockAt = 0;
 
     while (!session.stopped) {
       await waitWhilePaused();
@@ -11380,9 +11414,13 @@ function dayCurveAt(at = Date.now()) {
         continue;
       }
 
-      // The cadence goes through the Worker's clock: it is the only thing that maintains the
-      // rhythm when the tab is hidden.
-      await preciseSleep(nextDelay(content, index));
+      // The cadence goes through the Worker's clock: it is the only thing that
+      // maintains the rhythm when the tab is hidden. The plan is absolute: the
+      // press and the two DOM reads below take about 30 ms and belong inside the
+      // interval, not on top of it.
+      const keyPlan = nextKeyPlan(keyClockAt, nextDelay(content, index));
+      keyClockAt = keyPlan.due;
+      if (keyPlan.wait > 0) await preciseSleep(keyPlan.wait);
 
       // Hard ceiling: if this race is running faster than CONFIG.wpm.hardCap, hold
       // here until its average is legal again. At the calibrated account pace this
@@ -12211,17 +12249,27 @@ function dayCurveAt(at = Date.now()) {
           to   { opacity: 1; transform: none; }
         }
 
-        /* Corner grip: grows and shrinks the panel like a window. */
+        /* Corner grip: a flat corner mark, always above the actions bar. */
         .grip {
           position: absolute;
-          right: 2px; bottom: 2px;
-          width: 16px; height: 16px;
+          right: 3px; bottom: 3px;
+          z-index: 30;
+          width: 20px; height: 20px;
           cursor: nwse-resize;
           touch-action: none;
-          border-radius: 0 0 12px 0;
-          opacity: .7;
-          background:
-            linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--dim) 55%, transparent) 45% 55%, transparent 55% 70%, color-mix(in srgb, var(--dim) 55%, transparent) 70% 80%, transparent 80%);
+          pointer-events: auto;
+          border-radius: 0 0 10px 0;
+          opacity: .85;
+          background: transparent;
+          border-right: 2px solid var(--dim);
+          border-bottom: 2px solid var(--dim);
+        }
+        .made {
+          padding: 7px 11px 0;
+          text-align: right;
+          font: 600 9px/1.2 var(--font-ui);
+          letter-spacing: .04em;
+          color: var(--dim-2);
         }
         .grip:hover, .grip:focus-visible { opacity: 1; }
         .grip:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
@@ -12654,7 +12702,7 @@ function dayCurveAt(at = Date.now()) {
         /* ---------- body: rail + views --------------------------------------- */
         .main { display: flex; flex: 1 1 auto; min-height: 0; align-items: stretch; gap: 0; border-top: 1px solid var(--line); }
         .head, .chips-row, .context-banner, .race-line, .foot, .actions { flex: none; }
-        .rail { position: relative; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 9px 6px; border-right: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .02), transparent); }
+        .rail { position: relative; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 9px 6px; border-right: 1px solid var(--line); background: transparent; }
         .rail-btn { all: unset; position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; cursor: pointer; color: var(--dim-2); transition: color .18s ease, transform .12s ease; }
         .rail-btn:hover { color: var(--acc-2); }
         .rail-btn:active { transform: scale(.9); }
@@ -12663,7 +12711,7 @@ function dayCurveAt(at = Date.now()) {
         .rail-btn::after { content: attr(data-label); position: absolute; left: calc(100% + 7px); top: 50%; z-index: 6; padding: 4px 7px; border-radius: 6px; white-space: nowrap; pointer-events: none; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); background: var(--bg-hi); border: 1px solid var(--line-strong); box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .9); opacity: 0; transform: translate(-3px, -50%); transition: opacity .16s ease, transform .16s ease; }
         .rail-btn:hover::after, .rail-btn:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
         /* The rail slider: a square with glow that travels on a spring. */
-        .rail-glide { position: absolute; left: 6px; top: 9px; width: 30px; height: 30px; border-radius: 9px; background: var(--acc-dim); border: 1px solid var(--line-strong); box-shadow: 0 0 16px -6px var(--acc), inset 0 0 12px -6px var(--acc); transition: transform .34s cubic-bezier(.34, 1.4, .5, 1); transition: transform .34s linear(0, 0.32 14%, 0.82 28%, 1.06 44%, 1.02 58%, 0.995 72%, 1); pointer-events: none; }
+        .rail-glide { position: absolute; left: 6px; top: 9px; width: 30px; height: 30px; border-radius: 9px; background: var(--acc-dim); border: 1px solid var(--line-strong); transition: transform .2s linear; pointer-events: none; }
         .rail[data-index="1"] .rail-glide { transform: translateY(32px); }
         .rail[data-index="2"] .rail-glide { transform: translateY(64px); }
         .rail[data-index="3"] .rail-glide { transform: translateY(96px); }
@@ -13085,11 +13133,11 @@ function dayCurveAt(at = Date.now()) {
         .spark[data-empty="1"] { display: none; }
 
         .actions { display: flex; gap: 6px; padding: 0 11px 11px; }
-        .toggle { all: unset; flex: 1 1 auto; padding: 9px 0; text-align: center; border-radius: 9px; cursor: pointer; font: 800 9.5px/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 10%, transparent)); border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); transition: filter .15s ease, transform .1s ease, box-shadow .25s ease; }
+        .toggle { all: unset; flex: 1 1 auto; padding: 9px 0; text-align: center; border-radius: 9px; cursor: pointer; font: 800 9.5px/1 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--ink); background: var(--acc-dim); border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent); transition: filter .15s ease, transform .1s ease; }
         .toggle:hover { filter: brightness(1.16); box-shadow: 0 0 20px -8px var(--acc), inset 0 1px 0 rgba(255, 255, 255, .12); }
         .toggle:active { transform: translateY(1px); }
         .panel[data-state="paused"] .toggle { color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 30%, transparent), color-mix(in srgb, var(--acc) 14%, transparent)); border-color: color-mix(in srgb, var(--acc) 50%, transparent); }
-        .stop { all: unset; flex: none; display: grid; place-items: center; padding: 9px 14px; border-radius: 9px; cursor: pointer; font: 800 9.5px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-bad); background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 18%, transparent), color-mix(in srgb, var(--bad) 8%, transparent)); border: 1px solid color-mix(in srgb, var(--bad) 32%, transparent); transition: filter .15s ease, transform .1s ease, color .2s ease, background .2s ease, border-color .2s ease; }
+        .stop { all: unset; flex: none; display: grid; place-items: center; padding: 9px 14px; border-radius: 9px; cursor: pointer; font: 800 9.5px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-bad); background: color-mix(in srgb, var(--bad) 12%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 32%, transparent); transition: filter .15s ease, transform .1s ease, color .2s ease, background .2s ease, border-color .2s ease; }
         .stop:hover { filter: brightness(1.16); box-shadow: 0 0 20px -9px var(--bad); }
         .stop:active { transform: translateY(1px); }
         .stop[data-pending="true"] { color: var(--ink-warn); background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 24%, transparent), color-mix(in srgb, var(--warn) 12%, transparent)); border-color: color-mix(in srgb, var(--warn) 42%, transparent); }
@@ -13111,11 +13159,7 @@ function dayCurveAt(at = Date.now()) {
           width: 330px;
           background: var(--bg-hi);
           border-radius: 12px;
-          box-shadow:
-            0 30px 60px -28px rgba(0, 0, 0, .98),
-            0 10px 22px -18px rgba(0, 0, 0, .85),
-            0 0 0 1px rgba(0, 0, 0, .7),
-            inset 0 1px 0 rgba(255, 255, 255, .07);
+          box-shadow: 0 0 0 1px rgba(0, 0, 0, .7);
           font-family: var(--font-ui);
         }
         .head { gap: 7px; padding: 10px 11px 8px; }
@@ -14797,7 +14841,9 @@ function dayCurveAt(at = Date.now()) {
     ramp: sessionRampWpm(),
     rampFrom: sessionPaceStart(),
     rampRaces: CONFIG.calibration.rampRaces,
-    drift: Number(session.raceWpmDrift) || 0,
+    // The race row prints planned + drift; report the same integer the panel
+    // shows so the two values cannot disagree by one rounding step.
+    drift: raceWpm() - plannedRaceWpm(),
     accDrift: Number(session.raceAccDrift) || 0,
   });
   window.__ntaDebug.raceWpmFor = (base, drift) => raceWpmAt(base, drift);
@@ -16262,8 +16308,7 @@ function dayCurveAt(at = Date.now()) {
       dqRow: pick('.dq-row'),
       dq: pick('[data-field="dq"]'),
       status: pick('[data-field="status"]'),
-      trimRow: pick('.trim-row'),
-      trim: pick('[data-field="trim"]'),
+
       history: pick('[data-field="history"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
@@ -18831,13 +18876,6 @@ function dayCurveAt(at = Date.now()) {
       setText(panel.refs.breakLeft, untilBreak > 0 ? `in ${untilBreak}` : '—');
     }
 
-    // Autocalibration is only shown once it has moved: at 1.00 it contributes
-    // nothing and takes a row.
-    const trimmed = Math.abs(session.trim - 1) >= 0.005;
-    setDisplay(panel.refs.trimRow, trimmed);
-    if (trimmed) setText(panel.refs.trim, `x${Math.round(session.trim * 100)}%`);
-
-
     // Disqualification streak: only appears when there is one. It is the reason
     // the bot stops only after two in a row.
     const dqStreak = session.dqStreak | 0;
@@ -19833,7 +19871,6 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row cycle-row secondary" title="Dead time between races: median and best gap from the end of one race to the first key of the next"><span>cycle</span><b data-field="cycle">—</b></div>
                   <div class="row xp-break-row secondary" title="Last race XP split into place, speed, accuracy and session or other bonuses"><span>xp/race</span><b data-field="xpBreak">—</b></div>
                   <div class="row session-row" style="display:none" title="Site session token: time left before it expires. The queue renews it on the garage, between races"><span>login</span><b data-field="sessionLeft">—</b></div>
-                  <div class="row trim-row" style="display:none"><span>trim</span><b data-field="trim">—</b></div>
                   <div class="row hud-row" style="display:none" title="The WPM Nitro Type itself is printing right now, next to the hard ceiling"><span>game</span><b data-field="hud">—</b></div>
                   <div class="row result-row" style="display:none" title="Place and prize of the last race, read from the game's own race result"><span>result</span><b data-field="result">—</b></div>
                   <div class="row clock-row" style="display:none" title="The precise clock could not start (the site's CSP blocked the Worker). In a background tab the browser slows page timers down and typing can stall long enough for a disqualification."><span>clock</span><b data-field="clock">page</b></div>
@@ -20305,6 +20342,7 @@ function dayCurveAt(at = Date.now()) {
             <span data-field="footCap">cap 120</span>
             <span class="hint" data-field="footHint">Alt+S stop</span>
           </div>
+          <div class="made">made by ezur</div>
         </div>
         <div class="actions">
           <button class="toggle" type="button">Pause</button>

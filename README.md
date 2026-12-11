@@ -2,22 +2,16 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.220-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.220) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.221-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.221) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.220](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.220)** · 2026-12-11
+**[8.14.221](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.221)** · 2026-12-11
 
-- Check the published version and cap on every release.
-- Keep the cap on the account top.
-- Keep the pacer on target across seeds.
-- Keep the pacer on target for every lesson shape.
-- Cache copyContainer and React fiber key in 40-dom.
-- Check element connection and ownerDocument view in isVisible.
-- Apply the cap share and repair an impossible target.
-- Keep the saved ceiling on the account top.
-- Keep the speed cap above the session target.
+- Type on an absolute key clock and drop the stale trim.
+- Drag the panel from its corner and keep the size.
+- Ship only the userscript and its meta file.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -28,18 +22,7 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 2. Open [nitro-wraith.user.js](https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js) and confirm the install.
 3. Open Nitro Type and sign in. The race panel appears in the bottom-left; the garage queue appears in the bottom-right.
 
-The optional `NITRO-WRAITH-Launcher.exe` writes the current userscript to `%LOCALAPPDATA%\Nitro Wraith`, opens the install page and then opens Nitro Type. It does not install anything silently. The release also carries `nitro-wraith.meta.js` and `SHA256SUMS.txt`; verify the files before running them. The launcher is unsigned, so SmartScreen may warn.
-
-### Launcher options
-
-The launcher accepts these flags:
-
-- `--no-open` writes the userscript and exits without opening a dialog or browser.
-- `--status-file PATH` writes a JSON status report to `PATH`.
-
-```bat
-NITRO-WRAITH-Launcher.exe --no-open --status-file %TEMP%\nitro-wraith.json
-```
+The release carries only `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe` to install: Tampermonkey updates the script from the meta file. Verify the files with `SHA256SUMS.txt` before you install them.
 
 ## Run from source
 

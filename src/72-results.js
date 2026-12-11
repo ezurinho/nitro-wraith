@@ -972,6 +972,10 @@
     let stallNoted = false;
     let expectedAfter = -1;
     let lastProgressAt = Date.now();
+    // Absolute due time of the last key. The loop adds the interval to this
+    // value, not to the end of the last sleep, so the press and the DOM reads
+    // count inside the cadence instead of on top of it.
+    let keyClockAt = 0;
 
     while (!session.stopped) {
       await waitWhilePaused();
@@ -1217,9 +1221,13 @@
         continue;
       }
 
-      // The cadence goes through the Worker's clock: it is the only thing that maintains the
-      // rhythm when the tab is hidden.
-      await preciseSleep(nextDelay(content, index));
+      // The cadence goes through the Worker's clock: it is the only thing that
+      // maintains the rhythm when the tab is hidden. The plan is absolute: the
+      // press and the two DOM reads below take about 30 ms and belong inside the
+      // interval, not on top of it.
+      const keyPlan = nextKeyPlan(keyClockAt, nextDelay(content, index));
+      keyClockAt = keyPlan.due;
+      if (keyPlan.wait > 0) await preciseSleep(keyPlan.wait);
 
       // Hard ceiling: if this race is running faster than CONFIG.wpm.hardCap, hold
       // here until its average is legal again. At the calibrated account pace this

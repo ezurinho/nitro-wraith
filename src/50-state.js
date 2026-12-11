@@ -2,6 +2,19 @@
   /* ==========================================================================
    * 5. STATE
    * ========================================================================== */
+  // The old relative clock ignored about 30 ms per key, so a trim learned by
+  // that clock overcorrects the fixed one. Drop it once, then let the next race
+  // write a fresh correction.
+  const TRIM_CLOCK_FIX = 'ntQueue:trimClockFix';
+  function trimAfterClockFix() {
+    if (disk.get(TRIM_CLOCK_FIX)) {
+      return clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1);
+    }
+    disk.remove(KEYS.trim);
+    disk.set(TRIM_CLOCK_FIX, '1');
+    return 1;
+  }
+
   const session = {
     // Fixed: there is no other mode. Any old value left on disk is ignored,
     // and nothing writes it again.
@@ -116,7 +129,7 @@
     raceWpmDrift: 0,
     raceAccDrift: 0,
     raceAccPhase: 0,
-    trim: clamp(parseFloat(disk.get(KEYS.trim)) || 1, 0.9, 1.1),
+    trim: trimAfterClockFix(),
     // Pace correction closes with the model WPM. The official WPM for the same
     // race may arrive later: the starting point is saved to recalculate it, not
     // to stack a second correction on the first.

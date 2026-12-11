@@ -29,56 +29,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  release-e2e:
-    # No checkout: this starts from the published assets in an empty folder.
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - name: Run the published launcher without the checkout
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName
-          if (-not $tag) { throw "no published release found" }
-          $root = Join-Path $env:RUNNER_TEMP "nitro-release-e2e"
-          Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Force $root | Out-Null
-          gh release download $tag --repo "${{ github.repository }}" --dir $root
-          Push-Location $root
-          try {
-            $sums = @{}
-            Get-Content "SHA256SUMS.txt" | ForEach-Object {
-              if ($_ -match '^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$') {
-                $sums[$Matches[2]] = $Matches[1].ToLower()
-              }
-            }
-            foreach ($file in Get-ChildItem -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' }) {
-              if (-not $sums.ContainsKey($file.Name)) { throw "the release has no checksum for $($file.Name)" }
-              $actual = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
-              if ($actual -ne $sums[$file.Name]) { throw "$($file.Name) does not match SHA256SUMS.txt" }
-            }
-            $profile = Join-Path $root "profile"
-            New-Item -ItemType Directory -Force $profile | Out-Null
-            $env:LOCALAPPDATA = $profile
-            $status = Join-Path $root "status.json"
-            $exe = Join-Path $root "NITRO-WRAITH-Launcher.exe"
-            $process = Start-Process -FilePath $exe `
-              -ArgumentList @("--no-open", "--status-file", $status) `
-              -Wait -PassThru -NoNewWindow
-            if ($process.ExitCode -ne 0) { throw "the released launcher exited $($process.ExitCode)" }
-            if (-not (Test-Path $status)) { throw "the released launcher wrote no status file" }
-            $report = Get-Content $status -Raw | ConvertFrom-Json
-            $expected = $tag -replace '^v', ''
-            if ($report.version -ne $expected) { throw "the released launcher reports $($report.version), not $expected" }
-            $installed = Join-Path $profile "Nitro Wraith\nitro-wraith.user.js"
-            if (-not (Test-Path $installed)) { throw "the released launcher did not write the userscript" }
-            Write-Output "release e2e: $tag ran from an empty folder and wrote $installed"
-          } finally {
-            Pop-Location
-            Remove-Item Env:LOCALAPPDATA -ErrorAction SilentlyContinue
-          }
-
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
