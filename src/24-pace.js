@@ -375,7 +375,7 @@
       Math.max(1, wpmInt(minWpm) || 15),
       avg > 0 ? Math.ceil(avg + 1) : 0
     );
-    const half = Math.max(1, Math.round(goal * 0.05));
+    const half = 3;
     const planned = clamp(Math.round(goal + (Number(drift) || 0)), goal - half, goal + half);
     const ceiling = Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : Infinity;
     return clamp(Math.max(planned, floor), floor, ceiling);
