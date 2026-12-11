@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.224 — 2026-12-11
+
+- Hold the race cap above the target and wait for the key frame.
+- Accept the flat panel baselines.
+
 ## 8.14.223 — 2026-12-11
 
 - Remove the last panel shadows.
