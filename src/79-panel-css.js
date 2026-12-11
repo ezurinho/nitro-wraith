@@ -427,8 +427,8 @@
          * The mark: the hero W in a glass square. The status dot stays inside, so the
          * LED is not lost when the icon changes.
          */
-        .mark { position: relative; flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 8px; color: var(--acc); background: linear-gradient(145deg, color-mix(in srgb, var(--acc) 13%, rgba(255, 255, 255, .04)), rgba(255, 255, 255, .015)); border: 1px solid var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 16px -9px var(--acc); }
-        .mark svg { width: 18px; height: 18px; display: block; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 55%, transparent)); }
+        .mark { position: relative; flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 8px; color: var(--acc); background: var(--acc-dim); border: 1px solid var(--line-strong); box-shadow: none; }
+        .mark svg { width: 18px; height: 18px; display: block; filter: none; }
         .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; box-shadow: 0 0 0 2px var(--bg-hi), 0 0 6px color-mix(in srgb, var(--acc) 70%, transparent); }
         .panel[data-state="running"] .mark .dot { animation: nt-pulse 1.7s ease-in-out infinite; }
         .panel[data-collapsed="true"] .mark { width: 23px; height: 23px; border-radius: 7px; }
@@ -938,10 +938,10 @@
         .about b { color: var(--acc-2); font-weight: 700; }
 
         /* ---------- status bar and actions ----------------------------------- */
-        .foot { padding: 7px 11px 8px; border-top: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .012), rgba(0, 0, 0, .22)); }
+        .foot { padding: 7px 11px 8px; border-top: 1px solid var(--line); background: transparent; }
         .status { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 26px; margin-bottom: 6px; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
         .foot-bar { display: flex; align-items: center; flex-wrap: nowrap; min-width: 0; gap: 5px; overflow: hidden; white-space: nowrap; font: 600 9px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: .05em; text-transform: uppercase; color: var(--dim-2); }
-        .led { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dim-2); box-shadow: 0 0 8px color-mix(in srgb, var(--dim-2) 50%, transparent); transition: background .25s ease, box-shadow .25s ease; }
+        .led { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dim-2); box-shadow: none; transition: background .25s ease; }
         .panel[data-state="running"] .led { background: var(--acc); box-shadow: 0 0 10px var(--acc); animation: nt-pulse 1.9s ease-in-out infinite; }
         .panel[data-state="paused"] .led { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
         .panel[data-state="break"] .led { background: var(--info); box-shadow: 0 0 10px var(--info); }
@@ -1023,8 +1023,8 @@
         .view-head span::before { width: 5px; height: 5px; border-radius: 2px; box-shadow: none; }
         .view-head b { font-size: 9px; color: var(--dim-2); }
 
-        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)); border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 8px 16px -18px rgba(0, 0, 0, .9); transition: border-color .2s ease, box-shadow .2s ease; }
-        .card:hover { border-color: var(--line-strong); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 24px -20px rgba(0, 0, 0, .95); }
+        .card { margin-bottom: 8px; padding: 10px; border-radius: 9px; background: rgba(255, 255, 255, .03); border-color: var(--line); box-shadow: none; transition: border-color .2s ease; }
+        .card:hover { border-color: var(--line-strong); box-shadow: none; }
         .card-h { align-items: center; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--card-rule); }
         .card-t { font-size: 9px; letter-spacing: .13em; color: var(--ink-2); }
         .card-s { font-size: 9px; color: var(--dim); }
