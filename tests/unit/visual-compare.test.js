@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { comparePair, encodePng, failureMessage } = require('../../tools/visual.js');
+const { comparePair, encodePng, failureMessage } = require('../../tools/visual-compare.js');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-visual-'));
 const baseFile = path.join(dir, 'base.png');
