@@ -1234,6 +1234,10 @@
           // paid at once when the race closes (finishRace).
           session.nitroSpread = clamp((skipped * perCharMs - left * slack) / left, 0, NITRO_MAX_SPREAD);
           session.pos = afterNitro;
+          // The nitro overlay is DOM work, not a typing interval. The next
+          // trace row starts at the first key after the skip; otherwise the
+          // whole overlay wait lands in realGap as a 200 ms spike.
+          lastKeySentAt = Date.now();
         }
         continue;
       }

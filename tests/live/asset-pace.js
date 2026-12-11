@@ -76,6 +76,9 @@ function serve() {
   const started = await page.evaluate(() => {
     const d = window.__ntaDebug;
     d.setAccountRead(135, 231);
+    // The account formula gives 217. Pin it so that the race drift and the
+    // hourly curve cannot move the bank away from its target.
+    d.pinTarget(217, 98);
     d.patchSession({
       stopped: false, paused: false, typing: false, siteDelayScale: 1,
       pendingSiteDelayScale: 0, chars: 0, errors: 0, correct: 0, sentKeys: 0,
