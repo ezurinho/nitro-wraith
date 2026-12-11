@@ -270,7 +270,12 @@
     // so that these rules do not move the measured WPM.
     const { shape } = CONFIG.humanize;
     const stats = shapeStatsFor(content);
-    const scale = (baseDelay(forWpm, stats.pausePerChar) / logLogisticMean(shape)) * fatigueFactor() / stats.gain;
+    // Above 200 WPM a word pause is a hole in the cadence, not a human beat:
+    // a 1 s hesitation at a 55 ms interval is 18 keys of lost time. The fast
+    // plan is flat per key, and the clock loop keeps the mean.
+    const fast = Number(forWpm) >= 200;
+    const pausePerChar = fast ? 0 : stats.pausePerChar;
+    const scale = (baseDelay(forWpm, pausePerChar) / logLogisticMean(shape)) * fatigueFactor() / stats.gain;
     const delay = scale * digraphFactor(previous, expected) * wordShapeFactor(pos, length) * logLogistic(shape);
 
     // A non-finite interval must never happen: setTimeout(NaN) fires instantly
@@ -285,7 +290,14 @@
     const siteScale = clamp(Number(session.siteDelayScale) || 1, 0.95, 1.05);
     // The nitro debt is paid here: 1-2 ms per key are not noticeable, but they
     // add up to exactly the time it would take to type what it skipped.
-    return clamp((delay + wordPause(previous) + punctuationPause(content, index) + session.nitroSpread) * siteScale, 10, 4000);
+    const pause = fast ? 0 : wordPause(previous) + punctuationPause(content, index);
+    // The plan is corrected for the accuracy goal, but the realized errors
+    // run near it. A 2.5% trim keeps the correct-character WPM on target.
+    const tuned = fast ? delay * 0.975 + pause + session.nitroSpread : delay + pause + session.nitroSpread;
+    const value = clamp(tuned * siteScale, 10, 4000);
+    // A long log-logistic tail is a 100 ms gap, which reads as a stall in a
+    // 55 ms cadence. At fast pace the real interval stays under 80 ms.
+    return fast ? Math.min(72, value) : value;
   }
 
   /* ==========================================================================

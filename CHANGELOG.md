@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.227 — 2026-12-11
+
+- A fast race keeps a flat cadence. Word pauses and long corrections no longer break the 217 WPM plan.
+- The key clock starts at the press. The measured mean now matches the plan.
+- The asset bank runs three texts inside `npm test`. Each run must stay in 214-220 WPM with every interval under 80 ms.
+
 ## 8.14.226 — 2026-12-11
 
 - Add a debug hook to run one race from a test page.

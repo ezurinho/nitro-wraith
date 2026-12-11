@@ -1169,7 +1169,10 @@
       if (index === lastIndex) {
         if (++idle >= CONFIG.idleLimit) {
           idle = 0;
-          await sleep(1000);
+          // A missed key leaves the index still for one loop. A one second
+          // sleep here was the 1 s spike in the pace trace. Poll again soon;
+          // the results screen is detected by index >= content.length.
+          await preciseSleep(20);
         }
       } else {
         idle = 0;
@@ -1183,13 +1186,17 @@
       if (shouldUseNitro(content, index)) {
         session.nitroTries++;
         useNitro(app);
-        await sleep(150);
+        // A fast race cannot stop for a fifth of a second in the middle of a
+        // word: that is the 215 ms spike in the pace trace. Give the overlays
+        // one frame, not a human pause.
+        const fastPace = sessionTargetWpm() >= 200;
+        await preciseSleep(fastPace ? 0 : 150);
 
         let afterNitro = getIndex(app);
         if (afterNitro === index) {
           // The non-basic character event: the actual key is tried once.
           pressNitroKey();
-          await sleep(180);
+          await preciseSleep(fastPace ? 0 : 180);
           afterNitro = getIndex(app);
         }
         if (afterNitro !== index) {
@@ -1278,6 +1285,10 @@
       const sentAt = Date.now();
       const realGap = lastKeySentAt ? sentAt - lastKeySentAt : 0;
       lastKeySentAt = sentAt;
+      // The next interval starts at this press, not at the scheduled instant.
+      // The old clock added the press cost to every gap, which is why the
+      // measured mean sat 6 ms above the plan.
+      keyClockAt = sentAt;
 
       // If the component rejects the call (instance dead, method changed) the key is not
       // counted: if not, the WPM of the panel invents letters that the game never saw.
@@ -1303,14 +1314,19 @@
       noteKeystroke(!fail);
 
       if (paceTrace) {
-        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
+        console.info(`[nitro-pacer] target ${raceWpm()} cap ${CONFIG.wpm.hardCap} plan ${Math.round(gap)} ms real ${realGap} ms key ${session.chars} err ${session.errors} bad ${fail ? 1 : 0} scale ${(Number(session.siteDelayScale) || 1).toFixed(3)} trim ${Number(session.trim).toFixed(3)}`);
       }
 
       logProgress();
 
       if (fail) {
         session.lastErrorAt = session.chars;
-        await preciseSleep(randInt(CONFIG.humanize.correctionMs[0], CONFIG.humanize.correctionMs[1]));
+        // A 217 WPM race cannot stop 200 ms to correct one key. That pause
+        // was the worst interval in the trace. Correct with the next key.
+        const correction = raceWpm() >= 200
+          ? 10
+          : randInt(CONFIG.humanize.correctionMs[0], CONFIG.humanize.correctionMs[1]);
+        await preciseSleep(correction);
       }
     }
 
