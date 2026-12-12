@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.245
+// @version      8.14.246
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.245';
+  const VERSION = '8.14.246';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6463,6 +6463,32 @@ All of this only aims at believable statistics. It is your call and your risk.
       wpmPath: path('wpm'),
       targetPath: path('target'),
     };
+  }
+
+  // The last five races as numbers: real WPM, target, gap and status. The
+  // chart shows the shape; this table answers "which race missed, and by how
+  // much?" without opening a tooltip. Newest first, missing targets skipped.
+  function historyRaceCompare(rows, limit = 5) {
+    const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 5)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm))
+        && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
+      .slice(-cap)
+      .reverse();
+    return list.map((row) => {
+      const wpm = Math.round(Number(row.wpm));
+      const target = Math.round(Number(row.target));
+      const delta = wpm - target;
+      const pct = (delta / target) * 100;
+      return {
+        at: Number(row.at) || 0,
+        wpm,
+        target,
+        delta,
+        state: Math.abs(pct) <= 2 ? 'on' : pct < 0 ? 'below' : 'above',
+        text: `${wpm} / ${target} wpm · ${delta > 0 ? '+' : ''}${delta}`,
+      };
+    });
   }
 
   // One line above the chart: how many races met their own target, how many
@@ -13111,6 +13137,13 @@ function dayCurveAt(at = Date.now()) {
         .hist-chart-key .is-wpm::before { background: var(--acc); }
         .hist-chart-key .is-target::before { height: 0; border-top: 1px dashed var(--dim); background: none; }
         .hist-target-summary { margin: 2px 0 5px; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim-2); }
+        .hist-compare { display: grid; gap: 1px; margin: 0 0 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+        .hist-compare-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font: 600 9.5px/1.45 var(--font-mono); color: var(--ink-2); }
+        .hist-compare-row b { font-weight: 700; color: var(--dim); }
+        .hist-compare-row[data-state="on"] b { color: var(--acc); }
+        .hist-compare-row[data-state="below"] b { color: var(--warn); }
+        .hist-compare-row[data-state="above"] b { color: var(--info); }
+        .hist-compare-empty { padding: 2px 0; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim-2); }
         .hist-head span:not(:first-child), .hist-row b { text-align: right; }
@@ -16487,6 +16520,7 @@ function dayCurveAt(at = Date.now()) {
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
       historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
+      historyCompare: pick('[data-field="historyCompare"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
@@ -19468,6 +19502,32 @@ function dayCurveAt(at = Date.now()) {
       targetNode.textContent = target.races ? target.text : '';
       targetNode.style.display = target.races ? 'block' : 'none';
     }
+    // A compact five-race table: real WPM against that race's target. It is
+    // built with text nodes because the history comes from saved data.
+    const compareBox = panel.refs && panel.refs.historyCompare;
+    if (compareBox) {
+      const owner = compareBox.ownerDocument;
+      const compare = historyRaceCompare(raceHistory, 5);
+      const nodes = compare.map((row) => {
+        const line = owner.createElement('div');
+        line.className = 'hist-compare-row';
+        line.dataset.state = row.state;
+        const name = owner.createElement('span');
+        name.textContent = row.wpm + ' / ' + row.target + ' wpm';
+        const gap = owner.createElement('b');
+        gap.textContent = (row.delta > 0 ? '+' : '') + row.delta;
+        line.append(name, gap);
+        return line;
+      });
+      if (!nodes.length) {
+        const empty = owner.createElement('div');
+        empty.className = 'hist-compare-empty';
+        empty.textContent = 'no race has a target yet';
+        nodes.push(empty);
+      }
+      compareBox.replaceChildren(...nodes);
+    }
+
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
     const ownerDoc = box.ownerDocument;
@@ -20165,6 +20225,7 @@ function dayCurveAt(at = Date.now()) {
                   <canvas class="hist-chart" data-field="historyChart" width="420" height="104" role="img" aria-label="Recent race WPM against the target"></canvas>
                   <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
+                  <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">

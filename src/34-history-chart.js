@@ -61,6 +61,32 @@
     };
   }
 
+  // The last five races as numbers: real WPM, target, gap and status. The
+  // chart shows the shape; this table answers "which race missed, and by how
+  // much?" without opening a tooltip. Newest first, missing targets skipped.
+  function historyRaceCompare(rows, limit = 5) {
+    const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 5)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm))
+        && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
+      .slice(-cap)
+      .reverse();
+    return list.map((row) => {
+      const wpm = Math.round(Number(row.wpm));
+      const target = Math.round(Number(row.target));
+      const delta = wpm - target;
+      const pct = (delta / target) * 100;
+      return {
+        at: Number(row.at) || 0,
+        wpm,
+        target,
+        delta,
+        state: Math.abs(pct) <= 2 ? 'on' : pct < 0 ? 'below' : 'above',
+        text: `${wpm} / ${target} wpm · ${delta > 0 ? '+' : ''}${delta}`,
+      };
+    });
+  }
+
   // One line above the chart: how many races met their own target, how many
   // missed, and the average gap. A race is on target within 2%, the same band
   // the row uses. Races without a target stay out of the sample.

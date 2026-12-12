@@ -2642,6 +2642,7 @@
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
       historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
+      historyCompare: pick('[data-field="historyCompare"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
@@ -5623,6 +5624,32 @@
       targetNode.textContent = target.races ? target.text : '';
       targetNode.style.display = target.races ? 'block' : 'none';
     }
+    // A compact five-race table: real WPM against that race's target. It is
+    // built with text nodes because the history comes from saved data.
+    const compareBox = panel.refs && panel.refs.historyCompare;
+    if (compareBox) {
+      const owner = compareBox.ownerDocument;
+      const compare = historyRaceCompare(raceHistory, 5);
+      const nodes = compare.map((row) => {
+        const line = owner.createElement('div');
+        line.className = 'hist-compare-row';
+        line.dataset.state = row.state;
+        const name = owner.createElement('span');
+        name.textContent = row.wpm + ' / ' + row.target + ' wpm';
+        const gap = owner.createElement('b');
+        gap.textContent = (row.delta > 0 ? '+' : '') + row.delta;
+        line.append(name, gap);
+        return line;
+      });
+      if (!nodes.length) {
+        const empty = owner.createElement('div');
+        empty.className = 'hist-compare-empty';
+        empty.textContent = 'no race has a target yet';
+        nodes.push(empty);
+      }
+      compareBox.replaceChildren(...nodes);
+    }
+
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
     const ownerDoc = box.ownerDocument;
