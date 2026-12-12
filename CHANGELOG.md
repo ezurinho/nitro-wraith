@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.250 — 2026-12-12
+
+- Warn when the recent pace drops under the race target.
+
 ## 8.14.249 — 2026-12-12
 
 - Fix countdown stickers and show wrong-key runs.
