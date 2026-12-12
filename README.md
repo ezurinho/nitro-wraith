@@ -2,14 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.257-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.257) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.258-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.258) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.257](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.257)** · 2026-12-12
+**[8.14.258](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.258)** · 2026-12-12
 
-- Stop the live harness from hanging and keep releases owner-made.
+- Show the target hit rate in the history.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
