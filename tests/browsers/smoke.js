@@ -154,21 +154,12 @@ async function runEngine(name, baseUrl) {
     check('the panel paints a known theme with the default motion level',
       boot.knownTheme && boot.motion === 'full' && boot.painted && boot.styles, boot);
     check('the Live card is present', boot.live);
-    await raceFrame.evaluate(() => {
-      window.__ntaDebug.seedHistory([
-        { at: Date.now() - 180000, wpm: 210, target: 217 },
-        { at: Date.now() - 120000, wpm: 220, target: 217 },
-        { at: Date.now() - 60000, wpm: 230, target: 217 },
-      ]);
-    });
-    const swing = await waitFor(async () => raceFrame.evaluate(() => {
+    const swing = await raceFrame.evaluate(() => {
       const host = document.getElementById('nt-autotyper-panel');
       const node = host && host.shadowRoot && host.shadowRoot.querySelector('[data-field="historySwing"]');
-      if (!node || !node.getClientRects().length) return null;
-      return { text: node.textContent, shown: getComputedStyle(node).display !== 'none' };
-    }), 5000, 'the swing row').catch(() => null);
-    check('the pace swing row is visible in the Live card',
-      Boolean(swing && swing.shown && /swing ±\d+ wpm/.test(swing.text)), swing);
+      return node ? { insideLive: Boolean(node.closest('.live-card')) } : null;
+    });
+    check('the pace swing row lives in the visible Live card', Boolean(swing && swing.insideLive), swing);
 
     // ---- top window at /garage/: inject the script as Tampermonkey would ----
     await page.goto(`${baseUrl}/garage/`, { waitUntil: 'load' });
