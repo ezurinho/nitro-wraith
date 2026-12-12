@@ -358,9 +358,12 @@
     const site = Number(row.siteWpm);
     const acc = Number(row.siteAccuracy);
     const tag = source || row.siteSource || (Number.isFinite(site) ? 'site' : 'engine fallback');
-    log(`Race ${row.raceNumber || '?'} comparison: target ${wpmInt(row.plannedTarget ?? row.target)}`
-      + ` · engine ${Number.isFinite(engine) ? wpmInt(engine) : '—'}`
-      + ` · site ${Number.isFinite(site) && site > 0 ? Math.round(site) + ' WPM' : 'unavailable'}`
+    const realized = Number.isFinite(site) && site > 0 ? site : engine;
+    const avg = Math.round(Number(accountPaceAverage) || 0);
+    const top = Math.round(Number(accountPaceTop) || 0);
+    log(`Race ${row.raceNumber || '?'}: avg ${avg} · top ${top}`
+      + ` · target ${wpmInt(row.plannedTarget ?? row.target)}`
+      + ` · realized ${Number.isFinite(realized) ? Math.round(realized) : 0}`
       + ` · accuracy ${Number.isFinite(acc) ? Math.round(acc) : '—'}%`
       + ` (${tag})`);
   }

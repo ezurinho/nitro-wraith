@@ -214,7 +214,7 @@
     const targetAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
     pinRaceTarget(targetWpm, targetAcc);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
-    return { wpm: raceWpm(), accuracy: raceAccuracyGoal() };
+    return { wpm: targetWpm, accuracy: targetAcc };
   };
   window.__ntaDebug.clearPinTarget = () => {
     pinRaceTarget(null, null);

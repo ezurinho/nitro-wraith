@@ -30,47 +30,49 @@
     return { min, max, center };
   }
 
-  // Session target: a point between the account's own average and top. The top
-  // share is the fast-account anchor (85% of 230 is 196), while the gap share
-  // keeps a beginner account from being aimed too close to its average (65% of
-  // the gap from 45 to 62 is 57). Whatever the formula asks for is clamped
-  // above the average and below the top minus a safety margin.
-  //
-  // The average is not a ceiling. The bot's own slow races drag that average
-  // down, so tying the target to it feeds back into itself: each slow race
-  // lowers the average, the average lowers the target, and a 230 WPM account
-  // ends up racing at 111. The average is only a floor; the top is the proof of
-  // what the account can do.
-  // The target comes from the account's own two numbers. Start at the top and
-  // come down by 15% of the gap to the average: 15/230 aims at 198, 135/230 at
-  // 216, and 228/230 stays on 230. The average and the top must both be read
-  // and the top must be above the average; otherwise there is no target at all.
-  // No constant, no saved band and no floor may stand in for a number that was
-  // not read.
+  // The target sits at 85% of the account top. With avg 145 / top 230 it is
+  // 196, not 217: the race must stay far from the account top. The average is
+  // a floor, so a normal read never aims under it. A read with the average at
+  // or above the 85% share is degenerate; it gets a small, explicit fallback.
+  // No account read means no target. There is no 15 WPM floor.
+  function targetLog(message) {
+    if (typeof log === 'function') log(message);
+  }
+
   function accountTarget(average, top) {
     const avg = Number(average);
     const best = Number(top);
     if (!(avg > 0) || !(best > 0) || best <= avg) return 0;
-    // Whole WPM only. A top of 45.9 on a 45.2 average leaves no integer above
-    // the average and under the top. The old clamp then returned the top's
-    // floor, 45, which sits under the average it came from.
-    const low = Math.ceil(avg + 1);
-    const high = Math.floor(best);
-    if (low > high) return 0;
-    const raw = Math.round(best - 0.15 * (best - avg));
-    return clamp(raw, low, high);
+    const ceiling = Math.round(0.9 * best);
+    const share = Math.round(0.85 * best);
+    if (avg >= share) {
+      const topFloor = Math.floor(best);
+      const target = Math.max(Math.ceil(avg), Math.min(topFloor - 2, Math.ceil(avg) + 1));
+      if (target > topFloor) return 0;
+      targetLog(`Target fallback: avg ${wpmInt(avg)} · top ${wpmInt(best)} · share ${share} · target ${wpmInt(target)}.`);
+      return Math.max(0, target);
+    }
+    let target = Math.max(share, Math.ceil(avg));
+    if (target > ceiling) {
+      targetLog(`Target capped: avg ${wpmInt(avg)} · top ${wpmInt(best)} · target ${target} · ceiling ${ceiling}.`);
+      target = ceiling;
+    }
+    return target;
   }
 
-  // The band around that target: 2% of the top, at least 3 WPM, kept inside
-  // the account bounds. It exists only when the target does.
+  // The band around that target: 2% of the top, at least 3 WPM. A normal read
+  // keeps the target above the average. A degenerate read collapses the band on
+  // the target, because a higher floor would cross the top.
   function accountBand(average, top) {
     const target = accountTarget(average, top);
     if (!target) return null;
     const avg = Number(average);
     const best = Number(top);
-    const half = Math.max(3, Math.round(0.02 * best));
-    const min = clamp(target - half, Math.ceil(avg + 1), target);
-    const max = clamp(target + half, target, Math.floor(best));
+    const lowHalf = Math.max(1, Math.ceil(target * 0.05));
+    const highHalf = Math.max(1, Math.round(target * 0.02));
+    const lower = Number(avg) < Math.round(0.85 * best) ? Math.ceil(avg) : target;
+    const min = clamp(target - lowHalf, lower, target);
+    const max = clamp(target + highHalf, target, Math.floor(best));
     return { min, max, center: target };
   }
 
@@ -151,7 +153,7 @@
     // No average or no top above it: no target. The old beginner floor used to
     // fill this in with 15.
     if (!avg || !best || best <= avg) return { floor: 0, ceiling: 0 };
-    const floor = Math.ceil(avg + 1);
+    const floor = Math.ceil(avg);
     const ceiling = Math.floor(best);
     // The same missing integer. A floor above the ceiling let clamp() return
     // the ceiling, and that number was under the account average.
@@ -257,7 +259,9 @@
     const held = Number(lock) > 0 ? Math.round(Number(lock)) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
     const avg = Number(average) > 0 ? Number(average) : 0;
-    if (held > 0 && best > 0 && held > best) return repairedSessionTarget(held, avg, best);
+    // An old saved target can sit on the old 15% formula. Repair it when the
+    // account read proves a different target, not only when it is above top.
+    if (held > 0) return repairedSessionTarget(held, avg, best);
     return lockedSessionTarget(held, avg, best);
   }
 
@@ -267,12 +271,11 @@
   function repairedSessionTarget(lock, average, top) {
     const held = Number(lock);
     const pair = sessionTargetFor(average, top);
-    const avg = Number(average);
     if (!(pair > 0)) return held > 0 ? Math.round(held) : 0;
     if (!(held > 0)) return pair;
-    const under = avg > 0 && held < Math.ceil(avg + 1);
-    const off = Math.abs(held - pair) > pair * 0.05;
-    return under || off ? pair : Math.round(held);
+    // The account formula is the target. A saved target cannot keep the old
+    // 15% value when the account proves the 85% one.
+    return pair;
   }
 
   // A mid-session read is accepted only when it is close to the first good read
@@ -372,14 +375,18 @@
     const goal = Number(target);
     const avg = Number(average);
     if (!(goal > 0)) return 0;
+    // A race plans at the target. The band is -5%/+2%, so a drift or a stale
+    // ceiling cannot push the plan toward the account top.
+    const low = Math.ceil(goal * 0.95);
+    const high = Math.floor(goal * 1.02);
     const floor = Math.max(
       Math.max(1, wpmInt(minWpm) || 15),
-      avg > 0 ? Math.ceil(avg + 1) : 0
+      low,
+      avg > 0 ? Math.ceil(avg) : 0
     );
-    const half = 3;
-    const planned = clamp(Math.round(goal + (Number(drift) || 0)), goal - half, goal + half);
-    const ceiling = Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : Infinity;
-    return clamp(Math.max(planned, floor), floor, ceiling);
+    const planned = clamp(Math.round(goal + (Number(drift) || 0)), low, high);
+    const ceiling = Math.min(high, Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : high);
+    return clamp(Math.max(planned, floor), floor, Math.max(floor, ceiling));
   }
 
   // The race row is written before `session.races` advances. Once the counter

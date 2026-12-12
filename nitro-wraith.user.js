@@ -2443,47 +2443,49 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { min, max, center };
   }
 
-  // Session target: a point between the account's own average and top. The top
-  // share is the fast-account anchor (85% of 230 is 196), while the gap share
-  // keeps a beginner account from being aimed too close to its average (65% of
-  // the gap from 45 to 62 is 57). Whatever the formula asks for is clamped
-  // above the average and below the top minus a safety margin.
-  //
-  // The average is not a ceiling. The bot's own slow races drag that average
-  // down, so tying the target to it feeds back into itself: each slow race
-  // lowers the average, the average lowers the target, and a 230 WPM account
-  // ends up racing at 111. The average is only a floor; the top is the proof of
-  // what the account can do.
-  // The target comes from the account's own two numbers. Start at the top and
-  // come down by 15% of the gap to the average: 15/230 aims at 198, 135/230 at
-  // 216, and 228/230 stays on 230. The average and the top must both be read
-  // and the top must be above the average; otherwise there is no target at all.
-  // No constant, no saved band and no floor may stand in for a number that was
-  // not read.
+  // The target sits at 85% of the account top. With avg 145 / top 230 it is
+  // 196, not 217: the race must stay far from the account top. The average is
+  // a floor, so a normal read never aims under it. A read with the average at
+  // or above the 85% share is degenerate; it gets a small, explicit fallback.
+  // No account read means no target. There is no 15 WPM floor.
+  function targetLog(message) {
+    if (typeof log === 'function') log(message);
+  }
+
   function accountTarget(average, top) {
     const avg = Number(average);
     const best = Number(top);
     if (!(avg > 0) || !(best > 0) || best <= avg) return 0;
-    // Whole WPM only. A top of 45.9 on a 45.2 average leaves no integer above
-    // the average and under the top. The old clamp then returned the top's
-    // floor, 45, which sits under the average it came from.
-    const low = Math.ceil(avg + 1);
-    const high = Math.floor(best);
-    if (low > high) return 0;
-    const raw = Math.round(best - 0.15 * (best - avg));
-    return clamp(raw, low, high);
+    const ceiling = Math.round(0.9 * best);
+    const share = Math.round(0.85 * best);
+    if (avg >= share) {
+      const topFloor = Math.floor(best);
+      const target = Math.max(Math.ceil(avg), Math.min(topFloor - 2, Math.ceil(avg) + 1));
+      if (target > topFloor) return 0;
+      targetLog(`Target fallback: avg ${wpmInt(avg)} · top ${wpmInt(best)} · share ${share} · target ${wpmInt(target)}.`);
+      return Math.max(0, target);
+    }
+    let target = Math.max(share, Math.ceil(avg));
+    if (target > ceiling) {
+      targetLog(`Target capped: avg ${wpmInt(avg)} · top ${wpmInt(best)} · target ${target} · ceiling ${ceiling}.`);
+      target = ceiling;
+    }
+    return target;
   }
 
-  // The band around that target: 2% of the top, at least 3 WPM, kept inside
-  // the account bounds. It exists only when the target does.
+  // The band around that target: 2% of the top, at least 3 WPM. A normal read
+  // keeps the target above the average. A degenerate read collapses the band on
+  // the target, because a higher floor would cross the top.
   function accountBand(average, top) {
     const target = accountTarget(average, top);
     if (!target) return null;
     const avg = Number(average);
     const best = Number(top);
-    const half = Math.max(3, Math.round(0.02 * best));
-    const min = clamp(target - half, Math.ceil(avg + 1), target);
-    const max = clamp(target + half, target, Math.floor(best));
+    const lowHalf = Math.max(1, Math.ceil(target * 0.05));
+    const highHalf = Math.max(1, Math.round(target * 0.02));
+    const lower = Number(avg) < Math.round(0.85 * best) ? Math.ceil(avg) : target;
+    const min = clamp(target - lowHalf, lower, target);
+    const max = clamp(target + highHalf, target, Math.floor(best));
     return { min, max, center: target };
   }
 
@@ -2564,7 +2566,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     // No average or no top above it: no target. The old beginner floor used to
     // fill this in with 15.
     if (!avg || !best || best <= avg) return { floor: 0, ceiling: 0 };
-    const floor = Math.ceil(avg + 1);
+    const floor = Math.ceil(avg);
     const ceiling = Math.floor(best);
     // The same missing integer. A floor above the ceiling let clamp() return
     // the ceiling, and that number was under the account average.
@@ -2670,7 +2672,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     const held = Number(lock) > 0 ? Math.round(Number(lock)) : 0;
     const best = Number(top) > 0 ? Number(top) : 0;
     const avg = Number(average) > 0 ? Number(average) : 0;
-    if (held > 0 && best > 0 && held > best) return repairedSessionTarget(held, avg, best);
+    // An old saved target can sit on the old 15% formula. Repair it when the
+    // account read proves a different target, not only when it is above top.
+    if (held > 0) return repairedSessionTarget(held, avg, best);
     return lockedSessionTarget(held, avg, best);
   }
 
@@ -2680,12 +2684,11 @@ All of this only aims at believable statistics. It is your call and your risk.
   function repairedSessionTarget(lock, average, top) {
     const held = Number(lock);
     const pair = sessionTargetFor(average, top);
-    const avg = Number(average);
     if (!(pair > 0)) return held > 0 ? Math.round(held) : 0;
     if (!(held > 0)) return pair;
-    const under = avg > 0 && held < Math.ceil(avg + 1);
-    const off = Math.abs(held - pair) > pair * 0.05;
-    return under || off ? pair : Math.round(held);
+    // The account formula is the target. A saved target cannot keep the old
+    // 15% value when the account proves the 85% one.
+    return pair;
   }
 
   // A mid-session read is accepted only when it is close to the first good read
@@ -2785,14 +2788,18 @@ All of this only aims at believable statistics. It is your call and your risk.
     const goal = Number(target);
     const avg = Number(average);
     if (!(goal > 0)) return 0;
+    // A race plans at the target. The band is -5%/+2%, so a drift or a stale
+    // ceiling cannot push the plan toward the account top.
+    const low = Math.ceil(goal * 0.95);
+    const high = Math.floor(goal * 1.02);
     const floor = Math.max(
       Math.max(1, wpmInt(minWpm) || 15),
-      avg > 0 ? Math.ceil(avg + 1) : 0
+      low,
+      avg > 0 ? Math.ceil(avg) : 0
     );
-    const half = 3;
-    const planned = clamp(Math.round(goal + (Number(drift) || 0)), goal - half, goal + half);
-    const ceiling = Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : Infinity;
-    return clamp(Math.max(planned, floor), floor, ceiling);
+    const planned = clamp(Math.round(goal + (Number(drift) || 0)), low, high);
+    const ceiling = Math.min(high, Number(cap) > 0 ? Math.max(floor, Math.round(cap)) : high);
+    return clamp(Math.max(planned, floor), floor, Math.max(floor, ceiling));
   }
 
   // The race row is written before `session.races` advances. Once the counter
@@ -5162,7 +5169,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     setText(panel.refs.acctAvg, accountStats && Number(accountStats.wpm) > 0
       ? String(wpmInt(accountStats.wpm)) : '—');
     setText(panel.refs.acctTarget, accountStats && Number(accountStats.targetWpm) > 0
-      ? String(Math.round(Number(accountStats.targetWpm))) : '—');
+      ? String(Math.round(Number(accountStats.targetWpm))) : '--');
     setText(panel.refs.acctTop, accountStats && Number(accountStats.bestWpm) > 0
       ? String(Math.round(Number(accountStats.bestWpm))) : '—');
     setText(panel.refs.acctAcc, accountStats && Number(accountStats.accuracy) > 0
@@ -8182,7 +8189,11 @@ function dayCurveAt(at = Date.now()) {
   // CONFIG.wpm.hardCap on screen.
   function paceCap() {
     const cap = CONFIG.wpm.hardCap;
-    return Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
+    const hard = Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
+    const target = typeof sessionTargetWpm === 'function' ? Number(sessionTargetWpm()) : 0;
+    // The target band wins over the account ceiling. A 196 target cannot plan
+    // or type above 199 WPM, even when the account top is 230.
+    return target > 0 ? Math.min(hard, Math.floor(target * 1.02)) : hard;
   }
 
   // Pure governor core: no state and an injected clock, so the harness can
@@ -8227,7 +8238,7 @@ function dayCurveAt(at = Date.now()) {
     // is already spread through nitroSpread. Counting it here braked the whole
     // race right after using it.
     const typed = session.chars - session.nitroChars;
-    const governor = paceGovernorAt(session.startedAt, typed, now);
+    const governor = paceGovernorAt(session.startedAt, typed, now, paceCap());
 
     // The debt the trim does not cover is the only way a race can pass the
     // ceiling: it is recorded whole (untrimmed) so diagnostics do not say "held
@@ -10819,9 +10830,12 @@ function dayCurveAt(at = Date.now()) {
     const site = Number(row.siteWpm);
     const acc = Number(row.siteAccuracy);
     const tag = source || row.siteSource || (Number.isFinite(site) ? 'site' : 'engine fallback');
-    log(`Race ${row.raceNumber || '?'} comparison: target ${wpmInt(row.plannedTarget ?? row.target)}`
-      + ` · engine ${Number.isFinite(engine) ? wpmInt(engine) : '—'}`
-      + ` · site ${Number.isFinite(site) && site > 0 ? Math.round(site) + ' WPM' : 'unavailable'}`
+    const realized = Number.isFinite(site) && site > 0 ? site : engine;
+    const avg = Math.round(Number(accountPaceAverage) || 0);
+    const top = Math.round(Number(accountPaceTop) || 0);
+    log(`Race ${row.raceNumber || '?'}: avg ${avg} · top ${top}`
+      + ` · target ${wpmInt(row.plannedTarget ?? row.target)}`
+      + ` · realized ${Number.isFinite(realized) ? Math.round(realized) : 0}`
       + ` · accuracy ${Number.isFinite(acc) ? Math.round(acc) : '—'}%`
       + ` (${tag})`);
   }
@@ -13122,7 +13136,7 @@ function dayCurveAt(at = Date.now()) {
     const targetAcc = clamp(Math.round(Number(accuracy) || 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
     pinRaceTarget(targetWpm, targetAcc);
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
-    return { wpm: raceWpm(), accuracy: raceAccuracyGoal() };
+    return { wpm: targetWpm, accuracy: targetAcc };
   };
   window.__ntaDebug.clearPinTarget = () => {
     pinRaceTarget(null, null);
@@ -16852,285 +16866,7 @@ function dayCurveAt(at = Date.now()) {
       seasonOpen: pick('[data-field="seasonOpen"]'),
     };
   }
-  function createPanelImpl() {
-    if (document.getElementById(PANEL_ID) || !document.body) return;
-
-    // A new panel brings new nodes: the signatures of the previous one are no longer valid.
-    panel.calSig = '';
-    panel.accSig = null;
-    panel.updateHealthAt = 0;
-
-    registerThemeProperties();
-
-    const host = document.createElement('div');
-    host.id = PANEL_ID;
-    host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483000;';
-
-    const shadow = host.attachShadow({ mode: 'open' });
-    shadow.innerHTML = panelHtml();
-
-    // Inactive views live in <template>: their nodes are parsed but do not enter
-    // the document tree or layout. `pick` finds them so the code that already
-    // paints them keeps working, and `hydrateView` moves them into place the first
-    // time the tab is opened.
-    const templates = [...shadow.querySelectorAll('template[data-view]')];
-    const pick = (selector) => {
-      const found = shadow.querySelector(selector);
-      if (found) return found;
-      for (const template of templates) {
-        const node = template.content.querySelector(selector);
-        if (node) return node;
-      }
-      return null;
-    };
-
-    document.body.appendChild(host);
-    perfCounters.panelNodes = shadow.querySelectorAll('*').length;
-    panel.host = host;
-    panel.mountedViews = new Set(['stats']);
-
-    panel.root = pick('.panel');
-    panel.refs = buildPanelRefs(pick);
-
-    // The last important notice is painted here from now on: if the panel is
-    // created after a DQ, its reason is not lost.
-    statusEl = panel.refs.status;
-    if (statusEl) setText(statusEl, lastStatus || 'waiting…');
-
-    setTitle(panel.refs.toggle, 'Pause or resume sending keys (inside a race the pause resumes by itself after 6 s)');
-    // The rhythm chip is still LEGIT (there is no other type of rhythm) and now
-    // cycles the profile: soft, normal, fast, all with the same human cadence.
-    paintPace();
-    paintTheme();
-
-    // Header: version. It does not change at runtime, so it is painted once.
-    const versionLabel = `v${VERSION}${CHANNEL === 'canary' ? ' · canary' : ''}`;
-    setText(panel.refs.ver, versionLabel);
-    setText(panel.refs.aboutVer, versionLabel);
-    if (!panel.mountedViews || panel.mountedViews.has('log')) {
-      paintLogLists();
-      paintChallengeList();
-    } else {
-      readChallengeProgress();
-    }
-    if (panel.refs.cap) {
-      const cap = CONFIG.wpm.hardCap;
-      setText(panel.refs.cap, Number.isFinite(cap) ? `≤ ${cap} wpm` : 'no cap');
-    }
-
-    if (panel.refs.raceLimitRow) {
-      panel.refs.raceLimitRow.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const next = LIMIT_STEPS.find((value) => value > session.raceLimit);
-        setRaceLimit(next === undefined ? 0 : next);
-      });
-    }
-
-    // The time limit row cycles like the races row, with its own steps: free,
-    // 15 min, 30 min, 1 h, 2 h.
-    if (panel.refs.timeLimitRow) {
-      panel.refs.timeLimitRow.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const next = TIME_LIMIT_STEPS.find((value) => value > session.timeLimit);
-        setTimeLimit(next === undefined ? 0 : next);
-      });
-    }
-
-    // And the third is XP: the same steps shown in sld-ends.
-    if (panel.refs.xpLimitRow) {
-      panel.refs.xpLimitRow.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const next = XP_LIMIT_STEPS.find((value) => value > session.xpLimit);
-        setXpLimit(next === undefined ? 0 : next);
-      });
-    }
-
-    // The Season card does not guess: open the official page and let its own tab
-    // write the snapshot this panel reads when you return.
-    if (panel.refs.afkFreezeReset) {
-      panel.refs.afkFreezeReset.addEventListener('click', (event) => {
-        event.stopPropagation();
-        resetAfkFreezeStats();
-        log('AFK freeze history cleared for this browser.');
-        paintConfig();
-        requestGaragePaint();
-      });
-    }
-
-    if (panel.refs.updateCheck) {
-      panel.refs.updateCheck.addEventListener('click', async (event) => {
-        event.stopPropagation();
-        const button = panel.refs.updateCheck;
-        if (button.disabled) return;
-        button.disabled = true;
-        setText(button, 'checking…');
-        const ok = await checkForUpdate(true);
-        setText(button, ok ? 'check now' : 'retry');
-        paintUpdateHealth(true);
-        setTimeout(() => {
-          if (!button.isConnected) return;
-          setText(button, 'check now');
-          button.disabled = false;
-        }, 1400);
-      });
-    }
-
-    // Self-installation: the switch lives on the Updates card. The countdown is a
-    // double button: click = install now, Escape = cancel (the notice stays and
-    // the retry is 30 min). No notice becomes an install without going through
-    // here.
-    if (panel.refs.updateAuto) {
-      panel.refs.updateAuto.addEventListener('click', (event) => {
-        event.stopPropagation();
-        setAutoUpdate(autoUpdateEnabled() !== true);
-      });
-    }
-    if (panel.refs.updateCancel) {
-      panel.refs.updateCancel.addEventListener('click', (event) => {
-        event.stopPropagation();
-        if (autoUpdateState().phase === 'armed') installAutoUpdateNow();
-        else cancelAutoUpdate('user');
-      });
-      panel.refs.updateCancel.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        cancelAutoUpdate('user');
-      });
-    }
-
-    if (panel.refs.seasonOpen) {
-      panel.refs.seasonOpen.addEventListener('click', (event) => {
-        event.stopPropagation();
-        try {
-          window.open('https://www.nitrotype.com/season', '_blank', 'noopener');
-          setText(panel.refs.seasonNote, 'Season opened. This card refreshes when that tab finishes loading.');
-        } catch {
-          location.href = '/season';
-        }
-      });
-    }
-
-    // The row for the last closed session opens the same table as Alt+H: the
-    // detail of each session without having to remember the shortcut.
-    if (panel.refs.prevRow) {
-      panel.refs.prevRow.addEventListener('click', (event) => {
-        event.stopPropagation();
-        showTandaLog();
-      });
-    }
-
-    // Rail: each icon opens its view. The green square that travels is moved by
-    // data-index of the container, with spring, from CSS.
-    if (panel.refs.rail) {
-      panel.refs.rail.addEventListener('click', (event) => {
-        const btn = event.target && event.target.closest ? event.target.closest('[data-tab-btn]') : null;
-        if (!btn) return;
-        event.stopPropagation();
-        showTab(btn.dataset.tabBtn);
-        btn.focus();
-      });
-
-      // Tablist pattern: arrows, Home and End move the view and focus. It does not
-      // touch the game keyboard because it only activates when focus is inside the
-      // rail.
-      panel.refs.rail.addEventListener('keydown', (event) => {
-        const btn = event.target && event.target.closest ? event.target.closest('[data-tab-btn]') : null;
-        if (!btn) return;
-        const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
-        if (!keys.includes(event.key)) return;
-        const buttons = Array.from(panel.refs.rail.querySelectorAll('[data-tab-btn]'));
-        const current = buttons.indexOf(btn);
-        if (current < 0) return;
-        let next = current;
-        if (event.key === 'Home') next = 0;
-        else if (event.key === 'End') next = buttons.length - 1;
-        else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (current + 1) % buttons.length;
-        else next = (current - 1 + buttons.length) % buttons.length;
-        event.preventDefault();
-        event.stopPropagation();
-        showTab(buttons[next].dataset.tabBtn);
-        buttons[next].focus();
-      });
-    }
-
-    // Session stop with slider: the same steps as the click in the row
-    // (free, 10, 20, 50, 100). The green fill is painted by paintLimitSlider.
-    if (panel.refs.limitSlider) {
-      panel.refs.limitSlider.addEventListener('input', (event) => {
-        event.stopPropagation();
-        const index = clamp(parseInt(panel.refs.limitSlider.value, 10) || 0, 0, LIMIT_STEPS.length - 1);
-        setRaceLimit(LIMIT_STEPS[index]);
-      });
-      paintLimitSlider();
-    }
-
-    // Same slider, different clock: the green fill is painted by paintTimeSlider.
-    if (panel.refs.timeSlider) {
-      panel.refs.timeSlider.addEventListener('input', (event) => {
-        event.stopPropagation();
-        const index = clamp(parseInt(panel.refs.timeSlider.value, 10) || 0, 0, TIME_LIMIT_STEPS.length - 1);
-        setTimeLimit(TIME_LIMIT_STEPS[index]);
-      });
-      paintTimeSlider();
-    }
-
-    if (panel.refs.xpSlider) {
-      panel.refs.xpSlider.addEventListener('input', (event) => {
-        event.stopPropagation();
-        const index = clamp(parseInt(panel.refs.xpSlider.value, 10) || 0, 0, XP_LIMIT_STEPS.length - 1);
-        setXpLimit(XP_LIMIT_STEPS[index]);
-      });
-      paintXpSlider();
-    }
-
-    // Daily budget: same two controls (row + slider) as the
-    // session limits, but saved in their own keys.
-    if (panel.refs.dailyRaceRow) {
-      panel.refs.dailyRaceRow.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const next = DAILY_RACE_STEPS.find((value) => value > session.dailyRaceLimit);
-        setDailyRaceLimit(next === undefined ? 0 : next);
-      });
-    }
-    if (panel.refs.dailyRaceSlider) {
-      panel.refs.dailyRaceSlider.addEventListener('input', (event) => {
-        event.stopPropagation();
-        const index = clamp(parseInt(panel.refs.dailyRaceSlider.value, 10) || 0, 0, DAILY_RACE_STEPS.length - 1);
-        setDailyRaceLimit(DAILY_RACE_STEPS[index]);
-      });
-      paintDailyRaceSlider();
-    }
-    if (panel.refs.dailyXpRow) {
-      panel.refs.dailyXpRow.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const next = DAILY_XP_STEPS.find((value) => value > session.dailyXpLimit);
-        setDailyXpLimit(next === undefined ? 0 : next);
-      });
-    }
-    if (panel.refs.dailyXpSlider) {
-      panel.refs.dailyXpSlider.addEventListener('input', (event) => {
-        event.stopPropagation();
-        const index = clamp(parseInt(panel.refs.dailyXpSlider.value, 10) || 0, 0, DAILY_XP_STEPS.length - 1);
-        setDailyXpLimit(DAILY_XP_STEPS[index]);
-      });
-      paintDailyXpSlider();
-    }
-
-    // Active hours: the row turns on/off and the two sliders choose the
-    // exact time. Shifting the rows moves backwards (or resets the range).
-    if (panel.refs.activeRow) {
-      panel.refs.activeRow.addEventListener('click', (event) => {
-        event.stopPropagation();
-        if (event.shiftKey) {
-          setActiveHour('start', 8, true);
-          setActiveHour('end', 23, true);
-          setActiveOn(true);
-          return;
-        }
-        setActiveOn(!session.activeOn);
-      });
-    }
+  function setupPanelActions(shadow) {
     if (panel.refs.activeStartRow) {
       panel.refs.activeStartRow.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -17516,6 +17252,287 @@ function dayCurveAt(at = Date.now()) {
         panel.refs.livePickExport.focus();
       });
     }
+  }
+  function createPanelImpl() {
+    if (document.getElementById(PANEL_ID) || !document.body) return;
+
+    // A new panel brings new nodes: the signatures of the previous one are no longer valid.
+    panel.calSig = '';
+    panel.accSig = null;
+    panel.updateHealthAt = 0;
+
+    registerThemeProperties();
+
+    const host = document.createElement('div');
+    host.id = PANEL_ID;
+    host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483000;';
+
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = panelHtml();
+
+    // Inactive views live in <template>: their nodes are parsed but do not enter
+    // the document tree or layout. `pick` finds them so the code that already
+    // paints them keeps working, and `hydrateView` moves them into place the first
+    // time the tab is opened.
+    const templates = [...shadow.querySelectorAll('template[data-view]')];
+    const pick = (selector) => {
+      const found = shadow.querySelector(selector);
+      if (found) return found;
+      for (const template of templates) {
+        const node = template.content.querySelector(selector);
+        if (node) return node;
+      }
+      return null;
+    };
+
+    document.body.appendChild(host);
+    perfCounters.panelNodes = shadow.querySelectorAll('*').length;
+    panel.host = host;
+    panel.mountedViews = new Set(['stats']);
+
+    panel.root = pick('.panel');
+    panel.refs = buildPanelRefs(pick);
+
+    // The last important notice is painted here from now on: if the panel is
+    // created after a DQ, its reason is not lost.
+    statusEl = panel.refs.status;
+    if (statusEl) setText(statusEl, lastStatus || 'waiting…');
+
+    setTitle(panel.refs.toggle, 'Pause or resume sending keys (inside a race the pause resumes by itself after 6 s)');
+    // The rhythm chip is still LEGIT (there is no other type of rhythm) and now
+    // cycles the profile: soft, normal, fast, all with the same human cadence.
+    paintPace();
+    paintTheme();
+
+    // Header: version. It does not change at runtime, so it is painted once.
+    const versionLabel = `v${VERSION}${CHANNEL === 'canary' ? ' · canary' : ''}`;
+    setText(panel.refs.ver, versionLabel);
+    setText(panel.refs.aboutVer, versionLabel);
+    if (!panel.mountedViews || panel.mountedViews.has('log')) {
+      paintLogLists();
+      paintChallengeList();
+    } else {
+      readChallengeProgress();
+    }
+    if (panel.refs.cap) {
+      const cap = CONFIG.wpm.hardCap;
+      setText(panel.refs.cap, Number.isFinite(cap) ? `≤ ${cap} wpm` : 'no cap');
+    }
+
+    if (panel.refs.raceLimitRow) {
+      panel.refs.raceLimitRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const next = LIMIT_STEPS.find((value) => value > session.raceLimit);
+        setRaceLimit(next === undefined ? 0 : next);
+      });
+    }
+
+    // The time limit row cycles like the races row, with its own steps: free,
+    // 15 min, 30 min, 1 h, 2 h.
+    if (panel.refs.timeLimitRow) {
+      panel.refs.timeLimitRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const next = TIME_LIMIT_STEPS.find((value) => value > session.timeLimit);
+        setTimeLimit(next === undefined ? 0 : next);
+      });
+    }
+
+    // And the third is XP: the same steps shown in sld-ends.
+    if (panel.refs.xpLimitRow) {
+      panel.refs.xpLimitRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const next = XP_LIMIT_STEPS.find((value) => value > session.xpLimit);
+        setXpLimit(next === undefined ? 0 : next);
+      });
+    }
+
+    // The Season card does not guess: open the official page and let its own tab
+    // write the snapshot this panel reads when you return.
+    if (panel.refs.afkFreezeReset) {
+      panel.refs.afkFreezeReset.addEventListener('click', (event) => {
+        event.stopPropagation();
+        resetAfkFreezeStats();
+        log('AFK freeze history cleared for this browser.');
+        paintConfig();
+        requestGaragePaint();
+      });
+    }
+
+    if (panel.refs.updateCheck) {
+      panel.refs.updateCheck.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        const button = panel.refs.updateCheck;
+        if (button.disabled) return;
+        button.disabled = true;
+        setText(button, 'checking…');
+        const ok = await checkForUpdate(true);
+        setText(button, ok ? 'check now' : 'retry');
+        paintUpdateHealth(true);
+        setTimeout(() => {
+          if (!button.isConnected) return;
+          setText(button, 'check now');
+          button.disabled = false;
+        }, 1400);
+      });
+    }
+
+    // Self-installation: the switch lives on the Updates card. The countdown is a
+    // double button: click = install now, Escape = cancel (the notice stays and
+    // the retry is 30 min). No notice becomes an install without going through
+    // here.
+    if (panel.refs.updateAuto) {
+      panel.refs.updateAuto.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setAutoUpdate(autoUpdateEnabled() !== true);
+      });
+    }
+    if (panel.refs.updateCancel) {
+      panel.refs.updateCancel.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (autoUpdateState().phase === 'armed') installAutoUpdateNow();
+        else cancelAutoUpdate('user');
+      });
+      panel.refs.updateCancel.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        cancelAutoUpdate('user');
+      });
+    }
+
+    if (panel.refs.seasonOpen) {
+      panel.refs.seasonOpen.addEventListener('click', (event) => {
+        event.stopPropagation();
+        try {
+          window.open('https://www.nitrotype.com/season', '_blank', 'noopener');
+          setText(panel.refs.seasonNote, 'Season opened. This card refreshes when that tab finishes loading.');
+        } catch {
+          location.href = '/season';
+        }
+      });
+    }
+
+    // The row for the last closed session opens the same table as Alt+H: the
+    // detail of each session without having to remember the shortcut.
+    if (panel.refs.prevRow) {
+      panel.refs.prevRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        showTandaLog();
+      });
+    }
+
+    // Rail: each icon opens its view. The green square that travels is moved by
+    // data-index of the container, with spring, from CSS.
+    if (panel.refs.rail) {
+      panel.refs.rail.addEventListener('click', (event) => {
+        const btn = event.target && event.target.closest ? event.target.closest('[data-tab-btn]') : null;
+        if (!btn) return;
+        event.stopPropagation();
+        showTab(btn.dataset.tabBtn);
+        btn.focus();
+      });
+
+      // Tablist pattern: arrows, Home and End move the view and focus. It does not
+      // touch the game keyboard because it only activates when focus is inside the
+      // rail.
+      panel.refs.rail.addEventListener('keydown', (event) => {
+        const btn = event.target && event.target.closest ? event.target.closest('[data-tab-btn]') : null;
+        if (!btn) return;
+        const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        const buttons = Array.from(panel.refs.rail.querySelectorAll('[data-tab-btn]'));
+        const current = buttons.indexOf(btn);
+        if (current < 0) return;
+        let next = current;
+        if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = buttons.length - 1;
+        else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (current + 1) % buttons.length;
+        else next = (current - 1 + buttons.length) % buttons.length;
+        event.preventDefault();
+        event.stopPropagation();
+        showTab(buttons[next].dataset.tabBtn);
+        buttons[next].focus();
+      });
+    }
+
+    // Session stop with slider: the same steps as the click in the row
+    // (free, 10, 20, 50, 100). The green fill is painted by paintLimitSlider.
+    if (panel.refs.limitSlider) {
+      panel.refs.limitSlider.addEventListener('input', (event) => {
+        event.stopPropagation();
+        const index = clamp(parseInt(panel.refs.limitSlider.value, 10) || 0, 0, LIMIT_STEPS.length - 1);
+        setRaceLimit(LIMIT_STEPS[index]);
+      });
+      paintLimitSlider();
+    }
+
+    // Same slider, different clock: the green fill is painted by paintTimeSlider.
+    if (panel.refs.timeSlider) {
+      panel.refs.timeSlider.addEventListener('input', (event) => {
+        event.stopPropagation();
+        const index = clamp(parseInt(panel.refs.timeSlider.value, 10) || 0, 0, TIME_LIMIT_STEPS.length - 1);
+        setTimeLimit(TIME_LIMIT_STEPS[index]);
+      });
+      paintTimeSlider();
+    }
+
+    if (panel.refs.xpSlider) {
+      panel.refs.xpSlider.addEventListener('input', (event) => {
+        event.stopPropagation();
+        const index = clamp(parseInt(panel.refs.xpSlider.value, 10) || 0, 0, XP_LIMIT_STEPS.length - 1);
+        setXpLimit(XP_LIMIT_STEPS[index]);
+      });
+      paintXpSlider();
+    }
+
+    // Daily budget: same two controls (row + slider) as the
+    // session limits, but saved in their own keys.
+    if (panel.refs.dailyRaceRow) {
+      panel.refs.dailyRaceRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const next = DAILY_RACE_STEPS.find((value) => value > session.dailyRaceLimit);
+        setDailyRaceLimit(next === undefined ? 0 : next);
+      });
+    }
+    if (panel.refs.dailyRaceSlider) {
+      panel.refs.dailyRaceSlider.addEventListener('input', (event) => {
+        event.stopPropagation();
+        const index = clamp(parseInt(panel.refs.dailyRaceSlider.value, 10) || 0, 0, DAILY_RACE_STEPS.length - 1);
+        setDailyRaceLimit(DAILY_RACE_STEPS[index]);
+      });
+      paintDailyRaceSlider();
+    }
+    if (panel.refs.dailyXpRow) {
+      panel.refs.dailyXpRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const next = DAILY_XP_STEPS.find((value) => value > session.dailyXpLimit);
+        setDailyXpLimit(next === undefined ? 0 : next);
+      });
+    }
+    if (panel.refs.dailyXpSlider) {
+      panel.refs.dailyXpSlider.addEventListener('input', (event) => {
+        event.stopPropagation();
+        const index = clamp(parseInt(panel.refs.dailyXpSlider.value, 10) || 0, 0, DAILY_XP_STEPS.length - 1);
+        setDailyXpLimit(DAILY_XP_STEPS[index]);
+      });
+      paintDailyXpSlider();
+    }
+
+    // Active hours: the row turns on/off and the two sliders choose the
+    // exact time. Shifting the rows moves backwards (or resets the range).
+    if (panel.refs.activeRow) {
+      panel.refs.activeRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (event.shiftKey) {
+          setActiveHour('start', 8, true);
+          setActiveHour('end', 23, true);
+          setActiveOn(true);
+          return;
+        }
+        setActiveOn(!session.activeOn);
+      });
+    }
+    setupPanelActions(shadow);
     renderLivePasses();
 
     // The rail remembers the last view, and the position: open Tune and return
@@ -18820,6 +18837,116 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.racesWeek, String(daily.week));
   }
 
+  function paintPanelLimits() {
+    if (panel.refs.prevRow) {
+      const previous = tandaLog.length ? tandaLog[tandaLog.length - 1] : null;
+      const show = Boolean(previous && previous.races >= 1);
+      setDisplay(panel.refs.prevRow, show);
+
+      if (show) {
+        const dev = Number.isFinite(previous.wpm) && previous.target > 0
+          ? ((previous.wpm - previous.target) / previous.target) * 100
+          : null;
+
+        setText(panel.refs.prev, `${previous.races} · ${Number.isFinite(previous.wpm) ? wpmInt(previous.wpm) : '—'}`
+          + (dev === null ? '' : ` · ${dev >= 0 ? '+' : ''}${Math.round(dev)}%`));
+        setGood(panel.refs.prev, dev === null ? null : Math.abs(dev) <= 2);
+        // The label reveals which it is: the session that has just closed or the previous one.
+        setText(panel.refs.prevLabel, session.closed ? 'last' : 'prev');
+
+        const bits = [
+          `${previous.races} race${previous.races === 1 ? '' : 's'}`,
+          Number.isFinite(previous.wpm) ? `avg ${wpmInt(previous.wpm)} WPM` : null,
+          Number.isFinite(previous.target) && previous.target > 0 ? `target ${Math.round(previous.target)}` : null,
+          Number.isFinite(previous.acc) ? `${accInt(previous.acc)}% accuracy` : null,
+          previous.dq ? `${previous.dq} DQ` : null,
+          `closed ${clockText(previous.at)} (${elapsedText(previous.at)})`,
+          previous.reason ? `by ${previous.reason}` : null,
+          tandaLog.length > 1 ? `${tandaLog.length} sessions in the log` : null,
+          'click for the table',
+        ].filter(Boolean);
+
+        setTitle(panel.refs.prevRow, `${session.closed ? 'Session that just closed' : 'Previous closed session'}: ${bits.join(' · ')}.`);
+      }
+    }
+
+    if (panel.refs.limit) {
+      const eta = etaRemaining();
+      setText(panel.refs.limit, session.raceLimit
+        ? `${session.raceLimit}${eta ? ` · ≈${eta.minutes}m` : ''}`
+        : 'free');
+      paintLimitSlider();
+
+      // Time limit: same card, different clock. The row is only painted
+      // when there is a limit in place, so as not to fill the script card.
+      setText(panel.refs.timeLimit, limitMinutesText(session.timeLimit));
+      paintTimeSlider();
+
+      const timeLeft = timeLimitLeft();
+      if (panel.refs.timeLeftRow) {
+        const show = session.timeLimit > 0;
+        setDisplay(panel.refs.timeLeftRow, show);
+        if (show) {
+          setText(panel.refs.timeLeft, timeLeft === null ? '—' : clockSpan(timeLeft));
+          setTitle(panel.refs.timeLeftRow, timeLeft === null
+            ? `Time limit ${limitMinutesText(session.timeLimit)}: counting from the first race of the session`
+            : `Time limit ${limitMinutesText(session.timeLimit)} · ${clockSpan(timeLeft)} left. The bot finishes the race in progress and closes the session`);
+        }
+      }
+
+      // XP cap: what the game has paid this session, against the cap. If a race's
+      // prize never arrives (results screen lost), that XP is not invented: the line
+      // falls short and the stop takes longer to trigger.
+      setText(panel.refs.xpLimit, limitXpText(session.xpLimit));
+      paintXpSlider();
+
+      if (panel.refs.xpRow) {
+        const show = session.xpLimit > 0;
+        setDisplay(panel.refs.xpRow, show);
+        if (show) {
+          const left = Math.max(0, session.xpLimit - session.xp);
+          const xpPlan = xpEta();
+          const guess = xpPlan && xpPlan.minutes !== null && left > 0 ? ` · ≈${xpPlan.minutes}m` : '';
+          setText(panel.refs.xpTotal, `${session.xp.toLocaleString()} / ${session.xpLimit.toLocaleString()}${guess}`);
+          setTitle(panel.refs.xpRow, left > 0
+            ? `XP limit ${limitXpText(session.xpLimit)} · ${left.toLocaleString()} XP left`
+              + (xpPlan && xpPlan.races !== null
+                ? ` · ≈${xpPlan.races} race${xpPlan.races === 1 ? '' : 's'} at ${Math.round(xpPlan.perRace).toLocaleString()} XP per race (≈${xpPlan.minutes}m)`
+                : ' · no measured pace yet')
+              + '. The bot finishes the race in progress and closes the session'
+            : 'XP limit reached: the next A opens a fresh session');
+        }
+      }
+
+      // The row `left` of the top card: what remains, clear.
+      if (panel.refs.etaLeft) {
+        setText(panel.refs.etaLeft, eta
+          ? `≈ ${eta.minutes} min · ${eta.remaining} race${eta.remaining === 1 ? '' : 's'}${eta.breaks ? ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}` : ''}`
+          : (session.raceLimit ? 'done' : 'no limit'));
+      }
+
+      // The tooltip says where the estimate comes from: without that the number
+      // seems magic. It is rewritten only when it changes, not on every tick.
+      if (panel.refs.raceLimitRow) {
+        let title;
+        if (!session.raceLimit) {
+          title = 'No session limit: the bot keeps going until you stop it. Click: 20, 50, 100 races.';
+        } else if (!eta) {
+          title = `Session limit reached (${session.raceLimit} races): the next A opens a fresh session. Click to change it.`;
+        } else {
+          const parts = [
+            `${eta.remaining} race${eta.remaining === 1 ? '' : 's'} left`,
+            `${Math.round(eta.cycleMs / 1000)} s per race (${eta.measured ? 'measured' : 'estimated'})`,
+          ];
+          let text = `≈ ${eta.minutes} min left: ${parts.join(' · ')}`;
+          if (eta.breaks) text += ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}`;
+          else if (!CONFIG.breaks.enabled) text += ' · breaks off';
+          title = `${text}. Click to change the limit (free, 20, 50, 100).`;
+        }
+        if (panel.refs.raceLimitRow.title !== title) setTitle(panel.refs.raceLimitRow, title);
+      }
+    }
+  }
   function updatePanelImpl(force = false) {
     publishState();
     // A panel that is no longer in the document (React removed it while browsing)
@@ -18915,7 +19042,7 @@ function dayCurveAt(at = Date.now()) {
     const paintedTarget = sessionTargetWpm();
     setText(panel.refs.target, paintedTarget > 0
       ? `${paintedTarget} · ${Math.round(raceAccuracyGoal())}%`
-      : '—');
+      : '--');
     const runState = session.stopped ? 'stopped'
       : breaking ? 'break'
         : session.paused ? 'paused'
@@ -19141,114 +19268,120 @@ function dayCurveAt(at = Date.now()) {
     }
     // Last closed session: its average and its deviation, right here. The full
     // record (date, reason, DQ) is in the tooltip and the table in the console.
-    if (panel.refs.prevRow) {
-      const previous = tandaLog.length ? tandaLog[tandaLog.length - 1] : null;
-      const show = Boolean(previous && previous.races >= 1);
-      setDisplay(panel.refs.prevRow, show);
+    paintPanelLimits();
+    paintPanelTail(breaking, measured, wpm, acc);
+  }
 
-      if (show) {
-        const dev = Number.isFinite(previous.wpm) && previous.target > 0
-          ? ((previous.wpm - previous.target) / previous.target) * 100
-          : null;
+  // Nitro Type reward tables. The position pays 480/460/440/420 (400
+  // from the fifth), the speed pays 2 x WPM and the accuracy goes in sections.
+  const XP_BASE_BY_PLACE = { 1: 480, 2: 460, 3: 440, 4: 420 };
 
-        setText(panel.refs.prev, `${previous.races} · ${Number.isFinite(previous.wpm) ? wpmInt(previous.wpm) : '—'}`
-          + (dev === null ? '' : ` · ${dev >= 0 ? '+' : ''}${Math.round(dev)}%`));
-        setGood(panel.refs.prev, dev === null ? null : Math.abs(dev) <= 2);
-        // The label reveals which it is: the session that has just closed or the previous one.
-        setText(panel.refs.prevLabel, session.closed ? 'last' : 'prev');
+  function xpBaseForPlace(place) {
+    return XP_BASE_BY_PLACE[place] || 400;
+  }
 
-        const bits = [
-          `${previous.races} race${previous.races === 1 ? '' : 's'}`,
-          Number.isFinite(previous.wpm) ? `avg ${wpmInt(previous.wpm)} WPM` : null,
-          Number.isFinite(previous.target) && previous.target > 0 ? `target ${Math.round(previous.target)}` : null,
-          Number.isFinite(previous.acc) ? `${accInt(previous.acc)}% accuracy` : null,
-          previous.dq ? `${previous.dq} DQ` : null,
-          `closed ${clockText(previous.at)} (${elapsedText(previous.at)})`,
-          previous.reason ? `by ${previous.reason}` : null,
-          tandaLog.length > 1 ? `${tandaLog.length} sessions in the log` : null,
-          'click for the table',
-        ].filter(Boolean);
+  function xpAccuracyTier(acc) {
+    const rounded = Math.round(Number(acc) || 0);
+    if (rounded >= 100) return 100;
+    if (rounded === 99) return 75;
+    if (rounded === 98) return 50;
+    if (rounded === 97) return 25;
+    if (rounded === 96) return 15;
+    return 0;
+  }
 
-        setTitle(panel.refs.prevRow, `${session.closed ? 'Session that just closed' : 'Previous closed session'}: ${bits.join(' · ')}.`);
-      }
+  function xpNextAccuracyTier(acc) {
+    const rounded = Math.round(Number(acc) || 0);
+    if (rounded < 96) return { pct: 96, xp: 15 };
+    if (rounded < 97) return { pct: 97, xp: 25 };
+    if (rounded < 98) return { pct: 98, xp: 50 };
+    if (rounded < 99) return { pct: 99, xp: 75 };
+    if (rounded < 100) return { pct: 100, xp: 100 };
+    return null;
+  }
+
+  // Breakdown of the actual prize. `session` is the rest: session bonuses, challenges,
+  // boxes or any extra that the race package includes.
+  // The base/speed/accuracy tables are those of the current patch: if the game
+  // changes them (event, season or bonus), you have to check XP_BASE_BY_PLACE and
+  // xpAccuracyTier before trusting this row.
+  function xpBreakdown(row) {
+    if (!row) return null;
+    const total = Number(row.xp);
+    if (!Number.isFinite(total) || total <= 0) return null;
+
+    const place = Number(row.place);
+    const wpm = Number(row.wpm);
+    const acc = Number(row.acc);
+    const base = xpBaseForPlace(place);
+    const speed = Number.isFinite(wpm) && wpm > 0 ? Math.round(wpm) * 2 : 0;
+    const accuracy = xpAccuracyTier(acc);
+    const rounded = Math.round(total);
+
+    return {
+      total: rounded,
+      base,
+      speed,
+      accuracy,
+      session: Math.max(0, rounded - base - speed - accuracy),
+      place: Number.isFinite(place) && place > 0 ? place : null,
+      acc: Number.isFinite(acc) ? acc : 0,
+    };
+  }
+
+  // Flat line chart: the real WPM is solid, the race target is dashed. A user
+  // opens LOG to see whether the plan holds, not to read ten rows of numbers.
+  function paintHistoryChart() {
+    const canvas = panel.refs && panel.refs.historyChart;
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const key = panel.refs && panel.refs.historyChartKey;
+    canvas.style.display = 'block';
+    if (key) key.style.display = 'flex';
+    const width = Math.max(220, Math.round(canvas.clientWidth || 420));
+    const height = 104;
+    const ratio = Math.max(1, Math.min(3, Number(canvas.ownerDocument.defaultView.devicePixelRatio) || 1));
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
     }
-
-    if (panel.refs.limit) {
-      const eta = etaRemaining();
-      setText(panel.refs.limit, session.raceLimit
-        ? `${session.raceLimit}${eta ? ` · ≈${eta.minutes}m` : ''}`
-        : 'free');
-      paintLimitSlider();
-
-      // Time limit: same card, different clock. The row is only painted
-      // when there is a limit in place, so as not to fill the script card.
-      setText(panel.refs.timeLimit, limitMinutesText(session.timeLimit));
-      paintTimeSlider();
-
-      const timeLeft = timeLimitLeft();
-      if (panel.refs.timeLeftRow) {
-        const show = session.timeLimit > 0;
-        setDisplay(panel.refs.timeLeftRow, show);
-        if (show) {
-          setText(panel.refs.timeLeft, timeLeft === null ? '—' : clockSpan(timeLeft));
-          setTitle(panel.refs.timeLeftRow, timeLeft === null
-            ? `Time limit ${limitMinutesText(session.timeLimit)}: counting from the first race of the session`
-            : `Time limit ${limitMinutesText(session.timeLimit)} · ${clockSpan(timeLeft)} left. The bot finishes the race in progress and closes the session`);
-        }
-      }
-
-      // XP cap: what the game has paid this session, against the cap. If a race's
-      // prize never arrives (results screen lost), that XP is not invented: the line
-      // falls short and the stop takes longer to trigger.
-      setText(panel.refs.xpLimit, limitXpText(session.xpLimit));
-      paintXpSlider();
-
-      if (panel.refs.xpRow) {
-        const show = session.xpLimit > 0;
-        setDisplay(panel.refs.xpRow, show);
-        if (show) {
-          const left = Math.max(0, session.xpLimit - session.xp);
-          const xpPlan = xpEta();
-          const guess = xpPlan && xpPlan.minutes !== null && left > 0 ? ` · ≈${xpPlan.minutes}m` : '';
-          setText(panel.refs.xpTotal, `${session.xp.toLocaleString()} / ${session.xpLimit.toLocaleString()}${guess}`);
-          setTitle(panel.refs.xpRow, left > 0
-            ? `XP limit ${limitXpText(session.xpLimit)} · ${left.toLocaleString()} XP left`
-              + (xpPlan && xpPlan.races !== null
-                ? ` · ≈${xpPlan.races} race${xpPlan.races === 1 ? '' : 's'} at ${Math.round(xpPlan.perRace).toLocaleString()} XP per race (≈${xpPlan.minutes}m)`
-                : ' · no measured pace yet')
-              + '. The bot finishes the race in progress and closes the session'
-            : 'XP limit reached: the next A opens a fresh session');
-        }
-      }
-
-      // The row `left` of the top card: what remains, clear.
-      if (panel.refs.etaLeft) {
-        setText(panel.refs.etaLeft, eta
-          ? `≈ ${eta.minutes} min · ${eta.remaining} race${eta.remaining === 1 ? '' : 's'}${eta.breaks ? ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}` : ''}`
-          : (session.raceLimit ? 'done' : 'no limit'));
-      }
-
-      // The tooltip says where the estimate comes from: without that the number
-      // seems magic. It is rewritten only when it changes, not on every tick.
-      if (panel.refs.raceLimitRow) {
-        let title;
-        if (!session.raceLimit) {
-          title = 'No session limit: the bot keeps going until you stop it. Click: 20, 50, 100 races.';
-        } else if (!eta) {
-          title = `Session limit reached (${session.raceLimit} races): the next A opens a fresh session. Click to change it.`;
-        } else {
-          const parts = [
-            `${eta.remaining} race${eta.remaining === 1 ? '' : 's'} left`,
-            `${Math.round(eta.cycleMs / 1000)} s per race (${eta.measured ? 'measured' : 'estimated'})`,
-          ];
-          let text = `≈ ${eta.minutes} min left: ${parts.join(' · ')}`;
-          if (eta.breaks) text += ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}`;
-          else if (!CONFIG.breaks.enabled) text += ' · breaks off';
-          title = `${text}. Click to change the limit (free, 20, 50, 100).`;
-        }
-        if (panel.refs.raceLimitRow.title !== title) setTitle(panel.refs.raceLimitRow, title);
-      }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const series = historyChartSeries(raceHistory, width, height, 12);
+    if (!series.rows) {
+      // An empty LOG keeps the old height: the chart appears with the first race.
+      canvas.style.display = 'none';
+      if (key) key.style.display = 'none';
+      return;
     }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,.10)';
+    for (let i = 0; i < 3; i += 1) {
+      const y = 12 + (i * (height - 24)) / 2;
+      ctx.beginPath();
+      ctx.moveTo(12, y);
+      ctx.lineTo(width - 12, y);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#7cc7ff';
+    ctx.beginPath();
+    ctx.stroke(new Path2D(series.wpmPath));
+    if (series.targetPath) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#8a93a2';
+      ctx.stroke(new Path2D(series.targetPath));
+      ctx.restore();
+    }
+    ctx.fillStyle = '#8a93a2';
+    ctx.font = '9px sans-serif';
+    ctx.fillText(String(series.max), 12, 9);
+    ctx.fillText(String(series.min), 12, height - 2);
+  }
+
+  function paintPanelTail(breaking, measured, wpm, acc) {
     const limitMode = session.raceLimit ? 'on' : 'off';
     if (panel.root.dataset.limit !== limitMode) panel.root.dataset.limit = limitMode;
     paintPanelActions();
@@ -19564,116 +19697,6 @@ function dayCurveAt(at = Date.now()) {
     }
     paintHeroSummary();
   }
-
-  // Nitro Type reward tables. The position pays 480/460/440/420 (400
-  // from the fifth), the speed pays 2 x WPM and the accuracy goes in sections.
-  const XP_BASE_BY_PLACE = { 1: 480, 2: 460, 3: 440, 4: 420 };
-
-  function xpBaseForPlace(place) {
-    return XP_BASE_BY_PLACE[place] || 400;
-  }
-
-  function xpAccuracyTier(acc) {
-    const rounded = Math.round(Number(acc) || 0);
-    if (rounded >= 100) return 100;
-    if (rounded === 99) return 75;
-    if (rounded === 98) return 50;
-    if (rounded === 97) return 25;
-    if (rounded === 96) return 15;
-    return 0;
-  }
-
-  function xpNextAccuracyTier(acc) {
-    const rounded = Math.round(Number(acc) || 0);
-    if (rounded < 96) return { pct: 96, xp: 15 };
-    if (rounded < 97) return { pct: 97, xp: 25 };
-    if (rounded < 98) return { pct: 98, xp: 50 };
-    if (rounded < 99) return { pct: 99, xp: 75 };
-    if (rounded < 100) return { pct: 100, xp: 100 };
-    return null;
-  }
-
-  // Breakdown of the actual prize. `session` is the rest: session bonuses, challenges,
-  // boxes or any extra that the race package includes.
-  // The base/speed/accuracy tables are those of the current patch: if the game
-  // changes them (event, season or bonus), you have to check XP_BASE_BY_PLACE and
-  // xpAccuracyTier before trusting this row.
-  function xpBreakdown(row) {
-    if (!row) return null;
-    const total = Number(row.xp);
-    if (!Number.isFinite(total) || total <= 0) return null;
-
-    const place = Number(row.place);
-    const wpm = Number(row.wpm);
-    const acc = Number(row.acc);
-    const base = xpBaseForPlace(place);
-    const speed = Number.isFinite(wpm) && wpm > 0 ? Math.round(wpm) * 2 : 0;
-    const accuracy = xpAccuracyTier(acc);
-    const rounded = Math.round(total);
-
-    return {
-      total: rounded,
-      base,
-      speed,
-      accuracy,
-      session: Math.max(0, rounded - base - speed - accuracy),
-      place: Number.isFinite(place) && place > 0 ? place : null,
-      acc: Number.isFinite(acc) ? acc : 0,
-    };
-  }
-
-  // Flat line chart: the real WPM is solid, the race target is dashed. A user
-  // opens LOG to see whether the plan holds, not to read ten rows of numbers.
-  function paintHistoryChart() {
-    const canvas = panel.refs && panel.refs.historyChart;
-    if (!canvas || typeof canvas.getContext !== 'function') return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const key = panel.refs && panel.refs.historyChartKey;
-    canvas.style.display = 'block';
-    if (key) key.style.display = 'flex';
-    const width = Math.max(220, Math.round(canvas.clientWidth || 420));
-    const height = 104;
-    const ratio = Math.max(1, Math.min(3, Number(canvas.ownerDocument.defaultView.devicePixelRatio) || 1));
-    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-    }
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    const series = historyChartSeries(raceHistory, width, height, 12);
-    if (!series.rows) {
-      // An empty LOG keeps the old height: the chart appears with the first race.
-      canvas.style.display = 'none';
-      if (key) key.style.display = 'none';
-      return;
-    }
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255,255,255,.10)';
-    for (let i = 0; i < 3; i += 1) {
-      const y = 12 + (i * (height - 24)) / 2;
-      ctx.beginPath();
-      ctx.moveTo(12, y);
-      ctx.lineTo(width - 12, y);
-      ctx.stroke();
-    }
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#7cc7ff';
-    ctx.beginPath();
-    ctx.stroke(new Path2D(series.wpmPath));
-    if (series.targetPath) {
-      ctx.save();
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = '#8a93a2';
-      ctx.stroke(new Path2D(series.targetPath));
-      ctx.restore();
-    }
-    ctx.fillStyle = '#8a93a2';
-    ctx.font = '9px sans-serif';
-    ctx.fillText(String(series.max), 12, 9);
-    ctx.fillText(String(series.min), 12, height - 2);
-  }
-
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;

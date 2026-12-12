@@ -62,18 +62,17 @@ function build(overrides = {}) {
   return { ...utils, ...pace };
 }
 
-test('the target is 15% of the gap below the top', () => {
+test('the target is 85% of the top, not 15% below the gap', () => {
   const d = build();
-  // The numbers the owner gave, in the order he gave them.
-  assert.equal(d.accountTarget(15, 230), 198);
-  assert.equal(d.accountTarget(135, 230), 216);
-  assert.equal(d.accountTarget(228, 230), 230);
-  assert.equal(d.accountTarget(200, 205), 204);
-  assert.equal(d.accountTarget(60, 62), 62);
-  assert.equal(d.accountTarget(90, 230), 209);
-  // The old entry point reads the same rule.
-  assert.equal(d.topPaceTarget(230, 15), 198);
-  assert.equal(d.topPaceTarget(230, 135), 216);
+  assert.equal(d.accountTarget(15, 230), 196);
+  assert.equal(d.accountTarget(135, 230), 196);
+  assert.equal(d.accountTarget(145, 230), 196);
+  assert.equal(d.accountTarget(200, 205), 201);
+  assert.equal(d.accountTarget(228, 230), 228);
+  assert.equal(d.accountTarget(60, 62), 60);
+  assert.equal(d.accountTarget(90, 230), 196);
+  assert.equal(d.topPaceTarget(230, 15), 196);
+  assert.equal(d.topPaceTarget(230, 135), 196);
 });
 
 test('no average or no top means no target, never the 15 floor', () => {
@@ -97,10 +96,10 @@ test('no average or no top means no target, never the 15 floor', () => {
 test('a saved band cannot move the target', () => {
   const d = build();
   // The saved target is ignored: the account numbers decide every time.
-  assert.equal(d.finalTargetFor(15, 230), 198);
-  assert.equal(d.finalTargetFor(135, 230), 216);
-  assert.equal(d.sessionTargetFor(15, 230), 198);
-  assert.equal(d.sessionTargetFor(135, 230), 216);
+  assert.equal(d.finalTargetFor(15, 230), 196);
+  assert.equal(d.finalTargetFor(135, 230), 196);
+  assert.equal(d.sessionTargetFor(15, 230), 196);
+  assert.equal(d.sessionTargetFor(135, 230), 196);
 });
 
 test('the page labels are parsed, not guessed', () => {
@@ -138,44 +137,44 @@ test('the session target stays fixed when a later read differs', () => {
   const d = build();
   assert.equal(d.lockedSessionTarget(216, 135, 230), 216);
   assert.equal(d.lockedSessionTarget(216, 60, 230), 216);
-  assert.equal(d.lockedSessionTarget(0, 135, 230), 216);
+  assert.equal(d.lockedSessionTarget(0, 135, 230), 196);
   // An old install with a saved 25 is repaired by the first good read.
-  assert.equal(d.repairedSessionTarget(25, 135, 230), 216);
-  assert.equal(d.repairedSessionTarget(0, 135, 230), 216);
-  assert.equal(d.repairedSessionTarget(216, 135, 230), 216);
-  assert.equal(d.repairedSessionTarget(200, 135, 230), 216);
+  assert.equal(d.repairedSessionTarget(25, 135, 230), 196);
+  assert.equal(d.repairedSessionTarget(0, 135, 230), 196);
+  assert.equal(d.repairedSessionTarget(216, 135, 230), 196);
+  assert.equal(d.repairedSessionTarget(200, 135, 230), 196);
   assert.equal(d.repairedSessionTarget(25, 0, 0), 25);
   assert.equal(d.readCloseEnough(135, 155), true);
   assert.equal(d.readCloseEnough(135, 170), false);
   assert.equal(d.readCloseEnough(230, 180), false);
 });
 
-test('no race plans under the average and stays within three of 216', () => {
+test('no race plans above target plus 2% and none under the average', () => {
   const d = build();
-  assert.equal(d.racePlanFor(216, 135, 0), 216);
-  assert.equal(d.racePlanFor(216, 135, -10), 213);
-  assert.equal(d.racePlanFor(216, 135, -120), 213);
-  assert.equal(d.racePlanFor(216, 135, -200, 15, 223), 213);
-  assert.ok(d.racePlanFor(216, 135, -200) >= 136);
-  assert.equal(d.racePlanFor(62, 60, -9), 61);
+  assert.equal(d.racePlanFor(196, 135, 0), 196);
+  assert.equal(d.racePlanFor(196, 135, -10), 187);
+  assert.equal(d.racePlanFor(196, 135, -120), 187);
+  assert.equal(d.racePlanFor(196, 135, -200, 15, 223), 187);
+  assert.ok(d.racePlanFor(196, 135, -200) >= 136);
+  assert.equal(d.racePlanFor(60, 60, -9), 60);
   assert.equal(d.racePlanFor(0, 135, 0), 0);
 });
 
 test('the band sits around the target inside the account bounds', () => {
   const d = build();
   const central = d.accountBand(135, 230);
-  assert.equal(central.center, 216);
-  assert.equal(central.min, 211);
-  assert.equal(central.max, 221);
+  assert.equal(central.center, 196);
+  assert.equal(central.min, 186);
+  assert.equal(central.max, 200);
   const beginner = d.accountBand(15, 230);
-  assert.equal(beginner.center, 198);
-  assert.deepEqual([beginner.min, beginner.max], [193, 203]);
+  assert.equal(beginner.center, 196);
+  assert.deepEqual([beginner.min, beginner.max], [186, 200]);
   const noRoom = d.accountBand(228, 230);
-  assert.equal(noRoom.center, 230);
-  assert.deepEqual([noRoom.min, noRoom.max], [229, 230]);
+  assert.equal(noRoom.center, 228);
+  assert.deepEqual([noRoom.min, noRoom.max], [228, 230]);
   const small = d.accountBand(60, 62);
-  assert.equal(small.center, 62);
-  assert.deepEqual([small.min, small.max], [61, 62]);
+  assert.equal(small.center, 60);
+  assert.deepEqual([small.min, small.max], [60, 61]);
   assert.equal(d.accountBand(0, 230), null);
   assert.equal(d.accountBand(135, 0), null);
   assert.equal(d.accountBand(135, 135), null);
@@ -190,7 +189,7 @@ test('a manual value is bounded by the read account and never sets the target', 
   assert.equal(d.clampManualTarget(119, 230, 0), 0);
   assert.equal(d.clampManualTarget(119, 0, 135), 0);
   // The formula decides even while a manual value is saved.
-  assert.equal(d.sessionTargetFor(135, 230), 216);
+  assert.equal(d.sessionTargetFor(135, 230), 196);
   const painted = d.boundRangeToTop({ min: 54, max: 66, center: 57 }, 62, 45);
   assert.equal(painted.min, 54);
   assert.equal(painted.max, 62);

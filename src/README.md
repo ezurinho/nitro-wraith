@@ -33,12 +33,15 @@ listed in `tools/build.js`:
 | `79-panel-css.js` | Panel stylesheet, built lazily once per page (`panelCss()`) |
 | `80-panel.js` | Public panel names; bodies in the 80a-80d fragments |
 | `80a0-panel-refs.js` | Panel DOM lookups kept in one helper |
-| `80a1-panel-create.js` | `createPanelImpl`, layout and event wiring |
+| `80a0-panel-actions.js` | Panel controls and their event wiring |
+| `80a1-panel-create.js` | `createPanelImpl`, mount and first paint |
 | `80a2-panel-state.js` | Collapse, foot mode and public wraith state |
 | `80b1-panel-season.js` | Season page parser and tracker |
 | `80b2-panel-live.js` | Race focus, live numbers, rhythm and clock |
+| `80c0-panel-limits.js` | Session limits and previous session row |
 | `80c1-panel-update.js` | `updatePanelImpl` refresh path |
 | `80c2-panel-xp.js` | XP tables, accuracy tiers and history chart |
+| `80c3-panel-tail.js` | Footer, history and hero summary paint |
 | `80d-panel-history.js` | Race history render |
 | `81-panel-theme.js` | Theme paint/set/cycle and the cross-window storage bridges |
 | `82-panel-rail.js` | Rail tabs, view mounting and slider fills |

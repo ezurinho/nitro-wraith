@@ -2129,7 +2129,7 @@
     setText(panel.refs.acctAvg, accountStats && Number(accountStats.wpm) > 0
       ? String(wpmInt(accountStats.wpm)) : '—');
     setText(panel.refs.acctTarget, accountStats && Number(accountStats.targetWpm) > 0
-      ? String(Math.round(Number(accountStats.targetWpm))) : '—');
+      ? String(Math.round(Number(accountStats.targetWpm))) : '--');
     setText(panel.refs.acctTop, accountStats && Number(accountStats.bestWpm) > 0
       ? String(Math.round(Number(accountStats.bestWpm))) : '—');
     setText(panel.refs.acctAcc, accountStats && Number(accountStats.accuracy) > 0

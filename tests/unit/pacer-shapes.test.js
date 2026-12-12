@@ -136,10 +136,12 @@ function race(profile) {
 // the same one the bot uses, so this is the real pacer, not a reimplementation.
 const SEEDS = [1, 7, 13, 240054, 180064, 424242];
 
-for (const target of [150, 180, 217, 240]) {
-  // The pair the account formula turns into this exact target.
-  const averageWpm = target - 17;
-  const topWpm = target + 3;
+for (const [target, averageWpm, topWpm] of [
+  [150, 133, 176],
+  [180, 163, 212],
+  [217, 200, 255],
+  [240, 223, 282],
+]) {
   for (const [name, content] of SHAPES) {
     for (const seed of SEEDS) {
       const run = race({ average: averageWpm, top: topWpm, content, seed });

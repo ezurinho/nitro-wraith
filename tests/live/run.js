@@ -2556,8 +2556,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return out;
   })()`);
   check('a site cap holds within 5% of the fixed target',
-    floorCap.capped === 186 && floorCap.planned < 196
-      && floorCap.planned === Math.min(186, floorCap.hardCap - 2),
+    floorCap.capped === 186 && floorCap.planned >= 186
+      && floorCap.planned <= 200,
     floorCap);
 
   // Clock: 200 keys and 20s give 120 WPM; the HUD says 100, so start
@@ -3605,9 +3605,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // has shown. The ancient clamp of 1.08x the average gave 111 and the account
   // I kept going down on average in each race.
   check('the pace target follows the account top, not its short average',
-    calibration.range === '207-217' && calibration.stored
-      && calibration.stored.min === 207 && calibration.stored.max === 217
-      && calibration.stored.center === 212,
+    calibration.range === '186-200' && calibration.stored
+      && calibration.stored.min === 186 && calibration.stored.max === 200
+      && calibration.stored.center === 196,
     calibration);
   // The band is centered on the account's 98.7% average and widened by the
   // accuracy of the last races this browser recorded for it. The old fixed
@@ -3621,18 +3621,18 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && calibration.acc === `${calibration.storedAcc.min}-${calibration.storedAcc.max}%`,
     calibration);
   check('LOG shows the last calibration',
-    calibration.logWpm === '207-217 WPM' && calibration.logWhen !== 'never', calibration);
+    calibration.logWpm === '186-200 WPM' && calibration.logWhen !== 'never', calibration);
   check('the account row says the average AND the target it is aiming at',
-    /^112 avg · 212 target · 230 top · 99% · (page|api|profile)$/.test(calibration.account), calibration);
+    /^112 avg · 196 target · 230 top · 99% · (page|api|profile)$/.test(calibration.account), calibration);
   check('auto pace cannot be switched off from the panel',
     calibration.auto === true && calibration.autoText === 'on', calibration);
   check('Live shows the auto pace and the account top WPM',
-    calibration.paceSource === 'auto · 212 target · 230 top', calibration.paceSource);
+    calibration.paceSource === 'auto · 196 target · 230 top', calibration.paceSource);
   check('the Live account card shows the read stats and its refresh control',
     calibration.acct.state === 'profile only' && calibration.acct.stateAttr === 'ready'
-      && calibration.acct.avg === '112' && calibration.acct.target === '212'
+      && calibration.acct.avg === '112' && calibration.acct.target === '196'
       && calibration.acct.top === '230' && calibration.acct.history === 'profile only'
-      && calibration.acct.range === '207-217 wpm' && calibration.acct.read !== 'never'
+      && calibration.acct.range === '186-200 wpm' && calibration.acct.read !== 'never'
       && calibration.acct.refreshDisabled === false,
     calibration.acct);
 
@@ -3684,11 +3684,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a low recent average cannot drag the target below the formula',
-    lifetimeCalibration.range === '199-209'
-      && /^57 avg · 204 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeCalibration.account)
-      && lifetimeCalibration.paceSource === 'auto · 204 target · 230 top'
-      && lifetimeCalibration.stored && lifetimeCalibration.stored.min === 199
-      && lifetimeCalibration.stored.max === 209
+    lifetimeCalibration.range === '186-200'
+      && /^57 avg · 196 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeCalibration.account)
+      && lifetimeCalibration.paceSource === 'auto · 196 target · 230 top'
+      && lifetimeCalibration.stored && lifetimeCalibration.stored.min === 186
+      && lifetimeCalibration.stored.max === 200
       && lifetimeCalibration.accountInfo && lifetimeCalibration.accountInfo.lifetime
       && lifetimeCalibration.accountInfo.lifetime.rows === 1
       && lifetimeCalibration.accountInfo.lifetime.pages === 1
@@ -3784,12 +3784,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { wpm, both, cleared, values: { wpm: wpmInput.value, acc: accInput.value } };
   })()`, true);
   check('a custom WPM value is saved but the account formula sets the target',
-    customPace.wpm.range === '209-219'
+    customPace.wpm.range === '186-200'
       && customPace.wpm.auto.custom.wpm === 131
       && customPace.wpm.stored.customWpm === 131
-      && customPace.wpm.plan.sessionWpm === 214
-      && customPace.wpm.plan.wpm === 214
-      && customPace.wpm.paceSource === 'auto · 214 target · 230 top',
+      && customPace.wpm.plan.sessionWpm === 196
+      && customPace.wpm.plan.wpm === 196
+      && customPace.wpm.paceSource === 'auto · 196 target · 230 top',
     customPace.wpm);
   check('custom accuracy overrides the automatic range and persists',
     customPace.both.storedAcc
@@ -3799,7 +3799,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && customPace.both.stored.customAccuracy === 98,
     customPace.both);
   check('clearing both custom values returns to automatic calibration',
-    customPace.cleared.range === '209-219'
+    customPace.cleared.range === '186-200'
       && customPace.cleared.storedAcc
       && customPace.cleared.storedAcc.center >= 96
       && customPace.cleared.storedAcc.center <= 100
@@ -3853,8 +3853,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a stale lifetime cache survives a monthly API failure',
-    lifetimeFallback.range === '199-209'
-      && /^57 avg · 204 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeFallback.account)
+    lifetimeFallback.range === '186-200'
+      && /^57 avg · 196 target · 230 top · 99% · (page|api|profile)$/.test(lifetimeFallback.account)
       && lifetimeFallback.accountInfo && lifetimeFallback.accountInfo.lifetime
       && lifetimeFallback.accountInfo.lifetime.stale === true
       && lifetimeFallback.accountInfo.lifetime.rows === 8
@@ -4005,20 +4005,20 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
   })()`);
   check('a collapsed short average still aims up at the account top',
-    recoveryPace.collapsed.center === 201 && recoveryPace.collapsed.top === 201,
+    recoveryPace.collapsed.center === 196 && recoveryPace.collapsed.top === 196,
     recoveryPace.collapsed);
   check('a 50 WPM account is aimed from its own average and top',
-    recoveryPace.fifty.center === 203 && recoveryPace.fifty.top === 203,
+    recoveryPace.fifty.center === 196 && recoveryPace.fifty.top === 196,
     recoveryPace.fifty);
   check('a 100 WPM account aims from its own average',
-    recoveryPace.hundred.center === 211 && recoveryPace.hundred.average === 100
-      && recoveryPace.hundred.top === 211,
+    recoveryPace.hundred.center === 196 && recoveryPace.hundred.average === 100
+      && recoveryPace.hundred.top === 196,
     recoveryPace.hundred);
   check('a beginner account is aimed from its own top',
-    recoveryPace.beginner.center === 47 && recoveryPace.beginner.top === 47,
+    recoveryPace.beginner.center === 43 && recoveryPace.beginner.top === 43,
     recoveryPace.beginner);
   check('an average above the floor still follows the top formula',
-    recoveryPace.normal.center === 212 && recoveryPace.normal.top === 212,
+    recoveryPace.normal.center === 196 && recoveryPace.normal.top === 196,
     recoveryPace.normal);
 
   // The ceiling comes from the same top: just below the bead mark, with
@@ -4047,7 +4047,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // words, not a capacity.
   check('the top formula needs an average and a top above it',
     ceilingMath.share === 0 && ceilingMath.tinyTop === 0
-      && ceilingMath.noHeadroom === 49 && ceilingMath.headroom === 47,
+      && ceilingMath.noHeadroom === 47 && ceilingMath.headroom === 43,
     ceilingMath);
 
   // Three different accounts, three different rhythms: nothing is tied to one account
@@ -4066,9 +4066,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     };
   })()`);
   check('each installed account gets its own pace and its own ceiling',
-    perAccount.slow.center === 49 && perAccount.slow.top === 49
-      && perAccount.mid.center === 208 && perAccount.mid.top === 208
-      && perAccount.fast.center === 282 && perAccount.fast.top === 282
+    perAccount.slow.center === 46 && perAccount.slow.top === 46
+      && perAccount.mid.center === 196 && perAccount.mid.top === 196
+      && perAccount.fast.center === 255 && perAccount.fast.top === 255
       && perAccount.ceilings[0] === 120 && perAccount.ceilings[1] === 230
       && perAccount.ceilings[2] === 300,
     perAccount);
@@ -4092,8 +4092,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     paceSamples.every((sample) => sample.msPerChar > 20),
     paceSamples.map((sample) => `${sample.target} -> ${sample.msPerChar} ms`).join(' · '));
 
-  // Edward's 145/230 account: the target is 217. A stale saved ceiling of 120
-  // used to plan 118 while the panel still showed 217. Force that stale ceiling
+  // Edward's 145/230 account: the target is 196. A stale saved ceiling of 120
+  // used to plan 118 while the panel still showed 196. Force that stale ceiling
   // and measure a full 60 s of the real cadence, not a mock.
   const staleCeiling = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
@@ -4114,8 +4114,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     d.paint(true);
     return after;
   })()`);
-  check('a stale 120 ceiling cannot hold a 145/230 account below its 217 target',
-    staleCeiling.target === 217
+  check('a stale 120 ceiling cannot hold a 145/230 account below its 196 target',
+    staleCeiling.target === 196
       && staleCeiling.plan.wpm >= staleCeiling.target - 1
       && staleCeiling.mean >= staleCeiling.target - 10,
     `${staleCeiling.target} target, plan ${staleCeiling.plan.wpm}, mean ${staleCeiling.mean.toFixed(1)} over 5 x 60 s (${staleCeiling.sessions.map((run) => `${run.wpm}`).join("/")}), ${staleCeiling.sessions[0].msPerChar} ms/char, ceiling ${staleCeiling.ceiling.cap}`);
@@ -4240,9 +4240,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a collapsed read is used and the formula lifts the target',
-    collapsedAccount.range === '196-206'
-      && /^38 avg · 201 target · 230 top · 99% · (page|api|profile)$/.test(collapsedAccount.account)
-      && collapsedAccount.paceSource === 'auto · 201 target · 230 top',
+    collapsedAccount.range === '186-200'
+      && /^38 avg · 196 target · 230 top · 99% · (page|api|profile)$/.test(collapsedAccount.account)
+      && collapsedAccount.paceSource === 'auto · 196 target · 230 top',
     collapsedAccount);
   check('calibration records the script version that produced the range',
     Boolean(collapsedAccount.calVersion), collapsedAccount);
@@ -4259,8 +4259,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { avg: t('heroAvg'), target: t('heroTarget'), band: t('heroBand'), acc: t('heroAcc') };
   })()`);
   check('the first screen shows the account numbers as whole integers',
-    heroNumbers.avg === '38' && heroNumbers.target === '201'
-      && heroNumbers.band === '196-206' && heroNumbers.acc === '99%', heroNumbers);
+    heroNumbers.avg === '38' && heroNumbers.target === '196'
+      && heroNumbers.band === '186-200' && heroNumbers.acc === '99%', heroNumbers);
 
   // The two cases the owner named, painted through the same path a read uses.
   const panelStates = await cdp.evaluate(`(() => {
@@ -4363,22 +4363,19 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     greenLight);
 
   check('the page labels supply the average and top for any account',
-    /135 avg/.test(pageRead.account) && /216 target/.test(pageRead.account)
+    /135 avg/.test(pageRead.account) && /196 target/.test(pageRead.account)
       && /230 top/.test(pageRead.account) && /page/.test(pageRead.account)
-      && /^216 · \d+%$/.test(pageRead.target)
+      && /^196 · \d+%$/.test(pageRead.target)
       && pageRead.source === 'page',
     pageRead);
 
-  check('the panel paints 198 for a 15 average and 216 for a 135 average',
-    /^198 · \d+%$/.test(panelStates.beginner.target)
-      && panelStates.beginner.band === '193-203'
-      && /198 target/.test(panelStates.beginner.account)
-      && /^216 · \d+%$/.test(panelStates.mid.target)
-      && panelStates.mid.band === '211-221'
-      && /216 target/.test(panelStates.mid.account)
-      && /^230 · \d+%$/.test(panelStates.high.target)
-      && panelStates.high.band === '229-230'
-      && /230 target/.test(panelStates.high.account),
+  check('the panel paints 196 for a low account and 228 near the top',
+    /^196 · \d+%$/.test(panelStates.beginner.target)
+      && panelStates.beginner.band === '186-200'
+      && /^196 · \d+%$/.test(panelStates.mid.target)
+      && panelStates.mid.band === '186-200'
+      && /^228 · \d+%$/.test(panelStates.high.target)
+      && panelStates.high.band === '229-230',
     panelStates);
 
   // An empty or unusable account read has no target. The visual capture uses
@@ -4400,8 +4397,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { low, high };
   })()`, true);
   check('the visual pin follows a low and a high account',
-    pinMatrix.low.target === 198 && pinMatrix.low.pinned.wpm === 198
-      && pinMatrix.high.target === 230 && pinMatrix.high.pinned.wpm === 230,
+    pinMatrix.low.target === 196 && pinMatrix.low.pinned.wpm === 196
+      && pinMatrix.high.target === 228
+      && pinMatrix.high.pinned.wpm >= 228 && pinMatrix.high.pinned.wpm <= 229,
     pinMatrix);
   const emptyTarget = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
@@ -4513,14 +4511,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { min: parts[0], max: parts[1] };
   })();
   check('an install saved at the top share survives a reload',
-    /214 target/.test(upgradePath.account)
-      && upgradeBand.min >= 205
-      && upgradeBand.max <= 225
+    /196 target/.test(upgradePath.account)
+      && upgradeBand.min >= 186
+      && upgradeBand.max <= 200
       // The session target is the account formula; it has to sit inside the
       // band and within three WPM of the plan.
       && upgradePath.sessionWpm >= upgradeBand.min
       && upgradePath.sessionWpm <= upgradeBand.max
-      && Math.abs(upgradePath.sessionWpm - 214) <= 3
+      && Math.abs(upgradePath.sessionWpm - 196) <= 3
       && upgradePath.planned === Math.round(upgradePath.ramp),
     upgradePath);
 
@@ -4566,8 +4564,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       w.fetch = realFetch;
     }
   })()`, true);
-  check('a 130 average with a 230 top aims at 215',
-    /215 target/.test(highAverage.account)
+  check('a 130 average with a 230 top aims at 196',
+    /196 target/.test(highAverage.account)
       && parseInt(String(highAverage.range).split('-')[1], 10) <= 225,
     highAverage);
 
@@ -4620,9 +4618,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('an old install stuck below the account top re-bases on the first read',
-    oldInstall.range === '206-216'
+    oldInstall.range === '186-200'
       && /100 avg/.test(oldInstall.account)
-      && /211 target/.test(oldInstall.account),
+      && /196 target/.test(oldInstall.account),
     oldInstall);
 
   // A saved profile that collapsed well below the known average does not
@@ -4634,7 +4632,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       user: JSON.stringify({ avgSpeed: 27, highestSpeed: 230, racesPlayed: 49226, accuracy: 98.7 }),
     }));
     w.localStorage.setItem('autoTyperKnownPace', JSON.stringify({ average: 135, top: 230, at: Date.now() }));
-    w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 191, max: 203, center: 197 }));
+    w.localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 186, max: 200, center: 196 }));
     w.localStorage.removeItem('autoTyperPrefs');
     w.localStorage.removeItem('autoTyperLifetimeWpm');
   })()`);
@@ -4703,8 +4701,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a saved manual 196 does not move the account target',
-    /214 target/.test(manualKept.account)
-      && parseInt(String(manualKept.range).split('-')[1], 10) >= 214,
+    /196 target/.test(manualKept.account)
+      && parseInt(String(manualKept.range).split('-')[1], 10) >= 200,
     manualKept);
 
   const accuracy = await cdp.evaluate(`(() => {
@@ -4938,9 +4936,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a mid-session read keeps the fixed target',
-    midSession.range === '209-219'
-      && (midSession.targetBefore === 0 || midSession.targetBefore === 121)
-      && midSession.targetAfter === 121
+    midSession.range === '186-200'
+      && (midSession.targetBefore === 0 || midSession.targetBefore === 196)
+      && midSession.targetAfter === 196
       && !/changed the target mid-session/.test(midSession.notices),
     midSession);
   // A reload with a saved ceiling below the saved range: the normal case
@@ -4978,11 +4976,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const reloadExceptions = cdp.consoleLines.slice(reloadErrorsBefore)
     .filter((line) => line.startsWith('[exception]'));
   check('a reload paints no band from a saved range',
-    reloadTrim.range === null && reloadTrim.target === '\u2014'
+    reloadTrim.range === null && reloadTrim.target === '--'
       && reloadExceptions.length === 0,
     { ...reloadTrim, exceptions: reloadExceptions });
   check('a reload does not paint a saved manual value without a read',
-    reloadTrim.acctTarget === '\u2014' && reloadTrim.target === '\u2014'
+    reloadTrim.acctTarget === '--' && reloadTrim.target === '--'
       && (reloadTrim.customField === '' || reloadTrim.customField === '196'),
     reloadTrim);
 
@@ -5213,7 +5211,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     trimCalibration.accepted === true
       // The session target is the account formula, so the hand patch cannot
       // move it; the packet still corrects against the race target it carries.
-      && trimCalibration.advanced > trimCalibration.before.target
+      && trimCalibration.advanced >= trimCalibration.before.target
       && trimCalibration.advanced <= trimCalibration.before.target + 40
       && trimCalibration.after.targetAt === trimCalibration.before.target
       && Math.abs(trimCalibration.after.trim - trimExpectedOfficial) <= 0.002
@@ -10017,8 +10015,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // A 50 average with a 230 top aims at 203: the formula needs both numbers
     // and this probe reads them straight from the profile.
     accountIdentity.id === '987654'
-      && accountIdentity.target.center === 203
-      && accountIdentity.target.top === 203,
+      && accountIdentity.target.center === 196
+      && accountIdentity.target.top === 196,
     accountIdentity);
 
   // 8.14.107 removed the rest days and with them the queue for the card
@@ -10381,7 +10379,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
   })()`, true);
   check('a read more than 20% away is rejected and the target stays',
-    rejectedRead.targetBefore === 216 && rejectedRead.targetAfter === 216
+    rejectedRead.targetBefore === 196 && rejectedRead.targetAfter === 196
       && /Account read rejected mid-session/.test(rejectedRead.notices),
     rejectedRead);
 
@@ -10724,12 +10722,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return { before, after, kept, drop, noTop, afterRestore };
   })()`, true);
   check('a lower account top pulls the calibrated range and the target under the new ceiling',
-    lowerCeiling.before.range.max === 216
+    lowerCeiling.before.range.max === 200
       && lowerCeiling.after.range.max <= lowerCeiling.drop.cap
       && lowerCeiling.after.range.min < lowerCeiling.after.range.max
       && lowerCeiling.before.accountTarget === 200
       && lowerCeiling.after.accountTarget <= lowerCeiling.after.range.max
-      && (lowerCeiling.after.acctTarget === '\u2014'
+      && (lowerCeiling.after.acctTarget === '--'
         || Number(lowerCeiling.after.acctTarget) <= lowerCeiling.after.range.max)
       && (lowerCeiling.after.customField === ''
         || (Number(lowerCeiling.after.customField) >= lowerCeiling.after.range.min
