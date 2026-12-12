@@ -616,7 +616,7 @@ async function capturePanelThemes(cdp, appUrl) {
     // with dashes where the real XP should be.
     if (${VISUAL_CAPTURE}) {
       const now = ${VISUAL_FROZEN_AT};
-      const version = '8.14.0';
+      const version = '${SCRIPT_VERSION}';
       // The tests write days, boxes and a calibration with the real time
       // before getting here. The visual photo needs the same set of data
       // on each run, so those keys are cleaned and seeded by hand.
