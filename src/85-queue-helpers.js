@@ -365,3 +365,15 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     const hold = Math.min(Number(saved.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
     return Date.now() - saved.at < hold;
   }
+
+  // A race frame must stay on /race. Older queue paths could follow a link to a
+  // racer profile while a race was starting; keep that navigation inside the
+  // race page. The test also checks that navigate() calls this guard.
+  function raceSafePath(path, current) {
+    const next = String(path || '');
+    const here = String(current == null ? location.pathname : current);
+    if (/^\/race(\/|$)/.test(here) && /^\/(profile|racer|racers)(\/|$)/.test(next)) {
+      return '/race';
+    }
+    return next;
+  }

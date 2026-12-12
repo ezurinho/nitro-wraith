@@ -78,12 +78,12 @@
                   <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
-                <div class="races-line"><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
+                  <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 </div>
                 <div class="live-facts">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>

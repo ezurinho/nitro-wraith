@@ -1,3 +1,16 @@
+  // Paints the hit-rate node. Kept separate so a test can drive the real node
+  // with saved races and fail when the line disappears.
+  function paintHistoryHitRate(node, rows) {
+    if (!node) return null;
+    const hit = historyHitRate(rows);
+    node.textContent = hit.races ? hit.text : '';
+    node.style.display = hit.races ? 'block' : 'none';
+    node.title = hit.races
+      ? 'Last ten races with a target. A hit is -5% to +2% of that race target.'
+      : 'Saved races with a target are needed.';
+    return hit;
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
@@ -45,15 +58,7 @@
       }
       compareBox.replaceChildren(...nodes);
     }
-    const hitNode = panel.refs && panel.refs.historyHitRate;
-    if (hitNode) {
-      const hit = historyHitRate(raceHistory);
-      hitNode.textContent = hit.races ? hit.text : '';
-      hitNode.style.display = hit.races ? 'block' : 'none';
-      hitNode.title = hit.races
-        ? 'Last ten races with a target. A hit is -5% to +2% of that race target.'
-        : 'Saved races with a target are needed.';
-    }
+    paintHistoryHitRate(panel.refs && panel.refs.historyHitRate, raceHistory);
 
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
