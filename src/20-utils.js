@@ -48,7 +48,14 @@
   }
 
   function nextMissWorst(worst, streak) {
-    return Math.max(Math.max(0, Math.floor(Number(worst) || 0)), Math.max(0, Math.floor(Number(streak) || 0)));
+    const previous = Math.max(0, Math.floor(Number(worst) || 0));
+    const run = Math.max(0, Math.floor(Number(streak) || 0));
+    return Math.max(previous, run);
+  }
+
+  function missRunText(count) {
+    const misses = Math.max(0, Math.floor(Number(count) || 0));
+    return misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
   }
 
   // A missing value is the same for the panel and the CSV: null, undefined or

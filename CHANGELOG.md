@@ -3,6 +3,7 @@
 ## 8.14.249 — 2026-12-12
 
 - Fix countdown stickers and show wrong-key runs.
+- Keep the countdown sticker inside the equipped stickers and survive a handler that throws.
 
 ## 8.14.248 — 2026-12-12
 

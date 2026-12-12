@@ -6,7 +6,7 @@
 
 const { loadFragment, test, summary } = require('./harness');
 
-function page({ autoSticker = true, choice = 2, options = 3, typing = false, enabled = true, app = true } = {}) {
+function page({ autoSticker = true, choice = 2, options = 3, typing = false, enabled = true, app = true, throws = false } = {}) {
   const keys = [];
   const nodes = Array.from({ length: options }, () => ({ isConnected: true }));
   const sandbox = {
@@ -23,6 +23,7 @@ function page({ autoSticker = true, choice = 2, options = 3, typing = false, ena
     },
     findTypingApp: () => (app ? {
       handleKeyPress: (type, event) => {
+        if (throws) throw new Error('remounted');
         keys.push({ type, key: event.key });
         return false;
       },
@@ -82,9 +83,22 @@ test('no key is pressed when the typing component is not mounted', () => {
 });
 
 test('the chosen key stays inside 1 to 8', () => {
-  const race = page({ choice: 12 });
+  const race = page({ choice: 12, options: 10 });
   race.countdownSticker();
   if (race.keys[0].key !== '8') throw new Error(`key ${race.keys[0].key}`);
+});
+
+test('the chosen key stays inside the equipped stickers', () => {
+  const race = page({ choice: 5, options: 2 });
+  race.countdownSticker();
+  if (race.keys[0].key !== '2') throw new Error(`key ${race.keys[0].key}`);
+});
+
+test('a handler that throws does not mark the sticker as sent', () => {
+  const race = page({ throws: true });
+  if (race.countdownSticker() !== false || race.keys.length !== 0) {
+    throw new Error(`keys ${JSON.stringify(race.keys)}`);
+  }
 });
 
 summary('countdown-sticker');
