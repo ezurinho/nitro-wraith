@@ -26,8 +26,16 @@ listed in `tools/build.js`:
 | `70-session.js` | Session control and the main race loop |
 | `72-results.js` | Race results, rewards and optional sounds |
 | `78-panel-afk.js` | Audio keep-alive, AFK farming and notification helpers |
+| `74-panel-dom.js` | Panel state and small DOM helpers |
+| `75-panel-config.js` | Settings snapshot, TUNE filters, config paint |
+| `76-panel-accuracy.js` | Accuracy trend and its debug hooks |
+| `77-panel-challenges.js` | Challenge reads, log lists, diagnostics |
 | `79-panel-css.js` | Panel stylesheet, built lazily once per page (`panelCss()`) |
-| `80-panel.js` | Panel, garage, TUNE, AFK controls |
+| `80-panel.js` | Public panel names; bodies in the 80a-80d fragments |
+| `80a-panel-layout.js` | `createPanelImpl`, layout, dragging and resizing |
+| `80b-panel-live.js` | Season, race focus and live numbers |
+| `80c-panel-update.js` | `updatePanelImpl` refresh path |
+| `80d-panel-history.js` | Race history render |
 | `81-panel-theme.js` | Theme paint/set/cycle and the cross-window storage bridges |
 | `82-panel-rail.js` | Rail tabs, view mounting and slider fills |
 | `83-panel-html.js` | Panel shadow-root markup, built lazily once per page (`panelHtml()`) |
