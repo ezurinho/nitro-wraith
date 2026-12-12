@@ -171,18 +171,8 @@ jobs:
               --prerelease \
               --latest=false
           else
-            # Sin tag inmutable tampoco se crea el tag `canary` sobre un commit
-            # con workflows distintos de main: la release usa main como target.
-            target=()
-            if [ "$push" = "true" ]; then target=(--target "$sha"); fi
-            gh release create canary "${target[@]}" \
-              --prerelease \
-              --latest=false \
-              --title "NITRO WRAITH — canary" \
-              --notes-file "$notes" \
-              dist/canary/nitro-wraith.user.js \
-              dist/canary/nitro-wraith.meta.js \
-              dist/canary/build.json
+            echo "::notice::The canary release does not exist. Create it locally as ezurinho."
+            exit 0
           fi
 
       - name: Verify the canary publish
