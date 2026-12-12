@@ -52,6 +52,7 @@
       historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
       historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
+      historyHitRate: pick('[data-field="historyHitRate"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),

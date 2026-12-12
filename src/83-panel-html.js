@@ -180,6 +180,7 @@
                   <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
+                  <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">

@@ -45,6 +45,15 @@
       }
       compareBox.replaceChildren(...nodes);
     }
+    const hitNode = panel.refs && panel.refs.historyHitRate;
+    if (hitNode) {
+      const hit = historyHitRate(raceHistory);
+      hitNode.textContent = hit.races ? hit.text : '';
+      hitNode.style.display = hit.races ? 'block' : 'none';
+      hitNode.title = hit.races
+        ? 'Last ten races with a target. A hit is -5% to +2% of that race target.'
+        : 'Saved races with a target are needed.';
+    }
 
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
