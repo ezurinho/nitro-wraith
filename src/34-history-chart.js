@@ -87,6 +87,24 @@
     });
   }
 
+  // How far the last races sit from their median WPM. A low swing means the
+  // pace repeats; a high swing means the races jump around. Three races are
+  // the minimum: two values always look steady. Races without WPM stay out.
+  function historySwing(rows, limit = 10) {
+    const cap = Math.max(3, Math.min(CONFIG.historySize, Math.round(Number(limit) || 10)));
+    const values = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm)) && Number(row.wpm) > 0)
+      .slice(-cap)
+      .map((row) => Number(row.wpm));
+    if (values.length < 3) return { races: values.length, swing: null, text: '' };
+    const ordered = values.slice().sort((a, b) => a - b);
+    const middle = Math.floor(ordered.length / 2);
+    const median = ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
+    const spread = values.reduce((sum, value) => sum + Math.abs(value - median), 0) / values.length;
+    const swing = Math.round(spread);
+    return { races: values.length, swing, text: `swing ±${swing} wpm` };
+  }
+
   // One line above the chart: how many races met their own target, how many
   // missed, and the average gap. A race is on target within 2%, the same band
   // the row uses. Races without a target stay out of the sample.
