@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.252 — 2026-12-12
+
+- Check that the swing row stays in the live card.
+- Refresh the Windows visual baselines.
+- Show the pace swing inside the live card.
+
 ## 8.14.251 — 2026-12-12
 
 - Show how far the last races sit from the median pace.
