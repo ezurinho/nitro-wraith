@@ -853,7 +853,7 @@ async function capturePanelThemes(cdp, appUrl) {
     const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const d = w.__ntaDebug;
     if (!root || !d || typeof d.pinProfileGoal !== 'function') return null;
-    const pinnedGoal = d.pinProfileGoal(104, 96);
+    const pinnedGoal = d.pinProfileGoal(196, 96);
     d.paint(true);
     const live = root.querySelector('[data-field="live"]');
     const acc = root.querySelector('[data-field="acc"]');
