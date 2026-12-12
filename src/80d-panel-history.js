@@ -12,12 +12,13 @@
     if (swingNode) {
       const swing = historySwing(raceHistory);
       const streak = historyWinStreak(raceHistory);
-      const parts = swing.text ? [swing.text, streak.text].filter(Boolean) : [];
+      const trend = historyWpmTrend(raceHistory);
+      const parts = [trend.text, swing.text, streak.text].filter(Boolean);
       swingNode.textContent = parts.join(' · ');
       swingNode.style.display = parts.length ? 'block' : 'none';
       swingNode.title = parts.length
-        ? `Average distance from the median of the last ${swing.races} races, and first places in a row.`
-        : 'At least three races with WPM are needed.';
+        ? `Five-race WPM average, average distance from the median, and first places in a row.`
+        : 'Saved races with WPM are needed.';
     }
     // A compact five-race table: real WPM against that race's target. It is
     // built with text nodes because the history comes from saved data.

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary', 'historyRaceCompare', 'historySwing'], {
+const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary', 'historyRaceCompare', 'historySwing', 'historyWpmTrend'], {
   CONFIG: { historySize: 10 },
 });
 
@@ -28,6 +28,19 @@ test('the chart keeps the last ten races and both lines', () => {
   assert.ok(chart.targetPath.startsWith('M'));
   assert.ok(chart.min < 217 && chart.max > 217);
   assert.ok(chart.wpm.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y)));
+});
+
+test('the five-race WPM trend compares the prior five races', () => {
+  const trend = api.historyWpmTrend([
+    { wpm: 180 }, { wpm: 190 }, { wpm: 200 }, { wpm: 210 }, { wpm: 220 },
+    { wpm: 230 }, { wpm: 240 }, { wpm: 250 }, { wpm: 260 }, { wpm: 270 },
+  ]);
+  assert.equal(trend.races, 5);
+  assert.equal(trend.avg, 250);
+  assert.equal(trend.delta, 50);
+  assert.match(trend.text, /5-race avg 250 wpm/);
+  assert.match(trend.text, /\+50 vs prior/);
+  assert.equal(api.historyWpmTrend([{ wpm: 200 }, { wpm: null }]).text, '');
 });
 
 test('a missing target leaves the real WPM line intact', () => {

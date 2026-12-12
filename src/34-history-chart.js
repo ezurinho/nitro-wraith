@@ -61,6 +61,23 @@
     };
   }
 
+  // Average WPM of the last five measured races against the five before them.
+  // A missing WPM is not a zero, so it never enters either average.
+  function historyWpmTrend(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && row.wpm !== null && row.wpm !== undefined && row.wpm !== ''
+        && Number.isFinite(Number(row.wpm)));
+    const recent = list.slice(-5);
+    if (recent.length < 2) return { races: recent.length, avg: 0, delta: null, text: '' };
+    const mean = (items) => items.reduce((sum, row) => sum + Number(row.wpm), 0) / items.length;
+    const avg = mean(recent);
+    const older = list.slice(-10, -5);
+    const delta = older.length >= 2 ? avg - mean(older) : null;
+    const text = `${recent.length}-race avg ${Math.round(avg)} wpm`
+      + (delta === null ? '' : ` · ${delta >= 0 ? '+' : ''}${Math.round(delta)} vs prior`);
+    return { races: recent.length, avg, delta, text };
+  }
+
   // The last five races as numbers: real WPM, target, gap and status. The
   // chart shows the shape; this table answers "which race missed, and by how
   // much?" without opening a tooltip. Newest first, missing targets skipped.
