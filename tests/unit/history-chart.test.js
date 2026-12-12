@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary'], {
+const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary', 'historyRaceCompare'], {
   CONFIG: { historySize: 10 },
 });
 
@@ -27,6 +27,29 @@ test('a missing target leaves the real WPM line intact', () => {
   assert.equal(chart.wpm.length, 2);
   assert.equal(chart.target[1].y, null);
   assert.ok(!chart.targetPath.includes('NaN'));
+});
+
+test('the five-race table keeps the newest race and its real gap', () => {
+  const table = api.historyRaceCompare([
+    { wpm: 220, target: 220 },
+    { wpm: 200, target: 220 },
+    { wpm: 230, target: 220 },
+    { wpm: 218, target: 220 },
+    { wpm: 240, target: 220 },
+  ]);
+  assert.equal(table.length, 5);
+  assert.equal(table[0].wpm, 240, 'newest race first');
+  assert.equal(table[0].delta, 20);
+  assert.equal(table[0].state, 'above');
+  assert.equal(table[2].state, 'above');
+  assert.equal(table[3].state, 'below');
+  assert.equal(table[1].state, 'on');
+  assert.match(table[0].text, /240 \/ 220 wpm/);
+});
+
+test('the table ignores a race without a target and says when none is left', () => {
+  assert.deepEqual(api.historyRaceCompare([{ wpm: 200, target: null }]), []);
+  assert.deepEqual(api.historyRaceCompare([]), []);
 });
 
 test('an empty history clears the chart', () => {
