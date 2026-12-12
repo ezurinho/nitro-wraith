@@ -739,6 +739,7 @@
 
     function navigate(path) {
       if (redirecting) return;
+      path = raceSafePath(path);
       // `location.assign` to the same URL is a reload: if you are already where it
       // was going, nothing is touched (that was another way of "only the page reloads").
       if (location.pathname + location.search === path) {

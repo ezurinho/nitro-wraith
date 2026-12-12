@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.259 — 2026-12-12
+
+- Show today's race count beside the live WPM. It starts again at local midnight.
+- Keep race navigation on `/race` when a profile link is followed.
+- Render-test the target hit rate with saved races.
+
 ## 8.14.258 — 2026-12-12
 
 - Show the target hit rate in the history.

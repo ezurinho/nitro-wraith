@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.258
+// @version      8.14.259
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.258';
+  const VERSION = '8.14.259';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -19726,6 +19726,19 @@ function dayCurveAt(at = Date.now()) {
     }
     paintHeroSummary();
   }
+  // Paints the hit-rate node. Kept separate so a test can drive the real node
+  // with saved races and fail when the line disappears.
+  function paintHistoryHitRate(node, rows) {
+    if (!node) return null;
+    const hit = historyHitRate(rows);
+    node.textContent = hit.races ? hit.text : '';
+    node.style.display = hit.races ? 'block' : 'none';
+    node.title = hit.races
+      ? 'Last ten races with a target. A hit is -5% to +2% of that race target.'
+      : 'Saved races with a target are needed.';
+    return hit;
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
@@ -19773,15 +19786,7 @@ function dayCurveAt(at = Date.now()) {
       }
       compareBox.replaceChildren(...nodes);
     }
-    const hitNode = panel.refs && panel.refs.historyHitRate;
-    if (hitNode) {
-      const hit = historyHitRate(raceHistory);
-      hitNode.textContent = hit.races ? hit.text : '';
-      hitNode.style.display = hit.races ? 'block' : 'none';
-      hitNode.title = hit.races
-        ? 'Last ten races with a target. A hit is -5% to +2% of that race target.'
-        : 'Saved races with a target are needed.';
-    }
+    paintHistoryHitRate(panel.refs && panel.refs.historyHitRate, raceHistory);
 
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
@@ -20381,12 +20386,12 @@ function dayCurveAt(at = Date.now()) {
                   <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
-                <div class="races-line"><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
+                  <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
                 </div>
                 <div class="live-facts">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
@@ -21289,6 +21294,18 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     // fifth DQ.
     const hold = Math.min(Number(saved.holdMs) || 0, 24 * 3600000) || CONFIG.queue.stopHoldMs;
     return Date.now() - saved.at < hold;
+  }
+
+  // A race frame must stay on /race. Older queue paths could follow a link to a
+  // racer profile while a race was starting; keep that navigation inside the
+  // race page. The test also checks that navigate() calls this guard.
+  function raceSafePath(path, current) {
+    const next = String(path || '');
+    const here = String(current == null ? location.pathname : current);
+    if (/^\/race(\/|$)/.test(here) && /^\/(profile|racer|racers)(\/|$)/.test(next)) {
+      return '/race';
+    }
+    return next;
   }
   // These helpers are used inside runQueue but read nothing of its scope:
   // a reader finds them here instead of 3,000 lines into one function.
@@ -22632,6 +22649,7 @@ function garagePanelHtml(panelTheme) {
 
     function navigate(path) {
       if (redirecting) return;
+      path = raceSafePath(path);
       // `location.assign` to the same URL is a reload: if you are already where it
       // was going, nothing is touched (that was another way of "only the page reloads").
       if (location.pathname + location.search === path) {
