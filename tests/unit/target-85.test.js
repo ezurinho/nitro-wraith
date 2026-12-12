@@ -34,8 +34,14 @@ test('145/230 gives target 196 and band 186..200', () => {
 
 test('135/230 and degenerate 60/62', () => {
   assert.equal(pace.accountTarget(135, 230), 196);
+  // A count with an average at 85% of its top cannot keep both rules. The
+  // average floor wins, and the fallback logs the numbers. This is the only
+  // case where the target can sit over the 90% safety ceiling.
   assert.equal(pace.accountTarget(60, 62), 60);
   assert.equal(pace.sessionTargetFor(60, 62), 60);
+  assert.equal(Math.round(0.9 * 62), 56);
+  const band = pace.accountBand(60, 62);
+  assert.deepEqual([band.min, band.max, band.center], [60, 61, 60]);
 });
 
 test('no account read paints no target and never the 15 floor', () => {
@@ -55,17 +61,7 @@ test('normal target never passes 90% of top and never sits under avg', () => {
   }
 });
 
-test('ten races with 145/230 never realize above target plus 2%', () => {
-  const target = pace.accountTarget(145, 230);
-  const drifts = [-3, 0, 2, 1, -2, 0, 3, -1, 0, 2];
-  const rows = drifts.map((drift, index) => {
-    const planned = pace.racePlanFor(target, 145, drift, 15, 228);
-    const realized = planned; // The engine types the plan exactly in this check.
-    assert.ok(realized >= target * 0.95, `race ${index + 1} realized ${realized}`);
-    assert.ok(realized <= target * 1.02, `race ${index + 1} realized ${realized}`);
-    return { race: index + 1, target, realized };
-  });
-  for (const row of rows) console.log(`race ${row.race}: target ${row.target} / realized ${row.realized}`);
-});
+// The real ten-race run lives in session-simulation.test.js. It uses nextDelay
+// and rollError from 60-pacing.js, so the achieved WPM comes from the engine.
 
 summary('target 85');

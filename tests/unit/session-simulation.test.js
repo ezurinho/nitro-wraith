@@ -175,7 +175,8 @@ const PROFILES = [
   { name: '45/62', average: 45, top: 62, hardCap: 120, sessionHint: 57, races: 40, seed: 4562 },
   { name: '228/230 capped', average: 228, top: 230, hardCap: 223, sessionHint: 228, races: 40, seed: 228230 },
   { name: '131/230', average: 131, top: 230, hardCap: 223, sessionHint: 196, races: 40, seed: 131230 },
-  { name: '135/230', average: 135, top: 230, hardCap: 223, sessionHint: 216, races: 10, seed: 135230 },
+  { name: '135/230', average: 135, top: 230, hardCap: 223, sessionHint: 196, races: 10, seed: 135230 },
+  { name: '145/230', average: 145, top: 230, hardCap: 223, sessionHint: 196, races: 10, seed: 145230 },
 ];
 
 const results = PROFILES.map(runProfile);
@@ -228,6 +229,17 @@ test('135/230: the fixed clock at 196 lands within 5%', () => {
     Math.abs(first.achieved - 196) <= 196 * 0.05,
     `achieved ${first.achieved} against 196`
   );
+});
+
+const sim145 = results.find((result) => result.profile.name === '145/230');
+test('145/230: ten real engine races stay inside -5%/+2% of 196', () => {
+  assert.equal(sim145.sessionTarget, 196);
+  assert.equal(sim145.races.length, 10);
+  for (const race of sim145.races) {
+    assert.equal(race.planned, 196);
+    assert.ok(race.achieved >= 196 * 0.95, `race ${race.race} realized ${race.achieved}`);
+    assert.ok(race.achieved <= 196 * 1.02, `race ${race.race} realized ${race.achieved}`);
+  }
 });
 
 // Fixed clock, one target, the real nextDelay: the loop reads the realised
