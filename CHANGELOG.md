@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.257 — 2026-12-12
+
+- Stop the live harness from hanging and keep releases owner-made.
+
 ## 8.14.256 — 2026-12-12
 
 - Aim at 85% of the account top.
