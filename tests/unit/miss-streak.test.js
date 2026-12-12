@@ -7,9 +7,9 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const { nextMissStreak, nextMissWorst } = loadFragment(
+const { nextMissStreak, nextMissWorst, missRunText } = loadFragment(
   '20-utils.js',
-  ['nextMissStreak', 'nextMissWorst'],
+  ['nextMissStreak', 'nextMissWorst', 'missRunText'],
   {
     window: {},
     location: { origin: '' },
@@ -36,6 +36,12 @@ test('bad input does not produce a negative or decimal streak', () => {
   assert.equal(nextMissStreak(-4, false), 1);
   assert.equal(nextMissStreak(2.9, false), 3);
   assert.equal(nextMissWorst(-1, 2.9), 2);
+});
+
+test('the label uses the singular for one miss', () => {
+  assert.equal(missRunText(1), '1 miss in a row');
+  assert.equal(missRunText(4), '4 misses in a row');
+  assert.equal(missRunText(0), '0 misses in a row');
 });
 
 summary('miss-streak');

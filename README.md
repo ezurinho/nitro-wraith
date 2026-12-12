@@ -10,6 +10,7 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 **[8.14.249](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.249)** · 2026-12-12
 
 - Fix countdown stickers and show wrong-key runs.
+- Keep the countdown sticker inside the equipped stickers and survive a handler that throws.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

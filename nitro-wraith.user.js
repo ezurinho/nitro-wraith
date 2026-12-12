@@ -1924,7 +1924,14 @@ All of this only aims at believable statistics. It is your call and your risk.
   }
 
   function nextMissWorst(worst, streak) {
-    return Math.max(Math.max(0, Math.floor(Number(worst) || 0)), Math.max(0, Math.floor(Number(streak) || 0)));
+    const previous = Math.max(0, Math.floor(Number(worst) || 0));
+    const run = Math.max(0, Math.floor(Number(streak) || 0));
+    return Math.max(previous, run);
+  }
+
+  function missRunText(count) {
+    const misses = Math.max(0, Math.floor(Number(count) || 0));
+    return misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
   }
 
   // A missing value is the same for the panel and the CSV: null, undefined or
@@ -18410,8 +18417,7 @@ function dayCurveAt(at = Date.now()) {
     const paceNote = realised > 0
       ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
       : 'waiting for keys';
-    const missNote = misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
-    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missNote}` : paceNote);
+    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missRunText(misses)}` : paceNote);
     if (panel.refs.raceRealisedNote) {
       const state = misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
       if (panel.refs.raceRealisedNote.dataset.state !== state) {
@@ -18844,7 +18850,7 @@ function dayCurveAt(at = Date.now()) {
       const showMisses = Boolean(session.typing) && !session.endedAt && misses > 0;
       setDisplay(panel.refs.missRow, showMisses);
       if (showMisses) setText(panel.refs.missStreak, `×${misses}`);
-      setTitle(panel.refs.missRow, `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`);
+      setTitle(panel.refs.missRow, `${missRunText(misses)}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`);
     }
     // XP for the day, the same as the 7-day card: visible here without switching
     // views while the session runs. Without XP it does not invent a 0.
@@ -26384,12 +26390,17 @@ function garagePanelHtml(panelTheme) {
     if (!opts.length) return false;
     const app = findTypingApp();
     if (!app || typeof app.handleKeyPress !== 'function') return false;
-    const choice = Math.min(8, Math.max(1, Math.trunc(Number(CONFIG.stickers.autoStickerChoice) || 1)));
+    const choice = Math.min(opts.length, 8, Math.max(1, Math.trunc(Number(CONFIG.stickers.autoStickerChoice) || 1)));
     const key = String(choice);
     // The game reads 1-8 in its own key handler, and its keyboard listener
     // drops untrusted DOM events before that handler runs. Call the same
     // handler the typing path uses, with the key the handler maps to a sticker.
-    app.handleKeyPress('keydown', { key });
+    try {
+      app.handleKeyPress('keydown', { key });
+    } catch (error) {
+      log(`Countdown sticker ${key} failed: the game handler threw.`, error);
+      return false;
+    }
     session.autoStickerSent = true;
     log(`Countdown sticker ${key} sent before GO.`);
     return true;

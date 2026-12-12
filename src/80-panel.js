@@ -4498,8 +4498,7 @@
     const paceNote = realised > 0
       ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
       : 'waiting for keys';
-    const missNote = misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
-    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missNote}` : paceNote);
+    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missRunText(misses)}` : paceNote);
     if (panel.refs.raceRealisedNote) {
       const state = misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
       if (panel.refs.raceRealisedNote.dataset.state !== state) {
@@ -4932,7 +4931,7 @@
       const showMisses = Boolean(session.typing) && !session.endedAt && misses > 0;
       setDisplay(panel.refs.missRow, showMisses);
       if (showMisses) setText(panel.refs.missStreak, `×${misses}`);
-      setTitle(panel.refs.missRow, `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`);
+      setTitle(panel.refs.missRow, `${missRunText(misses)}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`);
     }
     // XP for the day, the same as the 7-day card: visible here without switching
     // views while the session runs. Without XP it does not invent a 0.
