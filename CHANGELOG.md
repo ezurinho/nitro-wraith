@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.258 — 2026-12-12
+
+- Show the target hit rate in the history.
+
 ## 8.14.257 — 2026-12-12
 
 - Stop the live harness from hanging and keep releases owner-made.
