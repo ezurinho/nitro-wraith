@@ -793,6 +793,7 @@
         .hist-chart-key .is-wpm::before { background: var(--acc); }
         .hist-chart-key .is-target::before { height: 0; border-top: 1px dashed var(--dim); background: none; }
         .hist-target-summary { margin: 2px 0 5px; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim-2); }
+        .hist-swing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .hist-compare { display: grid; gap: 1px; margin: 0 0 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
         .hist-compare-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font: 600 9.5px/1.45 var(--font-mono); color: var(--ink-2); }
         .hist-compare-row b { font-weight: 700; color: var(--dim); }

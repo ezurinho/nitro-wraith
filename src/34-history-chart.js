@@ -105,6 +105,43 @@
     return { races: values.length, swing, text: `swing ±${swing} wpm` };
   }
 
+  // The win streak at the end of the saved history. A missing place is not a
+  // loss and not a win: it breaks the current run until the result arrives.
+  // The best run scans the same rows, so a reload keeps the honest number.
+  function historyWinStreak(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && typeof row === 'object')
+      .slice(-CONFIG.historySize);
+    let current = 0;
+    let best = 0;
+    let run = 0;
+    let known = 0;
+    for (const row of list) {
+      const place = Number(row.place);
+      if (!Number.isFinite(place) || place <= 0) {
+        run = 0;
+        continue;
+      }
+      known += 1;
+      if (place === 1) {
+        run += 1;
+        best = Math.max(best, run);
+      } else {
+        run = 0;
+      }
+    }
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const place = Number(list[i].place);
+      if (!Number.isFinite(place) || place !== 1) break;
+      current += 1;
+    }
+    if (!known) return { races: 0, current: 0, best: 0, text: '' };
+    const text = current
+      ? `win streak ${current} · best ${best}`
+      : `no win streak · best ${best}`;
+    return { races: known, current, best, text };
+  }
+
   // One line above the chart: how many races met their own target, how many
   // missed, and the average gap. A race is on target within 2%, the same band
   // the row uses. Races without a target stay out of the sample.
