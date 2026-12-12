@@ -759,6 +759,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     // racesWithSticker challenge no longer needs a boost.
     stickers: {
       enabled: true,
+      autoSticker: false, // send one before GO, never during the race
+      autoStickerChoice: 1, // key 1..8 in the sticker bar
       chance: 100,       // % of races in which one is sent
       challengeBoost: true, // racesWithSticker challenge pending: 100%
       choice: 0,         // 0 = random; 1..n = that sticker from the list
@@ -3794,6 +3796,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       breaks: flag('breaks'),
       mysteryBox: flag('mysteryBox'),
       stickers: flag('stickers'),
+      autoSticker: saved.autoSticker === true,
+      autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(saved.autoStickerChoice) || 1))),
       guard: flag('guard'),
       backgroundFarm: saved.backgroundFarm === true,
       keepAlive: saved.keepAlive === true,
@@ -3833,6 +3837,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
+      autoSticker: CONFIG.stickers.autoSticker === true,
+      autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(CONFIG.stickers.autoStickerChoice) || 1))),
       guard: CONFIG.guard.enabled !== false,
       backgroundFarm: CONFIG.queue.backgroundFarm === true,
       keepAlive: CONFIG.queue.keepAlive === true,
@@ -3885,6 +3891,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     CONFIG.breaks.enabled = prefs.breaks;
     CONFIG.mysteryBox.enabled = prefs.mysteryBox;
     CONFIG.stickers.enabled = prefs.stickers;
+    CONFIG.stickers.autoSticker = prefs.autoSticker;
+    CONFIG.stickers.autoStickerChoice = prefs.autoStickerChoice;
     CONFIG.guard.enabled = prefs.guard;
     CONFIG.queue.backgroundFarm = prefs.backgroundFarm;
     CONFIG.queue.keepAlive = prefs.keepAlive;
@@ -7946,6 +7954,7 @@ function dayCurveAt(at = Date.now()) {
     session.startIndex = 0;
     session.total = 0;
     session.correct = 0;
+    session.autoStickerSent = false;
     session.errors = 0;
     session.errorBudget = 0;
     session.startedAt = 0;
@@ -9926,6 +9935,9 @@ function dayCurveAt(at = Date.now()) {
     while (!session.stopped && Date.now() < deadline) {
       await waitWhilePaused();
       if (session.stopped) break;
+      // The sticker goes before the first key. It retries while the sticker bar
+      // mounts, and the session flag stops a second send in this race.
+      if (!session.typing && session.chars === 0) countdownSticker();
 
       // The connection prompt may appear during the countdown. Without this, keys were still
       // being tried for maxWaitStartMs (3 min) in an app that was already dead behind the
@@ -12422,6 +12434,10 @@ function dayCurveAt(at = Date.now()) {
           --font-mono: var(--font-ui);
           position: relative;
           isolation: isolate;
+          opacity: 1 !important;
+          filter: none !important;
+          mix-blend-mode: normal !important;
+          background: #070b09;
           display: flex;
           flex-direction: column;
           width: 322px;
@@ -13803,9 +13819,9 @@ function dayCurveAt(at = Date.now()) {
         .hg {
           min-width: 0;
           padding: 8px 10px 9px;
-          border: 1px solid var(--line);
+          border: 1px solid rgba(255, 255, 255, .2);
           border-radius: 10px;
-          background: var(--card);
+          background: #0b120e;
         }
         .hg b {
           display: block;
@@ -13826,7 +13842,7 @@ function dayCurveAt(at = Date.now()) {
           color: var(--dim);
         }
         .hg-live { grid-column: 1 / -1; }
-        .hg-live b { font-size: 40px; line-height: 1; color: var(--acc); }
+        .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
         .races-line {
           display: flex;
           align-items: baseline;
@@ -13959,6 +13975,7 @@ function dayCurveAt(at = Date.now()) {
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
+      autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
       backgroundFarm: CONFIG.queue.backgroundFarm === true,
       keepAlive: CONFIG.queue.keepAlive === true,
@@ -14243,6 +14260,7 @@ function dayCurveAt(at = Date.now()) {
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
+      autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
       backgroundFarm: CONFIG.queue.backgroundFarm === true,
       keepAlive: CONFIG.queue.keepAlive === true,
@@ -16093,6 +16111,7 @@ function dayCurveAt(at = Date.now()) {
         breaks: CONFIG.breaks.enabled !== false,
         mysteryBox: CONFIG.mysteryBox.enabled !== false,
         stickers: CONFIG.stickers.enabled !== false,
+        autoSticker: CONFIG.stickers.autoSticker === true,
         guard: CONFIG.guard.enabled !== false,
         useNitro: CONFIG.useNitro !== false,
         nitroStrategy: CONFIG.nitroStrategy,
@@ -16636,6 +16655,7 @@ function dayCurveAt(at = Date.now()) {
       acctRefresh: pick('[data-field="acctRefresh"]'),
       customWpm: pick('[data-field="customWpm"]'),
       customAcc: pick('[data-field="customAcc"]'),
+      autoStickerChoice: pick('[data-field="autoStickerChoice"]'),
       calDelta: pick('[data-field="calDelta"]'),
       accSpark: pick('[data-field="accSpark"]'),
       accSparkLine: pick('[data-field="accSparkLine"]'),
@@ -17239,6 +17259,11 @@ function dayCurveAt(at = Date.now()) {
           const key = chip.dataset.visualToggle;
           setVisualPref(key, key === 'highContrast' ? visualPrefs.highContrast !== true : visualPrefs.raceFocus === false);
           paintVisualControls();
+        } else if (chip.dataset.toggle === 'autoSticker') {
+          CONFIG.stickers.autoSticker = CONFIG.stickers.autoSticker !== true;
+          savePrefs();
+          paintConfig();
+          log(`auto sticker ${CONFIG.stickers.autoSticker ? 'on' : 'off'}.`);
         } else if (chip.dataset.toggle === 'useNitro') {
           setUseNitro(CONFIG.useNitro === false);
         } else if (chip.dataset.toggle === 'backgroundFarm') {
@@ -17283,6 +17308,14 @@ function dayCurveAt(at = Date.now()) {
       });
     }
 
+    if (panel.refs.autoStickerChoice) {
+      panel.refs.autoStickerChoice.value = String(CONFIG.stickers.autoStickerChoice || 1);
+      panel.refs.autoStickerChoice.addEventListener('change', (event) => {
+        event.stopPropagation();
+        CONFIG.stickers.autoStickerChoice = Math.min(8, Math.max(1, Number(event.target.value) || 1));
+        savePrefs();
+      });
+    }
     if (panel.refs.nitroStrategy) {
       panel.refs.nitroStrategy.addEventListener('change', (event) => {
         event.stopPropagation();
@@ -20384,6 +20417,14 @@ function dayCurveAt(at = Date.now()) {
                   <div class="set-row">
                     <span class="set-lbl">Stickers<i>one in every race</i></span>
                     <span class="set-val"><b data-sw-txt="stickers" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Stickers" data-toggle="stickers" data-on="1" title="Send one sticker in every race"></button></span>
+                  </div>
+                  <div class="set-row">
+                    <span class="set-lbl">Auto sticker<i>before GO</i></span>
+                    <span class="set-val"><b data-sw-txt="autoSticker" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Auto sticker before GO" data-toggle="autoSticker" data-on="0" title="Press one sticker key during the countdown, before GO"></button></span>
+                  </div>
+                  <div class="set-row">
+                    <span class="set-lbl">Sticker key<i>1 to 8</i></span>
+                    <span class="set-val"><select class="num" data-field="autoStickerChoice" aria-label="Sticker key from 1 to 8"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">AFK farming<i>race while this tab is hidden</i></span>
@@ -26223,7 +26264,7 @@ function garagePanelHtml(panelTheme) {
 
 
   /* ==========================================================================
-   * 15. STICKERS (INSIDE THE RACE)
+   * 15. STICKERS (COUNTDOWN AND RACE)
    * ========================================================================== */
   // One sticker per race, with the clock running and only once. `chance`
   // stays at 100 by explicit request; the daily challenge no longer needs a
@@ -26294,6 +26335,27 @@ function garagePanelHtml(panelTheme) {
     return true;
   };
 
+  function countdownSticker() {
+    if (!CONFIG.stickers.autoSticker) return false;
+    if (session.autoStickerSent || session.typing || Number(session.chars) > 0) return false;
+    if (session.stopped || standbyActive()) return false;
+    const opts = [...document.querySelectorAll('.raceChat-pickerOpt')]
+      .filter((node) => node && node.isConnected !== false);
+    if (!opts.length) return false;
+    const choice = Math.min(8, Math.max(1, Math.trunc(Number(CONFIG.stickers.autoStickerChoice) || 1)));
+    const key = String(choice);
+    const event = new KeyboardEvent('keydown', {
+      key, code: `Digit${key}`, keyCode: 48 + choice, which: 48 + choice,
+      bubbles: true, cancelable: true,
+    });
+    (document.body || document).dispatchEvent(event);
+    session.autoStickerSent = true;
+    log(`Countdown sticker ${key} sent before GO.`);
+    return true;
+  }
+
+  window.__ntaDebug.countdownSticker = () => countdownSticker();
+
   function initStickers() {
     let sentThisRace = false;
     let pending = false;
@@ -26337,6 +26399,8 @@ function garagePanelHtml(panelTheme) {
     }
 
     setInterval(() => {
+      // Auto sticker owns the countdown send: never add a second key in the race.
+      if (CONFIG.stickers.autoSticker) return;
       // Stickers are automation: nothing is sent while stopped, and turning
       // them off in TUNE must take effect without reloading the page.
       if (!CONFIG.stickers.enabled) return;

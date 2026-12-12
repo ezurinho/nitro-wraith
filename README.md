@@ -42,11 +42,16 @@ The first screen shows five whole numbers: live WPM, the account average, the ta
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 
+The live number sits on a solid dark card. Its text is white and bold, so it stays readable over the dark race page.
+
+TUNE has an Auto sticker switch and a key from 1 to 8. When both are on, one sticker key is pressed during the countdown. It goes before GO and only once per race. If no sticker is equipped, it does nothing.
+
 ## What it does
 
 - Opens the next race after a short delay and returns to the garage after a disqualification instead of pressing Try Again.
 - Types inside a WPM and accuracy range built from the signed-in account. The site's own race numbers are the source; the engine estimate is kept as a comparison and used only when the site read fails.
-- Claims the Mystery Box, closes daily challenges, sends one sticker per race while stickers are on, and renews the session when the site asks; passwords and CAPTCHAs stay manual.
+- Claims the Mystery Box, closes daily challenges and renews the session when the site asks. Passwords and CAPTCHAs stay manual.
+- Sends one sticker per race. With Auto sticker on, the chosen key goes during the countdown, before GO.
 
 ## What it does not do
 

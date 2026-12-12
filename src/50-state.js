@@ -715,6 +715,7 @@
     session.startIndex = 0;
     session.total = 0;
     session.correct = 0;
+    session.autoStickerSent = false;
     session.errors = 0;
     session.errorBudget = 0;
     session.startedAt = 0;

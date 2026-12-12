@@ -73,6 +73,10 @@
           --font-mono: var(--font-ui);
           position: relative;
           isolation: isolate;
+          opacity: 1 !important;
+          filter: none !important;
+          mix-blend-mode: normal !important;
+          background: #070b09;
           display: flex;
           flex-direction: column;
           width: 322px;
@@ -1454,9 +1458,9 @@
         .hg {
           min-width: 0;
           padding: 8px 10px 9px;
-          border: 1px solid var(--line);
+          border: 1px solid rgba(255, 255, 255, .2);
           border-radius: 10px;
-          background: var(--card);
+          background: #0b120e;
         }
         .hg b {
           display: block;
@@ -1477,7 +1481,7 @@
           color: var(--dim);
         }
         .hg-live { grid-column: 1 / -1; }
-        .hg-live b { font-size: 40px; line-height: 1; color: var(--acc); }
+        .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
         .races-line {
           display: flex;
           align-items: baseline;

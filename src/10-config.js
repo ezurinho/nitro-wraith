@@ -275,6 +275,8 @@
     // racesWithSticker challenge no longer needs a boost.
     stickers: {
       enabled: true,
+      autoSticker: false, // send one before GO, never during the race
+      autoStickerChoice: 1, // key 1..8 in the sticker bar
       chance: 100,       // % of races in which one is sent
       challengeBoost: true, // racesWithSticker challenge pending: 100%
       choice: 0,         // 0 = random; 1..n = that sticker from the list
