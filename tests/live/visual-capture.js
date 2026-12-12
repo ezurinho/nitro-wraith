@@ -291,7 +291,7 @@ async function captureGarageStates(cdp, appUrl) {
 
   await cdp.evaluate(`(() => {
     const now = ${VISUAL_FROZEN_AT};
-    const version = '8.14.0';
+    const version = '${SCRIPT_VERSION}';
     const frozen = new Date(now);
     const todayKey = frozen.getFullYear() + '-'
       + String(frozen.getMonth() + 1).padStart(2, '0') + '-'
