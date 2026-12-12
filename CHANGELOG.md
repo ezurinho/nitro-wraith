@@ -1,6 +1,6 @@
 # Changelog
 
-## 8.14.253 — 2026-12-12
+## 8.14.254 — 2026-12-12
 
 - Refresh the Windows baselines for the streak line.
 - Show the win streak above the race history.
