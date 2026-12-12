@@ -6546,6 +6546,43 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { races: values.length, swing, text: `swing ±${swing} wpm` };
   }
 
+  // The win streak at the end of the saved history. A missing place is not a
+  // loss and not a win: it breaks the current run until the result arrives.
+  // The best run scans the same rows, so a reload keeps the honest number.
+  function historyWinStreak(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && typeof row === 'object')
+      .slice(-CONFIG.historySize);
+    let current = 0;
+    let best = 0;
+    let run = 0;
+    let known = 0;
+    for (const row of list) {
+      const place = Number(row.place);
+      if (!Number.isFinite(place) || place <= 0) {
+        run = 0;
+        continue;
+      }
+      known += 1;
+      if (place === 1) {
+        run += 1;
+        best = Math.max(best, run);
+      } else {
+        run = 0;
+      }
+    }
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const place = Number(list[i].place);
+      if (!Number.isFinite(place) || place !== 1) break;
+      current += 1;
+    }
+    if (!known) return { races: 0, current: 0, best: 0, text: '' };
+    const text = current
+      ? `win streak ${current} · best ${best}`
+      : `no win streak · best ${best}`;
+    return { races: known, current, best, text };
+  }
+
   // One line above the chart: how many races met their own target, how many
   // missed, and the average gap. A race is on target within 2%, the same band
   // the row uses. Races without a target stay out of the sample.
@@ -15739,6 +15776,7 @@ function dayCurveAt(at = Date.now()) {
         .hist-chart-key .is-wpm::before { background: var(--acc); }
         .hist-chart-key .is-target::before { height: 0; border-top: 1px dashed var(--dim); background: none; }
         .hist-target-summary { margin: 2px 0 5px; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim-2); }
+        .hist-swing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .hist-compare { display: grid; gap: 1px; margin: 0 0 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
         .hist-compare-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font: 600 9.5px/1.45 var(--font-mono); color: var(--ink-2); }
         .hist-compare-row b { font-weight: 700; color: var(--dim); }
@@ -19629,10 +19667,12 @@ function dayCurveAt(at = Date.now()) {
     const swingNode = panel.refs && panel.refs.historySwing;
     if (swingNode) {
       const swing = historySwing(raceHistory);
-      swingNode.textContent = swing.text;
-      swingNode.style.display = swing.text ? 'block' : 'none';
-      swingNode.title = swing.text
-        ? `Average distance from the median of the last ${swing.races} races. A low number means a steady pace.`
+      const streak = historyWinStreak(raceHistory);
+      const parts = swing.text ? [swing.text, streak.text].filter(Boolean) : [];
+      swingNode.textContent = parts.join(' · ');
+      swingNode.style.display = parts.length ? 'block' : 'none';
+      swingNode.title = parts.length
+        ? `Average distance from the median of the last ${swing.races} races, and first places in a row.`
         : 'At least three races with WPM are needed.';
     }
     // A compact five-race table: real WPM against that race's target. It is

@@ -11,10 +11,12 @@
     const swingNode = panel.refs && panel.refs.historySwing;
     if (swingNode) {
       const swing = historySwing(raceHistory);
-      swingNode.textContent = swing.text;
-      swingNode.style.display = swing.text ? 'block' : 'none';
-      swingNode.title = swing.text
-        ? `Average distance from the median of the last ${swing.races} races. A low number means a steady pace.`
+      const streak = historyWinStreak(raceHistory);
+      const parts = swing.text ? [swing.text, streak.text].filter(Boolean) : [];
+      swingNode.textContent = parts.join(' · ');
+      swingNode.style.display = parts.length ? 'block' : 'none';
+      swingNode.title = parts.length
+        ? `Average distance from the median of the last ${swing.races} races, and first places in a row.`
         : 'At least three races with WPM are needed.';
     }
     // A compact five-race table: real WPM against that race's target. It is
