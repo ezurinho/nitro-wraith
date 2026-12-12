@@ -819,7 +819,7 @@ async function capturePanelThemes(cdp, appUrl) {
     const hud = w.document.createElement('div');
     hud.className = 'dash-metrics';
     hud.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:200px;height:80px;overflow:hidden;';
-    hud.innerHTML = '<div class="list-item"><span class="tsxs">WPM</span><span class="h4">110</span></div>'
+    hud.innerHTML = '<div class="list-item"><span class="tsxs">WPM</span><span class="h4">200</span></div>'
       + '<div class="list-item"><span class="tsxs">ACC</span><span class="h4">99</span><span class="tsxs">%</span></div>';
     w.document.body.appendChild(hud);
     d.hudStats(true);
