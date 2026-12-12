@@ -3,8 +3,19 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary', 'historyRaceCompare'], {
+const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary', 'historyRaceCompare', 'historySwing'], {
   CONFIG: { historySize: 10 },
+});
+
+test('the swing reports the distance from the median pace', () => {
+  const swing = api.historySwing([
+    { wpm: 200 }, { wpm: 220 }, { wpm: 240 }, { wpm: 260 },
+  ]);
+  assert.equal(swing.races, 4);
+  assert.equal(swing.swing, 20);
+  assert.equal(swing.text, 'swing ±20 wpm');
+  assert.equal(api.historySwing([{ wpm: 200 }, { wpm: 220 }]).text, '');
+  assert.equal(api.historySwing([{ wpm: null }, { wpm: 220 }, { wpm: 230 }]).text, '');
 });
 
 test('the chart keeps the last ten races and both lines', () => {

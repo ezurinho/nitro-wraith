@@ -2651,6 +2651,7 @@
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
       historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
+      historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
@@ -5666,6 +5667,15 @@
       const target = historyTargetSummary(raceHistory);
       targetNode.textContent = target.races ? target.text : '';
       targetNode.style.display = target.races ? 'block' : 'none';
+    }
+    const swingNode = panel.refs && panel.refs.historySwing;
+    if (swingNode) {
+      const swing = historySwing(raceHistory);
+      swingNode.textContent = swing.text;
+      swingNode.style.display = swing.text ? 'block' : 'none';
+      swingNode.title = swing.text
+        ? `Average distance from the median of the last ${swing.races} races. A low number means a steady pace.`
+        : 'At least three races with WPM are needed.';
     }
     // A compact five-race table: real WPM against that race's target. It is
     // built with text nodes because the history comes from saved data.

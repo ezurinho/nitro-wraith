@@ -6528,6 +6528,24 @@ All of this only aims at believable statistics. It is your call and your risk.
     });
   }
 
+  // How far the last races sit from their median WPM. A low swing means the
+  // pace repeats; a high swing means the races jump around. Three races are
+  // the minimum: two values always look steady. Races without WPM stay out.
+  function historySwing(rows, limit = 10) {
+    const cap = Math.max(3, Math.min(CONFIG.historySize, Math.round(Number(limit) || 10)));
+    const values = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm)) && Number(row.wpm) > 0)
+      .slice(-cap)
+      .map((row) => Number(row.wpm));
+    if (values.length < 3) return { races: values.length, swing: null, text: '' };
+    const ordered = values.slice().sort((a, b) => a - b);
+    const middle = Math.floor(ordered.length / 2);
+    const median = ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
+    const spread = values.reduce((sum, value) => sum + Math.abs(value - median), 0) / values.length;
+    const swing = Math.round(spread);
+    return { races: values.length, swing, text: `swing ±${swing} wpm` };
+  }
+
   // One line above the chart: how many races met their own target, how many
   // missed, and the average gap. A race is on target within 2%, the same band
   // the row uses. Races without a target stay out of the sample.
@@ -16581,6 +16599,7 @@ function dayCurveAt(at = Date.now()) {
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
       historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
+      historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
@@ -19597,6 +19616,15 @@ function dayCurveAt(at = Date.now()) {
       targetNode.textContent = target.races ? target.text : '';
       targetNode.style.display = target.races ? 'block' : 'none';
     }
+    const swingNode = panel.refs && panel.refs.historySwing;
+    if (swingNode) {
+      const swing = historySwing(raceHistory);
+      swingNode.textContent = swing.text;
+      swingNode.style.display = swing.text ? 'block' : 'none';
+      swingNode.title = swing.text
+        ? `Average distance from the median of the last ${swing.races} races. A low number means a steady pace.`
+        : 'At least three races with WPM are needed.';
+    }
     // A compact five-race table: real WPM against that race's target. It is
     // built with text nodes because the history comes from saved data.
     const compareBox = panel.refs && panel.refs.historyCompare;
@@ -20321,6 +20349,7 @@ function dayCurveAt(at = Date.now()) {
                   <canvas class="hist-chart" data-field="historyChart" width="420" height="104" role="img" aria-label="Recent race WPM against the target"></canvas>
                   <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
+                  <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
