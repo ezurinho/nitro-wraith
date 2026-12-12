@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.249 — 2026-12-12
+
+- Fix countdown stickers and show wrong-key runs.
+
 ## 8.14.248 — 2026-12-12
 
 - Test the live number rule that is painted.
