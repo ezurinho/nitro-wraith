@@ -338,6 +338,14 @@
                     <span class="set-val"><b data-sw-txt="stickers" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Stickers" data-toggle="stickers" data-on="1" title="Send one sticker in every race"></button></span>
                   </div>
                   <div class="set-row">
+                    <span class="set-lbl">Auto sticker<i>before GO</i></span>
+                    <span class="set-val"><b data-sw-txt="autoSticker" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Auto sticker before GO" data-toggle="autoSticker" data-on="0" title="Press one sticker key during the countdown, before GO"></button></span>
+                  </div>
+                  <div class="set-row">
+                    <span class="set-lbl">Sticker key<i>1 to 8</i></span>
+                    <span class="set-val"><select class="num" data-field="autoStickerChoice" aria-label="Sticker key from 1 to 8"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></span>
+                  </div>
+                  <div class="set-row">
                     <span class="set-lbl">AFK farming<i>race while this tab is hidden</i></span>
                     <span class="set-val"><b data-sw-txt="backgroundFarm" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="AFK farming" data-toggle="backgroundFarm" data-on="0" title="Off by default. Chrome can freeze a hidden tab, and a race with no keys ends in a disqualification. Turn it on only if you accept that risk."></button></span>
                   </div>

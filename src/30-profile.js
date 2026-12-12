@@ -792,6 +792,8 @@
       breaks: flag('breaks'),
       mysteryBox: flag('mysteryBox'),
       stickers: flag('stickers'),
+      autoSticker: saved.autoSticker === true,
+      autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(saved.autoStickerChoice) || 1))),
       guard: flag('guard'),
       backgroundFarm: saved.backgroundFarm === true,
       keepAlive: saved.keepAlive === true,
@@ -831,6 +833,8 @@
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
+      autoSticker: CONFIG.stickers.autoSticker === true,
+      autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(CONFIG.stickers.autoStickerChoice) || 1))),
       guard: CONFIG.guard.enabled !== false,
       backgroundFarm: CONFIG.queue.backgroundFarm === true,
       keepAlive: CONFIG.queue.keepAlive === true,
@@ -883,6 +887,8 @@
     CONFIG.breaks.enabled = prefs.breaks;
     CONFIG.mysteryBox.enabled = prefs.mysteryBox;
     CONFIG.stickers.enabled = prefs.stickers;
+    CONFIG.stickers.autoSticker = prefs.autoSticker;
+    CONFIG.stickers.autoStickerChoice = prefs.autoStickerChoice;
     CONFIG.guard.enabled = prefs.guard;
     CONFIG.queue.backgroundFarm = prefs.backgroundFarm;
     CONFIG.queue.keepAlive = prefs.keepAlive;

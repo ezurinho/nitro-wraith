@@ -1,6 +1,6 @@
 
   /* ==========================================================================
-   * 15. STICKERS (INSIDE THE RACE)
+   * 15. STICKERS (COUNTDOWN AND RACE)
    * ========================================================================== */
   // One sticker per race, with the clock running and only once. `chance`
   // stays at 100 by explicit request; the daily challenge no longer needs a
@@ -71,6 +71,27 @@
     return true;
   };
 
+  function countdownSticker() {
+    if (!CONFIG.stickers.autoSticker) return false;
+    if (session.autoStickerSent || session.typing || Number(session.chars) > 0) return false;
+    if (session.stopped || standbyActive()) return false;
+    const opts = [...document.querySelectorAll('.raceChat-pickerOpt')]
+      .filter((node) => node && node.isConnected !== false);
+    if (!opts.length) return false;
+    const choice = Math.min(8, Math.max(1, Math.trunc(Number(CONFIG.stickers.autoStickerChoice) || 1)));
+    const key = String(choice);
+    const event = new KeyboardEvent('keydown', {
+      key, code: `Digit${key}`, keyCode: 48 + choice, which: 48 + choice,
+      bubbles: true, cancelable: true,
+    });
+    (document.body || document).dispatchEvent(event);
+    session.autoStickerSent = true;
+    log(`Countdown sticker ${key} sent before GO.`);
+    return true;
+  }
+
+  window.__ntaDebug.countdownSticker = () => countdownSticker();
+
   function initStickers() {
     let sentThisRace = false;
     let pending = false;
@@ -114,6 +135,8 @@
     }
 
     setInterval(() => {
+      // Auto sticker owns the countdown send: never add a second key in the race.
+      if (CONFIG.stickers.autoSticker) return;
       // Stickers are automation: nothing is sent while stopped, and turning
       // them off in TUNE must take effect without reloading the page.
       if (!CONFIG.stickers.enabled) return;

@@ -81,6 +81,7 @@
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
+      autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
       backgroundFarm: CONFIG.queue.backgroundFarm === true,
       keepAlive: CONFIG.queue.keepAlive === true,
@@ -365,6 +366,7 @@
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
+      autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
       backgroundFarm: CONFIG.queue.backgroundFarm === true,
       keepAlive: CONFIG.queue.keepAlive === true,
@@ -2215,6 +2217,7 @@
         breaks: CONFIG.breaks.enabled !== false,
         mysteryBox: CONFIG.mysteryBox.enabled !== false,
         stickers: CONFIG.stickers.enabled !== false,
+        autoSticker: CONFIG.stickers.autoSticker === true,
         guard: CONFIG.guard.enabled !== false,
         useNitro: CONFIG.useNitro !== false,
         nitroStrategy: CONFIG.nitroStrategy,
@@ -2758,6 +2761,7 @@
       acctRefresh: pick('[data-field="acctRefresh"]'),
       customWpm: pick('[data-field="customWpm"]'),
       customAcc: pick('[data-field="customAcc"]'),
+      autoStickerChoice: pick('[data-field="autoStickerChoice"]'),
       calDelta: pick('[data-field="calDelta"]'),
       accSpark: pick('[data-field="accSpark"]'),
       accSparkLine: pick('[data-field="accSparkLine"]'),
@@ -3361,6 +3365,11 @@
           const key = chip.dataset.visualToggle;
           setVisualPref(key, key === 'highContrast' ? visualPrefs.highContrast !== true : visualPrefs.raceFocus === false);
           paintVisualControls();
+        } else if (chip.dataset.toggle === 'autoSticker') {
+          CONFIG.stickers.autoSticker = CONFIG.stickers.autoSticker !== true;
+          savePrefs();
+          paintConfig();
+          log(`auto sticker ${CONFIG.stickers.autoSticker ? 'on' : 'off'}.`);
         } else if (chip.dataset.toggle === 'useNitro') {
           setUseNitro(CONFIG.useNitro === false);
         } else if (chip.dataset.toggle === 'backgroundFarm') {
@@ -3405,6 +3414,14 @@
       });
     }
 
+    if (panel.refs.autoStickerChoice) {
+      panel.refs.autoStickerChoice.value = String(CONFIG.stickers.autoStickerChoice || 1);
+      panel.refs.autoStickerChoice.addEventListener('change', (event) => {
+        event.stopPropagation();
+        CONFIG.stickers.autoStickerChoice = Math.min(8, Math.max(1, Number(event.target.value) || 1));
+        savePrefs();
+      });
+    }
     if (panel.refs.nitroStrategy) {
       panel.refs.nitroStrategy.addEventListener('change', (event) => {
         event.stopPropagation();

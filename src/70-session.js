@@ -1282,6 +1282,9 @@
     while (!session.stopped && Date.now() < deadline) {
       await waitWhilePaused();
       if (session.stopped) break;
+      // The sticker goes before the first key. It retries while the sticker bar
+      // mounts, and the session flag stops a second send in this race.
+      if (!session.typing && session.chars === 0) countdownSticker();
 
       // The connection prompt may appear during the countdown. Without this, keys were still
       // being tried for maxWaitStartMs (3 min) in an app that was already dead behind the
