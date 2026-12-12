@@ -2,16 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.247-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.247) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.248-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.248) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.247](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.247)** · 2026-12-12
+**[8.14.248](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.248)** · 2026-12-12
 
-- Refresh the Windows baselines for the readable live card.
-- Keep auto sticker quiet when stickers are off.
-- Send one sticker before GO and keep the live number readable.
+- Test the live number rule that is painted.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.248 — 2026-12-12
+
+- Test the live number rule that is painted.
+
 ## 8.14.247 — 2026-12-12
 
 - Refresh the Windows baselines for the readable live card.
