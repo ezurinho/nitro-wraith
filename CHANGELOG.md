@@ -1,6 +1,11 @@
 # Changelog
 
-## 8.14.243 — 2026-12-11
+## 8.14.244 — 2026-12-11
+
+- The LOG view shows a target summary above the race chart: races on target, races below, average gap and worst miss.
+- The release gate now has a test that runs the real wait script with a red Windows visual result and requires exit 1.
+
+## 8.14.244 — 2026-12-11
 
 - The panel and garage use solid fills and one-pixel lines. No gradients or shadows.
 
@@ -8,7 +13,7 @@
 - The compare prints its declared pixel and channel tolerance when a shot fails. A local test covers the threshold, one-pixel and size cases.
 - The asset bank retries once after a zero-key start. Both attempts keep the same WPM, interval and overlay limits.
 
-## 8.14.243 — 2026-12-11
+## 8.14.244 — 2026-12-11
 
 - The panel and garage use solid fills and one-pixel lines. No gradients or shadows.
 
