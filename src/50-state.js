@@ -41,6 +41,8 @@
     cleanStreak: 0,      // correct keys in a row this race
     cleanBest: 0,        // best streak of the run (survives the race reset)
     streakPulseAt: 0,    // last 25-clean milestone: the panel celebrates it once
+    missStreak: 0,       // wrong keys in a row this race
+    missWorst: 0,        // worst wrong-key run of the race
     lastLogAt: 0,
     lastKeyAt: 0,        // last key sent (even if the game rejects it)
     lastAcceptedAt: 0,   // last key the game counted: the one that avoids a DQ
@@ -723,6 +725,8 @@
     session.lastErrorAt = 0;
     session.cleanStreak = 0;
     session.streakPulseAt = 0;
+    session.missStreak = 0;
+    session.missWorst = 0;
     session.lastLogAt = 0;
     session.lastKeyAt = 0;
     session.lastAcceptedAt = 0;
@@ -758,6 +762,8 @@
   // streak, a wrong one resets it to zero. Every 25 in a row marks the milestone
   // so the panel celebrates it once (with no timer of its own).
   function noteKeystroke(ok) {
+    session.missStreak = nextMissStreak(session.missStreak, ok);
+    session.missWorst = nextMissWorst(session.missWorst, session.missStreak);
     if (!ok) {
       session.cleanStreak = 0;
       return session.cleanStreak;

@@ -78,13 +78,14 @@
     const opts = [...document.querySelectorAll('.raceChat-pickerOpt')]
       .filter((node) => node && node.isConnected !== false);
     if (!opts.length) return false;
+    const app = findTypingApp();
+    if (!app || typeof app.handleKeyPress !== 'function') return false;
     const choice = Math.min(8, Math.max(1, Math.trunc(Number(CONFIG.stickers.autoStickerChoice) || 1)));
     const key = String(choice);
-    const event = new KeyboardEvent('keydown', {
-      key, code: `Digit${key}`, keyCode: 48 + choice, which: 48 + choice,
-      bubbles: true, cancelable: true,
-    });
-    (document.body || document).dispatchEvent(event);
+    // The game reads 1-8 in its own key handler, and its keyboard listener
+    // drops untrusted DOM events before that handler runs. Call the same
+    // handler the typing path uses, with the key the handler maps to a sticker.
+    app.handleKeyPress('keydown', { key });
     session.autoStickerSent = true;
     log(`Countdown sticker ${key} sent before GO.`);
     return true;

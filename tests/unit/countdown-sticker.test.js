@@ -1,12 +1,12 @@
 'use strict';
 
-// Fake race page: the countdown has a sticker bar but no race typing yet.
-// The test checks the real fragment: one key before GO, none after GO, and
-// silence when the switch is off or the bar is empty.
+// Fake race page: the countdown has a sticker bar and the real typing
+// component. The test checks the handler the game reads (handleKeyPress), not a
+// DOM event: the game drops untrusted keyboard events before that handler.
 
 const { loadFragment, test, summary } = require('./harness');
 
-function page({ autoSticker = true, choice = 2, options = 3, typing = false, enabled = true } = {}) {
+function page({ autoSticker = true, choice = 2, options = 3, typing = false, enabled = true, app = true } = {}) {
   const keys = [];
   const nodes = Array.from({ length: options }, () => ({ isConnected: true }));
   const sandbox = {
@@ -16,18 +16,17 @@ function page({ autoSticker = true, choice = 2, options = 3, typing = false, ena
     document: {
       querySelectorAll: () => nodes,
       body: {
-        dispatchEvent: (event) => {
-          keys.push(event.key);
-          return true;
+        dispatchEvent: () => {
+          throw new Error('countdown sticker must not dispatch a DOM event');
         },
       },
     },
-    KeyboardEvent: class {
-      constructor(type, init) {
-        this.type = type;
-        Object.assign(this, init);
-      }
-    },
+    findTypingApp: () => (app ? {
+      handleKeyPress: (type, event) => {
+        keys.push({ type, key: event.key });
+        return false;
+      },
+    } : null),
     log: () => {},
     standbyActive: () => false,
     setInterval: () => 0,
@@ -36,12 +35,15 @@ function page({ autoSticker = true, choice = 2, options = 3, typing = false, ena
   return { countdownSticker, keys };
 }
 
-test('one sticker key is pressed before GO and never twice', () => {
+test('one sticker key reaches the game handler before GO and never twice', () => {
   const race = page({ choice: 2 });
   const first = race.countdownSticker();
   const second = race.countdownSticker();
   if (first !== true || second !== false) throw new Error(`returned ${first}/${second}`);
-  if (race.keys.length !== 1 || race.keys[0] !== '2') throw new Error(`keys ${JSON.stringify(race.keys)}`);
+  if (race.keys.length !== 1) throw new Error(`keys ${JSON.stringify(race.keys)}`);
+  if (race.keys[0].type !== 'keydown' || race.keys[0].key !== '2') {
+    throw new Error(`event ${JSON.stringify(race.keys[0])}`);
+  }
 });
 
 test('no key is pressed after GO', () => {
@@ -72,10 +74,17 @@ test('no key is pressed when no sticker is equipped', () => {
   }
 });
 
+test('no key is pressed when the typing component is not mounted', () => {
+  const race = page({ app: false });
+  if (race.countdownSticker() !== false || race.keys.length !== 0) {
+    throw new Error(`keys ${JSON.stringify(race.keys)}`);
+  }
+});
+
 test('the chosen key stays inside 1 to 8', () => {
   const race = page({ choice: 12 });
   race.countdownSticker();
-  if (race.keys[0] !== '8') throw new Error(`key ${race.keys[0]}`);
+  if (race.keys[0].key !== '8') throw new Error(`key ${race.keys[0].key}`);
 });
 
 summary('countdown-sticker');

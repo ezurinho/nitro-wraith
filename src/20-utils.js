@@ -40,6 +40,17 @@
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // Wrong keys in a row. A correct key clears the current run; the worst run
+  // stays for the race so the panel can show both without another counter.
+  function nextMissStreak(current, ok) {
+    if (ok) return 0;
+    return Math.max(0, Math.floor(Number(current) || 0)) + 1;
+  }
+
+  function nextMissWorst(worst, streak) {
+    return Math.max(Math.max(0, Math.floor(Number(worst) || 0)), Math.max(0, Math.floor(Number(streak) || 0)));
+  }
+
   // A missing value is the same for the panel and the CSV: null, undefined or
   // a blank string. Number('') and Number(' ') are 0, not data.
   function absentValue(value) {

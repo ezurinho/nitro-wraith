@@ -741,6 +741,7 @@
          * standard and full, and calm keeps the colour.
          */
         .row.streak-row b { color: var(--acc-2); }
+        .row.miss-row b { color: var(--warn); }
         .panel[data-motion="standard"] .row.streak-row b.nt-pulse,
         .panel[data-motion="full"] .row.streak-row b.nt-pulse { animation: nt-streak .24s cubic-bezier(.34, 1.4, .5, 1); }
         /* Race close: the result blinks once on entry. */
