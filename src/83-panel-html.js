@@ -109,6 +109,7 @@
                   <div class="row" title="Recent pace and accuracy: WPM and accuracy over the last 6 seconds of accepted keys, independent of the session averages"><span>recent</span><b class="recent-pair"><i data-field="liveNow">—</i><i class="recent-acc" data-field="liveNowAcc">—</i></b></div>
                   <div class="row race-row secondary" title="Race progress"><span>race</span><b data-field="progress">—</b></div>
                   <div class="row streak-row" style="display:none" title="Clean streak: correct keys in a row this race. A mistake resets it, and every 25 clean keys the row pulses once"><span>clean</span><b data-field="streak">×0</b></div>
+                  <div class="row miss-row" style="display:none" title="Wrong keys in a row this race. A correct key clears the run; the tooltip keeps the worst run."><span>misses</span><b data-field="missStreak">×0</b></div>
                   <div class="row"><span>races</span><b data-field="races">0</b></div>
                   <div class="row day-xp-row" title="XP the game awarded today, read from the same daily summary as the 7-day card"><span>today</span><b data-field="dayXp">—</b></div>
                   <div class="row tanda-row" title="Average of every measured race in this session, not just the ones in the list"><span>session</span><b data-field="tanda">—</b></div>

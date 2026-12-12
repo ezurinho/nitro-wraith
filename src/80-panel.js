@@ -1028,6 +1028,10 @@
     best: session.cleanBest,
     pulseAt: session.streakPulseAt,
   });
+  window.__ntaDebug.missStreak = () => ({
+    now: session.missStreak,
+    worst: session.missWorst,
+  });
 
   // The harness applies the official package in the same way as the game and reads
   // the contribution saved to check the correction of the average.
@@ -2611,6 +2615,8 @@
       result: pick('[data-field="result"]'),
       streakRow: pick('.streak-row'),
       streak: pick('[data-field="streak"]'),
+      missRow: pick('.miss-row'),
+      missStreak: pick('[data-field="missStreak"]'),
       guardRow: pick('.guard-row'),
       guard: pick('[data-field="guard"]'),
       watchRow: pick('.watch-row'),
@@ -4488,14 +4494,20 @@
     const raceTarget = sessionTargetWpm();
     setText(panel.refs.raceRealised, realised > 0 ? wpmInt(realised) : '—');
     const outside = realised > 0 && raceTarget > 0 && Math.abs(realised - raceTarget) > raceTarget * 0.05;
-    setText(panel.refs.raceRealisedNote, realised > 0
-      ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`)
-      : 'waiting for keys');
+    const misses = session.typing && !session.endedAt ? session.missStreak | 0 : 0;
+    const paceNote = realised > 0
+      ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
+      : 'waiting for keys';
+    const missNote = misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
+    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missNote}` : paceNote);
     if (panel.refs.raceRealisedNote) {
-      const state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+      const state = misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
       if (panel.refs.raceRealisedNote.dataset.state !== state) {
         panel.refs.raceRealisedNote.dataset.state = state;
       }
+      setTitle(panel.refs.raceRealisedNote, misses > 0
+        ? `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`
+        : 'Realised pace against the target for this race. The band is five percent either side.');
     }
     flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
@@ -4912,6 +4924,15 @@
         panel.streakPulse = pulseAt;
         if (showStreak && pulseAt) pulseOnce(panel.refs.streak, 'nt-pulse');
       }
+    }
+    // Wrong keys in a row: the warning shows while the run is live. A correct
+    // key hides it; the worst run of the race stays in the tooltip.
+    if (panel.refs.missRow) {
+      const misses = session.missStreak | 0;
+      const showMisses = Boolean(session.typing) && !session.endedAt && misses > 0;
+      setDisplay(panel.refs.missRow, showMisses);
+      if (showMisses) setText(panel.refs.missStreak, `×${misses}`);
+      setTitle(panel.refs.missRow, `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`);
     }
     // XP for the day, the same as the 7-day card: visible here without switching
     // views while the session runs. Without XP it does not invent a 0.

@@ -1916,6 +1916,17 @@ All of this only aims at believable statistics. It is your call and your risk.
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // Wrong keys in a row. A correct key clears the current run; the worst run
+  // stays for the race so the panel can show both without another counter.
+  function nextMissStreak(current, ok) {
+    if (ok) return 0;
+    return Math.max(0, Math.floor(Number(current) || 0)) + 1;
+  }
+
+  function nextMissWorst(worst, streak) {
+    return Math.max(Math.max(0, Math.floor(Number(worst) || 0)), Math.max(0, Math.floor(Number(streak) || 0)));
+  }
+
   // A missing value is the same for the panel and the CSV: null, undefined or
   // a blank string. Number('') and Number(' ') are 0, not data.
   function absentValue(value) {
@@ -7280,6 +7291,8 @@ function dayCurveAt(at = Date.now()) {
     cleanStreak: 0,      // correct keys in a row this race
     cleanBest: 0,        // best streak of the run (survives the race reset)
     streakPulseAt: 0,    // last 25-clean milestone: the panel celebrates it once
+    missStreak: 0,       // wrong keys in a row this race
+    missWorst: 0,        // worst wrong-key run of the race
     lastLogAt: 0,
     lastKeyAt: 0,        // last key sent (even if the game rejects it)
     lastAcceptedAt: 0,   // last key the game counted: the one that avoids a DQ
@@ -7962,6 +7975,8 @@ function dayCurveAt(at = Date.now()) {
     session.lastErrorAt = 0;
     session.cleanStreak = 0;
     session.streakPulseAt = 0;
+    session.missStreak = 0;
+    session.missWorst = 0;
     session.lastLogAt = 0;
     session.lastKeyAt = 0;
     session.lastAcceptedAt = 0;
@@ -7997,6 +8012,8 @@ function dayCurveAt(at = Date.now()) {
   // streak, a wrong one resets it to zero. Every 25 in a row marks the milestone
   // so the panel celebrates it once (with no timer of its own).
   function noteKeystroke(ok) {
+    session.missStreak = nextMissStreak(session.missStreak, ok);
+    session.missWorst = nextMissWorst(session.missWorst, session.missStreak);
     if (!ok) {
       session.cleanStreak = 0;
       return session.cleanStreak;
@@ -13102,6 +13119,7 @@ function dayCurveAt(at = Date.now()) {
          * standard and full, and calm keeps the colour.
          */
         .row.streak-row b { color: var(--acc-2); }
+        .row.miss-row b { color: var(--warn); }
         .panel[data-motion="standard"] .row.streak-row b.nt-pulse,
         .panel[data-motion="full"] .row.streak-row b.nt-pulse { animation: nt-streak .24s cubic-bezier(.34, 1.4, .5, 1); }
         /* Race close: the result blinks once on entry. */
@@ -14922,6 +14940,10 @@ function dayCurveAt(at = Date.now()) {
     best: session.cleanBest,
     pulseAt: session.streakPulseAt,
   });
+  window.__ntaDebug.missStreak = () => ({
+    now: session.missStreak,
+    worst: session.missWorst,
+  });
 
   // The harness applies the official package in the same way as the game and reads
   // the contribution saved to check the correction of the average.
@@ -16505,6 +16527,8 @@ function dayCurveAt(at = Date.now()) {
       result: pick('[data-field="result"]'),
       streakRow: pick('.streak-row'),
       streak: pick('[data-field="streak"]'),
+      missRow: pick('.miss-row'),
+      missStreak: pick('[data-field="missStreak"]'),
       guardRow: pick('.guard-row'),
       guard: pick('[data-field="guard"]'),
       watchRow: pick('.watch-row'),
@@ -18382,14 +18406,20 @@ function dayCurveAt(at = Date.now()) {
     const raceTarget = sessionTargetWpm();
     setText(panel.refs.raceRealised, realised > 0 ? wpmInt(realised) : '—');
     const outside = realised > 0 && raceTarget > 0 && Math.abs(realised - raceTarget) > raceTarget * 0.05;
-    setText(panel.refs.raceRealisedNote, realised > 0
-      ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`)
-      : 'waiting for keys');
+    const misses = session.typing && !session.endedAt ? session.missStreak | 0 : 0;
+    const paceNote = realised > 0
+      ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
+      : 'waiting for keys';
+    const missNote = misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
+    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missNote}` : paceNote);
     if (panel.refs.raceRealisedNote) {
-      const state = realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+      const state = misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
       if (panel.refs.raceRealisedNote.dataset.state !== state) {
         panel.refs.raceRealisedNote.dataset.state = state;
       }
+      setTitle(panel.refs.raceRealisedNote, misses > 0
+        ? `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`
+        : 'Realised pace against the target for this race. The band is five percent either side.');
     }
     flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');
@@ -18806,6 +18836,15 @@ function dayCurveAt(at = Date.now()) {
         panel.streakPulse = pulseAt;
         if (showStreak && pulseAt) pulseOnce(panel.refs.streak, 'nt-pulse');
       }
+    }
+    // Wrong keys in a row: the warning shows while the run is live. A correct
+    // key hides it; the worst run of the race stays in the tooltip.
+    if (panel.refs.missRow) {
+      const misses = session.missStreak | 0;
+      const showMisses = Boolean(session.typing) && !session.endedAt && misses > 0;
+      setDisplay(panel.refs.missRow, showMisses);
+      if (showMisses) setText(panel.refs.missStreak, `×${misses}`);
+      setTitle(panel.refs.missRow, `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`);
     }
     // XP for the day, the same as the 7-day card: visible here without switching
     // views while the session runs. Without XP it does not invent a 0.
@@ -20190,6 +20229,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row" title="Recent pace and accuracy: WPM and accuracy over the last 6 seconds of accepted keys, independent of the session averages"><span>recent</span><b class="recent-pair"><i data-field="liveNow">—</i><i class="recent-acc" data-field="liveNowAcc">—</i></b></div>
                   <div class="row race-row secondary" title="Race progress"><span>race</span><b data-field="progress">—</b></div>
                   <div class="row streak-row" style="display:none" title="Clean streak: correct keys in a row this race. A mistake resets it, and every 25 clean keys the row pulses once"><span>clean</span><b data-field="streak">×0</b></div>
+                  <div class="row miss-row" style="display:none" title="Wrong keys in a row this race. A correct key clears the run; the tooltip keeps the worst run."><span>misses</span><b data-field="missStreak">×0</b></div>
                   <div class="row"><span>races</span><b data-field="races">0</b></div>
                   <div class="row day-xp-row" title="XP the game awarded today, read from the same daily summary as the 7-day card"><span>today</span><b data-field="dayXp">—</b></div>
                   <div class="row tanda-row" title="Average of every measured race in this session, not just the ones in the list"><span>session</span><b data-field="tanda">—</b></div>
@@ -26342,13 +26382,14 @@ function garagePanelHtml(panelTheme) {
     const opts = [...document.querySelectorAll('.raceChat-pickerOpt')]
       .filter((node) => node && node.isConnected !== false);
     if (!opts.length) return false;
+    const app = findTypingApp();
+    if (!app || typeof app.handleKeyPress !== 'function') return false;
     const choice = Math.min(8, Math.max(1, Math.trunc(Number(CONFIG.stickers.autoStickerChoice) || 1)));
     const key = String(choice);
-    const event = new KeyboardEvent('keydown', {
-      key, code: `Digit${key}`, keyCode: 48 + choice, which: 48 + choice,
-      bubbles: true, cancelable: true,
-    });
-    (document.body || document).dispatchEvent(event);
+    // The game reads 1-8 in its own key handler, and its keyboard listener
+    // drops untrusted DOM events before that handler runs. Call the same
+    // handler the typing path uses, with the key the handler maps to a sticker.
+    app.handleKeyPress('keydown', { key });
     session.autoStickerSent = true;
     log(`Countdown sticker ${key} sent before GO.`);
     return true;
