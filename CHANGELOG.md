@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.256 — 2026-12-12
+
+- Aim at 85% of the account top.
+
 ## 8.14.255 — 2026-12-12
 
 - Move the panel references into their own module.
