@@ -16607,45 +16607,8 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
-  function createPanelImpl() {
-    if (document.getElementById(PANEL_ID) || !document.body) return;
-
-    // A new panel brings new nodes: the signatures of the previous one are no longer valid.
-    panel.calSig = '';
-    panel.accSig = null;
-    panel.updateHealthAt = 0;
-
-    registerThemeProperties();
-
-    const host = document.createElement('div');
-    host.id = PANEL_ID;
-    host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483000;';
-
-    const shadow = host.attachShadow({ mode: 'open' });
-    shadow.innerHTML = panelHtml();
-
-    // Inactive views live in <template>: their nodes are parsed but do not enter
-    // the document tree or layout. `pick` finds them so the code that already
-    // paints them keeps working, and `hydrateView` moves them into place the first
-    // time the tab is opened.
-    const templates = [...shadow.querySelectorAll('template[data-view]')];
-    const pick = (selector) => {
-      const found = shadow.querySelector(selector);
-      if (found) return found;
-      for (const template of templates) {
-        const node = template.content.querySelector(selector);
-        if (node) return node;
-      }
-      return null;
-    };
-
-    document.body.appendChild(host);
-    perfCounters.panelNodes = shadow.querySelectorAll('*').length;
-    panel.host = host;
-    panel.mountedViews = new Set(['stats']);
-
-    panel.root = pick('.panel');
-    panel.refs = {
+  function buildPanelRefs(pick) {
+    return {
       mode: pick('.mode'),
       pace: pick('.pace'),
       cap: pick('[data-field="cap"]'),
@@ -16888,6 +16851,46 @@ function dayCurveAt(at = Date.now()) {
       seasonNote: pick('[data-field="seasonNote"]'),
       seasonOpen: pick('[data-field="seasonOpen"]'),
     };
+  }
+  function createPanelImpl() {
+    if (document.getElementById(PANEL_ID) || !document.body) return;
+
+    // A new panel brings new nodes: the signatures of the previous one are no longer valid.
+    panel.calSig = '';
+    panel.accSig = null;
+    panel.updateHealthAt = 0;
+
+    registerThemeProperties();
+
+    const host = document.createElement('div');
+    host.id = PANEL_ID;
+    host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483000;';
+
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = panelHtml();
+
+    // Inactive views live in <template>: their nodes are parsed but do not enter
+    // the document tree or layout. `pick` finds them so the code that already
+    // paints them keeps working, and `hydrateView` moves them into place the first
+    // time the tab is opened.
+    const templates = [...shadow.querySelectorAll('template[data-view]')];
+    const pick = (selector) => {
+      const found = shadow.querySelector(selector);
+      if (found) return found;
+      for (const template of templates) {
+        const node = template.content.querySelector(selector);
+        if (node) return node;
+      }
+      return null;
+    };
+
+    document.body.appendChild(host);
+    perfCounters.panelNodes = shadow.querySelectorAll('*').length;
+    panel.host = host;
+    panel.mountedViews = new Set(['stats']);
+
+    panel.root = pick('.panel');
+    panel.refs = buildPanelRefs(pick);
 
     // The last important notice is painted here from now on: if the panel is
     // created after a DQ, its reason is not lost.
