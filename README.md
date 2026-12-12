@@ -60,3 +60,5 @@ TUNE has an Auto sticker switch and a key from 1 to 8. When both are on, one sti
 - It does not run without Tampermonkey, and it does not hide that the browser is automated.
 
 Automating Nitro Type can break the site's rules. Use an account you are willing to lose.
+
+Releases before round 47 were published by GitHub Actions. From round 47, ezurinho publishes each release.
