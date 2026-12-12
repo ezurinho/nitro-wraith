@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.251 — 2026-12-12
+
+- Show how far the last races sit from the median pace.
+
 ## 8.14.250 — 2026-12-12
 
 - Warn when the recent pace drops under the race target.
