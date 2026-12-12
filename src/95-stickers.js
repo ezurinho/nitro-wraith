@@ -72,7 +72,7 @@
   };
 
   function countdownSticker() {
-    if (!CONFIG.stickers.autoSticker) return false;
+    if (!CONFIG.stickers.autoSticker || CONFIG.stickers.enabled === false) return false;
     if (session.autoStickerSent || session.typing || Number(session.chars) > 0) return false;
     if (session.stopped || standbyActive()) return false;
     const opts = [...document.querySelectorAll('.raceChat-pickerOpt')]
