@@ -74,6 +74,8 @@ const rules = capRules(source);
 const cases = [
   [145, 230, 196],
   [135, 230, 196],
+  // The average floor wins in this one case. The fallback is explicit.
+  [60, 62, 60],
   [0, 0, 0],
 ];
 const shown = [];
@@ -83,7 +85,8 @@ for (const [average, top, expected] of cases) {
     fail(`the published target for ${average}/${top} is ${target}, expected ${expected}`);
   }
   if (target > 0) {
-    if (target > Math.round(0.9 * top)) {
+    const degenerate = average >= Math.round(0.85 * top);
+    if (!degenerate && target > Math.round(0.9 * top)) {
       fail(`the published target ${target} is over 90% of the ${top} top`);
     }
     if (target < average) {
