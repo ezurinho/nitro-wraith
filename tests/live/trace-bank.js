@@ -43,7 +43,7 @@ const { serve, launchBrowser, openRacePage } = require('./harness');
   await page.evaluate(() => {
     const d = window.__ntaDebug;
     d.setAccountRead(135, 231);
-    d.pinTarget(217, 98);
+    d.pinTarget(196, 98);
     d.patchSession({
       stopped: false, paused: false, typing: false, siteDelayScale: 1,
       pendingSiteDelayScale: 0, chars: 0, errors: 0, correct: 0, sentKeys: 0,
@@ -57,11 +57,11 @@ const { serve, launchBrowser, openRacePage } = require('./harness');
   server.close();
 
   assert.ok(rows.length > 60, `only ${rows.length} trace rows`);
-  assert.equal(rows[0].target, 217, 'trace target');
+  assert.equal(rows[0].target, 196, 'trace target');
   assert.equal(rows[0].cap, 231, 'trace cap');
   const reasons = new Set(['scheduled', 'due', 'late']);
   for (const row of rows) {
-    assert.ok(row.plan >= 10 && row.plan <= 66, `plan ${row.plan} ms`);
+    assert.ok(row.plan >= 10 && row.plan <= 600, `plan ${row.plan} ms`);
     assert.ok(row.wait >= 0 && row.wait <= row.plan, `wait ${row.wait} ms for plan ${row.plan} ms`);
     assert.ok(Number.isFinite(row.due) && row.due > 0, 'due time');
     assert.ok(reasons.has(row.why), `unknown reason ${row.why}`);

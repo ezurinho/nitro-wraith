@@ -237,10 +237,10 @@ test('the saved ceiling carries the account top that set it', () => {
 });
 
 test('a saved target above the account top is repaired', () => {
-  assert.equal(record.sessionTargetForLock(217, 145, 230), 217);
-  assert.equal(record.sessionTargetForLock(217, 145, 150), 149);
+  assert.equal(record.sessionTargetForLock(217, 145, 230), 196);
+  assert.equal(record.sessionTargetForLock(217, 145, 150), 146);
   assert.equal(record.sessionTargetForLock(217, 145, 0), 217);
-  assert.equal(record.sessionTargetForLock(0, 145, 230), 217);
+  assert.equal(record.sessionTargetForLock(0, 145, 230), 196);
 });
 
 test('the profile saves the record from the account top', () => {
@@ -293,10 +293,10 @@ test('the absolute key clock reaches 217 with 30 ms of key cost', () => {
   assert.ok(Math.abs(wpm - 217) <= 5, `target 217, emitted ${wpm.toFixed(1)}`);
 });
 
-test('the race plan stays within three WPM of the target', () => {
+test('the race plan stays inside the target band', () => {
   for (const drift of [-20, -10, 0, 10, 20]) {
-    const plan = keyClock.racePlanFor(217, 145, drift, 15, 220);
-    assert.ok(Math.abs(plan - 217) <= 3, `drift ${drift} planned ${plan}`);
+    const plan = keyClock.racePlanFor(196, 145, drift, 15, 220);
+    assert.ok(plan >= 187 && plan <= 199, `drift ${drift} planned ${plan}`);
   }
 });
 

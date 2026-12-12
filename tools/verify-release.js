@@ -38,16 +38,16 @@ function functionText(source, name) {
 }
 
 function capRules(source) {
-  const body = ['paceCeilingFor', 'ceilingForTarget']
+  const body = ['paceCeilingFor', 'ceilingForTarget', 'accountTarget', 'targetLog']
     .map((name) => functionText(source, name))
     .join('\n');
-  const build = new Function('clamp', 'wpmInt', `${body}\nreturn { paceCeilingFor, ceilingForTarget };`);
+  const build = new Function('clamp', 'wpmInt', 'log', `${body}\nreturn { paceCeilingFor, ceilingForTarget, accountTarget };`);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const wpmInt = (value) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.round(number) : 0;
   };
-  return build(clamp, wpmInt);
+  return build(clamp, wpmInt, () => {});
 }
 
 const tag = process.argv[2] || '';
@@ -72,15 +72,26 @@ if (`v${version}` !== tag) {
 
 const rules = capRules(source);
 const cases = [
-  [230, 216],
-  [230, 230],
-  [230, 214],
-  [45, 59],
+  [145, 230, 196],
+  [135, 230, 196],
+  [0, 0, 0],
 ];
 const shown = [];
-for (const [top, target] of cases) {
-  const cap = rules.ceilingForTarget(top, target);
-  if (cap < target + 2) {
+for (const [average, top, expected] of cases) {
+  const target = rules.accountTarget(average, top);
+  if (target !== expected) {
+    fail(`the published target for ${average}/${top} is ${target}, expected ${expected}`);
+  }
+  if (target > 0) {
+    if (target > Math.round(0.9 * top)) {
+      fail(`the published target ${target} is over 90% of the ${top} top`);
+    }
+    if (target < average) {
+      fail(`the published target ${target} is under the ${average} average`);
+    }
+  }
+  const cap = rules.ceilingForTarget(top, target || 1);
+  if (target > 0 && cap < target + 2) {
     fail(`the published cap ${cap} is under the target ${target} + 2 for a ${top} top`);
   }
   shown.push(`${cap}/${target}`);

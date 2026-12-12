@@ -842,7 +842,11 @@
   // CONFIG.wpm.hardCap on screen.
   function paceCap() {
     const cap = CONFIG.wpm.hardCap;
-    return Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
+    const hard = Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
+    const target = typeof sessionTargetWpm === 'function' ? Number(sessionTargetWpm()) : 0;
+    // The target band wins over the account ceiling. A 196 target cannot plan
+    // or type above 199 WPM, even when the account top is 230.
+    return target > 0 ? Math.min(hard, Math.floor(target * 1.02)) : hard;
   }
 
   // Pure governor core: no state and an injected clock, so the harness can
@@ -887,7 +891,7 @@
     // is already spread through nitroSpread. Counting it here braked the whole
     // race right after using it.
     const typed = session.chars - session.nitroChars;
-    const governor = paceGovernorAt(session.startedAt, typed, now);
+    const governor = paceGovernorAt(session.startedAt, typed, now, paceCap());
 
     // The debt the trim does not cover is the only way a race can pass the
     // ceiling: it is recorded whole (untrimmed) so diagnostics do not say "held

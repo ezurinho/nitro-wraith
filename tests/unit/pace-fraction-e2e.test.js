@@ -86,12 +86,12 @@ test('every number the panel would show stays at or above the average', () => {
 
 test('a whole target that fits plans above the average and under the top', () => {
   const read = { average: 45.6, top: 47.9 };
-  const floor = Math.ceil(read.average + 1);
-  assert.equal(floor, 47);
+  const floor = Math.ceil(read.average);
+  assert.equal(floor, 46);
   assert.equal(Math.floor(read.top), 47);
   for (const drift of DRIFTS) {
     const out = planFromRead(read, drift);
-    assert.equal(out.target, 47, `target for drift ${drift}`);
+    assert.equal(out.target, 46, `target for drift ${drift}`);
     // The ramp starts at the average and climbs: it may sit between the
     // average and the first whole step, but never under the average.
     assert.ok(out.ramp > read.average, `ramp ${out.ramp} under the average`);
@@ -101,8 +101,8 @@ test('a whole target that fits plans above the average and under the top', () =>
   // WPM over the plan. With no drift the plan is the target, and it sits at or
   // under the top: 47 on a 47.9 best.
   const steady = planFromRead(read, 0);
-  assert.equal(steady.plan, 47);
-  assert.ok(steady.plan > read.average && steady.plan <= read.top,
+  assert.equal(steady.plan, 46);
+  assert.ok(steady.plan >= read.average && steady.plan <= read.top,
     `plan ${steady.plan} outside ${read.average}..${read.top}`);
   const half = Math.ceil(47 * 0.05);
   for (const drift of DRIFTS) {
@@ -112,11 +112,11 @@ test('a whole target that fits plans above the average and under the top', () =>
 });
 
 test('the account target is unchanged for the reference readings', () => {
-  assert.equal(pace.accountTarget(135, 230), 216);
-  assert.equal(pace.sessionTargetFor(45, 62), 59);
+  assert.equal(pace.accountTarget(135, 230), 196);
+  assert.equal(pace.sessionTargetFor(45, 62), 53);
   // The cap never lands under the top: 230. A 97% cap of 223 disagreed with
   // the panel, which shows a 230 target for a 228/230 account.
-  assert.equal(pace.ceilingForTarget(230, 216), 230);
+  assert.equal(pace.ceilingForTarget(230, 196), 230);
 });
 
 summary('pace fraction end to end');

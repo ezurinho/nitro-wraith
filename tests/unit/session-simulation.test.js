@@ -220,13 +220,13 @@ for (const result of results) {
 }
 
 const fixed216 = results.find((result) => result.profile.name === '135/230');
-test('135/230: the fixed clock at 216 lands within 5%', () => {
-  assert.equal(fixed216.sessionTarget, 216);
+test('135/230: the fixed clock at 196 lands within 5%', () => {
+  assert.equal(fixed216.sessionTarget, 196);
   const first = fixed216.races[0];
-  assert.equal(first.planned, 216);
+  assert.equal(first.planned, 196);
   assert.ok(
-    Math.abs(first.achieved - 216) <= 216 * 0.05,
-    `achieved ${first.achieved} against 216`
+    Math.abs(first.achieved - 196) <= 196 * 0.05,
+    `achieved ${first.achieved} against 196`
   );
 });
 
