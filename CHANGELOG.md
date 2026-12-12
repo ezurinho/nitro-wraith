@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.255 — 2026-12-12
+
+- Move the panel references into their own module.
+- Point the panel map at the new fragments.
+- Refresh the Windows baselines for 8.14.254.
+
 ## 8.14.254 — 2026-12-12
 
 - Refresh the Windows baselines for the streak line.
