@@ -32,9 +32,12 @@ listed in `tools/build.js`:
 | `77-panel-challenges.js` | Challenge reads, log lists, diagnostics |
 | `79-panel-css.js` | Panel stylesheet, built lazily once per page (`panelCss()`) |
 | `80-panel.js` | Public panel names; bodies in the 80a-80d fragments |
-| `80a-panel-layout.js` | `createPanelImpl`, layout, dragging and resizing |
-| `80b-panel-live.js` | Season, race focus and live numbers |
-| `80c-panel-update.js` | `updatePanelImpl` refresh path |
+| `80a1-panel-create.js` | `createPanelImpl`, layout and event wiring |
+| `80a2-panel-state.js` | Collapse, foot mode and public wraith state |
+| `80b1-panel-season.js` | Season page parser and tracker |
+| `80b2-panel-live.js` | Race focus, live numbers, rhythm and clock |
+| `80c1-panel-update.js` | `updatePanelImpl` refresh path |
+| `80c2-panel-xp.js` | XP tables, accuracy tiers and history chart |
 | `80d-panel-history.js` | Race history render |
 | `81-panel-theme.js` | Theme paint/set/cycle and the cross-window storage bridges |
 | `82-panel-rail.js` | Rail tabs, view mounting and slider fills |

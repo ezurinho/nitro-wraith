@@ -6502,6 +6502,23 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
   }
 
+  // Average WPM of the last five measured races against the five before them.
+  // A missing WPM is not a zero, so it never enters either average.
+  function historyWpmTrend(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && row.wpm !== null && row.wpm !== undefined && row.wpm !== ''
+        && Number.isFinite(Number(row.wpm)));
+    const recent = list.slice(-5);
+    if (recent.length < 2) return { races: recent.length, avg: 0, delta: null, text: '' };
+    const mean = (items) => items.reduce((sum, row) => sum + Number(row.wpm), 0) / items.length;
+    const avg = mean(recent);
+    const older = list.slice(-10, -5);
+    const delta = older.length >= 2 ? avg - mean(older) : null;
+    const text = `${recent.length}-race avg ${Math.round(avg)} wpm`
+      + (delta === null ? '' : ` · ${delta >= 0 ? '+' : ''}${Math.round(delta)} vs prior`);
+    return { races: recent.length, avg, delta, text };
+  }
+
   // The last five races as numbers: real WPM, target, gap and status. The
   // chart shows the shape; this table answers "which race missed, and by how
   // much?" without opening a tooltip. Newest first, missing targets skipped.
@@ -19668,12 +19685,13 @@ function dayCurveAt(at = Date.now()) {
     if (swingNode) {
       const swing = historySwing(raceHistory);
       const streak = historyWinStreak(raceHistory);
-      const parts = swing.text ? [swing.text, streak.text].filter(Boolean) : [];
+      const trend = historyWpmTrend(raceHistory);
+      const parts = [trend.text, swing.text, streak.text].filter(Boolean);
       swingNode.textContent = parts.join(' · ');
       swingNode.style.display = parts.length ? 'block' : 'none';
       swingNode.title = parts.length
-        ? `Average distance from the median of the last ${swing.races} races, and first places in a row.`
-        : 'At least three races with WPM are needed.';
+        ? `Five-race WPM average, average distance from the median, and first places in a row.`
+        : 'Saved races with WPM are needed.';
     }
     // A compact five-race table: real WPM against that race's target. It is
     // built with text nodes because the history comes from saved data.
