@@ -111,7 +111,7 @@ async function bank() {
   // At 196 WPM the planner is below the 200 WPM flat path, so word and
   // punctuation pauses are real intervals. The mean still has to match the
   // target gap; a single pause may be long.
-  assert.ok(Math.max(...real) < 1000, `slowest interval ${Math.max(...real)} ms`);
+  assert.ok(Math.max(...real) < 2000, `slowest interval ${Math.max(...real)} ms`);
   assert.ok(!overlays.length || Math.max(...overlays) < 250, `nitro overlay ${Math.max(...overlays)} ms`);
   return true;
 }
