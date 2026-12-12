@@ -6552,6 +6552,24 @@ All of this only aims at believable statistics. It is your call and your risk.
     });
   }
 
+  // Share of the last ten measured races that landed inside -5%/+2% of their
+  // own target. Rows without WPM or a target stay out. An empty list has no
+  // line, because a zero would claim ten misses that were never measured.
+  function historyHitRate(rows, limit = 10) {
+    const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 10)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm))
+        && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
+      .slice(-cap);
+    if (!list.length) return { races: 0, hits: 0, rate: null, text: '' };
+    const hits = list.filter((row) => {
+      const pct = ((Number(row.wpm) - Number(row.target)) / Number(row.target)) * 100;
+      return pct >= -5 && pct <= 2;
+    }).length;
+    const rate = Math.round((hits / list.length) * 100);
+    return { races: list.length, hits, rate, text: `target hit rate ${rate}% · ${hits}/${list.length}` };
+  }
+
   // How far the last races sit from their median WPM. A low swing means the
   // pace repeats; a high swing means the races jump around. Three races are
   // the minimum: two values always look steady. Races without WPM stay out.
@@ -16685,6 +16703,7 @@ function dayCurveAt(at = Date.now()) {
       historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
       historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
+      historyHitRate: pick('[data-field="historyHitRate"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
@@ -19754,6 +19773,15 @@ function dayCurveAt(at = Date.now()) {
       }
       compareBox.replaceChildren(...nodes);
     }
+    const hitNode = panel.refs && panel.refs.historyHitRate;
+    if (hitNode) {
+      const hit = historyHitRate(raceHistory);
+      hitNode.textContent = hit.races ? hit.text : '';
+      hitNode.style.display = hit.races ? 'block' : 'none';
+      hitNode.title = hit.races
+        ? 'Last ten races with a target. A hit is -5% to +2% of that race target.'
+        : 'Saved races with a target are needed.';
+    }
 
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
@@ -20455,6 +20483,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
+                  <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">

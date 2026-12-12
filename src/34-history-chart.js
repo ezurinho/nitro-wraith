@@ -104,6 +104,24 @@
     });
   }
 
+  // Share of the last ten measured races that landed inside -5%/+2% of their
+  // own target. Rows without WPM or a target stay out. An empty list has no
+  // line, because a zero would claim ten misses that were never measured.
+  function historyHitRate(rows, limit = 10) {
+    const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 10)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm))
+        && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
+      .slice(-cap);
+    if (!list.length) return { races: 0, hits: 0, rate: null, text: '' };
+    const hits = list.filter((row) => {
+      const pct = ((Number(row.wpm) - Number(row.target)) / Number(row.target)) * 100;
+      return pct >= -5 && pct <= 2;
+    }).length;
+    const rate = Math.round((hits / list.length) * 100);
+    return { races: list.length, hits, rate, text: `target hit rate ${rate}% · ${hits}/${list.length}` };
+  }
+
   // How far the last races sit from their median WPM. A low swing means the
   // pace repeats; a high swing means the races jump around. Three races are
   // the minimum: two values always look steady. Races without WPM stay out.
