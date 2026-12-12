@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { chooseVisualTarget } = require('../live/visual-capture');
 
@@ -24,6 +26,12 @@ test('an empty account has no target and invents no fallback', () => {
   });
   assert.strictEqual(target, null);
   assert.strictEqual(called, false);
+});
+
+test('the visual capture has one version owner', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'live', 'visual-capture.js'), 'utf8');
+  assert.doesNotMatch(source, /const version = '\d+\.\d+/);
+  assert.match(source, /const version = '\$\{SCRIPT_VERSION\}'/);
 });
 
 test('a target outside the account bounds is rejected', () => {
