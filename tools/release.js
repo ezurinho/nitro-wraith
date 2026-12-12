@@ -190,7 +190,7 @@ function writeNotes(version, bullets) {
   const lines = [
     `# NITRO WRAITH ${version}`,
     '',
-    'Published automatically after the `check` workflow passed on `main`.',
+    'Published by ezurinho after the `check` workflow passed on `main`.',
     '',
     '## Changes',
     '',

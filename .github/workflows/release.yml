@@ -216,35 +216,18 @@ jobs:
             git push origin "$tag"
           fi
 
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js \
-              SHA256SUMS.txt --clobber
-            gh release edit "$tag" \
-              --title "NITRO WRAITH — $version" \
-              --notes-file .release-notes.md
-          else
-            # The tag was just pushed and `--verify-tag` may miss it on the first
-            # try: retry instead of losing the release (this happened with
-            # v8.14.161). Upload and edit are idempotent, so they complete a
-            # release that the first call left half done.
-            for attempt in 1 2 3 4; do
-              gh release create "$tag" --verify-tag \
-                --title "NITRO WRAITH — $version" \
-                --notes-file .release-notes.md \
-                nitro-wraith.user.js nitro-wraith.meta.js \
-                SHA256SUMS.txt && break
-              sleep $((attempt * 10))
-            done
-            if ! gh release view "$tag" >/dev/null 2>&1; then
-              echo "::error::The release was rejected after four attempts."
-              exit 1
-            fi
-            gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js \
-              SHA256SUMS.txt --clobber
-            gh release edit "$tag" \
-              --title "NITRO WRAITH — $version" \
-              --notes-file .release-notes.md
+          # A release made with GITHUB_TOKEN shows github-actions[bot]. This
+          # workflow never creates one. The owner creates the release locally
+          # with the ezurinho token; this step only fills an existing release.
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::Release $tag does not exist. Create it locally as ezurinho; see docs/releasing.md."
+            exit 0
           fi
+          gh release upload "$tag" nitro-wraith.user.js nitro-wraith.meta.js \
+            SHA256SUMS.txt --clobber
+          gh release edit "$tag" \
+            --title "NITRO WRAITH — $version" \
+            --notes-file .release-notes.md
 
       - name: Check the published assets
         if: >

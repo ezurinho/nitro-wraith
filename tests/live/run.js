@@ -57,6 +57,10 @@ const VISUAL_FROZEN_AT = new Date(2026, 10, 18, 12, 0, 0).getTime();
 // ceiling covers that variance (more than 3x what was measured). What really protects is
 // the rest of the check: zero panel assets in the garage, one of each in the race.
 const BOOT_BUDGET_MS = 600;
+// A dead browser target must fail the harness, not leave CI waiting forever.
+const CDP_TIMEOUT_MS = 30000;
+const TAB_CLOSE_TIMEOUT_MS = 5000;
+const HARNESS_TIMEOUT_MS = 360000;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -251,9 +255,37 @@ function connect(wsUrl) {
 
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++seq;
-    pending.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      if (!pending.has(id)) return;
+      pending.delete(id);
+      reject(new Error(`CDP ${method} timed out after ${CDP_TIMEOUT_MS / 1000}s`));
+    }, CDP_TIMEOUT_MS);
+    pending.set(id, {
+      resolve: (value) => { clearTimeout(timer); resolve(value); },
+      reject: (error) => { clearTimeout(timer); reject(error); },
+    });
+    if (ws.readyState !== WebSocket.OPEN) {
+      const entry = pending.get(id);
+      pending.delete(id);
+      entry.reject(new Error(`CDP ${method} sent on a closed socket`));
+      return;
+    }
     ws.send(JSON.stringify({ id, method, params }));
   });
+
+  const closeSocket = () => new Promise((resolve) => {
+    if (ws.readyState === WebSocket.CLOSED) return resolve();
+    const timer = setTimeout(resolve, 2000);
+    ws.addEventListener('close', () => { clearTimeout(timer); resolve(); }, { once: true });
+    try { ws.close(); } catch { clearTimeout(timer); resolve(); }
+  });
+
+  ws.onclose = () => {
+    for (const [id, entry] of pending) {
+      pending.delete(id);
+      entry.reject(new Error('CDP socket closed'));
+    }
+  };
 
   return new Promise((resolve, reject) => {
     ws.onopen = () => resolve({
@@ -266,7 +298,7 @@ function connect(wsUrl) {
         }
         return result.result.value;
       },
-      close() { ws.close(); },
+      close: closeSocket,
     });
     ws.onerror = () => reject(new Error('CDP websocket failed'));
   });
@@ -292,9 +324,11 @@ async function openTab(port, url) {
   // dies with her.
   const closeTab = async () => {
     try {
-      await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
-    } catch { /* el navegador ya se cerro */ }
-    try { tab.close(); } catch { /* the socket already closed */ }
+      await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`, {
+        signal: AbortSignal.timeout(TAB_CLOSE_TIMEOUT_MS),
+      });
+    } catch { /* the browser already closed or the close hung */ }
+    try { await tab.close(); } catch { /* the socket already closed */ }
   };
   return { ...tab, close: closeTab, closeTarget: closeTab };
 }
@@ -10848,6 +10882,17 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   let cdp = null;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'nta-live-'));
 
+  // The outer watchdog covers a blocked event loop or a child process that
+  // ignores the step timeout. It kills Chrome and exits with code 124.
+  const watchdog = setTimeout(() => {
+    console.error(`harness: hard timeout after ${HARNESS_TIMEOUT_MS / 1000}s`);
+    try { cdp?.close(); } catch { /* socket already closed */ }
+    killTree(chrome);
+    if (server) server.close();
+    process.exit(124);
+  }, HARNESS_TIMEOUT_MS + 10000);
+  watchdog.unref();
+
   try {
     server = await serve();
     const appUrl = `http://127.0.0.1:${server.address().port}/index.html`;
@@ -10875,7 +10920,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       await capturePanelThemesFor(cdp, appUrl);
       console.log('visual: capture only; live checks skipped');
     } else {
-      results = await runChecks(cdp, devtoolsPort, appUrl);
+      results = await Promise.race([
+        runChecks(cdp, devtoolsPort, appUrl),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error(`live checks timed out after ${HARNESS_TIMEOUT_MS / 1000}s`)),
+          HARNESS_TIMEOUT_MS
+        )),
+      ]);
     }
 
     const failures = results.filter((item) => !item.ok);
@@ -10889,10 +10940,17 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     console.error('\nharness error:', error.message || error);
     process.exitCode = 2;
   } finally {
-    if (cdp) cdp.close();
+    clearTimeout(watchdog);
+    if (cdp) await cdp.close();
     killTree(chrome);
-    if (server) server.close();
+    if (server) {
+      server.close();
+      if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+    }
     await sleep(300);
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome puede tener el perfil tomado */ }
+    // A finished suite must end the process. An open tab socket or keep-alive
+    // connection used to leave CI waiting after 469/469 had passed.
+    process.exit(process.exitCode || 0);
   }
 })();

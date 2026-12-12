@@ -100,6 +100,21 @@ test('a target summary counts hits, misses and the real gap', () => {
   assert.match(summary.text, /1 below/);
 });
 
+test('a target summary keeps the current and best on-target streak', () => {
+  const summary = api.historyTargetSummary([
+    { wpm: 220, target: 220 },
+    { wpm: 221, target: 220 },
+    { wpm: 200, target: 220 },
+    { wpm: 220, target: 220 },
+    { wpm: 221, target: 220 },
+    { wpm: 222, target: 220 },
+  ]);
+  assert.equal(summary.streak, 3);
+  assert.equal(summary.bestStreak, 3);
+  assert.match(summary.text, /streak 3/);
+  assert.match(summary.text, /best 3/);
+});
+
 test('a target summary ignores races without a target', () => {
   const summary = api.historyTargetSummary([
     { wpm: 200, target: null },

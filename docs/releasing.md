@@ -1,10 +1,15 @@
 # Publish a release as ezurinho
 
-The release workflow uses `${{ github.token }}`. GitHub treats that token as
-`github-actions[bot]`. The bot can upload the userscript, but it cannot own the
-release as `ezurinho`.
+The repository token belongs to `github-actions[bot]`. A release created with
+that token shows the bot as the author. The release workflow no longer creates
+releases. It builds, checks and uploads assets only when the release already
+exists.
 
-Do this to publish as `ezurinho`:
+The owner creates the release with the `ezurinho` token. Then CI fills it.
+
+## Local flow
+
+1. Log in as the owner and check the account.
 
 ```bash
 gh auth login --hostname github.com --git-protocol https
@@ -12,27 +17,54 @@ gh auth status
 gh api user --jq .login        # must print ezurinho
 ```
 
-The classic token needs the `repo` scope. A fine-grained token needs
-`Contents: Read and write` and `Metadata: Read`.
-
-Build the userscript first. Create the release from `main`. This command creates
-the tag too:
+2. Build and check the userscript.
 
 ```bash
-gh release create v8.14.254 \
+node tools/build.js
+node tools/verify-release.js vX.Y.Z .
+sha256sum nitro-wraith.user.js nitro-wraith.meta.js > SHA256SUMS.txt
+```
+
+3. Create the release and its tag as `ezurinho`.
+
+```bash
+gh release create vX.Y.Z \
   --repo ezurinho/nitro-wraith \
   --target main \
-  --title "nitro-wraith 8.14.254" \
-  --notes-file RELEASE_NOTES.md \
+  --title "NITRO WRAITH — X.Y.Z" \
+  --notes-file .release-notes.md \
   nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt
 ```
 
-Check the author and the hashes:
+4. Check the author and the downloaded hashes.
 
 ```bash
-gh release view v8.14.254 --repo ezurinho/nitro-wraith --json author,assets
-gh release download v8.14.254 --repo ezurinho/nitro-wraith --dir /tmp/nitro-check
+gh release view vX.Y.Z --repo ezurinho/nitro-wraith --json author,assets
+gh release download vX.Y.Z --repo ezurinho/nitro-wraith --dir /tmp/nitro-check
 cd /tmp/nitro-check && sha256sum -c SHA256SUMS.txt
 ```
 
-Do not change the workflow token.
+The API must return `ezurinho` as the release author.
+
+## CI role
+
+`release.yml` runs after `check` and waits for the Windows job. It uploads
+assets only to an existing release. If the release is missing, it prints a
+notice and stops. It never calls `gh release create`.
+
+Do not put the owner token in a workflow, a repository secret or a commit.
+
+## Release ownership
+
+Only `ezurinho` creates a release. Run this step from a local shell with the
+owner token. A workflow may build files and attach them to a release that
+already exists. A workflow must not create a release with `GITHUB_TOKEN`,
+because that author is `github-actions[bot]`.
+
+```bash
+gh release create vX.Y.Z --verify-tag --title "PRODUCT X.Y.Z" \
+  --notes-file RELEASE_NOTES.txt
+```
+
+Then upload the checked assets with `gh release upload`. Verify the author and
+every file before you announce the release.

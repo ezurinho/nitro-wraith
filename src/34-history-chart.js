@@ -168,17 +168,25 @@
         && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
       .slice(-CONFIG.historySize);
     if (!list.length) {
-      return { races: 0, onTarget: 0, below: 0, above: 0, avgDelta: 0, worstMiss: 0, text: 'no target data' };
+      return { races: 0, onTarget: 0, below: 0, above: 0, avgDelta: 0, worstMiss: 0, streak: 0, bestStreak: 0, text: 'no target data' };
     }
     let onTarget = 0;
     let below = 0;
     let above = 0;
     let sum = 0;
     let worstMiss = 0;
+    let streak = 0;
+    let bestStreak = 0;
     for (const row of list) {
       const delta = Number(row.wpm) - Number(row.target);
       const pct = (delta / Number(row.target)) * 100;
-      if (Math.abs(pct) <= 2) onTarget += 1;
+      if (Math.abs(pct) <= 2) {
+        onTarget += 1;
+        streak += 1;
+        bestStreak = Math.max(bestStreak, streak);
+      } else {
+        streak = 0;
+      }
       if (pct < -2) below += 1;
       if (pct > 2) above += 1;
       sum += delta;
@@ -193,6 +201,8 @@
       above,
       avgDelta,
       worstMiss: Math.round(worstMiss),
-      text: `${onTarget}/${list.length} on target · ${below} below · avg ${sign(avgDelta)}${avgDelta} wpm · worst ${sign(worstMiss)}${Math.round(worstMiss)}`,
+      streak,
+      bestStreak,
+      text: `${onTarget}/${list.length} on target · ${below} below · avg ${sign(avgDelta)}${avgDelta} wpm · worst ${sign(worstMiss)}${Math.round(worstMiss)} · streak ${streak} · best ${bestStreak}`,
     };
   }

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,12 +46,14 @@ jobs:
       - name: Run the live Chrome harness
         # `npm test` loads the live fixture with a fake CDP; only this
         # drives the real Chrome found above against the live page.
-        timeout-minutes: 10
+        timeout-minutes: 12
         run: |
           set -o pipefail
-          if ! timeout --signal=TERM 480s npm run test:live; then
+          # SIGKILL is deliberate: a hung Chrome child used to ignore SIGTERM
+          # and the job waited until GitHub's own limit.
+          if ! timeout --signal=KILL 420s npm run test:live; then
             code=$?
-            echo "::error::live Chrome harness failed or passed 8 minutes (exit $code)"
+            echo "::error::live Chrome harness failed or passed 7 minutes (exit $code)"
             exit "$code"
           fi
 
