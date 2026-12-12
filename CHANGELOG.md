@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.247 — 2026-12-12
+
+- Refresh the Windows baselines for the readable live card.
+- Keep auto sticker quiet when stickers are off.
+- Send one sticker before GO and keep the live number readable.
+
 ## 8.14.246 — 2026-12-12
 
 - The Windows visual baselines carry the current health seed and the flat panel.
