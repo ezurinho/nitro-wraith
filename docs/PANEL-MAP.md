@@ -11,9 +11,12 @@ concatenates them, so behavior and load order stay the same.
 | `76-panel-accuracy.js` | 1,090 | accuracy trend and its debug hooks |
 | `77-panel-challenges.js` | 1,002 | challenge reads, log lists, diagnostics |
 | `80-panel.js` | 75 | public `setUseNitro`, `createPanel`, `updatePanel`, `parseNtUserXp` |
-| `80a-panel-layout.js` | 1,168 | `createPanelImpl` and panel layout |
-| `80b-panel-live.js` | 1,042 | season, race focus and live numbers |
-| `80c-panel-update.js` | 854 | `updatePanelImpl` refresh path |
+| `80a1-panel-create.js` | 920 | `createPanelImpl`, layout and event wiring |
+| `80a2-panel-state.js` | 248 | collapse, foot mode and public wraith state |
+| `80b1-panel-season.js` | 574 | season page parser and tracker |
+| `80b2-panel-live.js` | 468 | race focus, live numbers, rhythm and clock |
+| `80c1-panel-update.js` | 747 | `updatePanelImpl` refresh path |
+| `80c2-panel-xp.js` | 107 | XP tables, accuracy tiers and history chart |
 | `80d-panel-history.js` | 161 | `renderHistory` |
 
 `npm test` runs `node tools/panel-map.js --check`, which verifies the total line
@@ -37,7 +40,7 @@ fragments.
 
 ```bash
 node tools/panel-map.js 80-panel.js --md
-node tools/panel-map.js 80a-panel-layout.js --md
+node tools/panel-map.js 80a1-panel-create.js --md
 node tools/panel-map.js 90-queue.js --nested --md
 ```
 
