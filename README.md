@@ -2,17 +2,15 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.243-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.243) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.244-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.244) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.243](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.243)** · 2026-12-11
+**[8.14.244](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.244)** · 2026-12-11
 
-- The panel and garage use solid fills and one-pixel lines. No gradients or shadows.
-- The visual job captures only the panel. It no longer runs the 469 live checks first, so it finishes inside the Windows time limit.
-- The compare prints its declared pixel and channel tolerance when a shot fails. A local test covers the threshold, one-pixel and size cases.
-- The asset bank retries once after a zero-key start. Both attempts keep the same WPM, interval and overlay limits.
+- The LOG view shows a target summary above the race chart: races on target, races below, average gap and worst miss.
+- The release gate now has a test that runs the real wait script with a red Windows visual result and requires exit 1.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

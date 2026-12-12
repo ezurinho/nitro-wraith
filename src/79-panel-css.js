@@ -787,6 +787,7 @@
         .hist-chart-key span::before { content: ''; display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: 3px; background: var(--dim); }
         .hist-chart-key .is-wpm::before { background: var(--acc); }
         .hist-chart-key .is-target::before { height: 0; border-top: 1px dashed var(--dim); background: none; }
+        .hist-target-summary { margin: 2px 0 5px; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim-2); }
         .hist-head span:not(:first-child), .hist-row b { text-align: right; }

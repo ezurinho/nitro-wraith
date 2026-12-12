@@ -2641,6 +2641,7 @@
       history: pick('[data-field="history"]'),
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
+      historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
@@ -5616,6 +5617,12 @@
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
+    const targetNode = panel.refs && panel.refs.historyTargetSummary;
+    if (targetNode) {
+      const target = historyTargetSummary(raceHistory);
+      targetNode.textContent = target.races ? target.text : '';
+      targetNode.style.display = target.races ? 'block' : 'none';
+    }
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
     const ownerDoc = box.ownerDocument;

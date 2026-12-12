@@ -60,3 +60,41 @@
       targetPath: path('target'),
     };
   }
+
+  // One line above the chart: how many races met their own target, how many
+  // missed, and the average gap. A race is on target within 2%, the same band
+  // the row uses. Races without a target stay out of the sample.
+  function historyTargetSummary(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm))
+        && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
+      .slice(-CONFIG.historySize);
+    if (!list.length) {
+      return { races: 0, onTarget: 0, below: 0, above: 0, avgDelta: 0, worstMiss: 0, text: 'no target data' };
+    }
+    let onTarget = 0;
+    let below = 0;
+    let above = 0;
+    let sum = 0;
+    let worstMiss = 0;
+    for (const row of list) {
+      const delta = Number(row.wpm) - Number(row.target);
+      const pct = (delta / Number(row.target)) * 100;
+      if (Math.abs(pct) <= 2) onTarget += 1;
+      if (pct < -2) below += 1;
+      if (pct > 2) above += 1;
+      sum += delta;
+      if (delta < worstMiss) worstMiss = delta;
+    }
+    const avgDelta = Math.round(sum / list.length);
+    const sign = (value) => (value > 0 ? '+' : '');
+    return {
+      races: list.length,
+      onTarget,
+      below,
+      above,
+      avgDelta,
+      worstMiss: Math.round(worstMiss),
+      text: `${onTarget}/${list.length} on target · ${below} below · avg ${sign(avgDelta)}${avgDelta} wpm · worst ${sign(worstMiss)}${Math.round(worstMiss)}`,
+    };
+  }

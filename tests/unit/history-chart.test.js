@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const api = loadFragment('34-history-chart.js', ['historyChartSeries'], {
+const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary'], {
   CONFIG: { historySize: 10 },
 });
 
@@ -34,6 +34,38 @@ test('an empty history clears the chart', () => {
   assert.equal(chart.rows, 0);
   assert.equal(chart.wpmPath, '');
   assert.equal(chart.targetPath, '');
+});
+
+test('a target summary counts hits, misses and the real gap', () => {
+  const summary = api.historyTargetSummary([
+    { wpm: 220, target: 220 },
+    { wpm: 200, target: 220 },
+    { wpm: 230, target: 220 },
+    { wpm: 218, target: 220 },
+  ]);
+  assert.equal(summary.races, 4);
+  assert.equal(summary.onTarget, 2);
+  assert.equal(summary.below, 1);
+  assert.equal(summary.above, 1);
+  assert.equal(summary.avgDelta, -3);
+  assert.equal(summary.worstMiss, -20);
+  assert.match(summary.text, /2\/4 on target/);
+  assert.match(summary.text, /1 below/);
+});
+
+test('a target summary ignores races without a target', () => {
+  const summary = api.historyTargetSummary([
+    { wpm: 200, target: null },
+    { wpm: 180, target: 200 },
+  ]);
+  assert.equal(summary.races, 1);
+  assert.equal(summary.below, 1);
+});
+
+test('an empty target summary paints no invented zero', () => {
+  const summary = api.historyTargetSummary([]);
+  assert.equal(summary.races, 0);
+  assert.equal(summary.text, 'no target data');
 });
 
 test('one race sits in the middle instead of dividing by zero', () => {

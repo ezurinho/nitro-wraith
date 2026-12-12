@@ -28,9 +28,60 @@ test('CI keeps the live Chrome harness with a bounded timeout', () => {
   assert.match(checkWorkflow, /live Chrome harness failed or passed 8 minutes/);
 });
 
-test('the release waits for the Windows visual job', () => {
-  assert.match(workflow, /Wait for the Windows visual job/);
-  assert.match(workflow, /the Windows visual job is red; release blocked/);
+test('the release waits for the Windows visual job before it publishes', () => {
+  const wait = workflow.indexOf('Wait for the Windows visual job');
+  const publish = workflow.indexOf('name: Publish release');
+  assert.ok(wait >= 0 && publish > wait, 'the visual gate must run before publication');
+});
+
+function visualWaitScript() {
+  const lines = workflow.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.includes('name: Wait for the Windows visual job'));
+  if (start < 0) return '';
+  const run = lines.findIndex((line, index) => index > start && /^\s+run: \|\s*$/.test(line));
+  if (run < 0) return '';
+  const indent = lines[run].match(/^\s*/)[0].length;
+  const script = [];
+  for (let index = run + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (line.trim() && line.match(/^\s*/)[0].length <= indent) break;
+    script.push(line.slice(Math.min(line.length, indent + 2)));
+  }
+  return script.join('\n');
+}
+
+function runVisualWait(state) {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'nitro-gh-'));
+  const gh = path.join(bin, 'gh');
+  fs.writeFileSync(gh, '#!/bin/sh\nprintf "%s\\n" "$FAKE_STATE"\n');
+  fs.chmodSync(gh, 0o755);
+  try {
+    return spawnSync('bash', ['-c', visualWaitScript()], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 5000,
+      env: {
+        ...process.env,
+        PATH: bin + path.delimiter + process.env.PATH,
+        FAKE_STATE: state,
+        GITHUB_REPOSITORY: 'ezurinho/nitro-wraith',
+        GH_TOKEN: 'test',
+      },
+    });
+  } finally {
+    fs.rmSync(bin, { recursive: true, force: true });
+  }
+}
+
+test('a red Windows visual job stops the release script', () => {
+  const run = runVisualWait('completed|failure');
+  assert.equal(run.status, 1, run.stderr || run.stdout);
+  assert.match(run.stdout + run.stderr, /the Windows visual job is red; release blocked/);
+});
+
+test('a green Windows visual job lets the release wait script pass', () => {
+  const run = runVisualWait('completed|success');
+  assert.equal(run.status, 0, run.stderr || run.stdout);
 });
 
 test('every published release rechecks its version and cap', () => {

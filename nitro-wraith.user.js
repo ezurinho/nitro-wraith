@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.243
+// @version      8.14.244
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -856,7 +856,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.243';
+  const VERSION = '8.14.244';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6462,6 +6462,44 @@ All of this only aims at believable statistics. It is your call and your risk.
       })),
       wpmPath: path('wpm'),
       targetPath: path('target'),
+    };
+  }
+
+  // One line above the chart: how many races met their own target, how many
+  // missed, and the average gap. A race is on target within 2%, the same band
+  // the row uses. Races without a target stay out of the sample.
+  function historyTargetSummary(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm))
+        && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
+      .slice(-CONFIG.historySize);
+    if (!list.length) {
+      return { races: 0, onTarget: 0, below: 0, above: 0, avgDelta: 0, worstMiss: 0, text: 'no target data' };
+    }
+    let onTarget = 0;
+    let below = 0;
+    let above = 0;
+    let sum = 0;
+    let worstMiss = 0;
+    for (const row of list) {
+      const delta = Number(row.wpm) - Number(row.target);
+      const pct = (delta / Number(row.target)) * 100;
+      if (Math.abs(pct) <= 2) onTarget += 1;
+      if (pct < -2) below += 1;
+      if (pct > 2) above += 1;
+      sum += delta;
+      if (delta < worstMiss) worstMiss = delta;
+    }
+    const avgDelta = Math.round(sum / list.length);
+    const sign = (value) => (value > 0 ? '+' : '');
+    return {
+      races: list.length,
+      onTarget,
+      below,
+      above,
+      avgDelta,
+      worstMiss: Math.round(worstMiss),
+      text: `${onTarget}/${list.length} on target · ${below} below · avg ${sign(avgDelta)}${avgDelta} wpm · worst ${sign(worstMiss)}${Math.round(worstMiss)}`,
     };
   }
 /* =============================================================================
@@ -13072,6 +13110,7 @@ function dayCurveAt(at = Date.now()) {
         .hist-chart-key span::before { content: ''; display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: 3px; background: var(--dim); }
         .hist-chart-key .is-wpm::before { background: var(--acc); }
         .hist-chart-key .is-target::before { height: 0; border-top: 1px dashed var(--dim); background: none; }
+        .hist-target-summary { margin: 2px 0 5px; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim-2); }
         .hist-head span:not(:first-child), .hist-row b { text-align: right; }
@@ -16447,6 +16486,7 @@ function dayCurveAt(at = Date.now()) {
       history: pick('[data-field="history"]'),
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
+      historyTargetSummary: pick('[data-field="historyTargetSummary"]'),
       progress: pick('[data-field="progress"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
@@ -19422,6 +19462,12 @@ function dayCurveAt(at = Date.now()) {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
+    const targetNode = panel.refs && panel.refs.historyTargetSummary;
+    if (targetNode) {
+      const target = historyTargetSummary(raceHistory);
+      targetNode.textContent = target.races ? target.text : '';
+      targetNode.style.display = target.races ? 'block' : 'none';
+    }
     // Rows are built with nodes: history comes from saved data and
     // you don't need to go through innerHTML or escape attributes by hand.
     const ownerDoc = box.ownerDocument;
@@ -20118,6 +20164,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="hist">
                   <canvas class="hist-chart" data-field="historyChart" width="420" height="104" role="img" aria-label="Recent race WPM against the target"></canvas>
                   <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
+                  <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">
