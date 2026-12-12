@@ -41,6 +41,7 @@ const MODULES = [
   '77-panel-challenges.js',
   '79-panel-css.js',
   '80-panel.js',
+  '80a0-panel-refs.js',
   '80a1-panel-create.js',
   '80a2-panel-state.js',
   '80b1-panel-season.js',
