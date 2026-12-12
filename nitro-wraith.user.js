@@ -1934,6 +1934,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     return misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
   }
 
+  // A pace drop is a recent pace at least this far under the race target. The
+  // panel warns in words; it does not change the target or the keys.
+  const PACE_DROP_MIN_PCT = 8;
+  function paceDropPct(recent, target) {
+    const pace = Number(recent);
+    const goal = Number(target);
+    if (!(pace > 0) || !(goal > 0)) return null;
+    const drop = Math.round((1 - pace / goal) * 100);
+    return drop >= PACE_DROP_MIN_PCT ? drop : null;
+  }
+
   // A missing value is the same for the panel and the CSV: null, undefined or
   // a blank string. Number('') and Number(' ') are 0, not data.
   function absentValue(value) {
@@ -18414,18 +18425,24 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.raceRealised, realised > 0 ? wpmInt(realised) : '—');
     const outside = realised > 0 && raceTarget > 0 && Math.abs(realised - raceTarget) > raceTarget * 0.05;
     const misses = session.typing && !session.endedAt ? session.missStreak | 0 : 0;
-    const paceNote = realised > 0
-      ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
-      : 'waiting for keys';
+    const recentNow = liveRecentNow();
+    const drop = recentNow ? paceDropPct(recentNow.pace, raceTarget) : null;
+    const paceNote = drop !== null
+      ? `pace -${drop}%`
+      : realised > 0
+        ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
+        : 'waiting for keys';
     setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missRunText(misses)}` : paceNote);
     if (panel.refs.raceRealisedNote) {
-      const state = misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
+      const state = drop !== null || misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
       if (panel.refs.raceRealisedNote.dataset.state !== state) {
         panel.refs.raceRealisedNote.dataset.state = state;
       }
-      setTitle(panel.refs.raceRealisedNote, misses > 0
-        ? `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`
-        : 'Realised pace against the target for this race. The band is five percent either side.');
+      setTitle(panel.refs.raceRealisedNote, drop !== null
+        ? `Recent pace is ${drop}% under the ${raceTarget} WPM target. Keep the next keys steady; the target does not change.`
+        : misses > 0
+          ? `Wrong keys in a row: ${misses}. Worst this race: ${session.missWorst | 0}. A correct key clears the run.`
+          : 'Realised pace against the target for this race. The band is five percent either side.');
     }
     flashValue(panel.refs.live, showSite ? wpmInt(wpm) : '—');
     flashValue(panel.refs.acc, showSite ? `${Math.round(acc)}%` : '—');

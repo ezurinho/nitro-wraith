@@ -58,6 +58,17 @@
     return misses === 1 ? '1 miss in a row' : `${misses} misses in a row`;
   }
 
+  // A pace drop is a recent pace at least this far under the race target. The
+  // panel warns in words; it does not change the target or the keys.
+  const PACE_DROP_MIN_PCT = 8;
+  function paceDropPct(recent, target) {
+    const pace = Number(recent);
+    const goal = Number(target);
+    if (!(pace > 0) || !(goal > 0)) return null;
+    const drop = Math.round((1 - pace / goal) * 100);
+    return drop >= PACE_DROP_MIN_PCT ? drop : null;
+  }
+
   // A missing value is the same for the panel and the CSV: null, undefined or
   // a blank string. Number('') and Number(' ') are 0, not data.
   function absentValue(value) {
