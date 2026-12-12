@@ -79,6 +79,7 @@
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="races-line"><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
+                <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
@@ -178,7 +179,6 @@
                   <canvas class="hist-chart" data-field="historyChart" width="420" height="104" role="img" aria-label="Recent race WPM against the target"></canvas>
                   <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
-                  <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
                   <div data-field="history"></div>
