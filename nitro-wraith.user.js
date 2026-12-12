@@ -13877,8 +13877,8 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .hero-grid .hg:nth-child(2),
         .v-stats .hero-grid .hg:nth-child(5) { display: none; }
         .v-stats .hg-live { grid-column: auto; }
-        .v-stats .hg-live b { font-size: 26px; color: var(--ink); }
-        .v-stats .hg b { font-size: 22px; }
+        .v-stats .hg-live b { font-size: 22px; font-weight: 800; color: var(--ink); }
+        .v-stats .hg:not(.hg-live) b { font-size: 22px; }
         .v-stats .race-note {
           margin: 6px 2px 2px;
           font: 500 11px/1.4 var(--font-ui);

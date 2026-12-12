@@ -44,7 +44,7 @@ The first screen shows five whole numbers: live WPM, the account average, the ta
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 
-The live number sits on a solid dark card. Its text is white and bold, so it stays readable over the dark race page.
+The live number sits on a solid card. Its text uses the theme ink and a bold weight, so it stays readable over the race page.
 
 TUNE has an Auto sticker switch and a key from 1 to 8. When both are on, one sticker key is pressed during the countdown. It goes before GO and only once per race. If no sticker is equipped, it does nothing.
 

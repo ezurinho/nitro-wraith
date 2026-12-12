@@ -28,9 +28,11 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test('the live number reaches 4.5:1 on its card', () => {
-  const ratio = contrast('#f4fff8', '#0b120e');
-  if (ratio < 4.5) throw new Error(`ratio ${ratio.toFixed(2)}`);
+test('the live number reaches 4.5:1 on its card in both themes', () => {
+  for (const [ink, card] of [['#e9f7ef', '#0b120e'], ['#1d1f1c', '#ffffff']]) {
+    const ratio = contrast(ink, card);
+    if (ratio < 4.5) throw new Error(`${ink} on ${card}: ${ratio.toFixed(2)}`);
+  }
 });
 
 test('the panel paints a solid background and cannot blend with the page', () => {
@@ -38,8 +40,12 @@ test('the panel paints a solid background and cannot blend with the page', () =>
   if (!/\.panel\s*\{[^}]*opacity:\s*1\s*!important/i.test(css)) throw new Error('panel opacity');
   if (!/\.panel\s*\{[^}]*mix-blend-mode:\s*normal\s*!important/i.test(css)) throw new Error('panel blend');
   if (!/\.hg\s*\{[^}]*background:\s*#0b120e/i.test(css)) throw new Error('card background');
-  if (!/\.hg-live b\s*\{[^}]*font-size:\s*42px/i.test(css)) throw new Error('number size');
-  if (!/\.hg-live b\s*\{[^}]*font-weight:\s*800/i.test(css)) throw new Error('number weight');
+  const live = /\.v-stats \.hg-live b\s*\{([^}]*)\}/i.exec(css);
+  if (!live) throw new Error('live number rule');
+  if (!/font-size:\s*22px/i.test(live[1])) throw new Error('live number size');
+  if (!/font-weight:\s*800/i.test(live[1])) throw new Error('live number weight');
+  if (!/color:\s*var\(--ink\)/i.test(live[1])) throw new Error('live number ink');
+  if (!/\.v-stats \.hg:not\(\.hg-live\) b/i.test(css)) throw new Error('generic size must skip the live number');
 });
 
 summary('panel-contrast');
