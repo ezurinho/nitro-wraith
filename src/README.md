@@ -32,6 +32,7 @@ listed in `tools/build.js`:
 | `77-panel-challenges.js` | Challenge reads, log lists, diagnostics |
 | `79-panel-css.js` | Panel stylesheet, built lazily once per page (`panelCss()`) |
 | `80-panel.js` | Public panel names; bodies in the 80a-80d fragments |
+| `80a0-panel-refs.js` | Panel DOM lookups kept in one helper |
 | `80a1-panel-create.js` | `createPanelImpl`, layout and event wiring |
 | `80a2-panel-state.js` | Collapse, foot mode and public wraith state |
 | `80b1-panel-season.js` | Season page parser and tracker |
