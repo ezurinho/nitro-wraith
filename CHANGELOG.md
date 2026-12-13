@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.277 — 2026-12-13
+
+- Keep the 196 target under a 199.92 ceiling.
+- Keep the update row still during the visual capture.
+- Accept the 8.14.276 Windows visual baselines.
+
 ## 8.14.276 — 2026-12-13
 
 - Keep the race panel light in every race state: waiting, paused, stopped and folded. One `data-race` marker replaces the typing-state selectors, so the card cannot turn black before the first key or after a stop.

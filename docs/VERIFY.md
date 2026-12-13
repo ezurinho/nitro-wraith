@@ -68,7 +68,13 @@ These checks ran on Linux on 2026-12-13 with the local Chromium.
 gallery is read with the race marker cleared, because the race skin is paper in
 every state by design. The garage sheet keeps all seven themes.
 - `npm run test:browsers`: not run. This host has no Firefox or WebKit binary.
-- `node tools/release.js check`: version 8.14.276 is consistent in every file.
+- `node tools/release.js check`: version 8.14.277 is consistent in every file.
+- `node tests/unit/pace-fraction-e2e.test.js`: 4/4. The 135/230 reference
+  account has target 196 and ceiling 199.92, not 230.
+- `node tests/unit/pace-target-60s.test.js`: 234/234. The 60 s simulation
+  emits 197.0 WPM on the 135/230 account, inside the 5 WPM band.
+- `node tools/verify-release.js v8.14.277 .`: cap/target 199.92/196 for both
+  145/230 and 135/230. A 228/230 target still gets the 230 top as its cap.
 
 The race panel carries one `data-race="1"` marker. The light skin applies in
 waiting, paused, stopped and folded states. `tests/unit/race-skin.test.js` reads
