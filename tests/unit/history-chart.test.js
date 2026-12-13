@@ -135,7 +135,19 @@ test('the target summary names the podium share when places exist', () => {
   ]);
   assert.equal(summary.placed, 3);
   assert.equal(summary.podium, 2);
+  assert.equal(summary.avgPlace, 3);
   assert.match(summary.text, /top-3 2\/3/);
+  assert.match(summary.text, /avg place 3/);
+});
+
+test('the average place keeps one decimal and ignores unplaced races', () => {
+  const summary = api.historyTargetSummary([
+    { wpm: 220, target: 220, place: 1 },
+    { wpm: 220, target: 220, place: 2 },
+    { wpm: 220, target: 220 },
+  ]);
+  assert.equal(summary.placed, 2);
+  assert.equal(summary.avgPlace, 1.5);
 });
 
 test('an empty target summary paints no invented zero', () => {
@@ -170,6 +182,13 @@ test('a race with no WPM is missing, not a zero', () => {
     { wpm: 200, target: 200 }, { wpm: null, target: 200 },
   ]);
   assert.equal(mixed.races, 1, 'the unmeasured row is not counted as a miss');
+  const summary = api.historyTargetSummary([
+    { wpm: 220, target: 220 }, { wpm: null, target: 220 },
+    { wpm: '', target: 220 },
+  ]);
+  assert.equal(summary.races, 1, 'the summary drops the unmeasured rows');
+  assert.equal(summary.below, 0);
+  assert.equal(summary.worstMiss, 0);
   assert.equal(mixed.rate, 100);
 });
 
