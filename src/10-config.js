@@ -1052,7 +1052,10 @@
     const day = todayEmpty();
     day.date = String(saved.date);
     for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'xp', 'best', 'bestAcc', 'clean', 'firstAt', 'lastAt', 'dqAt', 'cash']) {
-      day[field] = Math.max(0, Number(saved[field]) || 0);
+      // `Number('Infinity') || 0` keeps Infinity, and the garage then painted
+      // "Infinity · NaN wpm". A figure that is not finite is not a figure.
+      const value = Number(saved[field]);
+      day[field] = Number.isFinite(value) ? Math.max(0, value) : 0;
     }
     day.chKeys = Array.isArray(saved.chKeys)
       ? [...new Set(saved.chKeys.filter((key) => typeof key === 'string' && key).slice(-50))]

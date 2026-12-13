@@ -124,6 +124,20 @@ test('a target summary ignores races without a target', () => {
   assert.equal(summary.below, 1);
 });
 
+test('the target summary names the podium share when places exist', () => {
+  // Speed alone does not say whether the race was a win: the same WPM can finish
+  // first or fourth. Races without a saved place stay out of the sample.
+  const summary = api.historyTargetSummary([
+    { wpm: 220, target: 220, place: 1 },
+    { wpm: 200, target: 220, place: 3 },
+    { wpm: 230, target: 220, place: 5 },
+    { wpm: 218, target: 220 },
+  ]);
+  assert.equal(summary.placed, 3);
+  assert.equal(summary.podium, 2);
+  assert.match(summary.text, /top-3 2\/3/);
+});
+
 test('an empty target summary paints no invented zero', () => {
   const summary = api.historyTargetSummary([]);
   assert.equal(summary.races, 0);
