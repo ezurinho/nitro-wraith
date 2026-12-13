@@ -931,6 +931,20 @@ All of this only aims at believable statistics. It is your call and your risk.
     return `${Math.round(mins / 60)} h ago`;
   }
 
+  // A wall clock can move backwards (manual change, NTP step, a copied profile),
+  // which leaves the saved stamp ahead of `Date.now()`. The remaining wait then
+  // grows instead of shrinking and the check can never run again. A stamp more
+  // than a minute ahead is treated as due now.
+  const UPDATE_FUTURE_SLACK_MS = 60000;
+
+  function updateDue(lastAt, now, waitMs) {
+    const at = Number(lastAt);
+    if (!Number.isFinite(at) || at <= 0) return true;
+    const age = Number(now) - at;
+    if (age < -UPDATE_FUTURE_SLACK_MS) return true;
+    return age >= Math.max(0, Number(waitMs) || 0);
+  }
+
   // The saved state tells a good check apart from a 404, an invalid meta or a
   // network failure. Before, all three left the same empty object and a failure
   // was indistinguishable from "no new version".
@@ -939,13 +953,17 @@ All of this only aims at believable statistics. It is your call and your risk.
       const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || 'null');
       const at = Number(saved && saved.at) || 0;
       if (!at) return null;
+      const now = Date.now();
+      const future = at > now + UPDATE_FUTURE_SLACK_MS;
       return {
         at,
         status: Number(saved.status) || 0,
         error: saved.error ? String(saved.error) : null,
         latest: saved.latest ? String(saved.latest) : null,
         via: saved.via === 'github' ? 'github' : 'gist',
-        ageMs: Math.max(0, Date.now() - at),
+        // A stamp from the future has no honest age; say it is due, not older.
+        ageMs: future ? UPDATE_RECHECK_MS : Math.max(0, now - at),
+        future,
         retryMs: saved.error ? UPDATE_RETRY_MS : UPDATE_RECHECK_MS,
       };
     } catch {
@@ -988,8 +1006,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
 
     const mins = Math.max(0, Math.round(state.ageMs / 60000));
-    const age = mins < 1 ? 'now' : mins < 60 ? `${mins}m ago` : `${Math.round(mins / 60)}h ago`;
+    const age = state.future ? 'now' : mins < 1 ? 'now' : mins < 60 ? `${mins}m ago` : `${Math.round(mins / 60)}h ago`;
     const hasGood = Boolean(state.latest);
+    const source = state.via === 'gist' ? 'the Gist mirror' : 'GitHub';
+    const clock = state.future
+      ? ' The saved check is ahead of this clock, so it is due now.' : '';
     const summary = hasGood && versionNewer(state.latest, VERSION)
       ? `v${state.latest} is available.`
       : hasGood
@@ -1004,15 +1025,15 @@ All of this only aims at believable statistics. It is your call and your risk.
         text: `failed · ${state.error}`,
         good: false,
         title: `Update check failed ${age}: ${state.error}. ${summary}`
-          + `${kept} Next try in ${next}.`,
+          + `${kept} Next try in ${next}.${clock}`,
       };
     }
 
     return {
-      text: `ok · ${age}`,
+      text: state.future ? 'clock changed' : `ok · ${age}`,
       good: true,
       title: `Update check ok ${age}; the latest meta says ${summary}`
-        + ' It runs again in 5 minutes.',
+        + ` Last good result from ${source}. It runs again in 5 minutes.${clock}`,
     };
   }
 
@@ -1055,7 +1076,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     try { previous = JSON.parse(localStorage.getItem(UPDATE_KEY) || 'null'); } catch { previous = null; }
     const last = Number(previous && previous.at) || 0;
     const wait = previous && previous.error ? UPDATE_RETRY_MS : UPDATE_RECHECK_MS;
-    if (!force && Date.now() - last < wait) return false;
+    if (!force && !updateDue(last, Date.now(), wait)) return false;
     updateChecking = true;
 
     let timeout = 0;
