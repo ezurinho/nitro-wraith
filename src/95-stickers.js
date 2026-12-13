@@ -42,9 +42,14 @@
     const key = String(challenge.key || challenge.title || 'sticker');
     const goal = Math.max(0, Number(challenge.goal) || 0);
     const progress = Math.max(0, Number(challenge.progress) || 0);
+    // The ledger lives in the top window and survives races, reloads and days.
+    // The daily challenge resets at midnight, but the same challenge id comes
+    // back; without the day stamp the old baseline and sends would mark it done
+    // and the boost would stay off for the whole new day.
+    const day = localDayKey();
     let entry = ledger[key];
-    if (!entry || !Number.isFinite(Number(entry.baseline))) {
-      entry = { baseline: progress, sent: 0, at: Date.now() };
+    if (!entry || !Number.isFinite(Number(entry.baseline)) || entry.day !== day) {
+      entry = { baseline: progress, sent: 0, at: Date.now(), day };
       ledger[key] = entry;
     }
     const used = Math.max(0, Number(entry.baseline) || 0) + Math.max(0, Number(entry.sent) || 0);
@@ -56,6 +61,12 @@
     if (!plan || !plan.entry) return;
     plan.entry.sent = Math.max(0, Number(plan.entry.sent) || 0) + 1;
     plan.entry.at = Date.now();
+  }
+
+  function stickerBoostRemaining() {
+    const challenge = stickerChallengePending();
+    if (!challenge) return 0;
+    return Math.max(0, Number(stickerBoostPlan(challenge).remaining) || 0);
   }
 
   window.__ntaDebug = window.__ntaDebug || {};
