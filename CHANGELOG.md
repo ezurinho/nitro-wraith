@@ -1,3 +1,7 @@
+## 8.14.265 — 2026-12-13
+
+- Let the daily race line wrap on the narrow panel.
+
 ## 8.14.264 — 2026-12-13
 
 - Put the daily race line where the Stats screen can see it.
