@@ -12,15 +12,21 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
+let savedUpdate = null;
 const sandbox = {
   window: {},
   document: {},
-  localStorage: { getItem: () => null, setItem: () => {} },
+  localStorage: {
+    getItem: (key) => (key === 'nta:update' ? savedUpdate : null),
+    setItem: (key, value) => { if (key === 'nta:update') savedUpdate = value; },
+  },
+  Date,
 };
 
 const cfg = loadFragment(
   '10-config.js',
-  ['versionNewer', 'nextLatestVersion', 'mergedUpdateVia', 'updateSeenText'],
+  ['versionNewer', 'nextLatestVersion', 'mergedUpdateVia', 'updateSeenText',
+    'updateDue', 'updateState'],
   sandbox,
 );
 
@@ -56,6 +62,30 @@ test('a kept notice keeps the source that produced it', () => {
   // No previous notice: the check that just ran names the source.
   assert.equal(cfg.mergedUpdateVia(null, '8.14.301', 'github'), 'github');
   assert.equal(cfg.mergedUpdateVia({}, '8.14.300', 'gist'), 'gist');
+});
+
+test('a saved check from the future is due instead of blocking every later one', () => {
+  const now = Date.now();
+  assert.equal(cfg.updateDue(0, now, 300000), true, 'no saved check');
+  assert.equal(cfg.updateDue(NaN, now, 300000), true, 'unreadable check');
+  assert.equal(cfg.updateDue(now - 60000, now, 300000), false, 'still inside the wait');
+  assert.equal(cfg.updateDue(now - 300000, now, 300000), true, 'wait is over');
+  assert.equal(cfg.updateDue(now + 24 * 3600000, now, 300000), true, 'clock moved back');
+});
+
+test('a future update stamp is named and does not age backwards', () => {
+  savedUpdate = JSON.stringify({
+    at: Date.now() + 24 * 3600000, status: 200, latest: '9.9.9', via: 'gist',
+  });
+  const future = cfg.updateState();
+  assert.equal(future.future, true);
+  assert.equal(future.ageMs, 300000);
+  savedUpdate = JSON.stringify({
+    at: Date.now() - 60000, status: 200, latest: '9.9.9', via: 'github',
+  });
+  const recent = cfg.updateState();
+  assert.equal(recent.future, false);
+  assert.ok(recent.ageMs >= 60000);
 });
 
 test('the badge age is short and never negative', () => {
