@@ -2,14 +2,14 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.263-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.263) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.264-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.264) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.263](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.263)** · 2026-12-13
+**[8.14.264](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.264)** · 2026-12-13
 
-- Show the day streak beside the daily race count.
+- Put the daily race line where the Stats screen can see it.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

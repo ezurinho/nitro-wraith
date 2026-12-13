@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.263
+// @version      8.14.264
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.263';
+  const VERSION = '8.14.264';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -20399,8 +20399,8 @@ function dayCurveAt(at = Date.now()) {
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
-                  <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
                 </div>
+                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
                 <div class="live-facts">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
                   <div class="fact"><b data-field="factRaces">0</b><span>race</span></div>

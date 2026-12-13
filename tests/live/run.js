@@ -1174,6 +1174,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       live: t('heroLive'), avg: t('heroAvg'), target: t('heroTarget'),
       band: t('heroBand'), acc: t('heroAcc'), today: t('racesToday'), week: t('racesWeek'),
       streak: t('racesStreak'),
+      racesVisible: s.querySelector('.races-line').getBoundingClientRect().height > 0,
     };
   })()`, true);
   check('the first screen shows five whole numbers and the race count',
@@ -1182,7 +1183,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (/^\d+-\d+$/.test(heroSummary.band) || heroSummary.band === '—')
       && (/^\d+%$/.test(heroSummary.acc) || heroSummary.acc === '—')
       && heroSummary.today === '7' && heroSummary.week === '7'
-      && heroSummary.streak === '1', heroSummary);
+      && heroSummary.streak === '1' && heroSummary.racesVisible, heroSummary);
   await cdp.evaluate(`(() => {
     document.querySelector('iframe').contentWindow.localStorage.removeItem('autoTyperDailyRaces');
   })()`);
