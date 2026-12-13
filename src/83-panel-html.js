@@ -12,7 +12,7 @@
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -86,6 +86,13 @@
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
+                <div class="form-strip" data-field="formWrap" hidden>
+                  <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
+                    <g data-field="formBars"></g>
+                    <polyline class="form-target" data-field="formTarget" points=""></polyline>
+                  </svg>
+                  <div class="form-note" data-field="formNote"></div>
+                </div>
                 <div class="live-facts" role="group" aria-label="Race facts: target, race number and state">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
                   <div class="fact"><b data-field="factRaces">#0</b><span>race</span></div>

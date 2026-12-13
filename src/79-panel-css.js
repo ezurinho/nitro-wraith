@@ -786,6 +786,7 @@
         .panel[data-standby="1"] .guard-row b { color: var(--info); }
         .panel[data-box="ready"] .box-row b { color: var(--acc); }
         .panel[data-box="waiting"] .box-row b { color: var(--dim); }
+        .panel[data-box="claiming"] .box-row b { color: var(--info); }
         .today-row b { color: var(--acc); }
         .today-row b[data-good="0"] { color: var(--warn); }
 
@@ -1538,10 +1539,25 @@
         .v-stats .account-card .acct-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .v-stats .account-card .acct-metrics > div {  }
 
-        /* Race skin: light ink on warm paper while a race runs. The site
-         * theme and the saved panel theme can be dark, so this rule does not
-         * depend on data-theme. It stays flat: no gradient, glow or shadow. */
-        .panel:is([data-state="running"], [data-state="paused"]) {
+        /* Last-ten form strip: one bar per saved race, one dashed target line.
+         * Flat marks only. The bar colour comes from the theme, so the chart
+         * works on paper and on the dark garage panels. */
+        .form-strip { margin: 0 2px 8px; }
+        .form-strip[hidden] { display: none !important; }
+        .form-strip svg { display: block; width: 100%; height: 44px; overflow: visible; }
+        .form-bar { fill: var(--line-strong); }
+        .form-bar[data-state="on"] { fill: var(--acc); }
+        .form-bar[data-state="above"] { fill: var(--warn); }
+        .form-bar[data-state="below"] { fill: var(--bad); }
+        .form-target { fill: none; stroke: var(--dim); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+        .form-note { margin-top: 2px; font: 500 9.5px/1.3 var(--font-ui); color: var(--dim); }
+
+        /* Race skin: light ink on warm paper in every state of the race frame.
+         * The large panel exists only inside /race, so waiting, paused, stopped
+         * and folded all use the same light palette. The site theme and the
+         * saved garage theme can be dark; this rule does not read data-theme.
+         * It stays flat: no gradient, glow or shadow. */
+        .panel[data-race="1"] {
           color-scheme: light;
           --acc: #2f6b4f;
           --acc-2: #23553e;
@@ -1566,35 +1582,35 @@
           background: #f7f5ef !important;
           border-color: #d9d5c9 !important;
         }
-        .panel:is([data-state="running"], [data-state="paused"]) *,
-        .panel:is([data-state="running"], [data-state="paused"]) *::before,
-        .panel:is([data-state="running"], [data-state="paused"]) *::after {
+        .panel[data-race="1"] *,
+        .panel[data-race="1"] *::before,
+        .panel[data-race="1"] *::after {
           filter: none !important;
         }
-        .panel:is([data-state="running"], [data-state="paused"])::after,
-        .panel:is([data-state="running"], [data-state="paused"]) .head::before,
-        .panel:is([data-state="running"], [data-state="paused"]) .head .dot::after,
-        .panel:is([data-state="running"], [data-state="paused"]) .ghost,
-        .panel:is([data-state="running"], [data-state="paused"]) .prog::after,
-        .panel:is([data-state="running"], [data-state="paused"]) .race-line::after { display: none !important; }
-        .panel:is([data-state="running"], [data-state="paused"]) .mark,
-        .panel:is([data-state="running"], [data-state="paused"]) .grip,
-        .panel:is([data-state="running"], [data-state="paused"]) .context-banner,
-        .panel:is([data-state="running"], [data-state="paused"]) .prog i,
-        .panel:is([data-state="running"], [data-state="paused"]) .race-line i { background-image: none !important; }
-        .panel:is([data-state="running"], [data-state="paused"]) .mark { background: var(--acc-dim); }
-        .panel:is([data-state="running"], [data-state="paused"]) .grip { background: var(--line-strong); }
-        .panel:is([data-state="running"], [data-state="paused"]) .context-banner { background: #f4f2eb; }
-        .panel:is([data-state="running"], [data-state="paused"]) .prog i,
-        .panel:is([data-state="running"], [data-state="paused"]) .race-line i { background: var(--acc); }
-        .panel:is([data-state="running"], [data-state="paused"]) .card { background: #fff; border-color: var(--line); }
-        .panel:is([data-state="running"], [data-state="paused"]) .hg { background: #fff; border-color: var(--line); }
-        .panel:is([data-state="running"], [data-state="paused"]) .hg b,
-        .panel:is([data-state="running"], [data-state="paused"]) .hg-live b { color: var(--ink); }
-        .panel:is([data-state="running"], [data-state="paused"]) .rail { background: #faf9f4; }
-        .panel:is([data-state="running"], [data-state="paused"]) .row .num,
-        .panel:is([data-state="running"], [data-state="paused"]) .tune-search { background: #f5f3ec; }
-        .panel:is([data-state="running"], [data-state="paused"])[data-collapsed="true"] { background: #f7f5ef !important; }
+        .panel[data-race="1"]::after,
+        .panel[data-race="1"] .head::before,
+        .panel[data-race="1"] .head .dot::after,
+        .panel[data-race="1"] .ghost,
+        .panel[data-race="1"] .prog::after,
+        .panel[data-race="1"] .race-line::after { display: none !important; }
+        .panel[data-race="1"] .mark,
+        .panel[data-race="1"] .grip,
+        .panel[data-race="1"] .context-banner,
+        .panel[data-race="1"] .prog i,
+        .panel[data-race="1"] .race-line i { background-image: none !important; }
+        .panel[data-race="1"] .mark { background: var(--acc-dim); }
+        .panel[data-race="1"] .grip { background: var(--line-strong); }
+        .panel[data-race="1"] .context-banner { background: #f4f2eb; }
+        .panel[data-race="1"] .prog i,
+        .panel[data-race="1"] .race-line i { background: var(--acc); }
+        .panel[data-race="1"] .card { background: #fff; border-color: var(--line); }
+        .panel[data-race="1"] .hg { background: #fff; border-color: var(--line); }
+        .panel[data-race="1"] .hg b,
+        .panel[data-race="1"] .hg-live b { color: var(--ink); }
+        .panel[data-race="1"] .rail { background: #faf9f4; }
+        .panel[data-race="1"] .row .num,
+        .panel[data-race="1"] .tune-search { background: #f5f3ec; }
+        .panel[data-race="1"][data-collapsed="true"] { background: #f7f5ef !important; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;

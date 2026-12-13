@@ -36,6 +36,12 @@
       }
     }
 
+    // The light race skin belongs to the race route, not to the typing state:
+    // waiting, paused, stopped and folded all stay readable. The garage keeps
+    // the saved theme, including its paper skin.
+    const raceFlag = /^\/race(?:\/|$)/.test(location.pathname) ? '1' : '0';
+    if (panel.root.dataset.race !== raceFlag) panel.root.dataset.race = raceFlag;
+
     const breaking = session.breakUntil > Date.now();
     const state = breaking ? 'break' : session.paused ? 'paused' : (session.typing ? 'running' : 'waiting');
     if (panel.root.dataset.state !== state) panel.root.dataset.state = state;
@@ -112,6 +118,7 @@
     paintLiveNumbers(measured, wpm, acc, siteSourced);
     paintRaceFocus(measured, wpm, acc);
     paintRhythm();
+    paintFormStrip();
     setText(panel.refs.session, `${profile.wpmSession}/${profile.wpm.length}`);
     setText(panel.refs.races, session.raceLimit
       ? `${session.races} / ${session.raceLimit}`

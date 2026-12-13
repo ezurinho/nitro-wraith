@@ -39,16 +39,43 @@
     } catch { /* storage blocked */ }
   }
 
+  // The card paints before its gold button. Watch the document and resolve on
+  // the first mutation that brings the button; the timeout is the fallback.
+  // On a document without MutationObserver (a test sandbox) it falls back to a
+  // short recursive timeout, so the same path works everywhere.
   function waitForBoxButton(timeoutMs = 1800) {
     return new Promise((resolve) => {
+      const found = boxButton();
+      if (found) return resolve(found);
+
+      let done = false;
+      let observer = null;
+      let timer = null;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+        if (observer) observer.disconnect();
+        resolve(value || null);
+      };
+      const root = document.documentElement || document.body;
+      if (typeof MutationObserver === 'function' && root) {
+        observer = new MutationObserver(() => {
+          const button = boxButton();
+          if (button) finish(button);
+        });
+        observer.observe(root, { childList: true, subtree: true });
+        timer = setTimeout(() => finish(boxButton()), timeoutMs);
+        return;
+      }
       const started = Date.now();
       const look = () => {
-        const found = boxButton();
-        if (found) return resolve(found);
-        if (Date.now() - started >= timeoutMs) return resolve(null);
-        setTimeout(look, 200);
+        const button = boxButton();
+        if (button) return finish(button);
+        if (Date.now() - started >= timeoutMs) return finish(null);
+        timer = setTimeout(look, 120);
       };
-      look();
+      timer = setTimeout(look, 120);
     });
   }
 

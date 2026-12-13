@@ -61,4 +61,23 @@ test('a storage failure is reported even when the other facts pass', () => {
   assert.match(result.note, /storage \(write blocked\)/);
 });
 
+test('a missing panel and a failed claim are named', () => {
+  const result = setupCheckFrom({
+    account: true,
+    accountText: '120 avg',
+    updateOk: true,
+    updateText: 'latest',
+    afkOk: true,
+    afkText: 'visible-only',
+    panelOk: false,
+    panelText: 'not mounted',
+    claimOk: false,
+    claimText: 'on · last attempt failed; retry later',
+  });
+  assert.equal(result.summary, '2 to review');
+  assert.match(result.note, /panel \(not mounted\)/);
+  assert.match(result.note, /claim \(on · last attempt failed; retry later\)/);
+  assert.equal(result.rows.length, 6, 'six setup facts are checked');
+});
+
 summary('setup check');

@@ -56,3 +56,33 @@ Run `localStorage.setItem('nta:claimTrace', '1')`, open the garage and press the
 box button once. The trace must show one `click scheduled` and one `press click`.
 A second tick in the same moment must log `skip: claim handler already running`.
 Clear the trace with `localStorage.removeItem('nta:claimTrace')`.
+
+## Round 53 checks
+
+These checks ran on Linux on 2026-12-13 with the local Chromium.
+
+- `node tools/build.js`: 43 modules, 1,337,386 bytes.
+- `npm run test:unit`: passed. It includes the race skin, garage paper, form strip and setup rows.
+- `npm test`: passed. It covers the build, lint, English, flat UI and contrast checks.
+- `npm run test:live`: 471/471 checks passed in the local Chromium. The theme
+gallery is read with the race marker cleared, because the race skin is paper in
+every state by design. The garage sheet keeps all seven themes.
+- `npm run test:browsers`: not run. This host has no Firefox or WebKit binary.
+- `node tools/release.js check`: version 8.14.276 is consistent in every file.
+
+The race panel carries one `data-race="1"` marker. The light skin applies in
+waiting, paused, stopped and folded states. `tests/unit/race-skin.test.js` reads
+the shipped CSS and fails if the light skin depends on a typing state again.
+The same test reads the garage fragment and fails if paper ink or fill is dark.
+
+`tests/unit/form-strip.test.js` reads real saved rows. It checks one bar per
+race, a gap for a missing WPM, the on, above and below states, and the ten-race
+cap. `tests/unit/setup-check.test.js` now checks the panel and claim rows.
+
+Not tested here:
+
+- A real Nitro Type account race. The unit simulation still plans 196 WPM on a
+  230 WPM account and keeps the 199.92 ceiling. A real race is manual.
+- A real Mystery Box claim. The observer, the one-press stamp and the retry
+  window are unit-tested; the live site button is not.
+- The Windows visual baselines. The Linux checks do not replace the Windows job.

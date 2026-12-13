@@ -47,6 +47,11 @@
       dq: pick('[data-field="dq"]'),
       status: pick('[data-field="status"]'),
 
+      formWrap: pick('[data-field="formWrap"]'),
+      formChart: pick('[data-field="formChart"]'),
+      formBars: pick('[data-field="formBars"]'),
+      formTarget: pick('[data-field="formTarget"]'),
+      formNote: pick('[data-field="formNote"]'),
       history: pick('[data-field="history"]'),
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
