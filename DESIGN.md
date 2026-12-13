@@ -1,10 +1,9 @@
 # NITRO WRAITH design system
 
 This is the locked system for every visual surface: the race panel, the garage
-panel, the themes, the README captures. Any design run (including the vendored
-[Hallmark skill](.qoder/skills/hallmark/SKILL.md)) reads this file first and
-treats it as overrides: no theme, macro-structure or landing-page recipe from
-that skill replaces what is written here.
+panel, the themes, the README captures. Every design change reads this file
+first. A theme or landing-page recipe from outside this project does not
+replace what is written here.
 
 The product is a Tampermonkey userscript and a shadow-DOM overlay inside a game
 page. It is not a website and not a marketing page.
@@ -93,32 +92,29 @@ points at the same family. Sizes 7.5–13 px. Every changing figure uses
   spells state out in text.
 - Reduced motion, keyboard shortcuts and the diagnostic report stay available.
 
-## Hallmark adoption
+## Design checks
 
-The Floor in `.qoder/skills/hallmark/SKILL.md` is binding. The gates that matter
-for an overlay are enforced by our own checks; page-only gates are not
-applicable and are listed as such, not silently ignored.
+The design floor is enforced by the project's own tests. These are the rules
+that matter for a shadow-DOM overlay; landing-page rules do not apply.
 
-| Gate | Status |
+| Rule | Status |
 | --- | --- |
-| F1 tokens for colours and fonts | Enforced: exactly one UI stack and one mono stack in the sheet, both tokens; `live.test.js` scans the built CSS |
-| F2 no `transition: all`, no width/height/top/left animation | Enforced: bars use `scaleX`; `live.test.js` scans the CSS |
-| F3 no italic word inside a roman heading | Enforced by review |
-| F6 `:focus-visible` everywhere | Enforced: every control styles an instant outline, `live.test.js` checks the sheet carries it, and the browser suite keeps keyboard focus after a control action |
-| F7 reduced-motion fallback | Enforced: media query at the top of the panel sheet |
-| F8 no invented metrics | Enforced by product rule: all values come from the session |
-| F12–F14 hero / word count / container | Not applicable: no landing page |
-| F15 CSS stamp | Not applicable: generated panel sheet, not an exported page |
-| F16 `sloplint --render` | Not applicable to a shadow DOM overlay; the browser suite plays the same role (415 Chrome checks, including idle-heartbeat DOM-write guards for both surfaces, + 24 visual baselines + an 18-check Firefox/WebKit smoke) |
+| Tokens for colours and fonts | Enforced: exactly one UI stack and one mono stack in the sheet, both tokens; `live.test.js` scans the built CSS |
+| No `transition: all`, no width/height/top/left animation | Enforced: bars use `scaleX`; `live.test.js` scans the CSS |
+| No italic word inside a roman heading | Enforced by review |
+| `:focus-visible` everywhere | Enforced: every control styles an instant outline, `live.test.js` checks the sheet carries it, and the browser suite keeps keyboard focus after a control action |
+| Reduced-motion fallback | Enforced: media query at the top of the panel sheet |
+| No invented metrics | Enforced by product rule: all values come from the session |
+| Hero, word count and landing container | Not applicable: no landing page |
+| CSS stamp | Not applicable: generated panel sheet, not an exported page |
+| Render audit | The browser suite plays this role: Chrome checks, visual baselines and the Firefox/WebKit smoke |
 
 ### Floor audit
 
-`sloplint --scope component --tier floor` runs against both built sheets
-(extract the `panelCssCache` string and the garage `<style>` to `.css` files
-after `npm run build`). After the token pass the reports carry four kinds of
-findings, all covered by the waivers below: the RGB theme gradients (`2a`),
-the CSS stamp (`20`), the token/theme declarations and scrims (`48`), and
-tracked-caps labels (`67`). Anything else in a report is a bug, not a style.
+After `npm run build`, extract the `panelCssCache` string and the garage
+`<style>` to `.css` files. The waivers below cover the RGB theme gradients,
+the CSS stamp, the token and theme declarations, the scrims and the tracked-caps
+labels. Anything else is a bug, not a style.
 
 ### Waivers on the record
 
@@ -137,20 +133,20 @@ tracked-caps labels (`67`). Anything else in a report is a bug, not a style.
 4. **F4, `100vw`.** The panel uses `max-width: calc(100vw - 32px)` (and wider
    insets on phones) so the overlay fits small screens. The panel never owns the
    page scroll, so there is no page-level overflow to clip.
-5. **Hallmark 2a, purple-to-blue gradient.** The RGB theme is a live rainbow
+5. **RGB theme gradient.** The RGB theme is a live rainbow
    (`#ff5f6d → #ffc371 → #47ffa1 → #5ad1ff → #b06bff`) on the accent ring, the
    wordmark and the theme swatch. It is the one theme the player picks to see
    hue cycling; the moving hue is the feature. A monochrome alternative exists
    (Carbon, Aurora), so the tell is opt-in and never the default.
-6. **Hallmark 48, colour literals.** `sloplint` counts the `.panel` token
+6. **Colour literals.** The CSS audit counts the `.panel` token
    declarations, the six theme accent overrides, the RGB gradient stops, binary
    option lists (`<option>` keeps the native widget in Chromium) and the
    `rgba` scrims/shadows as literals. Those are exactly the declaration sites:
    the tokens exist so every rule can use `var(--…)`. Rules outside the token
    and theme blocks carry no hex.
-7. **Hallmark 20, CSS stamp.** The sheet lives inside the userscript and is
+7. **CSS stamp.** The sheet lives inside the userscript and is
    injected into a shadow root; there is no exported page to stamp.
-8. **Hallmark 67, tracked caps.** Covered by waiver 1 (F9): labels only, a
+8. **Tracked caps.** Covered by waiver 1: labels only, a
    telemetry convention, never body copy.
 
 New waivers go here, one line of reason each. A gate is never waived silently.
