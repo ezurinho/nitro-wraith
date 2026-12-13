@@ -7624,12 +7624,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         return {
           has: true,
           clicks,
-          presses: trace.filter((line) => /^press click\b/.test(line)).length,
-          scheduled: trace.filter((line) => /^click scheduled\b/.test(line)).length,
-          skips: trace.filter((line) => /^skip\b/.test(line)).length,
+          presses: trace.filter((line) => /^press click\\b/.test(line)).length,
+          scheduled: trace.filter((line) => /^click scheduled\\b/.test(line)).length,
+          skips: trace.filter((line) => /^skip\\b/.test(line)).length,
           before, results,
           probe: d.claimProbe ? d.claimProbe() : null,
-          lines: trace.slice(-12),
+          lines: trace.slice(-30),
         };
       } finally {
         card.remove();
