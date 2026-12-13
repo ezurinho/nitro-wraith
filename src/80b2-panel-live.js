@@ -471,5 +471,10 @@
       ? ` (${daily.weekDelta >= 0 ? '+' : '-'}${Math.abs(daily.weekDelta)})`
       : '');
     setText(panel.refs.racesBest, String(daily.best));
+    // The line has room for the number, not the date: the title names the day
+    // so "best 23" also says when it happened.
+    setTitle(panel.refs.racesBest, daily.best > 0 && daily.bestDay
+      ? `Best saved day: ${daily.best} races on ${daily.bestDay}.`
+      : 'Best saved day: none yet.');
   }
 

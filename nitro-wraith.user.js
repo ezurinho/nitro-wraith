@@ -1940,13 +1940,21 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (!(dayTotal(back) > 0)) break;
       streak += 1;
     }
+    // The busiest saved day, with its date. A junk key is not a day: it used
+    // to win the best count and gave a report a date that never existed. On a
+    // tie the newer day wins, so "best" names the latest time it happened.
     let best = 0;
-    for (const value of Object.values(counts)) {
+    let bestDay = '';
+    for (const [day, value] of Object.entries(counts)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
       const total = Math.max(0, Number(value) || 0);
-      if (total > best) best = total;
+      if (total > best || (total === best && best && day > bestDay)) {
+        best = total;
+        bestDay = day;
+      }
     }
     return {
-      today: dayTotal(0), week, previousWeek, streak, best,
+      today: dayTotal(0), week, previousWeek, streak, best, bestDay,
       weekDelta: week - previousWeek,
     };
   }
@@ -2393,7 +2401,29 @@ All of this only aims at believable statistics. It is your call and your risk.
       clearTimeout(flightSaveTimer);
       flightSaveTimer = 0;
     }
-    try { localStorage.setItem(FLIGHT_KEY, JSON.stringify(flightRing)); } catch { /* private mode */ }
+    try {
+      // The garage and the race frame (or two tabs with the same profile) share
+      // this key. Each used to write its own ring and erase the other's events,
+      // so a report held a random half of what happened. Merge the saved ring
+      // with this window's, drop exact repeats and keep the newest.
+      let saved = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(FLIGHT_KEY) || '[]');
+        if (Array.isArray(raw)) saved = raw;
+      } catch { saved = []; }
+      const seen = new Set();
+      const merged = [];
+      for (const row of [...saved, ...flightRing]) {
+        if (!row || !Number.isFinite(Number(row.at)) || !row.text) continue;
+        const key = `${Number(row.at)}|${String(row.kind || 'event')}|${String(row.text)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(row);
+      }
+      merged.sort((a, b) => Number(a.at) - Number(b.at));
+      flightRing = merged.slice(-FLIGHT_LIMIT);
+      localStorage.setItem(FLIGHT_KEY, JSON.stringify(flightRing));
+    } catch { /* private mode */ }
   }
 
   function noteFlight(kind, detail) {
@@ -18966,6 +18996,11 @@ function dayCurveAt(at = Date.now()) {
       ? ` (${daily.weekDelta >= 0 ? '+' : '-'}${Math.abs(daily.weekDelta)})`
       : '');
     setText(panel.refs.racesBest, String(daily.best));
+    // The line has room for the number, not the date: the title names the day
+    // so "best 23" also says when it happened.
+    setTitle(panel.refs.racesBest, daily.best > 0 && daily.bestDay
+      ? `Best saved day: ${daily.best} races on ${daily.bestDay}.`
+      : 'Best saved day: none yet.');
   }
 
   function paintPanelLimits() {
