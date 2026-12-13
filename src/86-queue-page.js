@@ -24,7 +24,28 @@
   // click target. The old selector (`button.mysteryBox-btn:not(.is-disabled)`)
   // no longer exists on the site, which is why the box was never claimed
   // automatically.
+  function claimTrace(...parts) {
+    try {
+      if (localStorage.getItem('nta:claimTrace') !== '1') return;
+      console.info('[NTA claim]', ...parts);
+    } catch { /* storage blocked */ }
+  }
+
+  function waitForBoxButton(timeoutMs = 1800) {
+    return new Promise((resolve) => {
+      const started = Date.now();
+      const look = () => {
+        const found = boxButton();
+        if (found) return resolve(found);
+        if (Date.now() - started >= timeoutMs) return resolve(null);
+        setTimeout(look, 200);
+      };
+      look();
+    });
+  }
+
   function boxButton() {
+    claimTrace('scan', location.pathname);
     const selectors = [
       '.mysteryBox.is-here .mysteryBox-action button',
       '.mysteryBox.is-here button',
@@ -33,7 +54,10 @@
 
     for (const selector of selectors) {
       const button = document.querySelector(selector);
-      if (button && usable(button)) return button;
+      if (button && usable(button)) {
+        claimTrace('found', selector);
+        return button;
+      }
     }
 
     // The site also offers the box in the player menu: a visible claim button
@@ -46,7 +70,10 @@
       if (!claimLabel.test(normalize(el.textContent))) continue;
       if (!el.closest(scope)) continue;
       if (el.closest('.mysteryBox.is-coming, .is-disabled')) continue;
-      if (usable(el)) return el;
+      if (usable(el)) {
+        claimTrace('found by text', normalize(el.textContent));
+        return el;
+      }
     }
 
     // Last resort: if the site changes the card class, a visible container
@@ -62,9 +89,13 @@
       if (!/mystery box/i.test(text) || !/claim|open/i.test(text)) continue;
       for (const el of card.querySelectorAll('button, a, [role="button"]')) {
         if (!claimText.test(normalize(el.textContent))) continue;
-        if (usable(el)) return el;
+        if (usable(el)) {
+          claimTrace('found in card', normalize(el.textContent));
+          return el;
+        }
       }
     }
+    claimTrace('not found', document.querySelectorAll('button, a, [role="button"]').length);
     return null;
   }
 

@@ -1,0 +1,40 @@
+# Verify Nitro Wraith
+
+Open `nitrotype.com` with the `.user.js` installed. The panel shows the installed version.
+
+## One race
+
+1. Open the garage and start one race.
+2. The panel must turn light: warm paper background and dark text.
+3. The big number is the realised WPM. The target must stay near 196 on a 230 WPM account.
+4. If the panel is black or the target is far from the race result, stop and send a screenshot.
+
+The one real-account step: race once and confirm the panel is readable.
+
+## Claim box
+
+1. Run this in the browser console before opening the garage:
+
+   `localStorage.setItem('nta:claimTrace', '1')`
+
+2. Open the garage. The panel row must say `ready now` when the box is visible.
+3. Press the box button in the panel. It must press `Claim Now!` once.
+4. If it does not claim, send the console lines that start with `[NTA claim]`.
+
+Clear the trace with `localStorage.removeItem('nta:claimTrace')` after the test.
+
+## Pace trace
+
+1. Run this before one real race:
+
+   `localStorage.setItem('nta:paceTrace', '1')`
+
+2. Race once. The console prints lines that start with `[nitro-pacer]`.
+3. Send the full lines from that race. They show target, plan, real gap and the reason for each wait.
+4. Remove the key after the race: `localStorage.removeItem('nta:paceTrace')`.
+
+The trace is local. It does not send data anywhere.
+
+## Collapsed panel
+
+Fold the panel during a race. The header must stay light and readable. Unfold it with the same button.

@@ -2,14 +2,15 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.266-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.266) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.267-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.267) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.266](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.266)** · 2026-12-13
+**[8.14.267](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.267)** · 2026-12-13
 
-- Accept the Stats card with the daily race line.
+- Keep the race panel light when the site or saved theme is dark.
+- Wait for the real Mystery Box button and trace it with nta:claimTrace=1.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -21,6 +22,8 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 3. Open Nitro Type and sign in. The race panel appears in the bottom-left; the garage queue appears in the bottom-right.
 
 The release carries only `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe` to install: Tampermonkey updates the script from the meta file. Verify the files with `SHA256SUMS.txt` before you install them.
+
+To check the light race panel, the Mystery Box claim and the pace trace, read [docs/VERIFY.md](docs/VERIFY.md).
 
 ## Run from source
 

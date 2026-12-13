@@ -1530,6 +1530,61 @@
         .v-stats .race-note[data-state="ok"] { color: #74b87a; }
         .v-stats .account-card .acct-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .v-stats .account-card .acct-metrics > div {  }
+
+        /* Race skin: light ink on warm paper while a race runs. The site
+         * theme and the saved panel theme can be dark, so this rule does not
+         * depend on data-theme. It stays flat: no gradient, glow or shadow. */
+        .panel[data-state="running"] {
+          color-scheme: light;
+          --acc: #2f6b4f;
+          --acc-2: #23553e;
+          --acc-dim: #e6efe9;
+          --line: #e7e4db;
+          --line-strong: #d9d5c9;
+          --card-rule: #efede6;
+          --ink: #1d1f1c;
+          --ink-2: #333730;
+          --dim: #5e655b;
+          --dim-2: #666d62;
+          --warn: #8a5200;
+          --bad: #a12a2a;
+          --info: #245d78;
+          --ink-warn: #6d4100;
+          --ink-warn-hi: #5a3600;
+          --ink-bad: #8c2323;
+          --ink-on-acc: #ffffff;
+          --card: #ffffff;
+          --bg-hi: #fbfaf6;
+          --bg-lo: #f2f0e8;
+          background: #f7f5ef !important;
+          border-color: #d9d5c9 !important;
+        }
+        .panel[data-state="running"] *,
+        .panel[data-state="running"] *::before,
+        .panel[data-state="running"] *::after {
+          filter: none !important;
+        }
+        .panel[data-state="running"]::after,
+        .panel[data-state="running"] .head::before,
+        .panel[data-state="running"] .head .dot::after,
+        .panel[data-state="running"] .ghost,
+        .panel[data-state="running"] .prog::after,
+        .panel[data-state="running"] .race-line::after { display: none !important; }
+        .panel[data-state="running"] .mark,
+        .panel[data-state="running"] .grip,
+        .panel[data-state="running"] .context-banner,
+        .panel[data-state="running"] .prog i,
+        .panel[data-state="running"] .race-line i { background-image: none !important; }
+        .panel[data-state="running"] .mark { background: var(--acc-dim); }
+        .panel[data-state="running"] .grip { background: var(--line-strong); }
+        .panel[data-state="running"] .context-banner { background: #f4f2eb; }
+        .panel[data-state="running"] .prog i,
+        .panel[data-state="running"] .race-line i { background: var(--acc); }
+        .panel[data-state="running"] .card { background: #fff; border-color: var(--line); }
+        .panel[data-state="running"] .rail { background: #faf9f4; }
+        .panel[data-state="running"] .row .num,
+        .panel[data-state="running"] .tune-search { background: #f5f3ec; }
+        .panel[data-state="running"][data-collapsed="true"] { background: #f7f5ef !important; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
