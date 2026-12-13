@@ -6360,8 +6360,17 @@ All of this only aims at believable statistics. It is your call and your risk.
    * ========================================================================== */
   // CSV rows are pure data: closed sessions, days and races. The download and
   // the notice live in 32-history.js; this part can be tested on its own.
+  // A spreadsheet reads a leading =, +, @ or tab as a formula: the file is
+  // opened in one, so those cells are stored as text. A plain negative number
+  // keeps its sign, or every deviation and loss would stop being a number.
+  const CSV_PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+  const CSV_FORMULA_START = /^[=+@\t\r\n＝＋－＠]/;
   function historyCsvCell(value) {
-    const text = value === null || value === undefined ? '' : String(value);
+    let text = value === null || value === undefined ? '' : String(value);
+    if (CSV_FORMULA_START.test(text)
+        || (text.startsWith('-') && !CSV_PLAIN_NUMBER.test(text))) {
+      text = `'${text}`;
+    }
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
