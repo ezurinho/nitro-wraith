@@ -32,18 +32,44 @@
     return null;
   }
 
+  // The teaser prints no year, and the same month/day pair exists once a year.
+  // Build the range for the years around today and keep the one that contains
+  // today; otherwise the closest end. Reading only the current year put a
+  // season that crosses New Year (Dec 20 - Jan 10) a year late on January 5.
   function seasonDateRange(text, now = Date.now()) {
     const match = String(text || '').match(/([A-Z][a-z]{2})\s+(\d{1,2})\s*[-–]\s*([A-Z][a-z]{2})\s+(\d{1,2})/);
     if (!match) return { endsAt: null, endsText: '' };
-    const year = new Date(now).getFullYear();
-    const start = Date.parse(`${match[1]} ${match[2]}, ${year} 00:00:00`);
-    let endsAt = Date.parse(`${match[3]} ${match[4]}, ${year} 23:59:59`);
-    if (!Number.isFinite(start) || !Number.isFinite(endsAt)) return { endsAt: null, endsText: '' };
-    if (endsAt < start) endsAt = Date.parse(`${match[3]} ${match[4]}, ${year + 1} 23:59:59`);
-    return {
-      endsAt: Number.isFinite(endsAt) ? endsAt : null,
-      endsText: `${match[3]} ${match[4]}`,
+    const at = Number(now);
+    if (!Number.isFinite(at)) return { endsAt: null, endsText: '' };
+    const year = new Date(at).getFullYear();
+    const startsText = `${match[1]} ${match[2]}`;
+    const endsText = `${match[3]} ${match[4]}`;
+    const build = (y) => {
+      const start = Date.parse(`${startsText}, ${y} 00:00:00`);
+      let end = Date.parse(`${endsText}, ${y} 23:59:59`);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+      if (end < start) end = Date.parse(`${endsText}, ${y + 1} 23:59:59`);
+      return Number.isFinite(end) ? { start, end } : null;
     };
+    const ranges = [year - 1, year, year + 1].map(build).filter(Boolean);
+    if (!ranges.length) return { endsAt: null, endsText: '' };
+    const around = ranges.find((range) => range.start <= at && at <= range.end)
+      || ranges.reduce((best, range) => (
+        Math.abs(range.end - at) < Math.abs(best.end - at) ? range : best
+      ));
+    return { endsAt: around.end, endsText };
+  }
+
+  // Days before the season ends that the next reward lands at this pace. A
+  // positive number is how many days are left over; 0 is the last day and a
+  // negative number is how many days the pace is short. Null without a real
+  // pace or a deadline: the card does not print a margin it cannot back.
+  function seasonSpareDays(left, perDay, daysLeft) {
+    const xp = Number(left);
+    const pace = Number(perDay);
+    const days = Number(daysLeft);
+    if (!(xp > 0) || !(pace > 0) || !Number.isFinite(days) || days < 0) return null;
+    return days - Math.ceil(xp / pace);
   }
 
   function parseSeasonPage(root = document) {
@@ -509,8 +535,10 @@
       paceText = 'season over';
       paceTitle = 'The season already ended; this card keeps the last snapshot.';
     } else if (pace && pace.status === 'ontrack') {
-      paceText = `${seasonXpShort(pace.perDay)}/day · on pace`;
-      paceTitle = `${seasonXpShort(pace.perDay)} XP/day over ${pace.daysLeft}d projects ${seasonXpShort(pace.projected)} XP: the next reward is in reach.`;
+      const spare = seasonSpareDays(pace.left, pace.perDay, pace.daysLeft);
+      paceText = `${seasonXpShort(pace.perDay)}/day · on pace${spare > 0 ? ` · ${spare}d spare` : ''}`;
+      paceTitle = `${seasonXpShort(pace.perDay)} XP/day over ${pace.daysLeft}d projects ${seasonXpShort(pace.projected)} XP`
+        + `${spare > 0 ? `, about ${spare} day${spare === 1 ? '' : 's'} before the season ends` : ''}: the next reward is in reach.`;
     } else if (pace && pace.status === 'short') {
       paceText = `${seasonXpShort(pace.perDay)}/day · ${seasonXpShort(pace.short)} short`;
       paceTitle = `${seasonXpShort(pace.left)} XP left in ${pace.daysLeft}d: ${seasonXpShort(pace.perDay)}/day projects ${seasonXpShort(pace.projected)}, ${seasonXpShort(pace.short)} short of the next reward.`;
