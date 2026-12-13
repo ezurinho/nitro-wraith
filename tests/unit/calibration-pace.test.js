@@ -24,7 +24,7 @@ function build(overrides = {}) {
       ...(overrides.calibration || {}),
     },
   };
-  const utils = loadFragment('20-utils.js', ['clamp', 'wpmInt', 'dayKey', 'dailyRaceCounts']);
+  const utils = loadFragment('20-utils.js', ['clamp', 'wpmInt', 'dayKey', 'dailyRaceCounts', 'pruneDailyRaces', 'DAILY_RACES_KEEP']);
   const pace = loadFragment('24-pace.js', [
     'accountTarget',
     'accountBand',
@@ -339,6 +339,42 @@ test('the daily race counter resets at local midnight and totals seven days', ()
   assert.equal(midnight.streak, 0, 'a new day with no race breaks the streak');
   assert.equal(d.dayKey(new Date(2026, 11, 9, 0, 0)), '2026-12-09');
   assert.equal(d.dailyRaceCounts({}, new Date(2026, 11, 9)).today, 0);
+});
+
+test('a day streak is not cut by the saved window', () => {
+  // The map used to keep nine days, so a 12-day streak printed 9.
+  const d = build();
+  const map = {};
+  for (let back = 0; back < 12; back += 1) {
+    map[d.dayKey(new Date(2026, 11, 13 - back, 12, 0))] = 1;
+  }
+  const kept = d.pruneDailyRaces(map);
+  assert.equal(Object.keys(kept).length, 12, 'a year is kept, not nine days');
+  assert.equal(d.DAILY_RACES_KEEP, 366);
+  assert.equal(d.dailyRaceCounts(kept, new Date(2026, 11, 13, 12, 0)).streak, 12);
+});
+
+test('the week line compares with the seven days before it', () => {
+  const d = build();
+  const map = { '2026-12-13': 2, '2026-12-12': 3, '2026-12-10': 5,
+    '2026-12-06': 5, '2026-11-30': 4 };
+  const counts = d.dailyRaceCounts(map, new Date(2026, 11, 13, 12, 0));
+  assert.equal(counts.week, 10, 'the 7th to the 13th carries 2 + 3 + 5');
+  assert.equal(counts.previousWeek, 9, 'the 30th and the 6th are the week before');
+  assert.equal(counts.weekDelta, 1);
+});
+
+test('the best day is the busiest saved day', () => {
+  const d = build();
+  const map = { '2026-12-13': 2, '2026-12-01': 11, '2025-12-20': 8 };
+  assert.equal(d.dailyRaceCounts(map, new Date(2026, 11, 13, 12, 0)).best, 11);
+});
+
+test('junk keys do not push a real day out of the window', () => {
+  const d = build();
+  const kept = d.pruneDailyRaces(
+    { '2026-12-13': 1, 'not-a-day': 5, '2026-12-12': 2 }, 2);
+  assert.deepEqual(Object.keys(kept).sort(), ['2026-12-12', '2026-12-13']);
 });
 
 summary('calibration pace');
