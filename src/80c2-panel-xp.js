@@ -79,8 +79,17 @@
       if (key) key.style.display = 'none';
       return;
     }
+    // The chart reads the skin colours, so a light Paper panel is not a white
+    // grid on white paper. `Color` values arrive as computed strings; a missing
+    // variable falls back to the old dark palette.
+    const css = typeof getComputedStyle === 'function'
+      ? getComputedStyle(canvas) : null;
+    const varColor = (name, fallback) => {
+      const value = css ? String(css.getPropertyValue(name) || '').trim() : '';
+      return value || fallback;
+    };
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255,255,255,.10)';
+    ctx.strokeStyle = varColor('--line', 'rgba(255,255,255,.10)');
     for (let i = 0; i < 3; i += 1) {
       const y = 12 + (i * (height - 24)) / 2;
       ctx.beginPath();
@@ -89,17 +98,17 @@
       ctx.stroke();
     }
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#7cc7ff';
+    ctx.strokeStyle = varColor('--acc', '#7cc7ff');
     ctx.beginPath();
     ctx.stroke(new Path2D(series.wpmPath));
     if (series.targetPath) {
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = '#8a93a2';
+      ctx.strokeStyle = varColor('--dim', '#8a93a2');
       ctx.stroke(new Path2D(series.targetPath));
       ctx.restore();
     }
-    ctx.fillStyle = '#8a93a2';
+    ctx.fillStyle = varColor('--dim', '#8a93a2');
     ctx.font = '9px sans-serif';
     ctx.fillText(String(series.max), 12, 9);
     ctx.fillText(String(series.min), 12, height - 2);

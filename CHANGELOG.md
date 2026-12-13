@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.14.276 — 2026-12-13
+
+- Keep the race panel light in every race state: waiting, paused, stopped and folded. One `data-race` marker replaces the typing-state selectors, so the card cannot turn black before the first key or after a stop.
+- Keep the garage paper skin light: header, controls, rows and grip no longer use dark fills. A light theme now reads as a light card on every page.
+- Add a last-ten form strip to Live: one flat bar per saved race, a dashed target line and a count of races on target. A race without a saved WPM stays a gap.
+- Wait for the claim button with a MutationObserver. Press one button node once, retry after the retry window, and read millisecond cooldowns as milliseconds.
+- Add panel and claim rows to Check my setup. The target stays 196 on a 230 WPM account and the ceiling stays 199.92.
+- Test the race skin in every state, the garage paper skin, the form strip geometry and the new setup rows.
+
 ## 8.14.275 — 2026-12-13
 
 - Keep the race number in the panel header when the panel is folded. It shows the same count as the Live fact.

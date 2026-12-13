@@ -1194,11 +1194,11 @@
     // day. Everything is scheduled from localStorage, so a reload cannot spam it.
     const BOX_NEXT = 'ntQueue:boxNextAt';
     const BOX_LAST = 'ntQueue:boxLastAt';
-    const BOX_TRY = 'ntQueue:boxTriedAt';
+    const BOX_TRY = BOX_STATE_TRY;
     // Time of the last failed attempt: a button the site left in the DOM
     // is not pressed again on the same page (it was an "already
     // checked" loop every 45 s), but it is on the next visit.
-    const BOX_FAIL = 'ntQueue:boxFailAt';
+    const BOX_FAIL = BOX_STATE_FAIL;
 
     let boxTimer = null;
     let boxHandling = false;         // one handleMysteryBox() owns the current tick
@@ -1401,6 +1401,14 @@
         return;
       }
 
+      // The same node can reach this path twice (a panel press and a queue
+      // tick). The stamp keeps the side effect to one press per node while the
+      // card stays in the DOM. It is a plain expando, not site markup.
+      const pressedAt = Number(button.__ntaPressAt) || 0;
+      if (pressedAt && Date.now() - pressedAt < CONFIG.mysteryBox.minGapMs) {
+        claimTrace('skip click: same button pressed recently');
+        return;
+      }
       const delay = humanDelay(CONFIG.mysteryBox.delayMs);
       claimTrace('click scheduled', button && button.textContent ? normalize(button.textContent) : 'button');
 
@@ -1422,6 +1430,7 @@
             return false;
           }
           boxStore.set(BOX_TRY, Date.now());
+          button.__ntaPressAt = Date.now();
           claimTrace('press click', button.textContent ? normalize(button.textContent) : 'button');
           dispatchClick(button);
           return true;
@@ -1682,10 +1691,13 @@
         // repaint it) is not a new box: without this it was pressed again at
         // 45 s and the site answered "already checked" all day.
         if (lastClaim && now - lastClaim < CONFIG.mysteryBox.claimSettleMs) return false;
-        // A failed attempt on this same page already has a site answer;
-        // the next visit tries it again and the panel button forces it.
+        // A failed attempt has a site answer, but it must not block the page
+        // forever: after the retry window the queue tries again, and the panel
+        // button forces an attempt at any time. The old check compared the
+        // failure with PAGE_AT, so one bad press needed a reload.
         const lastFail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
-        if (lastFail > 0 && lastFail >= PAGE_AT && !boxForcePending()) return false;
+        if (boxFailHolds(lastFail, now, CONFIG.mysteryBox.retryAfterErrorMs)
+          && !boxForcePending()) return false;
 
         const acted = await runTabAction('mystery box', () => {
           claimTrace('action', boxDue());

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.275
+// @version      8.14.276
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.275';
+  const VERSION = '8.14.276';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1814,7 +1814,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     // read as "N seconds from now" on every beat and block the box forever.
     if (epochOnly && n <= 1e9) return { wait: fallbackMs, raw: value, bad: 'not-epoch' };
 
-    const wait = n > 1e9 ? n * 1000 - Date.now() : n * 1000;
+    // Epoch seconds (about 1.8e9 in 2026) and epoch milliseconds (about
+    // 1.8e12) are both accepted. A millisecond value was multiplied by 1000
+    // before, read as "too far" and left the box blocked for a day.
+    const wait = n > 1e12
+      ? n - Date.now()
+      : n > 1e9 ? n * 1000 - Date.now() : n * 1000;
     if (wait > 48 * 3600000) return { wait: fallbackMs, raw: value, bad: 'too-far' };
     if (wait <= 0) {
       return pastMeansReady
@@ -1860,6 +1865,19 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Requested claim (panel button) that could not be pressed yet. While it
   // lasts, the box counts as ready even if the local estimate says no: a failed
   // attempt left a 30 min wait with the box right there.
+  // Time of the last press attempt, saved so the panel can say "claiming"
+  // while the site answers. It is also the key the queue uses for its gap.
+  const BOX_STATE_TRY = 'ntQueue:boxTriedAt';
+  const BOX_STATE_FAIL = 'ntQueue:boxFailAt';
+  // A failed attempt on the current page used to block every later attempt
+  // until a reload. It now blocks only for the retry window, so a box that
+  // becomes ready while the page stays open gets its next try. Pure, tested.
+  function boxFailHolds(lastFail, now = Date.now(), retryMs = 0) {
+    const at = Number(lastFail) || 0;
+    const wait = Math.max(0, Number(retryMs) || 0);
+    return at > 0 && now - at < wait;
+  }
+
   const BOX_FORCE = 'ntQueue:boxForceAt';
   function boxForcePending() {
     const at = Number(dayStore.get(BOX_FORCE)) || 0;
@@ -6512,6 +6530,72 @@ All of this only aims at believable statistics. It is your call and your risk.
       })),
       wpmPath: path('wpm'),
       targetPath: path('target'),
+    };
+  }
+
+  // Last-ten form strip for the Live view: one bar per saved race and a dashed
+  // line across the race targets. Pure geometry, so the unit test can check the
+  // scale and the classes without a browser. A bar is green when the race
+  // landed within +-2 wpm of its target, amber above it and red below it.
+  function formStripFrom(rows, width = 300, height = 44, pad = 3, limit = 10) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm)) && Number(row.wpm) > 0)
+      .slice(-Math.max(2, Math.min(20, Math.round(Number(limit) || 10))));
+    const empty = { rows: 0, bars: [], targetPath: '', min: 0, max: 0, avg: 0, on: 0, text: '' };
+    if (list.length < 2) return empty;
+
+    const values = [];
+    for (const row of list) {
+      values.push(Number(row.wpm));
+      if (Number(row.target) > 0) values.push(Number(row.target));
+    }
+    let min = Math.floor(Math.min(...values) - 3);
+    let max = Math.ceil(Math.max(...values) + 3);
+    if (max - min < 6) {
+      const middle = (min + max) / 2;
+      min = Math.floor(middle - 3);
+      max = Math.ceil(middle + 3);
+    }
+    const w = Math.max(80, Number(width) || 300);
+    const h = Math.max(24, Number(height) || 44);
+    const p = Math.max(2, Math.min(12, Number(pad) || 3));
+    const span = max - min || 1;
+    const gap = list.length > 6 ? 1.5 : 2;
+    const barW = Math.max(2, (w - p * 2 - gap * (list.length - 1)) / list.length);
+    const xAt = (index) => p + index * (barW + gap);
+    const yAt = (value) => h - p - ((Number(value) - min) / span) * (h - p * 2);
+    const base = h - p;
+    const bars = list.map((row, index) => {
+      const wpm = Number(row.wpm);
+      const target = Number(row.target) > 0 ? Number(row.target) : null;
+      const y = yAt(wpm);
+      const diff = target === null ? null : wpm - target;
+      return {
+        x: xAt(index),
+        y,
+        w: barW,
+        h: Math.max(1, base - y),
+        value: wpm,
+        target,
+        state: diff === null ? 'plain' : Math.abs(diff) <= 2 ? 'on' : diff < 0 ? 'below' : 'above',
+      };
+    });
+    const targetPath = list.map((row, index) => {
+      const target = Number(row.target);
+      if (!(target > 0)) return null;
+      return `${(xAt(index) + barW / 2).toFixed(1)},${yAt(target).toFixed(1)}`;
+    }).filter(Boolean).join(' ');
+    const avg = Math.round(list.reduce((sum, row) => sum + Number(row.wpm), 0) / list.length);
+    const on = bars.filter((bar) => bar.state === 'on').length;
+    return {
+      rows: list.length,
+      bars,
+      targetPath,
+      min,
+      max,
+      avg,
+      on,
+      text: `last ${list.length} · avg ${avg} wpm · ${on} on target`,
     };
   }
 
@@ -12772,6 +12856,16 @@ function dayCurveAt(at = Date.now()) {
         ok: input.storageOk !== false,
         detail: input.storageText || 'local storage available',
       },
+      {
+        key: 'panel',
+        ok: input.panelOk !== false,
+        detail: input.panelText || 'mounted',
+      },
+      {
+        key: 'claim',
+        ok: input.claimOk !== false,
+        detail: input.claimText || 'on · no claim yet',
+      },
     ];
     const failed = rows.filter((row) => !row.ok);
     return {
@@ -12796,6 +12890,11 @@ function dayCurveAt(at = Date.now()) {
     const accountText = accountStats
       ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
       : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
+    const boxLast = Number(disk.get(BOX_STATE_LAST, 0)) || 0;
+    const boxFail = Number(disk.get(BOX_STATE_FAIL, 0)) || 0;
+    const claimOn = CONFIG.mysteryBox.enabled === true;
+    const claimFailed = claimOn && boxFail > boxLast
+      && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
     const result = setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
@@ -12806,6 +12905,12 @@ function dayCurveAt(at = Date.now()) {
       afkText: backgroundFarm() ? `${afk.state} · ${keep.label}` : 'visible-only',
       storageOk: true,
       storageText: 'local settings readable',
+      panelOk: Boolean(panel.root && panel.root.isConnected),
+      panelText: panel.root && panel.root.isConnected ? 'mounted' : 'not mounted',
+      claimOk: !claimFailed,
+      claimText: !claimOn ? 'off'
+        : claimFailed ? 'on · last attempt failed; retry later'
+          : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
     });
     setupCheckNote = result.note;
     setupCheckAt = Date.now();
@@ -15910,6 +16015,7 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-standby="1"] .guard-row b { color: var(--info); }
         .panel[data-box="ready"] .box-row b { color: var(--acc); }
         .panel[data-box="waiting"] .box-row b { color: var(--dim); }
+        .panel[data-box="claiming"] .box-row b { color: var(--info); }
         .today-row b { color: var(--acc); }
         .today-row b[data-good="0"] { color: var(--warn); }
 
@@ -16662,10 +16768,25 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .account-card .acct-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .v-stats .account-card .acct-metrics > div {  }
 
-        /* Race skin: light ink on warm paper while a race runs. The site
-         * theme and the saved panel theme can be dark, so this rule does not
-         * depend on data-theme. It stays flat: no gradient, glow or shadow. */
-        .panel:is([data-state="running"], [data-state="paused"]) {
+        /* Last-ten form strip: one bar per saved race, one dashed target line.
+         * Flat marks only. The bar colour comes from the theme, so the chart
+         * works on paper and on the dark garage panels. */
+        .form-strip { margin: 0 2px 8px; }
+        .form-strip[hidden] { display: none !important; }
+        .form-strip svg { display: block; width: 100%; height: 44px; overflow: visible; }
+        .form-bar { fill: var(--line-strong); }
+        .form-bar[data-state="on"] { fill: var(--acc); }
+        .form-bar[data-state="above"] { fill: var(--warn); }
+        .form-bar[data-state="below"] { fill: var(--bad); }
+        .form-target { fill: none; stroke: var(--dim); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+        .form-note { margin-top: 2px; font: 500 9.5px/1.3 var(--font-ui); color: var(--dim); }
+
+        /* Race skin: light ink on warm paper in every state of the race frame.
+         * The large panel exists only inside /race, so waiting, paused, stopped
+         * and folded all use the same light palette. The site theme and the
+         * saved garage theme can be dark; this rule does not read data-theme.
+         * It stays flat: no gradient, glow or shadow. */
+        .panel[data-race="1"] {
           color-scheme: light;
           --acc: #2f6b4f;
           --acc-2: #23553e;
@@ -16690,35 +16811,35 @@ function dayCurveAt(at = Date.now()) {
           background: #f7f5ef !important;
           border-color: #d9d5c9 !important;
         }
-        .panel:is([data-state="running"], [data-state="paused"]) *,
-        .panel:is([data-state="running"], [data-state="paused"]) *::before,
-        .panel:is([data-state="running"], [data-state="paused"]) *::after {
+        .panel[data-race="1"] *,
+        .panel[data-race="1"] *::before,
+        .panel[data-race="1"] *::after {
           filter: none !important;
         }
-        .panel:is([data-state="running"], [data-state="paused"])::after,
-        .panel:is([data-state="running"], [data-state="paused"]) .head::before,
-        .panel:is([data-state="running"], [data-state="paused"]) .head .dot::after,
-        .panel:is([data-state="running"], [data-state="paused"]) .ghost,
-        .panel:is([data-state="running"], [data-state="paused"]) .prog::after,
-        .panel:is([data-state="running"], [data-state="paused"]) .race-line::after { display: none !important; }
-        .panel:is([data-state="running"], [data-state="paused"]) .mark,
-        .panel:is([data-state="running"], [data-state="paused"]) .grip,
-        .panel:is([data-state="running"], [data-state="paused"]) .context-banner,
-        .panel:is([data-state="running"], [data-state="paused"]) .prog i,
-        .panel:is([data-state="running"], [data-state="paused"]) .race-line i { background-image: none !important; }
-        .panel:is([data-state="running"], [data-state="paused"]) .mark { background: var(--acc-dim); }
-        .panel:is([data-state="running"], [data-state="paused"]) .grip { background: var(--line-strong); }
-        .panel:is([data-state="running"], [data-state="paused"]) .context-banner { background: #f4f2eb; }
-        .panel:is([data-state="running"], [data-state="paused"]) .prog i,
-        .panel:is([data-state="running"], [data-state="paused"]) .race-line i { background: var(--acc); }
-        .panel:is([data-state="running"], [data-state="paused"]) .card { background: #fff; border-color: var(--line); }
-        .panel:is([data-state="running"], [data-state="paused"]) .hg { background: #fff; border-color: var(--line); }
-        .panel:is([data-state="running"], [data-state="paused"]) .hg b,
-        .panel:is([data-state="running"], [data-state="paused"]) .hg-live b { color: var(--ink); }
-        .panel:is([data-state="running"], [data-state="paused"]) .rail { background: #faf9f4; }
-        .panel:is([data-state="running"], [data-state="paused"]) .row .num,
-        .panel:is([data-state="running"], [data-state="paused"]) .tune-search { background: #f5f3ec; }
-        .panel:is([data-state="running"], [data-state="paused"])[data-collapsed="true"] { background: #f7f5ef !important; }
+        .panel[data-race="1"]::after,
+        .panel[data-race="1"] .head::before,
+        .panel[data-race="1"] .head .dot::after,
+        .panel[data-race="1"] .ghost,
+        .panel[data-race="1"] .prog::after,
+        .panel[data-race="1"] .race-line::after { display: none !important; }
+        .panel[data-race="1"] .mark,
+        .panel[data-race="1"] .grip,
+        .panel[data-race="1"] .context-banner,
+        .panel[data-race="1"] .prog i,
+        .panel[data-race="1"] .race-line i { background-image: none !important; }
+        .panel[data-race="1"] .mark { background: var(--acc-dim); }
+        .panel[data-race="1"] .grip { background: var(--line-strong); }
+        .panel[data-race="1"] .context-banner { background: #f4f2eb; }
+        .panel[data-race="1"] .prog i,
+        .panel[data-race="1"] .race-line i { background: var(--acc); }
+        .panel[data-race="1"] .card { background: #fff; border-color: var(--line); }
+        .panel[data-race="1"] .hg { background: #fff; border-color: var(--line); }
+        .panel[data-race="1"] .hg b,
+        .panel[data-race="1"] .hg-live b { color: var(--ink); }
+        .panel[data-race="1"] .rail { background: #faf9f4; }
+        .panel[data-race="1"] .row .num,
+        .panel[data-race="1"] .tune-search { background: #f5f3ec; }
+        .panel[data-race="1"][data-collapsed="true"] { background: #f7f5ef !important; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -16846,6 +16967,11 @@ function dayCurveAt(at = Date.now()) {
       dq: pick('[data-field="dq"]'),
       status: pick('[data-field="status"]'),
 
+      formWrap: pick('[data-field="formWrap"]'),
+      formChart: pick('[data-field="formChart"]'),
+      formBars: pick('[data-field="formBars"]'),
+      formTarget: pick('[data-field="formTarget"]'),
+      formNote: pick('[data-field="formNote"]'),
       history: pick('[data-field="history"]'),
       historyChart: pick('[data-field="historyChart"]'),
       historyChartKey: pick('[data-field="historyChartKey"]'),
@@ -19013,6 +19139,53 @@ function dayCurveAt(at = Date.now()) {
 
   // The first screen: five numbers and the race counts. It reads the values the
   // panel already painted, so the big line cannot disagree with the rows.
+  // Live form strip: the last ten saved races as flat bars with their target
+  // line. It repaints only when a race is added or the last row changes, not
+  // on every 1-2 s panel beat.
+  let formPaintEl = null;
+  let formPaintKey = '';
+  function paintFormStrip() {
+    if (!panel.refs || !panel.refs.formWrap) return;
+    const wrap = panel.refs.formWrap;
+    const list = Array.isArray(raceHistory) ? raceHistory : [];
+    const last = list.length ? list[list.length - 1] : null;
+    const key = `${list.length}:${last ? Number(last.at) || 0 : 0}:${last ? Number(last.wpm) || 0 : 0}:${last ? Number(last.place) || 0 : 0}`;
+    if (wrap === formPaintEl && key === formPaintKey) return;
+    formPaintEl = wrap;
+    formPaintKey = key;
+
+    const series = formStripFrom(list, 300, 44, 3);
+    wrap.hidden = series.rows < 2;
+    if (series.rows < 2) {
+      if (panel.refs.formBars) panel.refs.formBars.replaceChildren();
+      if (panel.refs.formTarget) panel.refs.formTarget.setAttribute('points', '');
+      setText(panel.refs.formNote, '');
+      return;
+    }
+
+    const chart = panel.refs.formChart;
+    const bars = panel.refs.formBars;
+    if (!chart || !bars) return;
+    const doc = bars.ownerDocument;
+    const NS = 'http://www.w3.org/2000/svg';
+    const nodes = series.bars.map((bar) => {
+      const rect = doc.createElementNS(NS, 'rect');
+      rect.setAttribute('class', 'form-bar');
+      rect.dataset.state = bar.state;
+      rect.setAttribute('x', bar.x.toFixed(2));
+      rect.setAttribute('y', bar.y.toFixed(2));
+      rect.setAttribute('width', bar.w.toFixed(2));
+      rect.setAttribute('height', bar.h.toFixed(2));
+      rect.setAttribute('rx', '1');
+      return rect;
+    });
+    bars.replaceChildren(...nodes);
+    if (panel.refs.formTarget) panel.refs.formTarget.setAttribute('points', series.targetPath);
+    setText(panel.refs.formNote, series.text);
+    setTitle(wrap, `Last ${series.rows} races: average ${series.avg} wpm, ${series.on} within 2 wpm of the target. The dashed line is each race target.`);
+    chart.setAttribute('aria-label', `Last ${series.rows} races: average ${series.avg} wpm, ${series.on} on target. Bars show real WPM; the dashed line is the target of each race.`);
+  }
+
   function paintHeroSummary() {
     if (!panel.refs || !panel.refs.heroLive) return;
     const live = panel.refs.live ? panel.refs.live.textContent : '—';
@@ -19191,6 +19364,12 @@ function dayCurveAt(at = Date.now()) {
       }
     }
 
+    // The light race skin belongs to the race route, not to the typing state:
+    // waiting, paused, stopped and folded all stay readable. The garage keeps
+    // the saved theme, including its paper skin.
+    const raceFlag = /^\/race(?:\/|$)/.test(location.pathname) ? '1' : '0';
+    if (panel.root.dataset.race !== raceFlag) panel.root.dataset.race = raceFlag;
+
     const breaking = session.breakUntil > Date.now();
     const state = breaking ? 'break' : session.paused ? 'paused' : (session.typing ? 'running' : 'waiting');
     if (panel.root.dataset.state !== state) panel.root.dataset.state = state;
@@ -19267,6 +19446,7 @@ function dayCurveAt(at = Date.now()) {
     paintLiveNumbers(measured, wpm, acc, siteSourced);
     paintRaceFocus(measured, wpm, acc);
     paintRhythm();
+    paintFormStrip();
     setText(panel.refs.session, `${profile.wpmSession}/${profile.wpm.length}`);
     setText(panel.refs.races, session.raceLimit
       ? `${session.races} / ${session.raceLimit}`
@@ -19566,8 +19746,17 @@ function dayCurveAt(at = Date.now()) {
       if (key) key.style.display = 'none';
       return;
     }
+    // The chart reads the skin colours, so a light Paper panel is not a white
+    // grid on white paper. `Color` values arrive as computed strings; a missing
+    // variable falls back to the old dark palette.
+    const css = typeof getComputedStyle === 'function'
+      ? getComputedStyle(canvas) : null;
+    const varColor = (name, fallback) => {
+      const value = css ? String(css.getPropertyValue(name) || '').trim() : '';
+      return value || fallback;
+    };
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255,255,255,.10)';
+    ctx.strokeStyle = varColor('--line', 'rgba(255,255,255,.10)');
     for (let i = 0; i < 3; i += 1) {
       const y = 12 + (i * (height - 24)) / 2;
       ctx.beginPath();
@@ -19576,17 +19765,17 @@ function dayCurveAt(at = Date.now()) {
       ctx.stroke();
     }
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#7cc7ff';
+    ctx.strokeStyle = varColor('--acc', '#7cc7ff');
     ctx.beginPath();
     ctx.stroke(new Path2D(series.wpmPath));
     if (series.targetPath) {
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = '#8a93a2';
+      ctx.strokeStyle = varColor('--dim', '#8a93a2');
       ctx.stroke(new Path2D(series.targetPath));
       ctx.restore();
     }
-    ctx.fillStyle = '#8a93a2';
+    ctx.fillStyle = varColor('--dim', '#8a93a2');
     ctx.font = '9px sans-serif';
     ctx.fillText(String(series.max), 12, 9);
     ctx.fillText(String(series.min), 12, height - 2);
@@ -19806,20 +19995,31 @@ function dayCurveAt(at = Date.now()) {
     const boxReadyAt = Number(disk.get(BOX_STATE_READY, 0)) || 0;
     const boxSettled = boxLast && Date.now() - boxLast < CONFIG.mysteryBox.claimSettleMs;
     const boxReadySynced = boxReadyAt > 0 && Date.now() - boxReadyAt < BOX_STATE_READY_MS && !boxSettled;
+    // A press sent in the last 90 s is still waiting for the site modal. The
+    // row says "claiming" instead of "ready now", so a second press is not
+    // invited while the first one is in flight.
+    const boxTryAt = Number(disk.get(BOX_STATE_TRY, 0)) || 0;
+    const boxTrying = boxTryAt > 0 && Date.now() - boxTryAt < 90000
+      && (!boxLast || boxTryAt > boxLast) && !boxSettled;
 
     if (panel.refs.boxRow) {
-      setDisplay(panel.refs.boxRow, Boolean(boxLast || saneBoxNext || siteBoxAt || boxReadySynced));
+      setDisplay(panel.refs.boxRow, Boolean(boxLast || saneBoxNext || siteBoxAt || boxReadySynced || boxTrying));
 
       // The tooltip has the last complete claim (prize and time): it is the only
       // place it fits without loading the row.
       const last = boxLog[0];
-      setTitle(panel.refs.boxRow, boxReadySynced
+      setTitle(panel.refs.boxRow, boxTrying
+        ? `Claim press sent ${elapsedText(boxTryAt)}; waiting for the site answer.${last ? ` Last claim: ${last.text} · ${elapsedText(last.at)}.` : ''}`
+        : boxReadySynced
         ? `Claim Now! seen in the garage; the box is ready.${last ? ` Last claim: ${last.text} · ${elapsedText(last.at)}.` : ''}`
         : (last
           ? `Last claim: ${last.text} · ${elapsedText(last.at)}${boxLog.length > 1 ? ` · ${boxLog.length} recorded` : ''}`
           : 'Daily Mystery Box in the garage'));
       let boxState = 'ready';
-      if (boxReadySynced) {
+      if (boxTrying) {
+        boxState = 'claiming';
+        setText(panel.refs.box, 'claiming…');
+      } else if (boxReadySynced) {
         setText(panel.refs.box, 'ready now');
       } else if (siteBoxAt > Date.now()) {
         boxState = 'waiting';
@@ -20502,7 +20702,7 @@ function dayCurveAt(at = Date.now()) {
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -20576,6 +20776,13 @@ function dayCurveAt(at = Date.now()) {
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
+                <div class="form-strip" data-field="formWrap" hidden>
+                  <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
+                    <g data-field="formBars"></g>
+                    <polyline class="form-target" data-field="formTarget" points=""></polyline>
+                  </svg>
+                  <div class="form-note" data-field="formNote"></div>
+                </div>
                 <div class="live-facts" role="group" aria-label="Race facts: target, race number and state">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
                   <div class="fact"><b data-field="factRaces">#0</b><span>race</span></div>
@@ -21532,16 +21739,43 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     } catch { /* storage blocked */ }
   }
 
+  // The card paints before its gold button. Watch the document and resolve on
+  // the first mutation that brings the button; the timeout is the fallback.
+  // On a document without MutationObserver (a test sandbox) it falls back to a
+  // short recursive timeout, so the same path works everywhere.
   function waitForBoxButton(timeoutMs = 1800) {
     return new Promise((resolve) => {
+      const found = boxButton();
+      if (found) return resolve(found);
+
+      let done = false;
+      let observer = null;
+      let timer = null;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+        if (observer) observer.disconnect();
+        resolve(value || null);
+      };
+      const root = document.documentElement || document.body;
+      if (typeof MutationObserver === 'function' && root) {
+        observer = new MutationObserver(() => {
+          const button = boxButton();
+          if (button) finish(button);
+        });
+        observer.observe(root, { childList: true, subtree: true });
+        timer = setTimeout(() => finish(boxButton()), timeoutMs);
+        return;
+      }
       const started = Date.now();
       const look = () => {
-        const found = boxButton();
-        if (found) return resolve(found);
-        if (Date.now() - started >= timeoutMs) return resolve(null);
-        setTimeout(look, 200);
+        const button = boxButton();
+        if (button) return finish(button);
+        if (Date.now() - started >= timeoutMs) return finish(null);
+        timer = setTimeout(look, 120);
       };
-      look();
+      timer = setTimeout(look, 120);
     });
   }
 
@@ -21964,7 +22198,17 @@ function garagePanelHtml(panelTheme) {
 
           /* The same seven skins again: each shadow root has its own CSS and does
              not inherit the large panel's palette. */
-          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8; }
+          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8;
+            color-scheme: light; border-color: #d9d5c9; }
+          /* The header and the small controls used white-on-dark fills. On the
+             light skin they become solid warm fills, so the panel is readable
+             in every row and the black card is gone. */
+          .p[data-theme="paper"] .h { background: #f4f2eb; }
+          .p[data-theme="paper"] .h:hover { background: #efede4; }
+          .p[data-theme="paper"] .fold,
+          .p[data-theme="paper"] .act.ghost { background: #efece3; }
+          .p[data-theme="paper"] .r { border-bottom-color: #e7e4db; }
+          .p[data-theme="paper"] .grip[data-size]::after { background: #fbfaf6; }
           .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
           .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }
@@ -23327,11 +23571,11 @@ function garagePanelHtml(panelTheme) {
     // day. Everything is scheduled from localStorage, so a reload cannot spam it.
     const BOX_NEXT = 'ntQueue:boxNextAt';
     const BOX_LAST = 'ntQueue:boxLastAt';
-    const BOX_TRY = 'ntQueue:boxTriedAt';
+    const BOX_TRY = BOX_STATE_TRY;
     // Time of the last failed attempt: a button the site left in the DOM
     // is not pressed again on the same page (it was an "already
     // checked" loop every 45 s), but it is on the next visit.
-    const BOX_FAIL = 'ntQueue:boxFailAt';
+    const BOX_FAIL = BOX_STATE_FAIL;
 
     let boxTimer = null;
     let boxHandling = false;         // one handleMysteryBox() owns the current tick
@@ -23534,6 +23778,14 @@ function garagePanelHtml(panelTheme) {
         return;
       }
 
+      // The same node can reach this path twice (a panel press and a queue
+      // tick). The stamp keeps the side effect to one press per node while the
+      // card stays in the DOM. It is a plain expando, not site markup.
+      const pressedAt = Number(button.__ntaPressAt) || 0;
+      if (pressedAt && Date.now() - pressedAt < CONFIG.mysteryBox.minGapMs) {
+        claimTrace('skip click: same button pressed recently');
+        return;
+      }
       const delay = humanDelay(CONFIG.mysteryBox.delayMs);
       claimTrace('click scheduled', button && button.textContent ? normalize(button.textContent) : 'button');
 
@@ -23555,6 +23807,7 @@ function garagePanelHtml(panelTheme) {
             return false;
           }
           boxStore.set(BOX_TRY, Date.now());
+          button.__ntaPressAt = Date.now();
           claimTrace('press click', button.textContent ? normalize(button.textContent) : 'button');
           dispatchClick(button);
           return true;
@@ -23815,10 +24068,13 @@ function garagePanelHtml(panelTheme) {
         // repaint it) is not a new box: without this it was pressed again at
         // 45 s and the site answered "already checked" all day.
         if (lastClaim && now - lastClaim < CONFIG.mysteryBox.claimSettleMs) return false;
-        // A failed attempt on this same page already has a site answer;
-        // the next visit tries it again and the panel button forces it.
+        // A failed attempt has a site answer, but it must not block the page
+        // forever: after the retry window the queue tries again, and the panel
+        // button forces an attempt at any time. The old check compared the
+        // failure with PAGE_AT, so one bad press needed a reload.
         const lastFail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
-        if (lastFail > 0 && lastFail >= PAGE_AT && !boxForcePending()) return false;
+        if (boxFailHolds(lastFail, now, CONFIG.mysteryBox.retryAfterErrorMs)
+          && !boxForcePending()) return false;
 
         const acted = await runTabAction('mystery box', () => {
           claimTrace('action', boxDue());

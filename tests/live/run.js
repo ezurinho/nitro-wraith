@@ -1126,6 +1126,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const panel = s.querySelector('.panel');
+    // The race skin is always paper; the theme gallery belongs to the other
+    // panel states. Clear the marker for this read only.
+    panel.dataset.race = '0';
     const read = (name) => {
       s.querySelector('[data-theme-btn="' + name + '"]').click();
       const cs = w.getComputedStyle(panel);
@@ -1403,6 +1406,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     s.querySelector('[data-theme-btn="rgb"]').click();
     await new Promise((r) => setTimeout(r, 250));
     const panel = s.querySelector('.panel');
+    panel.dataset.race = '0';
     const h1 = w.getComputedStyle(panel).getPropertyValue('--nt-hue').trim();
     const a1 = w.getComputedStyle(panel).getPropertyValue('--acc').trim();
     await new Promise((r) => setTimeout(r, 900));
@@ -1473,6 +1477,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const panel = s.querySelector('.panel');
+    panel.dataset.race = '0';
     const density = s.querySelector('[data-field="panelDensity"]');
     const scale = s.querySelector('[data-field="panelScale"]');
     const contrast = s.querySelector('[data-visual-toggle="highContrast"]');

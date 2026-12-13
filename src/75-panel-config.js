@@ -198,6 +198,16 @@
         ok: input.storageOk !== false,
         detail: input.storageText || 'local storage available',
       },
+      {
+        key: 'panel',
+        ok: input.panelOk !== false,
+        detail: input.panelText || 'mounted',
+      },
+      {
+        key: 'claim',
+        ok: input.claimOk !== false,
+        detail: input.claimText || 'on · no claim yet',
+      },
     ];
     const failed = rows.filter((row) => !row.ok);
     return {
@@ -222,6 +232,11 @@
     const accountText = accountStats
       ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
       : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
+    const boxLast = Number(disk.get(BOX_STATE_LAST, 0)) || 0;
+    const boxFail = Number(disk.get(BOX_STATE_FAIL, 0)) || 0;
+    const claimOn = CONFIG.mysteryBox.enabled === true;
+    const claimFailed = claimOn && boxFail > boxLast
+      && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
     const result = setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
@@ -232,6 +247,12 @@
       afkText: backgroundFarm() ? `${afk.state} · ${keep.label}` : 'visible-only',
       storageOk: true,
       storageText: 'local settings readable',
+      panelOk: Boolean(panel.root && panel.root.isConnected),
+      panelText: panel.root && panel.root.isConnected ? 'mounted' : 'not mounted',
+      claimOk: !claimFailed,
+      claimText: !claimOn ? 'off'
+        : claimFailed ? 'on · last attempt failed; retry later'
+          : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
     });
     setupCheckNote = result.note;
     setupCheckAt = Date.now();

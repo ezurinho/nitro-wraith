@@ -461,6 +461,53 @@
 
   // The first screen: five numbers and the race counts. It reads the values the
   // panel already painted, so the big line cannot disagree with the rows.
+  // Live form strip: the last ten saved races as flat bars with their target
+  // line. It repaints only when a race is added or the last row changes, not
+  // on every 1-2 s panel beat.
+  let formPaintEl = null;
+  let formPaintKey = '';
+  function paintFormStrip() {
+    if (!panel.refs || !panel.refs.formWrap) return;
+    const wrap = panel.refs.formWrap;
+    const list = Array.isArray(raceHistory) ? raceHistory : [];
+    const last = list.length ? list[list.length - 1] : null;
+    const key = `${list.length}:${last ? Number(last.at) || 0 : 0}:${last ? Number(last.wpm) || 0 : 0}:${last ? Number(last.place) || 0 : 0}`;
+    if (wrap === formPaintEl && key === formPaintKey) return;
+    formPaintEl = wrap;
+    formPaintKey = key;
+
+    const series = formStripFrom(list, 300, 44, 3);
+    wrap.hidden = series.rows < 2;
+    if (series.rows < 2) {
+      if (panel.refs.formBars) panel.refs.formBars.replaceChildren();
+      if (panel.refs.formTarget) panel.refs.formTarget.setAttribute('points', '');
+      setText(panel.refs.formNote, '');
+      return;
+    }
+
+    const chart = panel.refs.formChart;
+    const bars = panel.refs.formBars;
+    if (!chart || !bars) return;
+    const doc = bars.ownerDocument;
+    const NS = 'http://www.w3.org/2000/svg';
+    const nodes = series.bars.map((bar) => {
+      const rect = doc.createElementNS(NS, 'rect');
+      rect.setAttribute('class', 'form-bar');
+      rect.dataset.state = bar.state;
+      rect.setAttribute('x', bar.x.toFixed(2));
+      rect.setAttribute('y', bar.y.toFixed(2));
+      rect.setAttribute('width', bar.w.toFixed(2));
+      rect.setAttribute('height', bar.h.toFixed(2));
+      rect.setAttribute('rx', '1');
+      return rect;
+    });
+    bars.replaceChildren(...nodes);
+    if (panel.refs.formTarget) panel.refs.formTarget.setAttribute('points', series.targetPath);
+    setText(panel.refs.formNote, series.text);
+    setTitle(wrap, `Last ${series.rows} races: average ${series.avg} wpm, ${series.on} within 2 wpm of the target. The dashed line is each race target.`);
+    chart.setAttribute('aria-label', `Last ${series.rows} races: average ${series.avg} wpm, ${series.on} on target. Bars show real WPM; the dashed line is the target of each race.`);
+  }
+
   function paintHeroSummary() {
     if (!panel.refs || !panel.refs.heroLive) return;
     const live = panel.refs.live ? panel.refs.live.textContent : '—';
