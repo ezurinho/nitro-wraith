@@ -334,8 +334,11 @@ async function captureGarageStates(cdp, appUrl) {
       progress: 34, xp: 76701, currentXp: 70000, nextXp: 90000,
       endsAt: now + 27 * 86400000, endsText: 'Nov 29',
     }));
+    // A fresh check state keeps the update row still for the whole capture.
+    // A one-minute-old stamp could age out during the run and start a network
+    // check that the fixture cannot answer, which made two shots flaky.
     localStorage.setItem('nta:update', JSON.stringify({
-      at: now - 60000, status: 200, latest: version, via: 'gist',
+      at: now, status: 200, latest: version, via: 'gist',
     }));
     localStorage.setItem('ntQueue:todayPart:visual', JSON.stringify({
       date: todayKey, races: 128, sumWpm: 14080, sumTarget: 14080,
@@ -642,7 +645,7 @@ async function capturePanelThemes(cdp, appUrl) {
     localStorage.setItem('autoTyperCalibrationAt', String(now - 60000));
       localStorage.setItem('autoTyperCalibrationVersion', version);
       localStorage.setItem('nta:update', JSON.stringify({
-        at: now - 60000, status: 200, latest: version, via: 'gist',
+        at: now, status: 200, latest: version, via: 'gist',
       }));
       localStorage.setItem('autoTyperAccDeltas', JSON.stringify([0.3, -0.2, 0.1]));
       localStorage.removeItem('nta:afkFreeze');
