@@ -1179,7 +1179,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return {
       live: t('heroLive'), avg: t('heroAvg'), target: t('heroTarget'),
       band: t('heroBand'), acc: t('heroAcc'), today: t('racesToday'), week: t('racesWeek'),
-      streak: t('racesStreak'), race: t('factRaces'), state: t('factState'),
+      streak: t('racesStreak'), race: t('factRaces'), head: t('headRaces'), state: t('factState'),
       racesVisible: s.querySelector('.races-line').getBoundingClientRect().height > 0,
       factsVisible: Boolean(facts && facts.getBoundingClientRect().height > 0),
       avgHidden: w.getComputedStyle(s.querySelector('.hg-avg')).display === 'none',
@@ -1199,6 +1199,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     heroSummary.factsVisible === true
       && heroSummary.avgHidden === true && heroSummary.bandHidden === true
       && /^#\d+$/.test(heroSummary.race)
+      && (heroSummary.head === heroSummary.race
+        || (heroSummary.race === '#0' && heroSummary.head === ''))
       && /^(idle|racing|paused|break|stopped)$/.test(heroSummary.state)
       && heroSummary.raceHit === 'nt-autotyper-panel'
       && heroSummary.raceRect && heroSummary.raceRect.width > 20 && heroSummary.raceRect.height > 10,
@@ -7595,7 +7597,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const d = window.__ntaDebug;
       if (!d || typeof d.claimBoxTwice !== 'function') return { has: false };
       const keys = ['ntQueue:boxNextAt', 'ntQueue:boxTriedAt', 'ntQueue:boxLastAt',
-        'ntQueue:boxFailAt', 'ntQueue:boxReadyAt', 'ntQueue:claimTraceLog'];
+        'ntQueue:boxFailAt', 'ntQueue:boxReadyAt', 'ntQueue:boxForceAt', 'ntQueue:claimTraceLog'];
       const old = {};
       for (const key of keys) old[key] = localStorage.getItem(key);
       const oldTrace = localStorage.getItem('nta:claimTrace');
@@ -7613,7 +7615,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       card.appendChild(button);
       document.body.appendChild(card);
       try {
-        d.claimBoxTwice();
+        if (d.claimTabLeaseAtomic) await d.claimTabLeaseAtomic('claim test', true);
+        const before = d.claimProbe ? d.claimProbe() : null;
+        const results = await d.claimBoxTwice();
         await new Promise((resolve) => setTimeout(resolve, 3400));
         const trace = JSON.parse(localStorage.getItem('ntQueue:claimTraceLog') || '[]')
           .map((item) => String(item.line || ''));
@@ -7623,6 +7627,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
           presses: trace.filter((line) => /^press click\b/.test(line)).length,
           scheduled: trace.filter((line) => /^click scheduled\b/.test(line)).length,
           skips: trace.filter((line) => /^skip\b/.test(line)).length,
+          before, results,
+          probe: d.claimProbe ? d.claimProbe() : null,
+          lines: trace.slice(-12),
         };
       } finally {
         card.remove();
@@ -7634,7 +7641,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         else localStorage.setItem('nta:claimTrace', oldTrace);
         if (d.garagePaint) d.garagePaint();
       }
-    })()`);
+    })()`, true);
     check('two simultaneous claim ticks press the site button once',
       claimOnce.has === true && claimOnce.clicks === 1
         && claimOnce.presses === 1 && claimOnce.scheduled === 1

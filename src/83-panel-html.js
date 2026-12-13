@@ -22,6 +22,7 @@
             <b class="title" data-field="title">NITRO WRAITH</b>
             <span class="sub">human pace · <b data-field="ver">v${VERSION}</b></span>
           </span>
+          <span class="race-badge" data-field="headRaces" hidden title="Race number; it stays in the header when the panel is folded">#0</span>
           <a class="ghlink" href="${UPDATE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" hidden title="Download the latest NITRO WRAITH userscript from GitHub" aria-label="Download the latest NITRO WRAITH userscript from GitHub">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
           </a>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.275 — 2026-12-13
+
+- Keep the race number in the panel header when the panel is folded. It shows the same count as the Live fact.
+- Align the script version constant with the userscript header; the panel used to print one patch behind the release.
+- Re-run the browser checks for the first screen and the one-claim path.
+
 ## 8.14.274 — 2026-12-13
 
 - Make the race panel readable in one look: site WPM, accuracy, target, race number and state stay visible. The panel no longer covers the race number.

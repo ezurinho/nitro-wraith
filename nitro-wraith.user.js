@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.274
+// @version      8.14.275
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.273';
+  const VERSION = '8.14.275';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -12737,6 +12737,14 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
+  // Header race badge: one short string for the panel head. It uses the same
+  // count as the Live fact, so folding the panel does not hide the race number.
+  // Pure, so the test can check it without a browser.
+  function raceBadgeText(races, typing, endedAt) {
+    const count = Math.max(0, Number(races) || 0) + (typing && !endedAt ? 1 : 0);
+    return count > 0 ? `#${count}` : '';
+  }
+
   // Health center: a summary that says WHAT to review without forcing you to
   // read all of TUNE. It does not create a "healthy" state if calibration or
   // the update is missing.
@@ -15560,6 +15568,10 @@ function dayCurveAt(at = Date.now()) {
         .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 12.5px/1.15 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--ink);  }
         .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; font: 600 9px/1 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--dim-2); }
         .sub b { color: var(--acc); font-weight: 700; }
+        /* Race number in the header: the same number as the Live fact, visible
+           when the panel is folded. Flat fill, one pixel border. */
+        .race-badge { flex: none; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: rgba(255, 255, 255, .04); font: 800 10px/1 var(--font-ui); letter-spacing: .04em; }
+        .panel[data-collapsed="true"] .race-badge { padding: 3px 5px; font-size: 9px; }
 
         .who { display: none; }
         .ghlink { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 7px; text-decoration: none; font: 800 9px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--acc-2); background: var(--acc-dim); border: 1px solid var(--line-strong); transition: color .15s ease, background .15s ease, border-color .15s ease; }
@@ -16859,6 +16871,7 @@ function dayCurveAt(at = Date.now()) {
       // --- v7 redesign: rail, header, settings and status bar ---
       title: pick('[data-field="title"]'),
       ver: pick('[data-field="ver"]'),
+      headRaces: pick('[data-field="headRaces"]'),
       update: pick('.ghlink'),
       rail: pick('.rail'),
       views: pick('.views'),
@@ -19241,7 +19254,12 @@ function dayCurveAt(at = Date.now()) {
         : session.paused ? 'paused'
           : (session.typing && !session.endedAt ? 'racing' : 'idle');
     setText(panel.refs.factTarget, String(raceWpm()));
-    setText(panel.refs.factRaces, `#${Math.max(0, Number(session.races) || 0) + (session.typing && !session.endedAt ? 1 : 0)}`);
+    const raceText = raceBadgeText(session.races, session.typing, session.endedAt);
+    setText(panel.refs.factRaces, raceText || '#0');
+    if (panel.refs.headRaces) {
+      setText(panel.refs.headRaces, raceText);
+      setDisplay(panel.refs.headRaces, Boolean(raceText));
+    }
     setText(panel.refs.factState, runState);
     // The two big numbers pulse when they really change (integer part), which is
     // what you look at during the race. The same painting runs at 4 Hz between full
@@ -20494,6 +20512,7 @@ function dayCurveAt(at = Date.now()) {
             <b class="title" data-field="title">NITRO WRAITH</b>
             <span class="sub">human pace · <b data-field="ver">v${VERSION}</b></span>
           </span>
+          <span class="race-badge" data-field="headRaces" hidden title="Race number; it stays in the header when the panel is folded">#0</span>
           <a class="ghlink" href="${UPDATE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" hidden title="Download the latest NITRO WRAITH userscript from GitHub" aria-label="Download the latest NITRO WRAITH userscript from GitHub">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
           </a>
@@ -23363,7 +23382,26 @@ function garagePanelHtml(panelTheme) {
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
     // Two calls in the same task: the test for one claim, not two presses.
-    window.__ntaDebug.claimBoxTwice = () => Promise.all([handleMysteryBox(), handleMysteryBox()]);
+    // The test starts from a clean due state, so a leftover wait from the
+    // automatic tick cannot hide the single-flight guard.
+    window.__ntaDebug.claimBoxTwice = () => {
+      boxStore.set(BOX_TRY, 0);
+      boxStore.set(BOX_NEXT, 0);
+      boxStore.set(BOX_FAIL, 0);
+      setBoxForce(true);
+      return Promise.all([handleMysteryBox(), handleMysteryBox()]);
+    };
+    // Read-only probe for the same test: it names the guard that said no.
+    window.__ntaDebug.claimProbe = () => ({
+      enabled: CONFIG.mysteryBox.enabled === true,
+      online: onlineNow(),
+      signed: signedIn(),
+      locks: typingLocksAvailable(),
+      due: boxDue(),
+      timer: Boolean(boxTimer),
+      handling: boxHandling,
+      button: Boolean(boxButton()),
+    });
 
     function boxRewardFromModal() {
       const modal = boxModal();
@@ -23469,6 +23507,7 @@ function garagePanelHtml(panelTheme) {
     // garage reward, not a race, and it writes nothing. `requireArmed`
     // demands it again if enabled in CONFIG.
     function claimBoxByClick(button) {
+      claimTrace('click begin', Boolean(boxTimer), boxApiInFlight);
       // The panel button calls here directly: if the queue already has an
       // attempt running, the second timer would step on the first.
       if (boxTimer || boxApiInFlight) {
@@ -23718,6 +23757,7 @@ function garagePanelHtml(panelTheme) {
     }
 
     async function handleMysteryBoxOnce() {
+      claimTrace('start', location.pathname, Boolean(boxTimer), boxDue());
       if (!CONFIG.mysteryBox.enabled) return false;
       // Without network the attempt only spends the button and leaves an artificial wait.
       if (!onlineNow()) return false;
@@ -23735,6 +23775,7 @@ function garagePanelHtml(panelTheme) {
       // may stay in the DOM for a moment after claiming, so this
       // path respects the same minimum rest as the rest.
       let button = boxButton();
+      claimTrace('button?', Boolean(button));
       // The garage card appears before its gold button on a slow page. Wait
       // once for the real node instead of giving up and coming back in 10 min.
       if (!button && document.querySelector('.mysteryBox.is-here') && !boxTimer) {
@@ -23754,7 +23795,8 @@ function garagePanelHtml(panelTheme) {
         const lastFail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
         if (lastFail > 0 && lastFail >= PAGE_AT && !boxForcePending()) return false;
 
-        return runTabAction('mystery box', () => {
+        const acted = await runTabAction('mystery box', () => {
+          claimTrace('action', boxDue());
           if (!boxDue()) return false;
           boxStore.set(BOX_TRY, now);
           setBoxVisit(false);
@@ -23762,6 +23804,8 @@ function garagePanelHtml(panelTheme) {
           claimBoxByClick(button);
           return true;
         });
+        claimTrace('action result', acted);
+        return acted;
       }
 
       const state = typerState();

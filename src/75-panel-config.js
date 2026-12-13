@@ -163,6 +163,14 @@
     }
   }
 
+  // Header race badge: one short string for the panel head. It uses the same
+  // count as the Live fact, so folding the panel does not hide the race number.
+  // Pure, so the test can check it without a browser.
+  function raceBadgeText(races, typing, endedAt) {
+    const count = Math.max(0, Number(races) || 0) + (typing && !endedAt ? 1 : 0);
+    return count > 0 ? `#${count}` : '';
+  }
+
   // Health center: a summary that says WHAT to review without forcing you to
   // read all of TUNE. It does not create a "healthy" state if calibration or
   // the update is missing.

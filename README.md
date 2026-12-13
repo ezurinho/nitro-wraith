@@ -2,15 +2,16 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.274-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.274) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.275-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.275) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.274](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.274)** · 2026-12-13
+**[8.14.275](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.275)** · 2026-12-13
 
-- Show the spread of recent WPM samples in the race note and rhythm chart.
-- Keep the target and cap formula untouched.
+- Keep the race number in the panel header when the panel is folded.
+- Align the script version constant with the userscript header.
+- Re-run the browser checks for the first screen and the one-claim path.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -46,6 +47,8 @@ The first screen shows five whole numbers: live WPM, the account average, the ta
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 
 The live number sits on a solid card. Its text uses the theme ink and a bold weight, so it stays readable over the race page.
+
+The header carries the race number (`#N`) next to the title. It stays there when the panel is folded, so the number is never behind the fold. The Live view repeats it in the five-fact row.
 
 TUNE has an Auto sticker switch and a key from 1 to 8. When both are on, one sticker key is pressed during the countdown. It goes before GO and only once per race. If no sticker is equipped, it does nothing.
 
