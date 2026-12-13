@@ -558,6 +558,20 @@
     if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
 
+  // A spreadsheet reads a leading =, +, @ or tab as a formula. Every CSV
+  // writer in this script shares one cell rule, so a username or a mode from
+  // the page cannot run code when the file is opened.
+  const CSV_PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+  const CSV_FORMULA_START = /^[=+@\t\r\n＝＋－＠]/;
+  function historyCsvCell(value) {
+    let text = value === null || value === undefined ? '' : String(value);
+    if (CSV_FORMULA_START.test(text)
+        || (text.startsWith('-') && !CSV_PLAIN_NUMBER.test(text))) {
+      text = `'${text}`;
+    }
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
   // No code path in this script may move the top window from a frame. The one
   // navigation (the update install) asks here first: inside a frame the answer
   // is no, and the refusal is logged instead of moving the race tab.

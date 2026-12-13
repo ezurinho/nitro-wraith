@@ -491,10 +491,6 @@
   // CSV of the A/B pair: one row with both passes and B − A, to open beside
   // live-history.csv without rebuilding anything by hand.
   function liveCompareCsv(pair) {
-    const cell = (value) => {
-      const text = value === null || value === undefined ? '' : String(value);
-      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
     const at = (value) => {
       const time = new Date(value);
       return Number.isNaN(time.getTime()) ? '' : time.toISOString();
@@ -518,7 +514,7 @@
         LIVE_DRIFT_LIMIT,
       ],
     ];
-    return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+    return rows.map((row) => row.map(historyCsvCell).join(',')).join('\r\n') + '\r\n';
   }
 
   function downloadLiveCompareCsv() {
