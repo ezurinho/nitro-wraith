@@ -85,6 +85,9 @@ The same test reads the garage fragment and fails if paper ink or fill is dark.
 race, a gap for a missing WPM, the on, above and below states, and the ten-race
 cap. `tests/unit/setup-check.test.js` now checks the panel and claim rows.
 
+The screenshot pin uses the same 199.92 ceiling. A 228 target on a 228/230
+account paints at 199.92, because the ceiling is hard and never follows the top.
+
 Not tested here:
 
 - A real Nitro Type account race. The unit simulation still plans 196 WPM on a
