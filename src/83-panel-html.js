@@ -83,7 +83,7 @@
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
-                  <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
+                  <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
                 </div>
                 <div class="live-facts">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>

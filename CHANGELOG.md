@@ -1,3 +1,8 @@
+## 8.14.260 — 2026-12-12
+
+- Show the day streak next to the daily race count.
+- The streak breaks at local midnight when today has no race.
+
 # Changelog
 
 ## 8.14.259 — 2026-12-12

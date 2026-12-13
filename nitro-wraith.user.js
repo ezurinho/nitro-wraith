@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.259
+// @version      8.14.260
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.259';
+  const VERSION = '8.14.260';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1910,7 +1910,13 @@ All of this only aims at believable statistics. It is your call and your risk.
       const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
       week += Number(counts[dayKey(d)]) || 0;
     }
-    return { today: Number(counts[dayKey(at)]) || 0, week };
+    let streak = 0;
+    for (let back = 0; back < 366; back += 1) {
+      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
+      if (!(Number(counts[dayKey(d)]) > 0)) break;
+      streak += 1;
+    }
+    return { today: Number(counts[dayKey(at)]) || 0, week, streak };
   }
 
   const average = ([min, max]) => (min + max) / 2;
@@ -16685,6 +16691,7 @@ function dayCurveAt(at = Date.now()) {
       heroAcc: pick('[data-field="heroAcc"]'),
       racesToday: pick('[data-field="racesToday"]'),
       racesWeek: pick('[data-field="racesWeek"]'),
+      racesStreak: pick('[data-field="racesStreak"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -18864,6 +18871,7 @@ function dayCurveAt(at = Date.now()) {
     const daily = dailyRacesNow();
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));
+    setText(panel.refs.racesStreak, String(daily.streak));
   }
 
   function paintPanelLimits() {
@@ -20391,7 +20399,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
-                  <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span></div>
+                  <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
                 </div>
                 <div class="live-facts">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>

@@ -332,9 +332,11 @@ test('the daily race counter resets at local midnight and totals seven days', ()
   const late = d.dailyRaceCounts(map, new Date(2026, 11, 8, 23, 59));
   assert.equal(late.today, 4, 'the 8th counts 4');
   assert.equal(late.week, 9, 'the 2nd to the 8th counts 9');
+  assert.equal(late.streak, 2, 'the 7th and 8th are a two-day streak');
   const midnight = d.dailyRaceCounts(map, new Date(2026, 11, 9, 0, 0));
   assert.equal(midnight.today, 0, 'a new local day starts at zero');
   assert.equal(midnight.week, 7, 'the 3rd to the 9th counts 7');
+  assert.equal(midnight.streak, 0, 'a new day with no race breaks the streak');
   assert.equal(d.dayKey(new Date(2026, 11, 9, 0, 0)), '2026-12-09');
   assert.equal(d.dailyRaceCounts({}, new Date(2026, 11, 9)).today, 0);
 });
