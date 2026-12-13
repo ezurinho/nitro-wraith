@@ -10854,7 +10854,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && Number(lowerCeiling.after.target.split(' ')[0]) <= lowerCeiling.drop.cap,
     lowerCeiling);
   check('an account read without a top keeps the ceiling it had',
-    lowerCeiling.noTop.cap === lowerCeiling.drop.cap && lowerCeiling.noTop.changed === false
+    // The cap can carry two decimals (199.92 for a 196 target, 116.28 for a
+    // 114 target), and the no-top read reports the whole number. Compare at
+    // panel precision, not with a strict float equality.
+    Math.abs(lowerCeiling.noTop.cap - lowerCeiling.drop.cap) < 1
+      && lowerCeiling.noTop.changed === false
       && lowerCeiling.kept.range.max === lowerCeiling.after.range.max,
     lowerCeiling.noTop);
 
