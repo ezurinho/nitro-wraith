@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.266
+// @version      8.14.267
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.266';
+  const VERSION = '8.14.267';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -16578,6 +16578,61 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .race-note[data-state="ok"] { color: #74b87a; }
         .v-stats .account-card .acct-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .v-stats .account-card .acct-metrics > div {  }
+
+        /* Race skin: light ink on warm paper while a race runs. The site
+         * theme and the saved panel theme can be dark, so this rule does not
+         * depend on data-theme. It stays flat: no gradient, glow or shadow. */
+        .panel[data-state="running"] {
+          color-scheme: light;
+          --acc: #2f6b4f;
+          --acc-2: #23553e;
+          --acc-dim: #e6efe9;
+          --line: #e7e4db;
+          --line-strong: #d9d5c9;
+          --card-rule: #efede6;
+          --ink: #1d1f1c;
+          --ink-2: #333730;
+          --dim: #5e655b;
+          --dim-2: #666d62;
+          --warn: #8a5200;
+          --bad: #a12a2a;
+          --info: #245d78;
+          --ink-warn: #6d4100;
+          --ink-warn-hi: #5a3600;
+          --ink-bad: #8c2323;
+          --ink-on-acc: #ffffff;
+          --card: #ffffff;
+          --bg-hi: #fbfaf6;
+          --bg-lo: #f2f0e8;
+          background: #f7f5ef !important;
+          border-color: #d9d5c9 !important;
+        }
+        .panel[data-state="running"] *,
+        .panel[data-state="running"] *::before,
+        .panel[data-state="running"] *::after {
+          filter: none !important;
+        }
+        .panel[data-state="running"]::after,
+        .panel[data-state="running"] .head::before,
+        .panel[data-state="running"] .head .dot::after,
+        .panel[data-state="running"] .ghost,
+        .panel[data-state="running"] .prog::after,
+        .panel[data-state="running"] .race-line::after { display: none !important; }
+        .panel[data-state="running"] .mark,
+        .panel[data-state="running"] .grip,
+        .panel[data-state="running"] .context-banner,
+        .panel[data-state="running"] .prog i,
+        .panel[data-state="running"] .race-line i { background-image: none !important; }
+        .panel[data-state="running"] .mark { background: var(--acc-dim); }
+        .panel[data-state="running"] .grip { background: var(--line-strong); }
+        .panel[data-state="running"] .context-banner { background: #f4f2eb; }
+        .panel[data-state="running"] .prog i,
+        .panel[data-state="running"] .race-line i { background: var(--acc); }
+        .panel[data-state="running"] .card { background: #fff; border-color: var(--line); }
+        .panel[data-state="running"] .rail { background: #faf9f4; }
+        .panel[data-state="running"] .row .num,
+        .panel[data-state="running"] .tune-search { background: #f5f3ec; }
+        .panel[data-state="running"][data-collapsed="true"] { background: #f7f5ef !important; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -21342,7 +21397,28 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
   // click target. The old selector (`button.mysteryBox-btn:not(.is-disabled)`)
   // no longer exists on the site, which is why the box was never claimed
   // automatically.
+  function claimTrace(...parts) {
+    try {
+      if (localStorage.getItem('nta:claimTrace') !== '1') return;
+      console.info('[NTA claim]', ...parts);
+    } catch { /* storage blocked */ }
+  }
+
+  function waitForBoxButton(timeoutMs = 1800) {
+    return new Promise((resolve) => {
+      const started = Date.now();
+      const look = () => {
+        const found = boxButton();
+        if (found) return resolve(found);
+        if (Date.now() - started >= timeoutMs) return resolve(null);
+        setTimeout(look, 200);
+      };
+      look();
+    });
+  }
+
   function boxButton() {
+    claimTrace('scan', location.pathname);
     const selectors = [
       '.mysteryBox.is-here .mysteryBox-action button',
       '.mysteryBox.is-here button',
@@ -21351,7 +21427,10 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
 
     for (const selector of selectors) {
       const button = document.querySelector(selector);
-      if (button && usable(button)) return button;
+      if (button && usable(button)) {
+        claimTrace('found', selector);
+        return button;
+      }
     }
 
     // The site also offers the box in the player menu: a visible claim button
@@ -21364,7 +21443,10 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
       if (!claimLabel.test(normalize(el.textContent))) continue;
       if (!el.closest(scope)) continue;
       if (el.closest('.mysteryBox.is-coming, .is-disabled')) continue;
-      if (usable(el)) return el;
+      if (usable(el)) {
+        claimTrace('found by text', normalize(el.textContent));
+        return el;
+      }
     }
 
     // Last resort: if the site changes the card class, a visible container
@@ -21380,9 +21462,13 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
       if (!/mystery box/i.test(text) || !/claim|open/i.test(text)) continue;
       for (const el of card.querySelectorAll('button, a, [role="button"]')) {
         if (!claimText.test(normalize(el.textContent))) continue;
-        if (usable(el)) return el;
+        if (usable(el)) {
+          claimTrace('found in card', normalize(el.textContent));
+          return el;
+        }
       }
     }
+    claimTrace('not found', document.querySelectorAll('button, a, [role="button"]').length);
     return null;
   }
 
@@ -23505,7 +23591,12 @@ function garagePanelHtml(panelTheme) {
       // left 30 min (or 21 h) of waiting with the box right there. But the button
       // may stay in the DOM for a moment after claiming, so this
       // path respects the same minimum rest as the rest.
-      const button = boxButton();
+      let button = boxButton();
+      // The garage card appears before its gold button on a slow page. Wait
+      // once for the real node instead of giving up and coming back in 10 min.
+      if (!button && document.querySelector('.mysteryBox.is-here') && !boxTimer) {
+        button = await waitForBoxButton(1800);
+      }
       if (button) {
         const now = Date.now();
         const lastTry = Number(boxStore.get(BOX_TRY, 0)) || 0;
@@ -24017,6 +24108,9 @@ function garagePanelHtml(panelTheme) {
           queueLog('Mystery Box: log in first; the box belongs to the account.');
           paintGaragePanel();
           return;
+        }
+        if (!boxButton() && document.querySelector('.mysteryBox.is-here')) {
+          await waitForBoxButton(1800);
         }
         const acted = await runTabAction('manual mystery box', () => {
           const button = boxButton();

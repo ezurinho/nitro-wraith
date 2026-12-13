@@ -1586,7 +1586,12 @@
       // left 30 min (or 21 h) of waiting with the box right there. But the button
       // may stay in the DOM for a moment after claiming, so this
       // path respects the same minimum rest as the rest.
-      const button = boxButton();
+      let button = boxButton();
+      // The garage card appears before its gold button on a slow page. Wait
+      // once for the real node instead of giving up and coming back in 10 min.
+      if (!button && document.querySelector('.mysteryBox.is-here') && !boxTimer) {
+        button = await waitForBoxButton(1800);
+      }
       if (button) {
         const now = Date.now();
         const lastTry = Number(boxStore.get(BOX_TRY, 0)) || 0;
@@ -2098,6 +2103,9 @@
           queueLog('Mystery Box: log in first; the box belongs to the account.');
           paintGaragePanel();
           return;
+        }
+        if (!boxButton() && document.querySelector('.mysteryBox.is-here')) {
+          await waitForBoxButton(1800);
         }
         const acted = await runTabAction('manual mystery box', () => {
           const button = boxButton();

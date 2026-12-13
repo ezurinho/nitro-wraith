@@ -1,3 +1,8 @@
+## 8.14.267 — 2026-12-13
+
+- Keep the race panel light when the site or saved theme is dark.
+- Wait for the real Mystery Box button and trace it with nta:claimTrace=1.
+
 ## 8.14.266 — 2026-12-13
 
 - Accept the Stats card with the daily race line.
