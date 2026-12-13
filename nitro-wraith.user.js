@@ -23335,6 +23335,7 @@ function garagePanelHtml(panelTheme) {
 
     let boxTimer = null;
     let boxHandling = false;         // one handleMysteryBox() owns the current tick
+    let boxTestHold = false;         // a claim probe owns the box; ticks stay out
     let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
 
@@ -23384,12 +23385,30 @@ function garagePanelHtml(panelTheme) {
     // Two calls in the same task: the test for one claim, not two presses.
     // The test starts from a clean due state, so a leftover wait from the
     // automatic tick cannot hide the single-flight guard.
-    window.__ntaDebug.claimBoxTwice = () => {
-      boxStore.set(BOX_TRY, 0);
-      boxStore.set(BOX_NEXT, 0);
-      boxStore.set(BOX_FAIL, 0);
-      setBoxForce(true);
-      return Promise.all([handleMysteryBox(), handleMysteryBox()]);
+    window.__ntaDebug.claimBoxTwice = async () => {
+      // An automatic tick may already own the guard when the probe starts. Wait
+      // for it, then hold the automatic path so the two calls below are the only
+      // ones that can claim. Without this the two calls both saw boxHandling and
+      // returned true with zero presses.
+      boxTestHold = true;
+      const diag = [{ stage: 'start', timer: Boolean(boxTimer), handling: boxHandling, due: boxDue() }];
+      try {
+        for (let i = 0; i < 200 && (boxHandling || boxTimer); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        boxStore.set(BOX_TRY, 0);
+        boxStore.set(BOX_NEXT, 0);
+        boxStore.set(BOX_FAIL, 0);
+        setBoxForce(true);
+        diag.push({ stage: 'ready', timer: Boolean(boxTimer), handling: boxHandling, due: boxDue() });
+        const results = await Promise.all([handleMysteryBox(true), handleMysteryBox(true)]);
+        diag.push({ stage: 'calls', timer: Boolean(boxTimer), handling: boxHandling, due: boxDue(), results });
+        return { results, diag };
+      } finally {
+        // The scheduled press and its modal close run on boxTimer, which keeps
+        // automatic ticks out. Release the hold once that work is done.
+        setTimeout(() => { boxTestHold = false; }, 6000);
+      }
     };
     // Read-only probe for the same test: it names the guard that said no.
     window.__ntaDebug.claimProbe = () => ({
@@ -23520,7 +23539,9 @@ function garagePanelHtml(panelTheme) {
 
       boxTimer = later(async () => {
         const pressed = await runTabAction('mystery box', () => {
-          if (!boxDue()) return false;
+          // The claim was approved before the human delay. Calling boxDue()
+          // again here always failed: the caller saves BOX_TRY just before
+          // scheduling, so the 45 s gap blocked the only press.
           if (!button.isConnected) {
             const wait = CONFIG.mysteryBox.retryAfterErrorMs;
             boxSchedule(wait);
@@ -23740,7 +23761,11 @@ function garagePanelHtml(panelTheme) {
 
     // @returns {boolean} true while the box is being handled, so the queue does
     // not press "Race Now" in the same breath.
-    async function handleMysteryBox() {
+    async function handleMysteryBox(testCall = false) {
+      if (boxTestHold && !testCall) {
+        claimTrace('skip: claim probe holds the box');
+        return false;
+      }
       // Two queue ticks or the garage paint can arrive in the same task. The
       // old guard only saw the click timer, which is created after an await:
       // both callers got through and the site received two claim presses.
