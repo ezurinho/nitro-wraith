@@ -1,3 +1,7 @@
+## 8.14.270 — 2026-12-13
+
+- Keep the 196 target on the flat fast path, without a 652 ms word pause.
+
 ## 8.14.269 — 2026-12-13
 
 - Accept the light race panel in the visual baselines.
