@@ -1,3 +1,7 @@
+## 8.14.266 — 2026-12-13
+
+- Accept the Stats card with the daily race line.
+
 ## 8.14.265 — 2026-12-13
 
 - Let the daily race line wrap on the narrow panel.
