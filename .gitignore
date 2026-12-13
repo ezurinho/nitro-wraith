@@ -44,6 +44,8 @@ archive/
 lote1/
 shots/
 screenshots/
+!docs/screenshots/
+!docs/screenshots/panel-race-number.png
 
 # c8 output
 coverage/

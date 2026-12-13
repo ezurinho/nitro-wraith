@@ -40,6 +40,9 @@ module.exports = function createCapture(deps) {
 // stable label so that a version upload does not force you to regenerate the
 // 30 baselines. The rest of the header is still read from the actual UI.
 async function pinVisibleVersion(cdp) {
+  // Evidence shots need the real version. Baselines keep the stable label so
+  // a release does not force 30 new images.
+  if (process.env.VISUAL_REAL_VERSION === '1') return;
   const pinned = await cdp.evaluate(`(() => {
     const root = document.querySelector('iframe').contentWindow.document
       .getElementById('nt-autotyper-panel').shadowRoot;
