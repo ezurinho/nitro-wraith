@@ -7,10 +7,9 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 <!-- release:start -->
 ## Current release
 
-**[8.14.261](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.261)** · 2026-12-12
+**[8.14.261](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.261)** · 2026-12-13
 
-- Show the day streak next to the daily race count.
-- The streak breaks at local midnight when today has no race.
+- Sync the release block before the release check.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
