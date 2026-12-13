@@ -11,7 +11,9 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const { racePaceFor } = loadFragment('36-queue-policy.js', ['racePaceFor']);
+const { racePaceFor, resumableBreak } = loadFragment(
+  '36-queue-policy.js', ['racePaceFor', 'resumableBreak']
+);
 
 const AT = 1800000000000;
 const MIN = 60000;
@@ -99,6 +101,28 @@ test('a race logged for one account is never shown to another', () => {
   assert.equal(owner.page.racePaceLog().length, 1, 'a signed-out guest keeps a guest pace');
   owner.setWho('alpha');
   assert.equal(owner.page.racePaceLog().length, 0, 'the account does not inherit the guest');
+});
+
+test('a saved break days ahead is not resumed', () => {
+  // A session snapshot with a break in 2030 used to freeze the queue after a
+  // reload: the panel called it a human break and no race ever started.
+  const now = Date.parse('2026-12-13T10:00:00Z');
+  const siteMax = 91 * MIN;
+  assert.equal(resumableBreak(now + 5 * MIN, now - MIN, now, siteMax), now + 5 * MIN);
+  assert.equal(resumableBreak(now + 5 * 24 * 60 * MIN, now - MIN, now, siteMax), 0);
+});
+
+test('a break saved by a clock that was ahead is not resumed', () => {
+  const now = Date.parse('2026-12-13T10:00:00Z');
+  const siteMax = 91 * MIN;
+  assert.equal(resumableBreak(now + 5 * MIN, now + 10 * MIN, now, siteMax), 0);
+  assert.equal(resumableBreak(now + 5 * MIN, now - 2 * MIN, now, siteMax), now + 5 * MIN);
+});
+
+test('an expired or unreadable break is no break', () => {
+  const now = Date.parse('2026-12-13T10:00:00Z');
+  assert.equal(resumableBreak(now - MIN, now - 2 * MIN, now), 0);
+  assert.equal(resumableBreak('soon', now - MIN, now), 0);
 });
 
 summary('queue pace');

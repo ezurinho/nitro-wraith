@@ -193,6 +193,19 @@
     };
   }
 
+  // A saved break is a breather of minutes or a site block of at most 90 min.
+  // A snapshot with a break days ahead (a clock change or a hand edit) used to
+  // resume as a break for years: the queue never opened a race again.
+  function resumableBreak(until, at, now = Date.now(), maxMs = 0) {
+    const end = Number(until);
+    const savedAt = Number(at);
+    if (!Number.isFinite(end) || !(end > now)) return 0;
+    if (Number.isFinite(savedAt) && savedAt > now + 60000) return 0;
+    const cap = Math.max(0, Number(maxMs) || 0);
+    if (cap && end - now > cap) return 0;
+    return end;
+  }
+
   // A saved goal or day count is a whole, finite number. A hand-edited
   // Infinity used to paint "7/Infinity races" and a finish of "Infinity h".
   function goalCount(value) {

@@ -2380,6 +2380,7 @@
         `fail    ${fail ? `${fail.kind} · ${fail.detail} (${clockText(fail.at)})` : 'none'}`,
         `today   ${day.races} races${avg ? ` · ${avg} wpm avg` : ''} · ${day.boxes} box${day.boxes === 1 ? '' : 'es'} · ${day.dq} DQ`,
         `session ${info.text}`,
+        `break   ${session.breakUntil > Date.now() ? `in ${shortWait(session.breakUntil - Date.now())}` : 'none'}`,
         `box     ${boxStateText()}`,
         `typer   ${typer ? `${typer.mode} · ${typer.typing ? 'typing' : 'not typing'}${typer.paused ? ' · paused' : ''}${typer.stopped ? ' · stopped' : ''}` : 'no frame'}`,
         `budget  reloads ${reloads.n}/${CONFIG.queue.reloadMax} · files ${files.n}/${CONFIG.queue.assetErrorMax} · captcha ${Number(store.get('captchaAttempts', 0)) || 0}/${CONFIG.queue.captchaMaxRedirects} · bounces ${raceNowBounces()}/${CONFIG.queue.raceNowBounceMax}`,

@@ -7106,6 +7106,19 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
+  // A saved break is a breather of minutes or a site block of at most 90 min.
+  // A snapshot with a break days ahead (a clock change or a hand edit) used to
+  // resume as a break for years: the queue never opened a race again.
+  function resumableBreak(until, at, now = Date.now(), maxMs = 0) {
+    const end = Number(until);
+    const savedAt = Number(at);
+    if (!Number.isFinite(end) || !(end > now)) return 0;
+    if (Number.isFinite(savedAt) && savedAt > now + 60000) return 0;
+    const cap = Math.max(0, Number(maxMs) || 0);
+    if (cap && end - now > cap) return 0;
+    return end;
+  }
+
   // A saved goal or day count is a whole, finite number. A hand-edited
   // Infinity used to paint "7/Infinity races" and a finish of "Infinity h".
   function goalCount(value) {
@@ -8300,9 +8313,12 @@ function dayCurveAt(at = Date.now()) {
     session.carefulRaces = clamp(Number(resumedCounters.carefulRaces) || 0, 0, 5);
     session.blockRaces = Math.max(0, resumedCounters.blockRaces | 0);
     session.blockTarget = Math.max(0, resumedCounters.blockTarget | 0);
-    if (resumedCounters.breakUntil > Date.now()) {
-      session.breakUntil = resumedCounters.breakUntil;
-    }
+    // A break beyond the longest wait the site can impose (or one saved by a
+    // clock that was ahead) is not a break; resuming it blocked the queue for
+    // days with the panel still calling it a human break.
+    const resumedBreak = resumableBreak(resumedCounters.breakUntil, resumedCounters.at, Date.now(),
+      Math.max(CONFIG.breaks.longMs[1], DQ_BLOCK_WAIT_MAX) + 60000);
+    if (resumedBreak) session.breakUntil = resumedBreak;
     // Run cycles and breaks resume with it: without this the remaining estimate
     // would restart on every frame reload.
     session.lastStartAt = Math.max(0, Number(resumedCounters.lastStartAt) || 0);
@@ -24602,6 +24618,7 @@ function garagePanelHtml(panelTheme) {
         `fail    ${fail ? `${fail.kind} · ${fail.detail} (${clockText(fail.at)})` : 'none'}`,
         `today   ${day.races} races${avg ? ` · ${avg} wpm avg` : ''} · ${day.boxes} box${day.boxes === 1 ? '' : 'es'} · ${day.dq} DQ`,
         `session ${info.text}`,
+        `break   ${session.breakUntil > Date.now() ? `in ${shortWait(session.breakUntil - Date.now())}` : 'none'}`,
         `box     ${boxStateText()}`,
         `typer   ${typer ? `${typer.mode} · ${typer.typing ? 'typing' : 'not typing'}${typer.paused ? ' · paused' : ''}${typer.stopped ? ' · stopped' : ''}` : 'no frame'}`,
         `budget  reloads ${reloads.n}/${CONFIG.queue.reloadMax} · files ${files.n}/${CONFIG.queue.assetErrorMax} · captcha ${Number(store.get('captchaAttempts', 0)) || 0}/${CONFIG.queue.captchaMaxRedirects} · bounces ${raceNowBounces()}/${CONFIG.queue.raceNowBounceMax}`,
