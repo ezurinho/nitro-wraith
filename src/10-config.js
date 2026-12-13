@@ -414,6 +414,29 @@
     return false;
   }
 
+  // A successful check is the truth about the published version. The old code
+  // kept any higher saved version, so a release rollback or a corrected meta
+  // left the panel advertising a version that no longer exists. Only a lagging
+  // fallback mirror may keep a higher notice from the primary release.
+  function nextLatestVersion(previousLatest, resultVersion, via, current) {
+    const result = String(resultVersion || '');
+    if (!versionNewer(result, current)) return result;
+    const previous = String(previousLatest || '');
+    if (via === 'gist' && versionNewer(previous, result)) return previous;
+    return result;
+  }
+
+  // Age of the last check, for the badge tooltip: a notice copied from a check
+  // made hours ago is not the same as one made a minute ago.
+  function updateSeenText(ageMs) {
+    const ms = Number(ageMs);
+    if (!Number.isFinite(ms) || ms < 0) return 'just now';
+    const mins = Math.round(ms / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    return `${Math.round(mins / 60)} h ago`;
+  }
+
   // The saved state tells a good check apart from a 404, an invalid meta or a
   // network failure. Before, all three left the same empty object and a failure
   // was indistinguishable from "no new version".
@@ -443,14 +466,14 @@
   // The panel asks for the new version on every tick. The value only changes
   // when a check finishes or `nta:update` is edited, so the same JSON (and the
   // same storage) is not parsed again every second.
-  let updateInfoCache = { raw: null, info: null };
+  let updateInfoCache = { raw: null, info: null, at: 0 };
   function updateInfo() {
     try {
       const raw = localStorage.getItem(UPDATE_KEY) || 'null';
       if (raw === updateInfoCache.raw) return updateInfoCache.info;
       const saved = JSON.parse(raw);
       const info = saved && saved.latest && versionNewer(saved.latest, VERSION) ? saved : null;
-      updateInfoCache = { raw, info };
+      updateInfoCache = { raw, info, at: Number(saved && saved.at) || 0 };
       return info;
     } catch {
       return null;
@@ -524,7 +547,8 @@
     const textNode = iconOnly ? null : (node.querySelector('span') || node);
     const badgeText = withVersion ? `update v${info.latest}` : 'update';
     if (textNode && textNode.textContent !== badgeText) textNode.textContent = badgeText;
-    const title = `v${info.latest} is available; this copy is v${VERSION}. Click to download the new userscript.`;
+    const seen = updateInfoCache.at ? ` Checked ${updateSeenText(Date.now() - updateInfoCache.at)}.` : '';
+    const title = `v${info.latest} is available; this copy is v${VERSION}.${seen} Click to download the new userscript.`;
     if (node.title !== title) node.title = title;
     const label = `Update available: v${info.latest}. Download the new userscript.`;
     if (node.getAttribute('aria-label') !== label) node.setAttribute('aria-label', label);
@@ -594,9 +618,12 @@
         result = await readMeta(UPDATE_GIST_META_URL, 'gist');
       }
 
-      const keep = previous && previous.latest && versionNewer(previous.latest, VERSION)
-        ? previous.latest
-        : result.version;
+      const keep = nextLatestVersion(
+        previous && previous.latest,
+        result.version,
+        result.via,
+        VERSION,
+      );
       saveUpdateState({
         at: Date.now(), latest: keep, status: result.status, error: null, via: result.via,
       });
