@@ -99,6 +99,12 @@
       ctx.stroke(new Path2D(series.targetPath));
       ctx.restore();
     }
+    ctx.fillStyle = '#7cc7ff';
+    for (const dot of historyChartDots(series)) {
+      ctx.beginPath();
+      ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#8a93a2';
     ctx.font = '9px sans-serif';
     ctx.fillText(String(series.max), 12, 9);

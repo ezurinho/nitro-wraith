@@ -4,9 +4,20 @@
   // Geometry for the flat WPM-versus-target chart in the LOG view. The panel
   // draws it; this function stays pure so the unit test can check the scale and
   // the points without a browser.
+  // A saved row without a WPM is not a zero: Number(null) and Number('') are 0,
+  // so the chart drew a 0 wpm race and the table counted it as a miss.
+  function historyWpmNumber(row) {
+    if (!row) return null;
+    const raw = row.wpm;
+    if (raw === null || raw === undefined || typeof raw === 'boolean' || typeof raw === 'object') return null;
+    if (typeof raw === 'string' && raw.trim() === '') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+
   function historyChartSeries(rows, width = 420, height = 104, pad = 10) {
     const list = (Array.isArray(rows) ? rows : [])
-      .filter((row) => row && Number.isFinite(Number(row.wpm)))
+      .filter(historyWpmNumber)
       .slice(-CONFIG.historySize);
     const w = Math.max(120, Number(width) || 420);
     const h = Math.max(40, Number(height) || 104);
@@ -18,7 +29,7 @@
 
     const values = [];
     for (const row of list) {
-      values.push(Number(row.wpm));
+      values.push(historyWpmNumber(row));
       if (Number.isFinite(Number(row.target)) && Number(row.target) > 0) {
         values.push(Number(row.target));
       }
@@ -50,7 +61,9 @@
       rows: list.length,
       min,
       max,
-      wpm: list.map((row, index) => ({ x: xAt(index), y: yAt(row.wpm), value: row.wpm })),
+      wpm: list.map((row, index) => ({
+        x: xAt(index), y: yAt(historyWpmNumber(row)), value: historyWpmNumber(row),
+      })),
       target: list.map((row, index) => ({
         x: xAt(index),
         y: Number(row.target) > 0 ? yAt(row.target) : null,
@@ -78,18 +91,26 @@
     return { races: recent.length, avg, delta, text };
   }
 
+  // A one-race line is a single M point, and a stroke with no segment paints
+  // nothing. The panel draws this dot so the first measured race is visible.
+  function historyChartDots(series, radius = 2.5) {
+    const points = series && Array.isArray(series.wpm) ? series.wpm : [];
+    if (points.length !== 1) return [];
+    return [{ x: points[0].x, y: points[0].y, r: Math.max(1, Number(radius) || 2.5) }];
+  }
+
   // The last five races as numbers: real WPM, target, gap and status. The
   // chart shows the shape; this table answers "which race missed, and by how
   // much?" without opening a tooltip. Newest first, missing targets skipped.
   function historyRaceCompare(rows, limit = 5) {
     const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 5)));
     const list = (Array.isArray(rows) ? rows : [])
-      .filter((row) => row && Number.isFinite(Number(row.wpm))
+      .filter((row) => historyWpmNumber(row) !== null
         && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
       .slice(-cap)
       .reverse();
     return list.map((row) => {
-      const wpm = Math.round(Number(row.wpm));
+      const wpm = Math.round(historyWpmNumber(row));
       const target = Math.round(Number(row.target));
       const delta = wpm - target;
       const pct = (delta / target) * 100;
@@ -110,12 +131,12 @@
   function historyHitRate(rows, limit = 10) {
     const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 10)));
     const list = (Array.isArray(rows) ? rows : [])
-      .filter((row) => row && Number.isFinite(Number(row.wpm))
+      .filter((row) => historyWpmNumber(row) !== null
         && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
       .slice(-cap);
     if (!list.length) return { races: 0, hits: 0, rate: null, text: '' };
     const hits = list.filter((row) => {
-      const pct = ((Number(row.wpm) - Number(row.target)) / Number(row.target)) * 100;
+      const pct = ((historyWpmNumber(row) - Number(row.target)) / Number(row.target)) * 100;
       return pct >= -5 && pct <= 2;
     }).length;
     const rate = Math.round((hits / list.length) * 100);

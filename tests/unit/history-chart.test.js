@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyTargetSummary', 'historyRaceCompare', 'historySwing', 'historyWpmTrend'], {
+const api = loadFragment('34-history-chart.js', ['historyChartSeries', 'historyChartDots', 'historyTargetSummary', 'historyRaceCompare', 'historySwing', 'historyWpmTrend', 'historyHitRate'], {
   CONFIG: { historySize: 10 },
 });
 
@@ -134,6 +134,29 @@ test('one race sits in the middle instead of dividing by zero', () => {
   const chart = api.historyChartSeries([{ wpm: 217, target: 217 }], 300, 100, 10);
   assert.equal(chart.wpm.length, 1);
   assert.equal(chart.wpm[0].x, 150);
+});
+
+test('the first measured race gets a dot instead of an invisible line', () => {
+  const chart = api.historyChartSeries([{ wpm: 217, target: 217 }], 300, 100, 10);
+  const dots = api.historyChartDots(chart);
+  assert.equal(dots.length, 1);
+  assert.equal(dots[0].x, chart.wpm[0].x);
+  assert.equal(dots[0].y, chart.wpm[0].y);
+  assert.equal(api.historyChartDots(api.historyChartSeries([
+    { wpm: 217 }, { wpm: 220 },
+  ])).length, 0);
+});
+
+test('a race with no WPM is missing, not a zero', () => {
+  const rows = [{ wpm: null, target: 200 }, { wpm: '', target: 200 }];
+  assert.equal(api.historyChartSeries(rows).rows, 0);
+  assert.equal(api.historyRaceCompare(rows).length, 0);
+  assert.equal(api.historyHitRate(rows).races, 0);
+  const mixed = api.historyHitRate([
+    { wpm: 200, target: 200 }, { wpm: null, target: 200 },
+  ]);
+  assert.equal(mixed.races, 1, 'the unmeasured row is not counted as a miss');
+  assert.equal(mixed.rate, 100);
 });
 
 summary('history chart');
