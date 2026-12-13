@@ -1534,7 +1534,7 @@
         /* Race skin: light ink on warm paper while a race runs. The site
          * theme and the saved panel theme can be dark, so this rule does not
          * depend on data-theme. It stays flat: no gradient, glow or shadow. */
-        .panel[data-state="running"] {
+        .panel:is([data-state="running"], [data-state="paused"]) {
           color-scheme: light;
           --acc: #2f6b4f;
           --acc-2: #23553e;
@@ -1559,35 +1559,35 @@
           background: #f7f5ef !important;
           border-color: #d9d5c9 !important;
         }
-        .panel[data-state="running"] *,
-        .panel[data-state="running"] *::before,
-        .panel[data-state="running"] *::after {
+        .panel:is([data-state="running"], [data-state="paused"]) *,
+        .panel:is([data-state="running"], [data-state="paused"]) *::before,
+        .panel:is([data-state="running"], [data-state="paused"]) *::after {
           filter: none !important;
         }
-        .panel[data-state="running"]::after,
-        .panel[data-state="running"] .head::before,
-        .panel[data-state="running"] .head .dot::after,
-        .panel[data-state="running"] .ghost,
-        .panel[data-state="running"] .prog::after,
-        .panel[data-state="running"] .race-line::after { display: none !important; }
-        .panel[data-state="running"] .mark,
-        .panel[data-state="running"] .grip,
-        .panel[data-state="running"] .context-banner,
-        .panel[data-state="running"] .prog i,
-        .panel[data-state="running"] .race-line i { background-image: none !important; }
-        .panel[data-state="running"] .mark { background: var(--acc-dim); }
-        .panel[data-state="running"] .grip { background: var(--line-strong); }
-        .panel[data-state="running"] .context-banner { background: #f4f2eb; }
-        .panel[data-state="running"] .prog i,
-        .panel[data-state="running"] .race-line i { background: var(--acc); }
-        .panel[data-state="running"] .card { background: #fff; border-color: var(--line); }
-        .panel[data-state="running"] .hg { background: #fff; border-color: var(--line); }
-        .panel[data-state="running"] .hg b,
-        .panel[data-state="running"] .hg-live b { color: var(--ink); }
-        .panel[data-state="running"] .rail { background: #faf9f4; }
-        .panel[data-state="running"] .row .num,
-        .panel[data-state="running"] .tune-search { background: #f5f3ec; }
-        .panel[data-state="running"][data-collapsed="true"] { background: #f7f5ef !important; }
+        .panel:is([data-state="running"], [data-state="paused"])::after,
+        .panel:is([data-state="running"], [data-state="paused"]) .head::before,
+        .panel:is([data-state="running"], [data-state="paused"]) .head .dot::after,
+        .panel:is([data-state="running"], [data-state="paused"]) .ghost,
+        .panel:is([data-state="running"], [data-state="paused"]) .prog::after,
+        .panel:is([data-state="running"], [data-state="paused"]) .race-line::after { display: none !important; }
+        .panel:is([data-state="running"], [data-state="paused"]) .mark,
+        .panel:is([data-state="running"], [data-state="paused"]) .grip,
+        .panel:is([data-state="running"], [data-state="paused"]) .context-banner,
+        .panel:is([data-state="running"], [data-state="paused"]) .prog i,
+        .panel:is([data-state="running"], [data-state="paused"]) .race-line i { background-image: none !important; }
+        .panel:is([data-state="running"], [data-state="paused"]) .mark { background: var(--acc-dim); }
+        .panel:is([data-state="running"], [data-state="paused"]) .grip { background: var(--line-strong); }
+        .panel:is([data-state="running"], [data-state="paused"]) .context-banner { background: #f4f2eb; }
+        .panel:is([data-state="running"], [data-state="paused"]) .prog i,
+        .panel:is([data-state="running"], [data-state="paused"]) .race-line i { background: var(--acc); }
+        .panel:is([data-state="running"], [data-state="paused"]) .card { background: #fff; border-color: var(--line); }
+        .panel:is([data-state="running"], [data-state="paused"]) .hg { background: #fff; border-color: var(--line); }
+        .panel:is([data-state="running"], [data-state="paused"]) .hg b,
+        .panel:is([data-state="running"], [data-state="paused"]) .hg-live b { color: var(--ink); }
+        .panel:is([data-state="running"], [data-state="paused"]) .rail { background: #faf9f4; }
+        .panel:is([data-state="running"], [data-state="paused"]) .row .num,
+        .panel:is([data-state="running"], [data-state="paused"]) .tune-search { background: #f5f3ec; }
+        .panel:is([data-state="running"], [data-state="paused"])[data-collapsed="true"] { background: #f7f5ef !important; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
