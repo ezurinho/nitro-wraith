@@ -1,3 +1,7 @@
+## 8.14.261 — 2026-12-13
+
+- Sync the release block before the release check.
+
 ## 8.14.260 — 2026-12-12
 
 - Show the day streak next to the daily race count.
