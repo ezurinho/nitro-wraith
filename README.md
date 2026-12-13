@@ -2,16 +2,15 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.272-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.272) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.273-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.273) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.272](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.272)** · 2026-12-13
+**[8.14.273](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.273)** · 2026-12-13
 
-- Close Chrome and the fixture server when a live bank throws.
-- Fail the coverage step in 8 minutes, not after the job timeout.
-- Add a 120 second guard to the asset bank child process.
+- Show the spread of recent WPM samples in the race note and rhythm chart.
+- Keep the target and cap formula untouched.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -42,7 +41,7 @@ Remove the userscript in Tampermonkey, then delete `%LOCALAPPDATA%\Nitro Wraith`
 
 ## Panel
 
-The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. Under them, one line counts measured races: today and the last seven days. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
+The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. After a few seconds of typing, the line under them also shows the spread of recent WPM samples (`±N wpm`): a smaller number means the last seconds held one pace. Further down, one line counts measured races: today and the last seven days. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 

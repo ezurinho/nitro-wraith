@@ -1,3 +1,8 @@
+## 8.14.273 — 2026-12-13
+
+- Show the spread of recent WPM samples in the race note and rhythm chart.
+- Keep the target and cap formula untouched.
+
 ## 8.14.272 — 2026-12-13
 
 - Close Chrome and the fixture server when a live bank throws.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.272
+// @version      8.14.273
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.272';
+  const VERSION = '8.14.273';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -18615,6 +18615,25 @@ function dayCurveAt(at = Date.now()) {
     return liveRecentFrom(liveRecentSamples);
   }
 
+  // Population standard deviation of the recent WPM samples. It is a spread,
+  // not a score: a small number means the last seconds held one pace. Fewer
+  // than three samples cannot describe a spread, so the line stays quiet.
+  function rhythmSpread(samples) {
+    if (!Array.isArray(samples)) return null;
+    const values = samples
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value) && value > 0);
+    if (values.length < 3) return null;
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const variance = values.reduce((sum, value) => sum + ((value - mean) ** 2), 0) / values.length;
+    return {
+      samples: values.length,
+      mean,
+      sd: Math.sqrt(variance),
+      text: `±${Math.round(Math.sqrt(variance))} wpm`,
+    };
+  }
+
   function paintLiveNumbers(measured, wpm, acc, siteSourced = false) {
     const showSite = Boolean(measured && siteSourced);
     // Realised WPM of this race from the typed characters and the race clock,
@@ -18631,7 +18650,11 @@ function dayCurveAt(at = Date.now()) {
       : realised > 0
         ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
         : 'waiting for keys';
-    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missRunText(misses)}` : paceNote);
+    const spread = rhythmSpread(rhythmSamples);
+    const spreadNote = spread ? ` · spread ${spread.text}` : '';
+    setText(panel.refs.raceRealisedNote, misses > 0
+      ? `${paceNote}${spreadNote} · ${missRunText(misses)}`
+      : `${paceNote}${spreadNote}`);
     if (panel.refs.raceRealisedNote) {
       const state = drop !== null || misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
       if (panel.refs.raceRealisedNote.dataset.state !== state) {
@@ -18827,7 +18850,8 @@ function dayCurveAt(at = Date.now()) {
       panel.refs.rhythmTarget.setAttribute('y1', y);
       panel.refs.rhythmTarget.setAttribute('y2', y);
     }
-    const summary = `${count} samples · ${avg} wpm avg · target ${target} wpm`;
+    const spread = rhythmSpread(rhythmSamples);
+    const summary = `${count} samples · ${avg} wpm avg${spread ? ` · spread ${spread.text}` : ''} · target ${target} wpm`;
     setText(panel.refs.rhythmNote, summary);
     if (panel.refs.rhythmChart) {
       panel.refs.rhythmChart.setAttribute('aria-label', `Rhythm chart: ${summary}. The band is two wpm either side of the target.`);
