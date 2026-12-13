@@ -6823,7 +6823,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   // the row uses. Races without a target stay out of the sample.
   function historyTargetSummary(rows) {
     const list = (Array.isArray(rows) ? rows : [])
-      .filter((row) => row && Number.isFinite(Number(row.wpm))
+      // Number(null) and Number('') are 0, so a race with no WPM used to pass
+      // this filter and land as a huge below-target miss.
+      .filter((row) => row && historyWpmNumber(row) !== null
         && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
       .slice(-CONFIG.historySize);
     if (!list.length) {
@@ -6838,12 +6840,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     let bestStreak = 0;
     let placed = 0;
     let podium = 0;
+    let placeSum = 0;
     for (const row of list) {
-      const delta = Number(row.wpm) - Number(row.target);
+      const delta = historyWpmNumber(row) - Number(row.target);
       const pct = (delta / Number(row.target)) * 100;
       const place = Number(row.place);
       if (Number.isFinite(place) && place > 0) {
         placed += 1;
+        placeSum += place;
         if (place <= 3) podium += 1;
       }
       if (Math.abs(pct) <= 2) {
@@ -6859,6 +6863,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (delta < worstMiss) worstMiss = delta;
     }
     const avgDelta = Math.round(sum / list.length);
+    const avgPlace = placed ? Math.round((placeSum / placed) * 10) / 10 : null;
     const sign = (value) => (value > 0 ? '+' : '');
     return {
       races: list.length,
@@ -6871,8 +6876,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       bestStreak,
       placed,
       podium,
+      avgPlace,
       text: `${onTarget}/${list.length} on target · ${below} below · avg ${sign(avgDelta)}${avgDelta} wpm · worst ${sign(worstMiss)}${Math.round(worstMiss)} · streak ${streak} · best ${bestStreak}`
-        + (placed ? ` · top-3 ${podium}/${placed}` : ''),
+        + (placed ? ` · top-3 ${podium}/${placed} · avg place ${avgPlace}` : ''),
     };
   }
 /* =============================================================================
