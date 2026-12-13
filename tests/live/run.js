@@ -4462,10 +4462,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
     return { low, high };
   })()`, true);
-  check('the visual pin follows a low and a high account',
+  check('the visual pin follows the low account and the 199.92 ceiling wins on the high one',
     pinMatrix.low.target === 196 && pinMatrix.low.pinned.wpm === 196
       && pinMatrix.high.target === 228
-      && pinMatrix.high.pinned.wpm >= 228 && pinMatrix.high.pinned.wpm <= 229,
+      && pinMatrix.high.pinned.wpm === 199.92,
     pinMatrix);
   const emptyTarget = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
