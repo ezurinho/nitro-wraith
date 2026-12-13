@@ -12,9 +12,9 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const { goalProgressFor, goalNext, goalEtaText } = loadFragment(
+const { goalProgressFor, goalNext, goalEtaText, goalClockText } = loadFragment(
   '36-queue-policy.js',
-  ['goalProgressFor', 'goalNext', 'goalEtaText']
+  ['goalProgressFor', 'goalNext', 'goalEtaText', 'goalClockText']
 );
 
 function configSandbox(store) {
@@ -63,6 +63,31 @@ test('junk values clamp instead of inventing a goal', () => {
   assert.equal(goalProgressFor({ races: '9' }, '20').text, '9/20 races');
 });
 
+test('a hand-edited Infinity is not a goal or a day count', () => {
+  const goal = goalProgressFor({ races: 'Infinity' }, 'Infinity');
+  assert.equal(goal.on, false);
+  assert.equal(goal.goal, 0);
+  assert.equal(goal.races, 0);
+  assert.equal(goal.text, '');
+  assert.equal(goalNext(Infinity), 5, 'junk starts from off and offers the first step');
+  assert.equal(goalEtaText(Infinity, 20), '');
+  assert.equal(goalEtaText(4, Infinity), '');
+  assert.equal(goalClockText(Infinity, 20), '');
+  assert.equal(goalClockText(4, Infinity), '');
+});
+
+test('the goal says the clock time it should finish', () => {
+  const now = new Date(2026, 0, 2, 15, 0).getTime();
+  assert.equal(goalClockText(4, 20, now), 'by 15:12');
+  assert.equal(goalClockText(0, 20, now), '');
+  assert.equal(goalClockText(4, 0, now), '');
+  assert.equal(
+    goalClockText(60, 2, new Date(2026, 0, 2, 23, 0).getTime()),
+    'by 05:00 on 1/4',
+    'a goal that crosses midnight names the day'
+  );
+});
+
 test('the day count rolls over at local midnight', () => {
   const store = new Map();
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -72,6 +97,33 @@ test('the day count rolls over at local midnight', () => {
   const goal = goalProgressFor(out.todayRead(), 20);
   assert.equal(goal.races, 0, 'yesterday does not count against today');
   assert.equal(goal.text, '0/20 races');
+});
+
+test('a corrupt saved goal falls back to the config', () => {
+  const store = new Map([['ntQueue:raceGoal', 'Infinity']]);
+  const out = loadFragment('85-queue-helpers.js', ['goalValue', 'goalWrite'], {
+    CONFIG: { goals: { racesPerDay: 15 } },
+    localStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => store.set(key, String(value)),
+      removeItem: (key) => store.delete(key),
+    },
+  });
+  assert.equal(out.goalValue(), 15);
+  assert.equal(out.goalWrite('Infinity'), 0);
+});
+
+test('a corrupt day count never becomes Infinity', () => {
+  const out = loadFragment('20-utils.js', ['dailyRaceCounts', 'pruneDailyRaces'], {});
+  const counts = out.dailyRaceCounts({ '2026-12-13': 'Infinity' }, new Date(2026, 11, 13));
+  assert.equal(counts.today, 0);
+  assert.equal(counts.week, 0);
+  assert.equal(counts.best, 0);
+  assert.equal(counts.bestDay, '');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(out.pruneDailyRaces({ '2026-12-13': 'Infinity' }))),
+    { '2026-12-13': 0 }
+  );
 });
 
 test('the goal says how long the rest should take at the measured pace', () => {

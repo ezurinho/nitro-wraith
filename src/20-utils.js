@@ -30,6 +30,14 @@
   // 9. A year of small keys is a few KB against the 5 MiB localStorage budget.
   const DAILY_RACES_KEEP = 366;
 
+  // A saved race count is a whole, finite number. A hand-edited Infinity or
+  // text is not a day with a million races; it is no count at all, and it must
+  // not win the best day or turn the week line into "Infinity".
+  function raceCount(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0;
+  }
+
   // The newest counts of a day-keyed map. Junk keys (an old format, a hand
   // edit) are dropped instead of pushing a real day out of the window.
   function pruneDailyRaces(map, keep = DAILY_RACES_KEEP) {
@@ -40,7 +48,7 @@
       .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
       .sort()
       .slice(-limit);
-    for (const day of days) out[day] = Math.max(0, Number(source[day]) || 0);
+    for (const day of days) out[day] = raceCount(source[day]);
     return out;
   }
 
@@ -51,7 +59,7 @@
     const counts = map && typeof map === 'object' ? map : {};
     const dayTotal = (back) => {
       const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
-      return Math.max(0, Number(counts[dayKey(d)]) || 0);
+      return raceCount(counts[dayKey(d)]);
     };
     let week = 0;
     let previousWeek = 0;
@@ -71,7 +79,7 @@
     let bestDay = '';
     for (const [day, value] of Object.entries(counts)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-      const total = Math.max(0, Number(value) || 0);
+      const total = raceCount(value);
       if (total > best || (total === best && best && day > bestDay)) {
         best = total;
         bestDay = day;
