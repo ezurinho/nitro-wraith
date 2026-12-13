@@ -4448,6 +4448,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const before = d.accountDump().read;
     const run = (average, top) => {
       d.setAccountRead(average, top);
+      // A real account read updates the ceiling before the pin is painted.
+      // Without it the high account kept the 199.92 cap from the low one.
+      d.applyCeiling(top);
       const target = d.topPaceTarget(top, average);
       return { target, pinned: d.pinTarget(target, 98) };
     };
