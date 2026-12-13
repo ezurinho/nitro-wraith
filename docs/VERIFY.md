@@ -7,7 +7,8 @@ Open `nitrotype.com` with the `.user.js` installed. The panel shows the installe
 1. Open the garage and start one race.
 2. The panel must turn light: warm paper background and dark text.
 3. The big number is the realised WPM. The target must stay near 196 on a 230 WPM account.
-4. If the panel is black or the target is far from the race result, stop and send a screenshot.
+4. After a few seconds, the race note shows `spread ±N wpm`. It comes from the recent samples, not a fixed value.
+5. If the panel is black, the spread does not appear after ten seconds, or the target is far from the race result, stop and send a screenshot.
 
 The one real-account step: race once and confirm the panel is readable.
 
