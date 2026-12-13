@@ -1,3 +1,9 @@
+## 8.14.272 — 2026-12-13
+
+- Close Chrome and the fixture server when a live bank throws.
+- Fail the coverage step in 8 minutes, not after the job timeout.
+- Add a 120 second guard to the asset bank child process.
+
 ## 8.14.271 — 2026-12-13
 
 - Keep the light race skin during a pause.
