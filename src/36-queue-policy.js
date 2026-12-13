@@ -220,6 +220,16 @@
     return 0;
   }
 
+  // Header of the Daily Challenges card. A pending sticker challenge adds the
+  // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
+  // out after the count looks stable.
+  function challengeHeaderText(done, total, boostLeft) {
+    const finished = Math.max(0, Math.floor(Number(done) || 0));
+    const count = Math.max(0, Math.floor(Number(total) || 0));
+    const left = Math.max(0, Math.floor(Number(boostLeft) || 0));
+    return left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+  }
+
   // How long the rest of the goal should take at the pace of the last hour.
   // Empty without races left or a measured pace: the panel does not print an
   // estimate it cannot back. One minute is the floor, so a fast pace never

@@ -7091,6 +7091,16 @@ function dayCurveAt(at = Date.now()) {
     return 0;
   }
 
+  // Header of the Daily Challenges card. A pending sticker challenge adds the
+  // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
+  // out after the count looks stable.
+  function challengeHeaderText(done, total, boostLeft) {
+    const finished = Math.max(0, Math.floor(Number(done) || 0));
+    const count = Math.max(0, Math.floor(Number(total) || 0));
+    const left = Math.max(0, Math.floor(Number(boostLeft) || 0));
+    return left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+  }
+
   // How long the rest of the goal should take at the pace of the last hour.
   // Empty without races left or a measured pace: the panel does not print an
   // estimate it cannot back. One minute is the floor, so a fast pace never
@@ -14369,12 +14379,18 @@ function dayCurveAt(at = Date.now()) {
 
     panel.refs.chList.textContent = '';
     const done = list.filter((item) => item.goal > 0 && item.progress >= item.goal).length;
-    setText(panel.refs.chCount, list.length ? `${done}/${list.length}` : 'no data');
+    // Sticker boost left today: the count already includes the races it still
+    // needs, so the header names them instead of leaving a stable number.
+    const boostLeft = list.length ? stickerBoostRemaining() : 0;
+    setText(panel.refs.chCount, list.length ? challengeHeaderText(done, list.length, boostLeft) : 'no data');
     if (panel.refs.chCount) {
       const resetMin = chResetAt > Date.now() ? Math.ceil((chResetAt - Date.now()) / 60000) : 0;
       const resetLeft = resetMin >= 60 ? `${Math.round(resetMin / 60)} h` : (resetMin > 0 ? `${resetMin} min` : '');
+      const boostText = boostLeft
+        ? ` ${boostLeft} boosted sticker send${boostLeft === 1 ? '' : 's'} left.`
+        : '';
       setTitle(panel.refs.chCount, list.length
-        ? `${done} of ${list.length} Daily Challenges complete.${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
+        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
         : '');
     }
 
@@ -26744,9 +26760,14 @@ function garagePanelHtml(panelTheme) {
     const key = String(challenge.key || challenge.title || 'sticker');
     const goal = Math.max(0, Number(challenge.goal) || 0);
     const progress = Math.max(0, Number(challenge.progress) || 0);
+    // The ledger lives in the top window and survives races, reloads and days.
+    // The daily challenge resets at midnight, but the same challenge id comes
+    // back; without the day stamp the old baseline and sends would mark it done
+    // and the boost would stay off for the whole new day.
+    const day = localDayKey();
     let entry = ledger[key];
-    if (!entry || !Number.isFinite(Number(entry.baseline))) {
-      entry = { baseline: progress, sent: 0, at: Date.now() };
+    if (!entry || !Number.isFinite(Number(entry.baseline)) || entry.day !== day) {
+      entry = { baseline: progress, sent: 0, at: Date.now(), day };
       ledger[key] = entry;
     }
     const used = Math.max(0, Number(entry.baseline) || 0) + Math.max(0, Number(entry.sent) || 0);
@@ -26758,6 +26779,12 @@ function garagePanelHtml(panelTheme) {
     if (!plan || !plan.entry) return;
     plan.entry.sent = Math.max(0, Number(plan.entry.sent) || 0) + 1;
     plan.entry.at = Date.now();
+  }
+
+  function stickerBoostRemaining() {
+    const challenge = stickerChallengePending();
+    if (!challenge) return 0;
+    return Math.max(0, Number(stickerBoostPlan(challenge).remaining) || 0);
   }
 
   window.__ntaDebug = window.__ntaDebug || {};

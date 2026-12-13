@@ -18,6 +18,7 @@ const { loadFragment, test, summary } = require('./harness');
 const policy = loadFragment('36-queue-policy.js', [
   'activeWindowAt', 'padHour', 'dailyCapsFor', 'sessionLimitReached',
   'timeLimitLeftFor', 'deriveGarageContext', 'garagePrimaryFor',
+  'challengeHeaderText',
 ]);
 
 const utils = loadFragment('20-utils.js', ['absentValue', 'numberOr', 'sessionLimitsFrom', 'limitMinutesText', 'limitXpText']);
@@ -266,6 +267,14 @@ test('the garage context follows one priority order', () => {
   assert.equal(policy.deriveGarageContext({ signed: true }).key, 'stopped');
   assert.equal(policy.deriveGarageContext({ signed: true, armed: true }).key, 'ready');
 });
+
+test('the Daily Challenges header adds the boosted sticker sends left', () => {
+  assert.equal(policy.challengeHeaderText(2, 3, 4), '2/3 · +4');
+  assert.equal(policy.challengeHeaderText(2, 3, 0), '2/3');
+  assert.equal(policy.challengeHeaderText(2, 3, -2), '2/3');
+  assert.equal(policy.challengeHeaderText('2', '3', '1'), '2/3 · +1');
+});
+
 
 test('only an action that can run is highlighted', () => {
   const reward = policy.deriveGarageContext({ signed: true, boxReady: true });
