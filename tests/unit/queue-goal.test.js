@@ -99,6 +99,22 @@ test('the day count rolls over at local midnight', () => {
   assert.equal(goal.text, '0/20 races');
 });
 
+test('a day with an impossible figure is read as zero, not Infinity', () => {
+  // `Number('Infinity') || 0` kept Infinity, and the garage painted
+  // "Infinity · NaN wpm" because the average divided it by itself.
+  const store = new Map();
+  const today = new Date();
+  const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  store.set('ntQueue:today', JSON.stringify({
+    date: key, races: 'Infinity', sumWpm: 'NaN', xp: 40,
+  }));
+  const out = loadFragment('10-config.js', ['todayRead'], configSandbox(store));
+  const day = out.todayRead();
+  assert.equal(day.races, 0);
+  assert.equal(day.sumWpm, 0);
+  assert.equal(day.xp, 40, 'a real figure next to the corrupt one is kept');
+});
+
 test('a corrupt saved goal falls back to the config', () => {
   const store = new Map([['ntQueue:raceGoal', 'Infinity']]);
   const out = loadFragment('85-queue-helpers.js', ['goalValue', 'goalWrite'], {
