@@ -1,0 +1,64 @@
+'use strict';
+
+/*
+ * The setup button must name the cause, not only say "checking". The pure
+ * helper is the source of the sentence the panel paints.
+ */
+
+const assert = require('node:assert/strict');
+const { loadFragment, test, summary } = require('./harness');
+
+const { setupCheckFrom } = loadFragment('75-panel-config.js', ['setupCheckFrom']);
+
+test('a complete setup says all clear with every measured fact', () => {
+  const result = setupCheckFrom({
+    account: true,
+    accountText: '120 avg · 42 races',
+    updateOk: true,
+    updateText: 'latest 8.14.274',
+    afkOk: true,
+    afkText: 'visible-only',
+    storageOk: true,
+    storageText: 'local settings readable',
+  });
+  assert.equal(result.summary, 'all clear');
+  assert.equal(result.failed.length, 0);
+  assert.match(result.note, /account 120 avg/);
+  assert.match(result.note, /storage local settings readable/);
+});
+
+test('a failed setup names each cause and the count', () => {
+  const result = setupCheckFrom({
+    account: false,
+    accountText: 'no data',
+    updateOk: false,
+    updateText: 'check failed',
+    afkOk: false,
+    afkText: 'blocked · off',
+    storageOk: true,
+    storageText: 'local settings readable',
+  });
+  assert.equal(result.summary, '3 to review');
+  assert.equal(result.failed.length, 3);
+  assert.match(result.note, /account \(no data\)/);
+  assert.match(result.note, /update \(check failed\)/);
+  assert.match(result.note, /afk \(blocked · off\)/);
+  assert.doesNotMatch(result.note, /storage/);
+});
+
+test('a storage failure is reported even when the other facts pass', () => {
+  const result = setupCheckFrom({
+    account: true,
+    accountText: '120 avg',
+    updateOk: true,
+    updateText: 'latest',
+    afkOk: true,
+    afkText: 'visible-only',
+    storageOk: false,
+    storageText: 'write blocked',
+  });
+  assert.equal(result.summary, '1 to review');
+  assert.match(result.note, /storage \(write blocked\)/);
+});
+
+summary('setup check');

@@ -39,3 +39,16 @@ The trace is local. It does not send data anywhere.
 ## Collapsed panel
 
 Fold the panel during a race. The header must stay light and readable. Unfold it with the same button.
+
+## First screen
+
+The first screen must show site WPM, accuracy, target, race number and state
+without scrolling. The race number starts with `#`. The panel must not cover it.
+The average and band move to the detail rows; they are not lost.
+
+## One claim
+
+Run `localStorage.setItem('nta:claimTrace', '1')`, open the garage and press the
+box button once. The trace must show one `click scheduled` and one `press click`.
+A second tick in the same moment must log `skip: claim handler already running`.
+Clear the trace with `localStorage.removeItem('nta:claimTrace')`.

@@ -1201,6 +1201,8 @@
     const BOX_FAIL = 'ntQueue:boxFailAt';
 
     let boxTimer = null;
+    let boxHandling = false;         // one handleMysteryBox() owns the current tick
+    let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
 
     // One claim per line: date and reward, so the panel can say
@@ -1246,6 +1248,8 @@
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
+    // Two calls in the same task: the test for one claim, not two presses.
+    window.__ntaDebug.claimBoxTwice = () => Promise.all([handleMysteryBox(), handleMysteryBox()]);
 
     function boxRewardFromModal() {
       const modal = boxModal();
@@ -1353,9 +1357,13 @@
     function claimBoxByClick(button) {
       // The panel button calls here directly: if the queue already has an
       // attempt running, the second timer would step on the first.
-      if (boxTimer) return;
+      if (boxTimer || boxApiInFlight) {
+        claimTrace('skip click: claim already running');
+        return;
+      }
 
       const delay = humanDelay(CONFIG.mysteryBox.delayMs);
+      claimTrace('click scheduled', button && button.textContent ? normalize(button.textContent) : 'button');
 
       boxTimer = later(async () => {
         const pressed = await runTabAction('mystery box', () => {
@@ -1373,6 +1381,7 @@
             return false;
           }
           boxStore.set(BOX_TRY, Date.now());
+          claimTrace('press click', button.textContent ? normalize(button.textContent) : 'button');
           dispatchClick(button);
           return true;
         });
@@ -1440,6 +1449,7 @@
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
           const entry = boxRecord(reward || 'claimed');
+          claimTrace('click claimed', entry.text);
           boxAttempt({
             via: 'click', status: null, reward: true,
             next: rawNext || null,
@@ -1456,6 +1466,11 @@
     // token and x-uid only when `player_token` exists; without it the session
     // still travels in cookies (ClassLink/SSO), so the request is made anyway.
     async function claimBoxByApi(origin = '') {
+      if (boxApiInFlight) {
+        claimTrace('skip api: request already in flight');
+        return false;
+      }
+      boxApiInFlight = true;
       const token = readToken();
       const note = origin ? `${origin}; ` : '';
       const headers = {
@@ -1471,6 +1486,7 @@
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
 
+      claimTrace('api start', origin || 'auto');
       try {
         const response = await fetch('/api/v2/rewards/daily', {
           method: 'GET', credentials: 'include', headers,
@@ -1514,6 +1530,7 @@
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
           const entry = boxRecord(boxRewardText(data));
+          claimTrace('api claimed', entry.text);
           boxAttempt({
             via: 'api', status, reward: true, next: rawNext,
             scheduledAt: Date.now() + next.wait,
@@ -1563,6 +1580,7 @@
         setBoxVisit(false);
         return false;
       } finally {
+        boxApiInFlight = false;
         if (timer) clearTimeout(timer);
       }
     }
@@ -1570,6 +1588,22 @@
     // @returns {boolean} true while the box is being handled, so the queue does
     // not press "Race Now" in the same breath.
     async function handleMysteryBox() {
+      // Two queue ticks or the garage paint can arrive in the same task. The
+      // old guard only saw the click timer, which is created after an await:
+      // both callers got through and the site received two claim presses.
+      if (boxTimer || boxHandling) {
+        claimTrace('skip: claim handler already running');
+        return true;
+      }
+      boxHandling = true;
+      try {
+        return await handleMysteryBoxOnce();
+      } finally {
+        boxHandling = false;
+      }
+    }
+
+    async function handleMysteryBoxOnce() {
       if (!CONFIG.mysteryBox.enabled) return false;
       // Without network the attempt only spends the button and leaves an artificial wait.
       if (!onlineNow()) return false;
