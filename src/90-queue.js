@@ -2755,13 +2755,18 @@
       // armed; off it takes no space in the garage.
       const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
+      // The estimate comes from the same hour the pace row describes; without
+      // that row the goal keeps its plain count.
+      const goalEta = goalEtaText(goalNow.left, goalArmed && paceNow.ready ? paceNow.racesPerHour : 0);
       setHidden(qpanel.goalRow, !goalArmed);
       if (goalArmed) {
-        setText(qpanel.goal, goalNow.on ? goalNow.text : 'off, click to set');
+        setText(qpanel.goal, goalNow.on
+          ? `${goalNow.text}${goalEta ? ` · ${goalEta}` : ''}`
+          : 'off, click to set');
         setTitle(qpanel.goalRow, goalNow.on
           ? (goalNow.done
             ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races. Click to cycle: off, 5, 10, 15, 20, 25.`
-            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go. Click to cycle: off, 5, 10, 15, 20, 25.`)
+            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go${goalEta ? ` (${goalEta} at this hour's pace)` : ''}. Click to cycle: off, 5, 10, 15, 20, 25.`)
           : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25.');
       }
 
