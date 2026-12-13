@@ -54,6 +54,14 @@
   function storageReport() {
     let keys = 0;
     let bytes = 0;
+    let historyRows = null;
+    try {
+      const raw = localStorage.getItem(KEYS.history);
+      const rows = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(rows)) historyRows = rows.length;
+    } catch {
+      /* blocked storage or a corrupt list */
+    }
     try {
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
@@ -64,19 +72,25 @@
     } catch {
       /* storage blocked */
     }
-    return { keys, bytes, write_failed: storageWriteFailed };
+    return { keys, bytes, write_failed: storageWriteFailed, history_rows: historyRows };
   }
 
-  // Write a list of rows. A browser that is out of quota gets one shorter try:
-  // the newest rows matter more than the oldest, and a short history is better
-  // than no history at all. Returns the rows that ended up stored, or null.
+  // Write a list of rows. A browser that is out of quota gets shorter tails,
+  // halving each time: a full store may fit a quarter even when half does not,
+  // and the newest rows are the ones worth keeping. Returns the rows that ended
+  // up stored, or null.
   function saveJsonList(key, rows) {
     if (disk.set(key, JSON.stringify(rows), true)) return rows;
     if (Array.isArray(rows) && rows.length > 1) {
-      const trimmed = rows.slice(-Math.max(1, Math.ceil(rows.length / 2)));
-      if (disk.set(key, JSON.stringify(trimmed), true)) {
-        log(`Storage is nearly full: kept the newest ${trimmed.length} rows.`);
-        return trimmed;
+      let keep = Math.ceil(rows.length / 2);
+      while (keep >= 1) {
+        const trimmed = rows.slice(-keep);
+        if (disk.set(key, JSON.stringify(trimmed), true)) {
+          log(`Storage is nearly full: kept the newest ${trimmed.length} rows.`);
+          return trimmed;
+        }
+        if (keep === 1) break;
+        keep = Math.ceil(keep / 2);
       }
     }
     warnStorageWriteFailure();

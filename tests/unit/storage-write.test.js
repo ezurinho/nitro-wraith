@@ -27,7 +27,7 @@ function loadDisk({ blocked = false, capacity = Infinity } = {}) {
   const store = new Map();
   const notices = [];
   const sandbox = {
-    KEYS: { calibrationAt: 'nta:calibrationAt' },
+    KEYS: { calibrationAt: 'nta:calibrationAt', history: 'nta:history' },
     countReadCache: new Map(),
     calibrationReadAt: 0,
     clearPersistRaw: () => {},
@@ -76,6 +76,34 @@ test('a full storage keeps the newest rows instead of losing the write', () => {
   assert.equal(notices.length, 1);
   assert.match(notices[0], /kept the newest 5 rows/);
   assert.doesNotMatch(notices[0], /could not be saved/);
+});
+
+test('a very full storage keeps a short newest tail', () => {
+  const rows = Array.from({ length: 10 }, (_, index) => ({ index, pad: 'x'.repeat(8) }));
+  // The newest two rows fit; three do not, so the old single half try failed.
+  const capacity = JSON.stringify(rows.slice(-2)).length;
+  const { saveJsonList, notices } = loadDisk({ capacity });
+
+  const kept = saveJsonList('nta:history', rows);
+
+  assert.equal(kept.length, 2);
+  assert.deepEqual(kept.map((row) => row.index), [8, 9]);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /kept the newest 2 rows/);
+});
+
+test('the storage report counts the saved history rows', () => {
+  const { disk, storageReport } = loadDisk();
+  disk.set('nta:history', JSON.stringify([{ index: 1 }, { index: 2 }, { index: 3 }]));
+
+  assert.equal(storageReport().history_rows, 3);
+});
+
+test('the storage report does not trust a corrupt history list', () => {
+  const { disk, storageReport } = loadDisk();
+  disk.set('nta:history', '{not json');
+
+  assert.equal(storageReport().history_rows, null);
 });
 
 test('the storage report counts only this script keys', () => {
