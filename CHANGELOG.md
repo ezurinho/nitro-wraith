@@ -1,3 +1,7 @@
+## 8.14.264 — 2026-12-13
+
+- Put the daily race line where the Stats screen can see it.
+
 ## 8.14.263 — 2026-12-13
 
 - Show the day streak beside the daily race count.
