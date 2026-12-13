@@ -464,5 +464,6 @@
     const daily = dailyRacesNow();
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));
+    setText(panel.refs.racesStreak, String(daily.streak));
   }
 

@@ -34,6 +34,7 @@
       heroAcc: pick('[data-field="heroAcc"]'),
       racesToday: pick('[data-field="racesToday"]'),
       racesWeek: pick('[data-field="racesWeek"]'),
+      racesStreak: pick('[data-field="racesStreak"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),

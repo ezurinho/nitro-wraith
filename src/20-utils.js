@@ -34,7 +34,13 @@
       const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
       week += Number(counts[dayKey(d)]) || 0;
     }
-    return { today: Number(counts[dayKey(at)]) || 0, week };
+    let streak = 0;
+    for (let back = 0; back < 366; back += 1) {
+      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
+      if (!(Number(counts[dayKey(d)]) > 0)) break;
+      streak += 1;
+    }
+    return { today: Number(counts[dayKey(at)]) || 0, week, streak };
   }
 
   const average = ([min, max]) => (min + max) / 2;
