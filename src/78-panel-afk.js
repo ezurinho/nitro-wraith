@@ -16,17 +16,30 @@
   // Two minutes of margin prevents the garage from showing "blocked" with the audio
   // even running during a long race.
   const KEEPALIVE_SHARED_TTL = 120000;
+  // A heartbeat stamped by a clock that was ahead can sit in the future for
+  // hours, and `now - at` is negative, so it never expires. A minute covers
+  // ordinary skew; anything beyond is damage, not another live window.
+  const KEEPALIVE_FUTURE_SLACK = 60000;
   let keepAliveReportAt = 0;
   let keepAliveHeartbeat = 0;
 
   // The audio lives in the window that received the gesture (the iframe or the garage).
   // This heartbeat shares only the state so that TUNE and the garage don't say
   // "blocked" when another window already has the context in `running`.
-  function keepAliveShared() {
+  // Milliseconds since the shared heartbeat, or null when it is unreadable,
+  // too old or stamped further in the future than clock skew can explain.
+  function sharedKeepAliveAge(shared, now = Date.now()) {
+    const at = Number(shared && shared.at);
+    if (!Number.isFinite(at)) return null;
+    const age = now - at;
+    if (age < -KEEPALIVE_FUTURE_SLACK || age > KEEPALIVE_SHARED_TTL) return null;
+    return Math.max(0, age);
+  }
+
+  function keepAliveShared(now = Date.now()) {
     try {
       const saved = JSON.parse(localStorage.getItem(KEEPALIVE_SHARED_KEY) || 'null');
-      if (!saved || !Number.isFinite(Number(saved.at))) return null;
-      if (Date.now() - Number(saved.at) > KEEPALIVE_SHARED_TTL) return null;
+      if (!saved || sharedKeepAliveAge(saved, now) === null) return null;
       return {
         owner: String(saved.owner || ''),
         state: String(saved.state || ''),
@@ -38,12 +51,12 @@
   }
 
   function reportKeepAlive(state) {
+    const now = Date.now();
     let shared = null;
     try {
       const raw = JSON.parse(localStorage.getItem(KEEPALIVE_SHARED_KEY) || 'null');
-      if (raw && Date.now() - Number(raw.at) < KEEPALIVE_SHARED_TTL) shared = raw;
+      if (raw && sharedKeepAliveAge(raw, now) !== null) shared = raw;
     } catch { /* private mode */ }
-    const now = Date.now();
     try {
       if (state === 'none') {
         if (!shared || shared.owner === INSTANCE_ID || now - Number(shared.at) > KEEPALIVE_SHARED_TTL) {
@@ -107,12 +120,14 @@
       };
     }
     const shared = keepAliveShared();
+    const sharedAge = shared ? sharedKeepAliveAge(shared) : null;
+    const sharedSeen = sharedAge === null ? '' : ` Last seen ${clockSpan(sharedAge)} ago.`;
     if (!keepAliveCtx) {
       if (shared && shared.state === 'running') {
         return {
           enabled: true,
           label: 'on',
-          title: 'AFK keep-alive: on in another window. That AudioContext keeps the tab active; this window has no local context.',
+          title: 'AFK keep-alive: on in another window. That AudioContext keeps the tab active; this window has no local context.' + sharedSeen,
         };
       }
       return {
@@ -134,7 +149,7 @@
       return {
         enabled: true,
         label: 'on',
-        title: 'AFK keep-alive: on in another window. That AudioContext keeps the tab active; this window is suspended but does not need its own context.',
+        title: 'AFK keep-alive: on in another window. That AudioContext keeps the tab active; this window is suspended but does not need its own context.' + sharedSeen,
       };
     }
     if (state === 'suspended' || state === 'interrupted') {
