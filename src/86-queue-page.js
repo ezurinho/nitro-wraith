@@ -27,7 +27,15 @@
   function claimTrace(...parts) {
     try {
       if (localStorage.getItem('nta:claimTrace') !== '1') return;
+      const line = parts.map((part) => String(part == null ? '' : part)).join(' ').trim();
       console.info('[NTA claim]', ...parts);
+      // A short local ring makes the one-shot claim test possible without
+      // scraping the console. It holds claim decisions only, never chat data.
+      const raw = localStorage.getItem('ntQueue:claimTraceLog');
+      const list = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(list) ? list.filter((item) => item && item.line) : [];
+      next.push({ at: Date.now(), line });
+      localStorage.setItem('ntQueue:claimTraceLog', JSON.stringify(next.slice(-40)));
     } catch { /* storage blocked */ }
   }
 

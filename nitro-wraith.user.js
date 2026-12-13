@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.273
+// @version      8.14.274
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -12740,6 +12740,73 @@ function dayCurveAt(at = Date.now()) {
   // Health center: a summary that says WHAT to review without forcing you to
   // read all of TUNE. It does not create a "healthy" state if calibration or
   // the update is missing.
+  // Pure: one row per setup fact, with the cause in words. The test can call
+  // this without a browser; the button only feeds it live values.
+  function setupCheckFrom(input = {}) {
+    const rows = [
+      {
+        key: 'account',
+        ok: input.account === true,
+        detail: input.accountText || 'no account calibration',
+      },
+      {
+        key: 'update',
+        ok: input.updateOk !== false,
+        detail: input.updateText || 'not checked',
+      },
+      {
+        key: 'afk',
+        ok: input.afkOk !== false,
+        detail: input.afkText || 'visible-only',
+      },
+      {
+        key: 'storage',
+        ok: input.storageOk !== false,
+        detail: input.storageText || 'local storage available',
+      },
+    ];
+    const failed = rows.filter((row) => !row.ok);
+    return {
+      rows,
+      failed,
+      summary: failed.length ? `${failed.length} to review` : 'all clear',
+      note: failed.length
+        ? `Setup: ${failed.map((row) => `${row.key} (${row.detail})`).join('; ')}.`
+        : `Setup: ${rows.map((row) => `${row.key} ${row.detail}`).join('; ')}.`,
+    };
+  }
+
+  let setupCheckNote = '';
+  let setupCheckAt = 0;
+
+  function runSetupCheck() {
+    if (!panel.refs || !panel.refs.healthNote) return null;
+    const up = updateHealth();
+    const keep = keepAliveInfo();
+    const afk = afkHealthInfo();
+    const freeze = refreshAfkFreezeStats();
+    const accountText = accountStats
+      ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
+      : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
+    const result = setupCheckFrom({
+      account: Boolean(accountStats || calibratedRange),
+      accountText,
+      updateOk: up.good !== false,
+      updateText: up.text,
+      afkOk: !(backgroundFarm() && (afk.state === 'blocked' ||
+        (CONFIG.queue.afkRequireKeepAlive === true && keep.label !== 'on'))),
+      afkText: backgroundFarm() ? `${afk.state} · ${keep.label}` : 'visible-only',
+      storageOk: true,
+      storageText: 'local settings readable',
+    });
+    setupCheckNote = result.note;
+    setupCheckAt = Date.now();
+    setText(panel.refs.healthNote, result.note);
+    setTitle(panel.refs.healthNote, `${result.note} Freezes recorded: ${freeze.count || 0}.`);
+    log(`Check my setup: ${result.summary}. ${result.note}`);
+    return result;
+  }
+
   function paintHealthCenter() {
     if (!panel.refs || !panel.refs.healthSummary) return;
     const up = updateHealth();
@@ -12773,11 +12840,12 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.healthSummary.dataset.state !== (issues.length ? 'warn' : 'ok')) {
       panel.refs.healthSummary.dataset.state = issues.length ? 'warn' : 'ok';
     }
-    const note = !accountStats && !calibratedRange
+    let note = !accountStats && !calibratedRange
       ? 'First run: open the garage and let calibration read this account. AFK stays off until you enable it; the report has the full state.'
       : issues.length
         ? `Review: ${[...new Set(issues)].join(', ')}. The report includes the flight recorder and the exact AFK state.`
         : `Account ${account}; AFK ${afkGate}; update ${up.text}; freezes ${freezeText}.`;
+    if (setupCheckNote && Date.now() - setupCheckAt < 15000) note = setupCheckNote;
     setText(panel.refs.healthNote, note);
     setTitle(panel.refs.healthNote, `${note} Copy report puts the full diagnostic on the clipboard.`);
   }
@@ -16546,9 +16614,7 @@ function dayCurveAt(at = Date.now()) {
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
         .v-stats .view-head,
-        .v-stats .hero,
-        .v-stats .focus-strip,
-        .v-stats .live-facts,
+                .v-stats .hero, .v-stats .focus-strip,
         .v-stats .auto-pace,
         .v-stats .prog,
         .v-stats .rhythm,
@@ -16563,12 +16629,17 @@ function dayCurveAt(at = Date.now()) {
           
           border-radius: 6px;
         }
-        .v-stats .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-        .v-stats .hero-grid .hg:nth-child(2),
-        .v-stats .hero-grid .hg:nth-child(5) { display: none; }
+        .v-stats .hero-grid { grid-template-columns: 1.1fr .9fr; gap: 10px; }
+        .v-stats .hero-grid .hg-avg,
+        .v-stats .hero-grid .hg-target,
+        .v-stats .hero-grid .hg-band { display: none; }
+        .v-stats .hg { border-color: var(--line); background: var(--bg-hi); }
         .v-stats .hg-live { grid-column: auto; }
-        .v-stats .hg-live b { font-size: 22px; font-weight: 800; color: var(--ink); }
-        .v-stats .hg:not(.hg-live) b { font-size: 22px; }
+        .v-stats .hg-live b { font-size: 34px; font-weight: 800; color: var(--ink); line-height: 1; }
+        .v-stats .hg-acc b { font-size: 28px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+        .v-stats .live-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
+        .v-stats .live-facts .fact b { font-size: 17px; }
+        .v-stats .live-facts .fact span { font-size: 9px; }
         .v-stats .race-note {
           margin: 6px 2px 2px;
           font: 500 11px/1.4 var(--font-ui);
@@ -17283,6 +17354,8 @@ function dayCurveAt(at = Date.now()) {
           exportConfig();
         } else if (chip.dataset.act === 'import') {
           importConfig();
+        } else if (chip.dataset.act === 'setup-check') {
+          runSetupCheck();
         } else if (chip.dataset.act === 'report') {
           exportDiagnostics();
         } else if (chip.dataset.act === 'csv') {
@@ -20470,11 +20543,11 @@ function dayCurveAt(at = Date.now()) {
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero-grid">
-                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>realised</span></div>
-                  <div class="hg"><b data-field="heroAvg">—</b><span>average</span></div>
-                  <div class="hg"><b data-field="heroTarget">—</b><span>target</span></div>
-                  <div class="hg"><b data-field="heroBand">—</b><span>band</span></div>
-                  <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>site wpm</span></div>
+                  <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
+                  <div class="hg hg-target"><b data-field="heroTarget">—</b><span>target</span></div>
+                  <div class="hg hg-band"><b data-field="heroBand">—</b><span>band</span></div>
+                  <div class="hg hg-acc"><b data-field="heroAcc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
@@ -20484,9 +20557,9 @@ function dayCurveAt(at = Date.now()) {
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
-                <div class="live-facts">
+                <div class="live-facts" role="group" aria-label="Race facts: target, race number and state">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
-                  <div class="fact"><b data-field="factRaces">0</b><span>race</span></div>
+                  <div class="fact"><b data-field="factRaces">#0</b><span>race</span></div>
                   <div class="fact"><b data-field="factState">idle</b><span>state</span></div>
                 </div>
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
@@ -20618,7 +20691,8 @@ function dayCurveAt(at = Date.now()) {
                     <div class="row" title="Last update check result and age"><span>update</span><b data-field="healthUpdate">—</b></div>
                     <div class="row" title="Page Lifecycle freezes recorded in this browser"><span>freezes</span><b data-field="healthFreeze">—</b></div>
                   </div>
-                  <div class="cfg-note" data-field="healthNote">One place to see what needs attention.</div>
+                  <div class="cfg-note" data-field="healthNote" role="status" aria-live="polite">One place to see what needs attention.</div>
+                  <button class="act" type="button" data-act="setup-check" title="Check this setup now: account calibration, update state, AFK gate, storage and claim state. The result names the cause.">check my setup</button>
                   <button class="act" type="button" data-act="report" title="Copy the full diagnostic report, including the recent flight recorder, to paste when something is off">copy report</button>
                 </div>
                 </div>
@@ -21427,7 +21501,15 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
   function claimTrace(...parts) {
     try {
       if (localStorage.getItem('nta:claimTrace') !== '1') return;
+      const line = parts.map((part) => String(part == null ? '' : part)).join(' ').trim();
       console.info('[NTA claim]', ...parts);
+      // A short local ring makes the one-shot claim test possible without
+      // scraping the console. It holds claim decisions only, never chat data.
+      const raw = localStorage.getItem('ntQueue:claimTraceLog');
+      const list = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(list) ? list.filter((item) => item && item.line) : [];
+      next.push({ at: Date.now(), line });
+      localStorage.setItem('ntQueue:claimTraceLog', JSON.stringify(next.slice(-40)));
     } catch { /* storage blocked */ }
   }
 
@@ -23233,6 +23315,8 @@ function garagePanelHtml(panelTheme) {
     const BOX_FAIL = 'ntQueue:boxFailAt';
 
     let boxTimer = null;
+    let boxHandling = false;         // one handleMysteryBox() owns the current tick
+    let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
 
     // One claim per line: date and reward, so the panel can say
@@ -23278,6 +23362,8 @@ function garagePanelHtml(panelTheme) {
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
+    // Two calls in the same task: the test for one claim, not two presses.
+    window.__ntaDebug.claimBoxTwice = () => Promise.all([handleMysteryBox(), handleMysteryBox()]);
 
     function boxRewardFromModal() {
       const modal = boxModal();
@@ -23385,9 +23471,13 @@ function garagePanelHtml(panelTheme) {
     function claimBoxByClick(button) {
       // The panel button calls here directly: if the queue already has an
       // attempt running, the second timer would step on the first.
-      if (boxTimer) return;
+      if (boxTimer || boxApiInFlight) {
+        claimTrace('skip click: claim already running');
+        return;
+      }
 
       const delay = humanDelay(CONFIG.mysteryBox.delayMs);
+      claimTrace('click scheduled', button && button.textContent ? normalize(button.textContent) : 'button');
 
       boxTimer = later(async () => {
         const pressed = await runTabAction('mystery box', () => {
@@ -23405,6 +23495,7 @@ function garagePanelHtml(panelTheme) {
             return false;
           }
           boxStore.set(BOX_TRY, Date.now());
+          claimTrace('press click', button.textContent ? normalize(button.textContent) : 'button');
           dispatchClick(button);
           return true;
         });
@@ -23472,6 +23563,7 @@ function garagePanelHtml(panelTheme) {
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
           const entry = boxRecord(reward || 'claimed');
+          claimTrace('click claimed', entry.text);
           boxAttempt({
             via: 'click', status: null, reward: true,
             next: rawNext || null,
@@ -23488,6 +23580,11 @@ function garagePanelHtml(panelTheme) {
     // token and x-uid only when `player_token` exists; without it the session
     // still travels in cookies (ClassLink/SSO), so the request is made anyway.
     async function claimBoxByApi(origin = '') {
+      if (boxApiInFlight) {
+        claimTrace('skip api: request already in flight');
+        return false;
+      }
+      boxApiInFlight = true;
       const token = readToken();
       const note = origin ? `${origin}; ` : '';
       const headers = {
@@ -23503,6 +23600,7 @@ function garagePanelHtml(panelTheme) {
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
 
+      claimTrace('api start', origin || 'auto');
       try {
         const response = await fetch('/api/v2/rewards/daily', {
           method: 'GET', credentials: 'include', headers,
@@ -23546,6 +23644,7 @@ function garagePanelHtml(panelTheme) {
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
           const entry = boxRecord(boxRewardText(data));
+          claimTrace('api claimed', entry.text);
           boxAttempt({
             via: 'api', status, reward: true, next: rawNext,
             scheduledAt: Date.now() + next.wait,
@@ -23595,6 +23694,7 @@ function garagePanelHtml(panelTheme) {
         setBoxVisit(false);
         return false;
       } finally {
+        boxApiInFlight = false;
         if (timer) clearTimeout(timer);
       }
     }
@@ -23602,6 +23702,22 @@ function garagePanelHtml(panelTheme) {
     // @returns {boolean} true while the box is being handled, so the queue does
     // not press "Race Now" in the same breath.
     async function handleMysteryBox() {
+      // Two queue ticks or the garage paint can arrive in the same task. The
+      // old guard only saw the click timer, which is created after an await:
+      // both callers got through and the site received two claim presses.
+      if (boxTimer || boxHandling) {
+        claimTrace('skip: claim handler already running');
+        return true;
+      }
+      boxHandling = true;
+      try {
+        return await handleMysteryBoxOnce();
+      } finally {
+        boxHandling = false;
+      }
+    }
+
+    async function handleMysteryBoxOnce() {
       if (!CONFIG.mysteryBox.enabled) return false;
       // Without network the attempt only spends the button and leaves an artificial wait.
       if (!onlineNow()) return false;

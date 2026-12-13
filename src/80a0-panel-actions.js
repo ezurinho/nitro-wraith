@@ -320,6 +320,8 @@
           exportConfig();
         } else if (chip.dataset.act === 'import') {
           importConfig();
+        } else if (chip.dataset.act === 'setup-check') {
+          runSetupCheck();
         } else if (chip.dataset.act === 'report') {
           exportDiagnostics();
         } else if (chip.dataset.act === 'csv') {

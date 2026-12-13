@@ -1,3 +1,12 @@
+# Changelog
+
+## 8.14.274 — 2026-12-13
+
+- Make the race panel readable in one look: site WPM, accuracy, target, race number and state stay visible. The panel no longer covers the race number.
+- Claim the mystery box once when two ticks arrive together. `ntra:claimTrace=1` records the decisions, and a browser test proves one press.
+- Add **Check my setup** with the cause in words, a focused button and a live status note.
+- Add the round 51 research notes with sources.
+
 ## 8.14.273 — 2026-12-13
 
 - Show the spread of recent WPM samples in the race note and rhythm chart.
@@ -60,7 +69,6 @@
 - Show the day streak next to the daily race count.
 - The streak breaks at local midnight when today has no race.
 
-# Changelog
 
 ## 8.14.259 — 2026-12-12
 

@@ -2,12 +2,12 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.273-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.273) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.274-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.274) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.273](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.273)** · 2026-12-13
+**[8.14.274](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.274)** · 2026-12-13
 
 - Show the spread of recent WPM samples in the race note and rhythm chart.
 - Keep the target and cap formula untouched.

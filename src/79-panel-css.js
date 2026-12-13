@@ -1498,9 +1498,7 @@
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
         .v-stats .view-head,
-        .v-stats .hero,
-        .v-stats .focus-strip,
-        .v-stats .live-facts,
+                .v-stats .hero, .v-stats .focus-strip,
         .v-stats .auto-pace,
         .v-stats .prog,
         .v-stats .rhythm,
@@ -1515,12 +1513,17 @@
           
           border-radius: 6px;
         }
-        .v-stats .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-        .v-stats .hero-grid .hg:nth-child(2),
-        .v-stats .hero-grid .hg:nth-child(5) { display: none; }
+        .v-stats .hero-grid { grid-template-columns: 1.1fr .9fr; gap: 10px; }
+        .v-stats .hero-grid .hg-avg,
+        .v-stats .hero-grid .hg-target,
+        .v-stats .hero-grid .hg-band { display: none; }
+        .v-stats .hg { border-color: var(--line); background: var(--bg-hi); }
         .v-stats .hg-live { grid-column: auto; }
-        .v-stats .hg-live b { font-size: 22px; font-weight: 800; color: var(--ink); }
-        .v-stats .hg:not(.hg-live) b { font-size: 22px; }
+        .v-stats .hg-live b { font-size: 34px; font-weight: 800; color: var(--ink); line-height: 1; }
+        .v-stats .hg-acc b { font-size: 28px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+        .v-stats .live-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
+        .v-stats .live-facts .fact b { font-size: 17px; }
+        .v-stats .live-facts .fact span { font-size: 9px; }
         .v-stats .race-note {
           margin: 6px 2px 2px;
           font: 500 11px/1.4 var(--font-ui);

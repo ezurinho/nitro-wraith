@@ -1170,11 +1170,22 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const node = s.querySelector('[data-field="' + field + '"]');
       return node ? node.textContent : null;
     };
+    const facts = s.querySelector('.live-facts');
+    const fact = s.querySelector('[data-field="factRaces"]');
+    const rect = fact ? fact.getBoundingClientRect() : null;
+    const hit = rect
+      ? w.document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      : null;
     return {
       live: t('heroLive'), avg: t('heroAvg'), target: t('heroTarget'),
       band: t('heroBand'), acc: t('heroAcc'), today: t('racesToday'), week: t('racesWeek'),
-      streak: t('racesStreak'),
+      streak: t('racesStreak'), race: t('factRaces'), state: t('factState'),
       racesVisible: s.querySelector('.races-line').getBoundingClientRect().height > 0,
+      factsVisible: Boolean(facts && facts.getBoundingClientRect().height > 0),
+      avgHidden: w.getComputedStyle(s.querySelector('.hg-avg')).display === 'none',
+      bandHidden: w.getComputedStyle(s.querySelector('.hg-band')).display === 'none',
+      raceHit: hit ? hit.id : '',
+      raceRect: rect ? { width: rect.width, height: rect.height } : null,
     };
   })()`, true);
   check('the first screen shows five whole numbers and the race count',
@@ -1184,6 +1195,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (/^\d+%$/.test(heroSummary.acc) || heroSummary.acc === '—')
       && heroSummary.today === '7' && heroSummary.week === '7'
       && heroSummary.streak === '1' && heroSummary.racesVisible, heroSummary);
+  check('the first screen keeps the race number and state visible, not covered',
+    heroSummary.factsVisible === true
+      && heroSummary.avgHidden === true && heroSummary.bandHidden === true
+      && /^#\d+$/.test(heroSummary.race)
+      && /^(idle|racing|paused|break|stopped)$/.test(heroSummary.state)
+      && heroSummary.raceHit === 'nt-autotyper-panel'
+      && heroSummary.raceRect && heroSummary.raceRect.width > 20 && heroSummary.raceRect.height > 10,
+    heroSummary);
   await cdp.evaluate(`(() => {
     document.querySelector('iframe').contentWindow.localStorage.removeItem('autoTyperDailyRaces');
   })()`);
@@ -7569,6 +7588,57 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     })()`);
     check('the race panel says ready when the garage saw the claim card',
       /ready now/.test(raceBox.text) && raceBox.display !== 'none', raceBox);
+
+    // One claim, even when the garage paint and the queue tick ask together.
+    // The trace makes the press count visible without reading the console.
+    const claimOnce = await cdp.evaluate(`(async () => {
+      const d = window.__ntaDebug;
+      if (!d || typeof d.claimBoxTwice !== 'function') return { has: false };
+      const keys = ['ntQueue:boxNextAt', 'ntQueue:boxTriedAt', 'ntQueue:boxLastAt',
+        'ntQueue:boxFailAt', 'ntQueue:boxReadyAt', 'ntQueue:claimTraceLog'];
+      const old = {};
+      for (const key of keys) old[key] = localStorage.getItem(key);
+      const oldTrace = localStorage.getItem('nta:claimTrace');
+      localStorage.setItem('nta:claimTrace', '1');
+      for (const key of keys) localStorage.removeItem(key);
+      const card = document.createElement('div');
+      card.className = 'mysteryBox is-here';
+      card.style.cssText = 'position:fixed;left:8px;top:8px;width:220px;height:120px;z-index:99999';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Claim Now!';
+      button.style.cssText = 'width:140px;height:36px';
+      let clicks = 0;
+      button.addEventListener('click', () => { clicks += 1; });
+      card.appendChild(button);
+      document.body.appendChild(card);
+      try {
+        d.claimBoxTwice();
+        await new Promise((resolve) => setTimeout(resolve, 3400));
+        const trace = JSON.parse(localStorage.getItem('ntQueue:claimTraceLog') || '[]')
+          .map((item) => String(item.line || ''));
+        return {
+          has: true,
+          clicks,
+          presses: trace.filter((line) => /^press click\b/.test(line)).length,
+          scheduled: trace.filter((line) => /^click scheduled\b/.test(line)).length,
+          skips: trace.filter((line) => /^skip\b/.test(line)).length,
+        };
+      } finally {
+        card.remove();
+        for (const key of keys) {
+          if (old[key] === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, old[key]);
+        }
+        if (oldTrace === null) localStorage.removeItem('nta:claimTrace');
+        else localStorage.setItem('nta:claimTrace', oldTrace);
+        if (d.garagePaint) d.garagePaint();
+      }
+    })()`);
+    check('two simultaneous claim ticks press the site button once',
+      claimOnce.has === true && claimOnce.clicks === 1
+        && claimOnce.presses === 1 && claimOnce.scheduled === 1
+        && claimOnce.skips >= 1, claimOnce);
 
     // Narrow panel audit: 320 px window, without overflowing to the
     // right and without the four buttons leaving the panel.

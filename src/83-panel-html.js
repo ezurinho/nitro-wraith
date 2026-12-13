@@ -71,11 +71,11 @@
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero-grid">
-                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>realised</span></div>
-                  <div class="hg"><b data-field="heroAvg">—</b><span>average</span></div>
-                  <div class="hg"><b data-field="heroTarget">—</b><span>target</span></div>
-                  <div class="hg"><b data-field="heroBand">—</b><span>band</span></div>
-                  <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>site wpm</span></div>
+                  <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
+                  <div class="hg hg-target"><b data-field="heroTarget">—</b><span>target</span></div>
+                  <div class="hg hg-band"><b data-field="heroBand">—</b><span>band</span></div>
+                  <div class="hg hg-acc"><b data-field="heroAcc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
@@ -85,9 +85,9 @@
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
-                <div class="live-facts">
+                <div class="live-facts" role="group" aria-label="Race facts: target, race number and state">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
-                  <div class="fact"><b data-field="factRaces">0</b><span>race</span></div>
+                  <div class="fact"><b data-field="factRaces">#0</b><span>race</span></div>
                   <div class="fact"><b data-field="factState">idle</b><span>state</span></div>
                 </div>
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
@@ -219,7 +219,8 @@
                     <div class="row" title="Last update check result and age"><span>update</span><b data-field="healthUpdate">—</b></div>
                     <div class="row" title="Page Lifecycle freezes recorded in this browser"><span>freezes</span><b data-field="healthFreeze">—</b></div>
                   </div>
-                  <div class="cfg-note" data-field="healthNote">One place to see what needs attention.</div>
+                  <div class="cfg-note" data-field="healthNote" role="status" aria-live="polite">One place to see what needs attention.</div>
+                  <button class="act" type="button" data-act="setup-check" title="Check this setup now: account calibration, update state, AFK gate, storage and claim state. The result names the cause.">check my setup</button>
                   <button class="act" type="button" data-act="report" title="Copy the full diagnostic report, including the recent flight recorder, to paste when something is off">copy report</button>
                 </div>
                 </div>
