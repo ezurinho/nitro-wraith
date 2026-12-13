@@ -2,14 +2,15 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.270-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.270) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.271-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.271) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.270](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.270)** · 2026-12-13
+**[8.14.271](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.271)** · 2026-12-13
 
-- Keep the 196 target on the flat fast path, without a 652 ms word pause.
+- Keep the light race skin during a pause.
+- Restore the 60/57/43 coverage gate.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

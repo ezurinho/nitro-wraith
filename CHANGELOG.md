@@ -1,3 +1,8 @@
+## 8.14.271 — 2026-12-13
+
+- Keep the light race skin during a pause.
+- Restore the 60/57/43 coverage gate.
+
 ## 8.14.270 — 2026-12-13
 
 - Keep the 196 target on the flat fast path, without a 652 ms word pause.
