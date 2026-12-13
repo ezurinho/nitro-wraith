@@ -9,7 +9,9 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 
 **[8.14.259](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.259)** · 2026-12-12
 
-- Show the target hit rate in the history.
+- Show today's race count beside the live WPM. It starts again at local midnight.
+- Keep race navigation on `/race` when a profile link is followed.
+- Render-test the target hit rate with saved races.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
