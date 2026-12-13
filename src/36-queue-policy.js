@@ -219,3 +219,18 @@
     for (const step of GOAL_STEPS) if (step > goal) return step;
     return 0;
   }
+
+  // How long the rest of the goal should take at the pace of the last hour.
+  // Empty without races left or a measured pace: the panel does not print an
+  // estimate it cannot back. One minute is the floor, so a fast pace never
+  // says "0 min".
+  function goalEtaText(left, racesPerHour) {
+    const races = Math.max(0, Math.floor(Number(left) || 0));
+    const pace = Number(racesPerHour);
+    if (!races || !(pace > 0)) return '';
+    const minutes = Math.max(1, Math.round((races / pace) * 60));
+    if (minutes < 60) return `~${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return `~${hours} h${rest ? ` ${rest} min` : ''}`;
+  }

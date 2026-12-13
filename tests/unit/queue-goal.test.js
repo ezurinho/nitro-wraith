@@ -12,7 +12,10 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-const { goalProgressFor, goalNext } = loadFragment('36-queue-policy.js', ['goalProgressFor', 'goalNext']);
+const { goalProgressFor, goalNext, goalEtaText } = loadFragment(
+  '36-queue-policy.js',
+  ['goalProgressFor', 'goalNext', 'goalEtaText']
+);
 
 function configSandbox(store) {
   return {
@@ -69,6 +72,19 @@ test('the day count rolls over at local midnight', () => {
   const goal = goalProgressFor(out.todayRead(), 20);
   assert.equal(goal.races, 0, 'yesterday does not count against today');
   assert.equal(goal.text, '0/20 races');
+});
+
+test('the goal says how long the rest should take at the measured pace', () => {
+  assert.equal(goalEtaText(4, 20), '~12 min');
+  assert.equal(goalEtaText(2, 4), '~30 min');
+  assert.equal(goalEtaText(5, 2), '~2 h 30 min');
+  assert.equal(goalEtaText(1, 1), '~1 h');
+  assert.equal(goalEtaText(1, 60), '~1 min', 'a fast pace never says zero minutes');
+  // Without races left or a measured pace there is no estimate to print.
+  assert.equal(goalEtaText(0, 20), '');
+  assert.equal(goalEtaText(4, 0), '');
+  assert.equal(goalEtaText(4, null), '');
+  assert.equal(goalEtaText(-3, 20), '');
 });
 
 test('a click cycles off, 5, 10, 15, 20, 25 and back to off', () => {
