@@ -1901,22 +1901,54 @@ All of this only aims at believable statistics. It is your call and your risk.
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  // Races today and over the last seven local days, from a day-keyed map.
+  // The day map keeps a year. The week line needs nine days; the streak and
+  // the best day read the whole run, and nine keys printed a 12-day streak as
+  // 9. A year of small keys is a few KB against the 5 MiB localStorage budget.
+  const DAILY_RACES_KEEP = 366;
+
+  // The newest counts of a day-keyed map. Junk keys (an old format, a hand
+  // edit) are dropped instead of pushing a real day out of the window.
+  function pruneDailyRaces(map, keep = DAILY_RACES_KEEP) {
+    const source = map && typeof map === 'object' ? map : {};
+    const out = {};
+    const limit = Math.max(1, Math.floor(Number(keep) || DAILY_RACES_KEEP));
+    const days = Object.keys(source)
+      .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+      .sort()
+      .slice(-limit);
+    for (const day of days) out[day] = Math.max(0, Number(source[day]) || 0);
+    return out;
+  }
+
+  // Races today, over the last seven local days, over the seven before them,
+  // the consecutive run ending today and the busiest saved day.
   function dailyRaceCounts(map, now) {
     const at = now instanceof Date ? now : new Date(now == null ? Date.now() : now);
     const counts = map && typeof map === 'object' ? map : {};
-    let week = 0;
-    for (let back = 0; back < 7; back += 1) {
+    const dayTotal = (back) => {
       const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
-      week += Number(counts[dayKey(d)]) || 0;
+      return Math.max(0, Number(counts[dayKey(d)]) || 0);
+    };
+    let week = 0;
+    let previousWeek = 0;
+    for (let back = 0; back < 14; back += 1) {
+      if (back < 7) week += dayTotal(back);
+      else previousWeek += dayTotal(back);
     }
     let streak = 0;
-    for (let back = 0; back < 366; back += 1) {
-      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
-      if (!(Number(counts[dayKey(d)]) > 0)) break;
+    for (let back = 0; back < DAILY_RACES_KEEP; back += 1) {
+      if (!(dayTotal(back) > 0)) break;
       streak += 1;
     }
-    return { today: Number(counts[dayKey(at)]) || 0, week, streak };
+    let best = 0;
+    for (const value of Object.values(counts)) {
+      const total = Math.max(0, Number(value) || 0);
+      if (total > best) best = total;
+    }
+    return {
+      today: dayTotal(0), week, previousWeek, streak, best,
+      weekDelta: week - previousWeek,
+    };
   }
 
   const average = ([min, max]) => (min + max) / 2;
@@ -5415,8 +5447,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   // planned pace is actually being met.
   let raceHistory = loadHistory();
 
-  // Races per local day. Nine keys are kept: the last seven days plus two, so
-  // the week line is complete right after midnight.
+  // Races per local day. The week line needs the last seven days plus two, so
+  // it is complete right after midnight; the streak and the best day need the
+  // whole run, so `pruneDailyRaces` keeps a year.
   function readDailyRaces() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.dailyRaces) || '{}');
@@ -5430,8 +5463,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const map = readDailyRaces();
     const key = dayKey(new Date(at));
     map[key] = (Number(map[key]) || 0) + 1;
-    const kept = {};
-    for (const day of Object.keys(map).sort().slice(-9)) kept[day] = Number(map[day]) || 0;
+    const kept = pruneDailyRaces(map);
     try { localStorage.setItem(KEYS.dailyRaces, JSON.stringify(kept)); } catch { /* storage blocked */ }
     return kept;
   }
@@ -16693,6 +16725,8 @@ function dayCurveAt(at = Date.now()) {
       racesToday: pick('[data-field="racesToday"]'),
       racesWeek: pick('[data-field="racesWeek"]'),
       racesStreak: pick('[data-field="racesStreak"]'),
+      racesWeekTrend: pick('[data-field="racesWeekTrend"]'),
+      racesBest: pick('[data-field="racesBest"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -18873,6 +18907,12 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));
     setText(panel.refs.racesStreak, String(daily.streak));
+    // The change is shown only when the seven days before have counts: an
+    // empty window would paint the first week as a jump that never happened.
+    setText(panel.refs.racesWeekTrend, daily.previousWeek > 0
+      ? ` (${daily.weekDelta >= 0 ? '+' : '-'}${Math.abs(daily.weekDelta)})`
+      : '');
+    setText(panel.refs.racesBest, String(daily.best));
   }
 
   function paintPanelLimits() {
@@ -20401,7 +20441,7 @@ function dayCurveAt(at = Date.now()) {
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
-                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
+                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race. The change compares the last seven days with the seven before. Best is the busiest saved day."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days<b data-field="racesWeekTrend"></b></span><span>· <b data-field="racesStreak">0</b> day streak</span><span>· best <b data-field="racesBest">0</b></span></div>
                 <div class="live-facts">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
                   <div class="fact"><b data-field="factRaces">0</b><span>race</span></div>

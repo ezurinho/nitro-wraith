@@ -84,7 +84,7 @@
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
-                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
+                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race. The change compares the last seven days with the seven before. Best is the busiest saved day."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days<b data-field="racesWeekTrend"></b></span><span>· <b data-field="racesStreak">0</b> day streak</span><span>· best <b data-field="racesBest">0</b></span></div>
                 <div class="live-facts">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
                   <div class="fact"><b data-field="factRaces">0</b><span>race</span></div>

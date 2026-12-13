@@ -25,22 +25,54 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  // Races today and over the last seven local days, from a day-keyed map.
+  // The day map keeps a year. The week line needs nine days; the streak and
+  // the best day read the whole run, and nine keys printed a 12-day streak as
+  // 9. A year of small keys is a few KB against the 5 MiB localStorage budget.
+  const DAILY_RACES_KEEP = 366;
+
+  // The newest counts of a day-keyed map. Junk keys (an old format, a hand
+  // edit) are dropped instead of pushing a real day out of the window.
+  function pruneDailyRaces(map, keep = DAILY_RACES_KEEP) {
+    const source = map && typeof map === 'object' ? map : {};
+    const out = {};
+    const limit = Math.max(1, Math.floor(Number(keep) || DAILY_RACES_KEEP));
+    const days = Object.keys(source)
+      .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+      .sort()
+      .slice(-limit);
+    for (const day of days) out[day] = Math.max(0, Number(source[day]) || 0);
+    return out;
+  }
+
+  // Races today, over the last seven local days, over the seven before them,
+  // the consecutive run ending today and the busiest saved day.
   function dailyRaceCounts(map, now) {
     const at = now instanceof Date ? now : new Date(now == null ? Date.now() : now);
     const counts = map && typeof map === 'object' ? map : {};
-    let week = 0;
-    for (let back = 0; back < 7; back += 1) {
+    const dayTotal = (back) => {
       const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
-      week += Number(counts[dayKey(d)]) || 0;
+      return Math.max(0, Number(counts[dayKey(d)]) || 0);
+    };
+    let week = 0;
+    let previousWeek = 0;
+    for (let back = 0; back < 14; back += 1) {
+      if (back < 7) week += dayTotal(back);
+      else previousWeek += dayTotal(back);
     }
     let streak = 0;
-    for (let back = 0; back < 366; back += 1) {
-      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
-      if (!(Number(counts[dayKey(d)]) > 0)) break;
+    for (let back = 0; back < DAILY_RACES_KEEP; back += 1) {
+      if (!(dayTotal(back) > 0)) break;
       streak += 1;
     }
-    return { today: Number(counts[dayKey(at)]) || 0, week, streak };
+    let best = 0;
+    for (const value of Object.values(counts)) {
+      const total = Math.max(0, Number(value) || 0);
+      if (total > best) best = total;
+    }
+    return {
+      today: dayTotal(0), week, previousWeek, streak, best,
+      weekDelta: week - previousWeek,
+    };
   }
 
   const average = ([min, max]) => (min + max) / 2;

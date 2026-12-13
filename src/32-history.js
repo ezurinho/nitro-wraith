@@ -6,8 +6,9 @@
   // planned pace is actually being met.
   let raceHistory = loadHistory();
 
-  // Races per local day. Nine keys are kept: the last seven days plus two, so
-  // the week line is complete right after midnight.
+  // Races per local day. The week line needs the last seven days plus two, so
+  // it is complete right after midnight; the streak and the best day need the
+  // whole run, so `pruneDailyRaces` keeps a year.
   function readDailyRaces() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.dailyRaces) || '{}');
@@ -21,8 +22,7 @@
     const map = readDailyRaces();
     const key = dayKey(new Date(at));
     map[key] = (Number(map[key]) || 0) + 1;
-    const kept = {};
-    for (const day of Object.keys(map).sort().slice(-9)) kept[day] = Number(map[day]) || 0;
+    const kept = pruneDailyRaces(map);
     try { localStorage.setItem(KEYS.dailyRaces, JSON.stringify(kept)); } catch { /* storage blocked */ }
     return kept;
   }

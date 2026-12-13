@@ -465,5 +465,11 @@
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));
     setText(panel.refs.racesStreak, String(daily.streak));
+    // The change is shown only when the seven days before have counts: an
+    // empty window would paint the first week as a jump that never happened.
+    setText(panel.refs.racesWeekTrend, daily.previousWeek > 0
+      ? ` (${daily.weekDelta >= 0 ? '+' : '-'}${Math.abs(daily.weekDelta)})`
+      : '');
+    setText(panel.refs.racesBest, String(daily.best));
   }
 
