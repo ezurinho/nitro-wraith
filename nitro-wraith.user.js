@@ -2434,6 +2434,20 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (statusEl && !noticesFrozen) setText(statusEl, text);
   };
 
+  // A spreadsheet reads a leading =, +, @ or tab as a formula. Every CSV
+  // writer in this script shares one cell rule, so a username or a mode from
+  // the page cannot run code when the file is opened.
+  const CSV_PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+  const CSV_FORMULA_START = /^[=+@\t\r\n＝＋－＠]/;
+  function historyCsvCell(value) {
+    let text = value === null || value === undefined ? '' : String(value);
+    if (CSV_FORMULA_START.test(text)
+        || (text.startsWith('-') && !CSV_PLAIN_NUMBER.test(text))) {
+      text = `'${text}`;
+    }
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
   // No code path in this script may move the top window from a frame. The one
   // navigation (the update install) asks here first: inside a frame the answer
   // is no, and the refusal is logged instead of moving the race tab.
@@ -5968,10 +5982,6 @@ All of this only aims at believable statistics. It is your call and your risk.
   // CSV of the A/B pair: one row with both passes and B − A, to open beside
   // live-history.csv without rebuilding anything by hand.
   function liveCompareCsv(pair) {
-    const cell = (value) => {
-      const text = value === null || value === undefined ? '' : String(value);
-      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
     const at = (value) => {
       const time = new Date(value);
       return Number.isNaN(time.getTime()) ? '' : time.toISOString();
@@ -5995,7 +6005,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         LIVE_DRIFT_LIMIT,
       ],
     ];
-    return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+    return rows.map((row) => row.map(historyCsvCell).join(',')).join('\r\n') + '\r\n';
   }
 
   function downloadLiveCompareCsv() {
@@ -6392,19 +6402,8 @@ All of this only aims at believable statistics. It is your call and your risk.
    * ========================================================================== */
   // CSV rows are pure data: closed sessions, days and races. The download and
   // the notice live in 32-history.js; this part can be tested on its own.
-  // A spreadsheet reads a leading =, +, @ or tab as a formula: the file is
-  // opened in one, so those cells are stored as text. A plain negative number
-  // keeps its sign, or every deviation and loss would stop being a number.
-  const CSV_PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
-  const CSV_FORMULA_START = /^[=+@\t\r\n＝＋－＠]/;
-  function historyCsvCell(value) {
-    let text = value === null || value === undefined ? '' : String(value);
-    if (CSV_FORMULA_START.test(text)
-        || (text.startsWith('-') && !CSV_PLAIN_NUMBER.test(text))) {
-      text = `'${text}`;
-    }
-    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  }
+  // The cell rule lives in 20-utils.js: the live-compare writer uses the same
+  // one, so a formula never reaches a spreadsheet from either file.
 
   // A boolean or a list is not a sample: `Number(true)` is 1, and the CSV used
   // to export a 1 WPM race dated 1970 that the panel already treated as absent.
