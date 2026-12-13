@@ -1,3 +1,7 @@
+## 8.14.269 — 2026-12-13
+
+- Accept the light race panel in the visual baselines.
+
 ## 8.14.268 — 2026-12-13
 
 - Keep the race number cards light and readable.
