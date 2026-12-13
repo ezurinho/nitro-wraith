@@ -46,6 +46,25 @@ test('the CSV has a header and one row per session, day and race', () => {
   assert.equal(lines[3], 'race,2023-11-14T22:13:21.000Z,1,113.25,110.00,2.95,99.10,,,320,,2,45,3,22,,,');
 });
 
+test('a formula in a text cell is stored as text, not as a formula', () => {
+  // The export opens in a spreadsheet, and a leading =, + or @ runs there.
+  // The reason and the day come from local storage, which a user can edit.
+  const csv = buildHistoryCsv(
+    [{ at: 1700000000000, races: 2, wpm: 100, target: 100, reason: '=1+1' }],
+    [{ date: '+SUM(A1)', races: 2, sumWpm: 200, sumTarget: 200 }],
+    [{ at: 1700000000000, wpm: 100, target: 100 }]
+  );
+  const lines = csv.split('\r\n');
+  assert.equal(lines[1].split(',')[10], "'=1+1", 'the reason is text, not a formula');
+  assert.equal(lines[2].split(',')[1], "'+SUM(A1)", 'the day is text too');
+  assert.equal(historyCsvCell('@cmd'), "'@cmd");
+  assert.equal(historyCsvCell('\t=1+1'), "'\t=1+1");
+  // A plain negative number stays a number so the column can be summed.
+  assert.equal(historyCsvCell('-18.18'), '-18.18');
+  assert.equal(historyCsvCell('-1+1'), "'-1+1");
+});
+
+
 test('a missing race sample is skipped and a missing field stays empty', () => {
   const csv = buildHistoryCsv([], [], [
     { at: 0, wpm: null, acc: 99 },
