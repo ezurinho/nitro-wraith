@@ -2,15 +2,16 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.271-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.271) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.272-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.272) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.271](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.271)** · 2026-12-13
+**[8.14.272](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.272)** · 2026-12-13
 
-- Keep the light race skin during a pause.
-- Restore the 60/57/43 coverage gate.
+- Close Chrome and the fixture server when a live bank throws.
+- Fail the coverage step in 8 minutes, not after the job timeout.
+- Add a 120 second guard to the asset bank child process.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
