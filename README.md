@@ -2,19 +2,16 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.276-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.276) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.277-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.277) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.276](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.276)** · 2026-12-13
+**[8.14.277](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.277)** · 2026-12-13
 
-- Keep the race panel light in every race state: waiting, paused, stopped and folded. One `data-race` marker replaces the typing-state selectors, so the card cannot turn black before the first key or after a stop.
-- Keep the garage paper skin light: header, controls, rows and grip no longer use dark fills. A light theme now reads as a light card on every page.
-- Add a last-ten form strip to Live: one flat bar per saved race, a dashed target line and a count of races on target. A race without a saved WPM stays a gap.
-- Wait for the claim button with a MutationObserver. Press one button node once, retry after the retry window, and read millisecond cooldowns as milliseconds.
-- Add panel and claim rows to Check my setup. The target stays 196 on a 230 WPM account and the ceiling stays 199.92.
-- Test the race skin in every state, the garage paper skin, the form strip geometry and the new setup rows.
+- Keep the 196 target under a 199.92 ceiling.
+- Keep the update row still during the visual capture.
+- Accept the 8.14.276 Windows visual baselines.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
