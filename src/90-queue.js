@@ -1249,7 +1249,26 @@
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
     // Two calls in the same task: the test for one claim, not two presses.
-    window.__ntaDebug.claimBoxTwice = () => Promise.all([handleMysteryBox(), handleMysteryBox()]);
+    // The test starts from a clean due state, so a leftover wait from the
+    // automatic tick cannot hide the single-flight guard.
+    window.__ntaDebug.claimBoxTwice = () => {
+      boxStore.set(BOX_TRY, 0);
+      boxStore.set(BOX_NEXT, 0);
+      boxStore.set(BOX_FAIL, 0);
+      setBoxForce(true);
+      return Promise.all([handleMysteryBox(), handleMysteryBox()]);
+    };
+    // Read-only probe for the same test: it names the guard that said no.
+    window.__ntaDebug.claimProbe = () => ({
+      enabled: CONFIG.mysteryBox.enabled === true,
+      online: onlineNow(),
+      signed: signedIn(),
+      locks: typingLocksAvailable(),
+      due: boxDue(),
+      timer: Boolean(boxTimer),
+      handling: boxHandling,
+      button: Boolean(boxButton()),
+    });
 
     function boxRewardFromModal() {
       const modal = boxModal();
@@ -1355,6 +1374,7 @@
     // garage reward, not a race, and it writes nothing. `requireArmed`
     // demands it again if enabled in CONFIG.
     function claimBoxByClick(button) {
+      claimTrace('click begin', Boolean(boxTimer), boxApiInFlight);
       // The panel button calls here directly: if the queue already has an
       // attempt running, the second timer would step on the first.
       if (boxTimer || boxApiInFlight) {
@@ -1604,6 +1624,7 @@
     }
 
     async function handleMysteryBoxOnce() {
+      claimTrace('start', location.pathname, Boolean(boxTimer), boxDue());
       if (!CONFIG.mysteryBox.enabled) return false;
       // Without network the attempt only spends the button and leaves an artificial wait.
       if (!onlineNow()) return false;
@@ -1621,6 +1642,7 @@
       // may stay in the DOM for a moment after claiming, so this
       // path respects the same minimum rest as the rest.
       let button = boxButton();
+      claimTrace('button?', Boolean(button));
       // The garage card appears before its gold button on a slow page. Wait
       // once for the real node instead of giving up and coming back in 10 min.
       if (!button && document.querySelector('.mysteryBox.is-here') && !boxTimer) {
@@ -1640,7 +1662,8 @@
         const lastFail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
         if (lastFail > 0 && lastFail >= PAGE_AT && !boxForcePending()) return false;
 
-        return runTabAction('mystery box', () => {
+        const acted = await runTabAction('mystery box', () => {
+          claimTrace('action', boxDue());
           if (!boxDue()) return false;
           boxStore.set(BOX_TRY, now);
           setBoxVisit(false);
@@ -1648,6 +1671,8 @@
           claimBoxByClick(button);
           return true;
         });
+        claimTrace('action result', acted);
+        return acted;
       }
 
       const state = typerState();

@@ -99,7 +99,12 @@
         : session.paused ? 'paused'
           : (session.typing && !session.endedAt ? 'racing' : 'idle');
     setText(panel.refs.factTarget, String(raceWpm()));
-    setText(panel.refs.factRaces, `#${Math.max(0, Number(session.races) || 0) + (session.typing && !session.endedAt ? 1 : 0)}`);
+    const raceText = raceBadgeText(session.races, session.typing, session.endedAt);
+    setText(panel.refs.factRaces, raceText || '#0');
+    if (panel.refs.headRaces) {
+      setText(panel.refs.headRaces, raceText);
+      setDisplay(panel.refs.headRaces, Boolean(raceText));
+    }
     setText(panel.refs.factState, runState);
     // The two big numbers pulse when they really change (integer part), which is
     // what you look at during the race. The same painting runs at 4 Hz between full

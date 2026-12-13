@@ -72,6 +72,7 @@
       // --- v7 redesign: rail, header, settings and status bar ---
       title: pick('[data-field="title"]'),
       ver: pick('[data-field="ver"]'),
+      headRaces: pick('[data-field="headRaces"]'),
       update: pick('.ghlink'),
       rail: pick('.rail'),
       views: pick('.views'),

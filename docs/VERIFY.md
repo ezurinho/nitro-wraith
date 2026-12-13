@@ -46,6 +46,10 @@ The first screen must show site WPM, accuracy, target, race number and state
 without scrolling. The race number starts with `#`. The panel must not cover it.
 The average and band move to the detail rows; they are not lost.
 
+Fold the panel during a race. The header must still show the same `#N` as the
+Live fact. The screenshot `docs/screenshots/panel-race-number.png` shows the
+number, target and state in one read.
+
 ## One claim
 
 Run `localStorage.setItem('nta:claimTrace', '1')`, open the garage and press the
