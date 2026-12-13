@@ -28,13 +28,18 @@
   function goalValue() {
     try {
       const raw = localStorage.getItem(GOAL_KEY);
-      if (raw !== null) return Math.max(0, Math.floor(Number(raw) || 0));
+      if (raw !== null) {
+        const saved = Number(raw);
+        if (Number.isFinite(saved)) return Math.max(0, Math.floor(saved));
+      }
     } catch { /* blocked */ }
-    return Math.max(0, Math.floor(Number(CONFIG.goals.racesPerDay) || 0));
+    const fallback = Number(CONFIG.goals.racesPerDay);
+    return Number.isFinite(fallback) ? Math.max(0, Math.floor(fallback)) : 0;
   }
 
   function goalWrite(value) {
-    const goal = Math.max(0, Math.floor(Number(value) || 0));
+    const number = Number(value);
+    const goal = Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0;
     try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* blocked */ }
     return goal;
   }

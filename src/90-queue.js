@@ -2758,10 +2758,11 @@
       // The estimate comes from the same hour the pace row describes; without
       // that row the goal keeps its plain count.
       const goalEta = goalEtaText(goalNow.left, goalArmed && paceNow.ready ? paceNow.racesPerHour : 0);
+      const goalClock = goalClockText(goalNow.left, goalArmed && paceNow.ready ? paceNow.racesPerHour : 0);
       setHidden(qpanel.goalRow, !goalArmed);
       if (goalArmed) {
         setText(qpanel.goal, goalNow.on
-          ? `${goalNow.text}${goalEta ? ` · ${goalEta}` : ''}`
+          ? `${goalNow.text}${goalEta ? ` · ${goalEta}` : ''}${goalClock ? ` · ${goalClock}` : ''}`
           : 'off, click to set');
         setTitle(qpanel.goalRow, goalNow.on
           ? (goalNow.done

@@ -193,11 +193,18 @@
     };
   }
 
+  // A saved goal or day count is a whole, finite number. A hand-edited
+  // Infinity used to paint "7/Infinity races" and a finish of "Infinity h".
+  function goalCount(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0;
+  }
+
   // Daily goal: what todayRead already counts (a DQ never reaches `races`)
   // against the target. Off paints nothing; reached stops asking for races.
   function goalProgressFor(day, goalRaces) {
-    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
-    const races = Math.max(0, Math.floor(Number(day && day.races) || 0));
+    const goal = goalCount(goalRaces);
+    const races = goalCount(day && day.races);
     const on = goal > 0;
     return {
       on,
@@ -215,7 +222,7 @@
   const GOAL_STEPS = [0, 5, 10, 15, 20, 25];
 
   function goalNext(goalRaces) {
-    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
+    const goal = goalCount(goalRaces);
     for (const step of GOAL_STEPS) if (step > goal) return step;
     return 0;
   }
@@ -224,9 +231,9 @@
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable.
   function challengeHeaderText(done, total, boostLeft) {
-    const finished = Math.max(0, Math.floor(Number(done) || 0));
-    const count = Math.max(0, Math.floor(Number(total) || 0));
-    const left = Math.max(0, Math.floor(Number(boostLeft) || 0));
+    const finished = goalCount(done);
+    const count = goalCount(total);
+    const left = goalCount(boostLeft);
     return left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
   }
 
@@ -235,12 +242,30 @@
   // estimate it cannot back. One minute is the floor, so a fast pace never
   // says "0 min".
   function goalEtaText(left, racesPerHour) {
-    const races = Math.max(0, Math.floor(Number(left) || 0));
+    const races = goalCount(left);
     const pace = Number(racesPerHour);
-    if (!races || !(pace > 0)) return '';
+    if (!races || !Number.isFinite(pace) || !(pace > 0)) return '';
     const minutes = Math.max(1, Math.round((races / pace) * 60));
     if (minutes < 60) return `~${minutes} min`;
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
     return `~${hours} h${rest ? ` ${rest} min` : ''}`;
+  }
+
+  // Clock time at which the goal should be met at the current pace. The row
+  // already says how long is left; this answers "does it finish today?". A
+  // different day is named, never guessed. `now` is injectable for the test.
+  function goalClockText(left, racesPerHour, now = Date.now()) {
+    const races = goalCount(left);
+    const pace = Number(racesPerHour);
+    if (!races || !Number.isFinite(pace) || !(pace > 0)) return '';
+    const start = new Date(Number(now));
+    if (!Number.isFinite(start.getTime())) return '';
+    const minutes = Math.max(1, Math.round((races / pace) * 60));
+    const at = new Date(start.getTime() + minutes * 60000);
+    if (!Number.isFinite(at.getTime())) return '';
+    const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    const sameDay = at.getFullYear() === start.getFullYear()
+      && at.getMonth() === start.getMonth() && at.getDate() === start.getDate();
+    return sameDay ? `by ${clock}` : `by ${clock} on ${at.getMonth() + 1}/${at.getDate()}`;
   }

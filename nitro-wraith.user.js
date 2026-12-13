@@ -1945,6 +1945,14 @@ All of this only aims at believable statistics. It is your call and your risk.
   // 9. A year of small keys is a few KB against the 5 MiB localStorage budget.
   const DAILY_RACES_KEEP = 366;
 
+  // A saved race count is a whole, finite number. A hand-edited Infinity or
+  // text is not a day with a million races; it is no count at all, and it must
+  // not win the best day or turn the week line into "Infinity".
+  function raceCount(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0;
+  }
+
   // The newest counts of a day-keyed map. Junk keys (an old format, a hand
   // edit) are dropped instead of pushing a real day out of the window.
   function pruneDailyRaces(map, keep = DAILY_RACES_KEEP) {
@@ -1955,7 +1963,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
       .sort()
       .slice(-limit);
-    for (const day of days) out[day] = Math.max(0, Number(source[day]) || 0);
+    for (const day of days) out[day] = raceCount(source[day]);
     return out;
   }
 
@@ -1966,7 +1974,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const counts = map && typeof map === 'object' ? map : {};
     const dayTotal = (back) => {
       const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
-      return Math.max(0, Number(counts[dayKey(d)]) || 0);
+      return raceCount(counts[dayKey(d)]);
     };
     let week = 0;
     let previousWeek = 0;
@@ -1986,7 +1994,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     let bestDay = '';
     for (const [day, value] of Object.entries(counts)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-      const total = Math.max(0, Number(value) || 0);
+      const total = raceCount(value);
       if (total > best || (total === best && best && day > bestDay)) {
         best = total;
         bestDay = day;
@@ -7064,11 +7072,18 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
+  // A saved goal or day count is a whole, finite number. A hand-edited
+  // Infinity used to paint "7/Infinity races" and a finish of "Infinity h".
+  function goalCount(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0;
+  }
+
   // Daily goal: what todayRead already counts (a DQ never reaches `races`)
   // against the target. Off paints nothing; reached stops asking for races.
   function goalProgressFor(day, goalRaces) {
-    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
-    const races = Math.max(0, Math.floor(Number(day && day.races) || 0));
+    const goal = goalCount(goalRaces);
+    const races = goalCount(day && day.races);
     const on = goal > 0;
     return {
       on,
@@ -7086,7 +7101,7 @@ function dayCurveAt(at = Date.now()) {
   const GOAL_STEPS = [0, 5, 10, 15, 20, 25];
 
   function goalNext(goalRaces) {
-    const goal = Math.max(0, Math.floor(Number(goalRaces) || 0));
+    const goal = goalCount(goalRaces);
     for (const step of GOAL_STEPS) if (step > goal) return step;
     return 0;
   }
@@ -7095,9 +7110,9 @@ function dayCurveAt(at = Date.now()) {
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable.
   function challengeHeaderText(done, total, boostLeft) {
-    const finished = Math.max(0, Math.floor(Number(done) || 0));
-    const count = Math.max(0, Math.floor(Number(total) || 0));
-    const left = Math.max(0, Math.floor(Number(boostLeft) || 0));
+    const finished = goalCount(done);
+    const count = goalCount(total);
+    const left = goalCount(boostLeft);
     return left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
   }
 
@@ -7106,14 +7121,32 @@ function dayCurveAt(at = Date.now()) {
   // estimate it cannot back. One minute is the floor, so a fast pace never
   // says "0 min".
   function goalEtaText(left, racesPerHour) {
-    const races = Math.max(0, Math.floor(Number(left) || 0));
+    const races = goalCount(left);
     const pace = Number(racesPerHour);
-    if (!races || !(pace > 0)) return '';
+    if (!races || !Number.isFinite(pace) || !(pace > 0)) return '';
     const minutes = Math.max(1, Math.round((races / pace) * 60));
     if (minutes < 60) return `~${minutes} min`;
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
     return `~${hours} h${rest ? ` ${rest} min` : ''}`;
+  }
+
+  // Clock time at which the goal should be met at the current pace. The row
+  // already says how long is left; this answers "does it finish today?". A
+  // different day is named, never guessed. `now` is injectable for the test.
+  function goalClockText(left, racesPerHour, now = Date.now()) {
+    const races = goalCount(left);
+    const pace = Number(racesPerHour);
+    if (!races || !Number.isFinite(pace) || !(pace > 0)) return '';
+    const start = new Date(Number(now));
+    if (!Number.isFinite(start.getTime())) return '';
+    const minutes = Math.max(1, Math.round((races / pace) * 60));
+    const at = new Date(start.getTime() + minutes * 60000);
+    if (!Number.isFinite(at.getTime())) return '';
+    const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    const sameDay = at.getFullYear() === start.getFullYear()
+      && at.getMonth() === start.getMonth() && at.getDate() === start.getDate();
+    return sameDay ? `by ${clock}` : `by ${clock} on ${at.getMonth() + 1}/${at.getDate()}`;
   }
 
   /* ==========================================================================
@@ -21164,13 +21197,18 @@ function dayCurveAt(at = Date.now()) {
   function goalValue() {
     try {
       const raw = localStorage.getItem(GOAL_KEY);
-      if (raw !== null) return Math.max(0, Math.floor(Number(raw) || 0));
+      if (raw !== null) {
+        const saved = Number(raw);
+        if (Number.isFinite(saved)) return Math.max(0, Math.floor(saved));
+      }
     } catch { /* blocked */ }
-    return Math.max(0, Math.floor(Number(CONFIG.goals.racesPerDay) || 0));
+    const fallback = Number(CONFIG.goals.racesPerDay);
+    return Number.isFinite(fallback) ? Math.max(0, Math.floor(fallback)) : 0;
   }
 
   function goalWrite(value) {
-    const goal = Math.max(0, Math.floor(Number(value) || 0));
+    const number = Number(value);
+    const goal = Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0;
     try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* blocked */ }
     return goal;
   }
@@ -24874,10 +24912,11 @@ function garagePanelHtml(panelTheme) {
       // The estimate comes from the same hour the pace row describes; without
       // that row the goal keeps its plain count.
       const goalEta = goalEtaText(goalNow.left, goalArmed && paceNow.ready ? paceNow.racesPerHour : 0);
+      const goalClock = goalClockText(goalNow.left, goalArmed && paceNow.ready ? paceNow.racesPerHour : 0);
       setHidden(qpanel.goalRow, !goalArmed);
       if (goalArmed) {
         setText(qpanel.goal, goalNow.on
-          ? `${goalNow.text}${goalEta ? ` · ${goalEta}` : ''}`
+          ? `${goalNow.text}${goalEta ? ` · ${goalEta}` : ''}${goalClock ? ` · ${goalClock}` : ''}`
           : 'off, click to set');
         setTitle(qpanel.goalRow, goalNow.on
           ? (goalNow.done
