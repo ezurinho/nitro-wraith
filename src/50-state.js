@@ -672,9 +672,12 @@
     session.carefulRaces = clamp(Number(resumedCounters.carefulRaces) || 0, 0, 5);
     session.blockRaces = Math.max(0, resumedCounters.blockRaces | 0);
     session.blockTarget = Math.max(0, resumedCounters.blockTarget | 0);
-    if (resumedCounters.breakUntil > Date.now()) {
-      session.breakUntil = resumedCounters.breakUntil;
-    }
+    // A break beyond the longest wait the site can impose (or one saved by a
+    // clock that was ahead) is not a break; resuming it blocked the queue for
+    // days with the panel still calling it a human break.
+    const resumedBreak = resumableBreak(resumedCounters.breakUntil, resumedCounters.at, Date.now(),
+      Math.max(CONFIG.breaks.longMs[1], DQ_BLOCK_WAIT_MAX) + 60000);
+    if (resumedBreak) session.breakUntil = resumedBreak;
     // Run cycles and breaks resume with it: without this the remaining estimate
     // would restart on every frame reload.
     session.lastStartAt = Math.max(0, Number(resumedCounters.lastStartAt) || 0);
