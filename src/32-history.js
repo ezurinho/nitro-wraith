@@ -23,7 +23,9 @@
     const key = dayKey(new Date(at));
     map[key] = (Number(map[key]) || 0) + 1;
     const kept = pruneDailyRaces(map);
-    try { localStorage.setItem(KEYS.dailyRaces, JSON.stringify(kept)); } catch { /* storage blocked */ }
+    // The guarded writer tells the player when the day count cannot be saved;
+    // the raw setItem used to drop it without a word.
+    disk.set(KEYS.dailyRaces, JSON.stringify(kept));
     return kept;
   }
 
@@ -138,11 +140,8 @@
       raceHistory = raceHistory.slice(-CONFIG.historySize);
     }
 
-    try {
-      localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch {
-      /* storage full or blocked: kept in memory only */
-    }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
 
     return true;
   }
@@ -352,11 +351,8 @@
       tandaLog = tandaLog.slice(-CONFIG.tandaLogSize);
     }
 
-    try {
-      localStorage.setItem(KEYS.tandaLog, JSON.stringify(tandaLog));
-    } catch {
-      /* storage full or blocked: kept in memory only */
-    }
+    const storedTanda = saveJsonList(KEYS.tandaLog, tandaLog);
+    if (storedTanda) tandaLog = storedTanda;
     return entry;
   }
 

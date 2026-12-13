@@ -6,7 +6,9 @@
   // A getItem that throws cannot take down the whole script: it degrades to
   // memory and everything depending on it behaves like a fresh install.
   let storageWriteWarned = false;
+  let storageWriteFailed = false;
   function warnStorageWriteFailure() {
+    storageWriteFailed = true;
     if (storageWriteWarned) return;
     storageWriteWarned = true;
     log('Settings could not be saved: browser storage is blocked or full. Allow site data, then reload; changes last only until then.');
@@ -22,7 +24,7 @@
         return fallback;
       }
     },
-    set(key, value) {
+    set(key, value, quiet = false) {
       try {
         localStorage.setItem(key, value);
         countReadCache.delete(key);
@@ -30,7 +32,7 @@
         if (key === 'persist:nt') clearPersistRaw();
         return true;
       } catch {
-        warnStorageWriteFailure();
+        if (!quiet) warnStorageWriteFailure();
         return false;
       }
     },
@@ -46,6 +48,40 @@
       }
     },
   };
+
+  // What this script keeps in local storage, for the diagnostic report. Only
+  // its own keys are counted: the site shares the same five megabytes.
+  function storageReport() {
+    let keys = 0;
+    let bytes = 0;
+    try {
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (!key || !/^(nta:|ntQueue:)/.test(key)) continue;
+        keys += 1;
+        bytes += key.length + String(localStorage.getItem(key) || '').length;
+      }
+    } catch {
+      /* storage blocked */
+    }
+    return { keys, bytes, write_failed: storageWriteFailed };
+  }
+
+  // Write a list of rows. A browser that is out of quota gets one shorter try:
+  // the newest rows matter more than the oldest, and a short history is better
+  // than no history at all. Returns the rows that ended up stored, or null.
+  function saveJsonList(key, rows) {
+    if (disk.set(key, JSON.stringify(rows), true)) return rows;
+    if (Array.isArray(rows) && rows.length > 1) {
+      const trimmed = rows.slice(-Math.max(1, Math.ceil(rows.length / 2)));
+      if (disk.set(key, JSON.stringify(trimmed), true)) {
+        log(`Storage is nearly full: kept the newest ${trimmed.length} rows.`);
+        return trimmed;
+      }
+    }
+    warnStorageWriteFailure();
+    return null;
+  }
 
   function readCount(key) {
     const now = Date.now();
