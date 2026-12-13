@@ -589,6 +589,7 @@
       at: new Date().toISOString(),
       page: location.pathname,
       mode: MODE,
+      storage: storageReport(),
       profile: { name: paceProfile, min: tier.min, max: tier.max, hardCap: CONFIG.wpm.hardCap },
       calibration: {
         target: calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} WPM` : null,

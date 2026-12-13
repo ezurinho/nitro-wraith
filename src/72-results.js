@@ -109,9 +109,8 @@
     if (result.cash && !last.cash) last.cash = result.cash;
     if (result.xp && !last.xp) last.xp = result.xp;
     if (source && !last.source) last.source = source;
-    try {
-      localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* storage blocked */ }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
 
     if (addedCash) todayBump({ cash: addedCash });
     if (addedXp) {
@@ -450,7 +449,8 @@
       row.acc = row.siteAccuracy;
     }
     reconcileSessionRow(row, oldWpm, oldAcc);
-    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* storage blocked */ }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
     if (panel.refs) {
       panel.historySig = '';
       renderHistory();
@@ -505,18 +505,15 @@
       session.trimAt = 0;
       if (Math.abs(next - session.trim) >= 0.002) {
         session.trim = next;
-        try {
-          localStorage.setItem(KEYS.trim, String(next));
-        } catch { /* storage full or blocked */ }
+        disk.set(KEYS.trim, String(next));
         log(`Pace trim x${Math.round(next * 100)}% from the official WPM (${last.serverWpm}).`);
         updatePanel();
       }
       saveCounters();
     }
 
-    try {
-      localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* storage blocked */ }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
 
     // The packet can arrive after painting the row: it is repainted now, without waiting for
     // the next beat or for another race to enter.

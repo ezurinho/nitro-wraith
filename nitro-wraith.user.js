@@ -3084,7 +3084,9 @@ All of this only aims at believable statistics. It is your call and your risk.
   // A getItem that throws cannot take down the whole script: it degrades to
   // memory and everything depending on it behaves like a fresh install.
   let storageWriteWarned = false;
+  let storageWriteFailed = false;
   function warnStorageWriteFailure() {
+    storageWriteFailed = true;
     if (storageWriteWarned) return;
     storageWriteWarned = true;
     log('Settings could not be saved: browser storage is blocked or full. Allow site data, then reload; changes last only until then.');
@@ -3100,7 +3102,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         return fallback;
       }
     },
-    set(key, value) {
+    set(key, value, quiet = false) {
       try {
         localStorage.setItem(key, value);
         countReadCache.delete(key);
@@ -3108,7 +3110,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         if (key === 'persist:nt') clearPersistRaw();
         return true;
       } catch {
-        warnStorageWriteFailure();
+        if (!quiet) warnStorageWriteFailure();
         return false;
       }
     },
@@ -3124,6 +3126,40 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     },
   };
+
+  // What this script keeps in local storage, for the diagnostic report. Only
+  // its own keys are counted: the site shares the same five megabytes.
+  function storageReport() {
+    let keys = 0;
+    let bytes = 0;
+    try {
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (!key || !/^(nta:|ntQueue:)/.test(key)) continue;
+        keys += 1;
+        bytes += key.length + String(localStorage.getItem(key) || '').length;
+      }
+    } catch {
+      /* storage blocked */
+    }
+    return { keys, bytes, write_failed: storageWriteFailed };
+  }
+
+  // Write a list of rows. A browser that is out of quota gets one shorter try:
+  // the newest rows matter more than the oldest, and a short history is better
+  // than no history at all. Returns the rows that ended up stored, or null.
+  function saveJsonList(key, rows) {
+    if (disk.set(key, JSON.stringify(rows), true)) return rows;
+    if (Array.isArray(rows) && rows.length > 1) {
+      const trimmed = rows.slice(-Math.max(1, Math.ceil(rows.length / 2)));
+      if (disk.set(key, JSON.stringify(trimmed), true)) {
+        log(`Storage is nearly full: kept the newest ${trimmed.length} rows.`);
+        return trimmed;
+      }
+    }
+    warnStorageWriteFailure();
+    return null;
+  }
 
   function readCount(key) {
     const now = Date.now();
@@ -5464,7 +5500,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     const key = dayKey(new Date(at));
     map[key] = (Number(map[key]) || 0) + 1;
     const kept = pruneDailyRaces(map);
-    try { localStorage.setItem(KEYS.dailyRaces, JSON.stringify(kept)); } catch { /* storage blocked */ }
+    // The guarded writer tells the player when the day count cannot be saved;
+    // the raw setItem used to drop it without a word.
+    disk.set(KEYS.dailyRaces, JSON.stringify(kept));
     return kept;
   }
 
@@ -5579,11 +5617,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       raceHistory = raceHistory.slice(-CONFIG.historySize);
     }
 
-    try {
-      localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch {
-      /* storage full or blocked: kept in memory only */
-    }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
 
     return true;
   }
@@ -5793,11 +5828,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       tandaLog = tandaLog.slice(-CONFIG.tandaLogSize);
     }
 
-    try {
-      localStorage.setItem(KEYS.tandaLog, JSON.stringify(tandaLog));
-    } catch {
-      /* storage full or blocked: kept in memory only */
-    }
+    const storedTanda = saveJsonList(KEYS.tandaLog, tandaLog);
+    if (storedTanda) tandaLog = storedTanda;
     return entry;
   }
 
@@ -10671,9 +10703,8 @@ function dayCurveAt(at = Date.now()) {
     if (result.cash && !last.cash) last.cash = result.cash;
     if (result.xp && !last.xp) last.xp = result.xp;
     if (source && !last.source) last.source = source;
-    try {
-      localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* storage blocked */ }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
 
     if (addedCash) todayBump({ cash: addedCash });
     if (addedXp) {
@@ -11012,7 +11043,8 @@ function dayCurveAt(at = Date.now()) {
       row.acc = row.siteAccuracy;
     }
     reconcileSessionRow(row, oldWpm, oldAcc);
-    try { localStorage.setItem(KEYS.history, JSON.stringify(raceHistory)); } catch { /* storage blocked */ }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
     if (panel.refs) {
       panel.historySig = '';
       renderHistory();
@@ -11067,18 +11099,15 @@ function dayCurveAt(at = Date.now()) {
       session.trimAt = 0;
       if (Math.abs(next - session.trim) >= 0.002) {
         session.trim = next;
-        try {
-          localStorage.setItem(KEYS.trim, String(next));
-        } catch { /* storage full or blocked */ }
+        disk.set(KEYS.trim, String(next));
         log(`Pace trim x${Math.round(next * 100)}% from the official WPM (${last.serverWpm}).`);
         updatePanel();
       }
       saveCounters();
     }
 
-    try {
-      localStorage.setItem(KEYS.history, JSON.stringify(raceHistory));
-    } catch { /* storage blocked */ }
+    const storedHistory = saveJsonList(KEYS.history, raceHistory);
+    if (storedHistory) raceHistory = storedHistory;
 
     // The packet can arrive after painting the row: it is repainted now, without waiting for
     // the next beat or for another race to enter.
@@ -14691,6 +14720,7 @@ function dayCurveAt(at = Date.now()) {
       at: new Date().toISOString(),
       page: location.pathname,
       mode: MODE,
+      storage: storageReport(),
       profile: { name: paceProfile, min: tier.min, max: tier.max, hardCap: CONFIG.wpm.hardCap },
       calibration: {
         target: calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} WPM` : null,
