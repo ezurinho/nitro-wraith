@@ -18,6 +18,8 @@ const block = css.slice(start, end);
 assert.match(block, /color-scheme:\s*light/, 'race skin is a light scheme');
 assert.match(block, /--ink:\s*#1d1f1c/, 'race skin uses dark ink');
 assert.match(block, /background:\s*#f7f5ef !important/, 'race skin has a light background');
+assert.match(css, /\.panel\[data-state="running"\] \.hg \{ background: #fff; border-color: var\(--line\); \}/, 'race skin uses light number cards');
+assert.match(css, /\.panel\[data-state="running"\] \.hg b,\n        \.panel\[data-state="running"\] \.hg-live b \{ color: var\(--ink\); \}/, 'race skin uses dark number text');
 assert.equal(block.includes('gradient'), false, 'race skin has no gradient');
 assert.equal(block.includes('box-shadow'), false, 'race skin has no shadow');
 assert.match(css, /\.panel\[data-state="running"\]\[data-collapsed="true"\]/, 'collapsed race panel keeps the light skin');

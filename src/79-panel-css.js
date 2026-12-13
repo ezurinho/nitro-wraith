@@ -1581,6 +1581,9 @@
         .panel[data-state="running"] .prog i,
         .panel[data-state="running"] .race-line i { background: var(--acc); }
         .panel[data-state="running"] .card { background: #fff; border-color: var(--line); }
+        .panel[data-state="running"] .hg { background: #fff; border-color: var(--line); }
+        .panel[data-state="running"] .hg b,
+        .panel[data-state="running"] .hg-live b { color: var(--ink); }
         .panel[data-state="running"] .rail { background: #faf9f4; }
         .panel[data-state="running"] .row .num,
         .panel[data-state="running"] .tune-search { background: #f5f3ec; }

@@ -1,3 +1,7 @@
+## 8.14.268 — 2026-12-13
+
+- Keep the race number cards light and readable.
+
 ## 8.14.267 — 2026-12-13
 
 - Keep the race panel light when the site or saved theme is dark.
