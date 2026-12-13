@@ -20,7 +20,7 @@ const sandbox = {
 
 const cfg = loadFragment(
   '10-config.js',
-  ['versionNewer', 'nextLatestVersion', 'updateSeenText'],
+  ['versionNewer', 'nextLatestVersion', 'mergedUpdateVia', 'updateSeenText'],
   sandbox,
 );
 
@@ -43,6 +43,19 @@ test('the installed version is stored as current, not as an update', () => {
 test('a first check has no previous notice to keep', () => {
   assert.equal(cfg.nextLatestVersion(null, '8.14.267', 'github', '8.14.266'), '8.14.267');
   assert.equal(cfg.nextLatestVersion(undefined, '', 'github', '8.14.266'), '');
+});
+
+test('a kept notice keeps the source that produced it', () => {
+  const previous = { latest: '8.14.300', via: 'github' };
+  // The Gist answered with a stale version, so the GitHub notice survives.
+  assert.equal(cfg.mergedUpdateVia(previous, '8.14.300', 'gist'), 'github');
+  // A fresh Gist version is a Gist download, even over an older GitHub notice.
+  assert.equal(cfg.mergedUpdateVia(previous, '8.14.301', 'gist'), 'gist');
+  // A kept Gist notice stays on the mirror.
+  assert.equal(cfg.mergedUpdateVia({ latest: '8.14.300', via: 'gist' }, '8.14.300', 'gist'), 'gist');
+  // No previous notice: the check that just ran names the source.
+  assert.equal(cfg.mergedUpdateVia(null, '8.14.301', 'github'), 'github');
+  assert.equal(cfg.mergedUpdateVia({}, '8.14.300', 'gist'), 'gist');
 });
 
 test('the badge age is short and never negative', () => {

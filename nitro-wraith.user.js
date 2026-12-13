@@ -912,6 +912,16 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   // Age of the last check, for the badge tooltip: a notice copied from a check
   // made hours ago is not the same as one made a minute ago.
+  // A kept notice belongs to the source that produced it. When the fallback
+  // mirror keeps a higher notice, the download button must still open the
+  // primary release; the mirror may not have that version yet.
+  function mergedUpdateVia(previous, keep, resultVia) {
+    const via = resultVia === 'github' ? 'github' : 'gist';
+    if (!previous || !previous.latest) return via;
+    if (String(previous.latest) !== String(keep || '')) return via;
+    return previous.via === 'github' ? 'github' : 'gist';
+  }
+
   function updateSeenText(ageMs) {
     const ms = Number(ageMs);
     if (!Number.isFinite(ms) || ms < 0) return 'just now';
@@ -1032,7 +1042,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     const badgeText = withVersion ? `update v${info.latest}` : 'update';
     if (textNode && textNode.textContent !== badgeText) textNode.textContent = badgeText;
     const seen = updateInfoCache.at ? ` Checked ${updateSeenText(Date.now() - updateInfoCache.at)}.` : '';
-    const title = `v${info.latest} is available; this copy is v${VERSION}.${seen} Click to download the new userscript.`;
+    const source = info.via === 'gist' ? 'the Gist mirror' : 'GitHub';
+    const title = `v${info.latest} is available; this copy is v${VERSION}.${seen} Click to download the new userscript from ${source}.`;
     if (node.title !== title) node.title = title;
     const label = `Update available: v${info.latest}. Download the new userscript.`;
     if (node.getAttribute('aria-label') !== label) node.setAttribute('aria-label', label);
@@ -1108,8 +1119,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         result.via,
         VERSION,
       );
+      const via = mergedUpdateVia(previous, keep, result.via);
       saveUpdateState({
-        at: Date.now(), latest: keep, status: result.status, error: null, via: result.via,
+        at: Date.now(), latest: keep, status: result.status, error: null, via,
       });
       noteFlight('update', `v${result.version} via ${result.via}${versionNewer(keep, VERSION) ? ' (newer)' : ''}`);
       if (versionNewer(keep, VERSION)
