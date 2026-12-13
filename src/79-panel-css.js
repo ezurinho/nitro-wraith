@@ -1486,8 +1486,9 @@
         .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
         .races-line {
           display: flex;
+          flex-wrap: wrap;
           align-items: baseline;
-          gap: 6px;
+          gap: 2px 6px;
           margin: 0 2px 8px;
           font: 500 11px/1.3 var(--font-ui);
           color: var(--dim);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.264
+// @version      8.14.265
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.264';
+  const VERSION = '8.14.265';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -16534,8 +16534,9 @@ function dayCurveAt(at = Date.now()) {
         .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
         .races-line {
           display: flex;
+          flex-wrap: wrap;
           align-items: baseline;
-          gap: 6px;
+          gap: 2px 6px;
           margin: 0 2px 8px;
           font: 500 11px/1.3 var(--font-ui);
           color: var(--dim);
