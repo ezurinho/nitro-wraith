@@ -67,6 +67,30 @@ async function unfreezeLogNotices(cdp) {
   })()`);
 }
 
+// The version label is product text, not layout: a release bump used to
+// invalidate all 30 baselines at once. It is pinned to `v0.0.0` for the shot,
+// and the real label is asserted once, so a wrong version is still a failure
+// without touching a single pixel.
+async function pinVersionLabel(cdp) {
+  return cdp.evaluate(`(() => {
+    const root = document.querySelector('iframe').contentWindow.document
+      .getElementById('nt-autotyper-panel').shadowRoot;
+    if (!root) return [];
+    const pattern = /^v?\\d+\\.\\d+\\.\\d+$/;
+    const hits = [];
+    for (const node of root.querySelectorAll('*')) {
+      if (node.children.length) continue;
+      const text = (node.textContent || '').trim();
+      if (!pattern.test(text)) continue;
+      hits.push(text);
+      // Same character count as the real label: a shorter placeholder moved
+      // the header and made five shots fail on width alone.
+      node.textContent = text.replace(/\d/g, '0');
+    }
+    return hits;
+  })()`);
+}
+
 async function shootViewState(cdp, label, file, width) {
   const frozeNotices = String(label).startsWith('log/');
   if (frozeNotices) {
@@ -115,6 +139,15 @@ async function shootViewState(cdp, label, file, width) {
   await sleep(150);
   await cdp.evaluate('(() => document.querySelector(\'iframe\').contentWindow.__ntaDebug.paint(true))()');
   await sleep(120);
+
+  const labels = await pinVersionLabel(cdp);
+  if (!labels.length) throw new Error(`version label not found: ${label}`);
+  // The first shot still carries the shipped label; the later ones are
+  // already pinned, so the real check runs once per capture run.
+  const real = labels.filter((value) => !/^v?0+([.\u2013]0+)*$/.test(value));
+  if (real.length && !real.includes(`v${SCRIPT_VERSION}`)) {
+    throw new Error(`version label ${real.join(', ')} does not match v${SCRIPT_VERSION}`);
+  }
 
   const clip = await cdp.evaluate(`(() => {
     const frame = document.querySelector('iframe');
