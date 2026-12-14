@@ -536,5 +536,26 @@
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));
     setText(panel.refs.racesStreak, String(daily.streak));
+    // Daily goal: one flat bar under the race counts. It uses the same saved
+    // goal as the garage and the same measured races as the day summary, so a
+    // disqualification never moves it. The 4 Hz paint only writes the scale
+    // when the value changes.
+    const goal = goalProgressFor({ races: daily.today }, goalValue());
+    const strip = panel.refs.goalStrip;
+    if (strip) {
+      setHidden(strip, !goal.on);
+      if (goal.on) {
+        setText(panel.refs.goalText, goal.text);
+        setText(panel.refs.goalNote, goal.done ? 'goal reached today' : `${goal.left} to go today`);
+        const scale = `scaleX(${goal.pct / 100})`;
+        if (panel.refs.goalFill && panel.refs.goalFill.style.transform !== scale) {
+          panel.refs.goalFill.style.transform = scale;
+        }
+        const done = goal.done ? '1' : '0';
+        if (strip.dataset.done !== done) strip.dataset.done = done;
+        const label = `Today goal: ${goal.text}. ${goal.done ? 'Reached.' : `${goal.left} races left.`}`;
+        if (strip.getAttribute('aria-label') !== label) strip.setAttribute('aria-label', label);
+      }
+    }
   }
 

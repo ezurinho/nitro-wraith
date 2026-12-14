@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.14.278 — 2026-12-14
+
+- Replace the race sentence on Live with three equal cells: today, 7 days and streak.
+- Add a flat daily goal bar under the race counts. It shows races/goal, the races left and a reached state. It stays hidden when the goal is off.
+- Keep the three counts on tabular figures and the labels short, so the strip fits at 300 px.
+- Add the goal percent to the pure goal rule and test it. The live harness checks 7/20 and the reached state.
+- Update the docs capture from 8.14.275 to 8.14.278.
+
 ## 8.14.277 — 2026-12-13
 
 - Keep the 196 target under a 199.92 ceiling.

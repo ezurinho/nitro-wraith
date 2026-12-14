@@ -875,6 +875,24 @@ async function capturePanelThemes(cdp, appUrl) {
 
   await pinVisibleVersion(cdp);
 
+  // A documentation capture can show the daily goal bar. The visual baselines
+  // never set this flag, so their pixels and the goal-off state stay the same.
+  if (process.env.VISUAL_DOC_GOAL === '1') {
+    const seeded = await cdp.evaluate(`(() => {
+      const w = document.querySelector('iframe').contentWindow;
+      const now = new Date();
+      const key = now.getFullYear() + '-'
+        + String(now.getMonth() + 1).padStart(2, '0') + '-'
+        + String(now.getDate()).padStart(2, '0');
+      w.localStorage.setItem('autoTyperDailyRaces', JSON.stringify({ [key]: 7 }));
+      w.localStorage.setItem('ntQueue:raceGoal', '20');
+      if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+      return true;
+    })()`);
+    if (!seeded) throw new Error('could not seed the documentation goal');
+    await sleep(120);
+  }
+
   const themes = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   try {
     for (const theme of themes) {
