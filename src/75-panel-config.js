@@ -210,9 +210,13 @@
       },
     ];
     const failed = rows.filter((row) => !row.ok);
+    const passed = rows.length - failed.length;
     return {
       rows,
       failed,
+      passed,
+      total: rows.length,
+      score: `${passed}/${rows.length}`,
       summary: failed.length ? `${failed.length} to review` : 'all clear',
       note: failed.length
         ? `Setup: ${failed.map((row) => `${row.key} (${row.detail})`).join('; ')}.`
@@ -220,15 +224,13 @@
     };
   }
 
-  let setupCheckNote = '';
-  let setupCheckAt = 0;
-
-  function runSetupCheck() {
-    if (!panel.refs || !panel.refs.healthNote) return null;
+  // Live values for the setup score. The strip, the Health center and the
+  // garage row read this one result. It reads local state only; it never calls
+  // the network.
+  function setupScoreNow() {
     const up = updateHealth();
     const keep = keepAliveInfo();
     const afk = afkHealthInfo();
-    const freeze = refreshAfkFreezeStats();
     const accountText = accountStats
       ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
       : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
@@ -237,7 +239,7 @@
     const claimOn = CONFIG.mysteryBox.enabled === true;
     const claimFailed = claimOn && boxFail > boxLast
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
-    const result = setupCheckFrom({
+    return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
       updateOk: up.good !== false,
@@ -254,10 +256,46 @@
         : claimFailed ? 'on · last attempt failed; retry later'
           : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
     });
+  }
+
+  // One score on the Live strip and in the Health center. The strip names the
+  // first failed fact in text; a failed fact is never color-only.
+  function paintSetupScore(result) {
+    if (!panel.refs) return result || setupScoreNow();
+    const value = result || setupScoreNow();
+    const state = value.failed.length ? 'warn' : 'ok';
+    if (panel.refs.setupScore) setText(panel.refs.setupScore, value.score);
+    if (panel.refs.setupNote) {
+      setText(panel.refs.setupNote, value.failed.length ? value.failed[0].key : 'all clear');
+    }
+    if (panel.refs.setupStrip && panel.refs.setupStrip.dataset.state !== state) {
+      panel.refs.setupStrip.dataset.state = state;
+    }
+    if (panel.refs.setupStrip) {
+      const label = `Check my setup: ${value.score} checks pass. ${value.note}`;
+      setTitle(panel.refs.setupStrip, label);
+      if (panel.refs.setupStrip.getAttribute('aria-label') !== label) {
+        panel.refs.setupStrip.setAttribute('aria-label', label);
+      }
+    }
+    if (panel.refs.healthScore) setText(panel.refs.healthScore, `${value.passed} of ${value.total}`);
+    return value;
+  }
+
+  let setupCheckNote = '';
+  let setupCheckAt = 0;
+
+  function runSetupCheck() {
+    if (!panel.refs) return null;
+    const result = setupScoreNow();
+    const freeze = refreshAfkFreezeStats();
     setupCheckNote = result.note;
     setupCheckAt = Date.now();
-    setText(panel.refs.healthNote, result.note);
-    setTitle(panel.refs.healthNote, `${result.note} Freezes recorded: ${freeze.count || 0}.`);
+    if (panel.refs.healthNote) {
+      setText(panel.refs.healthNote, result.note);
+      setTitle(panel.refs.healthNote, `${result.note} Freezes recorded: ${freeze.count || 0}.`);
+    }
+    paintSetupScore(result);
     log(`Check my setup: ${result.summary}. ${result.note}`);
     return result;
   }
@@ -303,6 +341,7 @@
     if (setupCheckNote && Date.now() - setupCheckAt < 15000) note = setupCheckNote;
     setText(panel.refs.healthNote, note);
     setTitle(panel.refs.healthNote, `${note} Copy report puts the full diagnostic on the clipboard.`);
+    paintSetupScore();
   }
 
   function paintVisualControls() {

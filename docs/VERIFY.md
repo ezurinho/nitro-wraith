@@ -126,3 +126,49 @@ Not tested here:
 - The Windows visual baselines. The Linux checks do not replace the Windows job.
 - The pixel comparison (`npm run visual`) on Linux. The baselines are Windows
   captures. The documentation screenshot is not a baseline.
+
+## Setup score (round 55)
+
+1. Open the race panel. The setup strip under the chips shows `setup N/6` and
+the first failed fact in text, or `all clear`.
+2. Press the strip. The strip, the Tune > Health score and the garage setup
+row update from the same six facts. The Health center still has its own
+Check my setup button.
+3. The first failed fact is named in text: `account`, `update`, `afk`,
+`storage`, `panel` or `claim`. A pass is not color-only.
+4. Fold the panel at 360 px. The strip is hidden; the header keeps the race
+number and stays 93 px. The 1920 garage row is visible; the 1366 and 360
+garage rows are hidden with the rest of the rows.
+5. The score reads local state only. It does not call the network.
+
+Pass: the score is the same in the strip, the Health center and the garage.
+The first failed fact is in the title and the strip note. At 360 the strip is
+not in the folded header.
+
+## Round 55 checks
+
+These checks ran on Linux on 2026-12-14 with the local Chromium.
+
+- `node tools/build.js`: 43 modules, 1,356,616 bytes.
+- `npm test`: passed. The setup check test is 5/5; the flat-panel guard still
+  finds no gradients or shadows; the live suite inside `npm test` is 91/91.
+- `npm run test:fit`: 1920, 1366 and 360 pass. At 1920 the open garage is
+  356x761 with the setup row; the race card, race number and start button have
+  zero overlap. At 1366 and 360 the garage is folded and the page does not
+  scroll sideways.
+- `npm run test:live`: 473/473. The first screen mounts only the live view
+  (356 nodes, 63 storage reads). The new strip is in the panel; the folded
+  header still shows the race number.
+- `node tools/panel-map.js --check` and `node tools/archive.js check`: passed.
+
+Not tested in round 55:
+
+- A real Nitro Type account race and a real Mystery Box claim. They stay manual.
+- The Windows visual baselines. The new strip is a UI change, so the Windows
+  visual job needs new baselines before its gate can pass. The Linux checks do
+  not replace it.
+- A real-site `node tests/live/real-site-capture.js` rerun. The 8.14.279 real
+  captures are still in `docs/screenshots`; the strip was tested on the local
+  race fixture and the live harness.
+- A live GitHub Actions run for this tag. The repository showed no workflow
+  runs for the 8.14.279 push; wait for the owner's release check.

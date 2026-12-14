@@ -58,6 +58,8 @@ The first screen shows two large numbers: the site WPM and accuracy. When the si
 
 When the garage has a daily race goal, Live shows a flat bar under the counts: `7/20 races` and `13 to go today`. The bar fills as the day moves, and it says `goal reached today` at the goal. A goal that is off hides the bar, so the first screen stays quiet.
 
+The panel has a flat setup strip under the chips. It shows the setup score and the first failed fact in text. Press it to run Check my setup. The Health center repeats the score and names the first failed fact. The garage has a setup row with the same score. The strip and the row hide when the panel is folded, so the 360 px header stays 93 px.
+
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 
 The live number sits on a solid card. Its text uses the theme ink and a bold weight, so it stays readable over the race page.

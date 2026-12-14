@@ -12886,9 +12886,13 @@ function dayCurveAt(at = Date.now()) {
       },
     ];
     const failed = rows.filter((row) => !row.ok);
+    const passed = rows.length - failed.length;
     return {
       rows,
       failed,
+      passed,
+      total: rows.length,
+      score: `${passed}/${rows.length}`,
       summary: failed.length ? `${failed.length} to review` : 'all clear',
       note: failed.length
         ? `Setup: ${failed.map((row) => `${row.key} (${row.detail})`).join('; ')}.`
@@ -12896,15 +12900,13 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  let setupCheckNote = '';
-  let setupCheckAt = 0;
-
-  function runSetupCheck() {
-    if (!panel.refs || !panel.refs.healthNote) return null;
+  // Live values for the setup score. The strip, the Health center and the
+  // garage row read this one result. It reads local state only; it never calls
+  // the network.
+  function setupScoreNow() {
     const up = updateHealth();
     const keep = keepAliveInfo();
     const afk = afkHealthInfo();
-    const freeze = refreshAfkFreezeStats();
     const accountText = accountStats
       ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
       : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
@@ -12913,7 +12915,7 @@ function dayCurveAt(at = Date.now()) {
     const claimOn = CONFIG.mysteryBox.enabled === true;
     const claimFailed = claimOn && boxFail > boxLast
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
-    const result = setupCheckFrom({
+    return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
       updateOk: up.good !== false,
@@ -12930,10 +12932,46 @@ function dayCurveAt(at = Date.now()) {
         : claimFailed ? 'on · last attempt failed; retry later'
           : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
     });
+  }
+
+  // One score on the Live strip and in the Health center. The strip names the
+  // first failed fact in text; a failed fact is never color-only.
+  function paintSetupScore(result) {
+    if (!panel.refs) return result || setupScoreNow();
+    const value = result || setupScoreNow();
+    const state = value.failed.length ? 'warn' : 'ok';
+    if (panel.refs.setupScore) setText(panel.refs.setupScore, value.score);
+    if (panel.refs.setupNote) {
+      setText(panel.refs.setupNote, value.failed.length ? value.failed[0].key : 'all clear');
+    }
+    if (panel.refs.setupStrip && panel.refs.setupStrip.dataset.state !== state) {
+      panel.refs.setupStrip.dataset.state = state;
+    }
+    if (panel.refs.setupStrip) {
+      const label = `Check my setup: ${value.score} checks pass. ${value.note}`;
+      setTitle(panel.refs.setupStrip, label);
+      if (panel.refs.setupStrip.getAttribute('aria-label') !== label) {
+        panel.refs.setupStrip.setAttribute('aria-label', label);
+      }
+    }
+    if (panel.refs.healthScore) setText(panel.refs.healthScore, `${value.passed} of ${value.total}`);
+    return value;
+  }
+
+  let setupCheckNote = '';
+  let setupCheckAt = 0;
+
+  function runSetupCheck() {
+    if (!panel.refs) return null;
+    const result = setupScoreNow();
+    const freeze = refreshAfkFreezeStats();
     setupCheckNote = result.note;
     setupCheckAt = Date.now();
-    setText(panel.refs.healthNote, result.note);
-    setTitle(panel.refs.healthNote, `${result.note} Freezes recorded: ${freeze.count || 0}.`);
+    if (panel.refs.healthNote) {
+      setText(panel.refs.healthNote, result.note);
+      setTitle(panel.refs.healthNote, `${result.note} Freezes recorded: ${freeze.count || 0}.`);
+    }
+    paintSetupScore(result);
     log(`Check my setup: ${result.summary}. ${result.note}`);
     return result;
   }
@@ -12979,6 +13017,7 @@ function dayCurveAt(at = Date.now()) {
     if (setupCheckNote && Date.now() - setupCheckAt < 15000) note = setupCheckNote;
     setText(panel.refs.healthNote, note);
     setTitle(panel.refs.healthNote, `${note} Copy report puts the full diagnostic on the clipboard.`);
+    paintSetupScore();
   }
 
   function paintVisualControls() {
@@ -16829,6 +16868,22 @@ function dayCurveAt(at = Date.now()) {
         .form-target { fill: none; stroke: var(--dim); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
         .form-note { margin-top: 2px; font: 500 9.5px/1.3 var(--font-ui); color: var(--dim); }
 
+        /* Setup score: one flat strip on Live and one score line in Health.
+         * The strip carries text as well as the square mark, so a failed row is
+         * never color-only. It is hidden in the folded header at 360 px. */
+        .setup-strip { display: flex; align-items: center; gap: 7px; width: calc(100% - 28px); margin: 2px 14px 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--dim); font: 600 10px/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-align: left; }
+        .setup-strip:hover { color: var(--ink-2); border-color: var(--line-strong); }
+        .setup-strip:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+        .setup-strip .setup-dot { flex: none; width: 6px; height: 6px; border-radius: 1px; background: var(--warn); }
+        .setup-strip[data-state="ok"] .setup-dot { background: var(--acc); }
+        .setup-strip b { color: var(--ink); font: 800 13px/1 var(--font-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+        .setup-strip .setup-word { color: var(--dim); }
+        .setup-strip .setup-note { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 10px; letter-spacing: .02em; text-transform: none; }
+        .panel[data-collapsed="true"] .setup-strip { display: none; }
+        .setup-scoreline { display: flex; align-items: baseline; gap: 7px; margin: 2px 0 7px; }
+        .setup-scoreline b { font: 800 20px/1 var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+        .setup-scoreline span { font: 600 10px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+
         /* Race skin: light ink on warm paper in every state of the race frame.
          * The large panel exists only inside /race, so waiting, paused, stopped
          * and folded all use the same light palette. The site theme and the
@@ -17094,6 +17149,10 @@ function dayCurveAt(at = Date.now()) {
       healthUpdate: pick('[data-field="healthUpdate"]'),
       healthFreeze: pick('[data-field="healthFreeze"]'),
       healthNote: pick('[data-field="healthNote"]'),
+      healthScore: pick('[data-field="healthScore"]'),
+      setupStrip: pick('.setup-strip'),
+      setupScore: pick('[data-field="setupScore"]'),
+      setupNote: pick('[data-field="setupNote"]'),
       tuneSearch: pick('[data-field="tuneSearch"]'),
       tuneClear: pick('[data-field="tuneClear"]'),
       tuneCount: pick('[data-field="tuneCount"]'),
@@ -17911,6 +17970,7 @@ function dayCurveAt(at = Date.now()) {
       && disk.get(KEYS.panelCollapsed) == null;
     setupPanelActions(shadow);
     if (autoCollapse) applyCollapsed(true, { persist: false });
+    paintSetupScore();
 
     renderLivePasses();
 
@@ -20840,6 +20900,12 @@ function dayCurveAt(at = Date.now()) {
           <span class="mode" role="status" aria-live="polite" title="Always AUTO: the bot starts by itself. Stop stops it; it comes back on the next garage visit.">AUTO</span>
           <span class="cap" data-field="cap" title="Hard ceiling: no race is ever allowed above this WPM">≤ 120 wpm</span>
         </div>
+        <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel and box. The score and the first failed fact show here.">
+          <i class="setup-dot" aria-hidden="true"></i>
+          <span class="setup-word">setup</span>
+          <b data-field="setupScore">—</b>
+          <span class="setup-note" data-field="setupNote" role="status" aria-live="polite">check</span>
+        </button>
         <div class="context-banner" data-context="waiting" role="status" aria-live="polite" aria-atomic="true">
           <span class="context-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h4l2-5 4 10 2-5h2"/></svg>
@@ -21037,6 +21103,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="card">
                   <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l2-5 4 10 2-5h6"/><path d="M4 20h16"/></svg></span>
                   <div class="card-h"><span class="card-t">Health center</span><span class="card-s" data-field="healthSummary">checking</span></div>
+                  <div class="setup-scoreline"><b data-field="healthScore">—</b><span>checks pass</span></div>
                   <div class="rows">
                     <div class="row" title="Account calibration source and freshness"><span>account</span><b data-field="healthAccount">—</b></div>
                     <div class="row" title="AFK farming, keep-alive and the strict interlock; the same values as the AFK rows below"><span>AFK gate</span><b data-field="healthAfk">—</b></div>
@@ -22320,6 +22387,11 @@ function garagePanelHtml(panelTheme) {
           .r[hidden] { display: none; }
           .r b[data-warn="1"] { color: var(--warn); }
           .r b[data-warn="2"] { color: var(--bad); }
+          /* Setup health is a status row, not a command: the score names the
+             first failed fact in the title and uses text as well as color. */
+          .setup-row { border-top: 1px solid var(--line-strong); }
+          .setup-row b { color: var(--warn); }
+          .setup-row[data-state="ok"] b { color: var(--acc-2); }
 
           /* Season notice, the same as the Season card: a strip at the bottom
              so no race has to be opened to see it. */
@@ -22490,6 +22562,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r social" data-f="socialTeamRow" hidden><span>team</span><b data-f="socialTeam" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r social" data-f="socialUpdatedRow" hidden><span>updated</span><b data-f="socialUpdated">—</b></div>
             <div class="r"><span>state</span><b data-f="state">—</b></div>
+            <div class="r setup-row" data-f="setupRow" data-state="warn" title="Setup health: account, update, AFK, storage, panel and box. The title names the first failed fact."><span>setup</span><b data-f="setupScore" role="status" aria-live="polite">—</b></div>
             <div class="r" data-f="afkRow"><span>afk</span><b data-f="afk">—</b></div>
             <div class="r" data-f="keepAliveRow"><span>keep-alive</span><b data-f="keepAlive">—</b></div>
             <div class="r" data-f="paceRow" hidden><span>pace</span><b data-f="pace">—</b></div>
@@ -24625,6 +24698,8 @@ function garagePanelHtml(panelTheme) {
         socialUpdatedRow: root.querySelector('[data-f="socialUpdatedRow"]'),
         socialUpdated: root.querySelector('[data-f="socialUpdated"]'),
         state: root.querySelector('[data-f="state"]'),
+        setupRow: root.querySelector('[data-f="setupRow"]'),
+        setupScore: root.querySelector('[data-f="setupScore"]'),
         afkRow: root.querySelector('[data-f="afkRow"]'),
         afk: root.querySelector('[data-f="afk"]'),
         keepAliveRow: root.querySelector('[data-f="keepAliveRow"]'),
@@ -25215,6 +25290,44 @@ function garagePanelHtml(panelTheme) {
           ? 'Automation runs by itself (always AUTO). To stop it, use Stop / Esc in the race.'
           : 'Waiting; it starts again by itself. There is no off switch: the mode is always AUTO.'));
       setText(qpanel.state, social ? 'read-only' : garageStateText());
+      // Setup score: the same six facts as the race panel and Check my setup.
+      // It reads local state only and names the first failed fact in the title.
+      const garageSetupUp = updateHealth();
+      const garageSetupKeep = keepAliveInfo();
+      const garageSetupAfk = afkHealthInfo();
+      const garageSetupBoxLast = Number(disk.get(BOX_STATE_LAST, 0)) || 0;
+      const garageSetupBoxFail = Number(disk.get(BOX_STATE_FAIL, 0)) || 0;
+      const garageSetupClaimOn = CONFIG.mysteryBox.enabled === true;
+      const garageSetupClaimFailed = garageSetupClaimOn && garageSetupBoxFail > garageSetupBoxLast
+        && Date.now() - garageSetupBoxFail < CONFIG.mysteryBox.retryAfterErrorMs;
+      const garageSetupAccount = accountStats
+        ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
+        : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
+      const garageSetup = setupCheckFrom({
+        account: Boolean(accountStats || calibratedRange),
+        accountText: garageSetupAccount,
+        updateOk: garageSetupUp.good !== false,
+        updateText: garageSetupUp.text,
+        afkOk: !(backgroundFarm() && (garageSetupAfk.state === 'blocked' ||
+          (CONFIG.queue.afkRequireKeepAlive === true && garageSetupKeep.label !== 'on'))),
+        afkText: backgroundFarm() ? `${garageSetupAfk.state} · ${garageSetupKeep.label}` : 'visible-only',
+        storageOk: true,
+        storageText: 'local settings readable',
+        panelOk: true,
+        panelText: 'garage mounted',
+        claimOk: !garageSetupClaimFailed,
+        claimText: !garageSetupClaimOn ? 'off'
+          : garageSetupClaimFailed ? 'on · last attempt failed; retry later'
+            : garageSetupBoxLast ? `on · last claim ${elapsedText(garageSetupBoxLast, true)}` : 'on · no claim yet',
+      });
+      setText(qpanel.setupScore, garageSetup.score);
+      if (qpanel.setupRow) {
+        const garageSetupState = garageSetup.failed.length ? 'warn' : 'ok';
+        if (qpanel.setupRow.dataset.state !== garageSetupState) {
+          qpanel.setupRow.dataset.state = garageSetupState;
+        }
+        setTitle(qpanel.setupRow, `Setup health: ${garageSetup.passed} of ${garageSetup.total} checks pass. ${garageSetup.note}`);
+      }
       paintSocialRows(social);
 
       // AFK indicator and real login-retry countdown. The date lives

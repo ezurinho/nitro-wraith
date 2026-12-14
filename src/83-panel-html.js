@@ -33,6 +33,12 @@
           <span class="mode" role="status" aria-live="polite" title="Always AUTO: the bot starts by itself. Stop stops it; it comes back on the next garage visit.">AUTO</span>
           <span class="cap" data-field="cap" title="Hard ceiling: no race is ever allowed above this WPM">≤ 120 wpm</span>
         </div>
+        <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel and box. The score and the first failed fact show here.">
+          <i class="setup-dot" aria-hidden="true"></i>
+          <span class="setup-word">setup</span>
+          <b data-field="setupScore">—</b>
+          <span class="setup-note" data-field="setupNote" role="status" aria-live="polite">check</span>
+        </button>
         <div class="context-banner" data-context="waiting" role="status" aria-live="polite" aria-atomic="true">
           <span class="context-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h4l2-5 4 10 2-5h2"/></svg>
@@ -230,6 +236,7 @@
                 <div class="card">
                   <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l2-5 4 10 2-5h6"/><path d="M4 20h16"/></svg></span>
                   <div class="card-h"><span class="card-t">Health center</span><span class="card-s" data-field="healthSummary">checking</span></div>
+                  <div class="setup-scoreline"><b data-field="healthScore">—</b><span>checks pass</span></div>
                   <div class="rows">
                     <div class="row" title="Account calibration source and freshness"><span>account</span><b data-field="healthAccount">—</b></div>
                     <div class="row" title="AFK farming, keep-alive and the strict interlock; the same values as the AFK rows below"><span>AFK gate</span><b data-field="healthAfk">—</b></div>

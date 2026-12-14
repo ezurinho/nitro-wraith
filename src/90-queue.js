@@ -2094,6 +2094,8 @@
         socialUpdatedRow: root.querySelector('[data-f="socialUpdatedRow"]'),
         socialUpdated: root.querySelector('[data-f="socialUpdated"]'),
         state: root.querySelector('[data-f="state"]'),
+        setupRow: root.querySelector('[data-f="setupRow"]'),
+        setupScore: root.querySelector('[data-f="setupScore"]'),
         afkRow: root.querySelector('[data-f="afkRow"]'),
         afk: root.querySelector('[data-f="afk"]'),
         keepAliveRow: root.querySelector('[data-f="keepAliveRow"]'),
@@ -2684,6 +2686,44 @@
           ? 'Automation runs by itself (always AUTO). To stop it, use Stop / Esc in the race.'
           : 'Waiting; it starts again by itself. There is no off switch: the mode is always AUTO.'));
       setText(qpanel.state, social ? 'read-only' : garageStateText());
+      // Setup score: the same six facts as the race panel and Check my setup.
+      // It reads local state only and names the first failed fact in the title.
+      const garageSetupUp = updateHealth();
+      const garageSetupKeep = keepAliveInfo();
+      const garageSetupAfk = afkHealthInfo();
+      const garageSetupBoxLast = Number(disk.get(BOX_STATE_LAST, 0)) || 0;
+      const garageSetupBoxFail = Number(disk.get(BOX_STATE_FAIL, 0)) || 0;
+      const garageSetupClaimOn = CONFIG.mysteryBox.enabled === true;
+      const garageSetupClaimFailed = garageSetupClaimOn && garageSetupBoxFail > garageSetupBoxLast
+        && Date.now() - garageSetupBoxFail < CONFIG.mysteryBox.retryAfterErrorMs;
+      const garageSetupAccount = accountStats
+        ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
+        : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
+      const garageSetup = setupCheckFrom({
+        account: Boolean(accountStats || calibratedRange),
+        accountText: garageSetupAccount,
+        updateOk: garageSetupUp.good !== false,
+        updateText: garageSetupUp.text,
+        afkOk: !(backgroundFarm() && (garageSetupAfk.state === 'blocked' ||
+          (CONFIG.queue.afkRequireKeepAlive === true && garageSetupKeep.label !== 'on'))),
+        afkText: backgroundFarm() ? `${garageSetupAfk.state} · ${garageSetupKeep.label}` : 'visible-only',
+        storageOk: true,
+        storageText: 'local settings readable',
+        panelOk: true,
+        panelText: 'garage mounted',
+        claimOk: !garageSetupClaimFailed,
+        claimText: !garageSetupClaimOn ? 'off'
+          : garageSetupClaimFailed ? 'on · last attempt failed; retry later'
+            : garageSetupBoxLast ? `on · last claim ${elapsedText(garageSetupBoxLast, true)}` : 'on · no claim yet',
+      });
+      setText(qpanel.setupScore, garageSetup.score);
+      if (qpanel.setupRow) {
+        const garageSetupState = garageSetup.failed.length ? 'warn' : 'ok';
+        if (qpanel.setupRow.dataset.state !== garageSetupState) {
+          qpanel.setupRow.dataset.state = garageSetupState;
+        }
+        setTitle(qpanel.setupRow, `Setup health: ${garageSetup.passed} of ${garageSetup.total} checks pass. ${garageSetup.note}`);
+      }
       paintSocialRows(social);
 
       // AFK indicator and real login-retry countdown. The date lives
