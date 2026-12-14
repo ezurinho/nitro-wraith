@@ -979,7 +979,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && updateHealth.fallbackState.status === 200
       && updateHealth.fallbackState.error === null
       && updateHealth.fallbackState.latest === scriptVersion
-      && updateHealth.fallbackState.via === 'gist',
+      && updateHealth.fallbackState.readVia === 'gist',
     updateHealth);
   check('results-page failure falls back to the garage before stopping',
     scriptText.includes("notifyTopNeedGarage('the results page would not open another race')")
