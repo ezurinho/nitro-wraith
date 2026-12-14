@@ -959,7 +959,9 @@ async function capturePanelThemes(cdp, appUrl) {
           },
           viewport: { width: 520, height: 1200, deviceScaleFactor: 2 },
           narrow: VISUAL_NARROW || null,
-          state: { version: SCRIPT_VERSION, target: pinnedTargetLabel || target },
+          // Same pinned label pinVisibleVersion paints, so a release bump
+          // does not label every identical shot as a version regression.
+          state: { version: '8.14.0', target: pinnedTargetLabel || target },
         }, null, 2)}\n`);
       } catch { /* la captura ya esta hecha */ }
     }
