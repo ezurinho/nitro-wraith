@@ -101,10 +101,17 @@
                   <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
                   <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
                 </div>
-                <div class="best-line" data-field="bestLine" hidden>
-                  <span class="best-k">best today</span>
-                  <b data-field="bestWpm">—</b>
-                  <span class="best-n" data-field="bestNote">wpm</span>
+                <div class="form-lines">
+                  <div class="best-line" data-field="bestLine" hidden>
+                    <span class="best-k">best today</span>
+                    <b data-field="bestWpm">—</b>
+                    <span class="best-n" data-field="bestNote">wpm</span>
+                  </div>
+                  <div class="target-line" data-field="targetLine" hidden>
+                    <span class="best-k">on target · 7 days</span>
+                    <b data-field="targetPct">—</b>
+                    <span class="best-n" data-field="targetNote">races</span>
+                  </div>
                 </div>
                 <div class="form-strip" data-field="formWrap" hidden>
                   <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">

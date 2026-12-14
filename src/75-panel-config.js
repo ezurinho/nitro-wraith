@@ -245,8 +245,9 @@
     const claimFailed = claimOn && boxFail > boxLast
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
     const best = bestToday(raceHistory);
+    const week = weekTargets(raceHistory);
     const historyText = best
-      ? `${raceHistory.length} saved · best ${best.wpm} wpm`
+      ? `${raceHistory.length} saved · best ${best.wpm} wpm${week ? ` · ${week.pct}% on target` : ''}`
       : 'no saved races yet';
     return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),

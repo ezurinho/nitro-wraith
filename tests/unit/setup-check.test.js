@@ -16,8 +16,8 @@ const dayKey = (date) => {
   const d = new Date(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const { bestToday, bestGapText } = loadFragment('32-history.js',
-  ['bestToday', 'bestGapText'], { dayKey });
+const { bestToday, bestGapText, weekTargets } = loadFragment('32-history.js',
+  ['bestToday', 'bestGapText', 'weekTargets'], { dayKey });
 
 test('a complete setup says all clear with every measured fact', () => {
   const result = setupCheckFrom({
@@ -121,15 +121,42 @@ test('the best of today ignores other days, a bad row and a missing sample', () 
   assert.equal(bestToday([{ wpm: 180, target: 196, at: now - 86400e3 }], now), null);
 });
 
-test('the best line and the history row are wired into the shipped UI', () => {
+test('the seven-day target share counts only races with a real target', () => {
+  const now = new Date(2026, 11, 14, 12, 0, 0).getTime();
+  const rows = [
+    { wpm: 200, target: 196, at: now - 3600e3 },
+    { wpm: 190, target: 196, at: now - 7200e3 },
+    { wpm: 198, target: 196, at: now - 86400e3 },
+    { wpm: 210, target: 196, at: now - 8 * 86400e3 },
+    { wpm: 250, target: 0, at: now - 60e3 },
+    { wpm: 205, at: now - 120e3 },
+    { wpm: null, target: 196, at: now - 180e3 },
+  ];
+  const week = weekTargets(rows, now);
+  assert.equal(week.races, 3, 'a missing target, a missing WPM and an old row are not counted');
+  assert.equal(week.on, 2);
+  assert.equal(week.pct, 67);
+  assert.equal(weekTargets([], now), null);
+  assert.equal(weekTargets([{ wpm: 210, target: 196, at: now - 8 * 86400e3 }], now), null);
+});
+
+test('the best line, the target line and the history row are wired into the shipped UI', () => {
   const root = path.resolve(__dirname, '..', '..');
   const panel = fs.readFileSync(path.join(root, 'src', '83-panel-html.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'src', '79-panel-css.js'), 'utf8');
+  const config = fs.readFileSync(path.join(root, 'src', '75-panel-config.js'), 'utf8');
   assert.match(panel, /class="best-line" data-field="bestLine" hidden/);
   assert.match(panel, /data-field="bestWpm"/);
   assert.match(panel, /data-field="bestNote"/);
+  assert.match(panel, /class="target-line" data-field="targetLine" hidden/);
+  assert.match(panel, /data-field="targetPct"/);
+  assert.match(panel, /data-field="targetNote"/);
+  assert.match(panel, /class="form-lines"/);
   assert.match(css, /\.best-line/);
   assert.match(css, /\.best-line b \{ font: 700 15px/);
+  assert.match(css, /\.target-line b \{ font: 700 15px/);
+  assert.match(css, /\.form-lines \{ display: grid/);
+  assert.match(config, /\$\{week\.pct\}% on target/);
   assert.doesNotMatch(css, /linear-gradient|box-shadow/);
 });
 

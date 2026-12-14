@@ -585,5 +585,19 @@
         }
       }
     }
+    // Target share for the last seven local days. The percentage is the big
+    // number; the note names the raw count, so the reader can check the maths.
+    if (panel.refs.targetLine) {
+      const week = weekTargets(raceHistory);
+      setHidden(panel.refs.targetLine, !week);
+      if (week) {
+        setText(panel.refs.targetPct, `${week.pct}%`);
+        setText(panel.refs.targetNote, `${week.on} of ${week.races} races`);
+        const label = `${week.pct}% of races on target in the last 7 days: ${week.on} of ${week.races}.`;
+        if (panel.refs.targetLine.getAttribute('aria-label') !== label) {
+          panel.refs.targetLine.setAttribute('aria-label', label);
+        }
+      }
+    }
   }
 

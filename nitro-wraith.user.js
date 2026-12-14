@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.281
+// @version      8.14.282
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.281';
+  const VERSION = '8.14.282';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -5490,6 +5490,31 @@ All of this only aims at believable statistics. It is your call and your risk.
     const delta = Math.round(best.wpm - best.target);
     if (delta === 0) return 'wpm · on target';
     return `wpm · ${delta > 0 ? '+' : ''}${delta} vs target`;
+  }
+
+  // Share of the last seven local days' races that met their own target. The
+  // window includes today and starts at local midnight six days back. A row
+  // without a positive target or WPM is not a counted race; a week without
+  // counted races is null, not 0 percent.
+  function weekTargets(rows, at = Date.now()) {
+    if (!Array.isArray(rows)) return null;
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    const start = end.getTime() - 6 * 86400e3;
+    let races = 0;
+    let on = 0;
+    for (const row of rows) {
+      const time = row && row.at ? new Date(row.at).getTime() : NaN;
+      if (!Number.isFinite(time) || time < start || time > at) continue;
+      const wpm = Number(row && row.wpm);
+      const target = Number(row && row.target);
+      if (!Number.isFinite(wpm) || wpm <= 0) continue;
+      if (!Number.isFinite(target) || target <= 0) continue;
+      races += 1;
+      if (wpm >= target) on += 1;
+    }
+    if (!races) return null;
+    return { races, on, pct: Math.round((on * 100) / races) };
   }
 
   function loadHistory() {
@@ -12953,8 +12978,9 @@ function dayCurveAt(at = Date.now()) {
     const claimFailed = claimOn && boxFail > boxLast
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
     const best = bestToday(raceHistory);
+    const week = weekTargets(raceHistory);
     const historyText = best
-      ? `${raceHistory.length} saved · best ${best.wpm} wpm`
+      ? `${raceHistory.length} saved · best ${best.wpm} wpm${week ? ` · ${week.pct}% on target` : ''}`
       : 'no saved races yet';
     return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
@@ -16861,10 +16887,13 @@ function dayCurveAt(at = Date.now()) {
         .goal-strip[data-done="1"] .goal-note { color: var(--acc-2); }
         /* Best race of the local day: one flat row, direct labels, no colour
          * as the only signal. It is hidden until the day has a race. */
-        .best-line { display: flex; align-items: baseline; gap: 6px; margin: -3px 2px 9px; padding-top: 6px; border-top: 1px solid var(--line); }
-        .best-line[hidden] { display: none !important; }
+        .form-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: -3px 2px 9px; }
+        .form-lines > div:only-child { grid-column: 1 / -1; }
+        .best-line, .target-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+        .best-line[hidden], .target-line[hidden] { display: none !important; }
         .best-k { font: 700 9px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
         .best-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .target-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
         .best-n { font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
@@ -17116,6 +17145,9 @@ function dayCurveAt(at = Date.now()) {
       bestLine: pick('[data-field="bestLine"]'),
       bestWpm: pick('[data-field="bestWpm"]'),
       bestNote: pick('[data-field="bestNote"]'),
+      targetLine: pick('[data-field="targetLine"]'),
+      targetPct: pick('[data-field="targetPct"]'),
+      targetNote: pick('[data-field="targetNote"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -19457,6 +19489,20 @@ function dayCurveAt(at = Date.now()) {
         }
       }
     }
+    // Target share for the last seven local days. The percentage is the big
+    // number; the note names the raw count, so the reader can check the maths.
+    if (panel.refs.targetLine) {
+      const week = weekTargets(raceHistory);
+      setHidden(panel.refs.targetLine, !week);
+      if (week) {
+        setText(panel.refs.targetPct, `${week.pct}%`);
+        setText(panel.refs.targetNote, `${week.on} of ${week.races} races`);
+        const label = `${week.pct}% of races on target in the last 7 days: ${week.on} of ${week.races}.`;
+        if (panel.refs.targetLine.getAttribute('aria-label') !== label) {
+          panel.refs.targetLine.setAttribute('aria-label', label);
+        }
+      }
+    }
   }
 
   function paintPanelLimits() {
@@ -21036,10 +21082,17 @@ function dayCurveAt(at = Date.now()) {
                   <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
                   <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
                 </div>
-                <div class="best-line" data-field="bestLine" hidden>
-                  <span class="best-k">best today</span>
-                  <b data-field="bestWpm">—</b>
-                  <span class="best-n" data-field="bestNote">wpm</span>
+                <div class="form-lines">
+                  <div class="best-line" data-field="bestLine" hidden>
+                    <span class="best-k">best today</span>
+                    <b data-field="bestWpm">—</b>
+                    <span class="best-n" data-field="bestNote">wpm</span>
+                  </div>
+                  <div class="target-line" data-field="targetLine" hidden>
+                    <span class="best-k">on target · 7 days</span>
+                    <b data-field="targetPct">—</b>
+                    <span class="best-n" data-field="targetNote">races</span>
+                  </div>
                 </div>
                 <div class="form-strip" data-field="formWrap" hidden>
                   <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
