@@ -438,7 +438,7 @@
     // check read: that is the lagging mirror case, and the download must open
     // the release that really has that version. A working fallback after the
     // primary failed is the gist, even when both read the same version.
-    if (versionNewer(previous.latest, keep)) {
+    if (!versionNewer(keep, previous.latest)) {
       return previous.via === 'github' ? 'github' : 'gist';
     }
     return via;
