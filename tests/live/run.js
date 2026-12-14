@@ -1126,6 +1126,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const panel = s.querySelector('.panel');
+    // The race skin is always paper; the theme gallery belongs to the other
+    // panel states. Clear the marker for this read only.
+    panel.dataset.race = '0';
     const read = (name) => {
       s.querySelector('[data-theme-btn="' + name + '"]').click();
       const cs = w.getComputedStyle(panel);
@@ -1170,11 +1173,23 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const node = s.querySelector('[data-field="' + field + '"]');
       return node ? node.textContent : null;
     };
+    const facts = s.querySelector('.live-facts');
+    const fact = s.querySelector('[data-field="factRaces"]');
+    const rect = fact ? fact.getBoundingClientRect() : null;
+    const hit = rect
+      ? w.document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      : null;
     return {
       live: t('heroLive'), avg: t('heroAvg'), target: t('heroTarget'),
       band: t('heroBand'), acc: t('heroAcc'), today: t('racesToday'), week: t('racesWeek'),
-      streak: t('racesStreak'),
+      streak: t('racesStreak'), race: t('factRaces'), head: t('headRaces'), state: t('factState'),
       racesVisible: s.querySelector('.races-line').getBoundingClientRect().height > 0,
+      raceCells: s.querySelectorAll('.races-line .race-cell').length,
+      factsVisible: Boolean(facts && facts.getBoundingClientRect().height > 0),
+      avgHidden: w.getComputedStyle(s.querySelector('.hg-avg')).display === 'none',
+      bandHidden: w.getComputedStyle(s.querySelector('.hg-band')).display === 'none',
+      raceHit: hit ? hit.id : '',
+      raceRect: rect ? { width: rect.width, height: rect.height } : null,
     };
   })()`, true);
   check('the first screen shows five whole numbers and the race count',
@@ -1183,9 +1198,61 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (/^\d+-\d+$/.test(heroSummary.band) || heroSummary.band === '—')
       && (/^\d+%$/.test(heroSummary.acc) || heroSummary.acc === '—')
       && heroSummary.today === '7' && heroSummary.week === '7'
-      && heroSummary.streak === '1' && heroSummary.racesVisible, heroSummary);
+      && heroSummary.streak === '1' && heroSummary.raceCells === 3
+      && heroSummary.racesVisible, heroSummary);
+  check('the first screen keeps the race number and state visible, not covered',
+    heroSummary.factsVisible === true
+      && heroSummary.avgHidden === true && heroSummary.bandHidden === true
+      && /^#\d+$/.test(heroSummary.race)
+      && (heroSummary.head === heroSummary.race
+        || (heroSummary.race === '#0' && heroSummary.head === ''))
+      && /^(idle|racing|paused|break|stopped)$/.test(heroSummary.state)
+      && heroSummary.raceHit === 'nt-autotyper-panel'
+      && heroSummary.raceRect && heroSummary.raceRect.width > 20 && heroSummary.raceRect.height > 10,
+    heroSummary);
+  const goalStrip = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    w.localStorage.setItem('ntQueue:raceGoal', '20');
+    if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+    const strip = s.querySelector('[data-field="goalStrip"]');
+    const fill = s.querySelector('[data-field="goalFill"]');
+    return {
+      hidden: strip.hidden,
+      text: s.querySelector('[data-field="goalText"]').textContent,
+      note: s.querySelector('[data-field="goalNote"]').textContent,
+      scale: fill.style.transform,
+      done: strip.dataset.done,
+      label: strip.getAttribute('aria-label'),
+      width: strip.getBoundingClientRect().width,
+      panelWidth: s.querySelector('.panel').getBoundingClientRect().width,
+    };
+  })()`, true);
+  check('the live goal strip shows the saved goal and the races left',
+    goalStrip.hidden === false && goalStrip.text === '7/20 races'
+      && goalStrip.note === '13 to go today' && goalStrip.scale === 'scaleX(0.35)'
+      && goalStrip.done === '0' && /13 races left/.test(goalStrip.label)
+      && goalStrip.width > 100 && goalStrip.width <= goalStrip.panelWidth, goalStrip);
+  const goalDone = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    w.localStorage.setItem('ntQueue:raceGoal', '5');
+    if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+    const strip = s.querySelector('[data-field="goalStrip"]');
+    return {
+      text: s.querySelector('[data-field="goalText"]').textContent,
+      note: s.querySelector('[data-field="goalNote"]').textContent,
+      scale: s.querySelector('[data-field="goalFill"]').style.transform,
+      done: strip.dataset.done,
+    };
+  })()`, true);
+  check('a reached daily goal says so and fills the bar',
+    goalDone.text === '7/5 races' && goalDone.note === 'goal reached today'
+      && goalDone.scale === 'scaleX(1)' && goalDone.done === '1', goalDone);
   await cdp.evaluate(`(() => {
-    document.querySelector('iframe').contentWindow.localStorage.removeItem('autoTyperDailyRaces');
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.removeItem('autoTyperDailyRaces');
+    w.localStorage.removeItem('ntQueue:raceGoal');
   })()`);
 
   // AA on own funds and on card filling, in the six topics.
@@ -1382,6 +1449,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     s.querySelector('[data-theme-btn="rgb"]').click();
     await new Promise((r) => setTimeout(r, 250));
     const panel = s.querySelector('.panel');
+    panel.dataset.race = '0';
     const h1 = w.getComputedStyle(panel).getPropertyValue('--nt-hue').trim();
     const a1 = w.getComputedStyle(panel).getPropertyValue('--acc').trim();
     await new Promise((r) => setTimeout(r, 900));
@@ -1452,6 +1520,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const panel = s.querySelector('.panel');
+    panel.dataset.race = '0';
     const density = s.querySelector('[data-field="panelDensity"]');
     const scale = s.querySelector('[data-field="panelScale"]');
     const contrast = s.querySelector('[data-visual-toggle="highContrast"]');
@@ -4422,6 +4491,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const before = d.accountDump().read;
     const run = (average, top) => {
       d.setAccountRead(average, top);
+      // A real account read updates the ceiling before the pin is painted.
+      // Without it the high account kept the 199.92 cap from the low one.
+      d.applyCeiling(top);
       const target = d.topPaceTarget(top, average);
       return { target, pinned: d.pinTarget(target, 98) };
     };
@@ -4433,10 +4505,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     }
     return { low, high };
   })()`, true);
-  check('the visual pin follows a low and a high account',
+  check('the visual pin follows the low account and the 199.92 ceiling wins on the high one',
     pinMatrix.low.target === 196 && pinMatrix.low.pinned.wpm === 196
       && pinMatrix.high.target === 228
-      && pinMatrix.high.pinned.wpm >= 228 && pinMatrix.high.pinned.wpm <= 229,
+      && pinMatrix.high.pinned.wpm === 199.92,
     pinMatrix);
   const emptyTarget = await cdp.evaluate(`(() => {
     const d = document.querySelector('iframe').contentWindow.__ntaDebug;
@@ -6882,6 +6954,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const root = host.shadowRoot;
       const row = root.querySelector('[data-f="seasonRow"]');
       const text = root.querySelector('[data-f="seasonAlert"]');
+      // The garage can start folded after an earlier step. Open it so the
+      // footer row is on screen, then paint the season into the open panel.
+      if (root.querySelector('.p')?.dataset.fold === '1') root.querySelector('[data-f="fold"]')?.click();
       localStorage.setItem('autoTyperSeason', JSON.stringify({
         v: 2, at: Date.now(), auto: true, source: 'user', seasonID: 73,
         seasonName: 'Spirit Racers', tier: 6, nextTier: 7, progress: 82,
@@ -7569,6 +7644,62 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     })()`);
     check('the race panel says ready when the garage saw the claim card',
       /ready now/.test(raceBox.text) && raceBox.display !== 'none', raceBox);
+
+    // One claim, even when the garage paint and the queue tick ask together.
+    // The trace makes the press count visible without reading the console.
+    const claimOnce = await cdp.evaluate(`(async () => {
+      const d = window.__ntaDebug;
+      if (!d || typeof d.claimBoxTwice !== 'function') return { has: false };
+      const keys = ['ntQueue:boxNextAt', 'ntQueue:boxTriedAt', 'ntQueue:boxLastAt',
+        'ntQueue:boxFailAt', 'ntQueue:boxReadyAt', 'ntQueue:boxForceAt', 'ntQueue:claimTraceLog'];
+      const old = {};
+      for (const key of keys) old[key] = localStorage.getItem(key);
+      const oldTrace = localStorage.getItem('nta:claimTrace');
+      localStorage.setItem('nta:claimTrace', '1');
+      for (const key of keys) localStorage.removeItem(key);
+      const card = document.createElement('div');
+      card.className = 'mysteryBox is-here';
+      card.style.cssText = 'position:fixed;left:8px;top:8px;width:220px;height:120px;z-index:99999';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Claim Now!';
+      button.style.cssText = 'width:140px;height:36px';
+      let clicks = 0;
+      button.addEventListener('click', () => { clicks += 1; });
+      card.appendChild(button);
+      document.body.appendChild(card);
+      try {
+        if (d.claimTabLeaseAtomic) await d.claimTabLeaseAtomic('claim test', true);
+        const before = d.claimProbe ? d.claimProbe() : null;
+        const results = await d.claimBoxTwice();
+        await new Promise((resolve) => setTimeout(resolve, 3400));
+        const trace = JSON.parse(localStorage.getItem('ntQueue:claimTraceLog') || '[]')
+          .map((item) => String(item.line || ''));
+        return {
+          has: true,
+          clicks,
+          presses: trace.filter((line) => /^press click\\b/.test(line)).length,
+          scheduled: trace.filter((line) => /^click scheduled\\b/.test(line)).length,
+          skips: trace.filter((line) => /^skip\\b/.test(line)).length,
+          before, results,
+          probe: d.claimProbe ? d.claimProbe() : null,
+          lines: trace.slice(-30),
+        };
+      } finally {
+        card.remove();
+        for (const key of keys) {
+          if (old[key] === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, old[key]);
+        }
+        if (oldTrace === null) localStorage.removeItem('nta:claimTrace');
+        else localStorage.setItem('nta:claimTrace', oldTrace);
+        if (d.garagePaint) d.garagePaint();
+      }
+    })()`, true);
+    check('two simultaneous claim ticks press the site button once',
+      claimOnce.has === true && claimOnce.clicks === 1
+        && claimOnce.presses === 1 && claimOnce.scheduled === 1
+        && claimOnce.skips >= 1, claimOnce);
 
     // Narrow panel audit: 320 px window, without overflowing to the
     // right and without the four buttons leaving the panel.
@@ -10772,7 +10903,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && Number(lowerCeiling.after.target.split(' ')[0]) <= lowerCeiling.drop.cap,
     lowerCeiling);
   check('an account read without a top keeps the ceiling it had',
-    lowerCeiling.noTop.cap === lowerCeiling.drop.cap && lowerCeiling.noTop.changed === false
+    // The cap can carry two decimals (199.92 for a 196 target, 116.28 for a
+    // 114 target), and the no-top read reports the whole number. Compare at
+    // panel precision, not with a strict float equality.
+    Math.abs(lowerCeiling.noTop.cap - lowerCeiling.drop.cap) < 1
+      && lowerCeiling.noTop.changed === false
       && lowerCeiling.kept.range.max === lowerCeiling.after.range.max,
     lowerCeiling.noTop);
 

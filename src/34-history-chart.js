@@ -74,6 +74,72 @@
     };
   }
 
+  // Last-ten form strip for the Live view: one bar per saved race and a dashed
+  // line across the race targets. Pure geometry, so the unit test can check the
+  // scale and the classes without a browser. A bar is green when the race
+  // landed within +-2 wpm of its target, amber above it and red below it.
+  function formStripFrom(rows, width = 300, height = 44, pad = 3, limit = 10) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && Number.isFinite(Number(row.wpm)) && Number(row.wpm) > 0)
+      .slice(-Math.max(2, Math.min(20, Math.round(Number(limit) || 10))));
+    const empty = { rows: 0, bars: [], targetPath: '', min: 0, max: 0, avg: 0, on: 0, text: '' };
+    if (list.length < 2) return empty;
+
+    const values = [];
+    for (const row of list) {
+      values.push(Number(row.wpm));
+      if (Number(row.target) > 0) values.push(Number(row.target));
+    }
+    let min = Math.floor(Math.min(...values) - 3);
+    let max = Math.ceil(Math.max(...values) + 3);
+    if (max - min < 6) {
+      const middle = (min + max) / 2;
+      min = Math.floor(middle - 3);
+      max = Math.ceil(middle + 3);
+    }
+    const w = Math.max(80, Number(width) || 300);
+    const h = Math.max(24, Number(height) || 44);
+    const p = Math.max(2, Math.min(12, Number(pad) || 3));
+    const span = max - min || 1;
+    const gap = list.length > 6 ? 1.5 : 2;
+    const barW = Math.max(2, (w - p * 2 - gap * (list.length - 1)) / list.length);
+    const xAt = (index) => p + index * (barW + gap);
+    const yAt = (value) => h - p - ((Number(value) - min) / span) * (h - p * 2);
+    const base = h - p;
+    const bars = list.map((row, index) => {
+      const wpm = Number(row.wpm);
+      const target = Number(row.target) > 0 ? Number(row.target) : null;
+      const y = yAt(wpm);
+      const diff = target === null ? null : wpm - target;
+      return {
+        x: xAt(index),
+        y,
+        w: barW,
+        h: Math.max(1, base - y),
+        value: wpm,
+        target,
+        state: diff === null ? 'plain' : Math.abs(diff) <= 2 ? 'on' : diff < 0 ? 'below' : 'above',
+      };
+    });
+    const targetPath = list.map((row, index) => {
+      const target = Number(row.target);
+      if (!(target > 0)) return null;
+      return `${(xAt(index) + barW / 2).toFixed(1)},${yAt(target).toFixed(1)}`;
+    }).filter(Boolean).join(' ');
+    const avg = Math.round(list.reduce((sum, row) => sum + Number(row.wpm), 0) / list.length);
+    const on = bars.filter((bar) => bar.state === 'on').length;
+    return {
+      rows: list.length,
+      bars,
+      targetPath,
+      min,
+      max,
+      avg,
+      on,
+      text: `last ${list.length} · avg ${avg} wpm · ${on} on target`,
+    };
+  }
+
   // Average WPM of the last five measured races against the five before them.
   // A missing WPM is not a zero, so it never enters either average.
   function historyWpmTrend(rows) {

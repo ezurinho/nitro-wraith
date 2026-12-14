@@ -270,10 +270,10 @@
     // so that these rules do not move the measured WPM.
     const { shape } = CONFIG.humanize;
     const stats = shapeStatsFor(content);
-    // Above 200 WPM a word pause is a hole in the cadence, not a human beat:
-    // a 1 s hesitation at a 55 ms interval is 18 keys of lost time. The fast
-    // plan is flat per key, and the clock loop keeps the mean.
-    const fast = Number(forWpm) >= 200;
+    // At the 196 target a word pause is a hole in the cadence, not a human
+    // beat: a 652 ms hesitation cost 18 keys of lost time. Treat the 85%
+    // target as fast too. The plan is flat per key and the clock keeps the mean.
+    const fast = Number(forWpm) >= 190;
     const pausePerChar = fast ? 0 : stats.pausePerChar;
     const scale = (baseDelay(forWpm, pausePerChar) / logLogisticMean(shape)) * fatigueFactor() / stats.gain;
     const delay = scale * digraphFactor(previous, expected) * wordShapeFactor(pos, length) * logLogistic(shape);

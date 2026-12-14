@@ -29,14 +29,14 @@ function garagePanelHtml(panelTheme) {
             --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
             --font-mono: var(--font-ui);
             position: relative;
-            width: 292px;
+            width: 356px;
             max-width: calc(100vw - 32px);
             border-radius: 14px;
             overflow: hidden;
             background: var(--bg-hi);
             color: var(--ink);
             border: 1px solid var(--line-strong);
-            font: 12px/1.4 var(--font-ui);
+            font: 13px/1.45 var(--font-ui);
             font-variant-numeric: tabular-nums;
             color-scheme: dark;
             animation: nt-qp-boot .4s cubic-bezier(.2, .9, .25, 1) both;
@@ -79,7 +79,7 @@ function garagePanelHtml(panelTheme) {
             pointer-events: none;
           }
 
-          .h { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px 9px;
+          .h { position: relative; display: flex; align-items: center; gap: 10px; padding: 13px 14px 11px;
                cursor: grab; user-select: none; touch-action: none;
                background: rgba(255, 255, 255, .025);
                border-bottom: 1px solid var(--line);
@@ -87,7 +87,7 @@ function garagePanelHtml(panelTheme) {
           .h::after {
             content: '';
             position: absolute;
-            left: 12px; right: 12px; bottom: -1px; height: 1px;
+            left: 14px; right: 14px; bottom: -1px; height: 1px;
             pointer-events: none;
           }
           .h:hover { background: rgba(255, 255, 255, .035); }
@@ -110,32 +110,32 @@ function garagePanelHtml(panelTheme) {
                  background: var(--dim-2);
                  transition: background .25s ease; }
           .mark { position: relative; flex: none; display: grid; place-items: center;
-                  width: 23px; height: 23px; border-radius: 7px; color: var(--acc);
+                  width: 26px; height: 26px; border-radius: 8px; color: var(--acc);
                   background: var(--acc-dim);
                   border: 1px solid var(--line-strong); }
-          .mark svg { width: 16px; height: 16px; display: block; }
+          .mark svg { width: 18px; height: 18px; display: block; }
           .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; }
           /* The LED shows running or waiting; the chip no longer has an OFF
              state. */
           .p[data-armed="1"] .dot { background: var(--acc); }
           .p[data-armed="0"] .dot { background: var(--warn); }
 
-          .t { display: block; font-weight: 800; font-size: 12px; line-height: 1.15;
+          .t { display: block; font-weight: 800; font-size: 15px; line-height: 1.15;
                letter-spacing: .13em; text-transform: uppercase; color: var(--ink); }
-          .s { display: block; margin-top: 3px; font-weight: 600; font-size: 9px;
+          .s { display: block; margin-top: 4px; font-weight: 600; font-size: 11px;
                line-height: 1; letter-spacing: .13em; text-transform: uppercase;
                color: var(--dim-2); }
 
-          .mode { margin-left: auto; flex: none; padding: 5px 10px; border-radius: 999px;
+          .mode { margin-left: auto; flex: none; padding: 6px 11px; border-radius: 999px;
                   cursor: default;
-                  font: 800 9px/1 var(--font-ui);
+                  font: 800 10.5px/1 var(--font-ui);
                   letter-spacing: .1em; text-transform: uppercase;
                   color: var(--acc-2); background: var(--acc-dim);
                   border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent);
                   transition: color .2s ease, background .2s ease, border-color .2s ease; }
           .fold { all: unset; flex: none; display: grid; place-items: center;
-                  width: 22px; height: 22px; border-radius: 7px; cursor: pointer;
-                  font: 800 13px/1 var(--font-mono); color: var(--dim);
+                  width: 26px; height: 26px; border-radius: 7px; cursor: pointer;
+                  font: 800 15px/1 var(--font-mono); color: var(--dim);
                   background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
                   transition: color .15s ease, background .15s ease, border-color .15s ease, transform .12s ease; }
           .fold:hover { color: var(--acc-2); background: var(--acc-dim); border-color: var(--line-strong); }
@@ -158,11 +158,11 @@ function garagePanelHtml(panelTheme) {
           .garage-context {
             --ctx: var(--acc);
             display: grid;
-            grid-template-columns: 26px minmax(0, 1fr) auto;
+            grid-template-columns: 30px minmax(0, 1fr) auto;
             align-items: center;
-            gap: 8px;
-            margin: 8px 12px 2px;
-            padding: 7px 8px;
+            gap: 10px;
+            margin: 10px 14px 4px;
+            padding: 9px 10px;
             border: 1px solid color-mix(in srgb, var(--ctx) 26%, transparent);
             border-radius: 9px;
           }
@@ -175,31 +175,50 @@ function garagePanelHtml(panelTheme) {
           .garage-context[data-context="retry"] { --ctx: var(--info); }
           .garage-context[data-context="reward"],
           .garage-context[data-context="ready"] { --ctx: var(--acc); }
-          .gc-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+          .gc-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
                      color: var(--ctx); background: color-mix(in srgb, var(--ctx) 12%, transparent);
                      border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent); }
-          .gc-icon svg { width: 14px; height: 14px; }
+          .gc-icon svg { width: 16px; height: 16px; }
           .gc-copy { min-width: 0; }
           .gc-copy b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                       font: 750 10px/1.25 var(--font-ui); color: var(--ink); }
+                       font: 750 13px/1.25 var(--font-ui); color: var(--ink); }
           .gc-copy > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                           margin-top: 2px; font: 500 9px/1.3 var(--font-ui); color: var(--dim); }
-          .garage-context > i { padding: 3px 6px; border-radius: 999px; font: 800 9px/1 var(--font-ui);
+                           margin-top: 3px; font: 500 12px/1.35 var(--font-ui); color: var(--dim); }
+          .garage-context > i { padding: 4px 7px; border-radius: 999px; font: 800 10.5px/1 var(--font-ui);
                                letter-spacing: .1em; text-transform: uppercase; color: var(--ctx);
                                background: color-mix(in srgb, var(--ctx) 10%, transparent);
                                border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent); }
           .p[data-fold="1"] .garage-context,
           .p[data-social="1"] .garage-context { display: none; }
 
-          .rows { display: grid; padding: 8px 12px 6px; }
+          /* Two large facts before the controls: the current pace and the work
+             already done today. They are the first numbers a user reads, so they
+             get the space; the detailed rows below keep the context. */
+          .qhero { display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+                   margin: 10px 14px 4px; border: 1px solid var(--line-strong);
+                   border-radius: 10px; overflow: hidden; background: var(--line); }
+          .qhero .qh { min-width: 0; padding: 12px 12px 11px; background: var(--bg-hi); }
+          .qhero b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                     font: 800 38px/1 var(--font-ui); letter-spacing: -.03em;
+                     font-variant-numeric: tabular-nums; color: var(--ink); }
+          .qhero .qh-live b { color: var(--acc); }
+          .qhero span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                        margin-top: 5px; font: 700 13px/1.15 var(--font-ui);
+                        letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+          .qhero small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                         margin-top: 3px; font: 600 11px/1.3 var(--font-ui); color: var(--dim-2); }
+          .p[data-fold="1"] .qhero,
+          .p[data-social="1"] .qhero { display: none; }
+
+          .rows { display: grid; padding: 10px 14px 8px; }
           .r { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-               padding: 3px 0; font-weight: 500; font-size: 10.5px; line-height: 1.45;
+               padding: 5px 0; font-weight: 500; font-size: 13px; line-height: 1.45;
                color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
           .r:last-child { border-bottom: 0; }
           .r > span { flex: 0 0 auto; letter-spacing: .05em; }
           /* The value can be long ("next check in 21 h"): it may shrink and
              wrap instead of running past the panel edge. */
-          .r b { flex: 1 1 auto; min-width: 0; font: 600 11px/1.45 var(--font-mono);
+          .r b { flex: 1 1 auto; min-width: 0; font: 600 13px/1.45 var(--font-mono);
                  font-variant-numeric: tabular-nums; color: var(--ink-2); text-align: right;
                  overflow-wrap: break-word; }
           .r b.race { cursor: pointer; }
@@ -220,11 +239,16 @@ function garagePanelHtml(panelTheme) {
           .r[hidden] { display: none; }
           .r b[data-warn="1"] { color: var(--warn); }
           .r b[data-warn="2"] { color: var(--bad); }
+          /* Setup health is a status row, not a command: the score names the
+             first failed fact in the title and uses text as well as color. */
+          .setup-row { border-top: 1px solid var(--line-strong); }
+          .setup-row b { color: var(--warn); }
+          .setup-row[data-state="ok"] b { color: var(--acc-2); }
 
           /* Season notice, the same as the Season card: a strip at the bottom
              so no race has to be opened to see it. */
-          .season { margin: 2px 12px 8px; padding: 6px 8px; border-radius: 8px;
-                    font-weight: 600; font-size: 9.5px; line-height: 1.35; color: var(--warn);
+          .season { margin: 2px 14px 9px; padding: 8px 10px; border-radius: 8px;
+                    font-weight: 600; font-size: 12px; line-height: 1.4; color: var(--warn);
                     background: color-mix(in srgb, var(--warn) 8%, transparent);
                     border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); }
           .season[hidden] { display: none; }
@@ -232,7 +256,7 @@ function garagePanelHtml(panelTheme) {
           /* The theme row is a control, not a metric: it looks clickable and
              carries an accent dot to identify the active skin. */
           .r .theme { all: unset; flex: 1 1 auto; min-width: 0; cursor: pointer;
-               font: 600 11px/1.45 var(--font-mono);
+               font: 600 13px/1.45 var(--font-mono);
                font-variant-numeric: tabular-nums; color: var(--acc); text-align: right;
                border-radius: 5px; }
           .r .theme::before { content: ''; display: inline-block; width: 7px; height: 7px;
@@ -243,7 +267,17 @@ function garagePanelHtml(panelTheme) {
 
           /* The same seven skins again: each shadow root has its own CSS and does
              not inherit the large panel's palette. */
-          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8; }
+          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8;
+            color-scheme: light; border-color: #d9d5c9; }
+          /* The header and the small controls used white-on-dark fills. On the
+             light skin they become solid warm fills, so the panel is readable
+             in every row and the black card is gone. */
+          .p[data-theme="paper"] .h { background: #f4f2eb; }
+          .p[data-theme="paper"] .h:hover { background: #efede4; }
+          .p[data-theme="paper"] .fold,
+          .p[data-theme="paper"] .act.ghost { background: #efece3; }
+          .p[data-theme="paper"] .r { border-bottom-color: #e7e4db; }
+          .p[data-theme="paper"] .grip[data-size]::after { background: #fbfaf6; }
           .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
           .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }
@@ -286,15 +320,15 @@ function garagePanelHtml(panelTheme) {
 
           /* Footer: the reason, with the same separator line the large panel
              uses for its status bar. */
-          .why { margin-top: 2px; padding: 8px 12px 0; border-top: 1px solid var(--line);
-                 font-weight: 500; font-size: 9.5px; line-height: 1.35; color: var(--dim); }
+          .why { margin-top: 2px; padding: 9px 14px 0; border-top: 1px solid var(--line);
+                 font-weight: 500; font-size: 12px; line-height: 1.4; color: var(--dim); }
           .why b { font-weight: 500; color: color-mix(in srgb, var(--ink) 88%, var(--dim)); }
           .why[hidden] { display: none; }
 
-          .acts { display: flex; flex-wrap: wrap; gap: 7px; padding: 9px 12px 12px; }
-          .act { flex: 1 1 auto; min-width: 0; padding: 9px 0; text-align: center;
+          .acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 11px 14px 12px; }
+          .act { flex: 1 1 auto; min-width: 0; padding: 11px 0; text-align: center;
                  border-radius: 9px; cursor: pointer;
-                 font: 800 9.5px/1 var(--font-ui);
+                 font: 800 11.5px/1 var(--font-ui);
                  letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
                  background: color-mix(in srgb, var(--acc) 16%, transparent);
                  border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent);
@@ -322,7 +356,11 @@ function garagePanelHtml(panelTheme) {
                  border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
           /* "Copy" is a tool, not a race action: it stays compact so it does not
              crowd the two buttons that are actually used. */
-          .act.tool { flex: 0 0 auto; padding: 9px 12px; color: var(--dim); }
+          .act.tool { flex: 0 0 auto; padding: 11px 12px; color: var(--dim); }
+          .made { padding: 6px 14px 11px; text-align: right;
+                  font: 600 11px/1.2 var(--font-ui); letter-spacing: .04em; color: var(--dim-2); }
+          .p[data-fold="1"] .made,
+          .p[data-social="1"] .made { display: none; }
           .act.tool:hover:not(:disabled) { color: var(--acc); }
           /* Update has its own icon and version number: it stays on one line
              and does not wrap when the panel is narrow. */
@@ -365,6 +403,10 @@ function garagePanelHtml(panelTheme) {
             </span>
             <i data-f="contextPill">AUTO</i>
           </div>
+          <div class="qhero" data-f="qhero">
+            <div class="qh qh-live"><b data-f="heroWpm">—</b><span>wpm</span><small data-f="heroWpmNote">waiting for a race</small></div>
+            <div class="qh qh-races"><b data-f="heroRaces">0</b><span>races today</span><small data-f="heroRacesNote">no goal</small></div>
+          </div>
           <div class="rows">
             <div class="r social" data-f="socialFriendsRow" hidden><span>friends</span><b data-f="socialFriends" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r social" data-f="socialOnlineRow" hidden><span>online</span><b data-f="socialOnline" aria-live="polite" aria-atomic="true">—</b></div>
@@ -372,6 +414,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r social" data-f="socialTeamRow" hidden><span>team</span><b data-f="socialTeam" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r social" data-f="socialUpdatedRow" hidden><span>updated</span><b data-f="socialUpdated">—</b></div>
             <div class="r"><span>state</span><b data-f="state">—</b></div>
+            <div class="r setup-row" data-f="setupRow" data-state="warn" title="Setup health: account, update, AFK, storage, panel and box. The title names the first failed fact."><span>setup</span><b data-f="setupScore" role="status" aria-live="polite">—</b></div>
             <div class="r" data-f="afkRow"><span>afk</span><b data-f="afk">—</b></div>
             <div class="r" data-f="keepAliveRow"><span>keep-alive</span><b data-f="keepAlive">—</b></div>
             <div class="r" data-f="paceRow" hidden><span>pace</span><b data-f="pace">—</b></div>
@@ -407,6 +450,7 @@ function garagePanelHtml(panelTheme) {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
           </div>
+          <div class="made">made by ezur</div>
           <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize garage panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
         </div>`;
 }

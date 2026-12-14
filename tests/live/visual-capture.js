@@ -36,23 +36,8 @@ module.exports = function createCapture(deps) {
 // I would go out of the photo. With `width` the frame is narrowed BEFORE measuring:
 // the panel cuts its width to `100vw - 32px` and that is the layout that is
 // documents; The height is remeasured because the column grows by wrapping.
-// The version changes with each release and does not describe the layout: a
-// stable label so that a version upload does not force you to regenerate the
-// 30 baselines. The rest of the header is still read from the actual UI.
-async function pinVisibleVersion(cdp) {
-  const pinned = await cdp.evaluate(`(() => {
-    const root = document.querySelector('iframe').contentWindow.document
-      .getElementById('nt-autotyper-panel').shadowRoot;
-    if (!root) return false;
-    const header = root.querySelector('[data-field="ver"]');
-    if (!header || !String(header.textContent || '').trim()) return false;
-    header.textContent = 'v8.14.0';
-    const about = root.querySelector('[data-field="aboutVer"]');
-    if (about) about.textContent = 'v8.14.0';
-    return true;
-  })()`);
-  if (!pinned) throw new Error('could not pin the visual version');
-}
+// The version is read from the shipped UI, not pinned: a wrong version label is
+// a product defect and the visual check must be able to catch it.
 
 async function seedLogNotices(cdp) {
   const seeded = await cdp.evaluate(`(() => {
@@ -331,8 +316,11 @@ async function captureGarageStates(cdp, appUrl) {
       progress: 34, xp: 76701, currentXp: 70000, nextXp: 90000,
       endsAt: now + 27 * 86400000, endsText: 'Nov 29',
     }));
+    // A fresh check state keeps the update row still for the whole capture.
+    // A one-minute-old stamp could age out during the run and start a network
+    // check that the fixture cannot answer, which made two shots flaky.
     localStorage.setItem('nta:update', JSON.stringify({
-      at: now - 60000, status: 200, latest: version, via: 'gist',
+      at: now, status: 200, latest: version, via: 'gist',
     }));
     localStorage.setItem('ntQueue:todayPart:visual', JSON.stringify({
       date: todayKey, races: 128, sumWpm: 14080, sumTarget: 14080,
@@ -639,7 +627,7 @@ async function capturePanelThemes(cdp, appUrl) {
     localStorage.setItem('autoTyperCalibrationAt', String(now - 60000));
       localStorage.setItem('autoTyperCalibrationVersion', version);
       localStorage.setItem('nta:update', JSON.stringify({
-        at: now - 60000, status: 200, latest: version, via: 'gist',
+        at: now, status: 200, latest: version, via: 'gist',
       }));
       localStorage.setItem('autoTyperAccDeltas', JSON.stringify([0.3, -0.2, 0.1]));
       localStorage.removeItem('nta:afkFreeze');
@@ -867,7 +855,24 @@ async function capturePanelThemes(cdp, appUrl) {
     throw new Error(`the live card would be captured off-goal: ${JSON.stringify(goal)}`);
   }
 
-  await pinVisibleVersion(cdp);
+
+  // A documentation capture can show the daily goal bar. The visual baselines
+  // never set this flag, so their pixels and the goal-off state stay the same.
+  if (process.env.VISUAL_DOC_GOAL === '1') {
+    const seeded = await cdp.evaluate(`(() => {
+      const w = document.querySelector('iframe').contentWindow;
+      const now = new Date();
+      const key = now.getFullYear() + '-'
+        + String(now.getMonth() + 1).padStart(2, '0') + '-'
+        + String(now.getDate()).padStart(2, '0');
+      w.localStorage.setItem('autoTyperDailyRaces', JSON.stringify({ [key]: 7 }));
+      w.localStorage.setItem('ntQueue:raceGoal', '20');
+      if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+      return true;
+    })()`);
+    if (!seeded) throw new Error('could not seed the documentation goal');
+    await sleep(120);
+  }
 
   const themes = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   try {
@@ -959,9 +964,8 @@ async function capturePanelThemes(cdp, appUrl) {
           },
           viewport: { width: 520, height: 1200, deviceScaleFactor: 2 },
           narrow: VISUAL_NARROW || null,
-          // Same pinned label pinVisibleVersion paints, so a release bump
-          // does not label every identical shot as a version regression.
-          state: { version: '8.14.0', target: pinnedTargetLabel || target },
+          // Read the same version the panel shows; a wrong label must fail.
+          state: { version: SCRIPT_VERSION, target: pinnedTargetLabel || target },
         }, null, 2)}\n`);
       } catch { /* la captura ya esta hecha */ }
     }

@@ -212,20 +212,31 @@
     const boxReadyAt = Number(disk.get(BOX_STATE_READY, 0)) || 0;
     const boxSettled = boxLast && Date.now() - boxLast < CONFIG.mysteryBox.claimSettleMs;
     const boxReadySynced = boxReadyAt > 0 && Date.now() - boxReadyAt < BOX_STATE_READY_MS && !boxSettled;
+    // A press sent in the last 90 s is still waiting for the site modal. The
+    // row says "claiming" instead of "ready now", so a second press is not
+    // invited while the first one is in flight.
+    const boxTryAt = Number(disk.get(BOX_STATE_TRY, 0)) || 0;
+    const boxTrying = boxTryAt > 0 && Date.now() - boxTryAt < 90000
+      && (!boxLast || boxTryAt > boxLast) && !boxSettled;
 
     if (panel.refs.boxRow) {
-      setDisplay(panel.refs.boxRow, Boolean(boxLast || saneBoxNext || siteBoxAt || boxReadySynced));
+      setDisplay(panel.refs.boxRow, Boolean(boxLast || saneBoxNext || siteBoxAt || boxReadySynced || boxTrying));
 
       // The tooltip has the last complete claim (prize and time): it is the only
       // place it fits without loading the row.
       const last = boxLog[0];
-      setTitle(panel.refs.boxRow, boxReadySynced
+      setTitle(panel.refs.boxRow, boxTrying
+        ? `Claim press sent ${elapsedText(boxTryAt)}; waiting for the site answer.${last ? ` Last claim: ${last.text} · ${elapsedText(last.at)}.` : ''}`
+        : boxReadySynced
         ? `Claim Now! seen in the garage; the box is ready.${last ? ` Last claim: ${last.text} · ${elapsedText(last.at)}.` : ''}`
         : (last
           ? `Last claim: ${last.text} · ${elapsedText(last.at)}${boxLog.length > 1 ? ` · ${boxLog.length} recorded` : ''}`
           : 'Daily Mystery Box in the garage'));
       let boxState = 'ready';
-      if (boxReadySynced) {
+      if (boxTrying) {
+        boxState = 'claiming';
+        setText(panel.refs.box, 'claiming…');
+      } else if (boxReadySynced) {
         setText(panel.refs.box, 'ready now');
       } else if (siteBoxAt > Date.now()) {
         boxState = 'waiting';

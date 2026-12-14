@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
+        timeout-minutes: 5
         run: npm ci
       - name: Audit the shipped dependencies
         run: npm audit --omit=dev --audit-level=high
@@ -41,8 +42,17 @@ jobs:
         # release and shipped-command checks are missing from it.
         run: node tools/readme.js check && node tools/release.js check && node tools/readme-truth.js
       - name: Run the coverage floor
-        # This runs the suite once, under the stricter local floors.
-        run: npm run test:coverage
+        # This runs the suite once, under the stricter local floors. The
+        # command timeout catches a leaked browser before the job timeout.
+        timeout-minutes: 8
+        run: |
+          if timeout --signal=KILL 480s npm run test:coverage; then
+            echo "coverage floor passed"
+          else
+            code=$?
+            echo "::error::coverage floor failed or passed 8 minutes (exit $code)"
+            exit "$code"
+          fi
       - name: Run the live Chrome harness
         # `npm test` loads the live fixture with a fake CDP; only this
         # drives the real Chrome found above against the live page.
@@ -51,7 +61,9 @@ jobs:
           set -o pipefail
           # SIGKILL is deliberate: a hung Chrome child used to ignore SIGTERM
           # and the job waited until GitHub's own limit.
-          if ! timeout --signal=KILL 420s npm run test:live; then
+          if timeout --signal=KILL 420s npm run test:live; then
+            echo "live Chrome harness passed"
+          else
             code=$?
             echo "::error::live Chrome harness failed or passed 7 minutes (exit $code)"
             exit "$code"
@@ -80,6 +92,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
+        timeout-minutes: 5
         run: npm ci
       - name: Run the Firefox and WebKit smoke
         run: npm run test:browsers

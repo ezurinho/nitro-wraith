@@ -225,6 +225,7 @@
       races,
       left: Math.max(0, goal - races),
       done: on && races >= goal,
+      pct: on ? Math.max(0, Math.min(100, Math.round((races / goal) * 100))) : 0,
       text: on ? `${races}/${goal} races` : '',
     };
   }

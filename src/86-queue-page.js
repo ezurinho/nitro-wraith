@@ -24,7 +24,63 @@
   // click target. The old selector (`button.mysteryBox-btn:not(.is-disabled)`)
   // no longer exists on the site, which is why the box was never claimed
   // automatically.
+  function claimTrace(...parts) {
+    try {
+      if (localStorage.getItem('nta:claimTrace') !== '1') return;
+      const line = parts.map((part) => String(part == null ? '' : part)).join(' ').trim();
+      console.info('[NTA claim]', ...parts);
+      // A short local ring makes the one-shot claim test possible without
+      // scraping the console. It holds claim decisions only, never chat data.
+      const raw = localStorage.getItem('ntQueue:claimTraceLog');
+      const list = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(list) ? list.filter((item) => item && item.line) : [];
+      next.push({ at: Date.now(), line });
+      localStorage.setItem('ntQueue:claimTraceLog', JSON.stringify(next.slice(-40)));
+    } catch { /* storage blocked */ }
+  }
+
+  // The card paints before its gold button. Watch the document and resolve on
+  // the first mutation that brings the button; the timeout is the fallback.
+  // On a document without MutationObserver (a test sandbox) it falls back to a
+  // short recursive timeout, so the same path works everywhere.
+  function waitForBoxButton(timeoutMs = 1800) {
+    return new Promise((resolve) => {
+      const found = boxButton();
+      if (found) return resolve(found);
+
+      let done = false;
+      let observer = null;
+      let timer = null;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+        if (observer) observer.disconnect();
+        resolve(value || null);
+      };
+      const root = document.documentElement || document.body;
+      if (typeof MutationObserver === 'function' && root) {
+        observer = new MutationObserver(() => {
+          const button = boxButton();
+          if (button) finish(button);
+        });
+        observer.observe(root, { childList: true, subtree: true });
+        timer = setTimeout(() => finish(boxButton()), timeoutMs);
+        return;
+      }
+      const started = Date.now();
+      const look = () => {
+        const button = boxButton();
+        if (button) return finish(button);
+        if (Date.now() - started >= timeoutMs) return finish(null);
+        timer = setTimeout(look, 120);
+      };
+      timer = setTimeout(look, 120);
+    });
+  }
+
   function boxButton() {
+    claimTrace('scan', location.pathname);
     const selectors = [
       '.mysteryBox.is-here .mysteryBox-action button',
       '.mysteryBox.is-here button',
@@ -33,7 +89,10 @@
 
     for (const selector of selectors) {
       const button = document.querySelector(selector);
-      if (button && usable(button)) return button;
+      if (button && usable(button)) {
+        claimTrace('found', selector);
+        return button;
+      }
     }
 
     // The site also offers the box in the player menu: a visible claim button
@@ -46,7 +105,10 @@
       if (!claimLabel.test(normalize(el.textContent))) continue;
       if (!el.closest(scope)) continue;
       if (el.closest('.mysteryBox.is-coming, .is-disabled')) continue;
-      if (usable(el)) return el;
+      if (usable(el)) {
+        claimTrace('found by text', normalize(el.textContent));
+        return el;
+      }
     }
 
     // Last resort: if the site changes the card class, a visible container
@@ -62,9 +124,13 @@
       if (!/mystery box/i.test(text) || !/claim|open/i.test(text)) continue;
       for (const el of card.querySelectorAll('button, a, [role="button"]')) {
         if (!claimText.test(normalize(el.textContent))) continue;
-        if (usable(el)) return el;
+        if (usable(el)) {
+          claimTrace('found in card', normalize(el.textContent));
+          return el;
+        }
       }
     }
+    claimTrace('not found', document.querySelectorAll('button, a, [role="button"]').length);
     return null;
   }
 
