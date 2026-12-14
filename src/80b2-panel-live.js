@@ -612,5 +612,28 @@
         }
       }
     }
+    // Run of races on target: the number is the run now, the note is the
+    // longest run of the week. A miss breaks the run and stays visible as a
+    // zero, so a good week is not painted as a current run. The line takes the
+    // full row when the block has an odd number of visible lines.
+    if (panel.refs.targetRunLine) {
+      const run = targetRun(raceHistory);
+      setHidden(panel.refs.targetRunLine, !run);
+      if (run) {
+        setText(panel.refs.targetRun, String(run.run));
+        setText(panel.refs.targetRunNote, `in a row · best ${run.best}`);
+        const shown = [panel.refs.bestLine, panel.refs.targetLine, panel.refs.targetRunLine]
+          .filter((node) => node && !node.hidden).length;
+        const span = shown % 2 === 1 ? '1' : '0';
+        if (panel.refs.targetRunLine.dataset.span !== span) panel.refs.targetRunLine.dataset.span = span;
+        const label = `Target run: ${run.run} race${run.run === 1 ? '' : 's'} in a row on target.`
+          + ` Longest run in the last 7 days: ${run.best}.`;
+        if (panel.refs.targetRunLine.getAttribute('aria-label') !== label) {
+          panel.refs.targetRunLine.setAttribute('aria-label', label);
+        }
+        setTitle(panel.refs.targetRunLine, `${label} A race below its own target breaks the run;`
+          + ' a race without a target is not counted.');
+      }
+    }
   }
 

@@ -216,3 +216,36 @@ a signed-in race on `nitrotype.com` was not run.
 4. A race without a target is not counted. A week without a counted race hides the line.
 5. The setup **history** row ends with the same percentage in words.
 6. `npm run test:fit` must pass at 1920, 1366 and 360. The line stays inside the card, and the folded 360 px header hides it.
+
+## Target run (8.14.283)
+
+1. Save at least one race today with a target. The Live card shows a third
+   flat line under **best today** and **on target · 7 days**: a large number
+   and `in a row · best N` beside it.
+2. The number is the measured races in a row that met their own target,
+   ending at the latest counted race of the last seven local days. The note
+   names the longest run in the same window.
+3. A race below its own target breaks the run and the number reads `0`. A race
+   without a target is not counted and does not break the run. A week without
+   an on-target race hides the line.
+4. When the block has an odd number of visible lines, the third line takes the
+   full row (`data-span="1"`), so no empty cell sits beside it at the 356 px
+   panel width.
+5. Open **Check my setup**. The `history` row counts every saved race, says
+   `none today` while the day has no race yet, and ends with `run N`. With a
+   week of saved races and no race today it no longer says
+   `no saved races yet` and the score no longer drops by one.
+6. `npm run test:fit` must pass at 1920, 1366 and 360. The line is flat: a
+   one-pixel top rule, tabular figures, no gradient and no shadow. The folded
+   360 px header hides it with the rest of the body.
+7. Captures: `docs/screenshots/panel-target-run-1440x900.png` and
+   `docs/screenshots/panel-target-run-360x720.png` are whole windows at those
+   viewports (`node tools/panel-shot.js 1440 900` and `360 720`), with
+   `scrollWidth` equal to the viewport and no cut cell. The saved race rows in
+   the photo are seeded to show `6 in a row · best 6`.
+
+The pure rule is `targetRun` and `historyRowText` in `src/32-history.js`. The
+test `tests/unit/setup-check.test.js` covers a run from the latest race, a
+miss, an out-of-order list, an old row, a missing target, a week without a hit
+and the row words. The live harness checks the shipped markup, the span and
+the doctor text.

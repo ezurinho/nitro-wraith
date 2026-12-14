@@ -1182,7 +1182,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     return {
       live: t('heroLive'), avg: t('heroAvg'), target: t('heroTarget'),
       band: t('heroBand'), acc: t('heroAcc'), today: t('racesToday'), week: t('racesWeek'),
-      streak: t('racesStreak'), race: t('factRaces'), head: t('headRaces'), state: t('factState'),
+      streak: t('racesStreak'), best: t('racesBest'), race: t('factRaces'),
+      head: t('headRaces'), state: t('factState'),
       racesVisible: s.querySelector('.races-line').getBoundingClientRect().height > 0,
       raceCells: s.querySelectorAll('.races-line .race-cell').length,
       factsVisible: Boolean(facts && facts.getBoundingClientRect().height > 0),
@@ -1198,7 +1199,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (/^\d+-\d+$/.test(heroSummary.band) || heroSummary.band === '—')
       && (/^\d+%$/.test(heroSummary.acc) || heroSummary.acc === '—')
       && heroSummary.today === '7' && heroSummary.week === '7'
-      && heroSummary.streak === '1' && heroSummary.raceCells === 3
+      && heroSummary.streak === '1' && /^\d+$/.test(heroSummary.best)
+      && heroSummary.raceCells === 4
       && heroSummary.racesVisible, heroSummary);
   check('the first screen keeps the race number and state visible, not covered',
     heroSummary.factsVisible === true
