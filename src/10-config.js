@@ -700,10 +700,12 @@
       // The release is the normal install path. If its CDN fails, the Gist
       // keeps the same meta as a second source.
       let result;
+      let fellBack = false;
       try {
         result = await readMeta(UPDATE_META_URL, 'github');
       } catch (firstError) {
         if (firstError && firstError.name === 'AbortError') throw firstError;
+        fellBack = true;
         result = await readMeta(UPDATE_GIST_META_URL, 'gist');
       }
 
@@ -713,7 +715,12 @@
         result.via,
         VERSION,
       );
-      const via = mergedUpdateVia(previous, keep, result.via);
+      // A working fallback is the source of this answer when it produced the
+      // kept version. A higher notice kept from the primary release stays on
+      // the primary source, because the mirror may not have that version yet.
+      const via = fellBack && keep === result.version
+        ? 'gist'
+        : mergedUpdateVia(previous, keep, result.via);
       saveUpdateState({
         at: Date.now(), latest: keep, status: result.status, error: null, via,
       });
