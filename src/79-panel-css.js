@@ -1489,17 +1489,47 @@
         }
         .hg-live { grid-column: 1 / -1; }
         .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
+        /* Three counts, one row: the numbers share a baseline and the labels
+         * sit under them. A 300 px panel still gives each cell about 90 px. */
         .races-line {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: baseline;
-          gap: 2px 6px;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1px;
           margin: 0 2px 8px;
-          font: 500 11px/1.3 var(--font-ui);
+          border: 1px solid var(--line);
+          border-radius: 6px;
+          background: var(--line);
+          overflow: hidden;
+        }
+        .race-cell {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+          padding: 6px 7px;
+          background: var(--bg-hi);
+        }
+        .race-cell b { font: 800 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .race-cell span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font: 700 9px/1.2 var(--font-ui);
+          letter-spacing: .08em;
+          text-transform: uppercase;
           color: var(--dim);
         }
-        .races-line span { white-space: nowrap; }
-        .races-line b { font: 700 12px/1 var(--font-ui); color: var(--ink); }
+        /* The saved daily goal: one flat bar, no gradient and no shadow. It is
+         * hidden until the garage sets a goal. */
+        .goal-strip { margin: -2px 2px 9px; }
+        .goal-strip[hidden] { display: none !important; }
+        .goal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+        .goal-head span { font: 700 9px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+        .goal-head b { font: 700 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .goal-track { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+        .goal-fill { display: block; width: 100%; height: 100%; background: var(--acc); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s linear; }
+        .goal-note { margin-top: 4px; font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
+        .goal-strip[data-done="1"] .goal-note { color: var(--acc-2); }
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
         .v-stats .view-head,

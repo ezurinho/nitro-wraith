@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.277
+// @version      8.14.278
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.277';
+  const VERSION = '8.14.278';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -7007,6 +7007,7 @@ function dayCurveAt(at = Date.now()) {
       races,
       left: Math.max(0, goal - races),
       done: on && races >= goal,
+      pct: on ? Math.max(0, Math.min(100, Math.round((races / goal) * 100))) : 0,
       text: on ? `${races}/${goal} races` : '',
     };
   }
@@ -16720,17 +16721,47 @@ function dayCurveAt(at = Date.now()) {
         }
         .hg-live { grid-column: 1 / -1; }
         .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
+        /* Three counts, one row: the numbers share a baseline and the labels
+         * sit under them. A 300 px panel still gives each cell about 90 px. */
         .races-line {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: baseline;
-          gap: 2px 6px;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1px;
           margin: 0 2px 8px;
-          font: 500 11px/1.3 var(--font-ui);
+          border: 1px solid var(--line);
+          border-radius: 6px;
+          background: var(--line);
+          overflow: hidden;
+        }
+        .race-cell {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+          padding: 6px 7px;
+          background: var(--bg-hi);
+        }
+        .race-cell b { font: 800 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .race-cell span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font: 700 9px/1.2 var(--font-ui);
+          letter-spacing: .08em;
+          text-transform: uppercase;
           color: var(--dim);
         }
-        .races-line span { white-space: nowrap; }
-        .races-line b { font: 700 12px/1 var(--font-ui); color: var(--ink); }
+        /* The saved daily goal: one flat bar, no gradient and no shadow. It is
+         * hidden until the garage sets a goal. */
+        .goal-strip { margin: -2px 2px 9px; }
+        .goal-strip[hidden] { display: none !important; }
+        .goal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+        .goal-head span { font: 700 9px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+        .goal-head b { font: 700 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .goal-track { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+        .goal-fill { display: block; width: 100%; height: 100%; background: var(--acc); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s linear; }
+        .goal-note { margin-top: 4px; font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
+        .goal-strip[data-done="1"] .goal-note { color: var(--acc-2); }
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
         .v-stats .view-head,
@@ -16957,6 +16988,10 @@ function dayCurveAt(at = Date.now()) {
       racesToday: pick('[data-field="racesToday"]'),
       racesWeek: pick('[data-field="racesWeek"]'),
       racesStreak: pick('[data-field="racesStreak"]'),
+      goalStrip: pick('[data-field="goalStrip"]'),
+      goalText: pick('[data-field="goalText"]'),
+      goalFill: pick('[data-field="goalFill"]'),
+      goalNote: pick('[data-field="goalNote"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -19216,6 +19251,27 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));
     setText(panel.refs.racesStreak, String(daily.streak));
+    // Daily goal: one flat bar under the race counts. It uses the same saved
+    // goal as the garage and the same measured races as the day summary, so a
+    // disqualification never moves it. The 4 Hz paint only writes the scale
+    // when the value changes.
+    const goal = goalProgressFor({ races: daily.today }, goalValue());
+    const strip = panel.refs.goalStrip;
+    if (strip) {
+      setHidden(strip, !goal.on);
+      if (goal.on) {
+        setText(panel.refs.goalText, goal.text);
+        setText(panel.refs.goalNote, goal.done ? 'goal reached today' : `${goal.left} to go today`);
+        const scale = `scaleX(${goal.pct / 100})`;
+        if (panel.refs.goalFill && panel.refs.goalFill.style.transform !== scale) {
+          panel.refs.goalFill.style.transform = scale;
+        }
+        const done = goal.done ? '1' : '0';
+        if (strip.dataset.done !== done) strip.dataset.done = done;
+        const label = `Today goal: ${goal.text}. ${goal.done ? 'Reached.' : `${goal.left} races left.`}`;
+        if (strip.getAttribute('aria-label') !== label) strip.setAttribute('aria-label', label);
+      }
+    }
   }
 
   function paintPanelLimits() {
@@ -20777,7 +20833,16 @@ function dayCurveAt(at = Date.now()) {
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
-                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
+                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race.">
+                  <div class="race-cell"><b data-field="racesToday">0</b><span>today</span></div>
+                  <div class="race-cell"><b data-field="racesWeek">0</b><span>7 days</span></div>
+                  <div class="race-cell"><b data-field="racesStreak">0</b><span>streak</span></div>
+                </div>
+                <div class="goal-strip" data-field="goalStrip" hidden>
+                  <div class="goal-head"><span>today goal</span><b data-field="goalText">—</b></div>
+                  <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
+                  <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
+                </div>
                 <div class="form-strip" data-field="formWrap" hidden>
                   <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
                     <g data-field="formBars"></g>

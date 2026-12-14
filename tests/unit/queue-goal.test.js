@@ -35,6 +35,7 @@ test('an off goal paints nothing and keeps the day count', () => {
   assert.equal(goal.on, false);
   assert.equal(goal.text, '');
   assert.equal(goal.races, 7);
+  assert.equal(goal.pct, 0);
 });
 
 test('a goal shows races over the target and what is left', () => {
@@ -43,6 +44,7 @@ test('a goal shows races over the target and what is left', () => {
   assert.equal(goal.text, '12/20 races');
   assert.equal(goal.left, 8);
   assert.equal(goal.done, false);
+  assert.equal(goal.pct, 60);
 });
 
 test('a reached goal is done and never goes negative', () => {
@@ -50,6 +52,14 @@ test('a reached goal is done and never goes negative', () => {
   assert.equal(goal.done, true);
   assert.equal(goal.left, 0);
   assert.equal(goal.text, '25/20 races');
+  assert.equal(goal.pct, 100);
+});
+
+test('the bar percent is whole, capped and zero when the goal is off', () => {
+  assert.equal(goalProgressFor({ races: 1 }, 3).pct, 33);
+  assert.equal(goalProgressFor({ races: 99 }, 20).pct, 100);
+  assert.equal(goalProgressFor({ races: 0 }, 20).pct, 0);
+  assert.equal(goalProgressFor({ races: 7 }, 0).pct, 0);
 });
 
 test('junk values clamp instead of inventing a goal', () => {

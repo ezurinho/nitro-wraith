@@ -2,16 +2,18 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.277-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.277) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.278-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.278) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.277](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.277)** · 2026-12-13
+**[8.14.278](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.278)** · 2026-12-14
 
-- Keep the 196 target under a 199.92 ceiling.
-- Keep the update row still during the visual capture.
-- Accept the 8.14.276 Windows visual baselines.
+- Replace the race sentence on Live with three equal cells: today, 7 days and streak.
+- Add a flat daily goal bar under the race counts. It shows races/goal, the races left and a reached state. It stays hidden when the goal is off.
+- Keep the three counts on tabular figures and the labels short, so the strip fits at 300 px.
+- Add the goal percent to the pure goal rule and test it. The live harness checks 7/20 and the reached state.
+- Update the docs capture from 8.14.275 to 8.14.278.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -42,7 +44,9 @@ Remove the userscript in Tampermonkey, then delete `%LOCALAPPDATA%\Nitro Wraith`
 
 ## Panel
 
-The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. After a few seconds of typing, the line under them also shows the spread of recent WPM samples (`±N wpm`): a smaller number means the last seconds held one pace. Further down, one line counts measured races: today and the last seven days. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
+The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. After a few seconds of typing, the line under them also shows the spread of recent WPM samples (`±N wpm`): a smaller number means the last seconds held one pace. Three cells count measured races: today, the last seven days and the day streak. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
+
+When the garage has a daily race goal, Live shows a flat bar under the counts: `7/20 races` and `13 to go today`. The bar fills as the day moves, and it says `goal reached today` at the goal. A goal that is off hides the bar, so the first screen stays quiet.
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 

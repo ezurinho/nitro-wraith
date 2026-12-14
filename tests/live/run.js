@@ -1184,6 +1184,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       band: t('heroBand'), acc: t('heroAcc'), today: t('racesToday'), week: t('racesWeek'),
       streak: t('racesStreak'), race: t('factRaces'), head: t('headRaces'), state: t('factState'),
       racesVisible: s.querySelector('.races-line').getBoundingClientRect().height > 0,
+      raceCells: s.querySelectorAll('.races-line .race-cell').length,
       factsVisible: Boolean(facts && facts.getBoundingClientRect().height > 0),
       avgHidden: w.getComputedStyle(s.querySelector('.hg-avg')).display === 'none',
       bandHidden: w.getComputedStyle(s.querySelector('.hg-band')).display === 'none',
@@ -1197,7 +1198,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && (/^\d+-\d+$/.test(heroSummary.band) || heroSummary.band === '—')
       && (/^\d+%$/.test(heroSummary.acc) || heroSummary.acc === '—')
       && heroSummary.today === '7' && heroSummary.week === '7'
-      && heroSummary.streak === '1' && heroSummary.racesVisible, heroSummary);
+      && heroSummary.streak === '1' && heroSummary.raceCells === 3
+      && heroSummary.racesVisible, heroSummary);
   check('the first screen keeps the race number and state visible, not covered',
     heroSummary.factsVisible === true
       && heroSummary.avgHidden === true && heroSummary.bandHidden === true
@@ -1208,8 +1210,49 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && heroSummary.raceHit === 'nt-autotyper-panel'
       && heroSummary.raceRect && heroSummary.raceRect.width > 20 && heroSummary.raceRect.height > 10,
     heroSummary);
+  const goalStrip = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    w.localStorage.setItem('ntQueue:raceGoal', '20');
+    if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+    const strip = s.querySelector('[data-field="goalStrip"]');
+    const fill = s.querySelector('[data-field="goalFill"]');
+    return {
+      hidden: strip.hidden,
+      text: s.querySelector('[data-field="goalText"]').textContent,
+      note: s.querySelector('[data-field="goalNote"]').textContent,
+      scale: fill.style.transform,
+      done: strip.dataset.done,
+      label: strip.getAttribute('aria-label'),
+      width: strip.getBoundingClientRect().width,
+      panelWidth: s.querySelector('.panel').getBoundingClientRect().width,
+    };
+  })()`, true);
+  check('the live goal strip shows the saved goal and the races left',
+    goalStrip.hidden === false && goalStrip.text === '7/20 races'
+      && goalStrip.note === '13 to go today' && goalStrip.scale === 'scaleX(0.35)'
+      && goalStrip.done === '0' && /13 races left/.test(goalStrip.label)
+      && goalStrip.width > 100 && goalStrip.width <= goalStrip.panelWidth, goalStrip);
+  const goalDone = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    w.localStorage.setItem('ntQueue:raceGoal', '5');
+    if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+    const strip = s.querySelector('[data-field="goalStrip"]');
+    return {
+      text: s.querySelector('[data-field="goalText"]').textContent,
+      note: s.querySelector('[data-field="goalNote"]').textContent,
+      scale: s.querySelector('[data-field="goalFill"]').style.transform,
+      done: strip.dataset.done,
+    };
+  })()`, true);
+  check('a reached daily goal says so and fills the bar',
+    goalDone.text === '7/5 races' && goalDone.note === 'goal reached today'
+      && goalDone.scale === 'scaleX(1)' && goalDone.done === '1', goalDone);
   await cdp.evaluate(`(() => {
-    document.querySelector('iframe').contentWindow.localStorage.removeItem('autoTyperDailyRaces');
+    const w = document.querySelector('iframe').contentWindow;
+    w.localStorage.removeItem('autoTyperDailyRaces');
+    w.localStorage.removeItem('ntQueue:raceGoal');
   })()`);
 
   // AA on own funds and on card filling, in the six topics.

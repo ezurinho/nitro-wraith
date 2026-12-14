@@ -46,9 +46,26 @@ The first screen must show site WPM, accuracy, target, race number and state
 without scrolling. The race number starts with `#`. The panel must not cover it.
 The average and band move to the detail rows; they are not lost.
 
+Three cells count races: today, the last 7 days and the day streak. Each cell
+has one whole number and a short label. The numbers use tabular figures, so they
+do not move when a count changes.
+
 Fold the panel during a race. The header must still show the same `#N` as the
 Live fact. The screenshot `docs/screenshots/panel-race-number.png` shows the
-number, target and state in one read.
+three cells, the daily goal, the number, target and state in one read. It was
+captured from the 8.14.278 preview with a goal of 20 and 7 races today.
+
+## Daily goal
+
+1. Open the garage. Click the `today` goal row until it says `20`.
+2. Return to Live. The strip under the counts says `7/20 races` and
+   `13 to go today`; the bar is 35% full.
+3. Change the goal to `5`. The strip says `7/5 races` and `goal reached today`;
+   the bar is full.
+4. Turn the goal off. The strip is hidden.
+
+Pass: the number matches the garage goal and the measured races of today. A
+disqualification does not change the count. The bar keeps its width at 300 px.
 
 ## One claim
 
@@ -57,24 +74,25 @@ box button once. The trace must show one `click scheduled` and one `press click`
 A second tick in the same moment must log `skip: claim handler already running`.
 Clear the trace with `localStorage.removeItem('nta:claimTrace')`.
 
-## Round 53 checks
+## Round 54 checks
 
-These checks ran on Linux on 2026-12-13 with the local Chromium.
+These checks ran on Linux on 2026-12-14 with the local Chromium, Firefox and
+WebKit.
 
-- `node tools/build.js`: 43 modules, 1,337,386 bytes.
-- `npm run test:unit`: passed. It includes the race skin, garage paper, form strip and setup rows.
-- `npm test`: passed. It covers the build, lint, English, flat UI and contrast checks.
-- `npm run test:live`: 471/471 checks passed in the local Chromium. The theme
-gallery is read with the race marker cleared, because the race skin is paper in
-every state by design. The garage sheet keeps all seven themes.
-- `npm run test:browsers`: not run. This host has no Firefox or WebKit binary.
-- `node tools/release.js check`: version 8.14.277 is consistent in every file.
-- `node tests/unit/pace-fraction-e2e.test.js`: 4/4. The 135/230 reference
-  account has target 196 and ceiling 199.92, not 230.
-- `node tests/unit/pace-target-60s.test.js`: 234/234. The 60 s simulation
-  emits 197.0 WPM on the 135/230 account, inside the 5 WPM band.
-- `node tools/verify-release.js v8.14.277 .`: cap/target 199.92/196 for both
+- `node tools/build.js`: 43 modules, 1,341,547 bytes.
+- `npm test`: passed. The pure goal rule returns a whole percent, and its test
+  covers 0, 33, 60 and 100.
+- `npm run check`: passed. It covers the build, lint, English, release metadata,
+  the unit suite and 473/473 live browser checks in the local Chromium.
+- `npm run test:browsers`: 10/10 checks in Firefox and 10/10 in WebKit; all
+  engines passed.
+- `node tools/release.js check`: version 8.14.278 is consistent in every file.
+- `node tools/verify-release.js v8.14.278 .`: cap/target 199.92/196 for both
   145/230 and 135/230. A 228/230 target still gets the 230 top as its cap.
+- `node tests/unit/queue-goal.test.js`: 7/7.
+- The new live checks set a goal of 20 with 7 races today and read
+  `7/20 races`, `13 to go today`, `scaleX(0.35)` and the aria label. A second
+  check sets a goal of 5 and reads the reached state and `scaleX(1)`.
 
 The race panel carries one `data-race="1"` marker. The light skin applies in
 waiting, paused, stopped and folded states. `tests/unit/race-skin.test.js` reads
@@ -95,3 +113,5 @@ Not tested here:
 - A real Mystery Box claim. The observer, the one-press stamp and the retry
   window are unit-tested; the live site button is not.
 - The Windows visual baselines. The Linux checks do not replace the Windows job.
+- The pixel comparison (`npm run visual`) on Linux. The baselines are Windows
+  captures. The documentation screenshot is not a baseline.

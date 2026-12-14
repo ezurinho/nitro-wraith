@@ -85,7 +85,16 @@
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
-                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days</span><span>· <b data-field="racesStreak">0</b> day streak</span></div>
+                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race.">
+                  <div class="race-cell"><b data-field="racesToday">0</b><span>today</span></div>
+                  <div class="race-cell"><b data-field="racesWeek">0</b><span>7 days</span></div>
+                  <div class="race-cell"><b data-field="racesStreak">0</b><span>streak</span></div>
+                </div>
+                <div class="goal-strip" data-field="goalStrip" hidden>
+                  <div class="goal-head"><span>today goal</span><b data-field="goalText">—</b></div>
+                  <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
+                  <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
+                </div>
                 <div class="form-strip" data-field="formWrap" hidden>
                   <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
                     <g data-field="formBars"></g>
