@@ -153,6 +153,27 @@
     return `${(xp / 1000).toFixed(xp % 1000 === 0 ? 0 : 1)}k`;
   }
 
+  // A WPM counts five characters, spaces included, so a race of `remaining`
+  // keys at `wpm` takes `remaining / (wpm * 5)` minutes. The panel shows it as
+  // a clock; an unknown speed stays unknown instead of printing 0:00.
+  function raceEtaSeconds(remaining, wpm) {
+    // Number(null) is 0, which would turn a missing lesson into "done".
+    const left = remaining === null || remaining === undefined || remaining === ''
+      ? NaN : Number(remaining);
+    const speed = Number(wpm);
+    if (!Number.isFinite(left) || left < 0) return null;
+    if (left === 0) return 0;
+    if (!Number.isFinite(speed) || speed <= 0) return null;
+    return Math.round((left / (speed * 5)) * 60);
+  }
+
+  function raceEtaText(remaining, wpm) {
+    const seconds = raceEtaSeconds(remaining, wpm);
+    if (seconds === null) return '—';
+    if (seconds === 0) return 'done';
+    return `~${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
 
   // Session limits from disk in one owner: 50-state.js loaded them inside the
   // `session` literal, where they cannot be tested. 10/20 are old preferences:

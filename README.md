@@ -2,14 +2,15 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.266-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.266) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.267-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.267) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.266](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.266)** · 2026-12-13
+**[8.14.267](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.267)** · 2026-12-14
 
-- Accept the Stats card with the daily race line.
+- Add a finish row that estimates the time left at the live pace.
+- Fix the estimate so a missing lesson is unknown, not done.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -39,6 +40,8 @@ Remove the userscript in Tampermonkey, then delete `%LOCALAPPDATA%\Nitro Wraith`
 ## Panel
 
 The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. Under them, one line counts measured races: today and the last seven days. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
+
+A `finish` row estimates the time left in the race at the current pace. It counts five characters as one word, so the number moves with the typing speed and the race progress instead of a fixed clock.
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 

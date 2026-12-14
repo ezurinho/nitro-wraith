@@ -57,6 +57,7 @@
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
       progress: pick('[data-field="progress"]'),
+      finishEta: pick('[data-field="finishEta"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
       dayXp: pick('[data-field="dayXp"]'),

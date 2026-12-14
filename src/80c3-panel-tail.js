@@ -5,7 +5,7 @@
 
     // Race progress: number of accepted characters and a thin bar below the
     // marker. Without a loaded lesson (results, break), a placeholder is shown.
-    paintRaceProgress();
+    paintRaceProgress(wpm);
 
     if (breaking) {
       const left = Math.max(0, Math.ceil((session.breakUntil - Date.now()) / 1000));
