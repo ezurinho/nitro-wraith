@@ -26,7 +26,7 @@ const sandbox = {
 const cfg = loadFragment(
   '10-config.js',
   ['versionNewer', 'nextLatestVersion', 'mergedUpdateVia', 'updateSeenText',
-    'updateDue', 'updateState'],
+    'nextCheckText', 'updateDue', 'updateState'],
   sandbox,
 );
 
@@ -86,6 +86,16 @@ test('a future update stamp is named and does not age backwards', () => {
   const recent = cfg.updateState();
   assert.equal(recent.future, false);
   assert.ok(recent.ageMs >= 60000);
+});
+
+test('the next check is named as a short wait', () => {
+  assert.equal(cfg.nextCheckText(0, 300000), 'next 5 min');
+  assert.equal(cfg.nextCheckText(240000, 300000), 'next 1 min');
+  assert.equal(cfg.nextCheckText(299000, 300000), 'next <1 min');
+  assert.equal(cfg.nextCheckText(300000, 300000), 'due now');
+  assert.equal(cfg.nextCheckText(500000, 300000), 'due now');
+  assert.equal(cfg.nextCheckText(NaN, 300000), 'next soon');
+  assert.equal(cfg.nextCheckText(0, 0), 'next soon');
 });
 
 test('the badge age is short and never negative', () => {

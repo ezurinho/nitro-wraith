@@ -508,6 +508,20 @@
     }
   }
 
+  // The row already says when the last check ran; this says when the next one
+  // is due, so the operator does not have to open the tooltip to wait.
+  function nextCheckText(ageMs, retryMs) {
+    const age = Number(ageMs);
+    const retry = Number(retryMs);
+    if (!Number.isFinite(age) || !Number.isFinite(retry) || age < 0 || retry <= 0) {
+      return 'next soon';
+    }
+    const left = retry - age;
+    if (left <= 0) return 'due now';
+    const mins = Math.round(left / 60000);
+    return mins < 1 ? 'next <1 min' : `next ${mins} min`;
+  }
+
   // Short text for TUNE: the detail (state, error and retry) goes in the
   // tooltip. A failure is visible without opening the console and without
   // waiting for the next script version.
@@ -538,7 +552,7 @@
       const kept = hasGood ? ' The last good result is kept;' : '';
       const next = retry < 1 ? 'under a minute' : `${retry} min`;
       return {
-        text: `failed · ${state.error}`,
+        text: `failed · ${state.error} · ${nextCheckText(state.ageMs, state.retryMs)}`,
         good: false,
         title: `Update check failed ${age}: ${state.error}. ${summary}`
           + `${kept} Next try in ${next}.${clock}`,
@@ -546,7 +560,9 @@
     }
 
     return {
-      text: state.future ? 'clock changed' : `ok · ${age}`,
+      text: state.future
+        ? 'clock changed · due now'
+        : `ok · ${age} · ${nextCheckText(state.ageMs, UPDATE_RECHECK_MS)}`,
       good: true,
       title: `Update check ok ${age}; the latest meta says ${summary}`
         + ` Last good result from ${source}. It runs again in 5 minutes.${clock}`,
