@@ -967,6 +967,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         error: saved.error ? String(saved.error) : null,
         latest: saved.latest ? String(saved.latest) : null,
         via: saved.via === 'github' ? 'github' : 'gist',
+        // The source of the last read, which can differ from `via` when a
+        // higher notice from the primary release is kept over a fallback read.
+        readVia: saved.readVia === 'gist' ? 'gist' : 'github',
         // A stamp from the future has no honest age; say it is due, not older.
         ageMs: future ? UPDATE_RECHECK_MS : Math.max(0, now - at),
         future,
@@ -1184,12 +1187,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       // The release is the normal install path. If its CDN fails, the Gist
       // keeps the same meta as a second source.
       let result;
-      let fellBack = false;
       try {
         result = await readMeta(UPDATE_META_URL, 'github');
       } catch (firstError) {
         if (firstError && firstError.name === 'AbortError') throw firstError;
-        fellBack = true;
         result = await readMeta(UPDATE_GIST_META_URL, 'gist');
       }
 
@@ -1202,11 +1203,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       // A working fallback is the source of this answer when it produced the
       // kept version. A higher notice kept from the primary release stays on
       // the primary source, because the mirror may not have that version yet.
-      const via = fellBack && keep === result.version
-        ? 'gist'
-        : mergedUpdateVia(previous, keep, result.via);
+      const via = mergedUpdateVia(previous, keep, result.via);
       saveUpdateState({
         at: Date.now(), latest: keep, status: result.status, error: null, via,
+        readVia: result.via,
       });
       if (versionNewer(keep, VERSION)
         && (!previous || previous.notesVersion !== keep)) {
