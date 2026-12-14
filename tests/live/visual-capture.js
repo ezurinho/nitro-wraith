@@ -455,6 +455,9 @@ async function captureGarageStates(cdp, appUrl) {
     const host = document.getElementById('nt-queue-panel');
     const panel = host && host.shadowRoot && host.shadowRoot.querySelector('.p');
     if (!panel) return null;
+    // The fixture opens the garage folded. A baseline of the header alone
+    // documents nothing, so the shot shows the whole panel.
+    panel.dataset.fold = '0';
     if (typeof panel.getAnimations === 'function') {
       for (const anim of panel.getAnimations({ subtree: true })) {
         try { anim.pause(); anim.currentTime = 0; } catch { /* ya cancelada */ }
