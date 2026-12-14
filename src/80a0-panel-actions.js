@@ -149,7 +149,13 @@
     panel.seasonBaseSig = '';
     seasonPaintAt = 0;
 
-    applyCollapsed(disk.get(KEYS.panelCollapsed) === '1');
+    // On the real site the race panel starts folded under 1500 px, so the
+    // header sits below the race and leaves the track and the typing box clear.
+    // The automatic state is not saved: a later window at 1920 still opens.
+    const savedCollapsed = disk.get(KEYS.panelCollapsed);
+    const nitroHost = /(^|\.)nitrotype\.com$/i.test(location.hostname);
+    const autoCollapsed = savedCollapsed == null && nitroHost && window.innerWidth < 1500;
+    applyCollapsed(autoCollapsed || savedCollapsed === '1', { persist: false });
     applyFootMode();
     restorePanelSize();
     restorePosition();

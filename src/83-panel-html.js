@@ -72,7 +72,7 @@
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero-grid">
-                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>site wpm</span></div>
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span data-field="heroLiveLabel">site wpm</span></div>
                   <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
                   <div class="hg hg-target"><b data-field="heroTarget">—</b><span>target</span></div>
                   <div class="hg hg-band"><b data-field="heroBand">—</b><span>band</span></div>

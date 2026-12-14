@@ -511,6 +511,19 @@
   function paintHeroSummary() {
     if (!panel.refs || !panel.refs.heroLive) return;
     const live = panel.refs.live ? panel.refs.live.textContent : '—';
+    // The first screen still needs a number when the site does not print a live
+    // HUD, for example in a guest practice. Today's average is labelled as such;
+    // it never claims to be the live site reading.
+    const day = todayRead();
+    const dayAvg = day.races > 0 ? Math.round(day.sumWpm / day.races) : null;
+    const shownLive = live && live !== '—'
+      ? live
+      : (dayAvg !== null ? String(dayAvg) : '—');
+    if (panel.refs.heroLiveLabel) {
+      setText(panel.refs.heroLiveLabel, live && live !== '—'
+        ? 'site wpm'
+        : (dayAvg !== null ? 'today avg' : 'site wpm'));
+    }
     // Accuracy falls back to the account figure before the first live sample:
     // the first screen shows a number, not a dash, once the account is read.
     const liveAcc = panel.refs.acc ? panel.refs.acc.textContent : '—';
@@ -527,7 +540,7 @@
         ? String(calibratedRange.min)
         : `${calibratedRange.min}-${calibratedRange.max}`)
       : '—';
-    setText(panel.refs.heroLive, live);
+    setText(panel.refs.heroLive, shownLive);
     setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
     setText(panel.refs.heroBand, band);

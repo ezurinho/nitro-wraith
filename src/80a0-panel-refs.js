@@ -28,6 +28,7 @@
       live: pick('[data-field="live"]'),
       acc: pick('[data-field="acc"]'),
       heroLive: pick('[data-field="heroLive"]'),
+      heroLiveLabel: pick('[data-field="heroLiveLabel"]'),
       heroAvg: pick('[data-field="heroAvg"]'),
       heroTarget: pick('[data-field="heroTarget"]'),
       heroBand: pick('[data-field="heroBand"]'),

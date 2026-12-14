@@ -2073,6 +2073,10 @@
         head: root.querySelector('.h'),
         grip: root.querySelector('[data-f="grip"]'),
         panel: root.querySelector('.p'),
+        heroWpm: root.querySelector('[data-f="heroWpm"]'),
+        heroWpmNote: root.querySelector('[data-f="heroWpmNote"]'),
+        heroRaces: root.querySelector('[data-f="heroRaces"]'),
+        heroRacesNote: root.querySelector('[data-f="heroRacesNote"]'),
         context: root.querySelector('.garage-context'),
         contextTitle: root.querySelector('[data-f="contextTitle"]'),
         contextDetail: root.querySelector('[data-f="contextDetail"]'),
@@ -2374,9 +2378,15 @@
 
       qpanel = refs;
       // At phone widths start folded: the header is the whole overlay.
-      if (disk.get(KEYS.garageFolded) == null && window.innerWidth < 600) {
-        applyGarageFold(true);
-      }
+      // On the real site, 1366 px is not enough room for the open garage next to
+      // the guest card. The folded header keeps the badge and the state visible
+      // without covering the card or its Race Now button. The automatic start
+      // is not saved, so a later 1920 visit opens the full panel; a manual choice
+      // still saves through toggleGarageFold.
+      const nitroHost = /(^|\.)nitrotype\.com$/i.test(location.hostname);
+      const savedGarageFold = disk.get(KEYS.garageFolded);
+      const autoGarageFold = savedGarageFold == null
+        && (window.innerWidth < 600 || (nitroHost && window.innerWidth < 1500));
       // When returning to the tab a read is forced: the heartbeat may have
       // state slowed in the background and the social counters must not
       // gone stale right when the user is looking.
@@ -2384,7 +2394,7 @@
         if (!document.hidden) socialWake();
       });
       window.addEventListener('focus', () => socialWake());
-      applyGarageFold(disk.get(KEYS.garageFolded) === '1', { persist: false });
+      applyGarageFold(autoGarageFold || savedGarageFold === '1', { persist: false });
       refs.fold.addEventListener('click', (event) => {
         event.stopPropagation();
         toggleGarageFold();
@@ -2860,9 +2870,29 @@
           : 'No Mystery Box claimed since midnight.');
       }
 
+      // Two numbers lead the garage: the pace of the last live race (or today's
+      // average when no race is open) and the races counted since midnight. The
+      // detailed rows below keep the target, goal and state.
+      const goalNow = goalProgressFor(day, goalValue());
+      const liveWpm = liveTyper && Number(liveTyper.wpm) > 0 ? Math.round(Number(liveTyper.wpm)) : null;
+      const dayAvgWpm = day.races > 0 ? Math.round(day.sumWpm / day.races) : null;
+      const heroWpm = liveWpm === null ? dayAvgWpm : liveWpm;
+      setText(qpanel.heroWpm, heroWpm === null ? '—' : String(heroWpm));
+      setText(qpanel.heroWpmNote, liveWpm !== null
+        ? 'live now'
+        : (dayAvgWpm !== null ? 'today average' : 'waiting for a race'));
+      setTitle(qpanel.heroWpm, liveWpm !== null
+        ? `Live site WPM: ${liveWpm}.`
+        : (dayAvgWpm !== null
+          ? `Today's average: ${dayAvgWpm} WPM over ${day.races} measured race${day.races === 1 ? '' : 's'}.`
+          : 'No measured race today; the first race sets this number.'));
+      setText(qpanel.heroRaces, String(day.races));
+      setText(qpanel.heroRacesNote, goalNow.on ? `goal ${goalNow.goal}` : 'no goal');
+      setTitle(qpanel.heroRaces, `Races today: ${day.races}.`
+        + (goalNow.on ? ` Daily goal: ${goalNow.goal}.` : ' No daily goal set.'));
+
       // Daily goal: a single row, only with the goal on and the queue
       // armed; off it takes no space in the garage.
-      const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
       setHidden(qpanel.goalRow, !goalArmed);
       if (goalArmed) {

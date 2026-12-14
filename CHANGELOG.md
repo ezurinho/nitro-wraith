@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.14.279 — 2026-12-14
+
+- Enlarge the garage panel from 292 to 356 px, with 13 px row labels, more space between rows, a 15 px title and larger buttons. Add `made by ezur`.
+- Add a garage hero with a large WPM number and a large races-today number. It uses the live WPM when a race is open and today's average when it is not.
+- Enlarge the race panel from 322 to 356 px: 40 px site WPM, 32 px accuracy, 18 px race counts, 13 px labels and a 12 px race badge.
+- Fold the garage panel under 1500 px on the real site, so it does not cover the guest card at 1366. The race panel keeps its existing fold under 1500 px.
+- Replace the fixture screenshots with real Chromium captures of nitrotype.com/race at 1920, 1366 and 360. The badge stays visible and 360 has no horizontal scroll.
+
 ## 8.14.278 — 2026-12-14
 
 - Replace the race sentence on Live with three equal cells: today, 7 days and streak.
