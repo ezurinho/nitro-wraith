@@ -6954,6 +6954,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const root = host.shadowRoot;
       const row = root.querySelector('[data-f="seasonRow"]');
       const text = root.querySelector('[data-f="seasonAlert"]');
+      // The garage can start folded after an earlier step. Open it so the
+      // footer row is on screen, then paint the season into the open panel.
+      if (root.querySelector('.p')?.dataset.fold === '1') root.querySelector('[data-f="fold"]')?.click();
       localStorage.setItem('autoTyperSeason', JSON.stringify({
         v: 2, at: Date.now(), auto: true, source: 'user', seasonID: 73,
         seasonName: 'Spirit Racers', tier: 6, nextTier: 7, progress: 82,
