@@ -374,7 +374,7 @@
 
   };
 
-  const VERSION = '8.14.282';
+  const VERSION = '8.14.283';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -434,8 +434,14 @@
   function mergedUpdateVia(previous, keep, resultVia) {
     const via = resultVia === 'github' ? 'github' : 'gist';
     if (!previous || !previous.latest) return via;
-    if (String(previous.latest) !== String(keep || '')) return via;
-    return previous.via === 'github' ? 'github' : 'gist';
+    // Keep the old source only while the kept notice is higher than what this
+    // check read: that is the lagging mirror case, and the download must open
+    // the release that really has that version. A working fallback after the
+    // primary failed is the gist, even when both read the same version.
+    if (versionNewer(previous.latest, keep)) {
+      return previous.via === 'github' ? 'github' : 'gist';
+    }
+    return via;
   }
 
   function updateSeenText(ageMs) {

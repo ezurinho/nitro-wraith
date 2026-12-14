@@ -1534,11 +1534,14 @@
          * as the only signal. It is hidden until the day has a race. */
         .form-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: -3px 2px 9px; }
         .form-lines > div:only-child { grid-column: 1 / -1; }
-        .best-line, .target-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-top: 6px; border-top: 1px solid var(--line); }
-        .best-line[hidden], .target-line[hidden] { display: none !important; }
+        .best-line, .target-line, .target-run { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+        .best-line[hidden], .target-line[hidden], .target-run[hidden] { display: none !important; }
+        /* The run is the third line: when the row count is odd it takes the
+         * whole width instead of leaving an empty cell beside it. */
+        .target-run[data-span="1"] { grid-column: 1 / -1; }
         .best-k { font: 700 9px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
         .best-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
-        .target-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .target-line b, .target-run b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
         .best-n { font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
