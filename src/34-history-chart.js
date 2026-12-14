@@ -136,7 +136,9 @@
       max,
       avg,
       on,
-      text: `last ${list.length} · avg ${avg} wpm · ${on} on target`,
+      // The count is races within 2 wpm of their target, not exact hits. The
+      // line sits under the target-run card, so it must name its own rule.
+      text: `last ${list.length} races · avg ${avg} wpm · ${on} within 2 wpm`,
     };
   }
 

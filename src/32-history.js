@@ -90,6 +90,45 @@
     return { races, on, pct: Math.round((on * 100) / races) };
   }
 
+  // Consecutive measured races that met their own target, ending at the latest
+  // counted race of the seven-day window, plus the longest run in the window.
+  // The rows are sorted by time first: a stale write can leave the list out of
+  // order, and a run cannot be read from a shuffled list. A race below its own
+  // target breaks the run; a race without a target is not counted at all.
+  // Returns null when no counted race met its target in the window, so the
+  // panel does not print a zero that says nothing.
+  function targetRun(rows, at = Date.now()) {
+    if (!Array.isArray(rows)) return null;
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    const start = end.getTime() - 6 * 86400e3;
+    const counted = [];
+    for (const row of rows) {
+      const time = row && row.at ? new Date(row.at).getTime() : NaN;
+      if (!Number.isFinite(time) || time < start || time > at) continue;
+      const wpm = Number(row && row.wpm);
+      const target = Number(row && row.target);
+      if (!Number.isFinite(wpm) || wpm <= 0) continue;
+      if (!Number.isFinite(target) || target <= 0) continue;
+      counted.push({ time, on: wpm >= target });
+    }
+    if (!counted.length) return null;
+    counted.sort((a, b) => a.time - b.time);
+    let best = 0;
+    let streak = 0;
+    for (const item of counted) {
+      streak = item.on ? streak + 1 : 0;
+      if (streak > best) best = streak;
+    }
+    if (!best) return null;
+    let run = 0;
+    for (let i = counted.length - 1; i >= 0; i--) {
+      if (!counted[i].on) break;
+      run += 1;
+    }
+    return { run, best, races: counted.length };
+  }
+
   function loadHistory() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.history) || '[]');

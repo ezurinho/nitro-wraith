@@ -1,12 +1,17 @@
 # Changelog
 
-## Unreleased
+## 8.14.283 — 2026-12-14
 
 - Add a finish row that estimates the time left at the live pace.
 - Show the weekly change and the best saved day next to the race counts.
 - Say when the next update check runs and show one short line from the latest release.
-- Merge the garage, setup score and daily goal work from main; the panel keeps lowercase labels.
+- Keep the garage, setup score and daily goal work from main; the panel keeps lowercase labels.
 - Refresh the Windows visual baselines at 8.14.281.
+- Add a flat **target run** line: the measured races in a row that met their own target, ending at the latest counted race of the last seven local days, with `in a row · best N` in words. A race below its target breaks the run. A race without a target is not counted. A week without an on-target race hides the line.
+- Give the third line the full row when the block has an odd number of visible lines, so no empty cell sits beside it at the 356 px panel width.
+- Fix the setup **history** row: it used today's best as proof of history, so every morning before the first race it said `no saved races yet` and dropped the score by one with a week of saved races. It now counts the saved rows, says `none today` when the day has no race yet, and adds `run N`.
+- Add `targetRun` to the history rule and `historyRowText` for the row. Test the run from the latest race, a miss, an out-of-order list, an old row, a missing target, a week without a target hit and the row words.
+- Keep the flat skin: one-pixel rules, no gradient and no shadow.
 
 ## 8.14.282 — 2026-12-14
 

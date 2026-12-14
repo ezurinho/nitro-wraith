@@ -2,16 +2,22 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.282-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.282) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.283-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.283) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.282](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.282)** · 2026-12-14
+**[8.14.283](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.283)** · 2026-12-14
 
-- Add a flat **on target · 7 days** line beside **best today**. It shows the share of saved races that met their own target in the last seven local days as a large percentage and `5 of 8 races` in words. A race without a target is not counted; a week without counted races hides the line.
-- Put the best and the target share in one two-column block with one tabular number scale. The doctor **history** row now ends with the same share in words.
-- Add `weekTargets` to the history rule and cover the window, a missing target, a missing WPM and an old row. Test the shipped markup, the grid and the doctor text.
+- Add a finish row that estimates the time left at the live pace.
+- Show the weekly change and the best saved day next to the race counts.
+- Say when the next update check runs and show one short line from the latest release.
+- Keep the garage, setup score and daily goal work from main; the panel keeps lowercase labels.
+- Refresh the Windows visual baselines at 8.14.281.
+- Add a flat **target run** line: the measured races in a row that met their own target, ending at the latest counted race of the last seven local days, with `in a row · best N` in words. A race below its target breaks the run. A race without a target is not counted. A week without an on-target race hides the line.
+- Give the third line the full row when the block has an odd number of visible lines, so no empty cell sits beside it at the 356 px panel width.
+- Fix the setup **history** row: it used today's best as proof of history, so every morning before the first race it said `no saved races yet` and dropped the score by one with a week of saved races. It now counts the saved rows, says `none today` when the day has no race yet, and adds `run N`.
+- Add `targetRun` to the history rule and `historyRowText` for the row. Test the run from the latest race, a miss, an out-of-order list, an old row, a missing target, a week without a target hit and the row words.
 - Keep the flat skin: one-pixel rules, no gradient and no shadow.
 
 [Full changelog](CHANGELOG.md)

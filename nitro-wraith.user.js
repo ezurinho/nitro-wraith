@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.282
+// @version      8.14.283
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.282';
+  const VERSION = '8.14.283';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -918,8 +918,14 @@ All of this only aims at believable statistics. It is your call and your risk.
   function mergedUpdateVia(previous, keep, resultVia) {
     const via = resultVia === 'github' ? 'github' : 'gist';
     if (!previous || !previous.latest) return via;
-    if (String(previous.latest) !== String(keep || '')) return via;
-    return previous.via === 'github' ? 'github' : 'gist';
+    // Keep the old source only while the kept notice is higher than what this
+    // check read: that is the lagging mirror case, and the download must open
+    // the release that really has that version. A working fallback after the
+    // primary failed is the gist, even when both read the same version.
+    if (versionNewer(previous.latest, keep)) {
+      return previous.via === 'github' ? 'github' : 'gist';
+    }
+    return via;
   }
 
   function updateSeenText(ageMs) {
@@ -5792,6 +5798,45 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { races, on, pct: Math.round((on * 100) / races) };
   }
 
+  // Consecutive measured races that met their own target, ending at the latest
+  // counted race of the seven-day window, plus the longest run in the window.
+  // The rows are sorted by time first: a stale write can leave the list out of
+  // order, and a run cannot be read from a shuffled list. A race below its own
+  // target breaks the run; a race without a target is not counted at all.
+  // Returns null when no counted race met its target in the window, so the
+  // panel does not print a zero that says nothing.
+  function targetRun(rows, at = Date.now()) {
+    if (!Array.isArray(rows)) return null;
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    const start = end.getTime() - 6 * 86400e3;
+    const counted = [];
+    for (const row of rows) {
+      const time = row && row.at ? new Date(row.at).getTime() : NaN;
+      if (!Number.isFinite(time) || time < start || time > at) continue;
+      const wpm = Number(row && row.wpm);
+      const target = Number(row && row.target);
+      if (!Number.isFinite(wpm) || wpm <= 0) continue;
+      if (!Number.isFinite(target) || target <= 0) continue;
+      counted.push({ time, on: wpm >= target });
+    }
+    if (!counted.length) return null;
+    counted.sort((a, b) => a.time - b.time);
+    let best = 0;
+    let streak = 0;
+    for (const item of counted) {
+      streak = item.on ? streak + 1 : 0;
+      if (streak > best) best = streak;
+    }
+    if (!best) return null;
+    let run = 0;
+    for (let i = counted.length - 1; i >= 0; i--) {
+      if (!counted[i].on) break;
+      run += 1;
+    }
+    return { run, best, races: counted.length };
+  }
+
   function loadHistory() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.history) || '[]');
@@ -6930,7 +6975,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       max,
       avg,
       on,
-      text: `last ${list.length} · avg ${avg} wpm · ${on} on target`,
+      // The count is races within 2 wpm of their target, not exact hits. The
+      // line sits under the target-run card, so it must name its own rule.
+      text: `last ${list.length} races · avg ${avg} wpm · ${on} within 2 wpm`,
     };
   }
 
@@ -13340,6 +13387,16 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
+  // The history row of the setup score. It counts saved races, not today's: a
+  // morning before the first race still has a week of rows, and that is a pass,
+  // not "no saved races yet". Pure, so the test can read the words.
+  function historyRowText(saved, best, week, run) {
+    const count = Number(saved) || 0;
+    if (count < 1) return 'no saved races yet';
+    return `${count} saved${best ? ` · best ${best.wpm} wpm` : ' · none today'}`
+      + `${week ? ` · ${week.pct}% on target` : ''}${run ? ` · run ${run.run}` : ''}`;
+  }
+
   // Live values for the setup score. The strip, the Health center and the
   // garage row read this one result. It reads local state only; it never calls
   // the network.
@@ -13357,9 +13414,12 @@ function dayCurveAt(at = Date.now()) {
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
     const best = bestToday(raceHistory);
     const week = weekTargets(raceHistory);
-    const historyText = best
-      ? `${raceHistory.length} saved · best ${best.wpm} wpm${week ? ` · ${week.pct}% on target` : ''}`
-      : 'no saved races yet';
+    const run = targetRun(raceHistory);
+    // The row is about saved races, not about today: a morning with no race yet
+    // still has a week of rows, and calling that "no saved races yet" was false.
+    const saved = raceHistory.length;
+    const historyOk = saved > 0;
+    const historyText = historyRowText(saved, best, week, run);
     return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
@@ -13376,7 +13436,7 @@ function dayCurveAt(at = Date.now()) {
       claimText: !claimOn ? 'off'
         : claimFailed ? 'on · last attempt failed; retry later'
           : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
-      historyOk: Boolean(best),
+      historyOk,
       historyText,
     });
   }
@@ -17274,11 +17334,14 @@ function dayCurveAt(at = Date.now()) {
          * as the only signal. It is hidden until the day has a race. */
         .form-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: -3px 2px 9px; }
         .form-lines > div:only-child { grid-column: 1 / -1; }
-        .best-line, .target-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-top: 6px; border-top: 1px solid var(--line); }
-        .best-line[hidden], .target-line[hidden] { display: none !important; }
+        .best-line, .target-line, .target-run { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+        .best-line[hidden], .target-line[hidden], .target-run[hidden] { display: none !important; }
+        /* The run is the third line: when the row count is odd it takes the
+         * whole width instead of leaving an empty cell beside it. */
+        .target-run[data-span="1"] { grid-column: 1 / -1; }
         .best-k { font: 700 9px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
         .best-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
-        .target-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .target-line b, .target-run b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
         .best-n { font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
@@ -17535,6 +17598,9 @@ function dayCurveAt(at = Date.now()) {
       targetLine: pick('[data-field="targetLine"]'),
       targetPct: pick('[data-field="targetPct"]'),
       targetNote: pick('[data-field="targetNote"]'),
+      targetRunLine: pick('[data-field="targetRunLine"]'),
+      targetRun: pick('[data-field="targetRun"]'),
+      targetRunNote: pick('[data-field="targetRunNote"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -19933,6 +19999,29 @@ function dayCurveAt(at = Date.now()) {
         }
       }
     }
+    // Run of races on target: the number is the run now, the note is the
+    // longest run of the week. A miss breaks the run and stays visible as a
+    // zero, so a good week is not painted as a current run. The line takes the
+    // full row when the block has an odd number of visible lines.
+    if (panel.refs.targetRunLine) {
+      const run = targetRun(raceHistory);
+      setHidden(panel.refs.targetRunLine, !run);
+      if (run) {
+        setText(panel.refs.targetRun, String(run.run));
+        setText(panel.refs.targetRunNote, `in a row · best ${run.best}`);
+        const shown = [panel.refs.bestLine, panel.refs.targetLine, panel.refs.targetRunLine]
+          .filter((node) => node && !node.hidden).length;
+        const span = shown % 2 === 1 ? '1' : '0';
+        if (panel.refs.targetRunLine.dataset.span !== span) panel.refs.targetRunLine.dataset.span = span;
+        const label = `Target run: ${run.run} race${run.run === 1 ? '' : 's'} in a row on target.`
+          + ` Longest run in the last 7 days: ${run.best}.`;
+        if (panel.refs.targetRunLine.getAttribute('aria-label') !== label) {
+          panel.refs.targetRunLine.setAttribute('aria-label', label);
+        }
+        setTitle(panel.refs.targetRunLine, `${label} A race below its own target breaks the run;`
+          + ' a race without a target is not counted.');
+      }
+    }
   }
 
   function paintPanelLimits() {
@@ -21510,7 +21599,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race. The change compares the last seven days with the seven before. Best is the busiest saved day.">
                   <div class="race-cell"><b data-field="racesToday">0</b><span>today</span></div>
                   <div class="race-cell"><b data-field="racesWeek">0</b><span>7 days<b data-field="racesWeekTrend"></b></span></div>
-                  <div class="race-cell"><b data-field="racesStreak">0</b><span>day streak</span></div>
+                  <div class="race-cell"><b data-field="racesStreak">0</b><span>streak</span></div>
                   <div class="race-cell"><b data-field="racesBest">0</b><span>best</span></div>
                 </div>
                 <div class="goal-strip" data-field="goalStrip" hidden>
@@ -21528,6 +21617,11 @@ function dayCurveAt(at = Date.now()) {
                     <span class="best-k">on target · 7 days</span>
                     <b data-field="targetPct">—</b>
                     <span class="best-n" data-field="targetNote">races</span>
+                  </div>
+                  <div class="target-run" data-field="targetRunLine" hidden>
+                    <span class="best-k">target run</span>
+                    <b data-field="targetRun">—</b>
+                    <span class="best-n" data-field="targetRunNote">in a row</span>
                   </div>
                 </div>
                 <div class="form-strip" data-field="formWrap" hidden>
