@@ -1,5 +1,16 @@
 # Changelog
 
+## 8.14.284 — 2026-12-14
+
+- Refresh the baselines for the dark garage.
+- Cut the README to the short form.
+- Keep the gallery order and reach paper last.
+- Keep the source of an equal notice.
+- Record the source of the last read next to the download source.
+- Name the gist when the fallback produced the kept version.
+- Refresh the Windows visual baselines for the target run.
+- Start in the dark theme.
+
 ## 8.14.283 — 2026-12-14
 
 - Add a finish row that estimates the time left at the live pace.
