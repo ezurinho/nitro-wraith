@@ -2,18 +2,17 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.279-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.279) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.280-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.280) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.279](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.279)** · 2026-12-14
+**[8.14.280](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.280)** · 2026-12-14
 
-- Enlarge the garage panel from 292 to 356 px, with 13 px row labels, more space between rows, a 15 px title and larger buttons. Add `made by ezur`.
-- Add a garage hero with a large WPM number and a large races-today number. It uses the live WPM when a race is open and today's average when it is not.
-- Enlarge the race panel from 322 to 356 px: 40 px site WPM, 32 px accuracy, 18 px race counts, 13 px labels and a 12 px race badge.
-- Fold the garage panel under 1500 px on the real site, so it does not cover the guest card at 1366. The race panel keeps its existing fold under 1500 px.
-- Replace the fixture screenshots with real Chromium captures of nitrotype.com/race at 1920, 1366 and 360. The badge stays visible and 360 has no horizontal scroll.
+- Add a flat setup score strip to the race panel. It reads the same six facts as Check my setup, shows the score and the first failed fact in text, and runs the doctor when pressed. It hides when the panel is folded.
+- Add a large score to the Health center and a setup row to the garage. The garage row uses the same facts and names the first failed fact in its title.
+- Keep the flat paper skin: solid fills, one-pixel lines, no gradients or shadows. The strip stays out of the folded 360 px header.
+- Add unit checks for the score and the shipped strip/row; document the tested and untested paths in docs/VERIFY.md.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
