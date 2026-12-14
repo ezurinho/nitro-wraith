@@ -1010,6 +1010,7 @@
     paceRejected: 'autoTyperPaceRejected',
     dailyRaces: 'autoTyperDailyRaces',
     themePaperOnce: 'autoTyperThemePaper',
+    themeDarkOnce: 'autoTyperThemeDark',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',

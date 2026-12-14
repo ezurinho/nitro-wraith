@@ -208,8 +208,9 @@
   // It used to be called "normal", and that name is still read as balanced so
   // an old preference on disk does not fall back to the default profile.
   // Panel themes. The order matches the TUNE grid and the first one is painted
-  // on a new install.
-  const THEMES = ['paper', 'carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
+  // on a new install. Carbon is the dark base skin, so a new install opens
+  // dark; paper stays one click away in the TUNE grid.
+  const THEMES = ['carbon', 'paper', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   const THEME_LABELS = {
     paper: 'Paper',
     carbon: 'Carbon',
@@ -221,15 +222,16 @@
   };
 
   let panelTheme = (() => {
-    const saved = disk.get(KEYS.panelTheme, 'paper');
-    // One-time move to the light default. A user who picks any theme later keeps
-    // it: the marker is written once, and only a saved Carbon is moved.
-    if (saved === 'carbon' && !disk.get(KEYS.themePaperOnce, '')) {
-      disk.set(KEYS.themePaperOnce, '1');
-      disk.set(KEYS.panelTheme, 'paper');
-      return 'paper';
+    const saved = disk.get(KEYS.panelTheme, 'carbon');
+    // One-time move to the dark default. The old build opened on paper, so a
+    // saved paper without the marker is the old default, not a choice. The
+    // marker is written once and a later pick of paper is kept.
+    if (saved === 'paper' && !disk.get(KEYS.themeDarkOnce, '')) {
+      disk.set(KEYS.themeDarkOnce, '1');
+      disk.set(KEYS.panelTheme, 'carbon');
+      return 'carbon';
     }
-    return THEMES.includes(saved) ? saved : 'paper';
+    return THEMES.includes(saved) ? saved : 'carbon';
   })();
 
   const VISUAL_DEFAULTS = Object.freeze({

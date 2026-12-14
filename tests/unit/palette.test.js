@@ -89,4 +89,25 @@ test('the carbon base agrees apart from the garage\'s lifted dim', () => {
     'the garage declares a base token the panel does not');
 });
 
+test('a new install opens on the dark base skin', () => {
+  const profile = read('30-profile.js');
+  const order = /const THEMES = \[([^\]]+)\]/.exec(profile);
+  assert.ok(order, 'the theme order is missing');
+  assert.equal(order[1].split(',')[0].trim().replace(/'/g, ''), 'carbon',
+    'carbon is not the first theme');
+  assert.match(profile, /disk\.get\(KEYS\.panelTheme, 'carbon'\)/,
+    'the saved theme does not fall back to carbon');
+  assert.match(profile, /return THEMES\.includes\(saved\) \? saved : 'carbon'/,
+    'an unknown saved theme does not fall back to carbon');
+  assert.match(profile, /saved === 'paper' && !disk\.get\(KEYS\.themeDarkOnce/,
+    'the old paper default is not moved to carbon once');
+  assert.doesNotMatch(profile, /disk\.set\(KEYS\.panelTheme, 'paper'\)/,
+    'the profile still forces paper');
+  const carbon = baseBlock(panel, '\\.panel');
+  assert.ok(carbon.size > 10, 'the panel base skin is not a full palette');
+  const light = themeBlocks(panel, '\\.panel').get('paper');
+  assert.ok(light && light.size > 0, 'paper is not an opt-in block');
+  assert.notEqual(carbon.get('--bg-hi'), light.get('--bg-hi'), 'the light and dark bases match');
+});
+
 summary('palette parity');
