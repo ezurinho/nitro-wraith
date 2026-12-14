@@ -495,6 +495,35 @@
   // when a check finishes or `nta:update` is edited, so the same JSON (and the
   // same storage) is not parsed again every second.
   let updateInfoCache = { raw: null, info: null, at: 0 };
+  // One short line from a release body: markdown headings, bullets and links
+  // become plain words so the panel can show what changed without a wall.
+  function releaseNoteLine(body) {
+    const lines = String(body || '').split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw.replace(/^#+\s*/, '').replace(/^[-*]\s*/, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').trim();
+      if (line) return line.slice(0, 120);
+    }
+    return '';
+  }
+
+  async function fetchReleaseNotes(version) {
+    if (typeof fetch !== 'function') return;
+    try {
+      const response = await fetch('https://api.github.com/repos/ezurinho/nitro-wraith/releases/latest', {
+        cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+      });
+      if (!response || !response.ok) return;
+      const release = await response.json();
+      const notes = releaseNoteLine(release && release.body);
+      if (!notes || !release || String(release.tag_name || '').replace(/^v/, '') !== version) return;
+      const saved = updateState();
+      if (!saved || saved.latest !== version) return;
+      saveUpdateState({ ...saved, notes, notesVersion: version });
+      paintUpdateHealth(true);
+    } catch { /* notes are optional; the check already succeeded */ }
+  }
+
   function updateInfo() {
     try {
       const raw = localStorage.getItem(UPDATE_KEY) || 'null';
@@ -583,6 +612,12 @@
       setText(node, health.text);
       setGood(node, health.good);
       if (node.title !== health.title) node.title = health.title;
+    }
+    const notes = panel.refs && panel.refs.upNotes;
+    if (notes) {
+      const info = updateInfo();
+      setText(notes, info && info.notes ? info.notes : '—');
+      if (info && info.notes && notes.title !== info.notes) notes.title = info.notes;
     }
   }
 
@@ -676,6 +711,10 @@
       saveUpdateState({
         at: Date.now(), latest: keep, status: result.status, error: null, via,
       });
+      if (versionNewer(keep, VERSION)
+        && (!previous || previous.notesVersion !== keep)) {
+        void fetchReleaseNotes(keep);
+      }
       noteFlight('update', `v${result.version} via ${result.via}${versionNewer(keep, VERSION) ? ' (newer)' : ''}`);
       if (versionNewer(keep, VERSION)
         && (!previous || !previous.latest || versionNewer(keep, previous.latest))

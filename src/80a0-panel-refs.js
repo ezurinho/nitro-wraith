@@ -219,6 +219,7 @@
       cfgNote: pick('[data-field="cfgNote"]'),
       up: pick('[data-field="up"]'),
       upInfo: pick('[data-field="upInfo"]'),
+      upNotes: pick('[data-field="upNotes"]'),
       upAuto: pick('[data-field="upAuto"]'),
       updateAuto: pick('[data-update-toggle="auto"]'),
       updateCancel: pick('[data-act="updateCancel"]'),

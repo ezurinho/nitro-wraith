@@ -979,6 +979,35 @@ All of this only aims at believable statistics. It is your call and your risk.
   // when a check finishes or `nta:update` is edited, so the same JSON (and the
   // same storage) is not parsed again every second.
   let updateInfoCache = { raw: null, info: null, at: 0 };
+  // One short line from a release body: markdown headings, bullets and links
+  // become plain words so the panel can show what changed without a wall.
+  function releaseNoteLine(body) {
+    const lines = String(body || '').split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw.replace(/^#+\s*/, '').replace(/^[-*]\s*/, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').trim();
+      if (line) return line.slice(0, 120);
+    }
+    return '';
+  }
+
+  async function fetchReleaseNotes(version) {
+    if (typeof fetch !== 'function') return;
+    try {
+      const response = await fetch('https://api.github.com/repos/ezurinho/nitro-wraith/releases/latest', {
+        cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+      });
+      if (!response || !response.ok) return;
+      const release = await response.json();
+      const notes = releaseNoteLine(release && release.body);
+      if (!notes || !release || String(release.tag_name || '').replace(/^v/, '') !== version) return;
+      const saved = updateState();
+      if (!saved || saved.latest !== version) return;
+      saveUpdateState({ ...saved, notes, notesVersion: version });
+      paintUpdateHealth(true);
+    } catch { /* notes are optional; the check already succeeded */ }
+  }
+
   function updateInfo() {
     try {
       const raw = localStorage.getItem(UPDATE_KEY) || 'null';
@@ -1067,6 +1096,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       setText(node, health.text);
       setGood(node, health.good);
       if (node.title !== health.title) node.title = health.title;
+    }
+    const notes = panel.refs && panel.refs.upNotes;
+    if (notes) {
+      const info = updateInfo();
+      setText(notes, info && info.notes ? info.notes : '—');
+      if (info && info.notes && notes.title !== info.notes) notes.title = info.notes;
     }
   }
 
@@ -1160,6 +1195,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       saveUpdateState({
         at: Date.now(), latest: keep, status: result.status, error: null, via,
       });
+      if (versionNewer(keep, VERSION)
+        && (!previous || previous.notesVersion !== keep)) {
+        void fetchReleaseNotes(keep);
+      }
       noteFlight('update', `v${result.version} via ${result.via}${versionNewer(keep, VERSION) ? ' (newer)' : ''}`);
       if (versionNewer(keep, VERSION)
         && (!previous || !previous.latest || versionNewer(keep, previous.latest))
@@ -17223,6 +17262,7 @@ function dayCurveAt(at = Date.now()) {
       cfgNote: pick('[data-field="cfgNote"]'),
       up: pick('[data-field="up"]'),
       upInfo: pick('[data-field="upInfo"]'),
+      upNotes: pick('[data-field="upNotes"]'),
       upAuto: pick('[data-field="upAuto"]'),
       updateAuto: pick('[data-update-toggle="auto"]'),
       updateCancel: pick('[data-act="updateCancel"]'),
@@ -21257,6 +21297,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="card-h"><span class="card-t">Updates</span><span class="card-s">GitHub releases</span></div>
                 <div class="rows">
                   <div class="row" title="Last public update check: the last result, its error and the next retry"><span>check</span><b data-field="upInfo">—</b></div>
+                  <div class="row" title="The first line of the latest release notes"><span>new</span><b class="up-notes" data-field="upNotes">—</b></div>
                   <button class="row up-auto-row" type="button" data-act="updateCancel" title="Auto-update is counting down. Click the row to hand the release to the installer now, or press Escape to cancel; the badge stays so you can install later"><span>install</span><b data-field="upAuto">—</b></button>
                 </div>
                 <div class="set-row">

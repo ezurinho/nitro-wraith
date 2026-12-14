@@ -544,6 +544,7 @@
                 <div class="card-h"><span class="card-t">Updates</span><span class="card-s">GitHub releases</span></div>
                 <div class="rows">
                   <div class="row" title="Last public update check: the last result, its error and the next retry"><span>check</span><b data-field="upInfo">—</b></div>
+                  <div class="row" title="The first line of the latest release notes"><span>new</span><b class="up-notes" data-field="upNotes">—</b></div>
                   <button class="row up-auto-row" type="button" data-act="updateCancel" title="Auto-update is counting down. Click the row to hand the release to the installer now, or press Escape to cancel; the badge stays so you can install later"><span>install</span><b data-field="upAuto">—</b></button>
                 </div>
                 <div class="set-row">
