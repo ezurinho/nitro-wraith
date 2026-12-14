@@ -94,7 +94,7 @@
                 <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race. The change compares the last seven days with the seven before. Best is the busiest saved day.">
                   <div class="race-cell"><b data-field="racesToday">0</b><span>today</span></div>
                   <div class="race-cell"><b data-field="racesWeek">0</b><span>7 days<b data-field="racesWeekTrend"></b></span></div>
-                  <div class="race-cell"><b data-field="racesStreak">0</b><span>day streak</span></div>
+                  <div class="race-cell"><b data-field="racesStreak">0</b><span>streak</span></div>
                   <div class="race-cell"><b data-field="racesBest">0</b><span>best</span></div>
                 </div>
                 <div class="goal-strip" data-field="goalStrip" hidden>
@@ -112,6 +112,11 @@
                     <span class="best-k">on target · 7 days</span>
                     <b data-field="targetPct">—</b>
                     <span class="best-n" data-field="targetNote">races</span>
+                  </div>
+                  <div class="target-run" data-field="targetRunLine" hidden>
+                    <span class="best-k">target run</span>
+                    <b data-field="targetRun">—</b>
+                    <span class="best-n" data-field="targetRunNote">in a row</span>
                   </div>
                 </div>
                 <div class="form-strip" data-field="formWrap" hidden>

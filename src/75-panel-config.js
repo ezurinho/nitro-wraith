@@ -229,6 +229,16 @@
     };
   }
 
+  // The history row of the setup score. It counts saved races, not today's: a
+  // morning before the first race still has a week of rows, and that is a pass,
+  // not "no saved races yet". Pure, so the test can read the words.
+  function historyRowText(saved, best, week, run) {
+    const count = Number(saved) || 0;
+    if (count < 1) return 'no saved races yet';
+    return `${count} saved${best ? ` · best ${best.wpm} wpm` : ' · none today'}`
+      + `${week ? ` · ${week.pct}% on target` : ''}${run ? ` · run ${run.run}` : ''}`;
+  }
+
   // Live values for the setup score. The strip, the Health center and the
   // garage row read this one result. It reads local state only; it never calls
   // the network.
@@ -246,9 +256,12 @@
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
     const best = bestToday(raceHistory);
     const week = weekTargets(raceHistory);
-    const historyText = best
-      ? `${raceHistory.length} saved · best ${best.wpm} wpm${week ? ` · ${week.pct}% on target` : ''}`
-      : 'no saved races yet';
+    const run = targetRun(raceHistory);
+    // The row is about saved races, not about today: a morning with no race yet
+    // still has a week of rows, and calling that "no saved races yet" was false.
+    const saved = raceHistory.length;
+    const historyOk = saved > 0;
+    const historyText = historyRowText(saved, best, week, run);
     return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
@@ -265,7 +278,7 @@
       claimText: !claimOn ? 'off'
         : claimFailed ? 'on · last attempt failed; retry later'
           : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
-      historyOk: Boolean(best),
+      historyOk,
       historyText,
     });
   }
