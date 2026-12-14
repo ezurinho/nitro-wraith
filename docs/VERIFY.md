@@ -55,6 +55,17 @@ Live fact. The screenshot `docs/screenshots/panel-race-number.png` shows the
 three cells, the daily goal, the number, target and state in one read. It was
 captured from the 8.14.278 preview with a goal of 20 and 7 races today.
 
+## Panel fit
+
+1. Run `npm run test:fit` with Chromium. It loads the real userscript on the local race fixture at 1920x1080, 1366x768 and 360x800.
+2. The test measures the panel against the race card, the race number and the Race Now button. It fails if any overlap area is more than zero, if the panel is not folded at the expected width, or if the page scrolls sideways.
+
+Pass: zero overlap at all three widths. At 1920 the panel is full. At 1366 it is full in the right rail. At 360 the garage panel is folded to a 49 px header and the race card ends above it. The race number `#129` is visible at every width.
+
+Not tested: `nitrotype.com` itself. Cloudflare returned the challenge page to an automated Chromium load. The fixture uses the same panel and a plain race card, not the live site. A signed-in race was not run.
+
+The captures are `docs/screenshots/site-1920x1080.png`, `site-1366x768.png` and `site-360x800.png`.
+
 ## Daily goal
 
 1. Open the garage. Click the `today` goal row until it says `20`.

@@ -1,7 +1,26 @@
 <!doctype html>
 <html>
 <head><meta charset="utf-8"><title>race</title></head>
-<body style="margin:0;background:#0b0b0b;min-height:900px">
+<body style="margin:0;background:#f4f1e8;color:#1c211d;min-height:900px;font-family:system-ui,sans-serif">
+<style>
+  .mock-top { height: 56px; border-bottom: 1px solid #cfc8b8; display: flex; align-items: center; padding: 0 24px; font: 700 13px/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #2f6b4f; }
+  .mock-wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .mock-card { max-width: 860px; margin: 28px auto; border: 1px solid #cfc8b8; background: #fffdf7; padding: 24px; }
+  .mock-card h1 { margin: 0 0 6px; font: 600 28px/1.2 Georgia, serif; }
+  .mock-card p { margin: 0; color: #656b62; font-size: 13px; }
+  .mock-track { height: 220px; margin: 18px 0; border: 1px solid #cfc8b8; background: #e9e4d8; display: grid; place-items: center; color: #656b62; font-size: 13px; }
+  .mock-start { min-height: 44px; padding: 0 22px; border: 1px solid #2f6b4f; background: #2f6b4f; color: #fff; font: 700 13px/1 system-ui, sans-serif; }
+  @media (max-width: 600px) { .mock-top { padding: 0 14px; } .mock-wrap { padding: 12px; } .mock-card { margin: 10px auto; padding: 16px; } .mock-track { height: 180px; } }
+</style>
+<div class="mock-top">Nitro Type practice</div>
+<div class="mock-wrap">
+  <main class="mock-card" id="demo-game">
+    <h1>Race <span id="demo-number" style="font:700 16px/1 system-ui,sans-serif;color:#2f6b4f">#129</span></h1>
+    <p>One track. One start button.</p>
+    <div class="mock-track">race track</div>
+    <button class="mock-start" id="demo-start" type="button">Race Now</button>
+  </main>
+</div>
 <div id="app"></div>
 <script>
   // Datos sembrados: dos sesiones cerradas (una con comas y comillas en el

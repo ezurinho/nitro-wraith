@@ -2058,9 +2058,10 @@
 
     function buildGaragePanel() {
       registerThemeProperties();
+      installDock();
       const host = document.createElement('div');
       host.id = QPANEL_ID;
-      host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000;';
+      host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483000;';
       const root = host.attachShadow({ mode: 'open' });
       root.innerHTML = garagePanelHtml(panelTheme);
       document.body.appendChild(host);
@@ -2372,6 +2373,10 @@
       });
 
       qpanel = refs;
+      // At phone widths start folded: the header is the whole overlay.
+      if (disk.get(KEYS.garageFolded) == null && window.innerWidth < 600) {
+        applyGarageFold(true);
+      }
       // When returning to the tab a read is forced: the heartbeat may have
       // state slowed in the background and the social counters must not
       // gone stale right when the user is looking.
