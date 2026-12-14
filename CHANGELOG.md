@@ -7,6 +7,10 @@
 - Keep the three counts on tabular figures and the labels short, so the strip fits at 300 px.
 - Add the goal percent to the pure goal rule and test it. The live harness checks 7/20 and the reached state.
 - Update the docs capture from 8.14.275 to 8.14.278.
+- Dock the panel in a 338 px right rail at 900 px and wider. The site content reflows left. The panel no longer covers the race, the race number or Race Now at 1920, 1366 or 360 px.
+- Start the race panel folded under 1500 px and the garage panel folded under 600 px. At 360 px the bar is 49 px high and the page keeps 64 px clear at the bottom.
+- Keep the race number in the header in every state; it reads `#0` at idle and never hides.
+- Add three Chromium captures and `npm run test:fit`, which fails on any overlap at the three widths.
 
 ## 8.14.277 — 2026-12-13
 

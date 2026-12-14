@@ -446,8 +446,8 @@
         .sub b { color: var(--acc); font-weight: 700; }
         /* Race number in the header: the same number as the Live fact, visible
            when the panel is folded. Flat fill, one pixel border. */
-        .race-badge { flex: none; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: rgba(255, 255, 255, .04); font: 800 10px/1 var(--font-ui); letter-spacing: .04em; }
-        .panel[data-collapsed="true"] .race-badge { padding: 3px 5px; font-size: 9px; }
+        .race-badge { flex: none; min-width: 38px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--bg-hi); font: 800 10.5px/1 var(--font-ui); letter-spacing: .03em; text-align: center; }
+        .panel[data-collapsed="true"] .race-badge { padding: 4px 5px; font-size: 10px; }
 
         .who { display: none; }
         .ghlink { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 7px; text-decoration: none; font: 800 9px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--acc-2); background: var(--acc-dim); border: 1px solid var(--line-strong); transition: color .15s ease, background .15s ease, border-color .15s ease; }

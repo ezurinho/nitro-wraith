@@ -14,6 +14,10 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 - Keep the three counts on tabular figures and the labels short, so the strip fits at 300 px.
 - Add the goal percent to the pure goal rule and test it. The live harness checks 7/20 and the reached state.
 - Update the docs capture from 8.14.275 to 8.14.278.
+- Dock the panel in a 338 px right rail at 900 px and wider. The site content reflows left. The panel no longer covers the race, the race number or Race Now at 1920, 1366 or 360 px.
+- Start the race panel folded under 1500 px and the garage panel folded under 600 px. At 360 px the bar is 49 px high and the page keeps 64 px clear at the bottom.
+- Keep the race number in the header in every state; it reads `#0` at idle and never hides.
+- Add three Chromium captures and `npm run test:fit`, which fails on any overlap at the three widths.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -22,7 +26,7 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [nitro-wraith.user.js](https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js) and confirm the install.
-3. Open Nitro Type and sign in. The race panel appears in the bottom-left; the garage queue appears in the bottom-right.
+3. Open Nitro Type and sign in. The panel docks in a right rail. At 1500 px and narrower the race panel starts folded; at 600 px and narrower the garage panel starts folded.
 
 The release carries only `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe` to install: Tampermonkey updates the script from the meta file. Verify the files with `SHA256SUMS.txt` before you install them.
 
@@ -52,7 +56,17 @@ The default skin is Paper: a warm white card with dark ink, no glow and no gradi
 
 The live number sits on a solid card. Its text uses the theme ink and a bold weight, so it stays readable over the race page.
 
-The header carries the race number (`#N`) next to the title. It stays there when the panel is folded, so the number is never behind the fold. The Live view repeats it in the five-fact row.
+The header carries the race number (`#N`) next to the title. It stays there when the panel is folded, so the number is never behind the fold. The Live view repeats it in the five-fact row. The badge is never hidden: at idle it reads `#0`.
+
+## Site fit
+
+The panel reserves a 338 px rail on the right at 900 px and wider. The site content reflows into the space that is left. Under 1500 px the race panel starts folded; under 600 px the garage panel starts folded, so only a 49 px header sits over the page. The page keeps 64 px clear at the bottom.
+
+| 1920x1080 | 1366x768 | 360x800 |
+|---|---|---|
+| ![panel at 1920](docs/screenshots/site-1920x1080.png) | ![panel at 1366](docs/screenshots/site-1366x768.png) | ![panel at 360](docs/screenshots/site-360x800.png) |
+
+The fit test loads the real userscript in Chromium at the three widths and fails if the panel overlaps the race card, the race number or Race Now. Run `npm run test:fit`.
 
 TUNE has an Auto sticker switch and a key from 1 to 8. When both are on, one sticker key is pressed during the countdown. It goes before GO and only once per race. If no sticker is equipped, it does nothing.
 

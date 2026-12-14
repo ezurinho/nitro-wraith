@@ -12616,6 +12616,21 @@ function dayCurveAt(at = Date.now()) {
     if (el && el.textContent !== value) el.textContent = value;
   }
 
+  // Keep a 338 px rail on the right for the panel. The site content reflows to
+  // the left of the rail, so the panel does not cover the race or the start
+  // button. Under 600 px the rail becomes a 64 px strip at the bottom.
+  function installDock() {
+    const html = document.documentElement;
+    if (!html) return;
+    html.classList.add('nta-dock');
+    if (document.getElementById('nta-dock-style')) return;
+    const style = document.createElement('style');
+    style.id = 'nta-dock-style';
+    style.textContent = 'html.nta-dock body{padding-right:338px!important;box-sizing:border-box!important}' +
+      '@media(max-width:599px){html.nta-dock body{padding-right:0!important;padding-bottom:64px!important}}';
+    (document.head || html).appendChild(style);
+  }
+
   // Live figure titles were rewritten four times per second even when the text
   // was the same. The expando lives on the node, so a new panel starts without
   // a cache and does not inherit values from the previous one.
@@ -15678,8 +15693,8 @@ function dayCurveAt(at = Date.now()) {
         .sub b { color: var(--acc); font-weight: 700; }
         /* Race number in the header: the same number as the Live fact, visible
            when the panel is folded. Flat fill, one pixel border. */
-        .race-badge { flex: none; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: rgba(255, 255, 255, .04); font: 800 10px/1 var(--font-ui); letter-spacing: .04em; }
-        .panel[data-collapsed="true"] .race-badge { padding: 3px 5px; font-size: 9px; }
+        .race-badge { flex: none; min-width: 38px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--bg-hi); font: 800 10.5px/1 var(--font-ui); letter-spacing: .03em; text-align: center; }
+        .panel[data-collapsed="true"] .race-badge { padding: 4px 5px; font-size: 10px; }
 
         .who { display: none; }
         .ghlink { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 7px; text-decoration: none; font: 800 9px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--acc-2); background: var(--acc-dim); border: 1px solid var(--line-strong); transition: color .15s ease, background .15s ease, border-color .15s ease; }
@@ -17606,10 +17621,11 @@ function dayCurveAt(at = Date.now()) {
     panel.updateHealthAt = 0;
 
     registerThemeProperties();
+    installDock();
 
     const host = document.createElement('div');
     host.id = PANEL_ID;
-    host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483000;';
+    host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483000;';
 
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = panelHtml();
@@ -17876,7 +17892,14 @@ function dayCurveAt(at = Date.now()) {
         setActiveOn(!session.activeOn);
       });
     }
+    // On a narrow screen the full panel covers the race. Start folded so only
+    // the header and the race number sit over the page. A saved choice wins.
+    const realSite = /(^|\.)nitrotype\.com$/.test(location.hostname);
+    const autoCollapse = realSite && window.innerWidth < 1500
+      && disk.get(KEYS.panelCollapsed) == null;
     setupPanelActions(shadow);
+    if (autoCollapse) applyCollapsed(true);
+
     renderLivePasses();
 
     // The rail remembers the last view, and the position: open Tune and return
@@ -19494,8 +19517,10 @@ function dayCurveAt(at = Date.now()) {
     const raceText = raceBadgeText(session.races, session.typing, session.endedAt);
     setText(panel.refs.factRaces, raceText || '#0');
     if (panel.refs.headRaces) {
-      setText(panel.refs.headRaces, raceText);
-      setDisplay(panel.refs.headRaces, Boolean(raceText));
+      // The race number is the one fact that must stay readable when the panel
+      // folds. It is never hidden: at idle it says #0.
+      setText(panel.refs.headRaces, raceText || '#0');
+      setDisplay(panel.refs.headRaces, true);
     }
     setText(panel.refs.factState, runState);
     // The two big numbers pulse when they really change (integer part), which is
@@ -20760,7 +20785,7 @@ function dayCurveAt(at = Date.now()) {
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="paper">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -24502,9 +24527,10 @@ function garagePanelHtml(panelTheme) {
 
     function buildGaragePanel() {
       registerThemeProperties();
+      installDock();
       const host = document.createElement('div');
       host.id = QPANEL_ID;
-      host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000;';
+      host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483000;';
       const root = host.attachShadow({ mode: 'open' });
       root.innerHTML = garagePanelHtml(panelTheme);
       document.body.appendChild(host);
@@ -24816,6 +24842,10 @@ function garagePanelHtml(panelTheme) {
       });
 
       qpanel = refs;
+      // At phone widths start folded: the header is the whole overlay.
+      if (disk.get(KEYS.garageFolded) == null && window.innerWidth < 600) {
+        applyGarageFold(true);
+      }
       // When returning to the tab a read is forced: the heartbeat may have
       // state slowed in the background and the social counters must not
       // gone stale right when the user is looking.

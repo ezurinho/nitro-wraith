@@ -44,7 +44,11 @@ function launchBrowser({ headful = false } = {}) {
 
 async function openRacePage(browser, url, { text = 0 } = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.addInitScript(() => localStorage.setItem('nta:paceTrace', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('nta:paceTrace', '1');
+    // The bank proves the full panel. The real site folds itself under 1500 px.
+    localStorage.setItem('autoTyperPanelCollapsed', '0');
+  });
   await page.goto(`${url}?text=${text}`, { waitUntil: 'load' });
   await page.waitForFunction(
     () => window.__ntaDebug && window.__ntaDebug.raceOnce,

@@ -108,8 +108,10 @@
     const raceText = raceBadgeText(session.races, session.typing, session.endedAt);
     setText(panel.refs.factRaces, raceText || '#0');
     if (panel.refs.headRaces) {
-      setText(panel.refs.headRaces, raceText);
-      setDisplay(panel.refs.headRaces, Boolean(raceText));
+      // The race number is the one fact that must stay readable when the panel
+      // folds. It is never hidden: at idle it says #0.
+      setText(panel.refs.headRaces, raceText || '#0');
+      setDisplay(panel.refs.headRaces, true);
     }
     setText(panel.refs.factState, runState);
     // The two big numbers pulse when they really change (integer part), which is
