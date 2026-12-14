@@ -172,3 +172,36 @@ Not tested in round 55:
   race fixture and the live harness.
 - A live GitHub Actions run for this tag. The repository showed no workflow
   runs for the 8.14.279 push; wait for the owner's release check.
+
+## Best today (8.14.281)
+
+1. Run one race today. The Live view shows one flat line under the daily goal:
+   `best today`, the best WPM of the day and `+N vs target`, `-N vs target` or
+   `on target`.
+2. The gap uses the target of the race that set the best, not the current
+   target.
+3. A day without a race hides the line. A disqualification does not set it.
+4. Press the setup strip. The Health center names seven facts, including
+   `history 12 saved · best 204 wpm`. With no saved race the row says
+   `no saved races yet` and the score drops by one.
+5. The line is flat: a one-pixel top rule, tabular figures, no gradient and no
+   shadow. It is inside the 356 px card; the folded 360 px header hides it.
+
+The pure rule is `bestToday` and `bestGapText` in `src/32-history.js`. The test
+`tests/unit/setup-check.test.js` checks a row from another day, a row without a
+WPM, the empty day, the gap words, the seven-fact doctor and the shipped
+markup.
+
+## Panel fit result (round 56)
+
+`npm run test:fit` ran with Chromium at 1920x1080, 1366x768 and 360x800 on
+2026-12-14:
+
+- 1920: `ok`, panel 356 px at the right rail, zero overlap.
+- 1366: `ok`, panel folded to 59 px, zero overlap.
+- 360: `ok`, panel folded to 59 px, page `scrollWidth` 360, zero overlap.
+- Result line: `site fit: 1920, 1366 and 360 pass`.
+
+The captures are `docs/screenshots/site-1920x1080.png`,
+`site-1366x768.png` and `site-360x800.png`. The test uses the local fixture;
+a signed-in race on `nitrotype.com` was not run.

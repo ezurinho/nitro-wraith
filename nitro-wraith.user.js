@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.280
+// @version      8.14.281
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.280';
+  const VERSION = '8.14.281';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -5458,6 +5458,38 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function dailyRacesNow() {
     return dailyRaceCounts(readDailyRaces(), new Date());
+  }
+
+  // Best measured race of the local day, with the target of that same race.
+  // Pure: the Live line, the doctor and the test read one rule. A row from
+  // another day, or a row without a WPM, is not a best.
+  function bestToday(rows, at = Date.now()) {
+    if (!Array.isArray(rows)) return null;
+    const key = dayKey(new Date(at));
+    let best = null;
+    for (const row of rows) {
+      const wpm = Number(row && row.wpm);
+      if (!Number.isFinite(wpm) || wpm <= 0) continue;
+      if (!row.at || dayKey(new Date(row.at)) !== key) continue;
+      if (!best || wpm > best.wpm) {
+        best = {
+          wpm: Math.round(wpm * 10) / 10,
+          target: Math.round(Number(row.target) || 0),
+          acc: Math.round(Number(row.acc) || 0),
+          at: row.at,
+        };
+      }
+    }
+    return best;
+  }
+
+  // The words under the best number. The gap always names its comparison.
+  function bestGapText(best) {
+    if (!best) return '';
+    if (!best.target) return 'wpm · no target';
+    const delta = Math.round(best.wpm - best.target);
+    if (delta === 0) return 'wpm · on target';
+    return `wpm · ${delta > 0 ? '+' : ''}${delta} vs target`;
   }
 
   function loadHistory() {
@@ -12884,6 +12916,11 @@ function dayCurveAt(at = Date.now()) {
         ok: input.claimOk !== false,
         detail: input.claimText || 'on · no claim yet',
       },
+      {
+        key: 'history',
+        ok: input.historyOk !== false,
+        detail: input.historyText || 'no saved races yet',
+      },
     ];
     const failed = rows.filter((row) => !row.ok);
     const passed = rows.length - failed.length;
@@ -12915,6 +12952,10 @@ function dayCurveAt(at = Date.now()) {
     const claimOn = CONFIG.mysteryBox.enabled === true;
     const claimFailed = claimOn && boxFail > boxLast
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
+    const best = bestToday(raceHistory);
+    const historyText = best
+      ? `${raceHistory.length} saved · best ${best.wpm} wpm`
+      : 'no saved races yet';
     return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
@@ -12931,6 +12972,8 @@ function dayCurveAt(at = Date.now()) {
       claimText: !claimOn ? 'off'
         : claimFailed ? 'on · last attempt failed; retry later'
           : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
+      historyOk: Boolean(best),
+      historyText,
     });
   }
 
@@ -16816,6 +16859,13 @@ function dayCurveAt(at = Date.now()) {
         .goal-fill { display: block; width: 100%; height: 100%; background: var(--acc); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s linear; }
         .goal-note { margin-top: 4px; font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
         .goal-strip[data-done="1"] .goal-note { color: var(--acc-2); }
+        /* Best race of the local day: one flat row, direct labels, no colour
+         * as the only signal. It is hidden until the day has a race. */
+        .best-line { display: flex; align-items: baseline; gap: 6px; margin: -3px 2px 9px; padding-top: 6px; border-top: 1px solid var(--line); }
+        .best-line[hidden] { display: none !important; }
+        .best-k { font: 700 9px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+        .best-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .best-n { font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
 
         /* One screen, one card: the rest of the old telemetry is for the tabs. */
         .v-stats .view-head,
@@ -17063,6 +17113,9 @@ function dayCurveAt(at = Date.now()) {
       goalText: pick('[data-field="goalText"]'),
       goalFill: pick('[data-field="goalFill"]'),
       goalNote: pick('[data-field="goalNote"]'),
+      bestLine: pick('[data-field="bestLine"]'),
+      bestWpm: pick('[data-field="bestWpm"]'),
+      bestNote: pick('[data-field="bestNote"]'),
       factTarget: pick('[data-field="factTarget"]'),
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
@@ -19389,6 +19442,21 @@ function dayCurveAt(at = Date.now()) {
         if (strip.getAttribute('aria-label') !== label) strip.setAttribute('aria-label', label);
       }
     }
+    // Best race today: one flat line under the goal. The gap names the target
+    // of that same race, so the number is never compared with a moving value.
+    if (panel.refs.bestLine) {
+      const best = bestToday(raceHistory);
+      setHidden(panel.refs.bestLine, !best);
+      if (best) {
+        setText(panel.refs.bestWpm, String(best.wpm));
+        const note = bestGapText(best);
+        setText(panel.refs.bestNote, note);
+        const label = `Best today: ${best.wpm} ${note}.`;
+        if (panel.refs.bestLine.getAttribute('aria-label') !== label) {
+          panel.refs.bestLine.setAttribute('aria-label', label);
+        }
+      }
+    }
   }
 
   function paintPanelLimits() {
@@ -20900,7 +20968,7 @@ function dayCurveAt(at = Date.now()) {
           <span class="mode" role="status" aria-live="polite" title="Always AUTO: the bot starts by itself. Stop stops it; it comes back on the next garage visit.">AUTO</span>
           <span class="cap" data-field="cap" title="Hard ceiling: no race is ever allowed above this WPM">≤ 120 wpm</span>
         </div>
-        <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel and box. The score and the first failed fact show here.">
+        <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel, box and history. The score and the first failed fact show here.">
           <i class="setup-dot" aria-hidden="true"></i>
           <span class="setup-word">setup</span>
           <b data-field="setupScore">—</b>
@@ -20967,6 +21035,11 @@ function dayCurveAt(at = Date.now()) {
                   <div class="goal-head"><span>today goal</span><b data-field="goalText">—</b></div>
                   <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
                   <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
+                </div>
+                <div class="best-line" data-field="bestLine" hidden>
+                  <span class="best-k">best today</span>
+                  <b data-field="bestWpm">—</b>
+                  <span class="best-n" data-field="bestNote">wpm</span>
                 </div>
                 <div class="form-strip" data-field="formWrap" hidden>
                   <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
@@ -21111,7 +21184,7 @@ function dayCurveAt(at = Date.now()) {
                     <div class="row" title="Page Lifecycle freezes recorded in this browser"><span>freezes</span><b data-field="healthFreeze">—</b></div>
                   </div>
                   <div class="cfg-note" data-field="healthNote" role="status" aria-live="polite">One place to see what needs attention.</div>
-                  <button class="act" type="button" data-act="setup-check" title="Check this setup now: account calibration, update state, AFK gate, storage and claim state. The result names the cause.">check my setup</button>
+                  <button class="act" type="button" data-act="setup-check" title="Check this setup now: account calibration, update state, AFK gate, storage, claim state and saved history. The result names the cause.">check my setup</button>
                   <button class="act" type="button" data-act="report" title="Copy the full diagnostic report, including the recent flight recorder, to paste when something is off">copy report</button>
                 </div>
                 </div>
@@ -25290,7 +25363,7 @@ function garagePanelHtml(panelTheme) {
           ? 'Automation runs by itself (always AUTO). To stop it, use Stop / Esc in the race.'
           : 'Waiting; it starts again by itself. There is no off switch: the mode is always AUTO.'));
       setText(qpanel.state, social ? 'read-only' : garageStateText());
-      // Setup score: the same six facts as the race panel and Check my setup.
+      // Setup score: the same seven facts as the race panel and Check my setup.
       // It reads local state only and names the first failed fact in the title.
       const garageSetupUp = updateHealth();
       const garageSetupKeep = keepAliveInfo();

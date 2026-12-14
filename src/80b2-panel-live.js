@@ -570,5 +570,20 @@
         if (strip.getAttribute('aria-label') !== label) strip.setAttribute('aria-label', label);
       }
     }
+    // Best race today: one flat line under the goal. The gap names the target
+    // of that same race, so the number is never compared with a moving value.
+    if (panel.refs.bestLine) {
+      const best = bestToday(raceHistory);
+      setHidden(panel.refs.bestLine, !best);
+      if (best) {
+        setText(panel.refs.bestWpm, String(best.wpm));
+        const note = bestGapText(best);
+        setText(panel.refs.bestNote, note);
+        const label = `Best today: ${best.wpm} ${note}.`;
+        if (panel.refs.bestLine.getAttribute('aria-label') !== label) {
+          panel.refs.bestLine.setAttribute('aria-label', label);
+        }
+      }
+    }
   }
 

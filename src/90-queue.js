@@ -2686,7 +2686,7 @@
           ? 'Automation runs by itself (always AUTO). To stop it, use Stop / Esc in the race.'
           : 'Waiting; it starts again by itself. There is no off switch: the mode is always AUTO.'));
       setText(qpanel.state, social ? 'read-only' : garageStateText());
-      // Setup score: the same six facts as the race panel and Check my setup.
+      // Setup score: the same seven facts as the race panel and Check my setup.
       // It reads local state only and names the first failed fact in the title.
       const garageSetupUp = updateHealth();
       const garageSetupKeep = keepAliveInfo();

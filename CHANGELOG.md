@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.14.281 — 2026-12-14
+
+- Add a flat **Best today** line under the daily goal. It shows the best measured WPM of the local day and the gap to that race's own target in words (`+8 vs target`). A day without a race hides the line.
+- Add a `history` row to **Check my setup**. It names the saved race count and the best of today; no saved race is a warning, not a pass.
+- Keep the line flat: one-pixel rule, tabular number, no gradient and no shadow. The folded 360 px header still hides it.
+- Run `npm run test:fit` at 1920, 1366 and 360 and record the result in docs/VERIFY.md.
+- Add tests for the best rule, the gap words, the doctor row and the shipped markup.
+
 ## 8.14.280 — 2026-12-14
 
 - Add a flat setup score strip to the race panel. It reads the same six facts as Check my setup, shows the score and the first failed fact in text, and runs the doctor when pressed. It hides when the panel is folded.
