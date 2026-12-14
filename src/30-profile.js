@@ -210,7 +210,7 @@
   // Panel themes. The order matches the TUNE grid and the first one is painted
   // on a new install. Carbon is the dark base skin, so a new install opens
   // dark; paper stays one click away in the TUNE grid.
-  const THEMES = ['carbon', 'paper', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
+  const THEMES = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb', 'paper'];
   const THEME_LABELS = {
     paper: 'Paper',
     carbon: 'Carbon',
