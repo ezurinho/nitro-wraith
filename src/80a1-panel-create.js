@@ -279,12 +279,17 @@
       });
     }
     // On a narrow screen the full panel covers the race. Start folded so only
-    // the header and the race number sit over the page. A saved choice wins.
+    // the header and the race number sit over the page. A saved choice wins,
+    // but the automatic start is not saved: the race iframe is narrower than
+    // the page, so it must read the top window width and let a later wide
+    // window open the panel again.
     const realSite = /(^|\.)nitrotype\.com$/.test(location.hostname);
-    const autoCollapse = realSite && window.innerWidth < 1500
+    let viewWidth = window.innerWidth;
+    try { viewWidth = window.top.innerWidth || viewWidth; } catch { /* cross-origin frame */ }
+    const autoCollapse = realSite && viewWidth < 1500
       && disk.get(KEYS.panelCollapsed) == null;
     setupPanelActions(shadow);
-    if (autoCollapse) applyCollapsed(true);
+    if (autoCollapse) applyCollapsed(true, { persist: false });
 
     renderLivePasses();
 

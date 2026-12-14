@@ -42,7 +42,7 @@ test('the panel paints a solid background and cannot blend with the page', () =>
   if (!/\.hg\s*\{[^}]*background:\s*#0b120e/i.test(css)) throw new Error('card background');
   const live = /\.v-stats \.hg-live b\s*\{([^}]*)\}/i.exec(css);
   if (!live) throw new Error('live number rule');
-  if (!/font-size:\s*34px/i.test(live[1])) throw new Error('live number size');
+  if (!/font-size:\s*40px/i.test(live[1])) throw new Error('live number size');
   if (!/font-weight:\s*800/i.test(live[1])) throw new Error('live number weight');
   if (!/color:\s*var\(--ink\)/i.test(live[1])) throw new Error('live number ink');
   if (!/\.v-stats \.hg-acc b/i.test(css)) throw new Error('accuracy number rule');

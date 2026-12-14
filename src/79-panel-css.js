@@ -79,13 +79,13 @@
           background: #070b09;
           display: flex;
           flex-direction: column;
-          width: 322px;
+          width: 356px;
           max-width: calc(100vw - 32px);
           max-height: calc(100vh - 32px);
           color: var(--ink);
           border: 1px solid var(--line-strong);
           border-radius: 13px;
-          font: 12px/1.4 var(--font-mono);
+          font: 12.5px/1.4 var(--font-mono);
           -webkit-font-smoothing: antialiased;
           user-select: none;
           animation: nt-boot .42s cubic-bezier(.2, .9, .25, 1) both;
@@ -111,9 +111,9 @@
           border-bottom: 2px solid var(--dim);
         }
         .made {
-          padding: 7px 11px 0;
+          padding: 8px 12px 0;
           text-align: right;
-          font: 600 9px/1.2 var(--font-ui);
+          font: 600 11px/1.2 var(--font-ui);
           letter-spacing: .04em;
           color: var(--dim-2);
         }
@@ -441,13 +441,13 @@
         @keyframes nt-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
 
         .brand { flex: 1 1 auto; min-width: 0; }
-        .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 12.5px/1.15 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--ink);  }
-        .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; font: 600 9px/1 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--dim-2); }
+        .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 14px/1.15 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--ink);  }
+        .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; font: 600 10.5px/1 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--dim-2); }
         .sub b { color: var(--acc); font-weight: 700; }
         /* Race number in the header: the same number as the Live fact, visible
            when the panel is folded. Flat fill, one pixel border. */
-        .race-badge { flex: none; min-width: 38px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--bg-hi); font: 800 10.5px/1 var(--font-ui); letter-spacing: .03em; text-align: center; }
-        .panel[data-collapsed="true"] .race-badge { padding: 4px 5px; font-size: 10px; }
+        .race-badge { flex: none; min-width: 42px; padding: 5px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--bg-hi); font: 800 12px/1 var(--font-ui); letter-spacing: .03em; text-align: center; }
+        .panel[data-collapsed="true"] .race-badge { padding: 4px 5px; font-size: 11px; }
 
         .who { display: none; }
         .ghlink { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 7px; text-decoration: none; font: 800 9px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--acc-2); background: var(--acc-dim); border: 1px solid var(--line-strong); transition: color .15s ease, background .15s ease, border-color .15s ease; }
@@ -1019,7 +1019,7 @@
          * The views stay the same; only the skin around them changes.
          */
         .panel {
-          width: 330px;
+          width: 356px;
           background: var(--bg-hi);
           border-radius: 12px;
           
@@ -1028,8 +1028,8 @@
         .head { gap: 7px; padding: 10px 11px 8px; }
         .mark { width: 27px; height: 27px; border-radius: 8px;  }
         .mark svg { width: 19px; height: 19px; filter: none; }
-        .title { font-size: 13px; letter-spacing: .1em;  }
-        .sub { margin-top: 3px; font-size: 9px; letter-spacing: .08em; color: var(--dim); }
+        .title { font-size: 15px; letter-spacing: .1em;  }
+        .sub { margin-top: 3px; font-size: 11px; letter-spacing: .08em; color: var(--dim); }
         .chips-row { flex-wrap: wrap; row-gap: 5px; padding: 0 11px 9px; }
         .pace, .mode, .cap { padding: 4px 7px; border-radius: 6px; font-size: 9px; letter-spacing: .08em; }
         .cap { flex: 0 1 auto; }
@@ -1364,8 +1364,8 @@
         .fact span {
           display: block;
           margin-top: 3px;
-          font: 400 9px/1.2 var(--font-ui);
-          letter-spacing: .08em;
+          font: 400 12px/1.2 var(--font-ui);
+          letter-spacing: .07em;
           text-transform: uppercase;
           color: var(--dim);
         }
@@ -1464,7 +1464,7 @@
         }
         .hg {
           min-width: 0;
-          padding: 8px 10px 9px;
+          padding: 10px 12px 11px;
           border: 1px solid rgba(255, 255, 255, .2);
           border-radius: 10px;
           background: #0b120e;
@@ -1481,14 +1481,14 @@
         }
         .hg span {
           display: block;
-          margin-top: 3px;
-          font: 700 9px/1 var(--font-ui);
-          letter-spacing: .11em;
+          margin-top: 5px;
+          font: 700 13px/1.1 var(--font-ui);
+          letter-spacing: .08em;
           text-transform: uppercase;
           color: var(--dim);
         }
         .hg-live { grid-column: 1 / -1; }
-        .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
+        .hg-live b { font-size: 44px; line-height: 1; font-weight: 800; color: #f4fff8; }
         /* Three counts, one row: the numbers share a baseline and the labels
          * sit under them. A 300 px panel still gives each cell about 90 px. */
         .races-line {
@@ -1506,16 +1506,16 @@
           flex-direction: column;
           gap: 2px;
           min-width: 0;
-          padding: 6px 7px;
+          padding: 8px 9px;
           background: var(--bg-hi);
         }
-        .race-cell b { font: 800 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .race-cell b { font: 800 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
         .race-cell span {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-          font: 700 9px/1.2 var(--font-ui);
-          letter-spacing: .08em;
+          font: 700 13px/1.2 var(--font-ui);
+          letter-spacing: .04em;
           text-transform: uppercase;
           color: var(--dim);
         }
@@ -1554,14 +1554,14 @@
         .v-stats .hero-grid .hg-band { display: none; }
         .v-stats .hg { border-color: var(--line); background: var(--bg-hi); }
         .v-stats .hg-live { grid-column: auto; }
-        .v-stats .hg-live b { font-size: 34px; font-weight: 800; color: var(--ink); line-height: 1; }
-        .v-stats .hg-acc b { font-size: 28px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+        .v-stats .hg-live b { font-size: 40px; font-weight: 800; color: var(--ink); line-height: 1; }
+        .v-stats .hg-acc b { font-size: 32px; font-weight: 800; color: var(--ink); line-height: 1.1; }
         .v-stats .live-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
-        .v-stats .live-facts .fact b { font-size: 17px; }
-        .v-stats .live-facts .fact span { font-size: 9px; }
+        .v-stats .live-facts .fact b { font-size: 18px; }
+        .v-stats .live-facts .fact span { font-size: 13px; }
         .v-stats .race-note {
           margin: 6px 2px 2px;
-          font: 500 11px/1.4 var(--font-ui);
+          font: 500 12px/1.4 var(--font-ui);
           color: var(--dim);
         }
         .v-stats .race-note[data-state="warn"] { color: #e0a33a; }

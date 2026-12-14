@@ -1,4 +1,4 @@
-  function applyCollapsed(collapsed) {
+  function applyCollapsed(collapsed, options = {}) {
     if (!panel.root) return;
 
     panel.root.dataset.collapsed = collapsed ? 'true' : 'false';
@@ -6,7 +6,14 @@
     setTitle(panel.refs.collapse, collapsed ? 'Expand' : 'Minimize');
     panel.refs.collapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     panel.refs.collapse.setAttribute('aria-label', collapsed ? 'Expand panel' : 'Collapse panel');
-    disk.set(KEYS.panelCollapsed, collapsed ? '1' : '0');
+    // The race number must stay readable in the folded header. The paint sets it
+    // at 4 Hz, but a panel created already folded could keep the HTML `hidden`
+    // attribute until the first paint; clear it here as well.
+    if (panel.refs.headRaces) {
+      panel.refs.headRaces.hidden = false;
+      panel.refs.headRaces.style.display = '';
+    }
+    if (options.persist !== false) disk.set(KEYS.panelCollapsed, collapsed ? '1' : '0');
   }
 
   // The mini-HUD sticks to the bottom edge while the panel is minimized.
@@ -235,6 +242,8 @@
         stopped: session.stopped,
         running: session.running,
         typing: session.typing,
+        wpm: Number(session.lastHudWpm) > 0 ? Math.round(Number(session.lastHudWpm)) : null,
+        acc: Number(session.lastHudAccuracy) > 0 ? Math.round(Number(session.lastHudAccuracy)) : null,
         breakUntil: session.breakUntil,
         chars: session.chars,
         standby: standbyActive(), // another copy holds the keyboard

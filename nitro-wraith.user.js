@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.278
+// @version      8.14.279
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.278';
+  const VERSION = '8.14.279';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -15326,13 +15326,13 @@ function dayCurveAt(at = Date.now()) {
           background: #070b09;
           display: flex;
           flex-direction: column;
-          width: 322px;
+          width: 356px;
           max-width: calc(100vw - 32px);
           max-height: calc(100vh - 32px);
           color: var(--ink);
           border: 1px solid var(--line-strong);
           border-radius: 13px;
-          font: 12px/1.4 var(--font-mono);
+          font: 12.5px/1.4 var(--font-mono);
           -webkit-font-smoothing: antialiased;
           user-select: none;
           animation: nt-boot .42s cubic-bezier(.2, .9, .25, 1) both;
@@ -15358,9 +15358,9 @@ function dayCurveAt(at = Date.now()) {
           border-bottom: 2px solid var(--dim);
         }
         .made {
-          padding: 7px 11px 0;
+          padding: 8px 12px 0;
           text-align: right;
-          font: 600 9px/1.2 var(--font-ui);
+          font: 600 11px/1.2 var(--font-ui);
           letter-spacing: .04em;
           color: var(--dim-2);
         }
@@ -15688,13 +15688,13 @@ function dayCurveAt(at = Date.now()) {
         @keyframes nt-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
 
         .brand { flex: 1 1 auto; min-width: 0; }
-        .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 12.5px/1.15 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--ink);  }
-        .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; font: 600 9px/1 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--dim-2); }
+        .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 14px/1.15 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--ink);  }
+        .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; font: 600 10.5px/1 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; color: var(--dim-2); }
         .sub b { color: var(--acc); font-weight: 700; }
         /* Race number in the header: the same number as the Live fact, visible
            when the panel is folded. Flat fill, one pixel border. */
-        .race-badge { flex: none; min-width: 38px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--bg-hi); font: 800 10.5px/1 var(--font-ui); letter-spacing: .03em; text-align: center; }
-        .panel[data-collapsed="true"] .race-badge { padding: 4px 5px; font-size: 10px; }
+        .race-badge { flex: none; min-width: 42px; padding: 5px 6px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); background: var(--bg-hi); font: 800 12px/1 var(--font-ui); letter-spacing: .03em; text-align: center; }
+        .panel[data-collapsed="true"] .race-badge { padding: 4px 5px; font-size: 11px; }
 
         .who { display: none; }
         .ghlink { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 7px; text-decoration: none; font: 800 9px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--acc-2); background: var(--acc-dim); border: 1px solid var(--line-strong); transition: color .15s ease, background .15s ease, border-color .15s ease; }
@@ -16266,7 +16266,7 @@ function dayCurveAt(at = Date.now()) {
          * The views stay the same; only the skin around them changes.
          */
         .panel {
-          width: 330px;
+          width: 356px;
           background: var(--bg-hi);
           border-radius: 12px;
           
@@ -16275,8 +16275,8 @@ function dayCurveAt(at = Date.now()) {
         .head { gap: 7px; padding: 10px 11px 8px; }
         .mark { width: 27px; height: 27px; border-radius: 8px;  }
         .mark svg { width: 19px; height: 19px; filter: none; }
-        .title { font-size: 13px; letter-spacing: .1em;  }
-        .sub { margin-top: 3px; font-size: 9px; letter-spacing: .08em; color: var(--dim); }
+        .title { font-size: 15px; letter-spacing: .1em;  }
+        .sub { margin-top: 3px; font-size: 11px; letter-spacing: .08em; color: var(--dim); }
         .chips-row { flex-wrap: wrap; row-gap: 5px; padding: 0 11px 9px; }
         .pace, .mode, .cap { padding: 4px 7px; border-radius: 6px; font-size: 9px; letter-spacing: .08em; }
         .cap { flex: 0 1 auto; }
@@ -16611,8 +16611,8 @@ function dayCurveAt(at = Date.now()) {
         .fact span {
           display: block;
           margin-top: 3px;
-          font: 400 9px/1.2 var(--font-ui);
-          letter-spacing: .08em;
+          font: 400 12px/1.2 var(--font-ui);
+          letter-spacing: .07em;
           text-transform: uppercase;
           color: var(--dim);
         }
@@ -16711,7 +16711,7 @@ function dayCurveAt(at = Date.now()) {
         }
         .hg {
           min-width: 0;
-          padding: 8px 10px 9px;
+          padding: 10px 12px 11px;
           border: 1px solid rgba(255, 255, 255, .2);
           border-radius: 10px;
           background: #0b120e;
@@ -16728,14 +16728,14 @@ function dayCurveAt(at = Date.now()) {
         }
         .hg span {
           display: block;
-          margin-top: 3px;
-          font: 700 9px/1 var(--font-ui);
-          letter-spacing: .11em;
+          margin-top: 5px;
+          font: 700 13px/1.1 var(--font-ui);
+          letter-spacing: .08em;
           text-transform: uppercase;
           color: var(--dim);
         }
         .hg-live { grid-column: 1 / -1; }
-        .hg-live b { font-size: 42px; line-height: 1; font-weight: 800; color: #f4fff8; }
+        .hg-live b { font-size: 44px; line-height: 1; font-weight: 800; color: #f4fff8; }
         /* Three counts, one row: the numbers share a baseline and the labels
          * sit under them. A 300 px panel still gives each cell about 90 px. */
         .races-line {
@@ -16753,16 +16753,16 @@ function dayCurveAt(at = Date.now()) {
           flex-direction: column;
           gap: 2px;
           min-width: 0;
-          padding: 6px 7px;
+          padding: 8px 9px;
           background: var(--bg-hi);
         }
-        .race-cell b { font: 800 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .race-cell b { font: 800 18px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
         .race-cell span {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-          font: 700 9px/1.2 var(--font-ui);
-          letter-spacing: .08em;
+          font: 700 13px/1.2 var(--font-ui);
+          letter-spacing: .04em;
           text-transform: uppercase;
           color: var(--dim);
         }
@@ -16801,14 +16801,14 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .hero-grid .hg-band { display: none; }
         .v-stats .hg { border-color: var(--line); background: var(--bg-hi); }
         .v-stats .hg-live { grid-column: auto; }
-        .v-stats .hg-live b { font-size: 34px; font-weight: 800; color: var(--ink); line-height: 1; }
-        .v-stats .hg-acc b { font-size: 28px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+        .v-stats .hg-live b { font-size: 40px; font-weight: 800; color: var(--ink); line-height: 1; }
+        .v-stats .hg-acc b { font-size: 32px; font-weight: 800; color: var(--ink); line-height: 1.1; }
         .v-stats .live-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
-        .v-stats .live-facts .fact b { font-size: 17px; }
-        .v-stats .live-facts .fact span { font-size: 9px; }
+        .v-stats .live-facts .fact b { font-size: 18px; }
+        .v-stats .live-facts .fact span { font-size: 13px; }
         .v-stats .race-note {
           margin: 6px 2px 2px;
-          font: 500 11px/1.4 var(--font-ui);
+          font: 500 12px/1.4 var(--font-ui);
           color: var(--dim);
         }
         .v-stats .race-note[data-state="warn"] { color: #e0a33a; }
@@ -16996,6 +16996,7 @@ function dayCurveAt(at = Date.now()) {
       live: pick('[data-field="live"]'),
       acc: pick('[data-field="acc"]'),
       heroLive: pick('[data-field="heroLive"]'),
+      heroLiveLabel: pick('[data-field="heroLiveLabel"]'),
       heroAvg: pick('[data-field="heroAvg"]'),
       heroTarget: pick('[data-field="heroTarget"]'),
       heroBand: pick('[data-field="heroBand"]'),
@@ -17374,7 +17375,13 @@ function dayCurveAt(at = Date.now()) {
     panel.seasonBaseSig = '';
     seasonPaintAt = 0;
 
-    applyCollapsed(disk.get(KEYS.panelCollapsed) === '1');
+    // On the real site the race panel starts folded under 1500 px, so the
+    // header sits below the race and leaves the track and the typing box clear.
+    // The automatic state is not saved: a later window at 1920 still opens.
+    const savedCollapsed = disk.get(KEYS.panelCollapsed);
+    const nitroHost = /(^|\.)nitrotype\.com$/i.test(location.hostname);
+    const autoCollapsed = savedCollapsed == null && nitroHost && window.innerWidth < 1500;
+    applyCollapsed(autoCollapsed || savedCollapsed === '1', { persist: false });
     applyFootMode();
     restorePanelSize();
     restorePosition();
@@ -17893,12 +17900,17 @@ function dayCurveAt(at = Date.now()) {
       });
     }
     // On a narrow screen the full panel covers the race. Start folded so only
-    // the header and the race number sit over the page. A saved choice wins.
+    // the header and the race number sit over the page. A saved choice wins,
+    // but the automatic start is not saved: the race iframe is narrower than
+    // the page, so it must read the top window width and let a later wide
+    // window open the panel again.
     const realSite = /(^|\.)nitrotype\.com$/.test(location.hostname);
-    const autoCollapse = realSite && window.innerWidth < 1500
+    let viewWidth = window.innerWidth;
+    try { viewWidth = window.top.innerWidth || viewWidth; } catch { /* cross-origin frame */ }
+    const autoCollapse = realSite && viewWidth < 1500
       && disk.get(KEYS.panelCollapsed) == null;
     setupPanelActions(shadow);
-    if (autoCollapse) applyCollapsed(true);
+    if (autoCollapse) applyCollapsed(true, { persist: false });
 
     renderLivePasses();
 
@@ -17914,7 +17926,7 @@ function dayCurveAt(at = Date.now()) {
     updatePanel();
   }
 
-  function applyCollapsed(collapsed) {
+  function applyCollapsed(collapsed, options = {}) {
     if (!panel.root) return;
 
     panel.root.dataset.collapsed = collapsed ? 'true' : 'false';
@@ -17922,7 +17934,14 @@ function dayCurveAt(at = Date.now()) {
     setTitle(panel.refs.collapse, collapsed ? 'Expand' : 'Minimize');
     panel.refs.collapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     panel.refs.collapse.setAttribute('aria-label', collapsed ? 'Expand panel' : 'Collapse panel');
-    disk.set(KEYS.panelCollapsed, collapsed ? '1' : '0');
+    // The race number must stay readable in the folded header. The paint sets it
+    // at 4 Hz, but a panel created already folded could keep the HTML `hidden`
+    // attribute until the first paint; clear it here as well.
+    if (panel.refs.headRaces) {
+      panel.refs.headRaces.hidden = false;
+      panel.refs.headRaces.style.display = '';
+    }
+    if (options.persist !== false) disk.set(KEYS.panelCollapsed, collapsed ? '1' : '0');
   }
 
   // The mini-HUD sticks to the bottom edge while the panel is minimized.
@@ -18151,6 +18170,8 @@ function dayCurveAt(at = Date.now()) {
         stopped: session.stopped,
         running: session.running,
         typing: session.typing,
+        wpm: Number(session.lastHudWpm) > 0 ? Math.round(Number(session.lastHudWpm)) : null,
+        acc: Number(session.lastHudAccuracy) > 0 ? Math.round(Number(session.lastHudAccuracy)) : null,
         breakUntil: session.breakUntil,
         chars: session.chars,
         standby: standbyActive(), // another copy holds the keyboard
@@ -19249,6 +19270,19 @@ function dayCurveAt(at = Date.now()) {
   function paintHeroSummary() {
     if (!panel.refs || !panel.refs.heroLive) return;
     const live = panel.refs.live ? panel.refs.live.textContent : '—';
+    // The first screen still needs a number when the site does not print a live
+    // HUD, for example in a guest practice. Today's average is labelled as such;
+    // it never claims to be the live site reading.
+    const day = todayRead();
+    const dayAvg = day.races > 0 ? Math.round(day.sumWpm / day.races) : null;
+    const shownLive = live && live !== '—'
+      ? live
+      : (dayAvg !== null ? String(dayAvg) : '—');
+    if (panel.refs.heroLiveLabel) {
+      setText(panel.refs.heroLiveLabel, live && live !== '—'
+        ? 'site wpm'
+        : (dayAvg !== null ? 'today avg' : 'site wpm'));
+    }
     // Accuracy falls back to the account figure before the first live sample:
     // the first screen shows a number, not a dash, once the account is read.
     const liveAcc = panel.refs.acc ? panel.refs.acc.textContent : '—';
@@ -19265,7 +19299,7 @@ function dayCurveAt(at = Date.now()) {
         ? String(calibratedRange.min)
         : `${calibratedRange.min}-${calibratedRange.max}`)
       : '—';
-    setText(panel.refs.heroLive, live);
+    setText(panel.refs.heroLive, shownLive);
     setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
     setText(panel.refs.heroBand, band);
@@ -20845,7 +20879,7 @@ function dayCurveAt(at = Date.now()) {
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero-grid">
-                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>site wpm</span></div>
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span data-field="heroLiveLabel">site wpm</span></div>
                   <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
                   <div class="hg hg-target"><b data-field="heroTarget">—</b><span>target</span></div>
                   <div class="hg hg-band"><b data-field="heroBand">—</b><span>band</span></div>
@@ -22076,14 +22110,14 @@ function garagePanelHtml(panelTheme) {
             --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
             --font-mono: var(--font-ui);
             position: relative;
-            width: 292px;
+            width: 356px;
             max-width: calc(100vw - 32px);
             border-radius: 14px;
             overflow: hidden;
             background: var(--bg-hi);
             color: var(--ink);
             border: 1px solid var(--line-strong);
-            font: 12px/1.4 var(--font-ui);
+            font: 13px/1.45 var(--font-ui);
             font-variant-numeric: tabular-nums;
             color-scheme: dark;
             animation: nt-qp-boot .4s cubic-bezier(.2, .9, .25, 1) both;
@@ -22126,7 +22160,7 @@ function garagePanelHtml(panelTheme) {
             pointer-events: none;
           }
 
-          .h { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px 9px;
+          .h { position: relative; display: flex; align-items: center; gap: 10px; padding: 13px 14px 11px;
                cursor: grab; user-select: none; touch-action: none;
                background: rgba(255, 255, 255, .025);
                border-bottom: 1px solid var(--line);
@@ -22134,7 +22168,7 @@ function garagePanelHtml(panelTheme) {
           .h::after {
             content: '';
             position: absolute;
-            left: 12px; right: 12px; bottom: -1px; height: 1px;
+            left: 14px; right: 14px; bottom: -1px; height: 1px;
             pointer-events: none;
           }
           .h:hover { background: rgba(255, 255, 255, .035); }
@@ -22157,32 +22191,32 @@ function garagePanelHtml(panelTheme) {
                  background: var(--dim-2);
                  transition: background .25s ease; }
           .mark { position: relative; flex: none; display: grid; place-items: center;
-                  width: 23px; height: 23px; border-radius: 7px; color: var(--acc);
+                  width: 26px; height: 26px; border-radius: 8px; color: var(--acc);
                   background: var(--acc-dim);
                   border: 1px solid var(--line-strong); }
-          .mark svg { width: 16px; height: 16px; display: block; }
+          .mark svg { width: 18px; height: 18px; display: block; }
           .mark .dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; }
           /* The LED shows running or waiting; the chip no longer has an OFF
              state. */
           .p[data-armed="1"] .dot { background: var(--acc); }
           .p[data-armed="0"] .dot { background: var(--warn); }
 
-          .t { display: block; font-weight: 800; font-size: 12px; line-height: 1.15;
+          .t { display: block; font-weight: 800; font-size: 15px; line-height: 1.15;
                letter-spacing: .13em; text-transform: uppercase; color: var(--ink); }
-          .s { display: block; margin-top: 3px; font-weight: 600; font-size: 9px;
+          .s { display: block; margin-top: 4px; font-weight: 600; font-size: 11px;
                line-height: 1; letter-spacing: .13em; text-transform: uppercase;
                color: var(--dim-2); }
 
-          .mode { margin-left: auto; flex: none; padding: 5px 10px; border-radius: 999px;
+          .mode { margin-left: auto; flex: none; padding: 6px 11px; border-radius: 999px;
                   cursor: default;
-                  font: 800 9px/1 var(--font-ui);
+                  font: 800 10.5px/1 var(--font-ui);
                   letter-spacing: .1em; text-transform: uppercase;
                   color: var(--acc-2); background: var(--acc-dim);
                   border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent);
                   transition: color .2s ease, background .2s ease, border-color .2s ease; }
           .fold { all: unset; flex: none; display: grid; place-items: center;
-                  width: 22px; height: 22px; border-radius: 7px; cursor: pointer;
-                  font: 800 13px/1 var(--font-mono); color: var(--dim);
+                  width: 26px; height: 26px; border-radius: 7px; cursor: pointer;
+                  font: 800 15px/1 var(--font-mono); color: var(--dim);
                   background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
                   transition: color .15s ease, background .15s ease, border-color .15s ease, transform .12s ease; }
           .fold:hover { color: var(--acc-2); background: var(--acc-dim); border-color: var(--line-strong); }
@@ -22205,11 +22239,11 @@ function garagePanelHtml(panelTheme) {
           .garage-context {
             --ctx: var(--acc);
             display: grid;
-            grid-template-columns: 26px minmax(0, 1fr) auto;
+            grid-template-columns: 30px minmax(0, 1fr) auto;
             align-items: center;
-            gap: 8px;
-            margin: 8px 12px 2px;
-            padding: 7px 8px;
+            gap: 10px;
+            margin: 10px 14px 4px;
+            padding: 9px 10px;
             border: 1px solid color-mix(in srgb, var(--ctx) 26%, transparent);
             border-radius: 9px;
           }
@@ -22222,31 +22256,50 @@ function garagePanelHtml(panelTheme) {
           .garage-context[data-context="retry"] { --ctx: var(--info); }
           .garage-context[data-context="reward"],
           .garage-context[data-context="ready"] { --ctx: var(--acc); }
-          .gc-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+          .gc-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
                      color: var(--ctx); background: color-mix(in srgb, var(--ctx) 12%, transparent);
                      border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent); }
-          .gc-icon svg { width: 14px; height: 14px; }
+          .gc-icon svg { width: 16px; height: 16px; }
           .gc-copy { min-width: 0; }
           .gc-copy b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                       font: 750 10px/1.25 var(--font-ui); color: var(--ink); }
+                       font: 750 13px/1.25 var(--font-ui); color: var(--ink); }
           .gc-copy > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                           margin-top: 2px; font: 500 9px/1.3 var(--font-ui); color: var(--dim); }
-          .garage-context > i { padding: 3px 6px; border-radius: 999px; font: 800 9px/1 var(--font-ui);
+                           margin-top: 3px; font: 500 12px/1.35 var(--font-ui); color: var(--dim); }
+          .garage-context > i { padding: 4px 7px; border-radius: 999px; font: 800 10.5px/1 var(--font-ui);
                                letter-spacing: .1em; text-transform: uppercase; color: var(--ctx);
                                background: color-mix(in srgb, var(--ctx) 10%, transparent);
                                border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent); }
           .p[data-fold="1"] .garage-context,
           .p[data-social="1"] .garage-context { display: none; }
 
-          .rows { display: grid; padding: 8px 12px 6px; }
+          /* Two large facts before the controls: the current pace and the work
+             already done today. They are the first numbers a user reads, so they
+             get the space; the detailed rows below keep the context. */
+          .qhero { display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+                   margin: 10px 14px 4px; border: 1px solid var(--line-strong);
+                   border-radius: 10px; overflow: hidden; background: var(--line); }
+          .qhero .qh { min-width: 0; padding: 12px 12px 11px; background: var(--bg-hi); }
+          .qhero b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                     font: 800 38px/1 var(--font-ui); letter-spacing: -.03em;
+                     font-variant-numeric: tabular-nums; color: var(--ink); }
+          .qhero .qh-live b { color: var(--acc); }
+          .qhero span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                        margin-top: 5px; font: 700 13px/1.15 var(--font-ui);
+                        letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+          .qhero small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                         margin-top: 3px; font: 600 11px/1.3 var(--font-ui); color: var(--dim-2); }
+          .p[data-fold="1"] .qhero,
+          .p[data-social="1"] .qhero { display: none; }
+
+          .rows { display: grid; padding: 10px 14px 8px; }
           .r { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-               padding: 3px 0; font-weight: 500; font-size: 10.5px; line-height: 1.45;
+               padding: 5px 0; font-weight: 500; font-size: 13px; line-height: 1.45;
                color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, .03); }
           .r:last-child { border-bottom: 0; }
           .r > span { flex: 0 0 auto; letter-spacing: .05em; }
           /* The value can be long ("next check in 21 h"): it may shrink and
              wrap instead of running past the panel edge. */
-          .r b { flex: 1 1 auto; min-width: 0; font: 600 11px/1.45 var(--font-mono);
+          .r b { flex: 1 1 auto; min-width: 0; font: 600 13px/1.45 var(--font-mono);
                  font-variant-numeric: tabular-nums; color: var(--ink-2); text-align: right;
                  overflow-wrap: break-word; }
           .r b.race { cursor: pointer; }
@@ -22270,8 +22323,8 @@ function garagePanelHtml(panelTheme) {
 
           /* Season notice, the same as the Season card: a strip at the bottom
              so no race has to be opened to see it. */
-          .season { margin: 2px 12px 8px; padding: 6px 8px; border-radius: 8px;
-                    font-weight: 600; font-size: 9.5px; line-height: 1.35; color: var(--warn);
+          .season { margin: 2px 14px 9px; padding: 8px 10px; border-radius: 8px;
+                    font-weight: 600; font-size: 12px; line-height: 1.4; color: var(--warn);
                     background: color-mix(in srgb, var(--warn) 8%, transparent);
                     border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); }
           .season[hidden] { display: none; }
@@ -22279,7 +22332,7 @@ function garagePanelHtml(panelTheme) {
           /* The theme row is a control, not a metric: it looks clickable and
              carries an accent dot to identify the active skin. */
           .r .theme { all: unset; flex: 1 1 auto; min-width: 0; cursor: pointer;
-               font: 600 11px/1.45 var(--font-mono);
+               font: 600 13px/1.45 var(--font-mono);
                font-variant-numeric: tabular-nums; color: var(--acc); text-align: right;
                border-radius: 5px; }
           .r .theme::before { content: ''; display: inline-block; width: 7px; height: 7px;
@@ -22343,15 +22396,15 @@ function garagePanelHtml(panelTheme) {
 
           /* Footer: the reason, with the same separator line the large panel
              uses for its status bar. */
-          .why { margin-top: 2px; padding: 8px 12px 0; border-top: 1px solid var(--line);
-                 font-weight: 500; font-size: 9.5px; line-height: 1.35; color: var(--dim); }
+          .why { margin-top: 2px; padding: 9px 14px 0; border-top: 1px solid var(--line);
+                 font-weight: 500; font-size: 12px; line-height: 1.4; color: var(--dim); }
           .why b { font-weight: 500; color: color-mix(in srgb, var(--ink) 88%, var(--dim)); }
           .why[hidden] { display: none; }
 
-          .acts { display: flex; flex-wrap: wrap; gap: 7px; padding: 9px 12px 12px; }
-          .act { flex: 1 1 auto; min-width: 0; padding: 9px 0; text-align: center;
+          .acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 11px 14px 12px; }
+          .act { flex: 1 1 auto; min-width: 0; padding: 11px 0; text-align: center;
                  border-radius: 9px; cursor: pointer;
-                 font: 800 9.5px/1 var(--font-ui);
+                 font: 800 11.5px/1 var(--font-ui);
                  letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
                  background: color-mix(in srgb, var(--acc) 16%, transparent);
                  border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent);
@@ -22379,7 +22432,11 @@ function garagePanelHtml(panelTheme) {
                  border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
           /* "Copy" is a tool, not a race action: it stays compact so it does not
              crowd the two buttons that are actually used. */
-          .act.tool { flex: 0 0 auto; padding: 9px 12px; color: var(--dim); }
+          .act.tool { flex: 0 0 auto; padding: 11px 12px; color: var(--dim); }
+          .made { padding: 6px 14px 11px; text-align: right;
+                  font: 600 11px/1.2 var(--font-ui); letter-spacing: .04em; color: var(--dim-2); }
+          .p[data-fold="1"] .made,
+          .p[data-social="1"] .made { display: none; }
           .act.tool:hover:not(:disabled) { color: var(--acc); }
           /* Update has its own icon and version number: it stays on one line
              and does not wrap when the panel is narrow. */
@@ -22421,6 +22478,10 @@ function garagePanelHtml(panelTheme) {
               <span data-f="contextDetail">The next race will start automatically.</span>
             </span>
             <i data-f="contextPill">AUTO</i>
+          </div>
+          <div class="qhero" data-f="qhero">
+            <div class="qh qh-live"><b data-f="heroWpm">—</b><span>wpm</span><small data-f="heroWpmNote">waiting for a race</small></div>
+            <div class="qh qh-races"><b data-f="heroRaces">0</b><span>races today</span><small data-f="heroRacesNote">no goal</small></div>
           </div>
           <div class="rows">
             <div class="r social" data-f="socialFriendsRow" hidden><span>friends</span><b data-f="socialFriends" aria-live="polite" aria-atomic="true">—</b></div>
@@ -22464,6 +22525,7 @@ function garagePanelHtml(panelTheme) {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
           </div>
+          <div class="made">made by ezur</div>
           <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize garage panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
         </div>`;
 }
@@ -24542,6 +24604,10 @@ function garagePanelHtml(panelTheme) {
         head: root.querySelector('.h'),
         grip: root.querySelector('[data-f="grip"]'),
         panel: root.querySelector('.p'),
+        heroWpm: root.querySelector('[data-f="heroWpm"]'),
+        heroWpmNote: root.querySelector('[data-f="heroWpmNote"]'),
+        heroRaces: root.querySelector('[data-f="heroRaces"]'),
+        heroRacesNote: root.querySelector('[data-f="heroRacesNote"]'),
         context: root.querySelector('.garage-context'),
         contextTitle: root.querySelector('[data-f="contextTitle"]'),
         contextDetail: root.querySelector('[data-f="contextDetail"]'),
@@ -24843,9 +24909,15 @@ function garagePanelHtml(panelTheme) {
 
       qpanel = refs;
       // At phone widths start folded: the header is the whole overlay.
-      if (disk.get(KEYS.garageFolded) == null && window.innerWidth < 600) {
-        applyGarageFold(true);
-      }
+      // On the real site, 1366 px is not enough room for the open garage next to
+      // the guest card. The folded header keeps the badge and the state visible
+      // without covering the card or its Race Now button. The automatic start
+      // is not saved, so a later 1920 visit opens the full panel; a manual choice
+      // still saves through toggleGarageFold.
+      const nitroHost = /(^|\.)nitrotype\.com$/i.test(location.hostname);
+      const savedGarageFold = disk.get(KEYS.garageFolded);
+      const autoGarageFold = savedGarageFold == null
+        && (window.innerWidth < 600 || (nitroHost && window.innerWidth < 1500));
       // When returning to the tab a read is forced: the heartbeat may have
       // state slowed in the background and the social counters must not
       // gone stale right when the user is looking.
@@ -24853,7 +24925,7 @@ function garagePanelHtml(panelTheme) {
         if (!document.hidden) socialWake();
       });
       window.addEventListener('focus', () => socialWake());
-      applyGarageFold(disk.get(KEYS.garageFolded) === '1', { persist: false });
+      applyGarageFold(autoGarageFold || savedGarageFold === '1', { persist: false });
       refs.fold.addEventListener('click', (event) => {
         event.stopPropagation();
         toggleGarageFold();
@@ -25329,9 +25401,29 @@ function garagePanelHtml(panelTheme) {
           : 'No Mystery Box claimed since midnight.');
       }
 
+      // Two numbers lead the garage: the pace of the last live race (or today's
+      // average when no race is open) and the races counted since midnight. The
+      // detailed rows below keep the target, goal and state.
+      const goalNow = goalProgressFor(day, goalValue());
+      const liveWpm = liveTyper && Number(liveTyper.wpm) > 0 ? Math.round(Number(liveTyper.wpm)) : null;
+      const dayAvgWpm = day.races > 0 ? Math.round(day.sumWpm / day.races) : null;
+      const heroWpm = liveWpm === null ? dayAvgWpm : liveWpm;
+      setText(qpanel.heroWpm, heroWpm === null ? '—' : String(heroWpm));
+      setText(qpanel.heroWpmNote, liveWpm !== null
+        ? 'live now'
+        : (dayAvgWpm !== null ? 'today average' : 'waiting for a race'));
+      setTitle(qpanel.heroWpm, liveWpm !== null
+        ? `Live site WPM: ${liveWpm}.`
+        : (dayAvgWpm !== null
+          ? `Today's average: ${dayAvgWpm} WPM over ${day.races} measured race${day.races === 1 ? '' : 's'}.`
+          : 'No measured race today; the first race sets this number.'));
+      setText(qpanel.heroRaces, String(day.races));
+      setText(qpanel.heroRacesNote, goalNow.on ? `goal ${goalNow.goal}` : 'no goal');
+      setTitle(qpanel.heroRaces, `Races today: ${day.races}.`
+        + (goalNow.on ? ` Daily goal: ${goalNow.goal}.` : ' No daily goal set.'));
+
       // Daily goal: a single row, only with the goal on and the queue
       // armed; off it takes no space in the garage.
-      const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
       setHidden(qpanel.goalRow, !goalArmed);
       if (goalArmed) {

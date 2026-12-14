@@ -10,7 +10,6 @@ const path = require('node:path');
 const { serve, launchBrowser } = require('./harness');
 
 const ROOT = path.resolve(__dirname, '../..');
-const SHOTS = path.join(ROOT, 'docs/screenshots');
 const WIDTHS = [
   [1920, 1080],
   [1366, 768],
@@ -34,11 +33,12 @@ function overlap(a, b) {
   try {
     for (const [width, height] of WIDTHS) {
       const page = await browser.newPage({ viewport: { width, height } });
-      await page.addInitScript(() => {
+      await page.addInitScript((fold) => {
         localStorage.setItem('nta:paceTrace', '1');
-        localStorage.removeItem('autoTyperGarageFolded');
         localStorage.removeItem('autoTyperPanelCollapsed');
-      });
+        if (fold) localStorage.setItem('autoTyperGarageFolded', '1');
+        else localStorage.removeItem('autoTyperGarageFolded');
+      }, width < 1500);
       await page.goto(url, { waitUntil: 'load' });
       await page.waitForFunction(() => {
         const host = document.getElementById('nt-queue-panel');
@@ -71,11 +71,10 @@ function overlap(a, b) {
       const hitNumber = overlap(fit.panel, fit.number);
       const hitStart = overlap(fit.panel, fit.start);
       const ok = hitGame === 0 && hitNumber === 0 && hitStart === 0
-        && fit.folded === (width < 600 ? '1' : '0')
+        && fit.folded === (width < 1500 ? '1' : '0')
         && fit.scrollWidth <= fit.clientWidth + 1;
       console.log(`${width}x${height} ${ok ? 'ok' : 'FAIL'} ${JSON.stringify({ ...fit, hitGame, hitNumber, hitStart })}`);
       if (!ok) failed += 1;
-      await page.screenshot({ path: path.join(SHOTS, `site-${width}x${height}.png`), fullPage: true });
       await page.close();
     }
   } finally {

@@ -20,7 +20,7 @@ const ASSET = process.env.ASSET_PATH || path.join(ROOT, 'nitro-wraith.user.js');
 const FIXTURE = path.join(__dirname, 'fixtures', 'asset', 'index.html');
 const { serve, launchBrowser, openRacePage } = require('./harness');
 
-(async () => {
+async function bank() {
   let server = null;
   let browser = null;
   try {
@@ -79,13 +79,26 @@ const { serve, launchBrowser, openRacePage } = require('./harness');
       first: rows[0],
     };
     console.log(JSON.stringify(summary, null, 2));
+    return true;
   } finally {
     if (browser) {
       try { await browser.close(); } catch (error) { console.error(`browser close failed: ${error.message}`); }
     }
     if (server) server.close();
   }
-})().catch((error) => {
-  console.error(error);
+}
+
+(async () => {
+  let last = null;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await bank();
+      return;
+    } catch (error) {
+      last = error;
+      console.error(`trace bank attempt ${attempt} failed: ${error.message}`);
+    }
+  }
+  console.error(last);
   process.exit(1);
-});
+})();
