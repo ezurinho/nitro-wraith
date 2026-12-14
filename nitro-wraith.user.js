@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.266
+// @version      8.14.267
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.266';
+  const VERSION = '8.14.267';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2106,6 +2106,27 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!xp) return 'free';
     if (xp < 1000) return String(xp);
     return `${(xp / 1000).toFixed(xp % 1000 === 0 ? 0 : 1)}k`;
+  }
+
+  // A WPM counts five characters, spaces included, so a race of `remaining`
+  // keys at `wpm` takes `remaining / (wpm * 5)` minutes. The panel shows it as
+  // a clock; an unknown speed stays unknown instead of printing 0:00.
+  function raceEtaSeconds(remaining, wpm) {
+    // Number(null) is 0, which would turn a missing lesson into "done".
+    const left = remaining === null || remaining === undefined || remaining === ''
+      ? NaN : Number(remaining);
+    const speed = Number(wpm);
+    if (!Number.isFinite(left) || left < 0) return null;
+    if (left === 0) return 0;
+    if (!Number.isFinite(speed) || speed <= 0) return null;
+    return Math.round((left / (speed * 5)) * 60);
+  }
+
+  function raceEtaText(remaining, wpm) {
+    const seconds = raceEtaSeconds(remaining, wpm);
+    if (seconds === null) return '—';
+    if (seconds === 0) return 'done';
+    return `~${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
 
@@ -17040,6 +17061,7 @@ function dayCurveAt(at = Date.now()) {
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
       progress: pick('[data-field="progress"]'),
+      finishEta: pick('[data-field="finishEta"]'),
       progFill: pick('[data-field="progfill"]'),
       races: pick('[data-field="races"]'),
       dayXp: pick('[data-field="dayXp"]'),
@@ -19131,11 +19153,13 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
-  function paintRaceProgress() {
+  function paintRaceProgress(wpm = 0) {
     const total = session.total;
     const pos = clamp(session.pos, 0, total || 0);
     const racePct = total > 0 ? progressPct(pos, total) : 0;
     setText(panel.refs.progress, total > 0 ? `${pos}/${total}` : '—');
+    setText(panel.refs.finishEta,
+      total > 0 ? raceEtaText(Math.max(0, total - pos), wpm) : '—');
     if (panel.refs.progFill) {
       // scaleX instead of width: the browser animates the transform without re-layout.
       const scale = `scaleX(${(racePct / 100).toFixed(4)})`;
@@ -19181,7 +19205,7 @@ function dayCurveAt(at = Date.now()) {
     const acc = siteAcc === null ? (measured ? accuracyNow() : 0) : siteAcc;
     const recent = paintLiveNumbers(measured, wpm, acc, siteWpm !== null);
     paintRaceFocus(measured, wpm, acc);
-    paintRaceProgress();
+    paintRaceProgress(wpm);
     paintLiveClock(measured, wpm, acc);
     maybeSampleRhythm(measured, recent);
   }
@@ -19798,7 +19822,7 @@ function dayCurveAt(at = Date.now()) {
 
     // Race progress: number of accepted characters and a thin bar below the
     // marker. Without a loaded lesson (results, break), a placeholder is shown.
-    paintRaceProgress();
+    paintRaceProgress(wpm);
 
     if (breaking) {
       const left = Math.max(0, Math.ceil((session.breakUntil - Date.now()) / 1000));
@@ -20798,6 +20822,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row"><span>target</span><b data-field="target">—</b></div>
                   <div class="row" title="Recent pace and accuracy: WPM and accuracy over the last 6 seconds of accepted keys, independent of the session averages"><span>recent</span><b class="recent-pair"><i data-field="liveNow">—</i><i class="recent-acc" data-field="liveNowAcc">—</i></b></div>
                   <div class="row race-row secondary" title="Race progress"><span>race</span><b data-field="progress">—</b></div>
+                  <div class="row secondary" title="Estimated time to finish this race at the current pace. Five characters count as one word."><span>finish</span><b data-field="finishEta">—</b></div>
                   <div class="row streak-row" style="display:none" title="Clean streak: correct keys in a row this race. A mistake resets it, and every 25 clean keys the row pulses once"><span>clean</span><b data-field="streak">×0</b></div>
                   <div class="row miss-row" style="display:none" title="Wrong keys in a row this race. A correct key clears the run; the tooltip keeps the worst run."><span>misses</span><b data-field="missStreak">×0</b></div>
                   <div class="row"><span>races</span><b data-field="races">0</b></div>

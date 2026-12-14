@@ -109,6 +109,7 @@
                   <div class="row"><span>target</span><b data-field="target">—</b></div>
                   <div class="row" title="Recent pace and accuracy: WPM and accuracy over the last 6 seconds of accepted keys, independent of the session averages"><span>recent</span><b class="recent-pair"><i data-field="liveNow">—</i><i class="recent-acc" data-field="liveNowAcc">—</i></b></div>
                   <div class="row race-row secondary" title="Race progress"><span>race</span><b data-field="progress">—</b></div>
+                  <div class="row secondary" title="Estimated time to finish this race at the current pace. Five characters count as one word."><span>finish</span><b data-field="finishEta">—</b></div>
                   <div class="row streak-row" style="display:none" title="Clean streak: correct keys in a row this race. A mistake resets it, and every 25 clean keys the row pulses once"><span>clean</span><b data-field="streak">×0</b></div>
                   <div class="row miss-row" style="display:none" title="Wrong keys in a row this race. A correct key clears the run; the tooltip keeps the worst run."><span>misses</span><b data-field="missStreak">×0</b></div>
                   <div class="row"><span>races</span><b data-field="races">0</b></div>

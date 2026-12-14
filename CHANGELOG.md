@@ -1,3 +1,8 @@
+## 8.14.267 — 2026-12-14
+
+- Add a finish row that estimates the time left at the live pace.
+- Fix the estimate so a missing lesson is unknown, not done.
+
 ## 8.14.266 — 2026-12-13
 
 - Accept the Stats card with the daily race line.

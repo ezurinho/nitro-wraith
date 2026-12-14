@@ -368,11 +368,13 @@
     }
   }
 
-  function paintRaceProgress() {
+  function paintRaceProgress(wpm = 0) {
     const total = session.total;
     const pos = clamp(session.pos, 0, total || 0);
     const racePct = total > 0 ? progressPct(pos, total) : 0;
     setText(panel.refs.progress, total > 0 ? `${pos}/${total}` : '—');
+    setText(panel.refs.finishEta,
+      total > 0 ? raceEtaText(Math.max(0, total - pos), wpm) : '—');
     if (panel.refs.progFill) {
       // scaleX instead of width: the browser animates the transform without re-layout.
       const scale = `scaleX(${(racePct / 100).toFixed(4)})`;
@@ -418,7 +420,7 @@
     const acc = siteAcc === null ? (measured ? accuracyNow() : 0) : siteAcc;
     const recent = paintLiveNumbers(measured, wpm, acc, siteWpm !== null);
     paintRaceFocus(measured, wpm, acc);
-    paintRaceProgress();
+    paintRaceProgress(wpm);
     paintLiveClock(measured, wpm, acc);
     maybeSampleRhythm(measured, recent);
   }
