@@ -2,15 +2,24 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.267-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.267) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.281-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.267](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.267)** · 2026-12-14
+**[8.14.281](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281)** · 2026-12-14
 
 - Add a finish row that estimates the time left at the live pace.
-- Fix the estimate so a missing lesson is unknown, not done.
+- Show the weekly change and the best saved day next to the race counts.
+- Say when the next update check runs and show one short line from the latest release.
+- Merge the garage, setup score and daily goal work from main; the panel keeps lowercase labels.
+
+**[8.14.280](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.280)** · 2026-12-14
+
+- Add a flat setup score strip to the race panel. It reads the same six facts as Check my setup, shows the score and the first failed fact in text, and runs the doctor when pressed. It hides when the panel is folded.
+- Add a large score to the Health center and a setup row to the garage. The garage row uses the same facts and names the first failed fact in its title.
+- Keep the flat paper skin: solid fills, one-pixel lines, no gradients or shadows. The strip stays out of the folded 360 px header.
+- Add unit checks for the score and the shipped strip/row; document the tested and untested paths in docs/VERIFY.md.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -19,9 +28,21 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [nitro-wraith.user.js](https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js) and confirm the install.
-3. Open Nitro Type and sign in. The race panel appears in the bottom-left; the garage queue appears in the bottom-right.
+3. Open Nitro Type and sign in. The panel is a 356 px card on the right. At 1500 px and narrower the race panel starts folded. On the real site the garage panel also starts folded under 1500 px.
 
 The release carries only `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe` to install: Tampermonkey updates the script from the meta file. Verify the files with `SHA256SUMS.txt` before you install them.
+
+## Updates
+
+The panel reads the `@version` line from the published meta file, compares it with the running build and never changes a file by itself.
+
+- A glanceable **update vX.Y.Z** badge appears in the panel and the garage as soon as a newer meta is found. The check runs at mount, every 5 minutes and when you return to the tab; the last result is cached in `localStorage`.
+- The badge click opens the release asset. If the release CDN failed, the same click opens the Gist mirror, so the button never points at a dead endpoint.
+- With auto-install on, a newer build shows a 12 second countdown that only runs while no race is typing and the tab is visible. **Cancel** stops it; the badge stays clickable. With auto-install off, nothing opens without a click.
+- The **Updates** card shows the current version, the latest version, the source (`github` or `gist`) and the last error. A failed check keeps the previous tag, logs once and retries in 5 minutes.
+- Tampermonkey's own update check reads `@updateURL`; both paths land on the same install page.
+
+To check the light race panel, the Mystery Box claim and the pace trace, read [docs/VERIFY.md](docs/VERIFY.md).
 
 ## Run from source
 
@@ -39,13 +60,29 @@ Remove the userscript in Tampermonkey, then delete `%LOCALAPPDATA%\Nitro Wraith`
 
 ## Panel
 
-The first screen shows five whole numbers: live WPM, the account average, the target, the pace band and accuracy. Under them, one line counts measured races: today and the last seven days. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight.
+The first screen shows two large numbers: the site WPM and accuracy. When the site does not print a live HUD, the WPM cell shows today's average and says `today avg`; it does not claim to be the live reading. Three cells count measured races: today, the last seven days and the day streak. A disqualification is recorded separately and is not counted. The count is saved per local day, survives a reload and reads the same in every tab; it starts again at local midnight. The garage panel is 356 px wide with 13 px labels. Its two-number strip shows the live WPM or today's average and the races counted today; the footer says `made by ezur`.
+
+When the garage has a daily race goal, Live shows a flat bar under the counts: `7/20 races` and `13 to go today`. The bar fills as the day moves, and it says `goal reached today` at the goal. A goal that is off hides the bar, so the first screen stays quiet.
+
+The panel has a flat setup strip under the chips. It shows the setup score and the first failed fact in text. Press it to run Check my setup. The Health center repeats the score and names the first failed fact. The garage has a setup row with the same score. The strip and the row hide when the panel is folded, so the 360 px header stays 93 px.
 
 A `finish` row estimates the time left in the race at the current pace. It counts five characters as one word, so the number moves with the typing speed and the race progress instead of a fixed clock.
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 
 The live number sits on a solid card. Its text uses the theme ink and a bold weight, so it stays readable over the race page.
+
+The header carries the race number (`#N`) next to the title. It stays there when the panel is folded, so the number is never behind the fold. The Live view repeats it in the five-fact row. The badge is never hidden: at idle it reads `#0`.
+
+## Site fit
+
+The panel is 356 px wide and sits in the right margin, after the race track. Under 1500 px the race panel starts folded; on the real site the garage panel also starts folded under 1500 px. At 360 px only a 93 px header remains at the bottom. The page has no horizontal scroll.
+
+| 1920x1080 | 1366x768 | 360x800 |
+|---|---|---|
+| ![panel at 1920](docs/screenshots/site-1920x1080.png) | ![panel at 1366](docs/screenshots/site-1366x768.png) | ![panel at 360](docs/screenshots/site-360x800.png) |
+
+The screenshots above are real Chromium captures of `nitrotype.com/race` at the three widths. The race panel and the race number stay clear of the race area and the page has no horizontal scroll. The automated `npm run test:fit` uses a local fixture because Cloudflare blocks CI; it checks the same geometry. `node tests/live/real-site-capture.js` repeats the real capture and fails on an overlap, a hidden race badge or horizontal scroll. The garage capture is [garage-real-1920x1080.png](docs/screenshots/garage-real-1920x1080.png).
 
 TUNE has an Auto sticker switch and a key from 1 to 8. When both are on, one sticker key is pressed during the countdown. It goes before GO and only once per race. If no sticker is equipped, it does nothing.
 

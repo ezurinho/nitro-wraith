@@ -306,18 +306,20 @@
     return clamp(Math.ceil(best), low, high);
   }
 
-  // The ceiling must leave room for the target and the 2 WPM pacing margin.
-  // A ceiling under the target clamps the plan, and the race then types below
-  // the number the panel shows. A saved cap from an older read is the usual
-  // cause: the account average was 145, the target 217, and the frozen 145 cap
-  // kept every race on the average.
+  // The ceiling is the target plus 2% headroom, never above the account top.
+  // A 196 target on a 230 top gives 199.92, not 230: the race stays away from
+  // the top the account proved. A target at the top (228/230) still gets the
+  // top as its cap. A top under the target is a stale read, so the target sets
+  // the floor and the race can reach the number on the panel.
   function ceilingForTarget(top, target, floor = 120, max = 300) {
-    const base = paceCeilingFor(top, floor, max);
+    const low = clamp(wpmInt(floor) || 120, 120, 400);
+    const high = Math.max(low, wpmInt(max) || 300);
     const goal = Math.round(Number(target) || 0);
-    if (!(goal > 0)) return base;
-    // The target wins over the saved max: a ceiling under the target types
-    // below the number the panel shows, which is the bug this rule exists for.
-    return Math.max(base, goal + 3);
+    if (!(goal > 0)) return paceCeilingFor(top, floor, max);
+    const best = Number(top);
+    const headroom = Math.max(goal + 2, Math.round(goal * 102) / 100);
+    const cap = Number.isFinite(best) && best >= goal ? Math.min(best, headroom) : headroom;
+    return clamp(cap, goal + 2, high);
   }
 
   // The cap a session needs to type its target. The old code only raised the

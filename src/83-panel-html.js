@@ -12,7 +12,7 @@
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="paper">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -22,6 +22,7 @@
             <b class="title" data-field="title">NITRO WRAITH</b>
             <span class="sub">human pace · <b data-field="ver">v${VERSION}</b></span>
           </span>
+          <span class="race-badge" data-field="headRaces" hidden title="Race number; it stays in the header when the panel is folded">#0</span>
           <a class="ghlink" href="${UPDATE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" hidden title="Download the latest NITRO WRAITH userscript from GitHub" aria-label="Download the latest NITRO WRAITH userscript from GitHub">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
           </a>
@@ -32,6 +33,12 @@
           <span class="mode" role="status" aria-live="polite" title="Always AUTO: the bot starts by itself. Stop stops it; it comes back on the next garage visit.">AUTO</span>
           <span class="cap" data-field="cap" title="Hard ceiling: no race is ever allowed above this WPM">≤ 120 wpm</span>
         </div>
+        <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel and box. The score and the first failed fact show here.">
+          <i class="setup-dot" aria-hidden="true"></i>
+          <span class="setup-word">setup</span>
+          <b data-field="setupScore">—</b>
+          <span class="setup-note" data-field="setupNote" role="status" aria-live="polite">check</span>
+        </button>
         <div class="context-banner" data-context="waiting" role="status" aria-live="polite" aria-atomic="true">
           <span class="context-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h4l2-5 4 10 2-5h2"/></svg>
@@ -71,11 +78,11 @@
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
                 <div class="hero-grid">
-                  <div class="hg hg-live"><b data-field="heroLive">—</b><span>realised</span></div>
-                  <div class="hg"><b data-field="heroAvg">—</b><span>average</span></div>
-                  <div class="hg"><b data-field="heroTarget">—</b><span>target</span></div>
-                  <div class="hg"><b data-field="heroBand">—</b><span>band</span></div>
-                  <div class="hg"><b data-field="heroAcc">—</b><span>accuracy</span></div>
+                  <div class="hg hg-live"><b data-field="heroLive">—</b><span data-field="heroLiveLabel">site wpm</span></div>
+                  <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
+                  <div class="hg hg-target"><b data-field="heroTarget">—</b><span>target</span></div>
+                  <div class="hg hg-band"><b data-field="heroBand">—</b><span>band</span></div>
+                  <div class="hg hg-acc"><b data-field="heroAcc">—</b><span>accuracy</span></div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
@@ -84,10 +91,27 @@
                   <i class="sep"></i>
                   <div class="stat"><b data-field="acc">—</b><span>accuracy</span></div>
                 </div>
-                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race. The change compares the last seven days with the seven before. Best is the busiest saved day."><span><b data-field="racesToday">0</b> races today</span><span>· <b data-field="racesWeek">0</b> in the last 7 days<b data-field="racesWeekTrend"></b></span><span>· <b data-field="racesStreak">0</b> day streak</span><span>· best <b data-field="racesBest">0</b></span></div>
-                <div class="live-facts">
+                <div class="races-line" title="Races in saved history today, in the local time zone. The count starts again at local midnight. The streak counts days in a row with at least one race. The change compares the last seven days with the seven before. Best is the busiest saved day.">
+                  <div class="race-cell"><b data-field="racesToday">0</b><span>today</span></div>
+                  <div class="race-cell"><b data-field="racesWeek">0</b><span>7 days<b data-field="racesWeekTrend"></b></span></div>
+                  <div class="race-cell"><b data-field="racesStreak">0</b><span>day streak</span></div>
+                  <div class="race-cell"><b data-field="racesBest">0</b><span>best</span></div>
+                </div>
+                <div class="goal-strip" data-field="goalStrip" hidden>
+                  <div class="goal-head"><span>today goal</span><b data-field="goalText">—</b></div>
+                  <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
+                  <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
+                </div>
+                <div class="form-strip" data-field="formWrap" hidden>
+                  <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
+                    <g data-field="formBars"></g>
+                    <polyline class="form-target" data-field="formTarget" points=""></polyline>
+                  </svg>
+                  <div class="form-note" data-field="formNote"></div>
+                </div>
+                <div class="live-facts" role="group" aria-label="Race facts: target, race number and state">
                   <div class="fact"><b data-field="factTarget">—</b><span>target</span></div>
-                  <div class="fact"><b data-field="factRaces">0</b><span>race</span></div>
+                  <div class="fact"><b data-field="factRaces">#0</b><span>race</span></div>
                   <div class="fact"><b data-field="factState">idle</b><span>state</span></div>
                 </div>
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
@@ -214,13 +238,15 @@
                 <div class="card">
                   <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l2-5 4 10 2-5h6"/><path d="M4 20h16"/></svg></span>
                   <div class="card-h"><span class="card-t">Health center</span><span class="card-s" data-field="healthSummary">checking</span></div>
+                  <div class="setup-scoreline"><b data-field="healthScore">—</b><span>checks pass</span></div>
                   <div class="rows">
                     <div class="row" title="Account calibration source and freshness"><span>account</span><b data-field="healthAccount">—</b></div>
                     <div class="row" title="AFK farming, keep-alive and the strict interlock; the same values as the AFK rows below"><span>AFK gate</span><b data-field="healthAfk">—</b></div>
                     <div class="row" title="Last update check result and age"><span>update</span><b data-field="healthUpdate">—</b></div>
                     <div class="row" title="Page Lifecycle freezes recorded in this browser"><span>freezes</span><b data-field="healthFreeze">—</b></div>
                   </div>
-                  <div class="cfg-note" data-field="healthNote">One place to see what needs attention.</div>
+                  <div class="cfg-note" data-field="healthNote" role="status" aria-live="polite">One place to see what needs attention.</div>
+                  <button class="act" type="button" data-act="setup-check" title="Check this setup now: account calibration, update state, AFK gate, storage and claim state. The result names the cause.">check my setup</button>
                   <button class="act" type="button" data-act="report" title="Copy the full diagnostic report, including the recent flight recorder, to paste when something is off">copy report</button>
                 </div>
                 </div>

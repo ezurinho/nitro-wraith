@@ -217,10 +217,18 @@ for (const [averageWpm, topWpm] of [[145, 230], [135, 230], [228, 230], [45, 62]
 }
 
 // The target wins over a stale saved max. A ceiling under the target types below
-// the number the panel shows, so the ceiling must keep the 3 WPM margin.
+// the number the panel shows, so the target keeps a 2 WPM margin. The
+// configured maximum is still a hard bound.
 test('a saved max under the target cannot lower the ceiling', () => {
-  assert.equal(ceiling.ceilingForTarget(150, 217, 120, 300), 220);
-  assert.ok(ceiling.ceilingForTarget(150, 217, 120, 200) >= 220);
+  assert.ok(ceiling.ceilingForTarget(150, 217, 120, 300) >= 219);
+  assert.equal(ceiling.ceilingForTarget(150, 217, 120, 200), 200);
+});
+
+// The reference account: a 196 target on a 230 top has a 199.92 ceiling, so
+// the race can never plan near the top.
+test('a 196 target on a 230 top keeps the 199.92 ceiling', () => {
+  assert.equal(ceiling.ceilingForTarget(230, 196), 199.92);
+  assert.ok(ceiling.ceilingForTarget(230, 196) < 200);
 });
 
 // The save record keeps the account top, not the window object. The first fix

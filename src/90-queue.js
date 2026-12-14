@@ -1194,13 +1194,16 @@
     // day. Everything is scheduled from localStorage, so a reload cannot spam it.
     const BOX_NEXT = 'ntQueue:boxNextAt';
     const BOX_LAST = 'ntQueue:boxLastAt';
-    const BOX_TRY = 'ntQueue:boxTriedAt';
+    const BOX_TRY = BOX_STATE_TRY;
     // Time of the last failed attempt: a button the site left in the DOM
     // is not pressed again on the same page (it was an "already
     // checked" loop every 45 s), but it is on the next visit.
-    const BOX_FAIL = 'ntQueue:boxFailAt';
+    const BOX_FAIL = BOX_STATE_FAIL;
 
     let boxTimer = null;
+    let boxHandling = false;         // one handleMysteryBox() owns the current tick
+    let boxTestHold = false;         // a claim probe owns the box; ticks stay out
+    let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
 
     // One claim per line: date and reward, so the panel can say
@@ -1246,6 +1249,45 @@
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
+    // Two calls in the same task: the test for one claim, not two presses.
+    // The test starts from a clean due state, so a leftover wait from the
+    // automatic tick cannot hide the single-flight guard.
+    window.__ntaDebug.claimBoxTwice = async () => {
+      // An automatic tick may already own the guard when the probe starts. Wait
+      // for it, then hold the automatic path so the two calls below are the only
+      // ones that can claim. Without this the two calls both saw boxHandling and
+      // returned true with zero presses.
+      boxTestHold = true;
+      const diag = [{ stage: 'start', timer: Boolean(boxTimer), handling: boxHandling, due: boxDue() }];
+      try {
+        for (let i = 0; i < 200 && (boxHandling || boxTimer); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        boxStore.set(BOX_TRY, 0);
+        boxStore.set(BOX_NEXT, 0);
+        boxStore.set(BOX_FAIL, 0);
+        setBoxForce(true);
+        diag.push({ stage: 'ready', timer: Boolean(boxTimer), handling: boxHandling, due: boxDue() });
+        const results = await Promise.all([handleMysteryBox(true), handleMysteryBox(true)]);
+        diag.push({ stage: 'calls', timer: Boolean(boxTimer), handling: boxHandling, due: boxDue(), results });
+        return { results, diag };
+      } finally {
+        // The scheduled press and its modal close run on boxTimer, which keeps
+        // automatic ticks out. Release the hold once that work is done.
+        setTimeout(() => { boxTestHold = false; }, 6000);
+      }
+    };
+    // Read-only probe for the same test: it names the guard that said no.
+    window.__ntaDebug.claimProbe = () => ({
+      enabled: CONFIG.mysteryBox.enabled === true,
+      online: onlineNow(),
+      signed: signedIn(),
+      locks: typingLocksAvailable(),
+      due: boxDue(),
+      timer: Boolean(boxTimer),
+      handling: boxHandling,
+      button: Boolean(boxButton()),
+    });
 
     function boxRewardFromModal() {
       const modal = boxModal();
@@ -1351,15 +1393,30 @@
     // garage reward, not a race, and it writes nothing. `requireArmed`
     // demands it again if enabled in CONFIG.
     function claimBoxByClick(button) {
+      claimTrace('click begin', Boolean(boxTimer), boxApiInFlight);
       // The panel button calls here directly: if the queue already has an
       // attempt running, the second timer would step on the first.
-      if (boxTimer) return;
+      if (boxTimer || boxApiInFlight) {
+        claimTrace('skip click: claim already running');
+        return;
+      }
 
+      // The same node can reach this path twice (a panel press and a queue
+      // tick). The stamp keeps the side effect to one press per node while the
+      // card stays in the DOM. It is a plain expando, not site markup.
+      const pressedAt = Number(button.__ntaPressAt) || 0;
+      if (pressedAt && Date.now() - pressedAt < CONFIG.mysteryBox.minGapMs) {
+        claimTrace('skip click: same button pressed recently');
+        return;
+      }
       const delay = humanDelay(CONFIG.mysteryBox.delayMs);
+      claimTrace('click scheduled', button && button.textContent ? normalize(button.textContent) : 'button');
 
       boxTimer = later(async () => {
         const pressed = await runTabAction('mystery box', () => {
-          if (!boxDue()) return false;
+          // The claim was approved before the human delay. Calling boxDue()
+          // again here always failed: the caller saves BOX_TRY just before
+          // scheduling, so the 45 s gap blocked the only press.
           if (!button.isConnected) {
             const wait = CONFIG.mysteryBox.retryAfterErrorMs;
             boxSchedule(wait);
@@ -1373,6 +1430,8 @@
             return false;
           }
           boxStore.set(BOX_TRY, Date.now());
+          button.__ntaPressAt = Date.now();
+          claimTrace('press click', button.textContent ? normalize(button.textContent) : 'button');
           dispatchClick(button);
           return true;
         });
@@ -1440,6 +1499,7 @@
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
           const entry = boxRecord(reward || 'claimed');
+          claimTrace('click claimed', entry.text);
           boxAttempt({
             via: 'click', status: null, reward: true,
             next: rawNext || null,
@@ -1456,6 +1516,11 @@
     // token and x-uid only when `player_token` exists; without it the session
     // still travels in cookies (ClassLink/SSO), so the request is made anyway.
     async function claimBoxByApi(origin = '') {
+      if (boxApiInFlight) {
+        claimTrace('skip api: request already in flight');
+        return false;
+      }
+      boxApiInFlight = true;
       const token = readToken();
       const note = origin ? `${origin}; ` : '';
       const headers = {
@@ -1471,6 +1536,7 @@
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
 
+      claimTrace('api start', origin || 'auto');
       try {
         const response = await fetch('/api/v2/rewards/daily', {
           method: 'GET', credentials: 'include', headers,
@@ -1514,6 +1580,7 @@
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
           const entry = boxRecord(boxRewardText(data));
+          claimTrace('api claimed', entry.text);
           boxAttempt({
             via: 'api', status, reward: true, next: rawNext,
             scheduledAt: Date.now() + next.wait,
@@ -1563,13 +1630,35 @@
         setBoxVisit(false);
         return false;
       } finally {
+        boxApiInFlight = false;
         if (timer) clearTimeout(timer);
       }
     }
 
     // @returns {boolean} true while the box is being handled, so the queue does
     // not press "Race Now" in the same breath.
-    async function handleMysteryBox() {
+    async function handleMysteryBox(testCall = false) {
+      if (boxTestHold && !testCall) {
+        claimTrace('skip: claim probe holds the box');
+        return false;
+      }
+      // Two queue ticks or the garage paint can arrive in the same task. The
+      // old guard only saw the click timer, which is created after an await:
+      // both callers got through and the site received two claim presses.
+      if (boxTimer || boxHandling) {
+        claimTrace('skip: claim handler already running');
+        return true;
+      }
+      boxHandling = true;
+      try {
+        return await handleMysteryBoxOnce();
+      } finally {
+        boxHandling = false;
+      }
+    }
+
+    async function handleMysteryBoxOnce() {
+      claimTrace('start', location.pathname, Boolean(boxTimer), boxDue());
       if (!CONFIG.mysteryBox.enabled) return false;
       // Without network the attempt only spends the button and leaves an artificial wait.
       if (!onlineNow()) return false;
@@ -1586,7 +1675,13 @@
       // left 30 min (or 21 h) of waiting with the box right there. But the button
       // may stay in the DOM for a moment after claiming, so this
       // path respects the same minimum rest as the rest.
-      const button = boxButton();
+      let button = boxButton();
+      claimTrace('button?', Boolean(button));
+      // The garage card appears before its gold button on a slow page. Wait
+      // once for the real node instead of giving up and coming back in 10 min.
+      if (!button && document.querySelector('.mysteryBox.is-here') && !boxTimer) {
+        button = await waitForBoxButton(1800);
+      }
       if (button) {
         const now = Date.now();
         const lastTry = Number(boxStore.get(BOX_TRY, 0)) || 0;
@@ -1596,12 +1691,16 @@
         // repaint it) is not a new box: without this it was pressed again at
         // 45 s and the site answered "already checked" all day.
         if (lastClaim && now - lastClaim < CONFIG.mysteryBox.claimSettleMs) return false;
-        // A failed attempt on this same page already has a site answer;
-        // the next visit tries it again and the panel button forces it.
+        // A failed attempt has a site answer, but it must not block the page
+        // forever: after the retry window the queue tries again, and the panel
+        // button forces an attempt at any time. The old check compared the
+        // failure with PAGE_AT, so one bad press needed a reload.
         const lastFail = Number(boxStore.get(BOX_FAIL, 0)) || 0;
-        if (lastFail > 0 && lastFail >= PAGE_AT && !boxForcePending()) return false;
+        if (boxFailHolds(lastFail, now, CONFIG.mysteryBox.retryAfterErrorMs)
+          && !boxForcePending()) return false;
 
-        return runTabAction('mystery box', () => {
+        const acted = await runTabAction('mystery box', () => {
+          claimTrace('action', boxDue());
           if (!boxDue()) return false;
           boxStore.set(BOX_TRY, now);
           setBoxVisit(false);
@@ -1609,6 +1708,8 @@
           claimBoxByClick(button);
           return true;
         });
+        claimTrace('action result', acted);
+        return acted;
       }
 
       const state = typerState();
@@ -1957,9 +2058,10 @@
 
     function buildGaragePanel() {
       registerThemeProperties();
+      installDock();
       const host = document.createElement('div');
       host.id = QPANEL_ID;
-      host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000;';
+      host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483000;';
       const root = host.attachShadow({ mode: 'open' });
       root.innerHTML = garagePanelHtml(panelTheme);
       document.body.appendChild(host);
@@ -1971,6 +2073,10 @@
         head: root.querySelector('.h'),
         grip: root.querySelector('[data-f="grip"]'),
         panel: root.querySelector('.p'),
+        heroWpm: root.querySelector('[data-f="heroWpm"]'),
+        heroWpmNote: root.querySelector('[data-f="heroWpmNote"]'),
+        heroRaces: root.querySelector('[data-f="heroRaces"]'),
+        heroRacesNote: root.querySelector('[data-f="heroRacesNote"]'),
         context: root.querySelector('.garage-context'),
         contextTitle: root.querySelector('[data-f="contextTitle"]'),
         contextDetail: root.querySelector('[data-f="contextDetail"]'),
@@ -1988,6 +2094,8 @@
         socialUpdatedRow: root.querySelector('[data-f="socialUpdatedRow"]'),
         socialUpdated: root.querySelector('[data-f="socialUpdated"]'),
         state: root.querySelector('[data-f="state"]'),
+        setupRow: root.querySelector('[data-f="setupRow"]'),
+        setupScore: root.querySelector('[data-f="setupScore"]'),
         afkRow: root.querySelector('[data-f="afkRow"]'),
         afk: root.querySelector('[data-f="afk"]'),
         keepAliveRow: root.querySelector('[data-f="keepAliveRow"]'),
@@ -2098,6 +2206,9 @@
           queueLog('Mystery Box: log in first; the box belongs to the account.');
           paintGaragePanel();
           return;
+        }
+        if (!boxButton() && document.querySelector('.mysteryBox.is-here')) {
+          await waitForBoxButton(1800);
         }
         const acted = await runTabAction('manual mystery box', () => {
           const button = boxButton();
@@ -2268,6 +2379,16 @@
       });
 
       qpanel = refs;
+      // At phone widths start folded: the header is the whole overlay.
+      // On the real site, 1366 px is not enough room for the open garage next to
+      // the guest card. The folded header keeps the badge and the state visible
+      // without covering the card or its Race Now button. The automatic start
+      // is not saved, so a later 1920 visit opens the full panel; a manual choice
+      // still saves through toggleGarageFold.
+      const nitroHost = /(^|\.)nitrotype\.com$/i.test(location.hostname);
+      const savedGarageFold = disk.get(KEYS.garageFolded);
+      const autoGarageFold = savedGarageFold == null
+        && (window.innerWidth < 600 || (nitroHost && window.innerWidth < 1500));
       // When returning to the tab a read is forced: the heartbeat may have
       // state slowed in the background and the social counters must not
       // gone stale right when the user is looking.
@@ -2275,7 +2396,7 @@
         if (!document.hidden) socialWake();
       });
       window.addEventListener('focus', () => socialWake());
-      applyGarageFold(disk.get(KEYS.garageFolded) === '1', { persist: false });
+      applyGarageFold(autoGarageFold || savedGarageFold === '1', { persist: false });
       refs.fold.addEventListener('click', (event) => {
         event.stopPropagation();
         toggleGarageFold();
@@ -2566,6 +2687,44 @@
           ? 'Automation runs by itself (always AUTO). To stop it, use Stop / Esc in the race.'
           : 'Waiting; it starts again by itself. There is no off switch: the mode is always AUTO.'));
       setText(qpanel.state, social ? 'read-only' : garageStateText());
+      // Setup score: the same six facts as the race panel and Check my setup.
+      // It reads local state only and names the first failed fact in the title.
+      const garageSetupUp = updateHealth();
+      const garageSetupKeep = keepAliveInfo();
+      const garageSetupAfk = afkHealthInfo();
+      const garageSetupBoxLast = Number(disk.get(BOX_STATE_LAST, 0)) || 0;
+      const garageSetupBoxFail = Number(disk.get(BOX_STATE_FAIL, 0)) || 0;
+      const garageSetupClaimOn = CONFIG.mysteryBox.enabled === true;
+      const garageSetupClaimFailed = garageSetupClaimOn && garageSetupBoxFail > garageSetupBoxLast
+        && Date.now() - garageSetupBoxFail < CONFIG.mysteryBox.retryAfterErrorMs;
+      const garageSetupAccount = accountStats
+        ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
+        : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
+      const garageSetup = setupCheckFrom({
+        account: Boolean(accountStats || calibratedRange),
+        accountText: garageSetupAccount,
+        updateOk: garageSetupUp.good !== false,
+        updateText: garageSetupUp.text,
+        afkOk: !(backgroundFarm() && (garageSetupAfk.state === 'blocked' ||
+          (CONFIG.queue.afkRequireKeepAlive === true && garageSetupKeep.label !== 'on'))),
+        afkText: backgroundFarm() ? `${garageSetupAfk.state} · ${garageSetupKeep.label}` : 'visible-only',
+        storageOk: true,
+        storageText: 'local settings readable',
+        panelOk: true,
+        panelText: 'garage mounted',
+        claimOk: !garageSetupClaimFailed,
+        claimText: !garageSetupClaimOn ? 'off'
+          : garageSetupClaimFailed ? 'on · last attempt failed; retry later'
+            : garageSetupBoxLast ? `on · last claim ${elapsedText(garageSetupBoxLast, true)}` : 'on · no claim yet',
+      });
+      setText(qpanel.setupScore, garageSetup.score);
+      if (qpanel.setupRow) {
+        const garageSetupState = garageSetup.failed.length ? 'warn' : 'ok';
+        if (qpanel.setupRow.dataset.state !== garageSetupState) {
+          qpanel.setupRow.dataset.state = garageSetupState;
+        }
+        setTitle(qpanel.setupRow, `Setup health: ${garageSetup.passed} of ${garageSetup.total} checks pass. ${garageSetup.note}`);
+      }
       paintSocialRows(social);
 
       // AFK indicator and real login-retry countdown. The date lives
@@ -2752,9 +2911,29 @@
           : 'No Mystery Box claimed since midnight.');
       }
 
+      // Two numbers lead the garage: the pace of the last live race (or today's
+      // average when no race is open) and the races counted since midnight. The
+      // detailed rows below keep the target, goal and state.
+      const goalNow = goalProgressFor(day, goalValue());
+      const liveWpm = liveTyper && Number(liveTyper.wpm) > 0 ? Math.round(Number(liveTyper.wpm)) : null;
+      const dayAvgWpm = day.races > 0 ? Math.round(day.sumWpm / day.races) : null;
+      const heroWpm = liveWpm === null ? dayAvgWpm : liveWpm;
+      setText(qpanel.heroWpm, heroWpm === null ? '—' : String(heroWpm));
+      setText(qpanel.heroWpmNote, liveWpm !== null
+        ? 'live now'
+        : (dayAvgWpm !== null ? 'today average' : 'waiting for a race'));
+      setTitle(qpanel.heroWpm, liveWpm !== null
+        ? `Live site WPM: ${liveWpm}.`
+        : (dayAvgWpm !== null
+          ? `Today's average: ${dayAvgWpm} WPM over ${day.races} measured race${day.races === 1 ? '' : 's'}.`
+          : 'No measured race today; the first race sets this number.'));
+      setText(qpanel.heroRaces, String(day.races));
+      setText(qpanel.heroRacesNote, goalNow.on ? `goal ${goalNow.goal}` : 'no goal');
+      setTitle(qpanel.heroRaces, `Races today: ${day.races}.`
+        + (goalNow.on ? ` Daily goal: ${goalNow.goal}.` : ' No daily goal set.'));
+
       // Daily goal: a single row, only with the goal on and the queue
       // armed; off it takes no space in the garage.
-      const goalNow = goalProgressFor(day, goalValue());
       const goalArmed = isArmed();
       // The estimate comes from the same hour the pace row describes; without
       // that row the goal keeps its plain count.

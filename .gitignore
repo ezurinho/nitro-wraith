@@ -44,6 +44,10 @@ archive/
 lote1/
 shots/
 screenshots/
+!docs/screenshots/
+!docs/screenshots/panel-race-number.png
+!docs/screenshots/site-*.png
+!docs/screenshots/garage-real-*.png
 
 # c8 output
 coverage/

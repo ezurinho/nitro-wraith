@@ -1,7 +1,100 @@
-## 8.14.267 — 2026-12-14
+# Changelog
+
+## 8.14.281 — 2026-12-14
 
 - Add a finish row that estimates the time left at the live pace.
-- Fix the estimate so a missing lesson is unknown, not done.
+- Show the weekly change and the best saved day next to the race counts.
+- Say when the next update check runs and show one short line from the latest release.
+- Merge the garage, setup score and daily goal work from main; the panel keeps lowercase labels.
+- Refresh the Windows visual baselines at 8.14.281.
+
+## 8.14.280 — 2026-12-14
+
+- Add a flat setup score strip to the race panel. It reads the same six facts as Check my setup, shows the score and the first failed fact in text, and runs the doctor when pressed. It hides when the panel is folded.
+- Add a large score to the Health center and a setup row to the garage. The garage row uses the same facts and names the first failed fact in its title.
+- Keep the flat paper skin: solid fills, one-pixel lines, no gradients or shadows. The strip stays out of the folded 360 px header.
+- Add unit checks for the score and the shipped strip/row; document the tested and untested paths in docs/VERIFY.md.
+
+## 8.14.279 — 2026-12-14
+
+- Enlarge the garage panel from 292 to 356 px, with 13 px row labels, more space between rows, a 15 px title and larger buttons. Add `made by ezur`.
+- Add a garage hero with a large WPM number and a large races-today number. It uses the live WPM when a race is open and today's average when it is not.
+- Enlarge the race panel from 322 to 356 px: 40 px site WPM, 32 px accuracy, 18 px race counts, 13 px labels and a 12 px race badge.
+- Fold the garage panel under 1500 px on the real site, so it does not cover the guest card at 1366. The race panel keeps its existing fold under 1500 px.
+- Replace the fixture screenshots with real Chromium captures of nitrotype.com/race at 1920, 1366 and 360. The badge stays visible and 360 has no horizontal scroll.
+
+## 8.14.278 — 2026-12-14
+
+- Replace the race sentence on Live with three equal cells: today, 7 days and streak.
+- Add a flat daily goal bar under the race counts. It shows races/goal, the races left and a reached state. It stays hidden when the goal is off.
+- Keep the three counts on tabular figures and the labels short, so the strip fits at 300 px.
+- Add the goal percent to the pure goal rule and test it. The live harness checks 7/20 and the reached state.
+- Update the docs capture from 8.14.275 to 8.14.278.
+- Dock the panel in a 338 px right rail at 900 px and wider. The site content reflows left. The panel no longer covers the race, the race number or Race Now at 1920, 1366 or 360 px.
+- Start the race panel folded under 1500 px and the garage panel folded under 600 px. At 360 px the bar is 49 px high and the page keeps 64 px clear at the bottom.
+- Keep the race number in the header in every state; it reads `#0` at idle and never hides.
+- Add three Chromium captures and `npm run test:fit`, which fails on any overlap at the three widths.
+
+## 8.14.277 — 2026-12-13
+
+- Keep the 196 target under a 199.92 ceiling.
+- Keep the update row still during the visual capture.
+- Accept the 8.14.276 Windows visual baselines.
+
+## 8.14.276 — 2026-12-13
+
+- Keep the race panel light in every race state: waiting, paused, stopped and folded. One `data-race` marker replaces the typing-state selectors, so the card cannot turn black before the first key or after a stop.
+- Keep the garage paper skin light: header, controls, rows and grip no longer use dark fills. A light theme now reads as a light card on every page.
+- Add a last-ten form strip to Live: one flat bar per saved race, a dashed target line and a count of races on target. A race without a saved WPM stays a gap.
+- Wait for the claim button with a MutationObserver. Press one button node once, retry after the retry window, and read millisecond cooldowns as milliseconds.
+- Add panel and claim rows to Check my setup. The target stays 196 on a 230 WPM account and the ceiling stays 199.92.
+- Test the race skin in every state, the garage paper skin, the form strip geometry and the new setup rows.
+
+## 8.14.275 — 2026-12-13
+
+- Keep the race number in the panel header when the panel is folded. It shows the same count as the Live fact.
+- Align the script version constant with the userscript header; the panel used to print one patch behind the release.
+- Re-run the browser checks for the first screen and the one-claim path.
+
+## 8.14.274 — 2026-12-13
+
+- Make the race panel readable in one look: site WPM, accuracy, target, race number and state stay visible. The panel no longer covers the race number.
+- Claim the mystery box once when two ticks arrive together. `ntra:claimTrace=1` records the decisions, and a browser test proves one press.
+- Add **Check my setup** with the cause in words, a focused button and a live status note.
+- Add the round 51 research notes with sources.
+
+## 8.14.273 — 2026-12-13
+
+- Show the spread of recent WPM samples in the race note and rhythm chart.
+- Keep the target and cap formula untouched.
+
+## 8.14.272 — 2026-12-13
+
+- Close Chrome and the fixture server when a live bank throws.
+- Fail the coverage step in 8 minutes, not after the job timeout.
+- Add a 120 second guard to the asset bank child process.
+
+## 8.14.271 — 2026-12-13
+
+- Keep the light race skin during a pause.
+- Restore the 60/57/43 coverage gate.
+
+## 8.14.270 — 2026-12-13
+
+- Keep the 196 target on the flat fast path, without a 652 ms word pause.
+
+## 8.14.269 — 2026-12-13
+
+- Accept the light race panel in the visual baselines.
+
+## 8.14.268 — 2026-12-13
+
+- Keep the race number cards light and readable.
+
+## 8.14.267 — 2026-12-13
+
+- Keep the race panel light when the site or saved theme is dark.
+- Wait for the real Mystery Box button and trace it with nta:claimTrace=1.
 
 ## 8.14.266 — 2026-12-13
 
@@ -32,7 +125,6 @@
 - Show the day streak next to the daily race count.
 - The streak breaks at local midnight when today has no race.
 
-# Changelog
 
 ## 8.14.259 — 2026-12-12
 

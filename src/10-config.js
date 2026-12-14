@@ -374,7 +374,7 @@
 
   };
 
-  const VERSION = '8.14.267';
+  const VERSION = '8.14.281';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1448,7 +1448,12 @@
     // read as "N seconds from now" on every beat and block the box forever.
     if (epochOnly && n <= 1e9) return { wait: fallbackMs, raw: value, bad: 'not-epoch' };
 
-    const wait = n > 1e9 ? n * 1000 - Date.now() : n * 1000;
+    // Epoch seconds (about 1.8e9 in 2026) and epoch milliseconds (about
+    // 1.8e12) are both accepted. A millisecond value was multiplied by 1000
+    // before, read as "too far" and left the box blocked for a day.
+    const wait = n > 1e12
+      ? n - Date.now()
+      : n > 1e9 ? n * 1000 - Date.now() : n * 1000;
     if (wait > 48 * 3600000) return { wait: fallbackMs, raw: value, bad: 'too-far' };
     if (wait <= 0) {
       return pastMeansReady
@@ -1494,6 +1499,19 @@
   // Requested claim (panel button) that could not be pressed yet. While it
   // lasts, the box counts as ready even if the local estimate says no: a failed
   // attempt left a 30 min wait with the box right there.
+  // Time of the last press attempt, saved so the panel can say "claiming"
+  // while the site answers. It is also the key the queue uses for its gap.
+  const BOX_STATE_TRY = 'ntQueue:boxTriedAt';
+  const BOX_STATE_FAIL = 'ntQueue:boxFailAt';
+  // A failed attempt on the current page used to block every later attempt
+  // until a reload. It now blocks only for the retry window, so a box that
+  // becomes ready while the page stays open gets its next try. Pure, tested.
+  function boxFailHolds(lastFail, now = Date.now(), retryMs = 0) {
+    const at = Number(lastFail) || 0;
+    const wait = Math.max(0, Number(retryMs) || 0);
+    return at > 0 && now - at < wait;
+  }
+
   const BOX_FORCE = 'ntQueue:boxForceAt';
   function boxForcePending() {
     const at = Number(dayStore.get(BOX_FORCE)) || 0;

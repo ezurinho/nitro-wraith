@@ -149,6 +149,25 @@
     return liveRecentFrom(liveRecentSamples);
   }
 
+  // Population standard deviation of the recent WPM samples. It is a spread,
+  // not a score: a small number means the last seconds held one pace. Fewer
+  // than three samples cannot describe a spread, so the line stays quiet.
+  function rhythmSpread(samples) {
+    if (!Array.isArray(samples)) return null;
+    const values = samples
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value) && value > 0);
+    if (values.length < 3) return null;
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const variance = values.reduce((sum, value) => sum + ((value - mean) ** 2), 0) / values.length;
+    return {
+      samples: values.length,
+      mean,
+      sd: Math.sqrt(variance),
+      text: `±${Math.round(Math.sqrt(variance))} wpm`,
+    };
+  }
+
   function paintLiveNumbers(measured, wpm, acc, siteSourced = false) {
     const showSite = Boolean(measured && siteSourced);
     // Realised WPM of this race from the typed characters and the race clock,
@@ -165,7 +184,11 @@
       : realised > 0
         ? (raceTarget > 0 ? (outside ? `outside ±5% of ${raceTarget}` : `in band of ${raceTarget}`) : 'measured')
         : 'waiting for keys';
-    setText(panel.refs.raceRealisedNote, misses > 0 ? `${paceNote} · ${missRunText(misses)}` : paceNote);
+    const spread = rhythmSpread(rhythmSamples);
+    const spreadNote = spread ? ` · spread ${spread.text}` : '';
+    setText(panel.refs.raceRealisedNote, misses > 0
+      ? `${paceNote}${spreadNote} · ${missRunText(misses)}`
+      : `${paceNote}${spreadNote}`);
     if (panel.refs.raceRealisedNote) {
       const state = drop !== null || misses >= 3 ? 'warn' : realised > 0 ? (outside ? 'warn' : 'ok') : 'idle';
       if (panel.refs.raceRealisedNote.dataset.state !== state) {
@@ -361,7 +384,8 @@
       panel.refs.rhythmTarget.setAttribute('y1', y);
       panel.refs.rhythmTarget.setAttribute('y2', y);
     }
-    const summary = `${count} samples · ${avg} wpm avg · target ${target} wpm`;
+    const spread = rhythmSpread(rhythmSamples);
+    const summary = `${count} samples · ${avg} wpm avg${spread ? ` · spread ${spread.text}` : ''} · target ${target} wpm`;
     setText(panel.refs.rhythmNote, summary);
     if (panel.refs.rhythmChart) {
       panel.refs.rhythmChart.setAttribute('aria-label', `Rhythm chart: ${summary}. The band is two wpm either side of the target.`);
@@ -439,9 +463,69 @@
 
   // The first screen: five numbers and the race counts. It reads the values the
   // panel already painted, so the big line cannot disagree with the rows.
+  // Live form strip: the last ten saved races as flat bars with their target
+  // line. It repaints only when a race is added or the last row changes, not
+  // on every 1-2 s panel beat.
+  let formPaintEl = null;
+  let formPaintKey = '';
+  function paintFormStrip() {
+    if (!panel.refs || !panel.refs.formWrap) return;
+    const wrap = panel.refs.formWrap;
+    const list = Array.isArray(raceHistory) ? raceHistory : [];
+    const last = list.length ? list[list.length - 1] : null;
+    const key = `${list.length}:${last ? Number(last.at) || 0 : 0}:${last ? Number(last.wpm) || 0 : 0}:${last ? Number(last.place) || 0 : 0}`;
+    if (wrap === formPaintEl && key === formPaintKey) return;
+    formPaintEl = wrap;
+    formPaintKey = key;
+
+    const series = formStripFrom(list, 300, 44, 3);
+    wrap.hidden = series.rows < 2;
+    if (series.rows < 2) {
+      if (panel.refs.formBars) panel.refs.formBars.replaceChildren();
+      if (panel.refs.formTarget) panel.refs.formTarget.setAttribute('points', '');
+      setText(panel.refs.formNote, '');
+      return;
+    }
+
+    const chart = panel.refs.formChart;
+    const bars = panel.refs.formBars;
+    if (!chart || !bars) return;
+    const doc = bars.ownerDocument;
+    const NS = 'http://www.w3.org/2000/svg';
+    const nodes = series.bars.map((bar) => {
+      const rect = doc.createElementNS(NS, 'rect');
+      rect.setAttribute('class', 'form-bar');
+      rect.dataset.state = bar.state;
+      rect.setAttribute('x', bar.x.toFixed(2));
+      rect.setAttribute('y', bar.y.toFixed(2));
+      rect.setAttribute('width', bar.w.toFixed(2));
+      rect.setAttribute('height', bar.h.toFixed(2));
+      rect.setAttribute('rx', '1');
+      return rect;
+    });
+    bars.replaceChildren(...nodes);
+    if (panel.refs.formTarget) panel.refs.formTarget.setAttribute('points', series.targetPath);
+    setText(panel.refs.formNote, series.text);
+    setTitle(wrap, `Last ${series.rows} races: average ${series.avg} wpm, ${series.on} within 2 wpm of the target. The dashed line is each race target.`);
+    chart.setAttribute('aria-label', `Last ${series.rows} races: average ${series.avg} wpm, ${series.on} on target. Bars show real WPM; the dashed line is the target of each race.`);
+  }
+
   function paintHeroSummary() {
     if (!panel.refs || !panel.refs.heroLive) return;
     const live = panel.refs.live ? panel.refs.live.textContent : '—';
+    // The first screen still needs a number when the site does not print a live
+    // HUD, for example in a guest practice. Today's average is labelled as such;
+    // it never claims to be the live site reading.
+    const day = todayRead();
+    const dayAvg = day.races > 0 ? Math.round(day.sumWpm / day.races) : null;
+    const shownLive = live && live !== '—'
+      ? live
+      : (dayAvg !== null ? String(dayAvg) : '—');
+    if (panel.refs.heroLiveLabel) {
+      setText(panel.refs.heroLiveLabel, live && live !== '—'
+        ? 'site wpm'
+        : (dayAvg !== null ? 'today avg' : 'site wpm'));
+    }
     // Accuracy falls back to the account figure before the first live sample:
     // the first screen shows a number, not a dash, once the account is read.
     const liveAcc = panel.refs.acc ? panel.refs.acc.textContent : '—';
@@ -458,7 +542,7 @@
         ? String(calibratedRange.min)
         : `${calibratedRange.min}-${calibratedRange.max}`)
       : '—';
-    setText(panel.refs.heroLive, live);
+    setText(panel.refs.heroLive, shownLive);
     setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
     setText(panel.refs.heroBand, band);
@@ -478,5 +562,26 @@
     setTitle(panel.refs.racesBest, daily.best > 0 && daily.bestDay
       ? `Best saved day: ${daily.best} races on ${daily.bestDay}.`
       : 'Best saved day: none yet.');
+    // Daily goal: one flat bar under the race counts. It uses the same saved
+    // goal as the garage and the same measured races as the day summary, so a
+    // disqualification never moves it. The 4 Hz paint only writes the scale
+    // when the value changes.
+    const goal = goalProgressFor({ races: daily.today }, goalValue());
+    const strip = panel.refs.goalStrip;
+    if (strip) {
+      setHidden(strip, !goal.on);
+      if (goal.on) {
+        setText(panel.refs.goalText, goal.text);
+        setText(panel.refs.goalNote, goal.done ? 'goal reached today' : `${goal.left} to go today`);
+        const scale = `scaleX(${goal.pct / 100})`;
+        if (panel.refs.goalFill && panel.refs.goalFill.style.transform !== scale) {
+          panel.refs.goalFill.style.transform = scale;
+        }
+        const done = goal.done ? '1' : '0';
+        if (strip.dataset.done !== done) strip.dataset.done = done;
+        const label = `Today goal: ${goal.text}. ${goal.done ? 'Reached.' : `${goal.left} races left.`}`;
+        if (strip.getAttribute('aria-label') !== label) strip.setAttribute('aria-label', label);
+      }
+    }
   }
 

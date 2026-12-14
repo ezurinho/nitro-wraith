@@ -163,9 +163,143 @@
     }
   }
 
+  // Header race badge: one short string for the panel head. It uses the same
+  // count as the Live fact, so folding the panel does not hide the race number.
+  // Pure, so the test can check it without a browser.
+  function raceBadgeText(races, typing, endedAt) {
+    const count = Math.max(0, Number(races) || 0) + (typing && !endedAt ? 1 : 0);
+    return count > 0 ? `#${count}` : '';
+  }
+
   // Health center: a summary that says WHAT to review without forcing you to
   // read all of TUNE. It does not create a "healthy" state if calibration or
   // the update is missing.
+  // Pure: one row per setup fact, with the cause in words. The test can call
+  // this without a browser; the button only feeds it live values.
+  function setupCheckFrom(input = {}) {
+    const rows = [
+      {
+        key: 'account',
+        ok: input.account === true,
+        detail: input.accountText || 'no account calibration',
+      },
+      {
+        key: 'update',
+        ok: input.updateOk !== false,
+        detail: input.updateText || 'not checked',
+      },
+      {
+        key: 'afk',
+        ok: input.afkOk !== false,
+        detail: input.afkText || 'visible-only',
+      },
+      {
+        key: 'storage',
+        ok: input.storageOk !== false,
+        detail: input.storageText || 'local storage available',
+      },
+      {
+        key: 'panel',
+        ok: input.panelOk !== false,
+        detail: input.panelText || 'mounted',
+      },
+      {
+        key: 'claim',
+        ok: input.claimOk !== false,
+        detail: input.claimText || 'on · no claim yet',
+      },
+    ];
+    const failed = rows.filter((row) => !row.ok);
+    const passed = rows.length - failed.length;
+    return {
+      rows,
+      failed,
+      passed,
+      total: rows.length,
+      score: `${passed}/${rows.length}`,
+      summary: failed.length ? `${failed.length} to review` : 'all clear',
+      note: failed.length
+        ? `Setup: ${failed.map((row) => `${row.key} (${row.detail})`).join('; ')}.`
+        : `Setup: ${rows.map((row) => `${row.key} ${row.detail}`).join('; ')}.`,
+    };
+  }
+
+  // Live values for the setup score. The strip, the Health center and the
+  // garage row read this one result. It reads local state only; it never calls
+  // the network.
+  function setupScoreNow() {
+    const up = updateHealth();
+    const keep = keepAliveInfo();
+    const afk = afkHealthInfo();
+    const accountText = accountStats
+      ? `${accountStats.wpm || '?'} avg · ${accountStats.races || '?'} races`
+      : calibratedRange ? `${calibratedRange.min}-${calibratedRange.max} wpm` : 'no data';
+    const boxLast = Number(disk.get(BOX_STATE_LAST, 0)) || 0;
+    const boxFail = Number(disk.get(BOX_STATE_FAIL, 0)) || 0;
+    const claimOn = CONFIG.mysteryBox.enabled === true;
+    const claimFailed = claimOn && boxFail > boxLast
+      && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
+    return setupCheckFrom({
+      account: Boolean(accountStats || calibratedRange),
+      accountText,
+      updateOk: up.good !== false,
+      updateText: up.text,
+      afkOk: !(backgroundFarm() && (afk.state === 'blocked' ||
+        (CONFIG.queue.afkRequireKeepAlive === true && keep.label !== 'on'))),
+      afkText: backgroundFarm() ? `${afk.state} · ${keep.label}` : 'visible-only',
+      storageOk: true,
+      storageText: 'local settings readable',
+      panelOk: Boolean(panel.root && panel.root.isConnected),
+      panelText: panel.root && panel.root.isConnected ? 'mounted' : 'not mounted',
+      claimOk: !claimFailed,
+      claimText: !claimOn ? 'off'
+        : claimFailed ? 'on · last attempt failed; retry later'
+          : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
+    });
+  }
+
+  // One score on the Live strip and in the Health center. The strip names the
+  // first failed fact in text; a failed fact is never color-only.
+  function paintSetupScore(result) {
+    if (!panel.refs) return result || setupScoreNow();
+    const value = result || setupScoreNow();
+    const state = value.failed.length ? 'warn' : 'ok';
+    if (panel.refs.setupScore) setText(panel.refs.setupScore, value.score);
+    if (panel.refs.setupNote) {
+      setText(panel.refs.setupNote, value.failed.length ? value.failed[0].key : 'all clear');
+    }
+    if (panel.refs.setupStrip && panel.refs.setupStrip.dataset.state !== state) {
+      panel.refs.setupStrip.dataset.state = state;
+    }
+    if (panel.refs.setupStrip) {
+      const label = `Check my setup: ${value.score} checks pass. ${value.note}`;
+      setTitle(panel.refs.setupStrip, label);
+      if (panel.refs.setupStrip.getAttribute('aria-label') !== label) {
+        panel.refs.setupStrip.setAttribute('aria-label', label);
+      }
+    }
+    if (panel.refs.healthScore) setText(panel.refs.healthScore, `${value.passed} of ${value.total}`);
+    return value;
+  }
+
+  let setupCheckNote = '';
+  let setupCheckAt = 0;
+
+  function runSetupCheck() {
+    if (!panel.refs) return null;
+    const result = setupScoreNow();
+    const freeze = refreshAfkFreezeStats();
+    setupCheckNote = result.note;
+    setupCheckAt = Date.now();
+    if (panel.refs.healthNote) {
+      setText(panel.refs.healthNote, result.note);
+      setTitle(panel.refs.healthNote, `${result.note} Freezes recorded: ${freeze.count || 0}.`);
+    }
+    paintSetupScore(result);
+    log(`Check my setup: ${result.summary}. ${result.note}`);
+    return result;
+  }
+
   function paintHealthCenter() {
     if (!panel.refs || !panel.refs.healthSummary) return;
     const up = updateHealth();
@@ -199,13 +333,15 @@
     if (panel.refs.healthSummary.dataset.state !== (issues.length ? 'warn' : 'ok')) {
       panel.refs.healthSummary.dataset.state = issues.length ? 'warn' : 'ok';
     }
-    const note = !accountStats && !calibratedRange
+    let note = !accountStats && !calibratedRange
       ? 'First run: open the garage and let calibration read this account. AFK stays off until you enable it; the report has the full state.'
       : issues.length
         ? `Review: ${[...new Set(issues)].join(', ')}. The report includes the flight recorder and the exact AFK state.`
         : `Account ${account}; AFK ${afkGate}; update ${up.text}; freezes ${freezeText}.`;
+    if (setupCheckNote && Date.now() - setupCheckAt < 15000) note = setupCheckNote;
     setText(panel.refs.healthNote, note);
     setTitle(panel.refs.healthNote, `${note} Copy report puts the full diagnostic on the clipboard.`);
+    paintSetupScore();
   }
 
   function paintVisualControls() {

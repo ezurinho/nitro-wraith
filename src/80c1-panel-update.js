@@ -36,6 +36,12 @@
       }
     }
 
+    // The light race skin belongs to the race route, not to the typing state:
+    // waiting, paused, stopped and folded all stay readable. The garage keeps
+    // the saved theme, including its paper skin.
+    const raceFlag = /^\/race(?:\/|$)/.test(location.pathname) ? '1' : '0';
+    if (panel.root.dataset.race !== raceFlag) panel.root.dataset.race = raceFlag;
+
     const breaking = session.breakUntil > Date.now();
     const state = breaking ? 'break' : session.paused ? 'paused' : (session.typing ? 'running' : 'waiting');
     if (panel.root.dataset.state !== state) panel.root.dataset.state = state;
@@ -99,7 +105,14 @@
         : session.paused ? 'paused'
           : (session.typing && !session.endedAt ? 'racing' : 'idle');
     setText(panel.refs.factTarget, String(raceWpm()));
-    setText(panel.refs.factRaces, `#${Math.max(0, Number(session.races) || 0) + (session.typing && !session.endedAt ? 1 : 0)}`);
+    const raceText = raceBadgeText(session.races, session.typing, session.endedAt);
+    setText(panel.refs.factRaces, raceText || '#0');
+    if (panel.refs.headRaces) {
+      // The race number is the one fact that must stay readable when the panel
+      // folds. It is never hidden: at idle it says #0.
+      setText(panel.refs.headRaces, raceText || '#0');
+      setDisplay(panel.refs.headRaces, true);
+    }
     setText(panel.refs.factState, runState);
     // The two big numbers pulse when they really change (integer part), which is
     // what you look at during the race. The same painting runs at 4 Hz between full
@@ -107,6 +120,7 @@
     paintLiveNumbers(measured, wpm, acc, siteSourced);
     paintRaceFocus(measured, wpm, acc);
     paintRhythm();
+    paintFormStrip();
     setText(panel.refs.session, `${profile.wpmSession}/${profile.wpm.length}`);
     setText(panel.refs.races, session.raceLimit
       ? `${session.races} / ${session.raceLimit}`

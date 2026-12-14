@@ -7,10 +7,11 @@
     panel.updateHealthAt = 0;
 
     registerThemeProperties();
+    installDock();
 
     const host = document.createElement('div');
     host.id = PANEL_ID;
-    host.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483000;';
+    host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483000;';
 
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = panelHtml();
@@ -277,7 +278,20 @@
         setActiveOn(!session.activeOn);
       });
     }
+    // On a narrow screen the full panel covers the race. Start folded so only
+    // the header and the race number sit over the page. A saved choice wins,
+    // but the automatic start is not saved: the race iframe is narrower than
+    // the page, so it must read the top window width and let a later wide
+    // window open the panel again.
+    const realSite = /(^|\.)nitrotype\.com$/.test(location.hostname);
+    let viewWidth = window.innerWidth;
+    try { viewWidth = window.top.innerWidth || viewWidth; } catch { /* cross-origin frame */ }
+    const autoCollapse = realSite && viewWidth < 1500
+      && disk.get(KEYS.panelCollapsed) == null;
     setupPanelActions(shadow);
+    if (autoCollapse) applyCollapsed(true, { persist: false });
+    paintSetupScore();
+
     renderLivePasses();
 
     // The rail remembers the last view, and the position: open Tune and return

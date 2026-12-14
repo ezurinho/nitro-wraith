@@ -78,4 +78,29 @@ test('every workflow that runs npm installs from the lockfile', () => {
   });
 });
 
+test('browser banks close the browser and server on every throw', () => {
+  for (const file of ['asset-pace.js', 'trace-bank.js']) {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'live', file), 'utf8');
+    assert.match(source, /\}\s*finally\s*\{/, `${file} needs a finally block`);
+    assert.match(source, /if \(browser\)[\s\S]*browser\.close\(\)/, `${file} must close Chrome`);
+    assert.match(source, /if \(server\) server\.close\(\)/, `${file} must close its server`);
+  }
+});
+
+test('the asset bank child has a hard timeout', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'live', 'asset-bank.js'), 'utf8');
+  assert.match(source, /timeout:\s*120000/, 'asset bank needs a 120 s timeout');
+  assert.match(source, /killSignal:\s*'SIGKILL'/, 'asset bank must be killed hard');
+  assert.match(source, /was killed by/, 'asset bank must explain a timeout');
+});
+
+test('the coverage floor has a step and command timeout', () => {
+  const source = fs.readFileSync(path.join(WORKFLOWS, 'check.yml'), 'utf8');
+  const step = source.slice(source.indexOf('name: Run the coverage floor'));
+  assert.match(step, /timeout-minutes:\s*8/, 'coverage step needs an 8 minute limit');
+  assert.match(step, /timeout --signal=KILL 480s npm run test:coverage/, 'coverage needs a command timeout');
+  assert.match(step, /::error::coverage floor failed/, 'timeout must print a clear error');
+  assert.ok(!/if ! timeout/.test(step), 'the error branch must keep the real exit code');
+});
+
 summary('workflow dependencies');
