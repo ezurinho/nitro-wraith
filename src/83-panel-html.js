@@ -33,7 +33,7 @@
           <span class="mode" role="status" aria-live="polite" title="Always AUTO: the bot starts by itself. Stop stops it; it comes back on the next garage visit.">AUTO</span>
           <span class="cap" data-field="cap" title="Hard ceiling: no race is ever allowed above this WPM">≤ 120 wpm</span>
         </div>
-        <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel and box. The score and the first failed fact show here.">
+        <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel, box and history. The score and the first failed fact show here.">
           <i class="setup-dot" aria-hidden="true"></i>
           <span class="setup-word">setup</span>
           <b data-field="setupScore">—</b>
@@ -101,6 +101,18 @@
                   <div class="goal-head"><span>today goal</span><b data-field="goalText">—</b></div>
                   <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
                   <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
+                </div>
+                <div class="form-lines">
+                  <div class="best-line" data-field="bestLine" hidden>
+                    <span class="best-k">best today</span>
+                    <b data-field="bestWpm">—</b>
+                    <span class="best-n" data-field="bestNote">wpm</span>
+                  </div>
+                  <div class="target-line" data-field="targetLine" hidden>
+                    <span class="best-k">on target · 7 days</span>
+                    <b data-field="targetPct">—</b>
+                    <span class="best-n" data-field="targetNote">races</span>
+                  </div>
                 </div>
                 <div class="form-strip" data-field="formWrap" hidden>
                   <svg data-field="formChart" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Last races: waiting for two saved races.">
@@ -246,7 +258,7 @@
                     <div class="row" title="Page Lifecycle freezes recorded in this browser"><span>freezes</span><b data-field="healthFreeze">—</b></div>
                   </div>
                   <div class="cfg-note" data-field="healthNote" role="status" aria-live="polite">One place to see what needs attention.</div>
-                  <button class="act" type="button" data-act="setup-check" title="Check this setup now: account calibration, update state, AFK gate, storage and claim state. The result names the cause.">check my setup</button>
+                  <button class="act" type="button" data-act="setup-check" title="Check this setup now: account calibration, update state, AFK gate, storage, claim state and saved history. The result names the cause.">check my setup</button>
                   <button class="act" type="button" data-act="report" title="Copy the full diagnostic report, including the recent flight recorder, to paste when something is off">copy report</button>
                 </div>
                 </div>
