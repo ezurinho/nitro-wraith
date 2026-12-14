@@ -7066,7 +7066,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return { before, after, visuals };
     })()`, true);
     check('the garage panel follows the race panel theme without reloading',
-      garageTheme.before.theme === 'paper'
+      garageTheme.before.theme === 'carbon'
         && garageTheme.after.theme === 'violet' && garageTheme.after.acc === '#c08bff', garageTheme);
     check('the garage panel inherits RGB Lab colors and speed without reloading',
       garageTheme.visuals.theme === 'rgb'

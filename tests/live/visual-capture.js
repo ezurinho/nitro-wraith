@@ -434,6 +434,11 @@ async function captureGarageStates(cdp, appUrl) {
     }
   }
 
+  // The garage fades its body in when the day summary lands. Freezing the
+  // animations before that reveal finishes leaves the body at opacity 0 and
+  // the photo documents an empty panel, so let the reveal end first.
+  await sleep(450);
+
   // No entrance animation or color transitions: the LED changes state
   // between captures and a halfway transition is not a regression.
   await cdp.evaluate(`(() => {

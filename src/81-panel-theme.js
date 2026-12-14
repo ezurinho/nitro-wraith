@@ -71,13 +71,16 @@
   }
 
   function setTheme(name, options = {}) {
-    if (!THEMES.includes(name) || name === panelTheme) return false;
-
+    if (!THEMES.includes(name)) return false;
+    // A click always repaints, even when the saved name already matches: the
+    // DOM can lag behind the variable after a storage event, and a no-op click
+    // used to leave the panel on the previous palette.
+    const changed = name !== panelTheme;
     panelTheme = name;
     if (options.persist !== false) disk.set(KEYS.panelTheme, name);
     paintTheme();
-    log(`Theme: ${THEME_LABELS[name]}.`);
-    return true;
+    if (changed) log(`Theme: ${THEME_LABELS[name]}.`);
+    return changed;
   }
 
   // Alt+T and the garage control share this cycle: the order is TUNE's grid
@@ -96,6 +99,9 @@
       if (event.newValue === panelTheme) return;
       panelTheme = event.newValue;
       paintTheme();
+      // The garage lives in the top window: ask it to repaint with the new
+      // palette instead of waiting for the next unrelated paint.
+      requestGaragePaint();
       log(`Theme: ${THEME_LABELS[panelTheme]} (other tab).`);
     });
   } catch { /* blocked storage */ }
