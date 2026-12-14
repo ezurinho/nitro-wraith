@@ -2,24 +2,17 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.281-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.282-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.282) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.281](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281)** · 2026-12-14
+**[8.14.282](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.282)** · 2026-12-14
 
-- Add a finish row that estimates the time left at the live pace.
-- Show the weekly change and the best saved day next to the race counts.
-- Say when the next update check runs and show one short line from the latest release.
-- Merge the garage, setup score and daily goal work from main; the panel keeps lowercase labels.
-
-**[8.14.280](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.280)** · 2026-12-14
-
-- Add a flat setup score strip to the race panel. It reads the same six facts as Check my setup, shows the score and the first failed fact in text, and runs the doctor when pressed. It hides when the panel is folded.
-- Add a large score to the Health center and a setup row to the garage. The garage row uses the same facts and names the first failed fact in its title.
-- Keep the flat paper skin: solid fills, one-pixel lines, no gradients or shadows. The strip stays out of the folded 360 px header.
-- Add unit checks for the score and the shipped strip/row; document the tested and untested paths in docs/VERIFY.md.
+- Add a flat **on target · 7 days** line beside **best today**. It shows the share of saved races that met their own target in the last seven local days as a large percentage and `5 of 8 races` in words. A race without a target is not counted; a week without counted races hides the line.
+- Put the best and the target share in one two-column block with one tabular number scale. The doctor **history** row now ends with the same share in words.
+- Add `weekTargets` to the history rule and cover the window, a missing target, a missing WPM and an old row. Test the shipped markup, the grid and the doctor text.
+- Keep the flat skin: one-pixel rules, no gradient and no shadow.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -65,8 +58,6 @@ The first screen shows two large numbers: the site WPM and accuracy. When the si
 When the garage has a daily race goal, Live shows a flat bar under the counts: `7/20 races` and `13 to go today`. The bar fills as the day moves, and it says `goal reached today` at the goal. A goal that is off hides the bar, so the first screen stays quiet.
 
 The panel has a flat setup strip under the chips. It shows the setup score and the first failed fact in text. Press it to run Check my setup. The Health center repeats the score and names the first failed fact. The garage has a setup row with the same score. The strip and the row hide when the panel is folded, so the 360 px header stays 93 px.
-
-A `finish` row estimates the time left in the race at the current pace. It counts five characters as one word, so the number moves with the typing speed and the race progress instead of a fixed clock.
 
 The default skin is Paper: a warm white card with dark ink, no glow and no gradient. TUNE keeps the other skins. The target is taken from the account average toward the account top, and it never goes below the average, even when the top is close.
 

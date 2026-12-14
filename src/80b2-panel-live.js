@@ -583,5 +583,34 @@
         if (strip.getAttribute('aria-label') !== label) strip.setAttribute('aria-label', label);
       }
     }
+    // Best race today: one flat line under the goal. The gap names the target
+    // of that same race, so the number is never compared with a moving value.
+    if (panel.refs.bestLine) {
+      const best = bestToday(raceHistory);
+      setHidden(panel.refs.bestLine, !best);
+      if (best) {
+        setText(panel.refs.bestWpm, String(best.wpm));
+        const note = bestGapText(best);
+        setText(panel.refs.bestNote, note);
+        const label = `Best today: ${best.wpm} ${note}.`;
+        if (panel.refs.bestLine.getAttribute('aria-label') !== label) {
+          panel.refs.bestLine.setAttribute('aria-label', label);
+        }
+      }
+    }
+    // Target share for the last seven local days. The percentage is the big
+    // number; the note names the raw count, so the reader can check the maths.
+    if (panel.refs.targetLine) {
+      const week = weekTargets(raceHistory);
+      setHidden(panel.refs.targetLine, !week);
+      if (week) {
+        setText(panel.refs.targetPct, `${week.pct}%`);
+        setText(panel.refs.targetNote, `${week.on} of ${week.races} races`);
+        const label = `${week.pct}% of races on target in the last 7 days: ${week.on} of ${week.races}.`;
+        if (panel.refs.targetLine.getAttribute('aria-label') !== label) {
+          panel.refs.targetLine.setAttribute('aria-label', label);
+        }
+      }
+    }
   }
 
