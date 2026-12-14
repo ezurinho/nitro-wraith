@@ -31,6 +31,38 @@
     return dailyRaceCounts(readDailyRaces(), new Date());
   }
 
+  // Best measured race of the local day, with the target of that same race.
+  // Pure: the Live line, the doctor and the test read one rule. A row from
+  // another day, or a row without a WPM, is not a best.
+  function bestToday(rows, at = Date.now()) {
+    if (!Array.isArray(rows)) return null;
+    const key = dayKey(new Date(at));
+    let best = null;
+    for (const row of rows) {
+      const wpm = Number(row && row.wpm);
+      if (!Number.isFinite(wpm) || wpm <= 0) continue;
+      if (!row.at || dayKey(new Date(row.at)) !== key) continue;
+      if (!best || wpm > best.wpm) {
+        best = {
+          wpm: Math.round(wpm * 10) / 10,
+          target: Math.round(Number(row.target) || 0),
+          acc: Math.round(Number(row.acc) || 0),
+          at: row.at,
+        };
+      }
+    }
+    return best;
+  }
+
+  // The words under the best number. The gap always names its comparison.
+  function bestGapText(best) {
+    if (!best) return '';
+    if (!best.target) return 'wpm · no target';
+    const delta = Math.round(best.wpm - best.target);
+    if (delta === 0) return 'wpm · on target';
+    return `wpm · ${delta > 0 ? '+' : ''}${delta} vs target`;
+  }
+
   function loadHistory() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.history) || '[]');

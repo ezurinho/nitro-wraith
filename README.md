@@ -2,17 +2,18 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.280-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.280) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.281-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.280](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.280)** · 2026-12-14
+**[8.14.281](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281)** · 2026-12-14
 
-- Add a flat setup score strip to the race panel. It reads the same six facts as Check my setup, shows the score and the first failed fact in text, and runs the doctor when pressed. It hides when the panel is folded.
-- Add a large score to the Health center and a setup row to the garage. The garage row uses the same facts and names the first failed fact in its title.
-- Keep the flat paper skin: solid fills, one-pixel lines, no gradients or shadows. The strip stays out of the folded 360 px header.
-- Add unit checks for the score and the shipped strip/row; document the tested and untested paths in docs/VERIFY.md.
+- Add a flat **Best today** line under the daily goal. It shows the best measured WPM of the local day and the gap to that race's own target in words (`+8 vs target`). A day without a race hides the line.
+- Add a `history` row to **Check my setup**. It names the saved race count and the best of today; no saved race is a warning, not a pass.
+- Keep the line flat: one-pixel rule, tabular number, no gradient and no shadow. The folded 360 px header still hides it.
+- Run `npm run test:fit` at 1920, 1366 and 360 and record the result in docs/VERIFY.md.
+- Add tests for the best rule, the gap words, the doctor row and the shipped markup.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

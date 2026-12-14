@@ -208,6 +208,11 @@
         ok: input.claimOk !== false,
         detail: input.claimText || 'on · no claim yet',
       },
+      {
+        key: 'history',
+        ok: input.historyOk !== false,
+        detail: input.historyText || 'no saved races yet',
+      },
     ];
     const failed = rows.filter((row) => !row.ok);
     const passed = rows.length - failed.length;
@@ -239,6 +244,10 @@
     const claimOn = CONFIG.mysteryBox.enabled === true;
     const claimFailed = claimOn && boxFail > boxLast
       && Date.now() - boxFail < CONFIG.mysteryBox.retryAfterErrorMs;
+    const best = bestToday(raceHistory);
+    const historyText = best
+      ? `${raceHistory.length} saved · best ${best.wpm} wpm`
+      : 'no saved races yet';
     return setupCheckFrom({
       account: Boolean(accountStats || calibratedRange),
       accountText,
@@ -255,6 +264,8 @@
       claimText: !claimOn ? 'off'
         : claimFailed ? 'on · last attempt failed; retry later'
           : boxLast ? `on · last claim ${elapsedText(boxLast, true)}` : 'on · no claim yet',
+      historyOk: Boolean(best),
+      historyText,
     });
   }
 
