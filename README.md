@@ -30,6 +30,16 @@ NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races o
 
 The release carries only `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe` to install: Tampermonkey updates the script from the meta file. Verify the files with `SHA256SUMS.txt` before you install them.
 
+## Updates
+
+The panel reads the `@version` line from the published meta file, compares it with the running build and never changes a file by itself.
+
+- A glanceable **update vX.Y.Z** badge appears in the panel and the garage as soon as a newer meta is found. The check runs at mount, every 5 minutes and when you return to the tab; the last result is cached in `localStorage`.
+- The badge click opens the release asset. If the release CDN failed, the same click opens the Gist mirror, so the button never points at a dead endpoint.
+- With auto-install on, a newer build shows a 12 second countdown that only runs while no race is typing and the tab is visible. **Cancel** stops it; the badge stays clickable. With auto-install off, nothing opens without a click.
+- The **Updates** card shows the current version, the latest version, the source (`github` or `gist`) and the last error. A failed check keeps the previous tag, logs once and retries in 5 minutes.
+- Tampermonkey's own update check reads `@updateURL`; both paths land on the same install page.
+
 To check the light race panel, the Mystery Box claim and the pace trace, read [docs/VERIFY.md](docs/VERIFY.md).
 
 ## Run from source
