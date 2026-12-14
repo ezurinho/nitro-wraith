@@ -290,6 +290,7 @@
       && disk.get(KEYS.panelCollapsed) == null;
     setupPanelActions(shadow);
     if (autoCollapse) applyCollapsed(true, { persist: false });
+    paintSetupScore();
 
     renderLivePasses();
 

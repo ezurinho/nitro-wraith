@@ -239,6 +239,11 @@ function garagePanelHtml(panelTheme) {
           .r[hidden] { display: none; }
           .r b[data-warn="1"] { color: var(--warn); }
           .r b[data-warn="2"] { color: var(--bad); }
+          /* Setup health is a status row, not a command: the score names the
+             first failed fact in the title and uses text as well as color. */
+          .setup-row { border-top: 1px solid var(--line-strong); }
+          .setup-row b { color: var(--warn); }
+          .setup-row[data-state="ok"] b { color: var(--acc-2); }
 
           /* Season notice, the same as the Season card: a strip at the bottom
              so no race has to be opened to see it. */
@@ -409,6 +414,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r social" data-f="socialTeamRow" hidden><span>team</span><b data-f="socialTeam" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r social" data-f="socialUpdatedRow" hidden><span>updated</span><b data-f="socialUpdated">—</b></div>
             <div class="r"><span>state</span><b data-f="state">—</b></div>
+            <div class="r setup-row" data-f="setupRow" data-state="warn" title="Setup health: account, update, AFK, storage, panel and box. The title names the first failed fact."><span>setup</span><b data-f="setupScore" role="status" aria-live="polite">—</b></div>
             <div class="r" data-f="afkRow"><span>afk</span><b data-f="afk">—</b></div>
             <div class="r" data-f="keepAliveRow"><span>keep-alive</span><b data-f="keepAlive">—</b></div>
             <div class="r" data-f="paceRow" hidden><span>pace</span><b data-f="pace">—</b></div>

@@ -1582,6 +1582,22 @@
         .form-target { fill: none; stroke: var(--dim); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
         .form-note { margin-top: 2px; font: 500 9.5px/1.3 var(--font-ui); color: var(--dim); }
 
+        /* Setup score: one flat strip on Live and one score line in Health.
+         * The strip carries text as well as the square mark, so a failed row is
+         * never color-only. It is hidden in the folded header at 360 px. */
+        .setup-strip { display: flex; align-items: center; gap: 7px; width: calc(100% - 28px); margin: 2px 14px 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--dim); font: 600 10px/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-align: left; }
+        .setup-strip:hover { color: var(--ink-2); border-color: var(--line-strong); }
+        .setup-strip:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+        .setup-strip .setup-dot { flex: none; width: 6px; height: 6px; border-radius: 1px; background: var(--warn); }
+        .setup-strip[data-state="ok"] .setup-dot { background: var(--acc); }
+        .setup-strip b { color: var(--ink); font: 800 13px/1 var(--font-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+        .setup-strip .setup-word { color: var(--dim); }
+        .setup-strip .setup-note { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 10px; letter-spacing: .02em; text-transform: none; }
+        .panel[data-collapsed="true"] .setup-strip { display: none; }
+        .setup-scoreline { display: flex; align-items: baseline; gap: 7px; margin: 2px 0 7px; }
+        .setup-scoreline b { font: 800 20px/1 var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+        .setup-scoreline span { font: 600 10px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+
         /* Race skin: light ink on warm paper in every state of the race frame.
          * The large panel exists only inside /race, so waiting, paused, stopped
          * and folded all use the same light palette. The site theme and the

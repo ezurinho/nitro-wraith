@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.280 — 2026-12-14
+
+- Add a flat setup score strip to the race panel. It reads the same six facts as Check my setup, shows the score and the first failed fact in text, and runs the doctor when pressed. It hides when the panel is folded.
+- Add a large score to the Health center and a setup row to the garage. The garage row uses the same facts and names the first failed fact in its title.
+- Keep the flat paper skin: solid fills, one-pixel lines, no gradients or shadows. The strip stays out of the folded 360 px header.
+- Add unit checks for the score and the shipped strip/row; document the tested and untested paths in docs/VERIFY.md.
+
 ## 8.14.279 — 2026-12-14
 
 - Enlarge the garage panel from 292 to 356 px, with 13 px row labels, more space between rows, a 15 px title and larger buttons. Add `made by ezur`.
