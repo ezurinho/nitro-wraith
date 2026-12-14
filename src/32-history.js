@@ -63,6 +63,31 @@
     return `wpm · ${delta > 0 ? '+' : ''}${delta} vs target`;
   }
 
+  // Share of the last seven local days' races that met their own target. The
+  // window includes today and starts at local midnight six days back. A row
+  // without a positive target or WPM is not a counted race; a week without
+  // counted races is null, not 0 percent.
+  function weekTargets(rows, at = Date.now()) {
+    if (!Array.isArray(rows)) return null;
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    const start = end.getTime() - 6 * 86400e3;
+    let races = 0;
+    let on = 0;
+    for (const row of rows) {
+      const time = row && row.at ? new Date(row.at).getTime() : NaN;
+      if (!Number.isFinite(time) || time < start || time > at) continue;
+      const wpm = Number(row && row.wpm);
+      const target = Number(row && row.target);
+      if (!Number.isFinite(wpm) || wpm <= 0) continue;
+      if (!Number.isFinite(target) || target <= 0) continue;
+      races += 1;
+      if (wpm >= target) on += 1;
+    }
+    if (!races) return null;
+    return { races, on, pct: Math.round((on * 100) / races) };
+  }
+
   function loadHistory() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEYS.history) || '[]');

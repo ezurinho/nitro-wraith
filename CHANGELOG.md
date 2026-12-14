@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.282 — 2026-12-14
+
+- Add a flat **on target · 7 days** line beside **best today**. It shows the share of saved races that met their own target in the last seven local days as a large percentage and `5 of 8 races` in words. A race without a target is not counted; a week without counted races hides the line.
+- Put the best and the target share in one two-column block with one tabular number scale. The doctor **history** row now ends with the same share in words.
+- Add `weekTargets` to the history rule and cover the window, a missing target, a missing WPM and an old row. Test the shipped markup, the grid and the doctor text.
+- Keep the flat skin: one-pixel rules, no gradient and no shadow.
+
 ## 8.14.281 — 2026-12-14
 
 - Add a flat **Best today** line under the daily goal. It shows the best measured WPM of the local day and the gap to that race's own target in words (`+8 vs target`). A day without a race hides the line.

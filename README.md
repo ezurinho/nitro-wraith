@@ -2,18 +2,17 @@
 
 NITRO WRAITH is a Tampermonkey userscript for people who want Nitro Type races opened and typed at a pace taken from the signed-in account.
 
-[![version](https://img.shields.io/badge/version-8.14.281-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.282-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.282) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.281](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.281)** · 2026-12-14
+**[8.14.282](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.282)** · 2026-12-14
 
-- Add a flat **Best today** line under the daily goal. It shows the best measured WPM of the local day and the gap to that race's own target in words (`+8 vs target`). A day without a race hides the line.
-- Add a `history` row to **Check my setup**. It names the saved race count and the best of today; no saved race is a warning, not a pass.
-- Keep the line flat: one-pixel rule, tabular number, no gradient and no shadow. The folded 360 px header still hides it.
-- Run `npm run test:fit` at 1920, 1366 and 360 and record the result in docs/VERIFY.md.
-- Add tests for the best rule, the gap words, the doctor row and the shipped markup.
+- Add a flat **on target · 7 days** line beside **best today**. It shows the share of saved races that met their own target in the last seven local days as a large percentage and `5 of 8 races` in words. A race without a target is not counted; a week without counted races hides the line.
+- Put the best and the target share in one two-column block with one tabular number scale. The doctor **history** row now ends with the same share in words.
+- Add `weekTargets` to the history rule and cover the window, a missing target, a missing WPM and an old row. Test the shipped markup, the grid and the doctor text.
+- Keep the flat skin: one-pixel rules, no gradient and no shadow.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

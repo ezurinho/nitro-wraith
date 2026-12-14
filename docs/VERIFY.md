@@ -60,7 +60,9 @@ captured from the 8.14.278 preview with a goal of 20 and 7 races today.
 1. Run `npm run test:fit` with Chromium. It loads the real userscript on the local race fixture at 1920x1080, 1366x768 and 360x800.
 2. The test measures the panel against the race card, the race number and the Race Now button. It fails if any overlap area is more than zero, if the panel is not folded at the expected width, or if the page scrolls sideways.
 
-Pass: zero overlap at all three widths. At 1920 the panel is full. At 1366 it is full in the right rail. At 360 the garage panel is folded to a 49 px header and the race card ends above it. The race number `#129` is visible at every width.
+Pass: zero overlap at all three widths. At 1920 the panel is full. At 1366 it is folded to its header in the right rail. At 360 the garage panel is folded to a 59 px header and the race card ends above it. The race number `#129` is visible at every width.
+
+Run on 8.14.282: `1920x1080 ok`, `1366x768 ok`, `360x800 ok`; `hitGame`, `hitNumber` and `hitStart` are 0; `scrollWidth` is 1920, 1366 and 360. The fitted panel is 356 px wide at 1920 and 1366, and 328 px at 360.
 
 Not tested: `nitrotype.com` itself. Cloudflare returned the challenge page to an automated Chromium load. The fixture uses the same panel and a plain race card, not the live site. A signed-in race was not run.
 
@@ -205,3 +207,12 @@ markup.
 The captures are `docs/screenshots/site-1920x1080.png`,
 `site-1366x768.png` and `site-360x800.png`. The test uses the local fixture;
 a signed-in race on `nitrotype.com` was not run.
+
+## On target, 7 days (8.14.282)
+
+1. Race at least once with a saved target.
+2. The Live card shows **on target · 7 days** beside **best today**.
+3. The big number is the share of the last seven local days' races at or above their own target; the note says `N of M races`.
+4. A race without a target is not counted. A week without a counted race hides the line.
+5. The setup **history** row ends with the same percentage in words.
+6. `npm run test:fit` must pass at 1920, 1366 and 360. The line stays inside the card, and the folded 360 px header hides it.
