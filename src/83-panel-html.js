@@ -617,6 +617,7 @@
                   <div class="key-row"><kbd>Alt+T</kbd><span>cycle the panel theme (saved)</span></div>
                   <div class="key-row"><kbd>Alt+G</kbd><span>fold / unfold the garage panel</span></div>
                   <div class="key-row"><kbd>Alt+M</kbd><span>footer HUD: full / compact / hidden</span></div>
+                  <div class="key-row"><kbd>Alt+P</kbd><span>pause or resume (inside a race the pause lifts by itself)</span></div>
                   <div class="key-row"><kbd>Alt+S / Esc</kbd><span>stop (mid-race it waits for the race to end)</span></div>
                 </div>
               </div>

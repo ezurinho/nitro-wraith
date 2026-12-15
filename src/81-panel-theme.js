@@ -99,6 +99,16 @@
     return THEMES[Number(match[1]) - 1] || '';
   }
 
+  // Alt+P pauses or resumes the loop from the keyboard, like the footer button.
+  // A stopped session has that button disabled, so the key is consumed and
+  // changes nothing. Returns '' when the key is not ours, 'toggle' to flip the
+  // pause and 'ignore' when the session is stopped.
+  function pauseHotkeyCommand(info, stopped) {
+    if (!info || !info.altKey || info.ctrlKey || info.metaKey) return '';
+    if (info.code !== 'KeyP') return '';
+    return stopped ? 'ignore' : 'toggle';
+  }
+
   // Test bench hook: the visual capture forces a skin without a DOM chip.
   try {
     window.__ntaDebug = window.__ntaDebug || {};

@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.290 — 2026-12-15
+
+- Alt+P pauses or resumes the loop from the keyboard, the same as the footer button. The top window forwards it, so focus on the results page does not make it dead; inside a race the pause lifts by itself, and a stopped session ignores the key.
+- The INFO key table, the boot log and the README list Alt+P.
+
 ## 8.14.289 — 2026-12-15
 
 - Alt+1..7 picks a panel skin directly by its TUNE grid place (1 carbon, 2 aurora, 3 sunset, 4 ice, 5 violet, 6 rgb, 7 paper). Alt+T still cycles. The README now says the true default: carbon dark, not paper.
