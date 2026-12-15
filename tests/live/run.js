@@ -611,7 +611,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       : { nodes: 0, views: 0, storageReads: 0, storageKeys: 0 };
   })()`);
   check('panel startup mounts only the live view',
-    startup.nodes > 0 && startup.nodes < 400 && startup.views === 1
+    // Round 65 adds the live race strip and the recap card to the static Live
+    // template, so the ceiling moves from 400 to 430 nodes.
+    startup.nodes > 0 && startup.nodes < 430 && startup.views === 1
       // Different keys, not called: The total number of reads depends on whether the
       // 500 ms caches expire during boot (80 on a slow runner, 54
       // in a quick one). The real budget is how many keys the starter touches;
@@ -1231,7 +1233,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('the live goal strip shows the saved goal and the races left',
     goalStrip.hidden === false && goalStrip.text === '7/20 races'
-      && goalStrip.note === '13 to go today' && goalStrip.scale === 'scaleX(0.35)'
+      && /^13 races to go today · ~\d+ min at this pace$/.test(goalStrip.note)
+      && goalStrip.scale === 'scaleX(0.35)'
       && goalStrip.done === '0' && /13 races left/.test(goalStrip.label)
       && goalStrip.width > 100 && goalStrip.width <= goalStrip.panelWidth, goalStrip);
   const goalDone = await cdp.evaluate(`(() => {
@@ -1250,6 +1253,26 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a reached daily goal says so and fills the bar',
     goalDone.text === '7/5 races' && goalDone.note === 'goal reached today'
       && goalDone.scale === 'scaleX(1)' && goalDone.done === '1', goalDone);
+  const dryRun = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const before = {
+      recapHidden: s.querySelector('[data-field="recapCard"]').hidden,
+      stripHidden: s.querySelector('[data-field="raceStrip"]').hidden,
+    };
+    const btn = s.querySelector('[data-act="dryRun"]');
+    if (btn) btn.click();
+    return {
+      ...before,
+      hasBtn: Boolean(btn),
+      note: s.querySelector('[data-field="dryRunNote"]').textContent,
+      races: s.querySelector('[data-field="races"]').textContent,
+    };
+  })()`, true);
+  check('dry run runs the local sample and the strip and recap start hidden',
+    dryRun.hasBtn && dryRun.recapHidden === true && dryRun.stripHidden === true
+      && /^target \d+ wpm · got \d+\.\d wpm · \d+% acc · \d+ chars in \d+\.\ds$/.test(dryRun.note)
+      && dryRun.races === '0', dryRun);
   await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     w.localStorage.removeItem('autoTyperDailyRaces');

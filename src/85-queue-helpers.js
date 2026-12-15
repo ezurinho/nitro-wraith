@@ -382,3 +382,91 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     }
     return next;
   }
+
+  /* --------------------------------------------------------------------------
+   * Live strip, session recap, goal forecast and dry run helpers
+   * ------------------------------------------------------------------------ */
+  const RECAP_KEY = 'ntQueue:lastRecap';
+
+  // Current word split around the typing index plus the next few words.
+  // Pure: the panel calls it with the site content and the React index.
+  function raceStripFrom(content, index, maxAhead = 7) {
+    const text = String(content || '');
+    const total = text.length;
+    const pos = clamp(Math.floor(Number(index) || 0), 0, total);
+    if (!text) return { pos: 0, total: 0, typedPart: '', restPart: '', ahead: [], text: '' };
+    let start = pos;
+    while (start > 0 && text[start - 1] !== ' ' && text[start - 1] !== '\n') start -= 1;
+    let end = pos;
+    while (end < total && text[end] !== ' ' && text[end] !== '\n') end += 1;
+    let typedPart = text.slice(start, pos);
+    let restPart = text.slice(pos, end);
+    const ahead = text.slice(end).trim().split(/\s+/).filter(Boolean).slice(0, Math.max(0, Math.floor(maxAhead)));
+    if (!restPart && ahead.length) {
+      typedPart = '';
+      restPart = ahead.shift();
+    }
+    const line = [typedPart + restPart, ...ahead].join(' ').trim();
+    return { pos, total, typedPart, restPart, ahead, text: line };
+  }
+
+  function recapDurationText(ms) {
+    const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    if (total < 60) return `${total}s`;
+    const minutes = Math.round(total / 60);
+    if (minutes < 60) return `${minutes}m`;
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+  }
+
+  function sessionRecapFrom(entry, extra = {}) {
+    if (!entry || typeof entry !== 'object') return null;
+    const races = Math.max(0, Math.floor(Number(entry.races) || 0));
+    if (!races && !(Number(entry.dq) > 0)) return null;
+    const wpm = Number(entry.wpm);
+    const acc = Number(entry.acc);
+    const best = Number(extra.best);
+    return {
+      at: Number(entry.at) || Date.now(),
+      reason: String(entry.reason || 'closed'),
+      races,
+      wpm: Number.isFinite(wpm) && wpm > 0 ? Math.round(wpm) : null,
+      acc: Number.isFinite(acc) && acc > 0 ? Math.round(acc) : null,
+      xp: Math.max(0, Math.round(Number(entry.xp) || 0)),
+      dq: Math.max(0, Math.floor(Number(entry.dq) || 0)),
+      durationMs: Math.max(0, Math.round(Number(extra.durationMs) || 0)),
+      best: Number.isFinite(best) && best > 0 ? Math.round(best) : null,
+    };
+  }
+
+  function recapCopyLine(recap) {
+    if (!recap || typeof recap !== 'object') return '';
+    const parts = [`${recap.races} ${recap.races === 1 ? 'race' : 'races'}`];
+    if (Number.isFinite(recap.wpm)) parts.push(`avg ${recap.wpm} wpm`);
+    if (Number.isFinite(recap.acc)) parts.push(`${recap.acc}% acc`);
+    if (Number(recap.xp) > 0) parts.push(`${Math.round(recap.xp).toLocaleString()} xp`);
+    if (Number.isFinite(recap.best)) parts.push(`best ${recap.best} wpm`);
+    if (Number(recap.dq) > 0) parts.push(`${recap.dq} dq`);
+    if (Number(recap.durationMs) > 0) parts.push(recapDurationText(recap.durationMs));
+    return `session recap: ${parts.join(' · ')}`;
+  }
+
+  // Races left to the daily goal and an estimate from the average cycle.
+  function goalForecastText(goal, cycleMs) {
+    if (!goal || !goal.on) return '';
+    if (goal.done) return 'goal reached today';
+    const left = Math.max(0, Math.floor(Number(goal.left) || 0));
+    if (!left) return 'goal reached today';
+    const base = `${left} ${left === 1 ? 'race' : 'races'} to go today`;
+    const cycle = Number(cycleMs);
+    if (!(cycle > 0)) return base;
+    const minutes = Math.max(1, Math.round((left * cycle) / 60000));
+    return `${base} · ~${minutes} min at this pace`;
+  }
+
+  function dryRunLine(result) {
+    if (!result || !Number.isFinite(Number(result.wpm))) return 'idle';
+    const wpm = Number(result.wpm).toFixed(1);
+    const acc = Math.round(Number(result.accuracy) || 0);
+    const secs = (Number(result.seconds) || 0).toFixed(1);
+    return `target ${result.target} wpm · got ${wpm} wpm · ${acc}% acc · ${result.chars} chars in ${secs}s`;
+  }

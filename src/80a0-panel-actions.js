@@ -327,6 +327,8 @@
           importConfig();
         } else if (chip.dataset.act === 'setup-check') {
           runSetupCheck();
+        } else if (chip.dataset.act === 'dryRun') {
+          runDryRace();
         } else if (chip.dataset.act === 'report') {
           exportDiagnostics();
         } else if (chip.dataset.act === 'csv') {
@@ -356,6 +358,14 @@
       panel.refs.nitroStrategy.addEventListener('change', (event) => {
         event.stopPropagation();
         setNitroStrategy(panel.refs.nitroStrategy.value);
+      });
+    }
+
+    if (panel.refs.recapCopy) {
+      panel.refs.recapCopy.addEventListener('click', (event) => {
+        event.stopPropagation();
+        copyLastRecap();
+        panel.refs.recapCopy.focus();
       });
     }
 

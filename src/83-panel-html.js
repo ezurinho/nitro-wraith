@@ -77,6 +77,10 @@
                   <b data-field="focusNext">Waiting for the next key.</b>
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
+                <div class="race-strip" data-field="raceStrip" hidden aria-label="Current word and next words">
+                  <span class="rs-now"><i data-field="raceStripTyped"></i><span data-field="raceStripRest"></span></span>
+                  <span class="rs-ahead" data-field="raceStripAhead"></span>
+                </div>
                 <div class="hero-grid">
                   <div class="hg hg-live"><b data-field="heroLive">—</b><span data-field="heroLiveLabel">site wpm</span></div>
                   <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
@@ -101,6 +105,18 @@
                   <div class="goal-head"><span>today goal</span><b data-field="goalText">—</b></div>
                   <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
                   <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
+                </div>
+                <div class="recap-card" data-field="recapCard" hidden>
+                  <div class="goal-head"><span>last session</span><b data-field="recapLine">—</b></div>
+                  <div class="recap-cells">
+                    <div><b data-field="recapRaces">0</b><span>races</span></div>
+                    <div><b data-field="recapWpm">—</b><span>avg wpm</span></div>
+                    <div><b data-field="recapAcc">—</b><span>accuracy</span></div>
+                    <div><b data-field="recapXp">—</b><span>xp</span></div>
+                    <div><b data-field="recapBest">—</b><span>best</span></div>
+                    <div><b data-field="recapTime">—</b><span>time</span></div>
+                  </div>
+                  <button class="act recap-copy" type="button" data-field="recapCopy" title="Copy the last session recap line to the clipboard">copy recap</button>
                 </div>
                 <div class="form-lines">
                   <div class="best-line" data-field="bestLine" hidden>
@@ -435,6 +451,14 @@
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
                     <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Only disqualifications, site blocks and the AFK safety guard use them; the panel and sound settings are unchanged."></button></span>
+                  </div>
+                </div>
+                <div class="card dry-card">
+                  <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h14M12 5v14"/></svg></span>
+                  <div class="card-h"><span class="card-t">Dry run</span><span class="card-s">local sample · no race</span></div>
+                  <div class="dry-row">
+                    <button class="act" type="button" data-act="dryRun" title="Simulate a race on local sample text with the real pacer and accuracy schedule: target, WPM, accuracy and time. It never opens a race and never changes the session.">run dry test</button>
+                    <b data-field="dryRunNote" role="status" aria-live="polite">idle</b>
                   </div>
                 </div>
                 <div class="card">

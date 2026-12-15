@@ -2,15 +2,18 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.292-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.292) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.293-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.293) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.292](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.292)** · 2026-12-15
+**[8.14.293](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.293)** · 2026-12-15
 
-- Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it, the same ring as the TUNE speed buttons. The INFO key table and the boot log list it.
-- The live harness proves RGB survives a restart: after the page reloads the rgb skin comes back with the hue running and the title colour moving, and under reduced motion it holds one colour.
+- Live race strip: the current word with the typed part in accent and the next seven words, read from the site typing component without touching it.
+- Last session recap card after any stop or limit: races, average WPM, accuracy, XP, best race, time and a copy recap button; the Alt+H table lists best and time too.
+- TUNE gains a dry run button: it simulates local sample text with the real pacer and accuracy schedule and restores every session field. It never opens a race.
+- Today goal note adds the races left and an estimate in minutes from the measured race cycle (default cycle until the session has its own).
+- Removed duplicate test entries from the test scripts and added the round 65 unit test for the new helpers and the dry run.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -35,6 +38,10 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Alt+W cycles the pace profile (soft -> balanced -> fast) and saves it, the same ring as the TUNE chip; the top window forwards it to the race frame.
 - Race count per local day, seven-day count, day streak and a flat setup strip with history and CSV export.
 - Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it; the TUNE speed buttons follow.
+- Live race strip in the Live card: current word with the typed letters and the next seven words, read from the site typing component without touching it.
+- Last session recap after a stop or limit: races, average WPM, accuracy, XP, best race, time and a `copy recap` button.
+- TUNE dry run: simulates local sample text with the real pacer and accuracy schedule; it never opens a race or changes the session.
+- Today goal note shows the races left and an estimate in minutes from the measured race cycle.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 
 ## Run from source

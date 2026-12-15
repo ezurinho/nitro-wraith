@@ -1590,6 +1590,29 @@
         .form-target { fill: none; stroke: var(--dim); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
         .form-note { margin-top: 2px; font: 500 9.5px/1.3 var(--font-ui); color: var(--dim); }
 
+        /* Live race strip: current word with the typed part in accent and the
+         * next words in dim. One line, flat, monospace so the caret does not
+         * jump between keys. */
+        .race-strip { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 2px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg-hi); }
+        .race-strip[hidden] { display: none !important; }
+        .rs-now { flex: 0 1 auto; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1.2 var(--font-mono); color: var(--ink); }
+        .rs-now i { font-style: normal; color: var(--acc); }
+        .rs-ahead { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10px/1.2 var(--font-mono); color: var(--dim); }
+
+        /* Last session recap: same flat card language as the goal strip. It is
+         * hidden until a session closes and shows only text and numbers. */
+        .recap-card { margin: -2px 2px 9px; padding-top: 7px; border-top: 1px solid var(--line); }
+        .recap-card[hidden] { display: none !important; }
+        .recap-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+        .recap-cells > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 5px 7px; background: var(--bg-hi); }
+        .recap-cells b { font: 800 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .recap-cells span { font: 700 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: lowercase; color: var(--dim); }
+        .recap-copy { width: 100%; }
+
+        /* Dry run row in TUNE: the button and the result line share one row. */
+        .dry-row { display: flex; align-items: center; gap: 8px; }
+        .dry-row b { min-width: 0; flex: 1 1 auto; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
+
         /* Setup score: one flat strip on Live and one score line in Health.
          * The strip carries text as well as the square mark, so a failed row is
          * never color-only. It is hidden in the folded header at 360 px. */

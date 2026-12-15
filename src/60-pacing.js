@@ -383,6 +383,80 @@
     return true;
   }
 
+  // Local sample for the dry run: ordinary lesson words with commas and full
+  // stops. It never touches the site or the queue.
+  const DRY_RUN_TEXT = 'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. a steady pace wins races, but nobody types the same way twice. every lesson mixes short words with longer ones, so the rhythm stays steady from the first key to the last.';
+
+  // Dry run: simulate one full pass over a sample with the real pacer
+  // (nextDelay) and the real accuracy schedule (rollError). Every session field
+  // touched here is restored before returning, so the live session never moves
+  // and the always-AUTO flow stays untouched.
+  function dryRunSimulate(content = DRY_RUN_TEXT, forWpm = 0) {
+    const text = String(content || DRY_RUN_TEXT);
+    if (!text) return null;
+    const cap = Number(CONFIG.wpm && CONFIG.wpm.hardCap) || 300;
+    const planned = Math.round(Number(raceWpm()) || Number(sessionTargetWpm()) || 100);
+    const goalWpm = clamp(Math.round(Number(forWpm) || planned || 100), 20, Math.max(20, cap));
+    const keys = ['chars', 'total', 'errors', 'errorBudget', 'nextErrorAt', 'lastErrorAt',
+      'startedAt', 'endedAt', 'typing', 'trim', 'carefulRaces', 'nitroSpread', 'siteDelayScale',
+      'raceAccDrift', 'raceAccPhase', 'pauseKey', 'pauseSpaces', 'nextHesitation', 'nextWordPause',
+      'racePlanWpm'];
+    const saved = {};
+    for (const key of keys) saved[key] = session[key];
+    try {
+      session.chars = 0;
+      session.total = text.length;
+      session.errors = 0;
+      session.errorBudget = 0;
+      session.nextErrorAt = 0;
+      session.lastErrorAt = 0;
+      session.startedAt = 0;
+      session.endedAt = 0;
+      session.typing = false;
+      session.trim = 1;
+      session.carefulRaces = 0;
+      session.nitroSpread = 0;
+      session.siteDelayScale = 1;
+      session.raceAccDrift = 0;
+      session.raceAccPhase = 0;
+      session.pauseKey = -1;
+      session.pauseSpaces = 0;
+      session.nextHesitation = 0;
+      session.nextWordPause = 0;
+
+      const correction = average(CONFIG.humanize.correctionMs);
+      let attempts = 0;
+      let errors = 0;
+      let typed = 0;
+      let ms = 0;
+      while (typed < text.length) {
+        session.chars = attempts;
+        const fail = rollError(text);
+        const delay = Number(nextDelay(text, typed, goalWpm));
+        ms += Number.isFinite(delay) && delay > 0 ? delay : 0;
+        attempts += 1;
+        if (fail) {
+          errors += 1;
+          ms += correction;
+        } else {
+          typed += 1;
+        }
+      }
+      if (!(ms > 0)) return null;
+      return {
+        target: goalWpm,
+        chars: typed,
+        words: Math.round(typed / 5),
+        errors,
+        wpm: (typed / 5) / (ms / 60000),
+        accuracy: attempts > 0 ? clamp((1 - errors / attempts) * 100, 0, 100) : 100,
+        seconds: ms / 1000,
+      };
+    } finally {
+      for (const key of keys) session[key] = saved[key];
+    }
+  }
+
   /* ==========================================================================
    * 8. NITRO
    * ========================================================================== */
