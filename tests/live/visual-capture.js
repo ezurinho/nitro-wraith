@@ -162,6 +162,13 @@ async function shootViewState(cdp, label, file, width) {
     }
     const status = root.querySelector('[data-field="status"]');
     if (status) status.textContent = 'Live · auto pace';
+    // The update probe depends on the network: its age text wraps a line at
+    // 300 px and changes the panel height from one run to another. The photo
+    // shows the offline state, always with the same short text.
+    for (const field of ['healthUpdate', 'up', 'upInfo']) {
+      const node = root.querySelector('[data-field="' + field + '"]');
+      if (node) node.textContent = 'failed · offline';
+    }
     const f = frame.getBoundingClientRect();
     const r = panel.getBoundingClientRect();
     return {
