@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.14.285 — 2026-12-15
+
+- Lift the surfaces without a shadow.
+- Keep the token sets equal.
+- Move a stored paper profile to carbon once more and lift the cards.
+- Refresh the baselines from the runner with the garage open.
+- Open the garage before the shot.
+
 ## 8.14.284 — 2026-12-14
 
 - Refresh the baselines for the dark garage.
