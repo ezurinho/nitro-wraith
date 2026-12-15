@@ -90,6 +90,13 @@
     return setTheme(THEMES[(index + 1) % THEMES.length]);
   }
 
+  // Test bench hook: the visual capture forces a skin without a DOM chip.
+  try {
+    window.__ntaDebug = window.__ntaDebug || {};
+    window.__ntaDebug.setTheme = (name) => setTheme(String(name));
+    window.__ntaDebug.getTheme = () => panelTheme;
+  } catch { /* no window */ }
+
   // The garage panel lives in the window above and the selector in the iframe
   // of the race: the storage notice is the bridge between the two. Also
   // covers another open tab with the same profile.

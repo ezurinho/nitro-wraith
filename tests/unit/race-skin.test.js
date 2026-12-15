@@ -1,8 +1,11 @@
 'use strict';
 
-// The race panel must be light in every race state, even when the saved panel
-// theme is dark. The garage sheet has its own paper skin. These checks read the
-// shipped CSS fragments, so deleting the light skin fails here.
+// The race panel keeps the saved panel theme (carbon by default) in every race
+// state: waiting, paused, stopped and folded. The race marker only stops the
+// ambient filters and gradients, and it never declares a palette of its own.
+// The garage sheet has its own paper skin only when the user picks paper.
+// These checks read the shipped CSS fragments, so a hardcoded light skin fails
+// here.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,23 +17,19 @@ const markup = fs.readFileSync(path.join(root, 'src', '83-panel-html.js'), 'utf8
 const update = fs.readFileSync(path.join(root, 'src', '80c1-panel-update.js'), 'utf8');
 const garage = fs.readFileSync(path.join(root, 'src', '89-queue-garage-html.js'), 'utf8');
 
-const start = css.indexOf('.panel[data-race="1"] {');
-assert.ok(start >= 0, 'the race skin exists');
-const end = css.indexOf('\n        }', start);
-assert.ok(end > start, 'the race skin has a block');
-const block = css.slice(start, end);
-const selector = css.slice(start, css.indexOf('{', start));
-
-assert.match(block, /color-scheme:\s*light/, 'race skin is a light scheme');
-assert.match(block, /--ink:\s*#1d1f1c/, 'race skin uses dark ink');
-assert.match(block, /--bg-hi:\s*#fbfaf6/, 'race skin uses a warm paper fill');
-assert.match(block, /background:\s*#f7f5ef !important/, 'race skin has a light background');
-assert.equal(/\[data-state=/.test(selector), false, 'the light skin does not depend on the typing state');
-assert.match(css, /\.panel\[data-race="1"\] \.hg \{ background: #fff; border-color: var\(--line\); \}/, 'race skin uses light number cards');
-assert.ok(css.includes('.panel[data-race="1"] .hg-live b { color: var(--ink); }'), 'race skin uses dark number text');
-assert.equal(block.includes('gradient'), false, 'race skin has no gradient');
-assert.equal(block.includes('box-shadow'), false, 'race skin has no shadow');
-assert.match(css, /\.panel\[data-race="1"\]\[data-collapsed="true"\]/, 'collapsed race panel keeps the light skin');
+const race = css.split('\n').filter((line) => line.includes('data-race="1"')).join('\n');
+assert.ok(race.length > 0, 'the race marker rules exist');
+assert.equal(/\.panel\[data-race="1"\]\s*\{/.test(css), false,
+  'the race marker does not declare a palette block');
+assert.equal(race.includes('color-scheme'), false, 'the race marker does not force a scheme');
+assert.equal(/--(acc|ink|dim|card|bg-hi|bg-lo)\s*:/.test(race), false,
+  'the race marker does not override a theme token');
+assert.equal(/#f7f5ef|#fbfaf6|#f4f2eb|#faf9f4|#f5f3ec|background:\s*#fff\b/i.test(race), false,
+  'the race marker has no hardcoded light colour');
+assert.equal(race.includes('gradient'), false, 'the race marker has no gradient');
+assert.equal(race.includes('box-shadow'), false, 'the race marker has no shadow');
+assert.match(css, /\.panel\[data-race="1"\] \*,\s*\.panel\[data-race="1"\] \*::before,/,
+  'the race marker still stops the ambient filters');
 assert.match(markup, /data-race="0"/, 'the panel starts with the saved theme outside the race route');
 assert.match(update, /\^\\\/race/, 'the race route decides the marker');
 assert.match(update, /dataset\.race = raceFlag/, 'every paint keeps the race marker current');
@@ -44,4 +43,4 @@ assert.match(paper[1], /color-scheme:\s*light/, 'garage paper scheme is light');
 assert.match(garage, /\.p\s*\{[^}]*background:\s*var\(--bg-hi\)/, 'the garage root uses its theme fill');
 assert.match(garage, /\.p\[data-theme="paper"\] \.h \{ background: #f4f2eb; \}/, 'the garage paper header is not black');
 
-console.log('race skin ok      light panel in every race state, light garage paper');
+console.log('race skin ok      race panel follows the theme, garage paper is opt-in');
