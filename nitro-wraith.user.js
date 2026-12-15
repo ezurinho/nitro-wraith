@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.289
+// @version      8.14.290
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -55,6 +55,8 @@ status badge):
   Alt+T                cycle the panel theme (all six skins, saved)
   Alt+G                fold / unfold the garage panel
   Alt+M                cycle the footer HUD: full -> compact -> hidden
+  Alt+P                pause or resume the loop from the keyboard (same as the
+                        footer button; a pause inside a race lifts by itself)
 
 There is no NORMAL mode since 7.12.0, no OFF, and since 7.14.0 no MANUAL either:
 the chip always reads AUTO and a waiting bot says "waiting" in amber. The queue
@@ -858,7 +860,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.289';
+  const VERSION = '8.14.290';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -10101,6 +10103,14 @@ function dayCurveAt(at = Date.now()) {
     // exists: stopping is still the same and there is no dead key.
     if (alt && info.code === 'KeyN') {
       turnOffBot();
+      return true;
+    }
+
+    // Alt P: pause or resume from anywhere, like the footer button. The top
+    // window forwards it, so focus outside the race frame does not make it dead.
+    const pauseAction = pauseHotkeyCommand(info, Boolean(session.stopped));
+    if (pauseAction) {
+      if (pauseAction === 'toggle') setPaused(!session.paused);
       return true;
     }
 
@@ -21198,6 +21208,16 @@ function dayCurveAt(at = Date.now()) {
     return THEMES[Number(match[1]) - 1] || '';
   }
 
+  // Alt+P pauses or resumes the loop from the keyboard, like the footer button.
+  // A stopped session has that button disabled, so the key is consumed and
+  // changes nothing. Returns '' when the key is not ours, 'toggle' to flip the
+  // pause and 'ignore' when the session is stopped.
+  function pauseHotkeyCommand(info, stopped) {
+    if (!info || !info.altKey || info.ctrlKey || info.metaKey) return '';
+    if (info.code !== 'KeyP') return '';
+    return stopped ? 'ignore' : 'toggle';
+  }
+
   // Test bench hook: the visual capture forces a skin without a DOM chip.
   try {
     window.__ntaDebug = window.__ntaDebug || {};
@@ -22140,6 +22160,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="key-row"><kbd>Alt+T</kbd><span>cycle the panel theme (saved)</span></div>
                   <div class="key-row"><kbd>Alt+G</kbd><span>fold / unfold the garage panel</span></div>
                   <div class="key-row"><kbd>Alt+M</kbd><span>footer HUD: full / compact / hidden</span></div>
+                  <div class="key-row"><kbd>Alt+P</kbd><span>pause or resume (inside a race the pause lifts by itself)</span></div>
                   <div class="key-row"><kbd>Alt+S / Esc</kbd><span>stop (mid-race it waits for the race to end)</span></div>
                 </div>
               </div>
@@ -28024,7 +28045,7 @@ function garagePanelHtml(panelTheme) {
         if (toggleGarageFold()) event.preventDefault();
         return;
       }
-      if (!/^Key[AMNSRHM]$/.test(event.code || '')) return;
+      if (!/^Key[AMNPRSH]$/.test(event.code || '')) return;
 
       if (forwardHotkeyToFrames(event.code, event.key)) event.preventDefault();
     }, true);
@@ -29291,7 +29312,7 @@ function garagePanelHtml(panelTheme) {
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');
-    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
+    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+P pauses or resumes, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
 
     flushQueueNotice();
     document.addEventListener('keydown', onKeyDown, true);

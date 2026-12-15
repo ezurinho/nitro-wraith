@@ -713,6 +713,14 @@
       return true;
     }
 
+    // Alt P: pause or resume from anywhere, like the footer button. The top
+    // window forwards it, so focus outside the race frame does not make it dead.
+    const pauseAction = pauseHotkeyCommand(info, Boolean(session.stopped));
+    if (pauseAction) {
+      if (pauseAction === 'toggle') setPaused(!session.paused);
+      return true;
+    }
+
     if (ctrl || meta) return false;
 
     // Resume also respects the focus: typing in the chat cannot relaunch the bot.
