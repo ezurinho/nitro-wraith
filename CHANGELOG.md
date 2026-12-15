@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.14.293 — 2026-12-15
+
+- Live race strip: the current word with the typed part in accent and the next seven words, read from the site typing component without touching it.
+- Last session recap card after any stop or limit: races, average WPM, accuracy, XP, best race, time and a copy recap button; the Alt+H table lists best and time too.
+- TUNE gains a dry run button: it simulates local sample text with the real pacer and accuracy schedule and restores every session field. It never opens a race.
+- Today goal note adds the races left and an estimate in minutes from the measured race cycle (default cycle until the session has its own).
+- Removed duplicate test entries from the test scripts and added the round 65 unit test for the new helpers and the dry run.
+
 ## 8.14.292 — 2026-12-15
 
 - Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it, the same ring as the TUNE speed buttons. The INFO key table and the boot log list it.

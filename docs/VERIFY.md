@@ -251,3 +251,23 @@ test `tests/unit/setup-check.test.js` covers a run from the latest race, a
 miss, an out-of-order list, an old row, a missing target, a week without a hit
 and the row words. The live harness checks the shipped markup, the span and
 the doctor text.
+
+## Round 65 (8.14.293)
+
+1. Start a race. While it is live the Live card shows one line: the current
+   word with the typed letters in accent colour and up to seven words ahead in
+   dim text. On the results screen the line hides.
+2. Stop the bot or let a session limit close it. The Live card shows **last
+   session** with races, avg wpm, accuracy, xp, best race and time, plus the
+   close reason. `copy recap` copies `session recap: ...` to the clipboard and
+   writes `Copied: ...` to the log.
+3. Open Alt+H in the console. Closed sessions now list `best` and `time`.
+4. Save a daily goal and start a session. The goal note reads `N races to go
+   today · ~M min at this pace`; after one race the estimate uses the
+   measured cycle, before that the default cycle (the tooltip says which).
+5. Go to TUNE and press `run dry test` between races. The row shows
+   `target X wpm · got Y wpm · Z% acc · N chars in S s` and the log gets one
+   `Dry run:` line. The session counters, limits and mode do not change.
+   During a race the row says `wait for the race to end`.
+6. The unit test `tests/unit/session-extras.test.js` covers the strip split,
+   the recap line, the goal forecast and the dry run against the real pacer.

@@ -250,7 +250,124 @@
     setTitle(panel.refs.liveAge, stale
       ? frozenWarning
       : 'Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.');
+    paintRaceStrip();
     return { pace: recentPace, accuracy: recentAcc, stale };
+  }
+
+  // Live race strip: current word split around the typed index plus the next
+  // words. It reads the site typing component read-only and hides itself when
+  // no race is live or the lesson text is not readable.
+  let raceStripSig = '';
+  function paintRaceStrip() {
+    const refs = panel.refs;
+    if (!refs || !refs.raceStrip) return;
+    const racing = Boolean(session.typing) && !session.endedAt;
+    const app = racing && typeof findTypingApp === 'function' ? findTypingApp() : null;
+    const content = app && typeof getContent === 'function' ? getContent(app) : '';
+    const index = app && typeof getIndex === 'function' ? getIndex(app) : -1;
+    const strip = racing && content && index >= 0 ? raceStripFrom(content, index) : null;
+    setHidden(refs.raceStrip, !strip);
+    if (!strip) {
+      if (raceStripSig) {
+        raceStripSig = '';
+        setText(refs.raceStripTyped, '');
+        setText(refs.raceStripRest, '');
+        setText(refs.raceStripAhead, '');
+      }
+      return;
+    }
+    const sig = `${strip.pos}:${strip.total}:${strip.typedPart}|${strip.restPart}|${strip.ahead.join(' ')}`;
+    if (sig === raceStripSig) return;
+    raceStripSig = sig;
+    setText(refs.raceStripTyped, strip.typedPart);
+    setText(refs.raceStripRest, strip.restPart);
+    setText(refs.raceStripAhead, strip.ahead.length ? strip.ahead.join(' ') : '');
+    const label = `Current word ${strip.typedPart}${strip.restPart}, character ${strip.pos} of ${strip.total}. Next: ${strip.ahead.join(' ') || 'end of lesson'}.`;
+    if (refs.raceStrip.getAttribute('aria-label') !== label) refs.raceStrip.setAttribute('aria-label', label);
+  }
+
+  // Last session recap: written by closeTanda when a block closes. The card
+  // stays hidden until one exists and only repaints when its data changes.
+  let recapPaintEl = null;
+  let recapPaintSig = '';
+  function lastRecapInfo() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECAP_KEY) || 'null');
+      if (!saved || !(Number(saved.at) > 0) || !(Number(saved.races) > 0)) return null;
+      return saved;
+    } catch {
+      return null;
+    }
+  }
+
+  function copyLastRecap() {
+    const recap = lastRecapInfo();
+    const line = recapCopyLine(recap);
+    if (!line) {
+      log('No session recap yet.');
+      return false;
+    }
+    const noted = () => log(`Copied: ${line}`);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
+      } else if (fallbackCopy(line)) {
+        noted();
+      }
+    } catch {
+      if (fallbackCopy(line)) noted();
+    }
+    return true;
+  }
+
+  function paintRecap() {
+    const refs = panel.refs;
+    if (!refs || !refs.recapCard) return;
+    const card = refs.recapCard;
+    const recap = lastRecapInfo();
+    const show = Boolean(recap);
+    setHidden(card, !show);
+    if (!show) return;
+    const sig = `${recap.at}:${recap.races}:${recap.wpm}:${recap.acc}:${recap.xp}:${recap.best}:${recap.durationMs}:${recap.reason}`;
+    if (card === recapPaintEl && sig === recapPaintSig) return;
+    recapPaintEl = card;
+    recapPaintSig = sig;
+    const line = recapCopyLine(recap);
+    setText(refs.recapLine, String(recap.reason || 'closed').slice(0, 42));
+    setText(refs.recapRaces, String(recap.races));
+    setText(refs.recapWpm, Number.isFinite(recap.wpm) ? String(recap.wpm) : '—');
+    setText(refs.recapAcc, Number.isFinite(recap.acc) ? `${recap.acc}%` : '—');
+    setText(refs.recapXp, Number(recap.xp) > 0 ? Number(recap.xp).toLocaleString() : '—');
+    setText(refs.recapBest, Number.isFinite(recap.best) ? String(recap.best) : '—');
+    setText(refs.recapTime, Number(recap.durationMs) > 0 ? recapDurationText(recap.durationMs) : '—');
+    const label = `Last session recap: ${line}`;
+    if (card.getAttribute('aria-label') !== label) card.setAttribute('aria-label', label);
+    setTitle(card, line);
+  }
+
+  // Dry run: simulate a local sample with the real pacer. The button lives in
+  // TUNE; the result stays in the row until the page reloads.
+  let dryRunLast = null;
+  function runDryRace() {
+    if (session.typing || (typeof raceIsLive === 'function' && raceIsLive())) {
+      if (panel.refs && panel.refs.dryRunNote) setText(panel.refs.dryRunNote, 'wait for the race to end');
+      log('Dry run: wait for the race to end before running the test.');
+      return null;
+    }
+    const result = typeof dryRunSimulate === 'function' ? dryRunSimulate() : null;
+    if (!result) {
+      if (panel.refs && panel.refs.dryRunNote) setText(panel.refs.dryRunNote, 'no target yet');
+      return null;
+    }
+    dryRunLast = result;
+    paintDryRun();
+    log(`Dry run: ${dryRunLine(result)}.`);
+    updatePanel();
+    return result;
+  }
+
+  function paintDryRun() {
+    if (panel.refs && panel.refs.dryRunNote) setText(panel.refs.dryRunNote, dryRunLine(dryRunLast));
   }
 
   /* --------------------------------------------------------------------------
@@ -571,8 +688,14 @@
     if (strip) {
       setHidden(strip, !goal.on);
       if (goal.on) {
+        const cycleMs = session.cycleCount > 0 && session.sumCycleMs > 0
+          ? session.sumCycleMs / session.cycleCount
+          : (Number(CONFIG.eta && CONFIG.eta.fallbackCycleMs) || 0);
         setText(panel.refs.goalText, goal.text);
-        setText(panel.refs.goalNote, goal.done ? 'goal reached today' : `${goal.left} to go today`);
+        setText(panel.refs.goalNote, goalForecastText(goal, cycleMs));
+        setTitle(panel.refs.goalNote, session.cycleCount > 0
+          ? `Time estimate from the measured average cycle of ${Math.max(1, Math.round(cycleMs / 1000))} s per race.`
+          : 'Time estimate from the default race cycle until this session measures its own.');
         const scale = `scaleX(${goal.pct / 100})`;
         if (panel.refs.goalFill && panel.refs.goalFill.style.transform !== scale) {
           panel.refs.goalFill.style.transform = scale;
@@ -635,5 +758,7 @@
           + ' a race without a target is not counted.');
       }
     }
+    paintRecap();
+    paintDryRun();
   }
 

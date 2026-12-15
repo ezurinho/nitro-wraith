@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.292
+// @version      8.14.293
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -862,7 +862,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.292';
+  const VERSION = '8.14.293';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6184,8 +6184,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     session.blockTarget = 0;
     saveCounters();
 
+    const now = Date.now();
+    const durationMs = session.tandaStartedAt > 0
+      ? Math.max(0, now - session.tandaStartedAt)
+      : Math.max(0, Number(session.sumCycleMs) || 0);
+    let best = 0;
+    for (const row of raceHistory) {
+      if (!row) continue;
+      if (session.tandaStartedAt > 0 && Number(row.at) > 0 && Number(row.at) < session.tandaStartedAt) continue;
+      const value = Number(row.wpm);
+      if (Number.isFinite(value) && value > best) best = value;
+    }
     const entry = {
-      at: Date.now(),
+      at: now,
       races: session.sumRaces,
       wpm: session.sumRaces > 0 ? session.sumWpm / session.sumRaces : null,
       target: session.sumRaces > 0 ? session.sumTarget / session.sumRaces : null,
@@ -6193,6 +6204,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       dq: session.dqCount | 0,
       xp: session.xp | 0,
       reason: reason || 'manual stop',
+      durationMs,
+      best: best > 0 ? Math.round(best) : null,
     };
 
     tandaLog.push(entry);
@@ -6202,6 +6215,15 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     const storedTanda = saveJsonList(KEYS.tandaLog, tandaLog);
     if (storedTanda) tandaLog = storedTanda;
+    // The Live card keeps the last recap until the next session closes.
+    const recap = typeof sessionRecapFrom === 'function'
+      ? sessionRecapFrom(entry, { durationMs, best })
+      : null;
+    if (recap) {
+      try {
+        localStorage.setItem(RECAP_KEY, JSON.stringify(recap));
+      } catch { /* storage blocked */ }
+    }
     return entry;
   }
 
@@ -6225,6 +6247,8 @@ All of this only aims at believable statistics. It is your call and your risk.
         : '—',
       accuracy: Number.isFinite(item.acc) ? accInt(item.acc) : '—',
       dq: item.dq,
+      best: Number.isFinite(item.best) ? wpmInt(item.best) : '—',
+      time: Number.isFinite(item.durationMs) ? recapDurationText(item.durationMs) : '—',
       xp: Number.isFinite(item.xp) ? Math.max(0, Math.round(item.xp)) : '—',
       reason: item.reason,
     }));
@@ -9266,6 +9290,80 @@ function dayCurveAt(at = Date.now()) {
     session.nextErrorAt += step * (0.75 + 0.5 * Math.random());
     session.errors++;
     return true;
+  }
+
+  // Local sample for the dry run: ordinary lesson words with commas and full
+  // stops. It never touches the site or the queue.
+  const DRY_RUN_TEXT = 'the quick brown fox jumps over the lazy dog, and the race keeps going while the clock runs. a steady pace wins races, but nobody types the same way twice. every lesson mixes short words with longer ones, so the rhythm stays steady from the first key to the last.';
+
+  // Dry run: simulate one full pass over a sample with the real pacer
+  // (nextDelay) and the real accuracy schedule (rollError). Every session field
+  // touched here is restored before returning, so the live session never moves
+  // and the always-AUTO flow stays untouched.
+  function dryRunSimulate(content = DRY_RUN_TEXT, forWpm = 0) {
+    const text = String(content || DRY_RUN_TEXT);
+    if (!text) return null;
+    const cap = Number(CONFIG.wpm && CONFIG.wpm.hardCap) || 300;
+    const planned = Math.round(Number(raceWpm()) || Number(sessionTargetWpm()) || 100);
+    const goalWpm = clamp(Math.round(Number(forWpm) || planned || 100), 20, Math.max(20, cap));
+    const keys = ['chars', 'total', 'errors', 'errorBudget', 'nextErrorAt', 'lastErrorAt',
+      'startedAt', 'endedAt', 'typing', 'trim', 'carefulRaces', 'nitroSpread', 'siteDelayScale',
+      'raceAccDrift', 'raceAccPhase', 'pauseKey', 'pauseSpaces', 'nextHesitation', 'nextWordPause',
+      'racePlanWpm'];
+    const saved = {};
+    for (const key of keys) saved[key] = session[key];
+    try {
+      session.chars = 0;
+      session.total = text.length;
+      session.errors = 0;
+      session.errorBudget = 0;
+      session.nextErrorAt = 0;
+      session.lastErrorAt = 0;
+      session.startedAt = 0;
+      session.endedAt = 0;
+      session.typing = false;
+      session.trim = 1;
+      session.carefulRaces = 0;
+      session.nitroSpread = 0;
+      session.siteDelayScale = 1;
+      session.raceAccDrift = 0;
+      session.raceAccPhase = 0;
+      session.pauseKey = -1;
+      session.pauseSpaces = 0;
+      session.nextHesitation = 0;
+      session.nextWordPause = 0;
+
+      const correction = average(CONFIG.humanize.correctionMs);
+      let attempts = 0;
+      let errors = 0;
+      let typed = 0;
+      let ms = 0;
+      while (typed < text.length) {
+        session.chars = attempts;
+        const fail = rollError(text);
+        const delay = Number(nextDelay(text, typed, goalWpm));
+        ms += Number.isFinite(delay) && delay > 0 ? delay : 0;
+        attempts += 1;
+        if (fail) {
+          errors += 1;
+          ms += correction;
+        } else {
+          typed += 1;
+        }
+      }
+      if (!(ms > 0)) return null;
+      return {
+        target: goalWpm,
+        chars: typed,
+        words: Math.round(typed / 5),
+        errors,
+        wpm: (typed / 5) / (ms / 60000),
+        accuracy: attempts > 0 ? clamp((1 - errors / attempts) * 100, 0, 100) : 100,
+        seconds: ms / 1000,
+      };
+    } finally {
+      for (const key of keys) session[key] = saved[key];
+    }
   }
 
   /* ==========================================================================
@@ -17463,6 +17561,29 @@ function dayCurveAt(at = Date.now()) {
         .form-target { fill: none; stroke: var(--dim); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
         .form-note { margin-top: 2px; font: 500 9.5px/1.3 var(--font-ui); color: var(--dim); }
 
+        /* Live race strip: current word with the typed part in accent and the
+         * next words in dim. One line, flat, monospace so the caret does not
+         * jump between keys. */
+        .race-strip { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 2px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg-hi); }
+        .race-strip[hidden] { display: none !important; }
+        .rs-now { flex: 0 1 auto; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1.2 var(--font-mono); color: var(--ink); }
+        .rs-now i { font-style: normal; color: var(--acc); }
+        .rs-ahead { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10px/1.2 var(--font-mono); color: var(--dim); }
+
+        /* Last session recap: same flat card language as the goal strip. It is
+         * hidden until a session closes and shows only text and numbers. */
+        .recap-card { margin: -2px 2px 9px; padding-top: 7px; border-top: 1px solid var(--line); }
+        .recap-card[hidden] { display: none !important; }
+        .recap-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+        .recap-cells > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 5px 7px; background: var(--bg-hi); }
+        .recap-cells b { font: 800 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+        .recap-cells span { font: 700 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: lowercase; color: var(--dim); }
+        .recap-copy { width: 100%; }
+
+        /* Dry run row in TUNE: the button and the result line share one row. */
+        .dry-row { display: flex; align-items: center; gap: 8px; }
+        .dry-row b { min-width: 0; flex: 1 1 auto; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
+
         /* Setup score: one flat strip on Live and one score line in Health.
          * The strip carries text as well as the square mark, so a failed row is
          * never color-only. It is hidden in the folded header at 360 px. */
@@ -17625,6 +17746,20 @@ function dayCurveAt(at = Date.now()) {
       goalText: pick('[data-field="goalText"]'),
       goalFill: pick('[data-field="goalFill"]'),
       goalNote: pick('[data-field="goalNote"]'),
+      raceStrip: pick('[data-field="raceStrip"]'),
+      raceStripTyped: pick('[data-field="raceStripTyped"]'),
+      raceStripRest: pick('[data-field="raceStripRest"]'),
+      raceStripAhead: pick('[data-field="raceStripAhead"]'),
+      recapCard: pick('[data-field="recapCard"]'),
+      recapLine: pick('[data-field="recapLine"]'),
+      recapRaces: pick('[data-field="recapRaces"]'),
+      recapWpm: pick('[data-field="recapWpm"]'),
+      recapAcc: pick('[data-field="recapAcc"]'),
+      recapXp: pick('[data-field="recapXp"]'),
+      recapBest: pick('[data-field="recapBest"]'),
+      recapTime: pick('[data-field="recapTime"]'),
+      recapCopy: pick('[data-field="recapCopy"]'),
+      dryRunNote: pick('[data-field="dryRunNote"]'),
       bestLine: pick('[data-field="bestLine"]'),
       bestWpm: pick('[data-field="bestWpm"]'),
       bestNote: pick('[data-field="bestNote"]'),
@@ -18185,6 +18320,8 @@ function dayCurveAt(at = Date.now()) {
           importConfig();
         } else if (chip.dataset.act === 'setup-check') {
           runSetupCheck();
+        } else if (chip.dataset.act === 'dryRun') {
+          runDryRace();
         } else if (chip.dataset.act === 'report') {
           exportDiagnostics();
         } else if (chip.dataset.act === 'csv') {
@@ -18214,6 +18351,14 @@ function dayCurveAt(at = Date.now()) {
       panel.refs.nitroStrategy.addEventListener('change', (event) => {
         event.stopPropagation();
         setNitroStrategy(panel.refs.nitroStrategy.value);
+      });
+    }
+
+    if (panel.refs.recapCopy) {
+      panel.refs.recapCopy.addEventListener('click', (event) => {
+        event.stopPropagation();
+        copyLastRecap();
+        panel.refs.recapCopy.focus();
       });
     }
 
@@ -19669,7 +19814,124 @@ function dayCurveAt(at = Date.now()) {
     setTitle(panel.refs.liveAge, stale
       ? frozenWarning
       : 'Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.');
+    paintRaceStrip();
     return { pace: recentPace, accuracy: recentAcc, stale };
+  }
+
+  // Live race strip: current word split around the typed index plus the next
+  // words. It reads the site typing component read-only and hides itself when
+  // no race is live or the lesson text is not readable.
+  let raceStripSig = '';
+  function paintRaceStrip() {
+    const refs = panel.refs;
+    if (!refs || !refs.raceStrip) return;
+    const racing = Boolean(session.typing) && !session.endedAt;
+    const app = racing && typeof findTypingApp === 'function' ? findTypingApp() : null;
+    const content = app && typeof getContent === 'function' ? getContent(app) : '';
+    const index = app && typeof getIndex === 'function' ? getIndex(app) : -1;
+    const strip = racing && content && index >= 0 ? raceStripFrom(content, index) : null;
+    setHidden(refs.raceStrip, !strip);
+    if (!strip) {
+      if (raceStripSig) {
+        raceStripSig = '';
+        setText(refs.raceStripTyped, '');
+        setText(refs.raceStripRest, '');
+        setText(refs.raceStripAhead, '');
+      }
+      return;
+    }
+    const sig = `${strip.pos}:${strip.total}:${strip.typedPart}|${strip.restPart}|${strip.ahead.join(' ')}`;
+    if (sig === raceStripSig) return;
+    raceStripSig = sig;
+    setText(refs.raceStripTyped, strip.typedPart);
+    setText(refs.raceStripRest, strip.restPart);
+    setText(refs.raceStripAhead, strip.ahead.length ? strip.ahead.join(' ') : '');
+    const label = `Current word ${strip.typedPart}${strip.restPart}, character ${strip.pos} of ${strip.total}. Next: ${strip.ahead.join(' ') || 'end of lesson'}.`;
+    if (refs.raceStrip.getAttribute('aria-label') !== label) refs.raceStrip.setAttribute('aria-label', label);
+  }
+
+  // Last session recap: written by closeTanda when a block closes. The card
+  // stays hidden until one exists and only repaints when its data changes.
+  let recapPaintEl = null;
+  let recapPaintSig = '';
+  function lastRecapInfo() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECAP_KEY) || 'null');
+      if (!saved || !(Number(saved.at) > 0) || !(Number(saved.races) > 0)) return null;
+      return saved;
+    } catch {
+      return null;
+    }
+  }
+
+  function copyLastRecap() {
+    const recap = lastRecapInfo();
+    const line = recapCopyLine(recap);
+    if (!line) {
+      log('No session recap yet.');
+      return false;
+    }
+    const noted = () => log(`Copied: ${line}`);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
+      } else if (fallbackCopy(line)) {
+        noted();
+      }
+    } catch {
+      if (fallbackCopy(line)) noted();
+    }
+    return true;
+  }
+
+  function paintRecap() {
+    const refs = panel.refs;
+    if (!refs || !refs.recapCard) return;
+    const card = refs.recapCard;
+    const recap = lastRecapInfo();
+    const show = Boolean(recap);
+    setHidden(card, !show);
+    if (!show) return;
+    const sig = `${recap.at}:${recap.races}:${recap.wpm}:${recap.acc}:${recap.xp}:${recap.best}:${recap.durationMs}:${recap.reason}`;
+    if (card === recapPaintEl && sig === recapPaintSig) return;
+    recapPaintEl = card;
+    recapPaintSig = sig;
+    const line = recapCopyLine(recap);
+    setText(refs.recapLine, String(recap.reason || 'closed').slice(0, 42));
+    setText(refs.recapRaces, String(recap.races));
+    setText(refs.recapWpm, Number.isFinite(recap.wpm) ? String(recap.wpm) : '—');
+    setText(refs.recapAcc, Number.isFinite(recap.acc) ? `${recap.acc}%` : '—');
+    setText(refs.recapXp, Number(recap.xp) > 0 ? Number(recap.xp).toLocaleString() : '—');
+    setText(refs.recapBest, Number.isFinite(recap.best) ? String(recap.best) : '—');
+    setText(refs.recapTime, Number(recap.durationMs) > 0 ? recapDurationText(recap.durationMs) : '—');
+    const label = `Last session recap: ${line}`;
+    if (card.getAttribute('aria-label') !== label) card.setAttribute('aria-label', label);
+    setTitle(card, line);
+  }
+
+  // Dry run: simulate a local sample with the real pacer. The button lives in
+  // TUNE; the result stays in the row until the page reloads.
+  let dryRunLast = null;
+  function runDryRace() {
+    if (session.typing || (typeof raceIsLive === 'function' && raceIsLive())) {
+      if (panel.refs && panel.refs.dryRunNote) setText(panel.refs.dryRunNote, 'wait for the race to end');
+      log('Dry run: wait for the race to end before running the test.');
+      return null;
+    }
+    const result = typeof dryRunSimulate === 'function' ? dryRunSimulate() : null;
+    if (!result) {
+      if (panel.refs && panel.refs.dryRunNote) setText(panel.refs.dryRunNote, 'no target yet');
+      return null;
+    }
+    dryRunLast = result;
+    paintDryRun();
+    log(`Dry run: ${dryRunLine(result)}.`);
+    updatePanel();
+    return result;
+  }
+
+  function paintDryRun() {
+    if (panel.refs && panel.refs.dryRunNote) setText(panel.refs.dryRunNote, dryRunLine(dryRunLast));
   }
 
   /* --------------------------------------------------------------------------
@@ -19990,8 +20252,14 @@ function dayCurveAt(at = Date.now()) {
     if (strip) {
       setHidden(strip, !goal.on);
       if (goal.on) {
+        const cycleMs = session.cycleCount > 0 && session.sumCycleMs > 0
+          ? session.sumCycleMs / session.cycleCount
+          : (Number(CONFIG.eta && CONFIG.eta.fallbackCycleMs) || 0);
         setText(panel.refs.goalText, goal.text);
-        setText(panel.refs.goalNote, goal.done ? 'goal reached today' : `${goal.left} to go today`);
+        setText(panel.refs.goalNote, goalForecastText(goal, cycleMs));
+        setTitle(panel.refs.goalNote, session.cycleCount > 0
+          ? `Time estimate from the measured average cycle of ${Math.max(1, Math.round(cycleMs / 1000))} s per race.`
+          : 'Time estimate from the default race cycle until this session measures its own.');
         const scale = `scaleX(${goal.pct / 100})`;
         if (panel.refs.goalFill && panel.refs.goalFill.style.transform !== scale) {
           panel.refs.goalFill.style.transform = scale;
@@ -20054,6 +20322,8 @@ function dayCurveAt(at = Date.now()) {
           + ' a race without a target is not counted.');
       }
     }
+    paintRecap();
+    paintDryRun();
   }
 
   function paintPanelLimits() {
@@ -21660,6 +21930,10 @@ function dayCurveAt(at = Date.now()) {
                   <b data-field="focusNext">Waiting for the next key.</b>
                 </div>
                 <div class="sr-only" data-field="focusAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
+                <div class="race-strip" data-field="raceStrip" hidden aria-label="Current word and next words">
+                  <span class="rs-now"><i data-field="raceStripTyped"></i><span data-field="raceStripRest"></span></span>
+                  <span class="rs-ahead" data-field="raceStripAhead"></span>
+                </div>
                 <div class="hero-grid">
                   <div class="hg hg-live"><b data-field="heroLive">—</b><span data-field="heroLiveLabel">site wpm</span></div>
                   <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
@@ -21684,6 +21958,18 @@ function dayCurveAt(at = Date.now()) {
                   <div class="goal-head"><span>today goal</span><b data-field="goalText">—</b></div>
                   <div class="goal-track"><i class="goal-fill" data-field="goalFill"></i></div>
                   <div class="goal-note" data-field="goalNote" role="status" aria-live="polite">—</div>
+                </div>
+                <div class="recap-card" data-field="recapCard" hidden>
+                  <div class="goal-head"><span>last session</span><b data-field="recapLine">—</b></div>
+                  <div class="recap-cells">
+                    <div><b data-field="recapRaces">0</b><span>races</span></div>
+                    <div><b data-field="recapWpm">—</b><span>avg wpm</span></div>
+                    <div><b data-field="recapAcc">—</b><span>accuracy</span></div>
+                    <div><b data-field="recapXp">—</b><span>xp</span></div>
+                    <div><b data-field="recapBest">—</b><span>best</span></div>
+                    <div><b data-field="recapTime">—</b><span>time</span></div>
+                  </div>
+                  <button class="act recap-copy" type="button" data-field="recapCopy" title="Copy the last session recap line to the clipboard">copy recap</button>
                 </div>
                 <div class="form-lines">
                   <div class="best-line" data-field="bestLine" hidden>
@@ -22018,6 +22304,14 @@ function dayCurveAt(at = Date.now()) {
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
                     <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Only disqualifications, site blocks and the AFK safety guard use them; the panel and sound settings are unchanged."></button></span>
+                  </div>
+                </div>
+                <div class="card dry-card">
+                  <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h14M12 5v14"/></svg></span>
+                  <div class="card-h"><span class="card-t">Dry run</span><span class="card-s">local sample · no race</span></div>
+                  <div class="dry-row">
+                    <button class="act" type="button" data-act="dryRun" title="Simulate a race on local sample text with the real pacer and accuracy schedule: target, WPM, accuracy and time. It never opens a race and never changes the session.">run dry test</button>
+                    <b data-field="dryRunNote" role="status" aria-live="polite">idle</b>
                   </div>
                 </div>
                 <div class="card">
@@ -22633,6 +22927,94 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
       return '/race';
     }
     return next;
+  }
+
+  /* --------------------------------------------------------------------------
+   * Live strip, session recap, goal forecast and dry run helpers
+   * ------------------------------------------------------------------------ */
+  const RECAP_KEY = 'ntQueue:lastRecap';
+
+  // Current word split around the typing index plus the next few words.
+  // Pure: the panel calls it with the site content and the React index.
+  function raceStripFrom(content, index, maxAhead = 7) {
+    const text = String(content || '');
+    const total = text.length;
+    const pos = clamp(Math.floor(Number(index) || 0), 0, total);
+    if (!text) return { pos: 0, total: 0, typedPart: '', restPart: '', ahead: [], text: '' };
+    let start = pos;
+    while (start > 0 && text[start - 1] !== ' ' && text[start - 1] !== '\n') start -= 1;
+    let end = pos;
+    while (end < total && text[end] !== ' ' && text[end] !== '\n') end += 1;
+    let typedPart = text.slice(start, pos);
+    let restPart = text.slice(pos, end);
+    const ahead = text.slice(end).trim().split(/\s+/).filter(Boolean).slice(0, Math.max(0, Math.floor(maxAhead)));
+    if (!restPart && ahead.length) {
+      typedPart = '';
+      restPart = ahead.shift();
+    }
+    const line = [typedPart + restPart, ...ahead].join(' ').trim();
+    return { pos, total, typedPart, restPart, ahead, text: line };
+  }
+
+  function recapDurationText(ms) {
+    const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    if (total < 60) return `${total}s`;
+    const minutes = Math.round(total / 60);
+    if (minutes < 60) return `${minutes}m`;
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+  }
+
+  function sessionRecapFrom(entry, extra = {}) {
+    if (!entry || typeof entry !== 'object') return null;
+    const races = Math.max(0, Math.floor(Number(entry.races) || 0));
+    if (!races && !(Number(entry.dq) > 0)) return null;
+    const wpm = Number(entry.wpm);
+    const acc = Number(entry.acc);
+    const best = Number(extra.best);
+    return {
+      at: Number(entry.at) || Date.now(),
+      reason: String(entry.reason || 'closed'),
+      races,
+      wpm: Number.isFinite(wpm) && wpm > 0 ? Math.round(wpm) : null,
+      acc: Number.isFinite(acc) && acc > 0 ? Math.round(acc) : null,
+      xp: Math.max(0, Math.round(Number(entry.xp) || 0)),
+      dq: Math.max(0, Math.floor(Number(entry.dq) || 0)),
+      durationMs: Math.max(0, Math.round(Number(extra.durationMs) || 0)),
+      best: Number.isFinite(best) && best > 0 ? Math.round(best) : null,
+    };
+  }
+
+  function recapCopyLine(recap) {
+    if (!recap || typeof recap !== 'object') return '';
+    const parts = [`${recap.races} ${recap.races === 1 ? 'race' : 'races'}`];
+    if (Number.isFinite(recap.wpm)) parts.push(`avg ${recap.wpm} wpm`);
+    if (Number.isFinite(recap.acc)) parts.push(`${recap.acc}% acc`);
+    if (Number(recap.xp) > 0) parts.push(`${Math.round(recap.xp).toLocaleString()} xp`);
+    if (Number.isFinite(recap.best)) parts.push(`best ${recap.best} wpm`);
+    if (Number(recap.dq) > 0) parts.push(`${recap.dq} dq`);
+    if (Number(recap.durationMs) > 0) parts.push(recapDurationText(recap.durationMs));
+    return `session recap: ${parts.join(' · ')}`;
+  }
+
+  // Races left to the daily goal and an estimate from the average cycle.
+  function goalForecastText(goal, cycleMs) {
+    if (!goal || !goal.on) return '';
+    if (goal.done) return 'goal reached today';
+    const left = Math.max(0, Math.floor(Number(goal.left) || 0));
+    if (!left) return 'goal reached today';
+    const base = `${left} ${left === 1 ? 'race' : 'races'} to go today`;
+    const cycle = Number(cycleMs);
+    if (!(cycle > 0)) return base;
+    const minutes = Math.max(1, Math.round((left * cycle) / 60000));
+    return `${base} · ~${minutes} min at this pace`;
+  }
+
+  function dryRunLine(result) {
+    if (!result || !Number.isFinite(Number(result.wpm))) return 'idle';
+    const wpm = Number(result.wpm).toFixed(1);
+    const acc = Math.round(Number(result.accuracy) || 0);
+    const secs = (Number(result.seconds) || 0).toFixed(1);
+    return `target ${result.target} wpm · got ${wpm} wpm · ${acc}% acc · ${result.chars} chars in ${secs}s`;
   }
   // These helpers are used inside runQueue but read nothing of its scope:
   // a reader finds them here instead of 3,000 lines into one function.

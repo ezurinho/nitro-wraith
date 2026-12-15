@@ -431,8 +431,19 @@
     session.blockTarget = 0;
     saveCounters();
 
+    const now = Date.now();
+    const durationMs = session.tandaStartedAt > 0
+      ? Math.max(0, now - session.tandaStartedAt)
+      : Math.max(0, Number(session.sumCycleMs) || 0);
+    let best = 0;
+    for (const row of raceHistory) {
+      if (!row) continue;
+      if (session.tandaStartedAt > 0 && Number(row.at) > 0 && Number(row.at) < session.tandaStartedAt) continue;
+      const value = Number(row.wpm);
+      if (Number.isFinite(value) && value > best) best = value;
+    }
     const entry = {
-      at: Date.now(),
+      at: now,
       races: session.sumRaces,
       wpm: session.sumRaces > 0 ? session.sumWpm / session.sumRaces : null,
       target: session.sumRaces > 0 ? session.sumTarget / session.sumRaces : null,
@@ -440,6 +451,8 @@
       dq: session.dqCount | 0,
       xp: session.xp | 0,
       reason: reason || 'manual stop',
+      durationMs,
+      best: best > 0 ? Math.round(best) : null,
     };
 
     tandaLog.push(entry);
@@ -449,6 +462,15 @@
 
     const storedTanda = saveJsonList(KEYS.tandaLog, tandaLog);
     if (storedTanda) tandaLog = storedTanda;
+    // The Live card keeps the last recap until the next session closes.
+    const recap = typeof sessionRecapFrom === 'function'
+      ? sessionRecapFrom(entry, { durationMs, best })
+      : null;
+    if (recap) {
+      try {
+        localStorage.setItem(RECAP_KEY, JSON.stringify(recap));
+      } catch { /* storage blocked */ }
+    }
     return entry;
   }
 
@@ -472,6 +494,8 @@
         : '—',
       accuracy: Number.isFinite(item.acc) ? accInt(item.acc) : '—',
       dq: item.dq,
+      best: Number.isFinite(item.best) ? wpmInt(item.best) : '—',
+      time: Number.isFinite(item.durationMs) ? recapDurationText(item.durationMs) : '—',
       xp: Number.isFinite(item.xp) ? Math.max(0, Math.round(item.xp)) : '—',
       reason: item.reason,
     }));
