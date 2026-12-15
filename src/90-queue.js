@@ -4718,7 +4718,8 @@
       // Alt+T and Alt+G live in the top window: the theme is global and the
       // garage only exists here. They are not forwarded to the iframe.
       if (event.code === 'KeyT') {
-        cycleTheme();
+        if (event.shiftKey) cycleRgbSpeed();
+        else cycleTheme();
         event.preventDefault();
         return;
       }

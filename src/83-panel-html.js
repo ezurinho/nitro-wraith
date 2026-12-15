@@ -615,6 +615,7 @@
                   <div class="key-row"><kbd>Alt+Shift+C</kbd><span>clear the accuracy trend (model Δ)</span></div>
                   <div class="key-row"><kbd>Alt+H</kbd><span>closed sessions, table in the console</span></div>
                   <div class="key-row"><kbd>Alt+T</kbd><span>cycle the panel theme (saved)</span></div>
+                  <div class="key-row"><kbd>Alt+Shift+T</kbd><span>cycle the RGB hue speed, 0.5x to 2x (saved)</span></div>
                   <div class="key-row"><kbd>Alt+G</kbd><span>fold / unfold the garage panel</span></div>
                   <div class="key-row"><kbd>Alt+M</kbd><span>footer HUD: full / compact / hidden</span></div>
                   <div class="key-row"><kbd>Alt+P</kbd><span>pause or resume (inside a race the pause lifts by itself)</span></div>

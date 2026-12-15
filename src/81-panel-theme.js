@@ -99,6 +99,20 @@
     return THEMES[Number(match[1]) - 1] || '';
   }
 
+  // Alt+Shift+T cycles the RGB animation speed through the TUNE ring
+  // (0.5x -> 1x -> 2x) and saves it, the same value the speed buttons set.
+  function nextRgbSpeed(current) {
+    const index = RGB_SPEEDS.indexOf(Number(current));
+    return RGB_SPEEDS[(index + 1) % RGB_SPEEDS.length];
+  }
+
+  function cycleRgbSpeed() {
+    const next = nextRgbSpeed(visualPrefs.rgbSpeed);
+    setVisualPref('rgbSpeed', next);
+    log(`RGB speed: ${next}x.`);
+    return next;
+  }
+
   // Alt+P pauses or resumes the loop from the keyboard, like the footer button.
   // A stopped session has that button disabled, so the key is consumed and
   // changes nothing. Returns '' when the key is not ours, 'toggle' to flip the

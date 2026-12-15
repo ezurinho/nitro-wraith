@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.292 — 2026-12-15
+
+- Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it, the same ring as the TUNE speed buttons. The INFO key table and the boot log list it.
+- The live harness proves RGB survives a restart: after the page reloads the rgb skin comes back with the hue running and the title colour moving, and under reduced motion it holds one colour.
+
 ## 8.14.291 — 2026-12-15
 
 - Alt+W cycles the pace profile (soft -> balanced -> fast) from the keyboard and saves it, the same ring as the TUNE chip. The race frame handles it, the top window forwards it, and the three TUNE pace buttons name the key in their title.
