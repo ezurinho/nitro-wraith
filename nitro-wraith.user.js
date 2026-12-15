@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.285
+// @version      8.14.286
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.285';
+  const VERSION = '8.14.286';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -22839,8 +22839,12 @@ function garagePanelHtml(panelTheme) {
             position: relative;
             width: 356px;
             max-width: calc(100vw - 32px);
+            /* Short windows: the sheet scrolls inside itself instead of
+             * pushing its header out of the top edge of the viewport. */
+            max-height: calc(100vh - 24px);
+            overflow-x: hidden;
+            overflow-y: auto;
             border-radius: 14px;
-            overflow: hidden;
             background: var(--bg-hi);
             color: var(--ink);
             border: 1px solid var(--line-strong);
