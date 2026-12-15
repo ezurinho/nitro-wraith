@@ -278,9 +278,9 @@
                   <div class="card-h"><span class="card-t">Pace</span><span class="card-s">all under the ceiling</span></div>
                   <div class="seg" data-index="1">
                     <i class="seg-glide"></i>
-                    <button class="seg-btn" type="button" data-pace="soft" title="A little below the account average, for an easier session">soft</button>
-                    <button class="seg-btn" type="button" data-pace="balanced" title="The account's own average and calibrated range">balanced</button>
-                    <button class="seg-btn" type="button" data-pace="fast" title="A little above the account average, still under the ceiling">fast</button>
+                    <button class="seg-btn" type="button" data-pace="soft" title="A little below the account average, for an easier session · Alt+W cycles">soft</button>
+                    <button class="seg-btn" type="button" data-pace="balanced" title="The account's own average and calibrated range · Alt+W cycles">balanced</button>
+                    <button class="seg-btn" type="button" data-pace="fast" title="A little above the account average, still under the ceiling · Alt+W cycles">fast</button>
                   </div>
                   <div class="rows">
                     <div class="row"><span>ceiling</span><b data-field="tuneCap">≤ 120 wpm</b></div>

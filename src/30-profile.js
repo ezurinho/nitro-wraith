@@ -345,7 +345,6 @@
     balanced: { min: 0, max: 0 },
     fast: { min: 0, max: 0 },
   };
-  const PACE_ORDER = ['soft', 'balanced', 'fast'];
   const NITRO_STRATEGIES = ['longest', 'first', 'last'];
   function normalizeNitroStrategy(value) {
     return NITRO_STRATEGIES.includes(value) ? value : 'longest';
@@ -1282,6 +1281,12 @@
       profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
       profile.accuracy = accuracySeriesForProfile();
     }
+  }
+
+  // Alt+W: cycle the profile with the same path as the TUNE segment, so the
+  // range, the target series and the saved key move together.
+  function cyclePaceProfile() {
+    return setPaceProfile(nextPaceProfile(paceProfile));
   }
 
   // Hot profile switch: adjusts the range and draws the target series again

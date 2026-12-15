@@ -3,6 +3,13 @@
    * 2. UTILITIES
    * ========================================================================== */
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  // Pace profile ring, shared by the TUNE segment and Alt+W. A saved name
+  // outside the list starts from balanced, the same fallback the loader uses.
+  const PACE_ORDER = ['soft', 'balanced', 'fast'];
+  function nextPaceProfile(name) {
+    const index = PACE_ORDER.indexOf(name);
+    return PACE_ORDER[(Math.max(0, index) + 1) % PACE_ORDER.length];
+  }
   const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   // A WPM is an integer everywhere the bot plans and paints: "104.5 WPM" says
   // nothing 105 does not say and dirties every panel row. Differences and

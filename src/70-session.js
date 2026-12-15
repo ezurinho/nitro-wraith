@@ -713,6 +713,13 @@
       return true;
     }
 
+    // Alt W: cycle the pace profile (soft -> balanced -> fast) and save it,
+    // the same path as the TUNE segment buttons.
+    if (alt && info.code === 'KeyW') {
+      cyclePaceProfile();
+      return true;
+    }
+
     // Alt P: pause or resume from anywhere, like the footer button. The top
     // window forwards it, so focus outside the race frame does not make it dead.
     const pauseAction = pauseHotkeyCommand(info, Boolean(session.stopped));
