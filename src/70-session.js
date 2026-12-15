@@ -685,6 +685,12 @@
       return true;
     }
 
+    // Alt+Shift+T: cycle the RGB hue speed (0.5x -> 1x -> 2x) and save it.
+    if (alt && info.shiftKey && info.code === 'KeyT') {
+      cycleRgbSpeed();
+      return true;
+    }
+
     // Alt T: cycle the skin without opening TUNE. It also works with focus within the iframe;
     // the storage event brings the change to the garage panel.
     if (alt && info.code === 'KeyT') {

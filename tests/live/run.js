@@ -1517,6 +1517,83 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     reducedRgb.loops && reducedRgb.loops.scan === 'none' && reducedRgb.loops.ring === 'none'
       && reducedRgb.loops.mark === 'none' && reducedRgb.loops.sheen === 'none', reducedRgb.loops);
 
+  // RGB after a restart: the skin is saved, so after the page reloads the panel
+  // has to come back on rgb with the hue running and the title colour moving.
+  // Under reduced motion the reloaded skin holds one colour.
+  const rgbStored = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    s.querySelector('[data-theme-btn="rgb"]').click();
+    return {
+      stored: w.localStorage.getItem('autoTyperPanelTheme'),
+      theme: s.querySelector('.panel').dataset.theme,
+    };
+  })()`);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after the rgb reload');
+  const rgbRestart = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const panel = s.querySelector('.panel');
+    const title = s.querySelector('.panel .title');
+    const read = () => ({
+      theme: panel.dataset.theme,
+      hue: Number(w.getComputedStyle(panel).getPropertyValue('--nt-hue')),
+      color: w.getComputedStyle(title).color,
+      anim: w.getComputedStyle(panel).animationName,
+      titleAnim: w.getComputedStyle(title).animationName,
+    });
+    const a = read();
+    await new Promise((r) => setTimeout(r, 1400));
+    const b = read();
+    return {
+      a, b,
+      stored: w.localStorage.getItem('autoTyperPanelTheme'),
+      registered: Boolean(w.__ntaThemeProps),
+    };
+  })()`, true);
+  check('RGB survives a reload and the hue keeps animating',
+    rgbStored.stored === 'rgb' && rgbStored.theme === 'rgb'
+      && rgbRestart.a.theme === 'rgb' && rgbRestart.b.theme === 'rgb'
+      && rgbRestart.stored === 'rgb' && rgbRestart.registered
+      && /nt-rgb-hue/.test(rgbRestart.a.anim)
+      && Number.isFinite(rgbRestart.a.hue) && Number.isFinite(rgbRestart.b.hue)
+      && rgbRestart.a.hue !== rgbRestart.b.hue
+      && rgbRestart.a.color !== rgbRestart.b.color, rgbRestart);
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(panelReady, 15000, 'the panel after the rgb reload with reduced motion');
+  const rgbRestartReduced = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const panel = s.querySelector('.panel');
+    const title = s.querySelector('.panel .title');
+    const hue = () => w.getComputedStyle(panel).getPropertyValue('--nt-hue').trim();
+    const a = hue();
+    await new Promise((r) => setTimeout(r, 700));
+    const b = hue();
+    const result = {
+      theme: panel.dataset.theme,
+      a, b,
+      anim: w.getComputedStyle(panel).animationName,
+      titleAnim: w.getComputedStyle(title).animationName,
+      reduced: w.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    };
+    const carbon = s.querySelector('[data-theme-btn="carbon"]');
+    if (carbon) carbon.click();
+    return result;
+  })()`, true);
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
+  check('a reloaded RGB skin holds still under reduced motion',
+    rgbRestartReduced.reduced && rgbRestartReduced.theme === 'rgb'
+      && rgbRestartReduced.a === rgbRestartReduced.b
+      && !/nt-rgb-hue/.test(rgbRestartReduced.anim)
+      && rgbRestartReduced.titleAnim === 'none', rgbRestartReduced);
+
   const displayLab = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;

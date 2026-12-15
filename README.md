@@ -2,14 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.291-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.291) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.292-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.292) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.291](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.291)** · 2026-12-15
+**[8.14.292](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.292)** · 2026-12-15
 
-- Alt+W cycles the pace profile (soft -> balanced -> fast) from the keyboard and saves it, the same ring as the TUNE chip. The race frame handles it, the top window forwards it, and the three TUNE pace buttons name the key in their title.
+- Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it, the same ring as the TUNE speed buttons. The INFO key table and the boot log list it.
+- The live harness proves RGB survives a restart: after the page reloads the rgb skin comes back with the hue running and the title colour moving, and under reduced motion it holds one colour.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -33,6 +34,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Alt+P pauses or resumes from the keyboard, the same as the footer button (inside a race the pause lifts by itself before the inactivity DQ).
 - Alt+W cycles the pace profile (soft -> balanced -> fast) and saves it, the same ring as the TUNE chip; the top window forwards it to the race frame.
 - Race count per local day, seven-day count, day streak and a flat setup strip with history and CSV export.
+- Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it; the TUNE speed buttons follow.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 
 ## Run from source

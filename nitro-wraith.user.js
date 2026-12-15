@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.291
+// @version      8.14.292
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -862,7 +862,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.291';
+  const VERSION = '8.14.292';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -10089,6 +10089,12 @@ function dayCurveAt(at = Date.now()) {
     // Alt H: closed blocks, in a console table.
     if (alt && info.code === 'KeyH') {
       showTandaLog();
+      return true;
+    }
+
+    // Alt+Shift+T: cycle the RGB hue speed (0.5x -> 1x -> 2x) and save it.
+    if (alt && info.shiftKey && info.code === 'KeyT') {
+      cycleRgbSpeed();
       return true;
     }
 
@@ -21228,6 +21234,20 @@ function dayCurveAt(at = Date.now()) {
     return THEMES[Number(match[1]) - 1] || '';
   }
 
+  // Alt+Shift+T cycles the RGB animation speed through the TUNE ring
+  // (0.5x -> 1x -> 2x) and saves it, the same value the speed buttons set.
+  function nextRgbSpeed(current) {
+    const index = RGB_SPEEDS.indexOf(Number(current));
+    return RGB_SPEEDS[(index + 1) % RGB_SPEEDS.length];
+  }
+
+  function cycleRgbSpeed() {
+    const next = nextRgbSpeed(visualPrefs.rgbSpeed);
+    setVisualPref('rgbSpeed', next);
+    log(`RGB speed: ${next}x.`);
+    return next;
+  }
+
   // Alt+P pauses or resumes the loop from the keyboard, like the footer button.
   // A stopped session has that button disabled, so the key is consumed and
   // changes nothing. Returns '' when the key is not ours, 'toggle' to flip the
@@ -22178,6 +22198,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="key-row"><kbd>Alt+Shift+C</kbd><span>clear the accuracy trend (model Δ)</span></div>
                   <div class="key-row"><kbd>Alt+H</kbd><span>closed sessions, table in the console</span></div>
                   <div class="key-row"><kbd>Alt+T</kbd><span>cycle the panel theme (saved)</span></div>
+                  <div class="key-row"><kbd>Alt+Shift+T</kbd><span>cycle the RGB hue speed, 0.5x to 2x (saved)</span></div>
                   <div class="key-row"><kbd>Alt+G</kbd><span>fold / unfold the garage panel</span></div>
                   <div class="key-row"><kbd>Alt+M</kbd><span>footer HUD: full / compact / hidden</span></div>
                   <div class="key-row"><kbd>Alt+P</kbd><span>pause or resume (inside a race the pause lifts by itself)</span></div>
@@ -28050,7 +28071,8 @@ function garagePanelHtml(panelTheme) {
       // Alt+T and Alt+G live in the top window: the theme is global and the
       // garage only exists here. They are not forwarded to the iframe.
       if (event.code === 'KeyT') {
-        cycleTheme();
+        if (event.shiftKey) cycleRgbSpeed();
+        else cycleTheme();
         event.preventDefault();
         return;
       }
@@ -29332,7 +29354,7 @@ function garagePanelHtml(panelTheme) {
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');
-    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+P pauses or resumes, Alt+W cycles the pace profile, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
+    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+Shift+T cycles the RGB speed, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+P pauses or resumes, Alt+W cycles the pace profile, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
 
     flushQueueNotice();
     document.addEventListener('keydown', onKeyDown, true);
