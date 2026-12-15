@@ -15882,7 +15882,6 @@ function dayCurveAt(at = Date.now()) {
           --medal-2: #d7dee8;
           --medal-3: #e0a273;
           --card: rgba(255, 255, 255, .045);
-          --raise: rgba(255, 255, 255, .07);
           --bg-hi: rgba(12, 17, 14, .985);
           --bg-lo: rgba(5, 8, 6, .995);
         /*
