@@ -200,12 +200,19 @@ async function captureViewStates(cdp) {
 
   // Carbon: TUNE/LOG baselines cannot depend on the last topic you
   // I toured the gallery.
+  // The theme chips only exist in the TUNE view, so on STATS there is no
+  // button to click. The stored key plus the storage notice is the same path
+  // another tab uses to repaint the panel.
   await cdp.evaluate(`(() => {
-    const root = document.querySelector('iframe').contentWindow.document
-      .getElementById('nt-autotyper-panel').shadowRoot;
+    const w = document.querySelector('iframe').contentWindow;
+    const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const button = root.querySelector('[data-theme-btn="carbon"]');
-    if (button) button.click();
-    return Boolean(button);
+    if (button) { button.click(); return Boolean(button); }
+    w.localStorage.setItem('autoTyperPanelTheme', 'carbon');
+    w.dispatchEvent(new w.StorageEvent('storage', {
+      key: 'autoTyperPanelTheme', newValue: 'carbon',
+    }));
+    return Boolean(root.querySelector('.panel') && root.querySelector('.panel').dataset.theme === 'carbon');
   })()`);
 
   // The Live view is also photographed outside of the theme list: its
