@@ -62,7 +62,8 @@
           --medal-1: #ffd166;
           --medal-2: #d7dee8;
           --medal-3: #e0a273;
-          --card: rgba(255, 255, 255, .028);
+          --card: rgba(255, 255, 255, .045);
+          --raise: rgba(255, 255, 255, .07);
           --bg-hi: rgba(12, 17, 14, .985);
           --bg-lo: rgba(5, 8, 6, .995);
         /*
@@ -633,7 +634,7 @@
         .tune-sec-body { display: block; }
 
         /* ---------- cards ---------------------------------------------------- */
-        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045); }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /*
