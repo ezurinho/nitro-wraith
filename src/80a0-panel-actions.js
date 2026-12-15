@@ -199,8 +199,7 @@
     if (panel.refs.pace) {
       panel.refs.pace.addEventListener('click', (event) => {
         event.stopPropagation();
-        const index = PACE_ORDER.indexOf(paceProfile);
-        setPaceProfile(PACE_ORDER[(index + 1) % PACE_ORDER.length]);
+        setPaceProfile(nextPaceProfile(paceProfile));
         panel.refs.pace.focus();
       });
     }

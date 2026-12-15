@@ -44,7 +44,7 @@ const boot = fs.readFileSync(path.join(root, 'src', '97-boot.js'), 'utf8');
 const markup = fs.readFileSync(path.join(root, 'src', '83-panel-html.js'), 'utf8');
 assert.match(frame, /pauseHotkeyCommand\(info, Boolean\(session\.stopped\)\)/, 'the race frame asks the pause mapping');
 assert.match(frame, /if \(pauseAction === 'toggle'\) setPaused\(!session\.paused\);/, 'the race frame toggles setPaused');
-assert.match(top, /if \(!\/\^Key\[AMNPRSH\]\$\/\.test\(event\.code \|\| ''\)\) return;/, 'the top window forwards KeyP to the race frame');
+assert.match(top, /if \(!\/\^Key\[AMNPRSHW\]\$\/\.test\(event\.code \|\| ''\)\) return;/, 'the top window forwards KeyP to the race frame');
 assert.match(boot, /Alt\+P pauses or resumes/, 'the boot log names Alt+P');
 assert.match(markup, /<kbd>Alt\+P<\/kbd>/, 'the INFO key table lists Alt+P');
 

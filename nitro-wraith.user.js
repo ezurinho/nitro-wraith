@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.290
+// @version      8.14.291
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -57,6 +57,8 @@ status badge):
   Alt+M                cycle the footer HUD: full -> compact -> hidden
   Alt+P                pause or resume the loop from the keyboard (same as the
                         footer button; a pause inside a race lifts by itself)
+  Alt+W                cycle the pace profile (soft -> balanced -> fast) and
+                        save it, same as the TUNE chip
 
 There is no NORMAL mode since 7.12.0, no OFF, and since 7.14.0 no MANUAL either:
 the chip always reads AUTO and a waiting bot says "waiting" in amber. The queue
@@ -860,7 +862,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.290';
+  const VERSION = '8.14.291';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2033,6 +2035,13 @@ All of this only aims at believable statistics. It is your call and your risk.
    * 2. UTILITIES
    * ========================================================================== */
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  // Pace profile ring, shared by the TUNE segment and Alt+W. A saved name
+  // outside the list starts from balanced, the same fallback the loader uses.
+  const PACE_ORDER = ['soft', 'balanced', 'fast'];
+  function nextPaceProfile(name) {
+    const index = PACE_ORDER.indexOf(name);
+    return PACE_ORDER[(Math.max(0, index) + 1) % PACE_ORDER.length];
+  }
   const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   // A WPM is an integer everywhere the bot plans and paints: "104.5 WPM" says
   // nothing 105 does not say and dirties every panel row. Differences and
@@ -3652,7 +3661,6 @@ All of this only aims at believable statistics. It is your call and your risk.
     balanced: { min: 0, max: 0 },
     fast: { min: 0, max: 0 },
   };
-  const PACE_ORDER = ['soft', 'balanced', 'fast'];
   const NITRO_STRATEGIES = ['longest', 'first', 'last'];
   function normalizeNitroStrategy(value) {
     return NITRO_STRATEGIES.includes(value) ? value : 'longest';
@@ -4589,6 +4597,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       profile.wpm = series(KEYS.wpmSeries, CONFIG.sessions, CONFIG.wpm.min, CONFIG.wpm.max, paceProfile);
       profile.accuracy = accuracySeriesForProfile();
     }
+  }
+
+  // Alt+W: cycle the profile with the same path as the TUNE segment, so the
+  // range, the target series and the saved key move together.
+  function cyclePaceProfile() {
+    return setPaceProfile(nextPaceProfile(paceProfile));
   }
 
   // Hot profile switch: adjusts the range and draws the target series again
@@ -10103,6 +10117,13 @@ function dayCurveAt(at = Date.now()) {
     // exists: stopping is still the same and there is no dead key.
     if (alt && info.code === 'KeyN') {
       turnOffBot();
+      return true;
+    }
+
+    // Alt W: cycle the pace profile (soft -> balanced -> fast) and save it,
+    // the same path as the TUNE segment buttons.
+    if (alt && info.code === 'KeyW') {
+      cyclePaceProfile();
       return true;
     }
 
@@ -18030,8 +18051,7 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.pace) {
       panel.refs.pace.addEventListener('click', (event) => {
         event.stopPropagation();
-        const index = PACE_ORDER.indexOf(paceProfile);
-        setPaceProfile(PACE_ORDER[(index + 1) % PACE_ORDER.length]);
+        setPaceProfile(nextPaceProfile(paceProfile));
         panel.refs.pace.focus();
       });
     }
@@ -21821,9 +21841,9 @@ function dayCurveAt(at = Date.now()) {
                   <div class="card-h"><span class="card-t">Pace</span><span class="card-s">all under the ceiling</span></div>
                   <div class="seg" data-index="1">
                     <i class="seg-glide"></i>
-                    <button class="seg-btn" type="button" data-pace="soft" title="A little below the account average, for an easier session">soft</button>
-                    <button class="seg-btn" type="button" data-pace="balanced" title="The account's own average and calibrated range">balanced</button>
-                    <button class="seg-btn" type="button" data-pace="fast" title="A little above the account average, still under the ceiling">fast</button>
+                    <button class="seg-btn" type="button" data-pace="soft" title="A little below the account average, for an easier session · Alt+W cycles">soft</button>
+                    <button class="seg-btn" type="button" data-pace="balanced" title="The account's own average and calibrated range · Alt+W cycles">balanced</button>
+                    <button class="seg-btn" type="button" data-pace="fast" title="A little above the account average, still under the ceiling · Alt+W cycles">fast</button>
                   </div>
                   <div class="rows">
                     <div class="row"><span>ceiling</span><b data-field="tuneCap">≤ 120 wpm</b></div>
@@ -28045,7 +28065,7 @@ function garagePanelHtml(panelTheme) {
         if (toggleGarageFold()) event.preventDefault();
         return;
       }
-      if (!/^Key[AMNPRSH]$/.test(event.code || '')) return;
+      if (!/^Key[AMNPRSHW]$/.test(event.code || '')) return;
 
       if (forwardHotkeyToFrames(event.code, event.key)) event.preventDefault();
     }, true);
@@ -29312,7 +29332,7 @@ function garagePanelHtml(panelTheme) {
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');
-    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+P pauses or resumes, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
+    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+P pauses or resumes, Alt+W cycles the pace profile, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
 
     flushQueueNotice();
     document.addEventListener('keydown', onKeyDown, true);

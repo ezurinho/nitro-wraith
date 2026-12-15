@@ -4733,7 +4733,7 @@
         if (toggleGarageFold()) event.preventDefault();
         return;
       }
-      if (!/^Key[AMNPRSH]$/.test(event.code || '')) return;
+      if (!/^Key[AMNPRSHW]$/.test(event.code || '')) return;
 
       if (forwardHotkeyToFrames(event.code, event.key)) event.preventDefault();
     }, true);

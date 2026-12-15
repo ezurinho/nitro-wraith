@@ -2,15 +2,14 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.290-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.290) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.291-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.291) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.290](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.290)** · 2026-12-15
+**[8.14.291](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.291)** · 2026-12-15
 
-- Alt+P pauses or resumes the loop from the keyboard, the same as the footer button. The top window forwards it, so focus on the results page does not make it dead; inside a race the pause lifts by itself, and a stopped session ignores the key.
-- The INFO key table, the boot log and the README list Alt+P.
+- Alt+W cycles the pace profile (soft -> balanced -> fast) from the keyboard and saves it, the same ring as the TUNE chip. The race frame handles it, the top window forwards it, and the three TUNE pace buttons name the key in their title.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -32,6 +31,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Pace taken from the account average and top, with a hard cap.
 - Human accuracy band, pauses and a typing rhythm with spread.
 - Alt+P pauses or resumes from the keyboard, the same as the footer button (inside a race the pause lifts by itself before the inactivity DQ).
+- Alt+W cycles the pace profile (soft -> balanced -> fast) and saves it, the same ring as the TUNE chip; the top window forwards it to the race frame.
 - Race count per local day, seven-day count, day streak and a flat setup strip with history and CSV export.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 

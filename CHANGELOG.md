@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.291 — 2026-12-15
+
+- Alt+W cycles the pace profile (soft -> balanced -> fast) from the keyboard and saves it, the same ring as the TUNE chip. The race frame handles it, the top window forwards it, and the three TUNE pace buttons name the key in their title.
+
 ## 8.14.290 — 2026-12-15
 
 - Alt+P pauses or resumes the loop from the keyboard, the same as the footer button. The top window forwards it, so focus on the results page does not make it dead; inside a race the pause lifts by itself, and a stopped session ignores the key.

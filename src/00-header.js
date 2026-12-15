@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.290
+// @version      8.14.291
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -57,6 +57,8 @@ status badge):
   Alt+M                cycle the footer HUD: full -> compact -> hidden
   Alt+P                pause or resume the loop from the keyboard (same as the
                         footer button; a pause inside a race lifts by itself)
+  Alt+W                cycle the pace profile (soft -> balanced -> fast) and
+                        save it, same as the TUNE chip
 
 There is no NORMAL mode since 7.12.0, no OFF, and since 7.14.0 no MANUAL either:
 the chip always reads AUTO and a waiting bot says "waiting" in amber. The queue
