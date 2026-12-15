@@ -43,4 +43,15 @@ assert.match(paper[1], /color-scheme:\s*light/, 'garage paper scheme is light');
 assert.match(garage, /\.p\s*\{[^}]*background:\s*var\(--bg-hi\)/, 'the garage root uses its theme fill');
 assert.match(garage, /\.p\[data-theme="paper"\] \.h \{ background: #f4f2eb; \}/, 'the garage paper header is not black');
 
+// Short windows: the sheet scrolls inside itself and the header stays in view,
+// so the drag handle never leaves the screen at 768 px.
+assert.match(garage, /\.p\s*\{[^}]*max-height:\s*calc\(100vh - 24px\)/,
+  'the garage sheet caps its height to the window');
+assert.match(garage, /\.p\s*\{[^}]*overflow-y:\s*auto/,
+  'the garage sheet scrolls inside itself');
+assert.match(garage, /\.h \{[^}]*position:\s*sticky/,
+  'the garage header stays in view while the sheet scrolls');
+assert.equal(/box-shadow|linear-gradient/.test(garage), false,
+  'the garage has no shadow and no gradient');
+
 console.log('race skin ok      race panel follows the theme, garage paper is opt-in');
