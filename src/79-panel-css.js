@@ -235,31 +235,26 @@
           position: absolute;
           inset: -1px;
           z-index: 3;
-          padding: 1px;
           border-radius: 14px;
-          background: var(--bg-hi);
-          
-          -webkit-mask-composite: xor;
-          
-          mask-composite: exclude;
+          border: 1.5px solid transparent;
+          background: none;
           display: none;
           opacity: var(--nt-rgb-border-opacity, .9);
           pointer-events: none;
         }
+        /* Rainbow frame and title without a gradient: both read --nt-hue, the
+         * same colour the hue loop on the panel animates. */
         .panel[data-theme="rgb"]::after {
           display: block;
-          animation: nt-rgb-angle var(--nt-rgb-angle-duration, 8s) linear infinite;
+          border-color: hsl(calc(var(--nt-hue) + 40) 92% 70%);
         }
         .panel[data-theme="rgb"] .title {
-          background: var(--bg-hi);
-          background-size: 300% 100%;
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          
-          animation: nt-rgb-title var(--nt-rgb-title-duration, 6s) linear infinite;
+          color: hsl(var(--nt-hue) 92% 72%);
+          background: none;
+          -webkit-background-clip: border-box;
+          background-clip: border-box;
+          -webkit-text-fill-color: hsl(var(--nt-hue) 92% 72%);
         }
-        @keyframes nt-rgb-title { to { background-position: 300% 0; } }
 
         /* ---------- motion --------------------------------------------------- */
         /*

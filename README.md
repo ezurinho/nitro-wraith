@@ -2,14 +2,14 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.287-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.287) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.288-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.288) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.287](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.287)** · 2026-12-15
+**[8.14.288](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.288)** · 2026-12-15
 
-- Scroll inside a short window and keep the header in view.
+- RGB mode now changes colour for real: the hue animates while the panel is open and during a race, the title is visible again in the hue colour, and the 1 px frame follows it. A stored static race mode moves to full once.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

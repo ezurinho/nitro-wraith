@@ -247,7 +247,7 @@
     rgbColorA: '#ff5f6d',
     rgbColorB: '#b06bff',
     rgbIntensity: 90,
-    rgbRaceMode: 'static',
+    rgbRaceMode: 'full',
     density: 'comfortable',
     scale: 100,
     highContrast: false,
@@ -290,7 +290,16 @@
 
   let visualPrefs = (() => {
     try {
-      return normalizeVisualPrefs(JSON.parse(disk.get(KEYS.visuals, '{}')));
+      const raw = JSON.parse(disk.get(KEYS.visuals, '{}'));
+      // The old build saved rgbRaceMode 'static', so the RGB hue froze as soon
+      // as a race started and the panel looked stuck on one colour. Move a
+      // stored 'static' to 'full' once; a later pick of static is kept.
+      if (raw && raw.rgbRaceMode === 'static' && !disk.get(KEYS.rgbFullOnce, '')) {
+        disk.set(KEYS.rgbFullOnce, '1');
+        raw.rgbRaceMode = 'full';
+        disk.set(KEYS.visuals, JSON.stringify(raw));
+      }
+      return normalizeVisualPrefs(raw);
     } catch {
       return { ...VISUAL_DEFAULTS };
     }
