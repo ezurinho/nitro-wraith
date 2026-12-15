@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.289 — 2026-12-15
+
+- Alt+1..7 picks a panel skin directly by its TUNE grid place (1 carbon, 2 aurora, 3 sunset, 4 ice, 5 violet, 6 rgb, 7 paper). Alt+T still cycles. The README now says the true default: carbon dark, not paper.
+
 ## 8.14.288 — 2026-12-15
 
 - RGB mode now changes colour for real: the hue animates while the panel is open and during a race, the title is visible again in the hue colour, and the 1 px frame follows it. A stored static race mode moves to full once.

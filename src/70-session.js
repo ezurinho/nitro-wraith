@@ -692,6 +692,13 @@
       return true;
     }
 
+    // Alt 1..7: a skin by its place in the TUNE grid, without cycling.
+    const digitTheme = alt ? themeForShortcut(info.code) : '';
+    if (digitTheme) {
+      setTheme(digitTheme);
+      return true;
+    }
+
     // Alt M: the mini-HUD in the bottom bar. Full -> compact (WPM, accuracy and clock) ->
     // hidden. It is saved so as not to reappear after reloading.
     if (alt && info.code === 'KeyM') {

@@ -4722,6 +4722,13 @@
         event.preventDefault();
         return;
       }
+      // Alt+1..7 picks a skin by its TUNE grid place (no cycling).
+      const digitTheme = themeForShortcut(event.code);
+      if (digitTheme) {
+        setTheme(digitTheme);
+        event.preventDefault();
+        return;
+      }
       if (event.code === 'KeyG') {
         if (toggleGarageFold()) event.preventDefault();
         return;

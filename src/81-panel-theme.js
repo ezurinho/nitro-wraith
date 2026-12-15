@@ -90,6 +90,15 @@
     return setTheme(THEMES[(index + 1) % THEMES.length]);
   }
 
+  // Alt+1..7 picks a skin by its place in the TUNE grid (1 carbon, 2 aurora,
+  // 3 sunset, 4 ice, 5 violet, 6 rgb, 7 paper) without cycling through the
+  // rest. Any other code returns '' and the key stays with the page.
+  function themeForShortcut(code) {
+    const match = /^Digit([1-7])$/.exec(String(code || ''));
+    if (!match) return '';
+    return THEMES[Number(match[1]) - 1] || '';
+  }
+
   // Test bench hook: the visual capture forces a skin without a DOM chip.
   try {
     window.__ntaDebug = window.__ntaDebug || {};
