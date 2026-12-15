@@ -101,6 +101,12 @@ test('a new install opens on the dark base skin', () => {
     'an unknown saved theme does not fall back to carbon');
   assert.match(profile, /saved === 'paper' && !disk\.get\(KEYS\.themeDarkOnce/,
     'the old paper default is not moved to carbon once');
+  // The first move wrote its marker even when the user never picked paper, so
+  // a profile that still says paper needs a second, separate migration.
+  assert.match(profile, /saved === 'paper' && !disk\.get\(KEYS\.themeCarbonOnce/,
+    'a profile still on paper is not moved to carbon again');
+  assert.match(profile, /disk\.set\(KEYS\.themeCarbonOnce, '1'\)/,
+    'the second migration does not write its own marker');
   assert.doesNotMatch(profile, /disk\.set\(KEYS\.panelTheme, 'paper'\)/,
     'the profile still forces paper');
   const carbon = baseBlock(panel, '\\.panel');

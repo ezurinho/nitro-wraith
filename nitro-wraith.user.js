@@ -1508,6 +1508,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     dailyRaces: 'autoTyperDailyRaces',
     themePaperOnce: 'autoTyperThemePaper',
     themeDarkOnce: 'autoTyperThemeDark',
+    themeCarbonOnce: 'autoTyperThemeCarbon',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',
@@ -3531,6 +3532,14 @@ All of this only aims at believable statistics. It is your call and your risk.
     // marker is written once and a later pick of paper is kept.
     if (saved === 'paper' && !disk.get(KEYS.themeDarkOnce, '')) {
       disk.set(KEYS.themeDarkOnce, '1');
+      disk.set(KEYS.panelTheme, 'carbon');
+      return 'carbon';
+    }
+    // The first move wrote its marker even when the user never picked paper,
+    // so a profile that still says paper is the old light default again. This
+    // second, separate marker forces carbon once more and keeps a later pick.
+    if (saved === 'paper' && !disk.get(KEYS.themeCarbonOnce, '')) {
+      disk.set(KEYS.themeCarbonOnce, '1');
       disk.set(KEYS.panelTheme, 'carbon');
       return 'carbon';
     }
@@ -15872,7 +15881,8 @@ function dayCurveAt(at = Date.now()) {
           --medal-1: #ffd166;
           --medal-2: #d7dee8;
           --medal-3: #e0a273;
-          --card: rgba(255, 255, 255, .028);
+          --card: rgba(255, 255, 255, .045);
+          --raise: rgba(255, 255, 255, .07);
           --bg-hi: rgba(12, 17, 14, .985);
           --bg-lo: rgba(5, 8, 6, .995);
         /*
@@ -16443,7 +16453,7 @@ function dayCurveAt(at = Date.now()) {
         .tune-sec-body { display: block; }
 
         /* ---------- cards ---------------------------------------------------- */
-        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045); }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /*

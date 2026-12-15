@@ -1024,6 +1024,7 @@
     dailyRaces: 'autoTyperDailyRaces',
     themePaperOnce: 'autoTyperThemePaper',
     themeDarkOnce: 'autoTyperThemeDark',
+    themeCarbonOnce: 'autoTyperThemeCarbon',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',

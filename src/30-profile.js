@@ -231,6 +231,14 @@
       disk.set(KEYS.panelTheme, 'carbon');
       return 'carbon';
     }
+    // The first move wrote its marker even when the user never picked paper,
+    // so a profile that still says paper is the old light default again. This
+    // second, separate marker forces carbon once more and keeps a later pick.
+    if (saved === 'paper' && !disk.get(KEYS.themeCarbonOnce, '')) {
+      disk.set(KEYS.themeCarbonOnce, '1');
+      disk.set(KEYS.panelTheme, 'carbon');
+      return 'carbon';
+    }
     return THEMES.includes(saved) ? saved : 'carbon';
   })();
 
