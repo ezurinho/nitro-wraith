@@ -17430,36 +17430,10 @@ function dayCurveAt(at = Date.now()) {
         .setup-scoreline b { font: 800 20px/1 var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
         .setup-scoreline span { font: 600 10px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 
-        /* Race skin: light ink on warm paper in every state of the race frame.
-         * The large panel exists only inside /race, so waiting, paused, stopped
-         * and folded all use the same light palette. The site theme and the
-         * saved garage theme can be dark; this rule does not read data-theme.
-         * It stays flat: no gradient, glow or shadow. */
-        .panel[data-race="1"] {
-          color-scheme: light;
-          --acc: #2f6b4f;
-          --acc-2: #23553e;
-          --acc-dim: #e6efe9;
-          --line: #e7e4db;
-          --line-strong: #d9d5c9;
-          --card-rule: #efede6;
-          --ink: #1d1f1c;
-          --ink-2: #333730;
-          --dim: #5e655b;
-          --dim-2: #666d62;
-          --warn: #8a5200;
-          --bad: #a12a2a;
-          --info: #245d78;
-          --ink-warn: #6d4100;
-          --ink-warn-hi: #5a3600;
-          --ink-bad: #8c2323;
-          --ink-on-acc: #ffffff;
-          --card: #ffffff;
-          --bg-hi: #fbfaf6;
-          --bg-lo: #f2f0e8;
-          background: #f7f5ef !important;
-          border-color: #d9d5c9 !important;
-        }
+        /* Race skin: the race panel keeps the theme the user picked (carbon by
+         * default) in every state of the race frame: waiting, paused, stopped
+         * and folded. It only stops the ambient filters and gradients so the
+         * race stays calm, and it stays flat: no gradient, glow or shadow. */
         .panel[data-race="1"] *,
         .panel[data-race="1"] *::before,
         .panel[data-race="1"] *::after {
@@ -17478,17 +17452,8 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-race="1"] .race-line i { background-image: none !important; }
         .panel[data-race="1"] .mark { background: var(--acc-dim); }
         .panel[data-race="1"] .grip { background: var(--line-strong); }
-        .panel[data-race="1"] .context-banner { background: #f4f2eb; }
         .panel[data-race="1"] .prog i,
         .panel[data-race="1"] .race-line i { background: var(--acc); }
-        .panel[data-race="1"] .card { background: #fff; border-color: var(--line); }
-        .panel[data-race="1"] .hg { background: #fff; border-color: var(--line); }
-        .panel[data-race="1"] .hg b,
-        .panel[data-race="1"] .hg-live b { color: var(--ink); }
-        .panel[data-race="1"] .rail { background: #faf9f4; }
-        .panel[data-race="1"] .row .num,
-        .panel[data-race="1"] .tune-search { background: #f5f3ec; }
-        .panel[data-race="1"][data-collapsed="true"] { background: #f7f5ef !important; }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -21211,6 +21176,13 @@ function dayCurveAt(at = Date.now()) {
     const index = Math.max(0, THEMES.indexOf(panelTheme));
     return setTheme(THEMES[(index + 1) % THEMES.length]);
   }
+
+  // Test bench hook: the visual capture forces a skin without a DOM chip.
+  try {
+    window.__ntaDebug = window.__ntaDebug || {};
+    window.__ntaDebug.setTheme = (name) => setTheme(String(name));
+    window.__ntaDebug.getTheme = () => panelTheme;
+  } catch { /* no window */ }
 
   // The garage panel lives in the window above and the selector in the iframe
   // of the race: the storage notice is the bridge between the two. Also

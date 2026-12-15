@@ -1126,8 +1126,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const w = document.querySelector('iframe').contentWindow;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const panel = s.querySelector('.panel');
-    // The race skin is always paper; the theme gallery belongs to the other
-    // panel states. Clear the marker for this read only.
+    // Read the theme tokens outside the race marker, like the TUNE grid does.
     panel.dataset.race = '0';
     const read = (name) => {
       s.querySelector('[data-theme-btn="' + name + '"]').click();

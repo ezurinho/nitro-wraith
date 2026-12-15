@@ -5,10 +5,10 @@ Open `nitrotype.com` with the `.user.js` installed. The panel shows the installe
 ## One race
 
 1. Open the garage and start one race.
-2. The panel must turn light: warm paper background and dark text.
+2. The panel must stay on the carbon skin: dark background and light text. A stored paper profile moves to carbon once; paper stays one click away in TUNE.
 3. The big number is the realised WPM. The target must stay near 196 on a 230 WPM account.
 4. After a few seconds, the race note shows `spread ±N wpm`. It comes from the recent samples, not a fixed value.
-5. If the panel is black, the spread does not appear after ten seconds, or the target is far from the race result, stop and send a screenshot.
+5. If the panel is light or flat, the spread does not appear after ten seconds, or the target is far from the race result, stop and send a screenshot.
 
 The one real-account step: race once and confirm the panel is readable.
 
@@ -107,9 +107,11 @@ WebKit.
   `7/20 races`, `13 to go today`, `scaleX(0.35)` and the aria label. A second
   check sets a goal of 5 and reads the reached state and `scaleX(1)`.
 
-The race panel carries one `data-race="1"` marker. The light skin applies in
-waiting, paused, stopped and folded states. `tests/unit/race-skin.test.js` reads
-the shipped CSS and fails if the light skin depends on a typing state again.
+The race panel carries one `data-race="1"` marker. The race panel keeps the
+theme the user picked (carbon by default) in waiting, paused, stopped and
+folded states; the marker only stops the ambient filters and gradients.
+`tests/unit/race-skin.test.js` reads the shipped CSS and fails if the marker
+declares a light palette, a theme token override or a typing-state colour.
 The same test reads the garage fragment and fails if paper ink or fill is dark.
 
 `tests/unit/form-strip.test.js` reads real saved rows. It checks one bar per

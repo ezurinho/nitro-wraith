@@ -203,17 +203,16 @@ async function captureViewStates(cdp) {
   // The theme chips only exist in the TUNE view, so on STATS there is no
   // button to click. The stored key plus the storage notice is the same path
   // another tab uses to repaint the panel.
-  await cdp.evaluate(`(() => {
+  const carbon = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
-    const button = root.querySelector('[data-theme-btn="carbon"]');
-    if (button) { button.click(); return Boolean(button); }
-    w.localStorage.setItem('autoTyperPanelTheme', 'carbon');
-    w.dispatchEvent(new w.StorageEvent('storage', {
-      key: 'autoTyperPanelTheme', newValue: 'carbon',
-    }));
-    return Boolean(root.querySelector('.panel') && root.querySelector('.panel').dataset.theme === 'carbon');
+    const d = w.__ntaDebug;
+    if (d && d.setTheme) d.setTheme('carbon');
+    if (d && d.paint) d.paint(true);
+    const panel = root.querySelector('.panel');
+    return panel ? panel.dataset.theme : null;
   })()`);
+  if (carbon !== 'carbon') throw new Error(`the view states are not on carbon: ${carbon}`);
 
   // The Live view is also photographed outside of the theme list: its
   // states and the narrow width are exercised here, not only at 520.
@@ -931,9 +930,16 @@ async function capturePanelThemes(cdp, appUrl) {
         const button = root.querySelector('[data-theme-btn="${theme}"]');
         if (!button) return false;
         button.click();
-        return true;
+        // The click can miss when the TUNE view was re-rendered; the debug
+        // hook puts the skin back on the same path setTheme uses.
+        const panel = root.querySelector('.panel');
+        if (panel && panel.dataset.theme !== '${theme}') {
+          const w = document.querySelector('iframe').contentWindow;
+          if (w.__ntaDebug && w.__ntaDebug.setTheme) w.__ntaDebug.setTheme('${theme}');
+        }
+        return Boolean(panel && panel.dataset.theme === '${theme}');
       })()`);
-      if (!changed) throw new Error(`theme button not found: ${theme}`);
+      if (!changed) throw new Error(`theme button not found or skin not applied: ${theme}`);
       await sleep(300);
       await cdp.evaluate('(() => document.querySelector(\'iframe\').contentWindow.__ntaDebug.paint(true))()');
 
