@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.287 — 2026-12-15
+
+- Scroll inside a short window and keep the header in view.
+
 ## 8.14.286 — 2026-12-15
 
 - The panel opens dark on carbon by default and keeps the chosen theme during a race; a stored paper profile moves to carbon once.
