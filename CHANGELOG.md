@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.288 — 2026-12-15
+
+- RGB mode now changes colour for real: the hue animates while the panel is open and during a race, the title is visible again in the hue colour, and the 1 px frame follows it. A stored static race mode moves to full once.
+
 ## 8.14.287 — 2026-12-15
 
 - Scroll inside a short window and keep the header in view.

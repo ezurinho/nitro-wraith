@@ -271,6 +271,87 @@ async function captureFullPage(cdp) {
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }
 
+// Proof for the RGB theme: two shots of the same panel a few seconds apart on
+// the rgb skin. The hue must differ between the two: the title colour and the
+// computed --nt-hue are compared, and the run throws when the colour is stuck.
+// Runs only when the proof tool sets VISUAL_RGB_DIR.
+async function captureRgbProof(cdp) {
+  const dir = process.env.VISUAL_RGB_DIR;
+  if (!dir) return;
+  await pinUpdateOk(cdp);
+  // The gallery leaves a freeze style in the root with animation:none for every
+  // element; the proof needs the real animations, so it is taken out.
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
+  await cdp.evaluate(`(() => {
+    const root = document.querySelector('iframe').contentWindow.document
+      .getElementById('nt-autotyper-panel').shadowRoot;
+    const freeze = root.getElementById('nta-visual-freeze');
+    if (freeze) freeze.remove();
+    return !root.getElementById('nta-visual-freeze');
+  })()`);
+  const read = () => cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const panel = root.querySelector('.panel');
+    const title = root.querySelector('.panel .title');
+    const cs = w.getComputedStyle(panel);
+    const tcs = title ? w.getComputedStyle(title) : null;
+    return {
+      theme: panel.dataset.theme,
+      hue: cs.getPropertyValue('--nt-hue').trim(),
+      titleColor: tcs ? tcs.color : '',
+      titleFill: tcs ? tcs.webkitTextFillColor : '',
+      anim: cs.animationName,
+    };
+  })()`);
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const d = w.__ntaDebug;
+    if (d && d.setTheme) d.setTheme('rgb');
+    const tab = root.querySelector('[data-tab-btn="stats"]');
+    if (tab) tab.click();
+    if (d && d.paint) d.paint(true);
+    return true;
+  })()`);
+  await sleep(300);
+  const clip = await cdp.evaluate(`(() => {
+    const frame = document.querySelector('iframe');
+    const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const panel = root.querySelector('.panel');
+    if (!panel) return null;
+    const f = frame.getBoundingClientRect();
+    const r = panel.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.round(f.left + r.left - 18)),
+      y: Math.max(0, Math.round(f.top + r.top - 18)),
+      width: Math.ceil(r.width + 36),
+      height: Math.ceil(r.height + 36),
+    };
+  })()`);
+  if (!clip) throw new Error('rgb proof: panel not found');
+  const first = await read();
+  await captureShot(cdp, path.join(dir, 'rgb-proof-t0.png'), clip);
+  await sleep(3200);
+  const second = await read();
+  await captureShot(cdp, path.join(dir, 'rgb-proof-t1.png'), clip);
+  console.log(`rgb proof: ${first.titleColor} (hue ${first.hue}) -> ${second.titleColor} (hue ${second.hue})`);
+  if (first.theme !== 'rgb' || second.theme !== 'rgb') {
+    throw new Error(`rgb proof: the skin is not rgb (${first.theme} / ${second.theme})`);
+  }
+  if (!second.anim || !/nt-rgb-hue/.test(second.anim)) {
+    throw new Error(`rgb proof: the hue animation is not running (${second.anim})`);
+  }
+  if (first.titleColor === second.titleColor || first.hue === second.hue) {
+    throw new Error(`rgb proof: the colour did not change (${first.titleColor} -> ${second.titleColor})`);
+  }
+  if (/rgba?\(0, 0, 0, 0\)/.test(second.titleColor) || /rgba?\(0, 0, 0, 0\)/.test(second.titleFill)) {
+    throw new Error('rgb proof: the title is transparent');
+  }
+}
+
 async function captureViewStates(cdp) {
   const expanded = await cdp.evaluate(`(() => {
     const root = document.querySelector('iframe').contentWindow.document
@@ -1073,6 +1154,7 @@ async function capturePanelThemes(cdp, appUrl) {
 
     // Outside of Live: the views and statuses that the user asked to cover.
     await captureViewStates(cdp);
+    await captureRgbProof(cdp);
     // Before the garage page replaces the race fixture: the full-page render
     // is the race page with the panel on carbon.
     await captureFullPage(cdp);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.287
+// @version      8.14.288
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.287';
+  const VERSION = '8.14.288';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1509,6 +1509,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     themePaperOnce: 'autoTyperThemePaper',
     themeDarkOnce: 'autoTyperThemeDark',
     themeCarbonOnce: 'autoTyperThemeCarbon',
+    rgbFullOnce: 'autoTyperRgbFull',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',
@@ -3551,7 +3552,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     rgbColorA: '#ff5f6d',
     rgbColorB: '#b06bff',
     rgbIntensity: 90,
-    rgbRaceMode: 'static',
+    rgbRaceMode: 'full',
     density: 'comfortable',
     scale: 100,
     highContrast: false,
@@ -3594,7 +3595,16 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   let visualPrefs = (() => {
     try {
-      return normalizeVisualPrefs(JSON.parse(disk.get(KEYS.visuals, '{}')));
+      const raw = JSON.parse(disk.get(KEYS.visuals, '{}'));
+      // The old build saved rgbRaceMode 'static', so the RGB hue froze as soon
+      // as a race started and the panel looked stuck on one colour. Move a
+      // stored 'static' to 'full' once; a later pick of static is kept.
+      if (raw && raw.rgbRaceMode === 'static' && !disk.get(KEYS.rgbFullOnce, '')) {
+        disk.set(KEYS.rgbFullOnce, '1');
+        raw.rgbRaceMode = 'full';
+        disk.set(KEYS.visuals, JSON.stringify(raw));
+      }
+      return normalizeVisualPrefs(raw);
     } catch {
       return { ...VISUAL_DEFAULTS };
     }
@@ -16054,31 +16064,26 @@ function dayCurveAt(at = Date.now()) {
           position: absolute;
           inset: -1px;
           z-index: 3;
-          padding: 1px;
           border-radius: 14px;
-          background: var(--bg-hi);
-          
-          -webkit-mask-composite: xor;
-          
-          mask-composite: exclude;
+          border: 1.5px solid transparent;
+          background: none;
           display: none;
           opacity: var(--nt-rgb-border-opacity, .9);
           pointer-events: none;
         }
+        /* Rainbow frame and title without a gradient: both read --nt-hue, the
+         * same colour the hue loop on the panel animates. */
         .panel[data-theme="rgb"]::after {
           display: block;
-          animation: nt-rgb-angle var(--nt-rgb-angle-duration, 8s) linear infinite;
+          border-color: hsl(calc(var(--nt-hue) + 40) 92% 70%);
         }
         .panel[data-theme="rgb"] .title {
-          background: var(--bg-hi);
-          background-size: 300% 100%;
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          
-          animation: nt-rgb-title var(--nt-rgb-title-duration, 6s) linear infinite;
+          color: hsl(var(--nt-hue) 92% 72%);
+          background: none;
+          -webkit-background-clip: border-box;
+          background-clip: border-box;
+          -webkit-text-fill-color: hsl(var(--nt-hue) 92% 72%);
         }
-        @keyframes nt-rgb-title { to { background-position: 300% 0; } }
 
         /* ---------- motion --------------------------------------------------- */
         /*

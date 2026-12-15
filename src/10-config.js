@@ -374,7 +374,7 @@
 
   };
 
-  const VERSION = '8.14.287';
+  const VERSION = '8.14.288';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1025,6 +1025,7 @@
     themePaperOnce: 'autoTyperThemePaper',
     themeDarkOnce: 'autoTyperThemeDark',
     themeCarbonOnce: 'autoTyperThemeCarbon',
+    rgbFullOnce: 'autoTyperRgbFull',
     challengeSelector: 'autoTyperChallengeSelector',
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',
