@@ -72,7 +72,7 @@
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');
-    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
+    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
 
     flushQueueNotice();
     document.addEventListener('keydown', onKeyDown, true);

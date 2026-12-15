@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.288
+// @version      8.14.289
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -858,7 +858,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.288';
+  const VERSION = '8.14.289';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -10080,6 +10080,13 @@ function dayCurveAt(at = Date.now()) {
     // the storage event brings the change to the garage panel.
     if (alt && info.code === 'KeyT') {
       cycleTheme();
+      return true;
+    }
+
+    // Alt 1..7: a skin by its place in the TUNE grid, without cycling.
+    const digitTheme = alt ? themeForShortcut(info.code) : '';
+    if (digitTheme) {
+      setTheme(digitTheme);
       return true;
     }
 
@@ -21182,6 +21189,15 @@ function dayCurveAt(at = Date.now()) {
     return setTheme(THEMES[(index + 1) % THEMES.length]);
   }
 
+  // Alt+1..7 picks a skin by its place in the TUNE grid (1 carbon, 2 aurora,
+  // 3 sunset, 4 ice, 5 violet, 6 rgb, 7 paper) without cycling through the
+  // rest. Any other code returns '' and the key stays with the page.
+  function themeForShortcut(code) {
+    const match = /^Digit([1-7])$/.exec(String(code || ''));
+    if (!match) return '';
+    return THEMES[Number(match[1]) - 1] || '';
+  }
+
   // Test bench hook: the visual capture forces a skin without a DOM chip.
   try {
     window.__ntaDebug = window.__ntaDebug || {};
@@ -27997,6 +28013,13 @@ function garagePanelHtml(panelTheme) {
         event.preventDefault();
         return;
       }
+      // Alt+1..7 picks a skin by its TUNE grid place (no cycling).
+      const digitTheme = themeForShortcut(event.code);
+      if (digitTheme) {
+        setTheme(digitTheme);
+        event.preventDefault();
+        return;
+      }
       if (event.code === 'KeyG') {
         if (toggleGarageFold()) event.preventDefault();
         return;
@@ -29268,7 +29291,7 @@ function garagePanelHtml(panelTheme) {
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');
-    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
+    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
 
     flushQueueNotice();
     document.addEventListener('keydown', onKeyDown, true);

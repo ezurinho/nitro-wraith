@@ -2,14 +2,14 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.288-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.288) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.289-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.289) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.288](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.288)** · 2026-12-15
+**[8.14.289](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.289)** · 2026-12-15
 
-- RGB mode now changes colour for real: the hue animates while the panel is open and during a race, the title is visible again in the hue colour, and the 1 px frame follows it. A stored static race mode moves to full once.
+- Alt+1..7 picks a panel skin directly by its TUNE grid place (1 carbon, 2 aurora, 3 sunset, 4 ice, 5 violet, 6 rgb, 7 paper). Alt+T still cycles. The README now says the true default: carbon dark, not paper.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -31,7 +31,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Pace taken from the account average and top, with a hard cap.
 - Human accuracy band, pauses and a typing rhythm with spread.
 - Race count per local day, seven-day count, day streak and a flat setup strip with history and CSV export.
-- Paper skin by default: warm white, one-pixel rules, no gradient and no shadow.
+- Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 
 ## Run from source
 
