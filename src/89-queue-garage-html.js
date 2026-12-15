@@ -83,9 +83,11 @@ function garagePanelHtml(panelTheme) {
             pointer-events: none;
           }
 
-          .h { position: relative; display: flex; align-items: center; gap: 10px; padding: 13px 14px 11px;
+          /* Sticky: on a short window the sheet scrolls inside itself and the
+             header stays in view, so the drag handle never leaves the screen. */
+          .h { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 13px 14px 11px;
                cursor: grab; user-select: none; touch-action: none;
-               background: rgba(255, 255, 255, .025);
+               background: var(--bg-hi);
                border-bottom: 1px solid var(--line);
                transition: background .15s ease; }
           .h::after {
