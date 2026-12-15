@@ -162,13 +162,6 @@ async function shootViewState(cdp, label, file, width) {
     }
     const status = root.querySelector('[data-field="status"]');
     if (status) status.textContent = 'Live · auto pace';
-    // The update probe depends on the network: its age text wraps a line at
-    // 300 px and changes the panel height from one run to another. The photo
-    // shows the offline state, always with the same short text.
-    for (const field of ['healthUpdate', 'up', 'upInfo']) {
-      const node = root.querySelector('[data-field="' + field + '"]');
-      if (node) node.textContent = 'failed · offline';
-    }
     const f = frame.getBoundingClientRect();
     const r = panel.getBoundingClientRect();
     return {
@@ -185,6 +178,91 @@ async function shootViewState(cdp, label, file, width) {
     if (frozeNotices) await unfreezeLogNotices(cdp);
   }
   return frameHeight;
+}
+
+// The update probe reads GitHub over the network: a failed read turns the
+// health center from 7/7 to 6/7 and adds a review line at 300 px, so two runs
+// of the same code can differ by one line. A fresh good stamp keeps the photo
+// on the same state, like the frozen clock keeps the relative times.
+async function pinUpdateOk(cdp) {
+  await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const now = Date.now();
+    w.localStorage.setItem('nta:update', JSON.stringify({
+      at: now, status: 200, latest: ${JSON.stringify(SCRIPT_VERSION)}, via: 'gist',
+    }));
+    if (w.__ntaDebug && w.__ntaDebug.paint) w.__ntaDebug.paint(true);
+    return true;
+  })()`);
+  await sleep(120);
+}
+
+// Full-page renders for docs: the race page at a desktop viewport, the panel
+// on its carbon skin at the top-left, nothing clipped and nothing overlapping.
+// Runs only when the docs render tool sets VISUAL_FULL_DIR; the baselines never
+// read these files.
+async function captureFullPage(cdp) {
+  const dir = process.env.VISUAL_FULL_DIR;
+  if (!dir) return;
+  const sizes = [
+    { width: 1920, height: 1080, file: 'page-1920x1080-carbon.png' },
+    { width: 1366, height: 768, file: 'page-1366x768-carbon.png' },
+  ];
+  for (const size of sizes) {
+    await pinUpdateOk(cdp);
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: size.width, height: size.height, deviceScaleFactor: 1, mobile: false,
+    });
+    const fit = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const doc = frame.contentWindow.document;
+      const root = doc.getElementById('nt-autotyper-panel').shadowRoot;
+      const expand = root.getElementById('nta-visual-expand');
+      if (expand) expand.remove();
+      for (const id of ['nta-narrow', 'nta-visual-narrow']) {
+        const node = root.getElementById(id);
+        if (node) node.remove();
+      }
+      frame.style.width = '100%';
+      frame.style.height = '${size.height}px';
+      document.body.style.minHeight = '${size.height}px';
+      document.body.style.margin = '0';
+      const w = frame.contentWindow;
+      const d = w.__ntaDebug;
+      if (d && d.setTheme) d.setTheme('carbon');
+      const tab = root.querySelector('[data-tab-btn="stats"]');
+      if (tab) tab.click();
+      if (d && d.paint) d.paint(true);
+      return true;
+    })()`);
+    if (!fit) throw new Error(`full page render not prepared: ${size.file}`);
+    await sleep(450);
+    const box = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const r = frame.getBoundingClientRect();
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const panel = root.querySelector('.panel');
+      if (!panel) return null;
+      const p = panel.getBoundingClientRect();
+      return {
+        theme: panel.dataset.theme,
+        left: Math.round(r.left + p.left), top: Math.round(r.top + p.top),
+        right: Math.round(r.left + p.right), bottom: Math.round(r.top + p.bottom),
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        bodyScroll: document.documentElement.scrollWidth,
+      };
+    })()`);
+    if (!box) throw new Error(`panel not found for ${size.file}`);
+    if (box.theme !== 'carbon') throw new Error(`full page render is not carbon: ${box.theme}`);
+    if (box.left < 0 || box.top < 0 || box.right > size.width || box.bottom > size.height) {
+      throw new Error(`panel does not fit ${size.width}x${size.height}: ${JSON.stringify(box)}`);
+    }
+    await captureShot(cdp, path.join(dir, size.file), {
+      x: 0, y: 0, width: size.width, height: size.height, scale: 1,
+    });
+    console.log(`render: ${size.file} · carbon · panel ${box.right - box.left}x${box.bottom - box.top} inside ${size.width}x${size.height}`);
+  }
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
 }
 
 async function captureViewStates(cdp) {
@@ -210,6 +288,7 @@ async function captureViewStates(cdp) {
   // The theme chips only exist in the TUNE view, so on STATS there is no
   // button to click. The stored key plus the storage notice is the same path
   // another tab uses to repaint the panel.
+  await pinUpdateOk(cdp);
   const carbon = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -928,6 +1007,7 @@ async function capturePanelThemes(cdp, appUrl) {
     await sleep(120);
   }
 
+  await pinUpdateOk(cdp);
   const themes = ['carbon', 'aurora', 'sunset', 'ice', 'violet', 'rgb'];
   try {
     for (const theme of themes) {
@@ -987,6 +1067,9 @@ async function capturePanelThemes(cdp, appUrl) {
 
     // Outside of Live: the views and statuses that the user asked to cover.
     await captureViewStates(cdp);
+    // Before the garage page replaces the race fixture: the full-page render
+    // is the race page with the panel on carbon.
+    await captureFullPage(cdp);
     await captureGarageStates(cdp, appUrl);
   } finally {
     try { await cdp.send('Emulation.clearDeviceMetricsOverride'); } catch { /* ya cerro */ }

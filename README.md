@@ -2,18 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.285-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.285) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.286-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.286) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.285](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.285)** · 2026-12-15
+**[8.14.286](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.286)** · 2026-12-15
 
-- Lift the surfaces without a shadow.
-- Keep the token sets equal.
-- Move a stored paper profile to carbon once more and lift the cards.
-- Refresh the baselines from the runner with the garage open.
-- Open the garage before the shot.
+- The panel opens dark on carbon by default and keeps the chosen theme during a race; a stored paper profile moves to carbon once.
+- Cards sit one lighter layer over the background with 1 px edges, tabular numbers and 160 ms hover and press.
+- Full-page renders at 1920x1080 and 1366x768 in docs/renders.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

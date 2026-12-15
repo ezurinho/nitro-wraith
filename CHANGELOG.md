@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.286 — 2026-12-15
+
+- The panel opens dark on carbon by default and keeps the chosen theme during a race; a stored paper profile moves to carbon once.
+- Cards sit one lighter layer over the background with 1 px edges, tabular numbers and 160 ms hover and press.
+- Full-page renders at 1920x1080 and 1366x768 in docs/renders.
+
 ## 8.14.285 — 2026-12-15
 
 - Lift the surfaces without a shadow.

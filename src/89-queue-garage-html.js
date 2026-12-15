@@ -31,8 +31,12 @@ function garagePanelHtml(panelTheme) {
             position: relative;
             width: 356px;
             max-width: calc(100vw - 32px);
+            /* Short windows: the sheet scrolls inside itself instead of
+             * pushing its header out of the top edge of the viewport. */
+            max-height: calc(100vh - 24px);
+            overflow-x: hidden;
+            overflow-y: auto;
             border-radius: 14px;
-            overflow: hidden;
             background: var(--bg-hi);
             color: var(--ink);
             border: 1px solid var(--line-strong);
