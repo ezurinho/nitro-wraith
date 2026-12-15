@@ -162,6 +162,12 @@ async function shootViewState(cdp, label, file, width) {
     }
     const status = root.querySelector('[data-field="status"]');
     if (status) status.textContent = 'Live · auto pace';
+    // The update text is pinned after the paint: the real text can wrap to a
+    // second line at 300 px and change the panel height from one run to another.
+    for (const field of ['healthUpdate', 'up', 'upInfo']) {
+      const node = root.querySelector('[data-field="' + field + '"]');
+      if (node) node.textContent = 'ok · now';
+    }
     const f = frame.getBoundingClientRect();
     const r = panel.getBoundingClientRect();
     return {
