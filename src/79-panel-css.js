@@ -633,7 +633,7 @@
         .tune-sec-body { display: block; }
 
         /* ---------- cards ---------------------------------------------------- */
-        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045); }
+        .card { position: relative; contain: layout style; margin-bottom: 9px; padding: 10px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
         .card:last-child { margin-bottom: 2px; }
         .card.live-card { --live-age-w: 72px; border-color: color-mix(in srgb, var(--acc) 22%, transparent); }
         /*
