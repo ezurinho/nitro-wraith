@@ -35,15 +35,18 @@ test('the CSV has a header and one row per session, day and race', () => {
       xp: 320,
       nitroWords: 3,
       nitroChars: 22,
+      ms: 14250,
+      errors: 3,
+      typedChars: 410,
     }]
   );
 
   const lines = csv.split('\r\n');
-  assert.equal(lines[0], 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars,model_wpm,server_wpm,game_wpm');
+  assert.equal(lines[0], 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars,model_wpm,server_wpm,game_wpm,duration_s,misses,typed_chars');
   assert.equal(lines.length, 4);
-  assert.equal(lines[1], 'session,2023-11-14T22:13:20.000Z,4,111.00,110.00,0.91,98.50,0,,1240,"manual stop, ""user"" asked",,,,,,,');
-  assert.equal(lines[2], 'day,2026-10-31,6,111.00,110.00,0.91,,2,1,900,,,,,,,,');
-  assert.equal(lines[3], 'race,2023-11-14T22:13:21.000Z,1,113.25,110.00,2.95,99.10,,,320,,2,45,3,22,,,');
+  assert.equal(lines[1], 'session,2023-11-14T22:13:20.000Z,4,111.00,110.00,0.91,98.50,0,,1240,"manual stop, ""user"" asked",,,,,,,,,,');
+  assert.equal(lines[2], 'day,2026-10-31,6,111.00,110.00,0.91,,2,1,900,,,,,,,,,,,');
+  assert.equal(lines[3], 'race,2023-11-14T22:13:21.000Z,1,113.25,110.00,2.95,99.10,,,320,,2,45,3,22,,,,14.3,3,410');
 });
 
 test('a formula in a text cell is stored as text, not as a formula', () => {
@@ -73,8 +76,8 @@ test('a missing race sample is skipped and a missing field stays empty', () => {
   const lines = csv.split('\r\n');
   assert.equal(lines.length, 2);
   const cells = lines[1].split(',');
-  assert.equal(cells.length, 18);
-  assert.deepEqual(cells, ['race', '', '1', '100.00', '', '', '99.00', '', '', '', '', '', '', '', '', '', '', '']);
+  assert.equal(cells.length, 21);
+  assert.deepEqual(cells, ['race', '', '1', '100.00', '', '', '99.00', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
   assert.equal(historyCsvCell('a,b'), '"a,b"');
   assert.equal(historyCsvCell('a"b'), '"a""b"');
 });

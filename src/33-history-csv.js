@@ -43,6 +43,12 @@
     return Number.isFinite(number) && number > 0 ? Math.round(number) : '';
   }
 
+  function historyCsvDuration(ms) {
+    if (!csvUsable(ms)) return '';
+    const value = Number(ms);
+    return Number.isFinite(value) && value > 0 ? (value / 1000).toFixed(1) : '';
+  }
+
   function historyCsvDeviation(wpm, target) {
     if (!csvUsable(wpm) || !csvUsable(target)) return '';
     const speed = Number(wpm);
@@ -51,11 +57,26 @@
     return (((speed - aim) / aim) * 100).toFixed(2);
   }
 
+  function buildHistoryJson(sessions, days, races, exportedAt = Date.now()) {
+    const at = new Date(exportedAt);
+    const iso = Number.isFinite(at.getTime()) ? at.toISOString() : new Date().toISOString();
+    const clean = (list) => (Array.isArray(list) ? list : []).filter((item) => item && typeof item === 'object');
+    return {
+      schema: 'nitro-wraith-history',
+      version: 1,
+      exportedAt: iso,
+      sessions: clean(sessions),
+      days: clean(days),
+      races: clean(races).filter((race) => csvUsable(race.wpm) && Number.isFinite(Number(race.wpm))),
+    };
+  }
+
   function buildHistoryCsv(sessions, days, races) {
     const header = [
       'kind', 'at', 'races', 'wpm', 'target_wpm', 'deviation_pct', 'accuracy_pct',
       'dq', 'boxes', 'xp', 'reason', 'place', 'cash', 'nitro_words', 'nitro_chars',
       'model_wpm', 'server_wpm', 'game_wpm',
+      'duration_s', 'misses', 'typed_chars',
     ];
     const rows = [header];
 
@@ -72,7 +93,7 @@
         '',
         historyCsvInteger(item.xp),
         item.reason || '',
-        '', '', '', '', '', '', '',
+        '', '', '', '', '', '', '', '', '', '',
       ]);
     }
 
@@ -91,7 +112,7 @@
         historyCsvInteger(day.boxes),
         historyCsvInteger(day.xp),
         '',
-        '', '', '', '', '', '', '',
+        '', '', '', '', '', '', '', '', '', '',
       ]);
     }
 
@@ -120,6 +141,9 @@
         historyCsvNumber(race.modelWpm),
         historyCsvNumber(race.serverWpm),
         historyCsvNumber(race.gameWpm),
+        historyCsvDuration(race.ms),
+        historyCsvInteger(race.errors),
+        historyCsvInteger(race.typedChars),
       ]);
     }
 

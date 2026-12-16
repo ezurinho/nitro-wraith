@@ -2,18 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.297-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.297) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.298-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.298) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.297](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.297)** · 2026-12-16
+**[8.14.298](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.298)** · 2026-12-16
 
-- Daily time budget: the TUNE Daily budget card adds a `min/day` row and slider (`autoTyperDailyMinuteLimit`; free, 30m, 1h, 1h 30m, 2h). It counts the measured race typing time of the day, saved as `raceMs` in the day summary, and closes the day like the other daily caps when it is reached: the queue stops with `daily time limit Nm`, Resume/Alt+A waits for tomorrow, the Live card shows the used and remaining minutes and the garage budget row lists them too. Each measured race row keeps its own `raceMs` as well. Off by default.
-- Config export/import now carries the whole day budget: daily races, daily XP, daily minutes, the daily goal and stop at goal. Numeric import fields go through `configInt`, so `null`, a blank string, a boolean or junk leaves the current cap alone instead of resetting it to zero.
-- The diagnostic report gains a `daily` block (races, XP, time minutes, the three caps, hits, goal and stop-at-goal), so "why did the queue stop today" is answerable from the report alone.
-- The Theme card now marks Carbon as the default dark skin and Paper as opt-in, matching the real default.
-- Add the round 69 unit test `tests/unit/daily-time.test.js` for the pure time math, the day summary, `configInt`, the limits reader and the shipped wiring; research notes in `docs/ROUND62.md`.
+- Race detail: each saved race now keeps its measured duration (`ms`), mistakes (`errors`) and typed characters (`typedChars`). The Last 10 races table adds a visible accuracy column, and the last-race line under it prints speed, accuracy, misses, seconds and the gap against the race target.
+- History keeps 50 races instead of 10 (the chart, target summary and hit rate still read only the last 10). CSV export appends `duration_s`, `misses` and `typed_chars`; a new `json` button in TUNE tools downloads sessions, days and races as JSON (`schema: nitro-wraith-history`, version 1).
+- Tests: new `tests/unit/race-stats.test.js` plus updated history CSV expectations; the live harness now checks the accuracy column, the last-race report and both CSV and JSON downloads. Research notes in `docs/ROUND63.md`.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -38,7 +36,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Day off in the Active hours card: one click skips today's window without editing the weekly days, saved in `autoTyperDayOff`, cleared by itself at midnight; the hours gate names the next opening.
 - Alt+P pauses or resumes from the keyboard, the same as the footer button (inside a race the pause lifts by itself before the inactivity DQ).
 - Alt+W cycles the pace profile (soft -> balanced -> fast) and saves it, the same ring as the TUNE chip; the top window forwards it to the race frame.
-- Race count per local day, seven-day count, day streak and a flat setup strip with history and CSV export.
+- Race count per local day, seven-day count, day streak and a flat setup strip with history: the Last 10 races card shows accuracy, WPM, place, XP and gap per row plus a last-race line with duration and misses; up to 50 races stay saved and CSV/JSON export carries every session, day and race.
 - Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it; the TUNE speed buttons follow.
 - Live race strip in the Live card: current word with the typed letters and the next seven words, read from the site typing component without touching it.
 - Last session recap after a stop or limit: races, average WPM, accuracy, XP, best race, time and a `copy recap` button.

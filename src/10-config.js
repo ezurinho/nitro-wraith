@@ -78,7 +78,7 @@
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
     },
-    historySize: 10,           // races kept by the panel history
+    historySize: 50,           // races kept; panel shows last 10, CSV/JSON export all
     tandaLogSize: 12,          // closed sessions kept in the log (Alt+H)
 
     // Estimate of what is left in the session (panel `limit` row): it relies on
@@ -378,7 +378,7 @@
 
   };
 
-  const VERSION = '8.14.297';
+  const VERSION = '8.14.298';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

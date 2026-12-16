@@ -1886,13 +1886,51 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
 
   const csvLines = String(csv.text || '').split('\r\n');
-  check('CSV header', csvLines[0] === 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars,model_wpm,server_wpm,game_wpm', csvLines[0]);
+  check('CSV header', csvLines[0] === 'kind,at,races,wpm,target_wpm,deviation_pct,accuracy_pct,dq,boxes,xp,reason,place,cash,nitro_words,nitro_chars,model_wpm,server_wpm,game_wpm,duration_s,misses,typed_chars', csvLines[0]);
   check('CSV has two sessions and two days', csvLines.length === 5, { lines: csvLines.length });
   check('CSV escapes the quoted reason', String(csv.text || '').includes('"manual stop, ""user"" asked"'), csvLines[2]);
   check('CSV carries the 7-day summary', String(csv.text || '').includes('day,2026-10-31,6,111.00,110.00,0.91,,2,0,900,'), csvLines[4]);
   check('CSV carries the XP of a closed session',
     String(csv.text || '').includes(',1240,limit 10 races'), csvLines[1]);
   check('CSV note reports sessions and days', /Exported 2 closed sessions \+ 2 days/.test(csv.note || ''), csv.note);
+
+  const jsonExport = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    let captured = null;
+    let name = '';
+    w.__ntaDebug.seedHistory([{ wpm: 105, acc: 98, target: 100, at: Date.now(), ms: 14250, errors: 3, typedChars: 410 }]);
+    const realCreate = w.URL.createObjectURL;
+    const realClick = w.HTMLAnchorElement.prototype.click;
+    w.URL.createObjectURL = function (blob) { captured = blob; return 'blob:captured'; };
+    w.HTMLAnchorElement.prototype.click = function () { name = this.download || ''; };
+    try {
+      shadow.querySelector('[data-act="json"]').click();
+      if (!captured) return { error: 'no blob captured' };
+      const text = await captured.text();
+      w.__ntaDebug.seedHistory([]);
+      return {
+        text,
+        name,
+        note: shadow.querySelector('[data-field="cfgNote"]').textContent,
+      };
+    } finally {
+      w.URL.createObjectURL = realCreate;
+      w.HTMLAnchorElement.prototype.click = realClick;
+    }
+  })()`, true);
+  let jsonPayload = null;
+  try { jsonPayload = JSON.parse(jsonExport.text || '{}'); } catch { jsonPayload = null; }
+  check('JSON export carries schema, version, sessions, days and races',
+    jsonPayload && jsonPayload.schema === 'nitro-wraith-history'
+      && jsonPayload.version === 1
+      && jsonPayload.sessions.length === 2 && jsonPayload.days.length === 2
+      && jsonPayload.races.length === 1 && jsonPayload.races[0].ms === 14250
+      && jsonPayload.races[0].errors === 3 && jsonPayload.races[0].typedChars === 410,
+    jsonExport.error || { name: jsonExport.name, keys: jsonPayload ? Object.keys(jsonPayload) : null });
+  check('JSON export uses the json filename and reports the note',
+    /\.json$/.test(jsonExport.name || '') && /Exported JSON/.test(jsonExport.note || ''),
+    { name: jsonExport.name, note: jsonExport.note });
 
   // The history also tells of challenges: a part of three days ago is planted
   // with two keys and wait for the card to read localStorage again.
@@ -3148,17 +3186,21 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       at: now - (10 - i) * 60000,
       place: (i % 5) + 1,
       xp: 500 + i * 10,
+      ms: 14000 + i * 100,
+      errors: i === 9 ? 3 : 0,
       ...(i === 9 ? { nitroWords: 1, nitroChars: 8 } : {}),
     })));
     const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     const list = shadow.querySelector('[data-field="history"]');
     const first = list.children[0];
+    const report = shadow.querySelector('[data-field="historyReport"]');
     const out = {
       rows: list.children.length,
       first: first ? first.textContent : '',
       title: first ? first.getAttribute('title') : '',
       badge: first ? (first.querySelector('.nitro-tag') || {}).textContent || '' : '',
       header: shadow.querySelector('.hist-head').textContent,
+      report: report ? report.textContent : '',
     };
     d.seedHistory([]);
     return out;
@@ -3173,6 +3215,12 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     historyCard);
   check('a race that used nitro carries its badge in the history row',
     historyCard.badge === 'N' && /nitro 1 word · 8 ch/.test(historyCard.title), historyCard);
+  check('the history row shows accuracy and the last-race report prints time and misses',
+    /98%/.test(historyCard.first)
+      && historyCard.header.includes('acc')
+      && /last race · 110 wpm · 98% acc · 3 misses · 14\.9 s · \+10 vs target/.test(historyCard.report)
+      && /14\.9 s/.test(historyCard.title) && /3 misses/.test(historyCard.title),
+    historyCard);
 
   // The race cap no longer offers 20: 25 is where the session bonus comes in
   // to its 250 XP ceiling. The first click from free has to land there.

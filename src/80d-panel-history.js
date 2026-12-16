@@ -15,6 +15,15 @@
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
+    const reportNode = panel.refs && panel.refs.historyReport;
+    if (reportNode) {
+      const report = lastRaceReport(raceHistory);
+      reportNode.textContent = report.text;
+      reportNode.style.display = report.text ? 'block' : 'none';
+      reportNode.title = report.text
+        ? 'Last saved race: speed, accuracy, misses and duration from the measured race.'
+        : 'No saved race yet.';
+    }
     const targetNode = panel.refs && panel.refs.historyTargetSummary;
     if (targetNode) {
       const target = historyTargetSummary(raceHistory);
@@ -69,6 +78,10 @@
       empty.className = 'hist-empty';
       empty.textContent = 'no races yet';
       box.replaceChildren(empty);
+      if (reportNode) {
+        reportNode.textContent = '';
+        reportNode.style.display = 'none';
+      }
 
       // When you clear the history, the footer cannot keep the average it had before.
       if (panel.refs.foot) {
@@ -83,7 +96,7 @@
     // age column said nothing and the XP was lost in the report.
     const frag = ownerDoc.createDocumentFragment();
     raceHistory
-      .slice()
+      .slice(-10)
       .reverse()
       .forEach((item) => {
         // Deviation from that race's target. Green if it falls within +-2%, which is
@@ -113,6 +126,9 @@
           Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) + ' xp' : null,
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
           accInt(item.acc) + '% acc',
+          raceSeconds(item) !== null ? raceSeconds(item).toFixed(1) + ' s' : null,
+          item.errors !== null && item.errors !== undefined && item.errors !== '' && Number.isFinite(Number(item.errors)) ? Math.max(0, Math.round(Number(item.errors))) + ' misses' : null,
+          item.typedChars !== null && item.typedChars !== undefined && item.typedChars !== '' && Number.isFinite(Number(item.typedChars)) ? Math.max(0, Math.round(Number(item.typedChars))) + ' typed' : null,
           'model ' + Math.round(Number.isFinite(model) && model > 0 ? model : item.wpm) + ' wpm',
           Number.isFinite(server) && server > 0 ? 'server ' + Math.round(server) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
@@ -152,6 +168,10 @@
           wpmCell.append(modelCell);
         }
 
+        const accCell = ownerDoc.createElement('b');
+        accCell.className = 'acc';
+        accCell.textContent = Number.isFinite(Number(item.acc)) ? accInt(item.acc) + '%' : '—';
+
         const devCell = ownerDoc.createElement('b');
         devCell.className = 'dev';
         if (dev !== null) {
@@ -159,14 +179,14 @@
           devCell.textContent = (dev >= 0 ? '+' : '-') + Math.round(Math.abs(dev)) + '%';
         }
 
-        row.append(timeCell, placeCell, xpCell, wpmCell, devCell);
+        row.append(timeCell, placeCell, xpCell, wpmCell, accCell, devCell);
         frag.append(row);
       });
     box.replaceChildren(frag);
 
     // Average and best of what is shown: at a glance, whether it is on trend or
     // the last race was a loose peak.
-    const stats = historyStats(raceHistory);
+    const stats = historyStats(raceHistory.slice(-10));
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {

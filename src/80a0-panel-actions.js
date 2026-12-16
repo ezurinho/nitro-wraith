@@ -349,6 +349,8 @@
           exportDiagnostics();
         } else if (chip.dataset.act === 'csv') {
           exportSessionsCsv();
+        } else if (chip.dataset.act === 'json') {
+          exportSessionsJson();
         } else if (chip.dataset.act === 'releases') {
           try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         } else if (chip.dataset.act === 'channel') {
