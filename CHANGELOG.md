@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.294 — 2026-12-15
+
+- Active days: the TUNE Active hours card adds a Monday-first seven-day picker, saved in `autoTyperActiveDays`. The queue only opens races on the selected weekdays, a crossing-midnight window still counts the day it started, the hours gate names the next real opening (`Mon 08:00`), the race panel and the garage sync the key, and config export/import carries the schedule.
+- Natural pauses switch in TUNE Rhythm: it turns the word-start, comma, sentence and thinking gaps on or off at the same target WPM; the pacer subtracts their average either way. The choice is saved in prefs, synced across windows, carried by config export/import and used by the dry run.
+- Add the round 66 unit test for the weekly schedule math, the gate text, the pause model and the shipped wiring.
+
 ## 8.14.293 — 2026-12-15
 
 - Live race strip: the current word with the typed part in accent and the next seven words, read from the site typing component without touching it.

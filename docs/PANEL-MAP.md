@@ -12,7 +12,7 @@ now a set of focused fragments. They share one lexical scope when
 | `77-panel-challenges.js` | 1,002 | challenge reads, log lists, diagnostics |
 | `78-panel-afk.js` | 526 | optional keep-alive audio |
 | `79-panel-css.js` | 1,535 | panel stylesheet and themes |
-| `80-panel.js` | 75 | public `setUseNitro`, `createPanel`, `updatePanel`, `parseNtUserXp` |
+| `80-panel.js` | 95 | public `setUseNitro`, `setHumanPauses`, `createPanel`, `updatePanel`, `parseNtUserXp` |
 | `80a0-panel-refs.js` | 245 | `buildPanelRefs`, the DOM lookup table |
 | `80a0-panel-actions.js` | 387 | panel click, slider and keyboard actions |
 | `80a1-panel-create.js` | 294 | `createPanelImpl`, layout and mount |
@@ -31,17 +31,18 @@ names in `80-panel.js`.
 
 ## `80-panel.js`
 
-The file is **75 lines**. It keeps the names that tests read in the fragment
+The file is **95 lines**. It keeps the names that tests read in the fragment
 where they look for them. The two large bodies live in the layout and refresh
 fragments.
 
 | Line | Kind | Name | Lines to the next declaration |
 | --- | --- | --- | --- |
 | 3 | fn | `setUseNitro` | 15 |
-| 18 | fn | `setNitroStrategy` | 17 |
-| 35 | fn | `createPanel` | 4 |
-| 39 | fn | `updatePanel` | 4 |
-| 43 | fn | `parseNtUserXp` | 33 |
+| 18 | fn | `setNitroStrategy` | 18 |
+| 36 | fn | `setHumanPauses` | 19 |
+| 55 | fn | `createPanel` | 4 |
+| 59 | fn | `updatePanel` | 4 |
+| 63 | fn | `parseNtUserXp` | 33 |
 
 ## Full map
 

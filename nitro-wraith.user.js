@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.293
+// @version      8.14.294
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -803,6 +803,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       hesitationChance: 0.01,    // 1% per word: a "thinking" pause (>500 ms) every ~550 characters
       hesitationMs: [520, 1200],
       correctionMs: [150, 240],  // mistake -> retry (measured: 164-182 ms)
+      // Word, hesitation and punctuation pauses. Off gives a flat cadence with
+      // the same target: the pacer subtracts their average from the typing
+      // budget either way, so only the texture of the rhythm changes.
+      pauses: true,
       // Pace after a disqualification or a guard gap: 6% slower for a couple of
       // races. Inside normal human variation and leaves more margin under the
       // ceiling.
@@ -862,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.293';
+  const VERSION = '8.14.294';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1500,6 +1504,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     activeOn: 'autoTyperActiveOn',
     activeStart: 'autoTyperActiveStart',
     activeEnd: 'autoTyperActiveEnd',
+    activeDays: 'autoTyperActiveDays',
     calibratedRange: 'autoTyperCalibratedRange',
     calibratedAccuracy: 'autoTyperCalibratedAccuracy',
     wpmCeiling: 'autoTyperWpmCeiling',
@@ -4196,6 +4201,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         ? clamp(Math.round(Number(saved.customWpm)), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1)) : 0,
       customAccuracy: Number.isFinite(Number(saved.customAccuracy)) && Number(saved.customAccuracy) >= 88
         ? clamp(Math.round(Number(saved.customAccuracy)), 88, 98) : 0,
+      // Natural pauses (word, hesitation and punctuation gaps). Old installs
+      // have no key and start with them on, which is how they always typed.
+      humanPauses: saved.humanPauses !== false,
     };
   }
 
@@ -4231,6 +4239,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       calibration: CONFIG.calibration.auto !== false,
       customWpm: customWpm(),
       customAccuracy: customAccuracy(),
+      humanPauses: CONFIG.humanize.pauses !== false,
     }));
   }
 
@@ -4288,6 +4297,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     CONFIG.calibration.auto = true;
     CONFIG.calibration.customWpm = prefs.customWpm;
     CONFIG.calibration.customAccuracy = prefs.customAccuracy;
+    CONFIG.humanize.pauses = prefs.humanPauses;
     CONFIG.challenges.selector = disk.get(KEYS.challengeSelector, '') || '';
 
     // First snapshot WITHOUT waiting for the fetch: the garage already left
@@ -7294,57 +7304,120 @@ function dayCurveAt(at = Date.now()) {
     return `${String(hour).padStart(2, '0')}:00`;
   }
 
+  // Active days: bit 0 is Sunday and bit 6 is Saturday, the same order as
+  // Date#getDay(). 0 and 127 both mean every day, so a hand-edited 0 or an
+  // empty mask can never park the queue forever. The stored mask is the
+  // weekly schedule that goes with the active-hours window.
+  const ACTIVE_DAYS_ALL = 0x7f;
+  const WEEKDAY_MASK = 0x3e;   // Monday to Friday
+  const WEEKEND_MASK = 0x41;   // Sunday and Saturday
+  const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];   // display order: Monday first
+
+  function activeDaysMask(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return ACTIVE_DAYS_ALL;
+    const mask = Math.round(number) & ACTIVE_DAYS_ALL;
+    return mask === 0 ? ACTIVE_DAYS_ALL : mask;
+  }
+
+  function activeDayOpen(days, at = Date.now()) {
+    const date = new Date(at);
+    if (!Number.isFinite(date.getTime())) return true;
+    return (activeDaysMask(days) & (1 << date.getDay())) !== 0;
+  }
+
+  function activeDaysText(days) {
+    const mask = activeDaysMask(days);
+    if (mask === ACTIVE_DAYS_ALL) return 'all days';
+    if (mask === WEEKDAY_MASK) return 'weekdays';
+    if (mask === WEEKEND_MASK) return 'weekends';
+    return DAY_ORDER.filter((day) => mask & (1 << day)).map((day) => DAY_SHORT[day]).join(' ');
+  }
+
+  // Day of the week for a weekday label, and whether two timestamps are on the
+  // same local calendar day. The window uses both to present a day-aware
+  // "opens Mon 08:00" without guessing a format in the panel.
+  function sameLocalDay(a, b) {
+    const da = new Date(a);
+    const db = new Date(b);
+    return da.getFullYear() === db.getFullYear()
+      && da.getMonth() === db.getMonth()
+      && da.getDate() === db.getDate();
+  }
+
   function activeWindowAt(settings, at = Date.now()) {
     const on = Boolean(settings && settings.on);
     const start = clampHour(settings && settings.start);
     const end = clampHour(settings && settings.end);
+    const days = activeDaysMask(settings && settings.days);
+    const daysText = activeDaysText(days);
     const startText = padHour(start);
     const endText = padHour(end);
     const allDay = start === end;
-    const date = new Date(at);
-    const startAt = new Date(at);
-    const endAt = new Date(at);
-    startAt.setHours(start, 0, 0, 0);
-    endAt.setHours(end, 0, 0, 0);
-
-    const nextStart = () => {
-      const next = new Date(startAt);
-      if (next.getTime() <= at) next.setDate(next.getDate() + 1);
-      return next;
-    };
-    const nextEnd = () => {
-      const next = new Date(endAt);
-      if (next.getTime() <= at) next.setDate(next.getDate() + 1);
-      return next;
+    const todayOpen = activeDayOpen(days, at);
+    const base = {
+      on, start, end, startText, endText, allDay, days, daysText, todayOpen,
     };
 
-    if (!on || allDay) {
+    if (!on) {
       return {
-        on, start, end, startText, endText, allDay: true, open: true,
+        ...base, allDay: true, open: true,
         nextAt: 0, closesAt: 0, nextText: startText, closesText: endText,
         msUntilOpen: 0, msUntilClose: 0,
       };
     }
 
-    let open = false;
-    let nextAt = 0;
-    let closesAt = 0;
+    // Build the allowed windows around the current day. One day back catches a
+    // crossing-midnight window that started yesterday; seven days ahead plus
+    // one finds the next opening even when only one weekday is enabled.
+    const spans = [];
+    for (let offset = -1; offset <= 8; offset += 1) {
+      const day = new Date(at);
+      day.setHours(0, 0, 0, 0);
+      day.setDate(day.getDate() + offset);
+      if (!(days & (1 << day.getDay()))) continue;
+      const from = new Date(day);
+      from.setHours(allDay ? 0 : start, 0, 0, 0);
+      const until = new Date(day);
+      until.setHours(allDay ? 0 : end, 0, 0, 0);
+      if (allDay || end <= start) until.setDate(until.getDate() + 1);
+      spans.push({ from: from.getTime(), until: until.getTime() });
+    }
 
-    if (start < end) {
-      open = date >= startAt && date < endAt;
-      if (open) closesAt = endAt.getTime();
-      else nextAt = date < startAt ? startAt.getTime() : nextStart().getTime();
-    } else {
-      // Crosses midnight: open from start to 24:00 and from 00:00 to end.
-      // Closed in the gap between end and start.
-      open = date >= startAt || date < endAt;
-      if (open) closesAt = date < endAt ? endAt.getTime() : nextEnd().getTime();
-      else nextAt = startAt.getTime();
+    let open = false;
+    let closesAt = 0;
+    let nextAt = 0;
+    for (const span of spans) {
+      if (at >= span.from && at < span.until) {
+        open = true;
+        closesAt = span.until;
+        break;
+      }
+    }
+    if (!open) {
+      for (const span of spans) {
+        if (span.from > at) {
+          nextAt = span.from;
+          break;
+        }
+      }
+    }
+
+    let nextText = startText;
+    if (nextAt) {
+      if (!sameLocalDay(nextAt, at)) {
+        const opening = new Date(nextAt);
+        const hourText = allDay ? '00:00' : startText;
+        nextText = `${DAY_SHORT[opening.getDay()]} ${hourText}`;
+      } else if (allDay) {
+        nextText = '00:00';
+      }
     }
 
     return {
-      on, start, end, startText, endText, allDay, open,
-      nextAt, closesAt, nextText: startText, closesText: endText,
+      ...base, open,
+      nextAt, closesAt, nextText, closesText: endText,
       msUntilOpen: nextAt ? Math.max(0, nextAt - at) : 0,
       msUntilClose: closesAt ? Math.max(0, closesAt - at) : 0,
     };
@@ -8093,6 +8166,12 @@ function dayCurveAt(at = Date.now()) {
       const n = parseInt(disk.get(KEYS.activeEnd), 10);
       return Number.isFinite(n) ? clamp(n, 0, 23) : 23;
     })(),
+    // Weekly schedule for the active window: bit 0 is Sunday, bit 6 is
+    // Saturday. 127 (and 0) means every day, the behavior before this field.
+    activeDays: (() => {
+      const n = parseInt(disk.get(KEYS.activeDays), 10);
+      return Number.isFinite(n) ? activeDaysMask(n) : 127;
+    })(),
     xp: 0,               // XP the game paid in this run
     tandaStartedAt: 0,   // run start (time-cap clock)
     sumRaces: 0,         // races that contributed to the totals
@@ -8246,17 +8325,21 @@ function dayCurveAt(at = Date.now()) {
       on: session.activeOn,
       start: session.activeStart,
       end: session.activeEnd,
+      days: session.activeDays,
     }, at);
   }
 
   function gateFromActiveWindow(win) {
     if (!win || !win.on || win.open) return null;
+    const days = activeDaysMask(win.days);
+    const daysText = days === ACTIVE_DAYS_ALL ? '' : activeDaysText(days);
+    const nextText = win.nextText || win.startText;
     return {
       key: 'hours',
-      label: `hours ${win.startText}–${win.endText}`,
+      label: `hours ${win.startText}–${win.endText}${daysText ? ` · ${daysText}` : ''}`,
       left: win.msUntilOpen,
-      nextText: win.startText,
-      reason: `active hours ${win.startText}–${win.endText}; opens at ${win.startText}`,
+      nextText,
+      reason: `active hours ${win.startText}–${win.endText}${daysText ? ` (${daysText})` : ''}; opens at ${nextText}`,
     };
   }
 
@@ -8328,6 +8411,28 @@ function dayCurveAt(at = Date.now()) {
     updatePanel();
     if (session.activeOn) scheduleActiveResume();
     return true;
+  }
+
+  // Weekly schedule: one mask bit per weekday (0 Sunday .. 6 Saturday). An
+  // empty mask falls back to every day, so toggling the last selected day off
+  // means "no weekday restriction" instead of parking the queue forever.
+  function setActiveDays(mask, quiet = false) {
+    const next = activeDaysMask(mask);
+    const previous = activeDaysMask(session.activeDays);
+    if (previous === next) return false;
+
+    if (!applyPersistedToggle('Active days', previous, next,
+      (value) => { session.activeDays = value; },
+      () => disk.set(KEYS.activeDays, String(next)), updatePanel)) return false;
+    if (!quiet) log(`Active days: ${activeDaysText(next)}.`);
+    updatePanel();
+    if (session.activeOn) scheduleActiveResume();
+    return true;
+  }
+
+  function toggleActiveDay(day, quiet = false) {
+    const index = clamp(day | 0, 0, 6);
+    return setActiveDays(activeDaysMask(session.activeDays) ^ (1 << index), quiet);
   }
 
   const limitReached = () => sessionLimitReached({
@@ -9065,6 +9170,7 @@ function dayCurveAt(at = Date.now()) {
   // spacing and cost, and spreads the long ones across the race.
   function wordPause(previous) {
     if (previous !== ' ') return 0;
+    if (CONFIG.humanize.pauses === false) return 0;
     const { wordPauseChance, wordPauseMs, hesitationChance, hesitationMs } = CONFIG.humanize;
     if (session.pauseKey !== session.startedAt) {
       session.pauseKey = session.startedAt;
@@ -9100,6 +9206,7 @@ function dayCurveAt(at = Date.now()) {
   // to the space after the mark, where the typist breathes.
   function punctuationPause(content, index) {
     if (!content || index < 2 || content[index - 1] !== ' ') return 0;
+    if (CONFIG.humanize.pauses === false) return 0;
 
     const before = content[index - 2];
     const { sentencePauseMs, commaPauseMs } = CONFIG.humanize;
@@ -9136,7 +9243,7 @@ function dayCurveAt(at = Date.now()) {
       gain += digraphFactor(previous, char) * wordShapeFactor(pos, lengths[wordIndex] || 1);
       pos++;
 
-      if (previous === ' ') {
+      if (previous === ' ' && h.pauses !== false) {
         pause += h.wordPauseChance * average(h.wordPauseMs)
           + h.hesitationChance * average(h.hesitationMs);
 
@@ -9166,6 +9273,16 @@ function dayCurveAt(at = Date.now()) {
       shapeStatsCache = { text: content, ...modelStats(content) };
     }
     return shapeStatsCache;
+  }
+
+  // The pause switch changes the reference mean and the cached lesson mean.
+  // Calling this after the switch moves keeps the cadence at the same target:
+  // without it the first lesson after the click would plan with the old mean.
+  function refreshPauseModel() {
+    const fresh = modelStats(REFERENCE_TEXT);
+    MODEL_STATS.gain = fresh.gain;
+    MODEL_STATS.pausePerChar = fresh.pausePerChar;
+    shapeStatsCache = { text: '', gain: MODEL_STATS.gain, pausePerChar: MODEL_STATS.pausePerChar };
   }
 
   function nextDelay(content, index, forWpm = raceWpm()) {
@@ -13347,7 +13464,9 @@ function dayCurveAt(at = Date.now()) {
         on: session.activeOn === true,
         start: session.activeStart,
         end: session.activeEnd,
+        days: activeDaysMask(session.activeDays),
       },
+      humanPauses: CONFIG.humanize.pauses !== false,
       sound: sfxOn === true,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
@@ -13775,6 +13894,7 @@ function dayCurveAt(at = Date.now()) {
       notifications: CONFIG.notifications.enabled === true,
       useNitro: CONFIG.useNitro !== false,
       sound: sfxOn === true,
+      humanPauses: CONFIG.humanize.pauses !== false,
     };
     const keepAlive = keepAliveInfo();
     const notifications = notificationInfo();
@@ -14347,6 +14467,7 @@ function dayCurveAt(at = Date.now()) {
     activeOn: session.activeOn,
     activeStart: session.activeStart,
     activeEnd: session.activeEnd,
+    activeDays: session.activeDays,
     activeOpen: activeWindow().open,
     activeNextAt: activeWindow().nextAt,
     tandaStartedAt: session.tandaStartedAt,
@@ -14372,7 +14493,7 @@ function dayCurveAt(at = Date.now()) {
   // Advance the race counters without waiting for races to arrive. It only
   // writes in memory: it does not save the day summary or history.
   window.__ntaDebug.patchSession = (patch = {}) => {
-    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
+    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'activeDays', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
@@ -14831,17 +14952,17 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.parseLiveCsv = (text) => parseLiveCsv(String(text || ''));
   window.__ntaDebug.parseLiveJson = (text) => parseLiveJson(String(text || ''));
   window.__ntaDebug.active = () => activeWindow();
-  window.__ntaDebug.activeAt = (start, end, hour, minute = 0, dayOffset = 0) => {
+  window.__ntaDebug.activeAt = (start, end, hour, minute = 0, dayOffset = 0, days = 127) => {
     const at = new Date();
     at.setDate(at.getDate() + dayOffset);
     at.setHours(hour, minute, 0, 0);
-    return activeWindowAt({ on: true, start, end }, at.getTime());
+    return activeWindowAt({ on: true, start, end, days }, at.getTime());
   };
-  window.__ntaDebug.activeGateAt = (start, end, hour, minute = 0, dayOffset = 0) => {
+  window.__ntaDebug.activeGateAt = (start, end, hour, minute = 0, dayOffset = 0, days = 127) => {
     const at = new Date();
     at.setDate(at.getDate() + dayOffset);
     at.setHours(hour, minute, 0, 0);
-    return gateFromActiveWindow(activeWindowAt({ on: true, start, end }, at.getTime()));
+    return gateFromActiveWindow(activeWindowAt({ on: true, start, end, days }, at.getTime()));
   };
   window.__ntaDebug.seedHistory = (rows = []) => {
     raceHistory = (Array.isArray(rows) ? rows : [])
@@ -15435,7 +15556,15 @@ function dayCurveAt(at = Date.now()) {
         setActiveHour('end', clamp(Math.round(Number(hours.end)), 0, 23), true);
       }
       if (typeof hours.on === 'boolean') setActiveOn(hours.on, true);
-      done.push(session.activeOn ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)}` : 'hours off');
+      if (hours.days !== undefined) setActiveDays(hours.days, true);
+      done.push(session.activeOn
+        ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)} · ${activeDaysText(session.activeDays)}`
+        : 'hours off');
+    }
+
+    if (typeof data.humanPauses === 'boolean') {
+      setHumanPauses(data.humanPauses);
+      done.push(`natural pauses ${data.humanPauses ? 'on' : 'off'}`);
     }
 
     for (const key of ['breaks', 'mysteryBox', 'stickers', 'guard']) {
@@ -15632,6 +15761,7 @@ function dayCurveAt(at = Date.now()) {
         guard: CONFIG.guard.enabled !== false,
         useNitro: CONFIG.useNitro !== false,
         nitroStrategy: CONFIG.nitroStrategy,
+        humanPauses: CONFIG.humanize.pauses !== false,
         backgroundFarm: CONFIG.queue.backgroundFarm === true,
         afkRequireKeepAlive: CONFIG.queue.afkRequireKeepAlive === true,
         afkFreezeGuard: CONFIG.queue.afkFreezeGuard !== false,
@@ -16905,6 +17035,12 @@ function dayCurveAt(at = Date.now()) {
         .sld:active::-webkit-slider-thumb { transform: scale(1.25); }
         .sld:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 99px; }
         .sld-ends { display: flex; justify-content: space-between; font: 600 9px/1.2 var(--font-mono); letter-spacing: .08em; color: var(--dim-2); }
+        .active-days-row b { color: var(--acc-2); }
+        .day-picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 5px 0 3px; }
+        .day-btn { all: unset; padding: 5px 0; text-align: center; border-radius: 6px; cursor: pointer; font: 700 9.5px/1 var(--font-mono); color: var(--dim); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); transition: color .16s ease, background .16s ease, border-color .16s ease; }
+        .day-btn:hover { color: var(--acc-2); border-color: var(--line-strong); }
+        .day-btn[data-on="1"] { color: var(--acc); background: var(--acc-dim); border-color: var(--line-strong); }
+        .day-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
         .act { all: unset; flex: 1 1 0; padding: 6px 0; text-align: center; border-radius: 8px; cursor: pointer; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: lowercase; color: var(--ink-2); background: rgba(255, 255, 255, .045); border: 1px solid var(--line); transition: color .18s ease, background .18s ease, border-color .18s ease, transform .12s ease; }
         .cfg-actions { flex-wrap: wrap; }
@@ -17660,6 +17796,26 @@ function dayCurveAt(at = Date.now()) {
   }
 
 
+  // Natural pauses: the word-start, hesitation and punctuation gaps the pacer
+  // adds on top of the cadence. Off keeps the same target WPM with a flat
+  // rhythm; the typing budget subtracts their average either way.
+  function setHumanPauses(on, options = {}) {
+    const next = on !== false;
+    const previous = CONFIG.humanize.pauses !== false;
+    if (previous === next) return false;
+
+    const saved = applyPersistedToggle(
+      'Natural pauses', previous, next, (value) => { CONFIG.humanize.pauses = value; },
+      options.persist === false ? null : savePrefs, paintConfig);
+    if (!saved) return false;
+    if (typeof refreshPauseModel === 'function') refreshPauseModel();
+    paintConfig();
+    log(next
+      ? 'Natural pauses: on (word, comma and thinking gaps).'
+      : 'Natural pauses: off (flat cadence, same target WPM).');
+    return true;
+  }
+
   // The public names stay in this fragment: tests and callers read them here.
   // The bodies live in the layout and refresh fragments below.
   function createPanel() {
@@ -17891,6 +18047,8 @@ function dayCurveAt(at = Date.now()) {
       activeEndRow: pick('[data-field="activeEndRow"]'),
       activeEnd: pick('[data-field="activeEnd"]'),
       activeEndSlider: pick('[data-field="activeEndSlider"]'),
+      activeDays: pick('[data-field="activeDays"]'),
+      activeDayPicks: pick('[data-field="activeDayPicks"]'),
       activeNow: pick('[data-field="activeNow"]'),
       calRow: pick('[data-field="calRow"]'),
       cal: pick('[data-field="cal"]'),
@@ -18277,7 +18435,9 @@ function dayCurveAt(at = Date.now()) {
           return;
         }
 
-        if (chip.dataset.pace) {
+        if (chip.dataset.activeDay !== undefined) {
+          toggleActiveDay(Number(chip.dataset.activeDay));
+        } else if (chip.dataset.pace) {
           setPaceProfile(chip.dataset.pace);
         } else if (chip.dataset.motionBtn) {
           setVisualPref('motion', chip.dataset.motionBtn);
@@ -18293,6 +18453,8 @@ function dayCurveAt(at = Date.now()) {
           log(`auto sticker ${CONFIG.stickers.autoSticker ? 'on' : 'off'}.`);
         } else if (chip.dataset.toggle === 'useNitro') {
           setUseNitro(CONFIG.useNitro === false);
+        } else if (chip.dataset.toggle === 'humanPauses') {
+          setHumanPauses(CONFIG.humanize.pauses === false);
         } else if (chip.dataset.toggle === 'backgroundFarm') {
           setBackgroundFarm(CONFIG.queue.backgroundFarm !== true);
         } else if (chip.dataset.toggle === 'keepAlive') {
@@ -20633,27 +20795,46 @@ function dayCurveAt(at = Date.now()) {
       setText(panel.refs.activeEnd, win.endText);
       paintActiveSlider('start');
       paintActiveSlider('end');
+      const dayMask = activeDaysMask(win.days);
+      const daysSuffix = dayMask === ACTIVE_DAYS_ALL ? '' : ` Active days: ${win.daysText}.`;
+      if (panel.refs.activeDays) setText(panel.refs.activeDays, win.daysText);
+      if (panel.refs.activeDayPicks) {
+        for (const button of panel.refs.activeDayPicks.querySelectorAll('[data-active-day]')) {
+          const on = (dayMask & (1 << Number(button.dataset.activeDay))) !== 0;
+          const pressed = on ? 'true' : 'false';
+          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+          const state = on ? '1' : '0';
+          if (button.dataset.on !== state) button.dataset.on = state;
+        }
+      }
+      if (panel.refs.activeDays) {
+        setTitle(panel.refs.activeDays, win.on
+          ? `Active days: ${win.daysText}. Click a day below to toggle it; turning every day off returns to all days.`
+          : `Active days: ${win.daysText}. They apply once the active window is on.`);
+      }
 
       if (!win.on) {
         setText(panel.refs.activeNow, 'always');
         setGood(panel.refs.activeNow, null);
         setTitle(panel.refs.activeNow, 'Active hours are off: races can start at any time.');
-      } else if (win.allDay) {
+      } else if (win.allDay && win.open) {
         setText(panel.refs.activeNow, 'open · all day');
         setGood(panel.refs.activeNow, true);
-        setTitle(panel.refs.activeNow, `Active hours ${range}: all day. Races can start at any time.`);
+        setTitle(panel.refs.activeNow, `Active hours ${range}: all day.${daysSuffix} Races can start at any time.`);
       } else if (win.open) {
         setText(panel.refs.activeNow, `open · closes in ${activeLeftText(win.msUntilClose)}`);
         setGood(panel.refs.activeNow, true);
-        setTitle(panel.refs.activeNow, `Active hours ${range}. Open now; closes at ${win.endText} in ${activeLeftText(win.msUntilClose)}. Races only start inside the window.`);
+        setTitle(panel.refs.activeNow, `Active hours ${range}. Open now; closes at ${win.endText} in ${activeLeftText(win.msUntilClose)}.${daysSuffix} Races only start inside the window.`);
       } else {
         setText(panel.refs.activeNow, `closed · opens in ${activeLeftText(win.msUntilOpen)}`);
         setGood(panel.refs.activeNow, false);
-        setTitle(panel.refs.activeNow, `Active hours ${range}. Closed now; opens at ${win.startText} in ${activeLeftText(win.msUntilOpen)}. The bot finishes the race in progress and waits.`);
+        setTitle(panel.refs.activeNow, win.todayOpen
+          ? `Active hours ${range}. Closed now; opens at ${win.startText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`
+          : `Active hours ${range}. Closed today; opens ${win.nextText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`);
       }
 
       setTitle(panel.refs.activeRow, win.on
-        ? `Active hours ${range} (local time). Click to turn them off; Shift+click resets 08:00–23:00.`
+        ? `Active hours ${range} (local time). Click to turn them off; Shift+click resets 08:00–23:00.${daysSuffix}`
         : 'Active hours are off. Click to turn them on; Shift+click resets 08:00–23:00. The window can cross midnight.');
       setTitle(panel.refs.activeStartRow, `Start: ${win.startText}. Click +1 hour; Shift+click −1 hour. Same start and end means all day.`);
       setTitle(panel.refs.activeEndRow, `End: ${win.endText}. Click +1 hour; Shift+click −1 hour. An end before the start crosses midnight; the same hour as the start means all day.`);
@@ -21576,7 +21757,8 @@ function dayCurveAt(at = Date.now()) {
 
       const hasFarm = typeof saved.backgroundFarm === 'boolean';
       const hasKeepAlive = typeof saved.keepAlive === 'boolean';
-      if (!hasFarm && !hasKeepAlive) return;
+      const hasPauses = typeof saved.humanPauses === 'boolean';
+      if (!hasFarm && !hasKeepAlive && !hasPauses) return;
 
       let changed = false;
       if (hasFarm) {
@@ -21597,6 +21779,17 @@ function dayCurveAt(at = Date.now()) {
           log(next
             ? 'AFK keep-alive: on (other panel).'
             : 'AFK keep-alive: off (other panel).');
+        }
+      }
+      if (hasPauses) {
+        const next = saved.humanPauses !== false;
+        if (next !== (CONFIG.humanize.pauses !== false)) {
+          CONFIG.humanize.pauses = next;
+          if (typeof refreshPauseModel === 'function') refreshPauseModel();
+          changed = true;
+          log(next
+            ? 'Natural pauses: on (other panel).'
+            : 'Natural pauses: off, flat cadence (other panel).');
         }
       }
       if (!changed) return;
@@ -21641,6 +21834,12 @@ function dayCurveAt(at = Date.now()) {
         if (Number.isFinite(value)) {
           if (key === KEYS.activeStart) session.activeStart = clamp(value | 0, 0, 23);
           else session.activeEnd = clamp(value | 0, 0, 23);
+          changed = true;
+        }
+      } else if (key === KEYS.activeDays) {
+        const mask = parseInt(event.newValue, 10);
+        if (Number.isFinite(mask)) {
+          session.activeDays = activeDaysMask(mask);
           changed = true;
         }
       }
@@ -22162,6 +22361,10 @@ function dayCurveAt(at = Date.now()) {
                     <div class="row custom-row" title="Manual accuracy target from 88% to 98%. Leave empty or 0 for automatic calibration."><span>custom acc</span><input class="num" type="number" inputmode="numeric" min="88" max="98" step="1" placeholder="auto" data-field="customAcc" aria-label="Custom accuracy target; empty or 0 uses automatic calibration"></div>
                     <div class="cfg-note">Custom values override auto. Empty or 0 returns to automatic.</div>
                   </div>
+                  <div class="set-row">
+                    <span class="set-lbl">Natural pauses<i>word, comma and thinking gaps</i></span>
+                    <span class="set-val"><b data-sw-txt="humanPauses" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Natural pauses" data-toggle="humanPauses" data-on="1" title="Natural pauses: the word-start, comma, sentence and thinking gaps between keys. Off gives a flat cadence at the same target WPM; the pacer subtracts their average either way"></button></span>
+                  </div>
                 </div>
                 </div>
               </div>
@@ -22227,6 +22430,16 @@ function dayCurveAt(at = Date.now()) {
                   </button>
                   <input class="sld" type="range" min="0" max="23" step="1" value="23" data-field="activeEndSlider" aria-label="Active window end hour" title="End of the active window">
                   <div class="sld-ends"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+                  <div class="row active-days-row" title="Active days: races only start on the selected days of the week. Turning every day off returns to all days."><span>days</span><b data-field="activeDays">all days</b></div>
+                  <div class="day-picks" data-field="activeDayPicks" role="group" aria-label="Active days of the week">
+                    <button class="day-btn" type="button" data-active-day="1" data-on="1" aria-pressed="true" title="Monday">M</button>
+                    <button class="day-btn" type="button" data-active-day="2" data-on="1" aria-pressed="true" title="Tuesday">T</button>
+                    <button class="day-btn" type="button" data-active-day="3" data-on="1" aria-pressed="true" title="Wednesday">W</button>
+                    <button class="day-btn" type="button" data-active-day="4" data-on="1" aria-pressed="true" title="Thursday">T</button>
+                    <button class="day-btn" type="button" data-active-day="5" data-on="1" aria-pressed="true" title="Friday">F</button>
+                    <button class="day-btn" type="button" data-active-day="6" data-on="1" aria-pressed="true" title="Saturday">S</button>
+                    <button class="day-btn" type="button" data-active-day="0" data-on="1" aria-pressed="true" title="Sunday">S</button>
+                  </div>
                   <div class="rows">
                     <div class="row" data-field="activeNowRow" title="Local time. Races only start while the window is open"><span>now</span><b data-field="activeNow">always</b></div>
                   </div>
@@ -26897,7 +27110,14 @@ function garagePanelHtml(panelTheme) {
         // the slowed setInterval.
         let saved = null;
         try { saved = JSON.parse(event.newValue); } catch { return; }
-        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean')) {
+        if (saved && typeof saved.humanPauses === 'boolean') {
+          const next = saved.humanPauses !== false;
+          if (next !== (CONFIG.humanize.pauses !== false)) {
+            CONFIG.humanize.pauses = next;
+            if (typeof refreshPauseModel === 'function') refreshPauseModel();
+          }
+        }
+        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean' || typeof saved.humanPauses === 'boolean')) {
           paintGaragePanel();
           syncKeepAlive();
           // The top window survives race iframe reloads:
@@ -26937,6 +27157,12 @@ function garagePanelHtml(panelTheme) {
         if (Number.isFinite(value)) {
           if (key === KEYS.activeStart) session.activeStart = clamp(value | 0, 0, 23);
           else session.activeEnd = clamp(value | 0, 0, 23);
+          changed = true;
+        }
+      } else if (key === KEYS.activeDays) {
+        const mask = parseInt(event.newValue, 10);
+        if (Number.isFinite(mask)) {
+          session.activeDays = activeDaysMask(mask);
           changed = true;
         }
       }

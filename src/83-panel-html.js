@@ -309,6 +309,10 @@
                     <div class="row custom-row" title="Manual accuracy target from 88% to 98%. Leave empty or 0 for automatic calibration."><span>custom acc</span><input class="num" type="number" inputmode="numeric" min="88" max="98" step="1" placeholder="auto" data-field="customAcc" aria-label="Custom accuracy target; empty or 0 uses automatic calibration"></div>
                     <div class="cfg-note">Custom values override auto. Empty or 0 returns to automatic.</div>
                   </div>
+                  <div class="set-row">
+                    <span class="set-lbl">Natural pauses<i>word, comma and thinking gaps</i></span>
+                    <span class="set-val"><b data-sw-txt="humanPauses" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Natural pauses" data-toggle="humanPauses" data-on="1" title="Natural pauses: the word-start, comma, sentence and thinking gaps between keys. Off gives a flat cadence at the same target WPM; the pacer subtracts their average either way"></button></span>
+                  </div>
                 </div>
                 </div>
               </div>
@@ -374,6 +378,16 @@
                   </button>
                   <input class="sld" type="range" min="0" max="23" step="1" value="23" data-field="activeEndSlider" aria-label="Active window end hour" title="End of the active window">
                   <div class="sld-ends"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+                  <div class="row active-days-row" title="Active days: races only start on the selected days of the week. Turning every day off returns to all days."><span>days</span><b data-field="activeDays">all days</b></div>
+                  <div class="day-picks" data-field="activeDayPicks" role="group" aria-label="Active days of the week">
+                    <button class="day-btn" type="button" data-active-day="1" data-on="1" aria-pressed="true" title="Monday">M</button>
+                    <button class="day-btn" type="button" data-active-day="2" data-on="1" aria-pressed="true" title="Tuesday">T</button>
+                    <button class="day-btn" type="button" data-active-day="3" data-on="1" aria-pressed="true" title="Wednesday">W</button>
+                    <button class="day-btn" type="button" data-active-day="4" data-on="1" aria-pressed="true" title="Thursday">T</button>
+                    <button class="day-btn" type="button" data-active-day="5" data-on="1" aria-pressed="true" title="Friday">F</button>
+                    <button class="day-btn" type="button" data-active-day="6" data-on="1" aria-pressed="true" title="Saturday">S</button>
+                    <button class="day-btn" type="button" data-active-day="0" data-on="1" aria-pressed="true" title="Sunday">S</button>
+                  </div>
                   <div class="rows">
                     <div class="row" data-field="activeNowRow" title="Local time. Races only start while the window is open"><span>now</span><b data-field="activeNow">always</b></div>
                   </div>

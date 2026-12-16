@@ -195,27 +195,46 @@
       setText(panel.refs.activeEnd, win.endText);
       paintActiveSlider('start');
       paintActiveSlider('end');
+      const dayMask = activeDaysMask(win.days);
+      const daysSuffix = dayMask === ACTIVE_DAYS_ALL ? '' : ` Active days: ${win.daysText}.`;
+      if (panel.refs.activeDays) setText(panel.refs.activeDays, win.daysText);
+      if (panel.refs.activeDayPicks) {
+        for (const button of panel.refs.activeDayPicks.querySelectorAll('[data-active-day]')) {
+          const on = (dayMask & (1 << Number(button.dataset.activeDay))) !== 0;
+          const pressed = on ? 'true' : 'false';
+          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+          const state = on ? '1' : '0';
+          if (button.dataset.on !== state) button.dataset.on = state;
+        }
+      }
+      if (panel.refs.activeDays) {
+        setTitle(panel.refs.activeDays, win.on
+          ? `Active days: ${win.daysText}. Click a day below to toggle it; turning every day off returns to all days.`
+          : `Active days: ${win.daysText}. They apply once the active window is on.`);
+      }
 
       if (!win.on) {
         setText(panel.refs.activeNow, 'always');
         setGood(panel.refs.activeNow, null);
         setTitle(panel.refs.activeNow, 'Active hours are off: races can start at any time.');
-      } else if (win.allDay) {
+      } else if (win.allDay && win.open) {
         setText(panel.refs.activeNow, 'open · all day');
         setGood(panel.refs.activeNow, true);
-        setTitle(panel.refs.activeNow, `Active hours ${range}: all day. Races can start at any time.`);
+        setTitle(panel.refs.activeNow, `Active hours ${range}: all day.${daysSuffix} Races can start at any time.`);
       } else if (win.open) {
         setText(panel.refs.activeNow, `open · closes in ${activeLeftText(win.msUntilClose)}`);
         setGood(panel.refs.activeNow, true);
-        setTitle(panel.refs.activeNow, `Active hours ${range}. Open now; closes at ${win.endText} in ${activeLeftText(win.msUntilClose)}. Races only start inside the window.`);
+        setTitle(panel.refs.activeNow, `Active hours ${range}. Open now; closes at ${win.endText} in ${activeLeftText(win.msUntilClose)}.${daysSuffix} Races only start inside the window.`);
       } else {
         setText(panel.refs.activeNow, `closed · opens in ${activeLeftText(win.msUntilOpen)}`);
         setGood(panel.refs.activeNow, false);
-        setTitle(panel.refs.activeNow, `Active hours ${range}. Closed now; opens at ${win.startText} in ${activeLeftText(win.msUntilOpen)}. The bot finishes the race in progress and waits.`);
+        setTitle(panel.refs.activeNow, win.todayOpen
+          ? `Active hours ${range}. Closed now; opens at ${win.startText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`
+          : `Active hours ${range}. Closed today; opens ${win.nextText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`);
       }
 
       setTitle(panel.refs.activeRow, win.on
-        ? `Active hours ${range} (local time). Click to turn them off; Shift+click resets 08:00–23:00.`
+        ? `Active hours ${range} (local time). Click to turn them off; Shift+click resets 08:00–23:00.${daysSuffix}`
         : 'Active hours are off. Click to turn them on; Shift+click resets 08:00–23:00. The window can cross midnight.');
       setTitle(panel.refs.activeStartRow, `Start: ${win.startText}. Click +1 hour; Shift+click −1 hour. Same start and end means all day.`);
       setTitle(panel.refs.activeEndRow, `End: ${win.endText}. Click +1 hour; Shift+click −1 hour. An end before the start crosses midnight; the same hour as the start means all day.`);

@@ -315,6 +315,10 @@
       hesitationChance: 0.01,    // 1% per word: a "thinking" pause (>500 ms) every ~550 characters
       hesitationMs: [520, 1200],
       correctionMs: [150, 240],  // mistake -> retry (measured: 164-182 ms)
+      // Word, hesitation and punctuation pauses. Off gives a flat cadence with
+      // the same target: the pacer subtracts their average from the typing
+      // budget either way, so only the texture of the rhythm changes.
+      pauses: true,
       // Pace after a disqualification or a guard gap: 6% slower for a couple of
       // races. Inside normal human variation and leaves more margin under the
       // ceiling.
@@ -374,7 +378,7 @@
 
   };
 
-  const VERSION = '8.14.293';
+  const VERSION = '8.14.294';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1012,6 +1016,7 @@
     activeOn: 'autoTyperActiveOn',
     activeStart: 'autoTyperActiveStart',
     activeEnd: 'autoTyperActiveEnd',
+    activeDays: 'autoTyperActiveDays',
     calibratedRange: 'autoTyperCalibratedRange',
     calibratedAccuracy: 'autoTyperCalibratedAccuracy',
     wpmCeiling: 'autoTyperWpmCeiling',

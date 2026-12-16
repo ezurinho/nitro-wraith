@@ -934,6 +934,12 @@
         .sld:active::-webkit-slider-thumb { transform: scale(1.25); }
         .sld:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 99px; }
         .sld-ends { display: flex; justify-content: space-between; font: 600 9px/1.2 var(--font-mono); letter-spacing: .08em; color: var(--dim-2); }
+        .active-days-row b { color: var(--acc-2); }
+        .day-picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 5px 0 3px; }
+        .day-btn { all: unset; padding: 5px 0; text-align: center; border-radius: 6px; cursor: pointer; font: 700 9.5px/1 var(--font-mono); color: var(--dim); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); transition: color .16s ease, background .16s ease, border-color .16s ease; }
+        .day-btn:hover { color: var(--acc-2); border-color: var(--line-strong); }
+        .day-btn[data-on="1"] { color: var(--acc); background: var(--acc-dim); border-color: var(--line-strong); }
+        .day-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
         .act { all: unset; flex: 1 1 0; padding: 6px 0; text-align: center; border-radius: 8px; cursor: pointer; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: lowercase; color: var(--ink-2); background: rgba(255, 255, 255, .045); border: 1px solid var(--line); transition: color .18s ease, background .18s ease, border-color .18s ease, transform .12s ease; }
         .cfg-actions { flex-wrap: wrap; }
