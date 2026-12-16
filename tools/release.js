@@ -107,6 +107,27 @@ function bumpPatch(version) {
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
 }
 
+// An explicit release version from `workflow_dispatch -f version=` (or the
+// RELEASE_VERSION environment variable). A leading v and surrounding spaces
+// are accepted; anything that is not X.Y.Z is refused before a tag is made.
+function requestedVersion(input) {
+  const text = String(input == null ? '' : input).trim().replace(/^v/i, '');
+  if (!text) return '';
+  if (!/^\d+\.\d+\.\d+$/.test(text)) {
+    throw new Error(`Invalid release version: ${input} (expected X.Y.Z)`);
+  }
+  return text;
+}
+
+function compareVersions(a, b) {
+  const left = a.split('.').map(Number);
+  const right = b.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    if (left[i] !== right[i]) return left[i] < right[i] ? -1 : 1;
+  }
+  return 0;
+}
+
 function commitsSince(tag) {
   const range = tag ? `${tag}..HEAD` : 'HEAD';
   const args = ['log', '--no-merges', '--pretty=format:%s'];
@@ -223,6 +244,7 @@ function prepare() {
   const current = check();
   const currentTag = `v${current}`;
   const tagged = tagExists(currentTag);
+  const requested = requestedVersion(process.env.RELEASE_VERSION);
 
   let mode = 'publish';
   let previous = latestTag();
@@ -233,7 +255,26 @@ function prepare() {
     mode = changed ? 'bump' : 'skip';
   }
 
-  const next = mode === 'bump' ? bumpPatch(current) : current;
+  // An explicit version beats the patch bump: it must be ahead of the source
+  // (or equal to it, which keeps the normal publish/skip decision) and its
+  // tag must not exist yet. The tag, the release title and the notes all come
+  // from `next`.
+  if (requested && requested !== current) {
+    if (compareVersions(requested, current) < 0) {
+      throw new Error(`Requested version ${requested} is behind the source version ${current}.`);
+    }
+    if (tagExists(`v${requested}`)) {
+      throw new Error(`Requested version ${requested} already has a tag.`);
+    }
+    mode = 'bump';
+    previous = tagged ? currentTag : latestTag();
+  } else if (requested) {
+    mode = tagged ? 'skip' : 'publish';
+  }
+
+  const next = requested && requested !== current
+    ? requested
+    : (mode === 'bump' ? bumpPatch(current) : current);
   const bullets = releaseBullets(previous);
 
   if (mode === 'bump') {
@@ -273,4 +314,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { tidy, keepSubject };
+module.exports = { tidy, keepSubject, requestedVersion };

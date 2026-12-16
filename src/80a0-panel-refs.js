@@ -188,6 +188,7 @@
       dailyTime: pick('[data-field="dailyTime"]'),
       dailyTimeSlider: pick('[data-field="dailyTimeSlider"]'),
       dailyLeft: pick('[data-field="dailyLeft"]'),
+      goalStreak: pick('[data-field="goalStreak"]'),
       goalStop: pick('[data-field="goalStop"]'),
       activeRow: pick('[data-field="activeRow"]'),
       activeState: pick('[data-field="activeState"]'),

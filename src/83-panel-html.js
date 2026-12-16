@@ -375,6 +375,7 @@
                   <div class="sld-ends"><span>free</span><span>30m</span><span>1h</span><span>1h 30</span><span>2h</span></div>
                   <div class="rows">
                     <div class="row" data-field="dailyLeftRow" title="Budget left today; the three counters reset at midnight"><span>left</span><b data-field="dailyLeft">—</b></div>
+                    <div class="row" data-field="goalStreakRow" title="Consecutive days that met the daily race goal. Today counts once it meets the goal; a day still in progress never breaks the streak."><span>goal streak</span><b data-field="goalStreak">—</b></div>
                     <div class="row" title="Stop the queue once today's race goal is reached; it stays stopped until tomorrow like the daily budget"><span>stop at goal</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Stop at daily goal" data-field="goalStop" data-toggle="goalStop" data-on="0" title="Stop at daily goal: stop the queue once today's race goal is reached and resume tomorrow"></button></div>
                   </div>
                 </div>
@@ -483,7 +484,7 @@
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
-                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Only disqualifications, site blocks and the AFK safety guard use them; the panel and sound settings are unchanged."></button></span>
+                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard and a session closed by a limit use them; the panel and sound settings are unchanged."></button></span>
                   </div>
                 </div>
                 <div class="card dry-card">

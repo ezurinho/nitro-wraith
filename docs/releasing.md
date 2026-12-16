@@ -52,6 +52,19 @@ The API must return `ezurinho` as the release author.
 assets only to an existing release. If the release is missing, it prints a
 notice and stops. It never calls `gh release create`.
 
+It also takes an optional `version` input, so the documented manual run picks
+the version explicitly:
+
+```bash
+gh workflow run release.yml --repo ezurinho/nitro-wraith -f version=X.Y.Z
+```
+
+The input defaults to the version in `src/00-header.js`. When it is ahead of
+the source, `tools/release.js prepare` bumps the version markers to it and the
+tag, the release title and the notes use it; when it matches the source, the
+normal publish/sync decision runs. A malformed value or one behind the source
+fails the prepare step before any tag is created.
+
 Do not put the owner token in a workflow, a repository secret or a commit.
 
 ## Release ownership

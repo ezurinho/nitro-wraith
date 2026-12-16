@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.300
+// @version      8.14.301
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.300';
+  const VERSION = '8.14.301';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2135,6 +2135,77 @@ All of this only aims at believable statistics. It is your call and your risk.
     return {
       today: dayTotal(0), week, previousWeek, streak, best, bestDay,
       weekDelta: week - previousWeek,
+    };
+  }
+
+  // Consecutive days that met the daily race goal, plus the best run and the
+  // days met in the saved year. The run ends today when today already met the
+  // goal; while today is still short it ends yesterday, because a day in
+  // progress has not broken anything yet. A goal of 0 is off and prints
+  // nothing. The map is the stored races-per-day counts, so this needs no new
+  // storage and stays in step with the rest of the day counters.
+  function goalStreakFor(map, goal, now) {
+    const target = Math.max(0, Math.floor(Number(goal) || 0));
+    if (!target) return { goal: 0, current: 0, best: 0, days: 0, text: '' };
+    const counts = map && typeof map === 'object' ? map : {};
+    const at = now instanceof Date ? now : new Date(now == null ? Date.now() : now);
+    const countOn = (back) => {
+      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
+      return raceCount(counts[dayKey(d)]);
+    };
+    let current = 0;
+    let back = countOn(0) >= target ? 0 : 1;
+    for (; back < DAILY_RACES_KEEP; back += 1) {
+      if (countOn(back) < target) break;
+      current += 1;
+    }
+    const dayTime = (key) => {
+      const [y, m, d] = key.split('-').map(Number);
+      return Date.UTC(y, m - 1, d);
+    };
+    let best = current;
+    let run = 0;
+    let days = 0;
+    let prev = '';
+    for (const day of Object.keys(counts).filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key)).sort()) {
+      if (raceCount(counts[day]) < target) {
+        run = 0;
+        prev = day;
+        continue;
+      }
+      days += 1;
+      run = prev && dayTime(day) - dayTime(prev) === 86400e3 ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = day;
+    }
+    const streakText = current > 0
+      ? `${current}d streak`
+      : 'no streak';
+    const bestText = best > 0 ? `best ${best}d` : 'best 0d';
+    return {
+      goal: target,
+      current,
+      best,
+      days,
+      text: days > 0
+        ? `${streakText} · ${bestText} · ${days} day${days === 1 ? '' : 's'} met`
+        : `${streakText} · ${bestText} · no day met yet`,
+    };
+  }
+
+  // A stop that reached a cap closes the session while the user is away: it
+  // earns a desktop alert like a disqualification or a site block. Manual
+  // stops and the other failure paths stay quiet; they already have their own
+  // notice. The limit words are the ones capReason() writes.
+  function stopAlertFor(reason, manual = false) {
+    if (manual) return null;
+    const text = String(reason == null ? '' : reason).trim();
+    if (!text) return null;
+    if (!/\blimit\b|\bdaily goal\b/i.test(text)) return null;
+    return {
+      title: 'Nitro Wraith: session closed',
+      body: `Stopped by a cap: ${text}`,
+      tag: 'limit',
     };
   }
 
@@ -11009,6 +11080,8 @@ function dayCurveAt(at = Date.now()) {
       .filter(Boolean)
       .join(' · ');
     log(`STOP: ${detail}.`);
+    const capped = stopAlertFor(reason, manual);
+    if (capped) notifyUser(capped.title, capped.body, capped.tag);
     updatePanel();
   }
 
@@ -13867,7 +13940,7 @@ function dayCurveAt(at = Date.now()) {
         () => savePrefFlag('notifications', next), paintConfig)) return false;
       paintConfig();
       log(next
-        ? 'Desktop alerts: on. Permission granted; DQ, site blocks and the AFK guard will notify.'
+        ? 'Desktop alerts: on. Permission granted; DQ, site blocks, the AFK guard and limit stops will notify.'
         : 'Desktop alerts: off.');
       noteFlight('settings', `notifications ${next ? 'on' : 'off'}`);
       return true;
@@ -18939,6 +19012,7 @@ function dayCurveAt(at = Date.now()) {
       dailyTime: pick('[data-field="dailyTime"]'),
       dailyTimeSlider: pick('[data-field="dailyTimeSlider"]'),
       dailyLeft: pick('[data-field="dailyLeft"]'),
+      goalStreak: pick('[data-field="goalStreak"]'),
       goalStop: pick('[data-field="goalStop"]'),
       activeRow: pick('[data-field="activeRow"]'),
       activeState: pick('[data-field="activeState"]'),
@@ -21749,6 +21823,13 @@ function dayCurveAt(at = Date.now()) {
         left.push(minLeft > 0 ? `${minLeft}m` : '0 min');
       }
       setText(panel.refs.dailyLeft, left.length ? left.join(' · ') : 'no caps');
+      if (panel.refs.goalStreak) {
+        const streak = goalStreakFor(readDailyRaces(), goalValue(), Date.now());
+        setText(panel.refs.goalStreak, streak.goal ? streak.text : '—');
+        setTitle(panel.refs.goalStreak, streak.goal
+          ? `Daily goal streak at ${streak.goal} races a day: ${streak.current} day${streak.current === 1 ? '' : 's'} in a row, best ${streak.best}, ${streak.days} day${streak.days === 1 ? '' : 's'} met in the saved year.`
+          : 'Daily goal streak: set a daily race goal in the Live card to start tracking it.');
+      }
       if (panel.refs.goalStop) {
         const stopOn = goalStopValue();
         const stopValue = stopOn ? '1' : '0';
@@ -23563,6 +23644,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="sld-ends"><span>free</span><span>30m</span><span>1h</span><span>1h 30</span><span>2h</span></div>
                   <div class="rows">
                     <div class="row" data-field="dailyLeftRow" title="Budget left today; the three counters reset at midnight"><span>left</span><b data-field="dailyLeft">—</b></div>
+                    <div class="row" data-field="goalStreakRow" title="Consecutive days that met the daily race goal. Today counts once it meets the goal; a day still in progress never breaks the streak."><span>goal streak</span><b data-field="goalStreak">—</b></div>
                     <div class="row" title="Stop the queue once today's race goal is reached; it stays stopped until tomorrow like the daily budget"><span>stop at goal</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Stop at daily goal" data-field="goalStop" data-toggle="goalStop" data-on="0" title="Stop at daily goal: stop the queue once today's race goal is reached and resume tomorrow"></button></div>
                   </div>
                 </div>
@@ -23671,7 +23753,7 @@ function dayCurveAt(at = Date.now()) {
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
-                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Only disqualifications, site blocks and the AFK safety guard use them; the panel and sound settings are unchanged."></button></span>
+                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard and a session closed by a limit use them; the panel and sound settings are unchanged."></button></span>
                   </div>
                 </div>
                 <div class="card dry-card">

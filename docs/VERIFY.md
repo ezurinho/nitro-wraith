@@ -294,3 +294,10 @@ the doctor text.
 2. The summary line reads `vs avg N wpm (M prior) · +X wpm · +Y% acc · -Z misses`. Rows without accuracy or misses are omitted instead of showing zeros; fewer than two measured races hides the block and disables `export`.
 3. Press `export` in the block. The browser downloads `nitrotype-compare-YYYYMMDD.json` with `schema: nitro-wraith-compare`, version 1, baseline and recent averages, deltas and the recent race rows; the config note reads `Exported compare JSON: last N races vs M prior.`
 4. `node tests/unit/history-vs-average.test.js` covers the averages, tones, missing fields, invalid rows, flat history, window split, export payload and shipped wiring. The live harness seeds five slower prior races and five faster recent races, reads the painted bars/rows/summary, captures the JSON download and checks the empty state.
+
+## Round 71 (8.14.301)
+
+1. Open TUNE -> Daily budget with a daily race goal set (for example 5). The card shows a `goal streak` row with the consecutive days that met the goal, the best run and the days met in the saved year; today in progress does not break the streak, and a goal of off shows `—`.
+2. Turn Desktop alerts on. When a session closes on a limit (session limit, daily races/XP/time budget, stop at goal) the browser notification names the cap; a manual stop does not notify.
+3. `gh workflow run release.yml -f version=X.Y.Z` now answers 202 instead of 422; the tag, the release title and the notes use the requested version, and a version behind the source fails the prepare step.
+4. `node tests/unit/goal-streak.test.js` covers the streak math, the wording, the junk rows, the alert classifier and the shipped wiring; `node tests/unit/release-workflow.test.js` covers the version input and `requestedVersion`.

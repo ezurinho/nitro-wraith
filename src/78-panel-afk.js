@@ -279,7 +279,7 @@
         () => savePrefFlag('notifications', next), paintConfig)) return false;
       paintConfig();
       log(next
-        ? 'Desktop alerts: on. Permission granted; DQ, site blocks and the AFK guard will notify.'
+        ? 'Desktop alerts: on. Permission granted; DQ, site blocks, the AFK guard and limit stops will notify.'
         : 'Desktop alerts: off.');
       noteFlight('settings', `notifications ${next ? 'on' : 'off'}`);
       return true;
