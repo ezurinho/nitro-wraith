@@ -272,7 +272,7 @@ the doctor text.
 6. The unit test `tests/unit/session-extras.test.js` covers the strip split,
    the recap line, the goal forecast and the dry run against the real pacer.
 
-## Round 67 (8.14.295)
+## Round 68 (8.14.296)
 
 1. Open TUNE -> Daily budget. Set a daily goal (for example 5 races) and turn on the `stop at goal` switch. The switch saves `ntQueue:goalStop=1`; Shift+click the garage goal row toggles the same flag and appends `· stop` while it is on.
 2. With today's measured races at or above the goal, the context banner reads `Session complete` with `daily goal N races` as the reason; Resume/Alt+A stays closed until tomorrow. With the switch off the same day keeps the queue ready and the goal stays a target.
