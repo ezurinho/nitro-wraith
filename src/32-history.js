@@ -1064,3 +1064,95 @@
     }
   }
 
+  // The 7-day recap line copied to the clipboard, the same shape as the last
+  // session recap. It is built from the saved days and races, so it answers
+  // with what was measured and nothing else.
+  function copyWeekRecap() {
+    const recap = weekRecap(dayHistoryRead(), raceHistory);
+    if (!recap.text) {
+      setConfigNote('Nothing to copy yet: no races in the last seven days.');
+      log('Week recap: no races in the last seven days.');
+      return false;
+    }
+    const line = recap.text;
+    const noted = () => {
+      setConfigNote(`Copied: ${line}`);
+      log(`Copied: ${line}`);
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
+      } else if (fallbackCopy(line)) {
+        noted();
+      }
+    } catch {
+      if (fallbackCopy(line)) noted();
+    }
+    return true;
+  }
+
+  // Restore a history JSON export from the file picker. Rows merge into what is
+  // already saved: the same file twice adds nothing, the newest 50 races and 12
+  // sessions stay, and each imported day replaces the parts of its date with
+  // the merged summary so a re-import cannot double the day counters.
+  function importHistoryFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const result = mergeHistoryImport(text, {
+        races: raceHistory,
+        days: dayHistoryRead(),
+        sessions: tandaLog,
+      }, { races: CONFIG.historySize, sessions: CONFIG.tandaLogSize });
+      if (!result.ok) {
+        setConfigNote(`History import failed: ${result.error}.`);
+        log(`History import failed: ${result.error}.`);
+        return;
+      }
+
+      raceHistory = result.races;
+      saveJsonList(KEYS.history, raceHistory);
+      tandaLog = result.sessions;
+      saveJsonList(KEYS.tandaLog, tandaLog);
+
+      let daysWritten = 0;
+      for (const date of result.touchedDays) {
+        const day = result.days.find((item) => item.date === date);
+        if (!day) continue;
+        const prefix = `${DAY_HIST_PREFIX}${date}:`;
+        const stale = [];
+        try {
+          for (let i = 0; i < localStorage.length; i += 1) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(prefix)) stale.push(key);
+          }
+        } catch { /* blocked storage */ }
+        for (const key of stale) {
+          try { localStorage.removeItem(key); } catch { /* blocked storage */ }
+        }
+        const stored = JSON.stringify({ ...day, date, updatedAt: Date.now(), chKeys: day.chKeys || [] });
+        if (dayStore.set(`${prefix}import`, stored)) daysWritten += 1;
+      }
+
+      // The day and week caches read old parts: force the next paint to read
+      // the merged rows instead of the pre-import snapshot.
+      dayHistCache = null;
+      invalidateTodayCache();
+      if (panel.weekSig !== undefined) panel.weekSig = '';
+      if (panel.historySig !== undefined) panel.historySig = '';
+      renderHistory();
+      updatePanel();
+
+      const added = result.added;
+      const skipped = result.skipped ? `, ${result.skipped} invalid row${result.skipped === 1 ? '' : 's'} skipped` : '';
+      setConfigNote(`History imported: ${added.races} races, ${daysWritten} day${daysWritten === 1 ? '' : 's'}, ${added.sessions} session${added.sessions === 1 ? '' : 's'}${skipped}.`);
+      log(`History imported from JSON: ${added.races} races, ${added.days} new days, ${added.sessions} sessions${skipped}.`);
+    };
+    reader.onerror = () => {
+      setConfigNote('History import failed: the file could not be read.');
+      log('History import failed: the file could not be read.');
+    };
+    reader.readAsText(file);
+  }
+

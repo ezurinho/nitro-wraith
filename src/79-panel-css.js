@@ -814,6 +814,8 @@
         .hist-row .acc { font-size: 10px; color: var(--dim); }
         .hist-row:first-child .acc { color: var(--acc); }
         .hist-report { margin-top: 5px; font: 600 9.5px/1.4 var(--font-mono); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .week-recap { margin-top: 5px; font: 600 9.5px/1.5 var(--font-mono); color: var(--ink-2); overflow-wrap: anywhere; }
+        .week-recap:empty { display: none; }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*

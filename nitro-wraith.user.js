@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.298
+// @version      8.14.299
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.298';
+  const VERSION = '8.14.299';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6841,6 +6841,98 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
+  // The 7-day recap line copied to the clipboard, the same shape as the last
+  // session recap. It is built from the saved days and races, so it answers
+  // with what was measured and nothing else.
+  function copyWeekRecap() {
+    const recap = weekRecap(dayHistoryRead(), raceHistory);
+    if (!recap.text) {
+      setConfigNote('Nothing to copy yet: no races in the last seven days.');
+      log('Week recap: no races in the last seven days.');
+      return false;
+    }
+    const line = recap.text;
+    const noted = () => {
+      setConfigNote(`Copied: ${line}`);
+      log(`Copied: ${line}`);
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
+      } else if (fallbackCopy(line)) {
+        noted();
+      }
+    } catch {
+      if (fallbackCopy(line)) noted();
+    }
+    return true;
+  }
+
+  // Restore a history JSON export from the file picker. Rows merge into what is
+  // already saved: the same file twice adds nothing, the newest 50 races and 12
+  // sessions stay, and each imported day replaces the parts of its date with
+  // the merged summary so a re-import cannot double the day counters.
+  function importHistoryFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const result = mergeHistoryImport(text, {
+        races: raceHistory,
+        days: dayHistoryRead(),
+        sessions: tandaLog,
+      }, { races: CONFIG.historySize, sessions: CONFIG.tandaLogSize });
+      if (!result.ok) {
+        setConfigNote(`History import failed: ${result.error}.`);
+        log(`History import failed: ${result.error}.`);
+        return;
+      }
+
+      raceHistory = result.races;
+      saveJsonList(KEYS.history, raceHistory);
+      tandaLog = result.sessions;
+      saveJsonList(KEYS.tandaLog, tandaLog);
+
+      let daysWritten = 0;
+      for (const date of result.touchedDays) {
+        const day = result.days.find((item) => item.date === date);
+        if (!day) continue;
+        const prefix = `${DAY_HIST_PREFIX}${date}:`;
+        const stale = [];
+        try {
+          for (let i = 0; i < localStorage.length; i += 1) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(prefix)) stale.push(key);
+          }
+        } catch { /* blocked storage */ }
+        for (const key of stale) {
+          try { localStorage.removeItem(key); } catch { /* blocked storage */ }
+        }
+        const stored = JSON.stringify({ ...day, date, updatedAt: Date.now(), chKeys: day.chKeys || [] });
+        if (dayStore.set(`${prefix}import`, stored)) daysWritten += 1;
+      }
+
+      // The day and week caches read old parts: force the next paint to read
+      // the merged rows instead of the pre-import snapshot.
+      dayHistCache = null;
+      invalidateTodayCache();
+      if (panel.weekSig !== undefined) panel.weekSig = '';
+      if (panel.historySig !== undefined) panel.historySig = '';
+      renderHistory();
+      updatePanel();
+
+      const added = result.added;
+      const skipped = result.skipped ? `, ${result.skipped} invalid row${result.skipped === 1 ? '' : 's'} skipped` : '';
+      setConfigNote(`History imported: ${added.races} races, ${daysWritten} day${daysWritten === 1 ? '' : 's'}, ${added.sessions} session${added.sessions === 1 ? '' : 's'}${skipped}.`);
+      log(`History imported from JSON: ${added.races} races, ${added.days} new days, ${added.sessions} sessions${skipped}.`);
+    };
+    reader.onerror = () => {
+      setConfigNote('History import failed: the file could not be read.');
+      log('History import failed: the file could not be read.');
+    };
+    reader.readAsText(file);
+  }
+
   /* ==========================================================================
    * 3c. HISTORY CSV
    * ========================================================================== */
@@ -6991,6 +7083,147 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
 
     return rows.map((row) => row.map(historyCsvCell).join(',')).join('\r\n');
+  }
+
+  // Restore a history JSON export (the `json` button writes it). It accepts the
+  // parsed payload or its text, checks the schema and version, drops rows that
+  // are not real samples, merges by timestamp so importing the same file twice
+  // adds nothing, and keeps the newest rows up to the saved limits. Days are
+  // merged field by field with the higher value, so a re-import never doubles
+  // a day's races or XP.
+  function mergeHistoryImport(payload, current = {}, limits = {}) {
+    const failed = (error) => ({
+      ok: false, error, races: [], days: [], sessions: [], touchedDays: [],
+      added: { races: 0, days: 0, sessions: 0 }, skipped: 0,
+    });
+    let incoming = payload;
+    if (typeof incoming === 'string') {
+      try {
+        incoming = JSON.parse(incoming);
+      } catch {
+        return failed('not valid JSON');
+      }
+    }
+    if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+      return failed('not a history export');
+    }
+    if (incoming.schema !== 'nitro-wraith-history') {
+      return failed('not a nitro-wraith history export');
+    }
+    if (Number(incoming.version) !== 1) {
+      return failed('unsupported history export version');
+    }
+
+    const raceLimit = Math.max(1, Math.round(Number(limits.races) || 50));
+    const sessionLimit = Math.max(1, Math.round(Number(limits.sessions) || 12));
+    const usableNumber = (value) => csvUsable(value) && Number.isFinite(Number(value));
+
+    const existingRaces = (Array.isArray(current.races) ? current.races : [])
+      .filter((row) => row && typeof row === 'object');
+    const raceByAt = new Map();
+    for (const row of existingRaces) {
+      const time = Number(row.at);
+      if (Number.isFinite(time) && time > 0 && !raceByAt.has(time)) raceByAt.set(time, row);
+    }
+    const existingRaceKeys = new Set(raceByAt.keys());
+    let skipped = 0;
+    for (const row of Array.isArray(incoming.races) ? incoming.races : []) {
+      if (!row || typeof row !== 'object'
+        || !usableNumber(row.at) || Number(row.at) <= 0
+        || !usableNumber(row.wpm) || Number(row.wpm) <= 0
+        || !usableNumber(row.acc)) {
+        skipped += 1;
+        continue;
+      }
+      const time = Number(row.at);
+      if (!raceByAt.has(time)) raceByAt.set(time, row);
+    }
+    const races = [...raceByAt.values()]
+      .sort((a, b) => Number(a.at) - Number(b.at))
+      .slice(-raceLimit);
+    const addedRaces = races.filter((row) => !existingRaceKeys.has(Number(row.at))).length;
+
+    const dayFields = ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'xp', 'raceMs', 'clean', 'cash'];
+    const dayOut = ['firstAt', 'lastAt', 'dqAt', 'updatedAt'];
+    const cleanDay = (day) => {
+      const copy = { ...day };
+      for (const field of dayFields) copy[field] = Math.max(0, Number(day[field]) || 0);
+      for (const field of dayOut) copy[field] = Math.max(0, Number(day[field]) || 0);
+      copy.best = Math.max(0, Number(day.best) || 0);
+      copy.bestAcc = Math.max(0, Number(day.bestAcc) || 0);
+      copy.chKeys = Array.isArray(day.chKeys)
+        ? [...new Set(day.chKeys.filter((key) => typeof key === 'string' && key))].slice(-50)
+        : [];
+      return copy;
+    };
+    const dayByDate = new Map();
+    for (const day of Array.isArray(current.days) ? current.days : []) {
+      if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))) continue;
+      if (!dayByDate.has(day.date)) dayByDate.set(day.date, cleanDay(day));
+    }
+    const existingDayDates = new Set(dayByDate.keys());
+    const touchedDays = [];
+    for (const day of Array.isArray(incoming.days) ? incoming.days : []) {
+      if (!day || typeof day !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))) {
+        skipped += 1;
+        continue;
+      }
+      const next = cleanDay(day);
+      const held = dayByDate.get(day.date);
+      if (!held) {
+        dayByDate.set(day.date, next);
+      } else {
+        for (const field of [...dayFields, ...dayOut]) {
+          held[field] = Math.max(held[field], next[field]);
+        }
+        // The best WPM moves as a pair with its own accuracy: the higher best
+        // wins and brings its accuracy, never a mix of two days.
+        if (next.best > held.best) {
+          held.best = next.best;
+          held.bestAcc = next.bestAcc;
+        }
+        for (const key of next.chKeys) {
+          if (!held.chKeys.includes(key)) held.chKeys.push(key);
+        }
+        held.chKeys = held.chKeys.slice(-50);
+      }
+      if (!touchedDays.includes(day.date)) touchedDays.push(day.date);
+    }
+    const days = [...dayByDate.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const addedDays = touchedDays.filter((date) => !existingDayDates.has(date)).length;
+
+    const existingSessions = (Array.isArray(current.sessions) ? current.sessions : [])
+      .filter((row) => row && typeof row === 'object');
+    const sessionByAt = new Map();
+    for (const row of existingSessions) {
+      const time = Number(row.at);
+      if (Number.isFinite(time) && time > 0 && !sessionByAt.has(time)) sessionByAt.set(time, row);
+    }
+    const existingSessionKeys = new Set(sessionByAt.keys());
+    for (const row of Array.isArray(incoming.sessions) ? incoming.sessions : []) {
+      if (!row || typeof row !== 'object' || !usableNumber(row.at) || Number(row.at) <= 0
+        || !usableNumber(row.races)) {
+        skipped += 1;
+        continue;
+      }
+      const time = Number(row.at);
+      if (!sessionByAt.has(time)) sessionByAt.set(time, row);
+    }
+    const sessions = [...sessionByAt.values()]
+      .sort((a, b) => Number(a.at) - Number(b.at))
+      .slice(-sessionLimit);
+    const addedSessions = sessions.filter((row) => !existingSessionKeys.has(Number(row.at))).length;
+
+    return {
+      ok: true,
+      error: null,
+      races,
+      days,
+      sessions,
+      touchedDays,
+      added: { races: addedRaces, days: addedDays, sessions: addedSessions },
+      skipped,
+    };
   }
   /* ==========================================================================
    * 3c. RACE HISTORY CHART
@@ -7355,6 +7588,117 @@ All of this only aims at believable statistics. It is your call and your risk.
       avgPlace,
       text: `${onTarget}/${list.length} on target · ${below} below · avg ${sign(avgDelta)}${avgDelta} wpm · worst ${sign(worstMiss)}${Math.round(worstMiss)} · streak ${streak} · best ${bestStreak}`
         + (placed ? ` · top-3 ${podium}/${placed} · avg place ${avgPlace}` : ''),
+    };
+  }
+
+  // Seven-day recap: one flat line for the LOG card and the clipboard. It adds
+  // the day summaries (races, XP, cash, measured race time) and the saved race
+  // rows (average WPM, accuracy and target hits) of the last seven local days.
+  // Days outside the window and rows without a real WPM stay out; a week with
+  // nothing measured has no line instead of a line of zeros.
+  function weekRecap(days, rows, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    const endKey = keyOf(end);
+    const startKey = keyOf(new Date(end.getTime() - 6 * 86400e3));
+    const startMs = new Date(end.getTime() - 6 * 86400e3).getTime();
+
+    const weekDays = (Array.isArray(days) ? days : [])
+      .filter((day) => day && /^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))
+        && day.date >= startKey && day.date <= endKey);
+
+    let races = 0;
+    let xp = 0;
+    let cash = 0;
+    let raceMs = 0;
+    let boxes = 0;
+    let dq = 0;
+    let activeDays = 0;
+    let best = 0;
+    let bestDay = '';
+    for (const day of weekDays) {
+      const dayRaces = Math.max(0, Number(day.races) || 0);
+      races += dayRaces;
+      if (dayRaces > 0) {
+        activeDays += 1;
+        const dayBest = Number(day.best);
+        if (Number.isFinite(dayBest) && dayBest > best) {
+          best = dayBest;
+          bestDay = day.date;
+        }
+      }
+      xp += Math.max(0, Number(day.xp) || 0);
+      cash += Math.max(0, Number(day.cash) || 0);
+      raceMs += Math.max(0, Number(day.raceMs) || 0);
+      boxes += Math.max(0, Number(day.boxes) || 0);
+      dq += Math.max(0, Number(day.dq) || 0);
+    }
+
+    // Race rows: the same window, only rows with a real WPM. The hit band is
+    // the one the Last 10 races card uses (-5% to +2% of the race target).
+    let counted = 0;
+    let onTarget = 0;
+    let sumWpm = 0;
+    let wpmCount = 0;
+    let sumAcc = 0;
+    let accCount = 0;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const time = row && Number(row.at);
+      if (!Number.isFinite(time) || time < startMs || time > at) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      sumWpm += wpm;
+      wpmCount += 1;
+      const acc = Number(row.acc);
+      if (Number.isFinite(acc) && acc > 0) {
+        sumAcc += acc;
+        accCount += 1;
+      }
+      const target = Number(row.target);
+      if (Number.isFinite(target) && target > 0) {
+        counted += 1;
+        const pct = ((wpm - target) / target) * 100;
+        if (pct >= -5 && pct <= 2) onTarget += 1;
+      }
+    }
+    const avgWpm = wpmCount ? Math.round(sumWpm / wpmCount) : null;
+    const avgAcc = accCount ? Math.round(sumAcc / accCount) : null;
+
+    const parts = [];
+    if (races > 0) {
+      parts.push(`${races} race${races === 1 ? '' : 's'}`);
+      parts.push(`${activeDays} active day${activeDays === 1 ? '' : 's'}`);
+    }
+    if (avgWpm !== null) parts.push(`${avgWpm} wpm avg`);
+    if (avgAcc !== null) parts.push(`${avgAcc}% acc`);
+    if (counted > 0) parts.push(`${onTarget}/${counted} on target`);
+    if (xp > 0) parts.push(`${Math.round(xp).toLocaleString('en-US')} XP`);
+    if (cash > 0) parts.push(`$${Math.round(cash).toLocaleString('en-US')}`);
+    if (raceMs >= 60000) {
+      const minutes = Math.round(raceMs / 60000);
+      parts.push(minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m raced` : `${minutes}m raced`);
+    }
+    if (boxes > 0) parts.push(`${boxes} box${boxes === 1 ? '' : 'es'}`);
+    if (dq > 0) parts.push(`${dq} DQ`);
+    if (best > 0) parts.push(`best ${Math.round(best)} wpm${bestDay ? ` (${bestDay.slice(5)})` : ''}`);
+
+    return {
+      races,
+      activeDays,
+      xp: Math.round(xp),
+      cash: Math.round(cash),
+      raceMs,
+      boxes,
+      dq,
+      avgWpm,
+      avgAcc,
+      onTarget,
+      counted,
+      best: best > 0 ? Math.round(best) : null,
+      bestDay: bestDay || null,
+      text: parts.length ? `week · ${parts.join(' · ')}` : '',
     };
   }
 /* =============================================================================
@@ -14365,7 +14709,7 @@ function dayCurveAt(at = Date.now()) {
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return Boolean(on);
   };
-  window.__ntaDebug.todayReset = () => { todayCache = null; return true; };
+  window.__ntaDebug.todayReset = () => { todayCache = null; dayHistCache = null; return true; };
   window.__ntaDebug.versionNewer = (candidate, current) => versionNewer(candidate, current || VERSION);
   window.__ntaDebug.readCount = (key) => {
     const name = String(key || '');
@@ -15612,6 +15956,22 @@ function dayCurveAt(at = Date.now()) {
         : 'empty');
     }
 
+    // The 7-day recap line and its copy button. It is painted on every log
+    // pass (not inside the week signature) because a new race changes the race
+    // rows before the day summary changes.
+    if (panel.refs.weekRecap) {
+      const recap = weekRecap(week, raceHistory);
+      setText(panel.refs.weekRecap, recap.text);
+      setDisplay(panel.refs.weekRecap, Boolean(recap.text));
+      setTitle(panel.refs.weekRecap, recap.text
+        ? `Last seven local days: ${recap.text.replace(/^week · /, '')}.`
+        : 'No races in the last seven days.');
+      if (panel.refs.weekCopy) {
+        const copyDisabled = !recap.text;
+        if (panel.refs.weekCopy.disabled !== copyDisabled) panel.refs.weekCopy.disabled = copyDisabled;
+      }
+    }
+
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
       panel.noticeSig = noticeSig;
@@ -16060,6 +16420,25 @@ function dayCurveAt(at = Date.now()) {
           dayOffToday: win.offToday,
           open: win.open,
           next: win.on && !win.open ? win.nextText : null,
+        };
+      })(),
+      // Saved races and days at a glance: the week recap the LOG card shows
+      // and the history store limits, without exporting the CSV.
+      history: (() => {
+        const week = weekRecap(dayHistoryRead(), raceHistory);
+        return {
+          kept: raceHistory.length,
+          limit: CONFIG.historySize,
+          races: week.races,
+          activeDays: week.activeDays,
+          xp: week.xp,
+          raceMin: Math.floor(week.raceMs / 60000),
+          avgWpm: week.avgWpm,
+          avgAcc: week.avgAcc,
+          onTarget: week.onTarget,
+          counted: week.counted,
+          best: week.best,
+          text: week.text || null,
         };
       })(),
       // The day budget and goal next to the schedule, so "why did the queue
@@ -17213,6 +17592,8 @@ function dayCurveAt(at = Date.now()) {
         .hist-row .acc { font-size: 10px; color: var(--dim); }
         .hist-row:first-child .acc { color: var(--acc); }
         .hist-report { margin-top: 5px; font: 600 9.5px/1.4 var(--font-mono); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .week-recap { margin-top: 5px; font: 600 9.5px/1.5 var(--font-mono); color: var(--ink-2); overflow-wrap: anywhere; }
+        .week-recap:empty { display: none; }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -18412,6 +18793,9 @@ function dayCurveAt(at = Date.now()) {
       ch: pick('[data-field="ch"]'),
       weekList: pick('[data-field="weekList"]'),
       weekTotal: pick('[data-field="weekTotal"]'),
+      weekRecap: pick('[data-field="weekRecap"]'),
+      weekCopy: pick('[data-field="weekCopy"]'),
+      historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
       logCount: pick('[data-field="logCount"]'),
       logSearch: pick('[data-field="logSearch"]'),
@@ -18810,6 +19194,8 @@ function dayCurveAt(at = Date.now()) {
           exportSessionsCsv();
         } else if (chip.dataset.act === 'json') {
           exportSessionsJson();
+        } else if (chip.dataset.act === 'importJson') {
+          if (panel.refs.historyFile) panel.refs.historyFile.click();
         } else if (chip.dataset.act === 'releases') {
           try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         } else if (chip.dataset.act === 'channel') {
@@ -18843,6 +19229,23 @@ function dayCurveAt(at = Date.now()) {
         event.stopPropagation();
         copyLastRecap();
         panel.refs.recapCopy.focus();
+      });
+    }
+
+    if (panel.refs.weekCopy) {
+      panel.refs.weekCopy.addEventListener('click', (event) => {
+        event.stopPropagation();
+        copyWeekRecap();
+        panel.refs.weekCopy.focus();
+      });
+    }
+
+    if (panel.refs.historyFile) {
+      panel.refs.historyFile.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const file = panel.refs.historyFile.files && panel.refs.historyFile.files[0];
+        if (file) importHistoryFile(file);
+        panel.refs.historyFile.value = '';
       });
     }
 
@@ -23021,6 +23424,7 @@ function dayCurveAt(at = Date.now()) {
                     <button class="act" type="button" data-act="report" title="Copy a diagnostic report (version, profile, counters, last races, recent notices, flight recorder, environment) to paste when something is off">report</button>
                     <button class="act" type="button" data-act="csv" title="Download the history as a CSV: closed sessions, daily totals and one row per race (WPM, target, deviation, accuracy, place, XP, cash, nitro, duration and misses)">csv</button>
                     <button class="act" type="button" data-act="json" title="Download the saved sessions, days and races as JSON for backup or another tool">json</button>
+                    <button class="act" type="button" data-act="importJson" title="Restore saved races, days and sessions from a JSON history export (the json button writes it); importing the same file twice adds nothing">import json</button>
                     <button class="act" type="button" data-act="releases" title="Open the GitHub release history to install a previous version if the newest one misbehaves">versions</button>
                     <button class="act" type="button" data-act="channel" title="${CHANNEL === 'canary' ? 'Download the stable release and go back to the normal channel' : 'Install the canary test build; it updates itself from the canary release and never changes the stable one'}">${CHANNEL === 'canary' ? 'stable' : 'canary'}</button>
                   </div>
@@ -23028,6 +23432,7 @@ function dayCurveAt(at = Date.now()) {
                     <div class="row up-row" data-field="upRow" title="Auto-update check: the last result, its error and when it will retry"><span>update</span><b data-field="up">—</b></div>
                     <div class="row ch-row" data-field="chRow" title="Daily Challenge popup: close it automatically. Shift+click sets a CSS selector"><span>challenge</span><b data-field="ch">on</b></div>
                   </div>
+                  <input type="file" accept=".json,application/json,text/json" data-field="historyFile" style="display:none" aria-label="Import a history JSON export">
                   <textarea class="cfg-text" data-field="cfgText" spellcheck="false" placeholder="Paste a copied config here and press apply."></textarea>
                   <div class="cfg-note" data-field="cfgNote">Pace and switches are saved on this browser and survive reloads.</div>
                 </div>
@@ -23064,6 +23469,10 @@ function dayCurveAt(at = Date.now()) {
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M10 20V4M16 20v-6M22 20H2"/></svg></span>
                 <div class="card-h"><span class="card-t">Last 7 days</span><span class="card-s" data-field="weekTotal">empty</span></div>
+                <div class="week-recap" data-field="weekRecap" role="status"></div>
+                <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
+                  <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
+                </div>
                 <div class="log-list" data-field="weekList"></div>
               </div>
               <div class="card">

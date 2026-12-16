@@ -363,3 +363,114 @@
         + (placed ? ` · top-3 ${podium}/${placed} · avg place ${avgPlace}` : ''),
     };
   }
+
+  // Seven-day recap: one flat line for the LOG card and the clipboard. It adds
+  // the day summaries (races, XP, cash, measured race time) and the saved race
+  // rows (average WPM, accuracy and target hits) of the last seven local days.
+  // Days outside the window and rows without a real WPM stay out; a week with
+  // nothing measured has no line instead of a line of zeros.
+  function weekRecap(days, rows, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    const endKey = keyOf(end);
+    const startKey = keyOf(new Date(end.getTime() - 6 * 86400e3));
+    const startMs = new Date(end.getTime() - 6 * 86400e3).getTime();
+
+    const weekDays = (Array.isArray(days) ? days : [])
+      .filter((day) => day && /^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))
+        && day.date >= startKey && day.date <= endKey);
+
+    let races = 0;
+    let xp = 0;
+    let cash = 0;
+    let raceMs = 0;
+    let boxes = 0;
+    let dq = 0;
+    let activeDays = 0;
+    let best = 0;
+    let bestDay = '';
+    for (const day of weekDays) {
+      const dayRaces = Math.max(0, Number(day.races) || 0);
+      races += dayRaces;
+      if (dayRaces > 0) {
+        activeDays += 1;
+        const dayBest = Number(day.best);
+        if (Number.isFinite(dayBest) && dayBest > best) {
+          best = dayBest;
+          bestDay = day.date;
+        }
+      }
+      xp += Math.max(0, Number(day.xp) || 0);
+      cash += Math.max(0, Number(day.cash) || 0);
+      raceMs += Math.max(0, Number(day.raceMs) || 0);
+      boxes += Math.max(0, Number(day.boxes) || 0);
+      dq += Math.max(0, Number(day.dq) || 0);
+    }
+
+    // Race rows: the same window, only rows with a real WPM. The hit band is
+    // the one the Last 10 races card uses (-5% to +2% of the race target).
+    let counted = 0;
+    let onTarget = 0;
+    let sumWpm = 0;
+    let wpmCount = 0;
+    let sumAcc = 0;
+    let accCount = 0;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const time = row && Number(row.at);
+      if (!Number.isFinite(time) || time < startMs || time > at) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      sumWpm += wpm;
+      wpmCount += 1;
+      const acc = Number(row.acc);
+      if (Number.isFinite(acc) && acc > 0) {
+        sumAcc += acc;
+        accCount += 1;
+      }
+      const target = Number(row.target);
+      if (Number.isFinite(target) && target > 0) {
+        counted += 1;
+        const pct = ((wpm - target) / target) * 100;
+        if (pct >= -5 && pct <= 2) onTarget += 1;
+      }
+    }
+    const avgWpm = wpmCount ? Math.round(sumWpm / wpmCount) : null;
+    const avgAcc = accCount ? Math.round(sumAcc / accCount) : null;
+
+    const parts = [];
+    if (races > 0) {
+      parts.push(`${races} race${races === 1 ? '' : 's'}`);
+      parts.push(`${activeDays} active day${activeDays === 1 ? '' : 's'}`);
+    }
+    if (avgWpm !== null) parts.push(`${avgWpm} wpm avg`);
+    if (avgAcc !== null) parts.push(`${avgAcc}% acc`);
+    if (counted > 0) parts.push(`${onTarget}/${counted} on target`);
+    if (xp > 0) parts.push(`${Math.round(xp).toLocaleString('en-US')} XP`);
+    if (cash > 0) parts.push(`$${Math.round(cash).toLocaleString('en-US')}`);
+    if (raceMs >= 60000) {
+      const minutes = Math.round(raceMs / 60000);
+      parts.push(minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m raced` : `${minutes}m raced`);
+    }
+    if (boxes > 0) parts.push(`${boxes} box${boxes === 1 ? '' : 'es'}`);
+    if (dq > 0) parts.push(`${dq} DQ`);
+    if (best > 0) parts.push(`best ${Math.round(best)} wpm${bestDay ? ` (${bestDay.slice(5)})` : ''}`);
+
+    return {
+      races,
+      activeDays,
+      xp: Math.round(xp),
+      cash: Math.round(cash),
+      raceMs,
+      boxes,
+      dq,
+      avgWpm,
+      avgAcc,
+      onTarget,
+      counted,
+      best: best > 0 ? Math.round(best) : null,
+      bestDay: bestDay || null,
+      text: parts.length ? `week · ${parts.join(' · ')}` : '',
+    };
+  }

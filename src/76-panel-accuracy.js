@@ -142,7 +142,7 @@
     if (window.__ntaDebug.paint) window.__ntaDebug.paint(true);
     return Boolean(on);
   };
-  window.__ntaDebug.todayReset = () => { todayCache = null; return true; };
+  window.__ntaDebug.todayReset = () => { todayCache = null; dayHistCache = null; return true; };
   window.__ntaDebug.versionNewer = (candidate, current) => versionNewer(candidate, current || VERSION);
   window.__ntaDebug.readCount = (key) => {
     const name = String(key || '');

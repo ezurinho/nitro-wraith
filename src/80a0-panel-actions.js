@@ -351,6 +351,8 @@
           exportSessionsCsv();
         } else if (chip.dataset.act === 'json') {
           exportSessionsJson();
+        } else if (chip.dataset.act === 'importJson') {
+          if (panel.refs.historyFile) panel.refs.historyFile.click();
         } else if (chip.dataset.act === 'releases') {
           try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         } else if (chip.dataset.act === 'channel') {
@@ -384,6 +386,23 @@
         event.stopPropagation();
         copyLastRecap();
         panel.refs.recapCopy.focus();
+      });
+    }
+
+    if (panel.refs.weekCopy) {
+      panel.refs.weekCopy.addEventListener('click', (event) => {
+        event.stopPropagation();
+        copyWeekRecap();
+        panel.refs.weekCopy.focus();
+      });
+    }
+
+    if (panel.refs.historyFile) {
+      panel.refs.historyFile.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const file = panel.refs.historyFile.files && panel.refs.historyFile.files[0];
+        if (file) importHistoryFile(file);
+        panel.refs.historyFile.value = '';
       });
     }
 

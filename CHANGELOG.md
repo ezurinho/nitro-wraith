@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.299 — 2026-12-16
+
+- LOG Last 7 days card adds a copyable week recap line: races, active days, average WPM and accuracy, target hits, XP, cash, measured race time, boxes, DQ and the best race with its day, computed from the saved days and race rows of the last seven local days. A `copy week` button copies the same line; the line hides and the button disables when no race falls in the window. The diagnostic report gains a `history` block with the same recap, the kept rows and the history limit.
+- TUNE Config adds `import json`: restore saved races, day summaries and closed sessions from a JSON history export. The merge checks the schema and version, drops invalid rows, dedupes by timestamp so importing the same file twice adds nothing, merges days field by field with the higher value and keeps the newest 50 races and 12 sessions; imported day parts replace the parts of their date so the day counters cannot double.
+- Add the round 71 unit test `tests/unit/week-recap.test.js` for `weekRecap`, `mergeHistoryImport` and the shipped wiring; research notes in `docs/ROUND64.md`.
+
 ## 8.14.298 — 2026-12-16
 
 - Race detail: each saved race now keeps its measured duration (`ms`), mistakes (`errors`) and typed characters (`typedChars`). The Last 10 races table adds a visible accuracy column, and the last-race line under it prints speed, accuracy, misses, seconds and the gap against the race target.

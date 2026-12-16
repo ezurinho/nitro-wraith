@@ -473,6 +473,8 @@ const READ = `(() => {
     timeLeft: txt('[data-field="timeLeft"]'),
     weekRows: q('[data-field="weekList"]') ? q('[data-field="weekList"]').children.length : -1,
     weekTotal: txt('[data-field="weekTotal"]'),
+    weekRecap: txt('[data-field="weekRecap"]'),
+    weekCopyDisabled: q('[data-field="weekCopy"]') ? q('[data-field="weekCopy"]').disabled : null,
     weekText: q('[data-field="weekList"]') ? q('[data-field="weekList"]').textContent : '',
     note: txt('[data-field="cfgNote"]'),
     seasonTag: txt('[data-field="seasonTag"]'),
@@ -1931,6 +1933,163 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('JSON export uses the json filename and reports the note',
     /\.json$/.test(jsonExport.name || '') && /Exported JSON/.test(jsonExport.note || ''),
     { name: jsonExport.name, note: jsonExport.note });
+
+  // The 7-day recap line, its copy button and the JSON history import. Seeds
+  // are restored at the end so the later checks see the fixture state.
+  const recapImport = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const store = w.localStorage;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const saved = {};
+    const keys = [];
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (key && key.startsWith('ntQueue:dayHist:')) { keys.push(key); saved[key] = store.getItem(key); }
+    }
+    const savedHistory = store.getItem('autoTyperRaceHistory');
+    const savedTanda = store.getItem('autoTyperTandaLog');
+
+    const dayKey = (offset) => {
+      const d = new Date(Date.now() - offset * 86400000);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    for (const key of keys) store.removeItem(key);
+    const today = dayKey(0);
+    const yesterday = dayKey(1);
+    store.setItem('ntQueue:dayHist:' + today + ':recap', JSON.stringify({
+      date: today, races: 5, sumWpm: 525, sumTarget: 525, boxes: 1, dq: 0,
+      xp: 500, raceMs: 300000, best: 112, bestAcc: 99, clean: 5,
+      firstAt: Date.now() - 3600000, lastAt: Date.now(), dqAt: 0, updatedAt: Date.now(),
+    }));
+    store.setItem('ntQueue:dayHist:' + yesterday + ':recap', JSON.stringify({
+      date: yesterday, races: 4, sumWpm: 408, sumTarget: 420, boxes: 0, dq: 1,
+      xp: 400, raceMs: 240000, best: 106, bestAcc: 97, clean: 0,
+      firstAt: Date.now() - 90000000, lastAt: Date.now() - 86400000, dqAt: 0, updatedAt: Date.now(),
+    }));
+    w.__ntaDebug.seedHistory([
+      { wpm: 105, acc: 98, target: 104, at: Date.now() - 3600000 },
+      { wpm: 102, acc: 97, target: 102, at: Date.now() - 7200000 },
+      { wpm: 106, acc: 99, target: 105, at: Date.now() - 86400000 },
+      { wpm: 90, acc: 95, target: 100, at: Date.now() - 90000000 },
+    ]);
+    w.__ntaDebug.panelRefresh();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const recapNode = shadow.querySelector('[data-field="weekRecap"]');
+    const copyBtn = shadow.querySelector('[data-field="weekCopy"]');
+    const copied = [];
+    try {
+      Object.defineProperty(w.navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: (text) => { copied.push(String(text)); return Promise.resolve(); } },
+      });
+    } catch { /* clipboard not overridable */ }
+    copyBtn.click();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const recapText = recapNode.textContent;
+    const diagnostic = w.__ntaDebug.diagnostic();
+    const copyNote = shadow.querySelector('[data-field="cfgNote"]').textContent;
+    const copyDisabled = copyBtn.disabled;
+
+    // Restore the fixture history and day parts before the import check.
+    w.__ntaDebug.seedHistory([]);
+    for (let i = store.length - 1; i >= 0; i--) {
+      const key = store.key(i);
+      if (key && key.startsWith('ntQueue:dayHist:')) store.removeItem(key);
+    }
+    w.__ntaDebug.todayReset();
+    w.__ntaDebug.panelRefresh();
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const emptyRead = shadow.querySelector('[data-field="weekRecap"]').textContent;
+    const emptyDisabled = copyBtn.disabled;
+
+    const payload = {
+      schema: 'nitro-wraith-history',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      sessions: [{ at: Date.now() - 4000000, races: 3, wpm: 100, target: 100, acc: 97, dq: 0, xp: 120, reason: 'imported session' }],
+      days: [{ date: today, races: 3, xp: 120, sumWpm: 300, sumTarget: 300, cash: 0, raceMs: 180000, best: 101, bestAcc: 98 }],
+      races: [
+        { wpm: 101, acc: 98, target: 100, at: Date.now() - 4000000, ms: 12000, errors: 1, typedChars: 300 },
+        { wpm: null, acc: 98, at: Date.now() - 5000000 },
+      ],
+    };
+    const input = shadow.querySelector('[data-field="historyFile"]');
+    const dt = new w.DataTransfer();
+    dt.items.add(new w.File([JSON.stringify(payload)], 'nitrotype-history-import.json', { type: 'application/json' }));
+    input.files = dt.files;
+    input.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const importedHistory = JSON.parse(store.getItem('autoTyperRaceHistory') || '[]');
+    const importedDay = JSON.parse(store.getItem('ntQueue:dayHist:' + today + ':import') || 'null');
+    const importNote = shadow.querySelector('[data-field="cfgNote"]').textContent;
+    const importedSessions = JSON.parse(store.getItem('autoTyperTandaLog') || '[]');
+    // A second import of the same file adds nothing.
+    const input2 = shadow.querySelector('[data-field="historyFile"]');
+    const dt2 = new w.DataTransfer();
+    dt2.items.add(new w.File([JSON.stringify(payload)], 'nitrotype-history-import.json', { type: 'application/json' }));
+    input2.files = dt2.files;
+    input2.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const twiceHistory = JSON.parse(store.getItem('autoTyperRaceHistory') || '[]');
+    const importNoteTwice = shadow.querySelector('[data-field="cfgNote"]').textContent;
+
+    // Restore the fixture state for the checks that follow.
+    w.__ntaDebug.seedHistory(savedHistory ? JSON.parse(savedHistory) : []);
+    if (savedTanda === null) store.removeItem('autoTyperTandaLog');
+    else store.setItem('autoTyperTandaLog', savedTanda);
+    for (let i = store.length - 1; i >= 0; i--) {
+      const key = store.key(i);
+      if (key && key.startsWith('ntQueue:dayHist:')) store.removeItem(key);
+    }
+    for (const [key, value] of Object.entries(saved)) store.setItem(key, value);
+    w.__ntaDebug.todayReset();
+    w.__ntaDebug.panelRefresh();
+    return {
+      recapText,
+      copied,
+      copyNote,
+      copyDisabled,
+      emptyRead,
+      emptyDisabled,
+      historyBlock: diagnostic.history || null,
+      importedHistory,
+      importedDay,
+      importedSessions,
+      importNote,
+      twiceCount: twiceHistory.length,
+      importNoteTwice,
+    };
+  })()`, true);
+
+  check('7-day recap line adds races, XP and race time from the saved days',
+    /^week · 9 races · 2 active days · 101 wpm avg · 97% acc · 3\/4 on target · 900 XP · 9m raced · 1 box · 1 DQ · best 112 wpm \(\d\d-\d\d\)$/
+      .test(recapImport.recapText || ''),
+    recapImport.recapText);
+  check('copy week puts the same recap line on the clipboard',
+    Array.isArray(recapImport.copied) && recapImport.copied[0] === recapImport.recapText
+      && /Copied: week ·/.test(recapImport.copyNote || '') && recapImport.copyDisabled === false,
+    { copied: recapImport.copied, note: recapImport.copyNote, disabled: recapImport.copyDisabled });
+  check('week recap hides and disables copy when no race falls in the window',
+    recapImport.emptyRead === '' && recapImport.emptyDisabled === true,
+    { text: recapImport.emptyRead, disabled: recapImport.emptyDisabled });
+  check('diagnostic report carries the history block',
+    recapImport.historyBlock && recapImport.historyBlock.races === 9
+      && recapImport.historyBlock.avgWpm === 101 && recapImport.historyBlock.limit === 50
+      && /^week · /.test(recapImport.historyBlock.text || ''),
+    recapImport.historyBlock);
+  check('import json restores races, the day summary and the session',
+    Array.isArray(recapImport.importedHistory) && recapImport.importedHistory.length === 1
+      && recapImport.importedHistory[0].wpm === 101
+      && recapImport.importedDay && recapImport.importedDay.races === 3 && recapImport.importedDay.xp === 120
+      && recapImport.importedSessions.some((item) => item.reason === 'imported session')
+      && /History imported: 1 races, 1 day, 1 session/.test(recapImport.importNote || '')
+      && /1 invalid row skipped/.test(recapImport.importNote || ''),
+    { note: recapImport.importNote, day: recapImport.importedDay, history: recapImport.importedHistory });
+  check('importing the same file twice adds nothing',
+    recapImport.twiceCount === 1 && /History imported: 0 races/.test(recapImport.importNoteTwice || ''),
+    { count: recapImport.twiceCount, note: recapImport.importNoteTwice });
 
   // The history also tells of challenges: a part of three days ago is planted
   // with two keys and wait for the card to read localStorage again.
