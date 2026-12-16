@@ -240,6 +240,8 @@
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
                   <div class="hist-target-summary hist-consistency" data-field="historyConsistency" role="status"></div>
+                  <div class="hist-acc-trend" data-field="historyAccuracyTrend" hidden></div>
+                  <div class="hist-target-summary hist-clock" data-field="historyTimeBreakdown" role="status"></div>
                   <div class="vsavg" data-field="historyVs" hidden>
                     <div class="vsavg-head">
                       <span class="vsavg-title">last races vs average</span>

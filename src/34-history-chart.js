@@ -916,3 +916,108 @@
       })),
     };
   }
+
+
+  // Accuracy trend for the LOG card: the last ten measured races that carry a
+  // real accuracy (1..100), with the average across that same sample. Three
+  // races are the minimum; rows without WPM or accuracy stay out instead of
+  // reading as zero. Geometry is in a 0..100 box so the SVG scales to any width.
+  function historyAccuracyNumber(row) {
+    if (!row) return null;
+    if (historyWpmNumber(row) === null) return null;
+    const raw = row.acc;
+    if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean' || typeof raw === 'object') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 && value <= 100 ? value : null;
+  }
+
+  function historyAccuracyTrend(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => historyAccuracyNumber(row) !== null)
+      .slice(-Math.min(CONFIG.historySize, 10));
+    const empty = {
+      races: list.length, avg: null, latest: null, delta: null, tone: 'even',
+      min: null, max: null, points: [], path: '', avgPct: 50, text: '',
+    };
+    if (list.length < 3) return empty;
+    const values = list.map(historyAccuracyNumber);
+    const avgRaw = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const latest = values[values.length - 1];
+    const deltaRaw = latest - avgRaw;
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const span = high - low;
+    const yAt = (value) => (span < 0.5 ? 50 : 8 + (1 - (value - low) / span) * 84);
+    const points = values.map((value, index) => ({
+      x: list.length === 1 ? 50 : (index / (list.length - 1)) * 100,
+      y: yAt(value),
+      value,
+    }));
+    const path = points.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+    const avg = Math.round(avgRaw);
+    const delta = Math.round(deltaRaw * 10) / 10;
+    const tone = delta >= 1 ? 'good' : delta <= -1 ? 'bad' : 'even';
+    const signed = `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`;
+    return {
+      races: list.length,
+      avg,
+      latest: Math.round(latest),
+      delta,
+      tone,
+      min: Math.round(low),
+      max: Math.round(high),
+      points,
+      path,
+      avgPct: yAt(avgRaw),
+      text: `accuracy avg ${avg}% · last ${Math.round(latest)}% · ${signed} vs avg · ${list.length} races`,
+    };
+  }
+
+  // Best local hour and weekday from measured races. Each bucket needs at least
+  // `minSample` races (3 by default), like the typing trackers that drop thin
+  // buckets instead of naming a fake best hour from one race. Ties prefer the
+  // bigger sample, then the earlier hour/weekday. Rows without a real WPM or
+  // timestamp stay out.
+  function historyTimeBreakdown(rows, minSample = 3) {
+    const min = Math.max(1, Math.min(20, Math.round(Number(minSample) || 3)));
+    const hours = Array.from({ length: 24 }, () => ({ count: 0, sum: 0 }));
+    const days = Array.from({ length: 7 }, () => ({ count: 0, sum: 0 }));
+    let measured = 0;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const wpm = historyWpmNumber(row);
+      const at = Number(row && row.at);
+      if (wpm === null || !Number.isFinite(at) || at <= 0) continue;
+      const date = new Date(at);
+      const hour = date.getHours();
+      const day = date.getDay();
+      if (!Number.isFinite(hour) || !Number.isFinite(day)) continue;
+      measured += 1;
+      hours[hour].count += 1;
+      hours[hour].sum += wpm;
+      days[day].count += 1;
+      days[day].sum += wpm;
+    }
+    const pick = (buckets) => {
+      let best = null;
+      buckets.forEach((bucket, key) => {
+        if (bucket.count < min) return;
+        const avg = bucket.sum / bucket.count;
+        if (!best || avg > best.avg + 0.001
+          || (Math.abs(avg - best.avg) <= 0.001 && bucket.count > best.count)
+          || (Math.abs(avg - best.avg) <= 0.001 && bucket.count === best.count && key < best.key)) {
+          best = { key, avg, count: bucket.count };
+        }
+      });
+      return best ? { key: best.key, avg: Math.round(best.avg), races: best.count } : null;
+    };
+    const hour = pick(hours);
+    const day = pick(days);
+    if (!hour && !day) {
+      return { measured, minSample: min, hour: null, day: null, text: '' };
+    }
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const parts = [];
+    if (hour) parts.push(`best hour ${String(hour.key).padStart(2, '0')}:00 · ${hour.avg} wpm · ${hour.races} races`);
+    if (day) parts.push(`best day ${dayNames[day.key]} · ${day.avg} wpm · ${day.races} races`);
+    return { measured, minSample: min, hour, day, text: parts.join(' · ') };
+  }

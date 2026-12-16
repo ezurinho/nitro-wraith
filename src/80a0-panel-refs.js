@@ -90,6 +90,8 @@
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
       historyConsistency: pick('[data-field="historyConsistency"]'),
+      historyAccuracyTrend: pick('[data-field="historyAccuracyTrend"]'),
+      historyTimeBreakdown: pick('[data-field="historyTimeBreakdown"]'),
       historyFilter: pick('[data-field="historyFilter"]'),
       historySort: pick('[data-field="historySort"]'),
       historyFilterNote: pick('[data-field="historyFilterNote"]'),

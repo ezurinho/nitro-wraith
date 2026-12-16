@@ -615,8 +615,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('panel startup mounts only the live view',
     // Round 65 adds the live race strip and the recap card to the static Live
     // template (ceiling 430); round 68 adds the history filter/sort selects,
-    // their note and the race detail sheet, so the ceiling moves to 460.
-    startup.nodes > 0 && startup.nodes < 460 && startup.views === 1
+    // their note and the race detail sheet, so the ceiling moves to 470 (round 69 adds the accuracy trend and clock lines).
+    startup.nodes > 0 && startup.nodes < 470 && startup.views === 1
       // Different keys, not called: The total number of reads depends on whether the
       // 500 ms caches expire during boot (80 on a slow runner, 54
       // in a quick one). The real budget is how many keys the starter touches;
@@ -3712,6 +3712,79 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && histTools.cleared.emptyText === 'no races yet' && histTools.cleared.consistency === 'none'
       && histTools.cleared.detailHidden === true,
     { onTarget: histTools.onTarget, fastest: histTools.fastest, clean: histTools.clean, above: histTools.above, empty: histTools.empty, cleared: histTools.cleared });
+
+  // Round 69: accuracy trend with average line, best local hour/day and arrow-key rows.
+  const histTrend = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const now = Date.now();
+    d.seedHistory([
+      { wpm: 90, target: 100, acc: 90, errors: 5, at: now - 6 * 60000 },
+      { wpm: 100, target: 100, acc: 98, errors: 0, at: now - 5 * 60000 },
+      { wpm: 110, target: 100, acc: 96, errors: 2, at: now - 4 * 60000 },
+      { wpm: 101, target: 100, acc: 97, errors: 0, at: now - 3 * 60000 },
+      { wpm: 95, target: null, acc: 94, errors: 1, at: now - 2 * 60000 },
+      { wpm: 105, target: 104, acc: 99, errors: 1, at: now - 60000 },
+    ]);
+    const trend = shadow.querySelector('[data-field="historyAccuracyTrend"]');
+    const clock = shadow.querySelector('[data-field="historyTimeBreakdown"]');
+    const head = trend.querySelector('.acc-head');
+    const trendInfo = {
+      hidden: trend.hidden,
+      tone: trend.dataset.tone,
+      label: head && head.querySelector('b') ? head.querySelector('b').textContent : '',
+      value: head && head.querySelector('span') ? head.querySelector('span').textContent : '',
+      path: trend.querySelector('.acc-line') ? trend.querySelector('.acc-line').getAttribute('d') : '',
+      avg: trend.querySelector('.acc-avg-line') ? trend.querySelector('.acc-avg-line').getAttribute('y1') : '',
+      foot: trend.querySelector('.acc-foot') ? trend.querySelector('.acc-foot').textContent : '',
+    };
+    const mk = (day, hour, wpm, acc) => ({ wpm, target: 100, acc, errors: 0, at: new w.Date(2026, 0, day, hour, 5).getTime() });
+    d.seedHistory([
+      mk(5, 10, 100, 95), mk(12, 10, 115, 96), mk(19, 10, 106, 97),
+      mk(6, 16, 90, 85), mk(13, 16, 94, 86), mk(20, 16, 101, 87),
+    ]);
+    const clockInfo = { text: clock.textContent, display: clock.style.display, title: clock.title };
+    const statsTab = shadow.querySelector('[data-tab-btn="stats"]');
+    const logTab = shadow.querySelector('[data-tab-btn="log"]');
+    if (logTab) logTab.click();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const box = shadow.querySelector('[data-field="history"]');
+    const detail = shadow.querySelector('[data-field="historyDetail"]');
+    const rows = [...box.querySelectorAll('.hist-row')];
+    rows[0].focus();
+    const startedFocused = shadow.activeElement === rows[0];
+    rows[0].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    const down = {
+      hidden: detail.hidden,
+      pressed: rows[1].getAttribute('aria-pressed'),
+      first: rows[0].getAttribute('aria-pressed'),
+      focused: shadow.activeElement === rows[1],
+    };
+    rows[1].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    const up = { pressed: rows[0].getAttribute('aria-pressed'), second: rows[1].getAttribute('aria-pressed') };
+    detail.querySelector('[data-hist-detail-close]').click();
+    d.seedHistory([{ wpm: 100, acc: 97, at: now }]);
+    const short = { trendHidden: trend.hidden, clockDisplay: clock.style.display };
+    d.seedHistory([]);
+    if (statsTab) statsTab.click();
+    return { trendInfo, clockInfo, down, up, short, startedFocused };
+  })()`, true);
+
+  check('accuracy trend, best hour/day and arrow-key rows use saved races',
+    histTrend.trendInfo.hidden === false && histTrend.trendInfo.tone === 'good'
+      && histTrend.trendInfo.label === 'accuracy trend · 6 races'
+      && histTrend.trendInfo.value === 'avg 96% · last 99% · +3.3'
+      && histTrend.trendInfo.path.startsWith('M0.0 ') && histTrend.trendInfo.path.includes('L100.0 ')
+      && histTrend.trendInfo.avg !== ''
+      && histTrend.trendInfo.foot === 'range 90%–99% · dashed line is avg 96%'
+      && histTrend.clockInfo.text === 'best hour 10:00 · 107 wpm · 3 races · best day Mon · 107 wpm · 3 races'
+      && histTrend.clockInfo.display === 'block' && /at least 3 measured races/.test(histTrend.clockInfo.title || '')
+      && histTrend.down.hidden === false && histTrend.down.pressed === 'true'
+      && histTrend.down.first === 'false' && histTrend.down.focused === true && histTrend.startedFocused === true
+      && histTrend.up.pressed === 'true' && histTrend.up.second === 'false'
+      && histTrend.short.trendHidden === true && histTrend.short.clockDisplay === 'none',
+    histTrend);
 
   // The race cap no longer offers 20: 25 is where the session bonus comes in
   // to its 250 XP ceiling. The first click from free has to land there.

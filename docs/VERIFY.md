@@ -317,3 +317,9 @@ the doctor text.
 4. Click a race row or press Enter/Space on it. The `race detail` sheet shows the saved fields (time, result when present, wpm, target/delta, accuracy, misses, duration, place, xp, cash, typed, nitro, model/server wpm); missing fields stay out. Press `close` or Escape to hide it and clear the highlight.
 5. `node tests/unit/history-filter.test.js` covers filter bands, sort orders and ties, summary math, consistency, detail fields and shipped wiring. `node tests/live/run.js` drives the real panel in headless Chrome: filter/sort changes, persisted keys, detail sheet click/keyboard/close and the empty match.
 
+## Round 74 (8.14.304)
+
+1. Open LOG with at least three measured races that carry accuracy. Under the consistency line the card shows `accuracy trend · N races`, `avg X% · last Y% · ±Z`, a flat accuracy line and a dashed average line, with `range A%–B% · dashed line is avg X%` below. Fewer than three measured accuracy rows hide the block instead of printing zero.
+2. With at least three measured races in one local hour or weekday, the line under the trend reads `best hour HH:00 · X wpm · N races · best day Ddd · Y wpm · M races` (only the buckets that meet the sample are named). Ties prefer the larger sample, then the earlier hour or weekday; a thin history hides the line.
+3. Focus any race row and press ArrowDown or ArrowUp. Focus and the `race detail` sheet move to the next or previous row; at the first or last row the view stays put. Escape or `close` still clears the detail.
+4. `node tests/unit/history-trend.test.js` covers the accuracy math, minimum sample, tie rules and shipped wiring; `node tests/live/run.js` drives the real panel in headless Chrome for the sparkline, average line, best hour/day, arrow keys and the short-history empty state.

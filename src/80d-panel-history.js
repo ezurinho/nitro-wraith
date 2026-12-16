@@ -141,6 +141,68 @@
     return info;
   }
 
+  // Accuracy trend: flat line with a dashed average across the same sample of
+  // measured races that carry a real accuracy. Three races are the minimum.
+  function paintHistoryAccuracyTrend(rows) {
+    const box = panel.refs && panel.refs.historyAccuracyTrend;
+    if (!box) return null;
+    const info = historyAccuracyTrend(rows);
+    if (!info.text) {
+      box.hidden = true;
+      box.replaceChildren();
+      return info;
+    }
+    const doc = box.ownerDocument;
+    const wrap = doc.createElement('div');
+    wrap.className = 'acc-head';
+    const label = doc.createElement('b');
+    label.textContent = `accuracy trend · ${info.races} races`;
+    const value = doc.createElement('span');
+    value.textContent = `avg ${info.avg}% · last ${info.latest}% · ${info.delta > 0 ? '+' : ''}${info.delta.toFixed(1)}`;
+    wrap.append(label, value);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'acc-svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', info.text);
+    const avg = doc.createElementNS(ns, 'line');
+    avg.setAttribute('class', 'acc-avg-line');
+    avg.setAttribute('x1', '0');
+    avg.setAttribute('x2', '100');
+    avg.setAttribute('y1', info.avgPct.toFixed(1));
+    avg.setAttribute('y2', info.avgPct.toFixed(1));
+    avg.setAttribute('vector-effect', 'non-scaling-stroke');
+    const line = doc.createElementNS(ns, 'path');
+    line.setAttribute('class', 'acc-line');
+    line.setAttribute('d', info.path);
+    line.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.append(avg, line);
+    const hint = doc.createElement('div');
+    hint.className = 'acc-foot';
+    hint.textContent = `range ${info.min}%–${info.max}% · dashed line is avg ${info.avg}%`;
+    box.replaceChildren(wrap, svg, hint);
+    box.dataset.tone = info.tone;
+    box.title = `${info.text}. Accuracy of the last ${info.races} measured races with a real accuracy; the dashed line is their average.`;
+    box.hidden = false;
+    return info;
+  }
+
+  // Best local hour and weekday: only buckets with the minimum sample are
+  // named; a short history hides the line instead of inventing a peak.
+  function paintHistoryTimeBreakdown(rows) {
+    const node = panel.refs && panel.refs.historyTimeBreakdown;
+    if (!node) return null;
+    const info = historyTimeBreakdown(rows);
+    node.textContent = info.text;
+    node.style.display = info.text ? 'block' : 'none';
+    node.title = info.text
+      ? `Local time from each race timestamp. Only hours and weekdays with at least ${info.minSample} measured races are named.`
+      : `Saved races with WPM and a timestamp are needed: at least ${info.minSample} in one hour or weekday.`;
+    return info;
+  }
+
   // Flat detail sheet under the table. Built with nodes from the saved row;
   // closing it clears the row highlight.
   function paintHistoryDetail(item) {
@@ -202,6 +264,8 @@
     if (panel.refs.historyFilter) panel.refs.historyFilter.value = filterValue;
     if (panel.refs.historySort) panel.refs.historySort.value = sortValue;
     paintHistoryConsistency(raceHistory);
+    paintHistoryAccuracyTrend(raceHistory);
+    paintHistoryTimeBreakdown(raceHistory);
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);
