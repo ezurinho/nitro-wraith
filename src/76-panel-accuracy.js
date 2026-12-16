@@ -476,6 +476,7 @@
     activeStart: session.activeStart,
     activeEnd: session.activeEnd,
     activeDays: session.activeDays,
+    dayOff: session.dayOff,
     activeOpen: activeWindow().open,
     activeNextAt: activeWindow().nextAt,
     tandaStartedAt: session.tandaStartedAt,

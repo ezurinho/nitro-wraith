@@ -19,6 +19,7 @@
         start: session.activeStart,
         end: session.activeEnd,
         days: activeDaysMask(session.activeDays),
+        off: dayOffKey(session.dayOff),
       },
       humanPauses: CONFIG.humanize.pauses !== false,
       sound: sfxOn === true,

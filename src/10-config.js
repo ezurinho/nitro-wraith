@@ -378,7 +378,7 @@
 
   };
 
-  const VERSION = '8.14.294';
+  const VERSION = '8.14.295';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1017,6 +1017,7 @@
     activeStart: 'autoTyperActiveStart',
     activeEnd: 'autoTyperActiveEnd',
     activeDays: 'autoTyperActiveDays',
+    dayOff: 'autoTyperDayOff',
     calibratedRange: 'autoTyperCalibratedRange',
     calibratedAccuracy: 'autoTyperCalibratedAccuracy',
     wpmCeiling: 'autoTyperWpmCeiling',

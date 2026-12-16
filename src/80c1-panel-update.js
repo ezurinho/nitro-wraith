@@ -212,6 +212,21 @@
           ? `Active days: ${win.daysText}. Click a day below to toggle it; turning every day off returns to all days.`
           : `Active days: ${win.daysText}. They apply once the active window is on.`);
       }
+      // Day off: one local date that drops its own span of the schedule. It is
+      // stored as the date, so it expires at midnight without a cleanup pass.
+      if (panel.refs.dayOff) {
+        setText(panel.refs.dayOff, win.offToday ? 'today' : 'off');
+        setGood(panel.refs.dayOff, win.offToday ? false : null);
+      }
+      if (panel.refs.activeDayOffRow) {
+        const pressed = win.offToday ? 'true' : 'false';
+        if (panel.refs.activeDayOffRow.getAttribute('aria-pressed') !== pressed) {
+          panel.refs.activeDayOffRow.setAttribute('aria-pressed', pressed);
+        }
+        setTitle(panel.refs.activeDayOffRow, win.offToday
+          ? `Day off today: the window stays closed until ${win.nextText}. Click to clear it.`
+          : 'Day off: click to skip the rest of today\'s window without changing the weekly days. It clears itself at midnight.');
+      }
 
       if (!win.on) {
         setText(panel.refs.activeNow, 'always');
@@ -230,7 +245,9 @@
         setGood(panel.refs.activeNow, false);
         setTitle(panel.refs.activeNow, win.todayOpen
           ? `Active hours ${range}. Closed now; opens at ${win.startText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`
-          : `Active hours ${range}. Closed today; opens ${win.nextText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`);
+          : win.offToday
+            ? `Day off today: no races until ${win.nextText} (in ${activeLeftText(win.msUntilOpen)}).${daysSuffix} The bot finishes the race in progress and waits.`
+            : `Active hours ${range}. Closed today; opens ${win.nextText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`);
       }
 
       setTitle(panel.refs.activeRow, win.on

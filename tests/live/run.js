@@ -3389,6 +3389,45 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('active hours gate blocks the gap of an overnight window',
     hoursGate.overnight && /opens at 22:00/.test(hoursGate.overnight.reason), hoursGate.overnight);
 
+  // Day off: the TUNE row skips today with one stored local date and clears
+  // on the second click. An all-day window makes the effect visible right now,
+  // whatever hour the runner is at.
+  const dayOff = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const today = \`\${now.getFullYear()}-\${pad(now.getMonth() + 1)}-\${pad(now.getDate())}\`;
+    d.patchSession({ activeOn: 1, activeStart: 0, activeEnd: 0 });
+    const before = d.session().activeOpen;
+    const row = shadow.querySelector('[data-field="activeDayOffRow"]');
+    row.click();
+    const on = {
+      text: shadow.querySelector('[data-field="dayOff"]').textContent,
+      stored: w.localStorage.getItem('autoTyperDayOff'),
+      state: d.session().dayOff,
+      open: d.session().activeOpen,
+    };
+    row.click();
+    const cleared = {
+      text: shadow.querySelector('[data-field="dayOff"]').textContent,
+      stored: w.localStorage.getItem('autoTyperDayOff'),
+      state: d.session().dayOff,
+      open: d.session().activeOpen,
+    };
+    d.patchSession({ activeOn: 0, activeStart: 8, activeEnd: 23 });
+    return { today, before, on, cleared };
+  })()`);
+
+  check('the day off row skips today and saves the date',
+    dayOff.before === true && dayOff.on.text === 'today'
+      && dayOff.on.stored === dayOff.today && dayOff.on.state === dayOff.today
+      && dayOff.on.open === false, dayOff);
+  check('a second click clears the day off and the window reopens',
+    dayOff.cleared.text === 'off' && dayOff.cleared.stored === null
+      && dayOff.cleared.state === '' && dayOff.cleared.open === true, dayOff.cleared);
+
   // Synchronization between windows: a storage event with the key of a stop
   // You have to change the session of this frame, which is what the queue reads.
   const sync = await cdp.evaluate(`(() => {

@@ -219,7 +219,16 @@
   try {
     addEventListener('storage', (event) => {
       const key = event.key;
-      if (!key || !event.newValue) return;
+      if (!key) return;
+      // Day off clearing removes the key, so it is read before the empty-value
+      // guard below: a cleared date must reach this window too.
+      if (key === KEYS.dayOff) {
+        session.dayOff = dayOffKey(event.newValue);
+        updatePanel();
+        if (session.activeOn) scheduleActiveResume();
+        return;
+      }
+      if (!event.newValue) return;
       if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit) invalidateTodayCache();
       const value = Number(event.newValue);
       let changed = false;
