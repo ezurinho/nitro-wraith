@@ -171,7 +171,8 @@
 
       const hasFarm = typeof saved.backgroundFarm === 'boolean';
       const hasKeepAlive = typeof saved.keepAlive === 'boolean';
-      if (!hasFarm && !hasKeepAlive) return;
+      const hasPauses = typeof saved.humanPauses === 'boolean';
+      if (!hasFarm && !hasKeepAlive && !hasPauses) return;
 
       let changed = false;
       if (hasFarm) {
@@ -192,6 +193,17 @@
           log(next
             ? 'AFK keep-alive: on (other panel).'
             : 'AFK keep-alive: off (other panel).');
+        }
+      }
+      if (hasPauses) {
+        const next = saved.humanPauses !== false;
+        if (next !== (CONFIG.humanize.pauses !== false)) {
+          CONFIG.humanize.pauses = next;
+          if (typeof refreshPauseModel === 'function') refreshPauseModel();
+          changed = true;
+          log(next
+            ? 'Natural pauses: on (other panel).'
+            : 'Natural pauses: off, flat cadence (other panel).');
         }
       }
       if (!changed) return;
@@ -236,6 +248,12 @@
         if (Number.isFinite(value)) {
           if (key === KEYS.activeStart) session.activeStart = clamp(value | 0, 0, 23);
           else session.activeEnd = clamp(value | 0, 0, 23);
+          changed = true;
+        }
+      } else if (key === KEYS.activeDays) {
+        const mask = parseInt(event.newValue, 10);
+        if (Number.isFinite(mask)) {
+          session.activeDays = activeDaysMask(mask);
           changed = true;
         }
       }

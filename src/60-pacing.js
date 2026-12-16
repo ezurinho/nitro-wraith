@@ -156,6 +156,7 @@
   // spacing and cost, and spreads the long ones across the race.
   function wordPause(previous) {
     if (previous !== ' ') return 0;
+    if (CONFIG.humanize.pauses === false) return 0;
     const { wordPauseChance, wordPauseMs, hesitationChance, hesitationMs } = CONFIG.humanize;
     if (session.pauseKey !== session.startedAt) {
       session.pauseKey = session.startedAt;
@@ -191,6 +192,7 @@
   // to the space after the mark, where the typist breathes.
   function punctuationPause(content, index) {
     if (!content || index < 2 || content[index - 1] !== ' ') return 0;
+    if (CONFIG.humanize.pauses === false) return 0;
 
     const before = content[index - 2];
     const { sentencePauseMs, commaPauseMs } = CONFIG.humanize;
@@ -227,7 +229,7 @@
       gain += digraphFactor(previous, char) * wordShapeFactor(pos, lengths[wordIndex] || 1);
       pos++;
 
-      if (previous === ' ') {
+      if (previous === ' ' && h.pauses !== false) {
         pause += h.wordPauseChance * average(h.wordPauseMs)
           + h.hesitationChance * average(h.hesitationMs);
 
@@ -257,6 +259,16 @@
       shapeStatsCache = { text: content, ...modelStats(content) };
     }
     return shapeStatsCache;
+  }
+
+  // The pause switch changes the reference mean and the cached lesson mean.
+  // Calling this after the switch moves keeps the cadence at the same target:
+  // without it the first lesson after the click would plan with the old mean.
+  function refreshPauseModel() {
+    const fresh = modelStats(REFERENCE_TEXT);
+    MODEL_STATS.gain = fresh.gain;
+    MODEL_STATS.pausePerChar = fresh.pausePerChar;
+    shapeStatsCache = { text: '', gain: MODEL_STATS.gain, pausePerChar: MODEL_STATS.pausePerChar };
   }
 
   function nextDelay(content, index, forWpm = raceWpm()) {

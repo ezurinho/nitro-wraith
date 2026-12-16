@@ -284,7 +284,9 @@
           return;
         }
 
-        if (chip.dataset.pace) {
+        if (chip.dataset.activeDay !== undefined) {
+          toggleActiveDay(Number(chip.dataset.activeDay));
+        } else if (chip.dataset.pace) {
           setPaceProfile(chip.dataset.pace);
         } else if (chip.dataset.motionBtn) {
           setVisualPref('motion', chip.dataset.motionBtn);
@@ -300,6 +302,8 @@
           log(`auto sticker ${CONFIG.stickers.autoSticker ? 'on' : 'off'}.`);
         } else if (chip.dataset.toggle === 'useNitro') {
           setUseNitro(CONFIG.useNitro === false);
+        } else if (chip.dataset.toggle === 'humanPauses') {
+          setHumanPauses(CONFIG.humanize.pauses === false);
         } else if (chip.dataset.toggle === 'backgroundFarm') {
           setBackgroundFarm(CONFIG.queue.backgroundFarm !== true);
         } else if (chip.dataset.toggle === 'keepAlive') {

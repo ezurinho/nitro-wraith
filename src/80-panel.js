@@ -30,6 +30,26 @@
   }
 
 
+  // Natural pauses: the word-start, hesitation and punctuation gaps the pacer
+  // adds on top of the cadence. Off keeps the same target WPM with a flat
+  // rhythm; the typing budget subtracts their average either way.
+  function setHumanPauses(on, options = {}) {
+    const next = on !== false;
+    const previous = CONFIG.humanize.pauses !== false;
+    if (previous === next) return false;
+
+    const saved = applyPersistedToggle(
+      'Natural pauses', previous, next, (value) => { CONFIG.humanize.pauses = value; },
+      options.persist === false ? null : savePrefs, paintConfig);
+    if (!saved) return false;
+    if (typeof refreshPauseModel === 'function') refreshPauseModel();
+    paintConfig();
+    log(next
+      ? 'Natural pauses: on (word, comma and thinking gaps).'
+      : 'Natural pauses: off (flat cadence, same target WPM).');
+    return true;
+  }
+
   // The public names stay in this fragment: tests and callers read them here.
   // The bodies live in the layout and refresh fragments below.
   function createPanel() {

@@ -89,6 +89,12 @@
       const n = parseInt(disk.get(KEYS.activeEnd), 10);
       return Number.isFinite(n) ? clamp(n, 0, 23) : 23;
     })(),
+    // Weekly schedule for the active window: bit 0 is Sunday, bit 6 is
+    // Saturday. 127 (and 0) means every day, the behavior before this field.
+    activeDays: (() => {
+      const n = parseInt(disk.get(KEYS.activeDays), 10);
+      return Number.isFinite(n) ? activeDaysMask(n) : 127;
+    })(),
     xp: 0,               // XP the game paid in this run
     tandaStartedAt: 0,   // run start (time-cap clock)
     sumRaces: 0,         // races that contributed to the totals
@@ -242,17 +248,21 @@
       on: session.activeOn,
       start: session.activeStart,
       end: session.activeEnd,
+      days: session.activeDays,
     }, at);
   }
 
   function gateFromActiveWindow(win) {
     if (!win || !win.on || win.open) return null;
+    const days = activeDaysMask(win.days);
+    const daysText = days === ACTIVE_DAYS_ALL ? '' : activeDaysText(days);
+    const nextText = win.nextText || win.startText;
     return {
       key: 'hours',
-      label: `hours ${win.startText}–${win.endText}`,
+      label: `hours ${win.startText}–${win.endText}${daysText ? ` · ${daysText}` : ''}`,
       left: win.msUntilOpen,
-      nextText: win.startText,
-      reason: `active hours ${win.startText}–${win.endText}; opens at ${win.startText}`,
+      nextText,
+      reason: `active hours ${win.startText}–${win.endText}${daysText ? ` (${daysText})` : ''}; opens at ${nextText}`,
     };
   }
 
@@ -324,6 +334,28 @@
     updatePanel();
     if (session.activeOn) scheduleActiveResume();
     return true;
+  }
+
+  // Weekly schedule: one mask bit per weekday (0 Sunday .. 6 Saturday). An
+  // empty mask falls back to every day, so toggling the last selected day off
+  // means "no weekday restriction" instead of parking the queue forever.
+  function setActiveDays(mask, quiet = false) {
+    const next = activeDaysMask(mask);
+    const previous = activeDaysMask(session.activeDays);
+    if (previous === next) return false;
+
+    if (!applyPersistedToggle('Active days', previous, next,
+      (value) => { session.activeDays = value; },
+      () => disk.set(KEYS.activeDays, String(next)), updatePanel)) return false;
+    if (!quiet) log(`Active days: ${activeDaysText(next)}.`);
+    updatePanel();
+    if (session.activeOn) scheduleActiveResume();
+    return true;
+  }
+
+  function toggleActiveDay(day, quiet = false) {
+    const index = clamp(day | 0, 0, 6);
+    return setActiveDays(activeDaysMask(session.activeDays) ^ (1 << index), quiet);
   }
 
   const limitReached = () => sessionLimitReached({

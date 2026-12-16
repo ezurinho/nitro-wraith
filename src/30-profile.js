@@ -880,6 +880,9 @@
         ? clamp(Math.round(Number(saved.customWpm)), 15, Math.max(16, wpmInt(CONFIG.wpm.hardCap) - 1)) : 0,
       customAccuracy: Number.isFinite(Number(saved.customAccuracy)) && Number(saved.customAccuracy) >= 88
         ? clamp(Math.round(Number(saved.customAccuracy)), 88, 98) : 0,
+      // Natural pauses (word, hesitation and punctuation gaps). Old installs
+      // have no key and start with them on, which is how they always typed.
+      humanPauses: saved.humanPauses !== false,
     };
   }
 
@@ -915,6 +918,7 @@
       calibration: CONFIG.calibration.auto !== false,
       customWpm: customWpm(),
       customAccuracy: customAccuracy(),
+      humanPauses: CONFIG.humanize.pauses !== false,
     }));
   }
 
@@ -972,6 +976,7 @@
     CONFIG.calibration.auto = true;
     CONFIG.calibration.customWpm = prefs.customWpm;
     CONFIG.calibration.customAccuracy = prefs.customAccuracy;
+    CONFIG.humanize.pauses = prefs.humanPauses;
     CONFIG.challenges.selector = disk.get(KEYS.challengeSelector, '') || '';
 
     // First snapshot WITHOUT waiting for the fetch: the garage already left

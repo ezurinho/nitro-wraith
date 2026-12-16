@@ -18,7 +18,9 @@
         on: session.activeOn === true,
         start: session.activeStart,
         end: session.activeEnd,
+        days: activeDaysMask(session.activeDays),
       },
+      humanPauses: CONFIG.humanize.pauses !== false,
       sound: sfxOn === true,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
@@ -446,6 +448,7 @@
       notifications: CONFIG.notifications.enabled === true,
       useNitro: CONFIG.useNitro !== false,
       sound: sfxOn === true,
+      humanPauses: CONFIG.humanize.pauses !== false,
     };
     const keepAlive = keepAliveInfo();
     const notifications = notificationInfo();

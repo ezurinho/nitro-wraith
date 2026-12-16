@@ -19,57 +19,120 @@
     return `${String(hour).padStart(2, '0')}:00`;
   }
 
+  // Active days: bit 0 is Sunday and bit 6 is Saturday, the same order as
+  // Date#getDay(). 0 and 127 both mean every day, so a hand-edited 0 or an
+  // empty mask can never park the queue forever. The stored mask is the
+  // weekly schedule that goes with the active-hours window.
+  const ACTIVE_DAYS_ALL = 0x7f;
+  const WEEKDAY_MASK = 0x3e;   // Monday to Friday
+  const WEEKEND_MASK = 0x41;   // Sunday and Saturday
+  const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];   // display order: Monday first
+
+  function activeDaysMask(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return ACTIVE_DAYS_ALL;
+    const mask = Math.round(number) & ACTIVE_DAYS_ALL;
+    return mask === 0 ? ACTIVE_DAYS_ALL : mask;
+  }
+
+  function activeDayOpen(days, at = Date.now()) {
+    const date = new Date(at);
+    if (!Number.isFinite(date.getTime())) return true;
+    return (activeDaysMask(days) & (1 << date.getDay())) !== 0;
+  }
+
+  function activeDaysText(days) {
+    const mask = activeDaysMask(days);
+    if (mask === ACTIVE_DAYS_ALL) return 'all days';
+    if (mask === WEEKDAY_MASK) return 'weekdays';
+    if (mask === WEEKEND_MASK) return 'weekends';
+    return DAY_ORDER.filter((day) => mask & (1 << day)).map((day) => DAY_SHORT[day]).join(' ');
+  }
+
+  // Day of the week for a weekday label, and whether two timestamps are on the
+  // same local calendar day. The window uses both to present a day-aware
+  // "opens Mon 08:00" without guessing a format in the panel.
+  function sameLocalDay(a, b) {
+    const da = new Date(a);
+    const db = new Date(b);
+    return da.getFullYear() === db.getFullYear()
+      && da.getMonth() === db.getMonth()
+      && da.getDate() === db.getDate();
+  }
+
   function activeWindowAt(settings, at = Date.now()) {
     const on = Boolean(settings && settings.on);
     const start = clampHour(settings && settings.start);
     const end = clampHour(settings && settings.end);
+    const days = activeDaysMask(settings && settings.days);
+    const daysText = activeDaysText(days);
     const startText = padHour(start);
     const endText = padHour(end);
     const allDay = start === end;
-    const date = new Date(at);
-    const startAt = new Date(at);
-    const endAt = new Date(at);
-    startAt.setHours(start, 0, 0, 0);
-    endAt.setHours(end, 0, 0, 0);
-
-    const nextStart = () => {
-      const next = new Date(startAt);
-      if (next.getTime() <= at) next.setDate(next.getDate() + 1);
-      return next;
-    };
-    const nextEnd = () => {
-      const next = new Date(endAt);
-      if (next.getTime() <= at) next.setDate(next.getDate() + 1);
-      return next;
+    const todayOpen = activeDayOpen(days, at);
+    const base = {
+      on, start, end, startText, endText, allDay, days, daysText, todayOpen,
     };
 
-    if (!on || allDay) {
+    if (!on) {
       return {
-        on, start, end, startText, endText, allDay: true, open: true,
+        ...base, allDay: true, open: true,
         nextAt: 0, closesAt: 0, nextText: startText, closesText: endText,
         msUntilOpen: 0, msUntilClose: 0,
       };
     }
 
-    let open = false;
-    let nextAt = 0;
-    let closesAt = 0;
+    // Build the allowed windows around the current day. One day back catches a
+    // crossing-midnight window that started yesterday; seven days ahead plus
+    // one finds the next opening even when only one weekday is enabled.
+    const spans = [];
+    for (let offset = -1; offset <= 8; offset += 1) {
+      const day = new Date(at);
+      day.setHours(0, 0, 0, 0);
+      day.setDate(day.getDate() + offset);
+      if (!(days & (1 << day.getDay()))) continue;
+      const from = new Date(day);
+      from.setHours(allDay ? 0 : start, 0, 0, 0);
+      const until = new Date(day);
+      until.setHours(allDay ? 0 : end, 0, 0, 0);
+      if (allDay || end <= start) until.setDate(until.getDate() + 1);
+      spans.push({ from: from.getTime(), until: until.getTime() });
+    }
 
-    if (start < end) {
-      open = date >= startAt && date < endAt;
-      if (open) closesAt = endAt.getTime();
-      else nextAt = date < startAt ? startAt.getTime() : nextStart().getTime();
-    } else {
-      // Crosses midnight: open from start to 24:00 and from 00:00 to end.
-      // Closed in the gap between end and start.
-      open = date >= startAt || date < endAt;
-      if (open) closesAt = date < endAt ? endAt.getTime() : nextEnd().getTime();
-      else nextAt = startAt.getTime();
+    let open = false;
+    let closesAt = 0;
+    let nextAt = 0;
+    for (const span of spans) {
+      if (at >= span.from && at < span.until) {
+        open = true;
+        closesAt = span.until;
+        break;
+      }
+    }
+    if (!open) {
+      for (const span of spans) {
+        if (span.from > at) {
+          nextAt = span.from;
+          break;
+        }
+      }
+    }
+
+    let nextText = startText;
+    if (nextAt) {
+      if (!sameLocalDay(nextAt, at)) {
+        const opening = new Date(nextAt);
+        const hourText = allDay ? '00:00' : startText;
+        nextText = `${DAY_SHORT[opening.getDay()]} ${hourText}`;
+      } else if (allDay) {
+        nextText = '00:00';
+      }
     }
 
     return {
-      on, start, end, startText, endText, allDay, open,
-      nextAt, closesAt, nextText: startText, closesText: endText,
+      ...base, open,
+      nextAt, closesAt, nextText, closesText: endText,
       msUntilOpen: nextAt ? Math.max(0, nextAt - at) : 0,
       msUntilClose: closesAt ? Math.max(0, closesAt - at) : 0,
     };

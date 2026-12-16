@@ -473,7 +473,15 @@
         setActiveHour('end', clamp(Math.round(Number(hours.end)), 0, 23), true);
       }
       if (typeof hours.on === 'boolean') setActiveOn(hours.on, true);
-      done.push(session.activeOn ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)}` : 'hours off');
+      if (hours.days !== undefined) setActiveDays(hours.days, true);
+      done.push(session.activeOn
+        ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)} · ${activeDaysText(session.activeDays)}`
+        : 'hours off');
+    }
+
+    if (typeof data.humanPauses === 'boolean') {
+      setHumanPauses(data.humanPauses);
+      done.push(`natural pauses ${data.humanPauses ? 'on' : 'off'}`);
     }
 
     for (const key of ['breaks', 'mysteryBox', 'stickers', 'guard']) {
@@ -670,6 +678,7 @@
         guard: CONFIG.guard.enabled !== false,
         useNitro: CONFIG.useNitro !== false,
         nitroStrategy: CONFIG.nitroStrategy,
+        humanPauses: CONFIG.humanize.pauses !== false,
         backgroundFarm: CONFIG.queue.backgroundFarm === true,
         afkRequireKeepAlive: CONFIG.queue.afkRequireKeepAlive === true,
         afkFreezeGuard: CONFIG.queue.afkFreezeGuard !== false,

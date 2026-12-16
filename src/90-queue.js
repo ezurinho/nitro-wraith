@@ -3162,7 +3162,14 @@
         // the slowed setInterval.
         let saved = null;
         try { saved = JSON.parse(event.newValue); } catch { return; }
-        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean')) {
+        if (saved && typeof saved.humanPauses === 'boolean') {
+          const next = saved.humanPauses !== false;
+          if (next !== (CONFIG.humanize.pauses !== false)) {
+            CONFIG.humanize.pauses = next;
+            if (typeof refreshPauseModel === 'function') refreshPauseModel();
+          }
+        }
+        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean' || typeof saved.humanPauses === 'boolean')) {
           paintGaragePanel();
           syncKeepAlive();
           // The top window survives race iframe reloads:
@@ -3202,6 +3209,12 @@
         if (Number.isFinite(value)) {
           if (key === KEYS.activeStart) session.activeStart = clamp(value | 0, 0, 23);
           else session.activeEnd = clamp(value | 0, 0, 23);
+          changed = true;
+        }
+      } else if (key === KEYS.activeDays) {
+        const mask = parseInt(event.newValue, 10);
+        if (Number.isFinite(mask)) {
+          session.activeDays = activeDaysMask(mask);
           changed = true;
         }
       }

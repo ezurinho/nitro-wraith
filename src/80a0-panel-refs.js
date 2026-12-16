@@ -187,6 +187,8 @@
       activeEndRow: pick('[data-field="activeEndRow"]'),
       activeEnd: pick('[data-field="activeEnd"]'),
       activeEndSlider: pick('[data-field="activeEndSlider"]'),
+      activeDays: pick('[data-field="activeDays"]'),
+      activeDayPicks: pick('[data-field="activeDayPicks"]'),
       activeNow: pick('[data-field="activeNow"]'),
       calRow: pick('[data-field="calRow"]'),
       cal: pick('[data-field="cal"]'),
