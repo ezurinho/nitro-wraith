@@ -187,6 +187,13 @@
         left.push(minLeft > 0 ? `${minLeft}m` : '0 min');
       }
       setText(panel.refs.dailyLeft, left.length ? left.join(' · ') : 'no caps');
+      if (panel.refs.goalStreak) {
+        const streak = goalStreakFor(readDailyRaces(), goalValue(), Date.now());
+        setText(panel.refs.goalStreak, streak.goal ? streak.text : '—');
+        setTitle(panel.refs.goalStreak, streak.goal
+          ? `Daily goal streak at ${streak.goal} races a day: ${streak.current} day${streak.current === 1 ? '' : 's'} in a row, best ${streak.best}, ${streak.days} day${streak.days === 1 ? '' : 's'} met in the saved year.`
+          : 'Daily goal streak: set a daily race goal in the Live card to start tracking it.');
+      }
       if (panel.refs.goalStop) {
         const stopOn = goalStopValue();
         const stopValue = stopOn ? '1' : '0';

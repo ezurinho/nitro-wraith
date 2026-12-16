@@ -15,7 +15,7 @@ const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const { latestEntry } = require(path.join(ROOT, 'tools', 'readme.js'));
-const { tidy, keepSubject } = require(path.join(ROOT, 'tools', 'release.js'));
+const { tidy, keepSubject, requestedVersion } = require(path.join(ROOT, 'tools', 'release.js'));
 
 test('CI audits the shipped dependencies', () => {
   assert.match(checkWorkflow, /npm audit --omit=dev --audit-level=high/);
@@ -249,6 +249,77 @@ test('prepare still skips a clean tree with no script change', () => {
     const run = prepareFixture(fixture);
     assert.equal(run.status, 0, run.stderr || run.stdout);
     assert.match(run.stdout, /^MODE=skip$/m);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('the release workflow declares an optional version input used for the tag and the name', () => {
+  assert.match(workflow, /workflow_dispatch:\s*\n\s+inputs:\s*\n\s+version:/,
+    'gh workflow run -f version=... needs a declared input');
+  assert.match(workflow, /RELEASE_VERSION:\s*\$\{\{ inputs\.version \}\}/,
+    'the input reaches prepare through RELEASE_VERSION');
+  assert.match(workflow, /tag="\$\{\{ steps\.prepare\.outputs\.TAG \}\}"/,
+    'the tag comes from the prepare output');
+  assert.match(workflow, /--title "NITRO WRAITH — \$version"/,
+    'the release name uses the prepared version');
+});
+
+test('requestedVersion accepts X.Y.Z and refuses anything else', () => {
+  assert.equal(requestedVersion(''), '');
+  assert.equal(requestedVersion(null), '');
+  assert.equal(requestedVersion('8.14.301'), '8.14.301');
+  assert.equal(requestedVersion('v8.14.301'), '8.14.301');
+  assert.equal(requestedVersion(' 8.14.301 '), '8.14.301');
+  assert.throws(() => requestedVersion('8.14'), /Invalid release version/);
+  assert.throws(() => requestedVersion('next'), /Invalid release version/);
+});
+
+test('an explicit requested version ahead of the source bumps to it', () => {
+  const fixture = releaseFixture();
+  try {
+    const run = spawnSync(process.execPath, [path.join(fixture.root, 'tools', 'release.js'), 'prepare'], {
+      cwd: fixture.root,
+      encoding: 'utf8',
+      env: { ...GIT_ENV, RELEASE_VERSION: '1.2.0' },
+    });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    assert.match(run.stdout, /^MODE=bump$/m);
+    assert.match(run.stdout, /^VERSION=1\.2\.0$/m);
+    assert.match(run.stdout, /^TAG=v1\.2\.0$/m);
+    assert.match(fs.readFileSync(path.join(fixture.root, 'src', '00-header.js'), 'utf8'), /1\.2\.0/);
+    assert.match(fs.readFileSync(path.join(fixture.root, 'CHANGELOG.md'), 'utf8'), /^## 1\.2\.0 /m);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('a requested version behind the source fails before any bump', () => {
+  const fixture = releaseFixture();
+  try {
+    const run = spawnSync(process.execPath, [path.join(fixture.root, 'tools', 'release.js'), 'prepare'], {
+      cwd: fixture.root,
+      encoding: 'utf8',
+      env: { ...GIT_ENV, RELEASE_VERSION: '0.9.0' },
+    });
+    assert.notEqual(run.status, 0, 'a version behind the source must be refused');
+    assert.match(run.stderr, /behind the source/);
+  } finally {
+    fs.rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('a requested version equal to the source keeps the normal publish decision', () => {
+  const fixture = releaseFixture();
+  try {
+    const run = spawnSync(process.execPath, [path.join(fixture.root, 'tools', 'release.js'), 'prepare'], {
+      cwd: fixture.root,
+      encoding: 'utf8',
+      env: { ...GIT_ENV, RELEASE_VERSION: 'v1.0.0' },
+    });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    assert.match(run.stdout, /^MODE=skip$/m);
+    assert.match(run.stdout, /^VERSION=1\.0\.0$/m);
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }

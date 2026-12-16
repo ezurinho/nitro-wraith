@@ -651,6 +651,8 @@
       .filter(Boolean)
       .join(' · ');
     log(`STOP: ${detail}.`);
+    const capped = stopAlertFor(reason, manual);
+    if (capped) notifyUser(capped.title, capped.body, capped.tag);
     updatePanel();
   }
 

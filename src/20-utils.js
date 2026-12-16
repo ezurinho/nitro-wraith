@@ -98,6 +98,77 @@
     };
   }
 
+  // Consecutive days that met the daily race goal, plus the best run and the
+  // days met in the saved year. The run ends today when today already met the
+  // goal; while today is still short it ends yesterday, because a day in
+  // progress has not broken anything yet. A goal of 0 is off and prints
+  // nothing. The map is the stored races-per-day counts, so this needs no new
+  // storage and stays in step with the rest of the day counters.
+  function goalStreakFor(map, goal, now) {
+    const target = Math.max(0, Math.floor(Number(goal) || 0));
+    if (!target) return { goal: 0, current: 0, best: 0, days: 0, text: '' };
+    const counts = map && typeof map === 'object' ? map : {};
+    const at = now instanceof Date ? now : new Date(now == null ? Date.now() : now);
+    const countOn = (back) => {
+      const d = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back);
+      return raceCount(counts[dayKey(d)]);
+    };
+    let current = 0;
+    let back = countOn(0) >= target ? 0 : 1;
+    for (; back < DAILY_RACES_KEEP; back += 1) {
+      if (countOn(back) < target) break;
+      current += 1;
+    }
+    const dayTime = (key) => {
+      const [y, m, d] = key.split('-').map(Number);
+      return Date.UTC(y, m - 1, d);
+    };
+    let best = current;
+    let run = 0;
+    let days = 0;
+    let prev = '';
+    for (const day of Object.keys(counts).filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key)).sort()) {
+      if (raceCount(counts[day]) < target) {
+        run = 0;
+        prev = day;
+        continue;
+      }
+      days += 1;
+      run = prev && dayTime(day) - dayTime(prev) === 86400e3 ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = day;
+    }
+    const streakText = current > 0
+      ? `${current}d streak`
+      : 'no streak';
+    const bestText = best > 0 ? `best ${best}d` : 'best 0d';
+    return {
+      goal: target,
+      current,
+      best,
+      days,
+      text: days > 0
+        ? `${streakText} · ${bestText} · ${days} day${days === 1 ? '' : 's'} met`
+        : `${streakText} · ${bestText} · no day met yet`,
+    };
+  }
+
+  // A stop that reached a cap closes the session while the user is away: it
+  // earns a desktop alert like a disqualification or a site block. Manual
+  // stops and the other failure paths stay quiet; they already have their own
+  // notice. The limit words are the ones capReason() writes.
+  function stopAlertFor(reason, manual = false) {
+    if (manual) return null;
+    const text = String(reason == null ? '' : reason).trim();
+    if (!text) return null;
+    if (!/\blimit\b|\bdaily goal\b/i.test(text)) return null;
+    return {
+      title: 'Nitro Wraith: session closed',
+      body: `Stopped by a cap: ${text}`,
+      tag: 'limit',
+    };
+  }
+
   const average = ([min, max]) => (min + max) / 2;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

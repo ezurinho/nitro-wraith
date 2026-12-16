@@ -6,6 +6,12 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish, e.g. 8.14.301 (optional; defaults to the version in src/00-header.js)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -89,6 +95,10 @@ jobs:
       - name: Prepare release
         id: prepare
         if: steps.current.outputs.skip != '1'
+        env:
+          # Optional workflow_dispatch input: an explicit version wins over the
+          # patch bump and is used for the tag, the release title and the notes.
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           # tee creates release.env before prepare runs, and prepare refuses a
           # dirty tree: an untracked file there skips the tag and the release

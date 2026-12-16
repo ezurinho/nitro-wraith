@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.301 — 2026-12-16
+
+- TUNE Daily budget adds a `goal streak` row: consecutive days that met the daily race goal, the best run and the days met in the saved year, read from the stored races-per-day counts (`goalStreakFor`). Today counts once it meets the goal; a day still in progress never breaks the streak; a goal that is off shows `—`.
+- Desktop alerts now also fire when a session closes on a cap (session limit, daily races, XP or time budget, stop at goal). Manual stops and the other failure paths stay quiet; the alert uses the same permission and dedupe as the DQ, site-block and AFK alerts.
+- `release.yml` declares an optional `version` input, so `gh workflow run release.yml -f version=X.Y.Z` picks the release version: `tools/release.js prepare` bumps the version markers to it when it is ahead of the source, refuses a malformed or older value, and the tag, release title and notes use it. The input defaults to the version in the source.
+- Add `tests/unit/goal-streak.test.js` and release-workflow checks for the version input and `requestedVersion`; research notes in `docs/ROUND66.md`.
+
 ## 8.14.300 — 2026-12-16
 
 - LOG Last 10 races card adds a `last races vs average` block: the newest measured races (up to five, never more than half the saved history) are compared with the average of the earlier races in WPM, accuracy and misses. It shows flat WPM bars with a dashed average line, one row per metric with the signed gap (fewer misses is good), and a summary line such as `vs avg 100 wpm (5 prior) · +10 wpm · +3% acc · -2.6 misses`. Rows without a real WPM stay out; accuracy and misses are averaged only where they exist, and fewer than two measured races hides the block instead of printing zeros.
