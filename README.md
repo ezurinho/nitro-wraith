@@ -2,16 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.295-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.295) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.296-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.296) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.295](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.295)** · 2026-12-16
+**[8.14.296](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.296)** · 2026-12-16
 
-- Day off: the TUNE Active hours card adds a `day off` row that skips today's window without touching the weekly days. The date is saved in `autoTyperDayOff`, the span belongs to the day it started (a crossing-midnight window keeps its tail), a saved date ages out by itself at midnight, the hours gate reads `day off` and names the next real opening (`Sun 08:00`), and the race panel and the garage sync the key, cleared state included. Config export/import carries it.
-- The diagnostic report gains a `schedule` block (window on/off, hours, days, day off, open and next opening), so "why did it not race today" is answerable from the report alone.
-- Add the round 67 unit test for the day-off math, the gate text and the shipped wiring.
+- Stop at daily goal: the TUNE Daily budget card adds an opt-in switch (`ntQueue:goalStop`). When it is on, reaching today's measured race goal closes the day exactly like a daily budget hit: the queue stops, the context banner shows `Session complete` with `daily goal N races`, Resume/Alt+A waits for tomorrow and the close log names the reason. The garage goal row shows `stop` while it is on and Shift+click toggles the same flag. Off by default, so the goal stays a target on the wall.
+- RGB restart proof: `npm run rgb:proof` now captures two moments before a panel reload and two more after it, decodes the PNGs and requires distinct digests plus changed pixels in both pairs; the live harness also reloads on the rgb skin and asserts the saved theme, the running hue animation and a moving title colour. Four captures live in `docs/renders/rgb-proof-*.png`, with the readings in `docs/RGB-EVIDENCE.md`.
+- Add the round 68 unit test for the stop-at-goal helper, saved flag, limit reasons and shipped wiring; research notes in `docs/ROUND61.md`.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

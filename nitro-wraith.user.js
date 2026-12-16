@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.295
+// @version      8.14.296
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.295';
+  const VERSION = '8.14.296';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -7607,6 +7607,15 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
+  // Opt-in stop: when today's measured races reach the goal, the day counts as
+  // spent, the same as a daily budget hit. Without the switch the goal is only
+  // a target on the wall.
+  function goalStopHit(day, goalRaces, stopOn) {
+    if (stopOn !== true) return false;
+    const goal = goalProgressFor(day, goalRaces);
+    return goal.on && goal.done;
+  }
+
   // The goal changes from its own row: one click moves to the next step
   // (off, 5, 10, 15, 20, 25, off). An odd value jumps to the next step; past
   // the end of the list the goal turns off.
@@ -8342,9 +8351,11 @@ function dayCurveAt(at = Date.now()) {
     });
   }
 
+  const dailyGoalStopHit = () => goalStopHit(todayRead(), goalValue(), goalStopValue());
+
   const dailyLimitReached = () => {
     const daily = dailyCaps();
-    return daily.raceHit || daily.xpHit;
+    return daily.raceHit || daily.xpHit || dailyGoalStopHit();
   };
 
   /* --------------------------------------------------------------------------
@@ -8490,7 +8501,7 @@ function dayCurveAt(at = Date.now()) {
     return setDayOff(dayOffActive(session.dayOff) ? '' : dayKeyOf(), quiet);
   }
 
-  const limitReached = () => sessionLimitReached({
+  const limitReached = () => dailyGoalStopHit() || sessionLimitReached({
     races: session.races,
     raceLimit: session.raceLimit,
     xp: session.xp,
@@ -8651,6 +8662,10 @@ function dayCurveAt(at = Date.now()) {
     const daily = dailyCaps();
     if (daily.raceHit) reasons.push(`daily limit ${daily.raceCap} races`);
     if (daily.xpHit) reasons.push(`daily XP limit ${daily.xpCap.toLocaleString()}`);
+    if (dailyGoalStopHit()) {
+      const goal = goalProgressFor(todayRead(), goalValue());
+      reasons.push(`daily goal ${goal.goal} races`);
+    }
     return reasons.length ? reasons.join(' · ') : 'session limit';
   }
 
@@ -18111,6 +18126,7 @@ function dayCurveAt(at = Date.now()) {
       dailyXp: pick('[data-field="dailyXp"]'),
       dailyXpSlider: pick('[data-field="dailyXpSlider"]'),
       dailyLeft: pick('[data-field="dailyLeft"]'),
+      goalStop: pick('[data-field="goalStop"]'),
       activeRow: pick('[data-field="activeRow"]'),
       activeState: pick('[data-field="activeState"]'),
       activeStartRow: pick('[data-field="activeStartRow"]'),
@@ -18526,6 +18542,12 @@ function dayCurveAt(at = Date.now()) {
           const key = chip.dataset.visualToggle;
           setVisualPref(key, key === 'highContrast' ? visualPrefs.highContrast !== true : visualPrefs.raceFocus === false);
           paintVisualControls();
+        } else if (chip.dataset.toggle === 'goalStop') {
+          const next = goalStopWrite(!goalStopValue());
+          updatePanel();
+          log(next
+            ? "Goal stop: on, the queue stops when today's race goal is reached."
+            : 'Goal stop: off.');
         } else if (chip.dataset.toggle === 'autoSticker') {
           CONFIG.stickers.autoSticker = CONFIG.stickers.autoSticker !== true;
           savePrefs();
@@ -20855,6 +20877,18 @@ function dayCurveAt(at = Date.now()) {
         left.push(`${xpLeft > 0 ? limitXpText(xpLeft) : '0'} XP`);
       }
       setText(panel.refs.dailyLeft, left.length ? left.join(' · ') : 'no caps');
+      if (panel.refs.goalStop) {
+        const stopOn = goalStopValue();
+        const stopValue = stopOn ? '1' : '0';
+        if (panel.refs.goalStop.dataset.on !== stopValue) panel.refs.goalStop.dataset.on = stopValue;
+        const checked = stopOn ? 'true' : 'false';
+        if (panel.refs.goalStop.getAttribute('aria-checked') !== checked) {
+          panel.refs.goalStop.setAttribute('aria-checked', checked);
+        }
+        setTitle(panel.refs.goalStop, stopOn
+          ? "Stop at daily goal is on: the queue stops when today's race goal is reached and resumes tomorrow."
+          : "Stop at daily goal: stop the queue once today's race goal is reached and resume tomorrow.");
+      }
 
       setTitle(panel.refs.dailyRaceRow, daily.raceCap
         ? `Daily races: ${daily.races} of ${daily.raceCap} (${Math.min(100, Math.round(racePct * 100))}%). Click to change (free, 100, 200, 300); resets at midnight.`
@@ -22518,6 +22552,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="sld-ends"><span>free</span><span>50k</span><span>100k</span><span>200k</span></div>
                   <div class="rows">
                     <div class="row" data-field="dailyLeftRow" title="Budget left today; both counters reset at midnight"><span>left</span><b data-field="dailyLeft">—</b></div>
+                    <div class="row" title="Stop the queue once today's race goal is reached; it stays stopped until tomorrow like the daily budget"><span>stop at goal</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Stop at daily goal" data-field="goalStop" data-toggle="goalStop" data-on="0" title="Stop at daily goal: stop the queue once today's race goal is reached and resume tomorrow"></button></div>
                   </div>
                 </div>
                 <div class="card">
@@ -22910,6 +22945,20 @@ function dayCurveAt(at = Date.now()) {
     const goal = Number.isFinite(number) ? Math.max(0, Math.floor(number)) : 0;
     try { localStorage.setItem(GOAL_KEY, String(goal)); } catch { /* blocked */ }
     return goal;
+  }
+
+  // Opt-in: stop the queue once today's goal is reached. Shared by the race
+  // panel switch, the garage row and the limit checks so both windows agree.
+  const GOAL_STOP_KEY = 'ntQueue:goalStop';
+
+  function goalStopValue() {
+    try { return localStorage.getItem(GOAL_STOP_KEY) === '1'; } catch { return false; }
+  }
+
+  function goalStopWrite(on) {
+    const value = on === true;
+    try { localStorage.setItem(GOAL_STOP_KEY, value ? '1' : '0'); } catch { /* blocked */ }
+    return value;
   }
 
   // The panel stretches like a window: the grip moves width and height, and the
@@ -26228,6 +26277,14 @@ function garagePanelHtml(panelTheme) {
     // open the console.
     refs.goal.addEventListener('click', (event) => {
       event.preventDefault();
+      if (event.shiftKey) {
+        const stop = goalStopWrite(!goalStopValue());
+        queueWhy(stop
+          ? "Goal stop on: the queue stops when today's goal is reached."
+          : 'Goal stop off.');
+        paintGaragePanel();
+        return;
+      }
       const next = goalWrite(goalNext(goalValue()));
       queueWhy(next > 0
         ? `Daily goal: ${next} races today (click the row to change it).`
@@ -26998,14 +27055,15 @@ function garagePanelHtml(panelTheme) {
       const goalClock = goalClockText(goalNow.left, goalArmed && paceNow.ready ? paceNow.racesPerHour : 0);
       setHidden(qpanel.goalRow, !goalArmed);
       if (goalArmed) {
+        const goalStop = goalStopValue();
         setText(qpanel.goal, goalNow.on
-          ? `${goalNow.text}${goalEta ? ` · ${goalEta}` : ''}${goalClock ? ` · ${goalClock}` : ''}`
+          ? `${goalNow.text}${goalStop ? ' · stop' : ''}${goalEta ? ` · ${goalEta}` : ''}${goalClock ? ` · ${goalClock}` : ''}`
           : 'off, click to set');
         setTitle(qpanel.goalRow, goalNow.on
           ? (goalNow.done
-            ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races. Click to cycle: off, 5, 10, 15, 20, 25.`
-            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go${goalEta ? ` (${goalEta} at this hour's pace)` : ''}. Click to cycle: off, 5, 10, 15, 20, 25.`)
-          : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25.');
+            ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races.${goalStop ? ' The queue stops until tomorrow because stop at goal is on.' : ''} Click to cycle: off, 5, 10, 15, 20, 25. Shift+click toggles stop at goal.`
+            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go${goalEta ? ` (${goalEta} at this hour's pace)` : ''}. Click to cycle: off, 5, 10, 15, 20, 25. Shift+click toggles stop at goal.`)
+          : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25. Shift+click toggles stop at goal.');
       }
 
       // Remaining daily budget, also in the garage: from here a

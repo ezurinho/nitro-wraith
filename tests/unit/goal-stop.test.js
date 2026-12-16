@@ -1,6 +1,6 @@
 'use strict';
 
-// Stop at goal: the daily goal is normally only a target. With the opt-in
+// Round 68: stop at goal. The daily goal is normally only a target. With the opt-in
 // switch on, reaching today's measured races closes the day like a daily
 // budget hit. The helper, the saved flag and the wiring are checked here.
 

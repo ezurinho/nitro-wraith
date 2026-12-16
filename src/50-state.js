@@ -386,8 +386,6 @@
     return setDayOff(dayOffActive(session.dayOff) ? '' : dayKeyOf(), quiet);
   }
 
-  const limitReached = () => sessionLimitReached({
-
   const limitReached = () => dailyGoalStopHit() || sessionLimitReached({
     races: session.races,
     raceLimit: session.raceLimit,
