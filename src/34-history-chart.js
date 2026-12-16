@@ -15,10 +15,44 @@
     return Number.isFinite(value) && value > 0 ? value : null;
   }
 
+  // Seconds of one saved race, from the measured start and finish stamps.
+  // Older rows without a real duration return null instead of a fake zero.
+  function raceSeconds(row) {
+    if (!row) return null;
+    const ms = Number(row.ms);
+    if (!Number.isFinite(ms) || ms <= 0) return null;
+    return Math.round(ms / 100) / 10;
+  }
+
+  // One compact line for the last saved race: speed, accuracy, misses and
+  // duration. Only fields the race actually stored are printed.
+  function lastRaceReport(rows) {
+    if (!Array.isArray(rows) || !rows.length) return { row: null, text: '', parts: [] };
+    const row = rows[rows.length - 1];
+    const wpm = historyWpmNumber(row);
+    if (!row || wpm === null) return { row: null, text: '', parts: [] };
+    const parts = [`${Math.round(wpm)} wpm`];
+    const acc = Number(row.acc);
+    if (Number.isFinite(acc)) parts.push(`${Math.round(acc)}% acc`);
+    const errors = Number(row.errors);
+    if (row.errors !== null && row.errors !== undefined && row.errors !== '' && Number.isFinite(errors)) {
+      const misses = Math.max(0, Math.round(errors));
+      parts.push(`${misses} miss${misses === 1 ? '' : 'es'}`);
+    }
+    const seconds = raceSeconds(row);
+    if (seconds !== null) parts.push(`${seconds.toFixed(1)} s`);
+    const target = Number(row.target);
+    if (Number.isFinite(target) && target > 0) {
+      const delta = Math.round(wpm - target);
+      parts.push(`${delta >= 0 ? '+' : ''}${delta} vs target`);
+    }
+    return { row, text: `last race · ${parts.join(' · ')}`, parts };
+  }
+
   function historyChartSeries(rows, width = 420, height = 104, pad = 10) {
     const list = (Array.isArray(rows) ? rows : [])
       .filter(historyWpmNumber)
-      .slice(-CONFIG.historySize);
+      .slice(-Math.min(CONFIG.historySize, 10));
     const w = Math.max(120, Number(width) || 420);
     const h = Math.max(40, Number(height) || 104);
     const p = Math.max(4, Math.min(24, Number(pad) || 10));
@@ -275,7 +309,7 @@
       // this filter and land as a huge below-target miss.
       .filter((row) => row && historyWpmNumber(row) !== null
         && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
-      .slice(-CONFIG.historySize);
+      .slice(-Math.min(CONFIG.historySize, 10));
     if (!list.length) {
       return { races: 0, onTarget: 0, below: 0, above: 0, avgDelta: 0, worstMiss: 0, streak: 0, bestStreak: 0, placed: 0, podium: 0, text: 'no target data' };
     }

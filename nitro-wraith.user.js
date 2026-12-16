@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.297
+// @version      8.14.298
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -566,7 +566,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
     },
-    historySize: 10,           // races kept by the panel history
+    historySize: 50,           // races kept; panel shows last 10, CSV/JSON export all
     tandaLogSize: 12,          // closed sessions kept in the log (Alt+H)
 
     // Estimate of what is left in the session (panel `limit` row): it relies on
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.297';
+  const VERSION = '8.14.298';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -5943,6 +5943,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     const shownWpm = siteWpm === null ? engineWpm : siteWpm;
     const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
     const target = raceWpm();
+    const raceErrors = Math.max(0, Math.round(Number(session.errors) || 0));
+    const raceTyped = Math.max(0, Math.round((Number(session.chars) || 0) - (Number(session.nitroChars) || 0)));
 
     raceHistory.push({
       wpm: Math.round(shownWpm * 10) / 10,
@@ -5968,6 +5970,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       // Race typing time, capped by the same rule as the pace log: the daily
       // minutes budget and the history chart can share one sample.
       raceMs: raceTimeMs(session.startedAt, session.endedAt),
+      // Per-race detail for the history table and the JSON export.
+      ms: raceTimeMs(session.startedAt, session.endedAt) || null,
+      errors: raceErrors,
+      typedChars: raceTyped,
       at: Date.now(),
     });
 
@@ -6806,6 +6812,35 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
+  // Race data also exports as JSON so another tool or a backup can read the
+  // exact rows without parsing CSV. The payload uses saved data only.
+  function exportSessionsJson() {
+    const days = dayHistoryRead();
+    if (!tandaLog.length && !days.length && !raceHistory.length) {
+      setConfigNote('Nothing to export yet: no closed sessions, days or races recorded.');
+      return;
+    }
+    const payload = buildHistoryJson(tandaLog, days, raceHistory);
+    const text = JSON.stringify(payload, null, 2) + '\n';
+    const stamp = todayKey().replace(/-/g, '');
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nitrotype-history-${stamp}.json`;
+      link.style.display = 'none';
+      (document.body || document.documentElement).appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setConfigNote(`Exported JSON: ${raceHistory.length} race${raceHistory.length === 1 ? '' : 's'} saved.`);
+      log(`History exported to JSON: ${payload.races.length} races.`);
+    } catch (error) {
+      setConfigNote('The browser refused the JSON download: CSV still works.');
+      log('JSON export failed:', error);
+    }
+  }
+
   /* ==========================================================================
    * 3c. HISTORY CSV
    * ========================================================================== */
@@ -6851,6 +6886,12 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Number.isFinite(number) && number > 0 ? Math.round(number) : '';
   }
 
+  function historyCsvDuration(ms) {
+    if (!csvUsable(ms)) return '';
+    const value = Number(ms);
+    return Number.isFinite(value) && value > 0 ? (value / 1000).toFixed(1) : '';
+  }
+
   function historyCsvDeviation(wpm, target) {
     if (!csvUsable(wpm) || !csvUsable(target)) return '';
     const speed = Number(wpm);
@@ -6859,11 +6900,26 @@ All of this only aims at believable statistics. It is your call and your risk.
     return (((speed - aim) / aim) * 100).toFixed(2);
   }
 
+  function buildHistoryJson(sessions, days, races, exportedAt = Date.now()) {
+    const at = new Date(exportedAt);
+    const iso = Number.isFinite(at.getTime()) ? at.toISOString() : new Date().toISOString();
+    const clean = (list) => (Array.isArray(list) ? list : []).filter((item) => item && typeof item === 'object');
+    return {
+      schema: 'nitro-wraith-history',
+      version: 1,
+      exportedAt: iso,
+      sessions: clean(sessions),
+      days: clean(days),
+      races: clean(races).filter((race) => csvUsable(race.wpm) && Number.isFinite(Number(race.wpm))),
+    };
+  }
+
   function buildHistoryCsv(sessions, days, races) {
     const header = [
       'kind', 'at', 'races', 'wpm', 'target_wpm', 'deviation_pct', 'accuracy_pct',
       'dq', 'boxes', 'xp', 'reason', 'place', 'cash', 'nitro_words', 'nitro_chars',
       'model_wpm', 'server_wpm', 'game_wpm',
+      'duration_s', 'misses', 'typed_chars',
     ];
     const rows = [header];
 
@@ -6880,7 +6936,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         '',
         historyCsvInteger(item.xp),
         item.reason || '',
-        '', '', '', '', '', '', '',
+        '', '', '', '', '', '', '', '', '', '',
       ]);
     }
 
@@ -6899,7 +6955,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         historyCsvInteger(day.boxes),
         historyCsvInteger(day.xp),
         '',
-        '', '', '', '', '', '', '',
+        '', '', '', '', '', '', '', '', '', '',
       ]);
     }
 
@@ -6928,6 +6984,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         historyCsvNumber(race.modelWpm),
         historyCsvNumber(race.serverWpm),
         historyCsvNumber(race.gameWpm),
+        historyCsvDuration(race.ms),
+        historyCsvInteger(race.errors),
+        historyCsvInteger(race.typedChars),
       ]);
     }
 
@@ -6950,10 +7009,44 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Number.isFinite(value) && value > 0 ? value : null;
   }
 
+  // Seconds of one saved race, from the measured start and finish stamps.
+  // Older rows without a real duration return null instead of a fake zero.
+  function raceSeconds(row) {
+    if (!row) return null;
+    const ms = Number(row.ms);
+    if (!Number.isFinite(ms) || ms <= 0) return null;
+    return Math.round(ms / 100) / 10;
+  }
+
+  // One compact line for the last saved race: speed, accuracy, misses and
+  // duration. Only fields the race actually stored are printed.
+  function lastRaceReport(rows) {
+    if (!Array.isArray(rows) || !rows.length) return { row: null, text: '', parts: [] };
+    const row = rows[rows.length - 1];
+    const wpm = historyWpmNumber(row);
+    if (!row || wpm === null) return { row: null, text: '', parts: [] };
+    const parts = [`${Math.round(wpm)} wpm`];
+    const acc = Number(row.acc);
+    if (Number.isFinite(acc)) parts.push(`${Math.round(acc)}% acc`);
+    const errors = Number(row.errors);
+    if (row.errors !== null && row.errors !== undefined && row.errors !== '' && Number.isFinite(errors)) {
+      const misses = Math.max(0, Math.round(errors));
+      parts.push(`${misses} miss${misses === 1 ? '' : 'es'}`);
+    }
+    const seconds = raceSeconds(row);
+    if (seconds !== null) parts.push(`${seconds.toFixed(1)} s`);
+    const target = Number(row.target);
+    if (Number.isFinite(target) && target > 0) {
+      const delta = Math.round(wpm - target);
+      parts.push(`${delta >= 0 ? '+' : ''}${delta} vs target`);
+    }
+    return { row, text: `last race · ${parts.join(' · ')}`, parts };
+  }
+
   function historyChartSeries(rows, width = 420, height = 104, pad = 10) {
     const list = (Array.isArray(rows) ? rows : [])
       .filter(historyWpmNumber)
-      .slice(-CONFIG.historySize);
+      .slice(-Math.min(CONFIG.historySize, 10));
     const w = Math.max(120, Number(width) || 420);
     const h = Math.max(40, Number(height) || 104);
     const p = Math.max(4, Math.min(24, Number(pad) || 10));
@@ -7210,7 +7303,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       // this filter and land as a huge below-target miss.
       .filter((row) => row && historyWpmNumber(row) !== null
         && Number.isFinite(Number(row.target)) && Number(row.target) > 0)
-      .slice(-CONFIG.historySize);
+      .slice(-Math.min(CONFIG.historySize, 10));
     if (!list.length) {
       return { races: 0, onTarget: 0, below: 0, above: 0, avgDelta: 0, worstMiss: 0, streak: 0, bestStreak: 0, placed: 0, podium: 0, text: 'no target data' };
     }
@@ -17107,7 +17200,7 @@ function dayCurveAt(at = Date.now()) {
         .hist-compare-row[data-state="below"] b { color: var(--warn); }
         .hist-compare-row[data-state="above"] b { color: var(--info); }
         .hist-compare-empty { padding: 2px 0; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim-2); }
-        .hist-head, .hist-row { display: grid; grid-template-columns: 34px 34px 46px 1fr 42px; gap: 6px; align-items: center; }
+        .hist-head, .hist-row { display: grid; grid-template-columns: 32px 28px 38px 1fr 30px 38px; gap: 4px; align-items: center; }
         .hist-head { padding-bottom: 3px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: lowercase; color: var(--dim-2); }
         .hist-head span:not(:first-child), .hist-row b { text-align: right; }
         .hist-row { padding: 3px 0; border-radius: 6px; font-variant-numeric: tabular-nums; transition: background .2s ease, transform .2s ease; }
@@ -17117,6 +17210,9 @@ function dayCurveAt(at = Date.now()) {
         .hist-row:first-child b { color: var(--ink); }
         .hist-row:first-child span { color: var(--acc); }
         .hist-row .dev { font-size: 10px; color: var(--dim-2); }
+        .hist-row .acc { font-size: 10px; color: var(--dim); }
+        .hist-row:first-child .acc { color: var(--acc); }
+        .hist-report { margin-top: 5px; font: 600 9.5px/1.4 var(--font-mono); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -18154,6 +18250,7 @@ function dayCurveAt(at = Date.now()) {
       historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
+      historyReport: pick('[data-field="historyReport"]'),
       progress: pick('[data-field="progress"]'),
       finishEta: pick('[data-field="finishEta"]'),
       progFill: pick('[data-field="progfill"]'),
@@ -18711,6 +18808,8 @@ function dayCurveAt(at = Date.now()) {
           exportDiagnostics();
         } else if (chip.dataset.act === 'csv') {
           exportSessionsCsv();
+        } else if (chip.dataset.act === 'json') {
+          exportSessionsJson();
         } else if (chip.dataset.act === 'releases') {
           try { window.open(UPDATE_RELEASES_URL, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
         } else if (chip.dataset.act === 'channel') {
@@ -21708,6 +21807,15 @@ function dayCurveAt(at = Date.now()) {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
+    const reportNode = panel.refs && panel.refs.historyReport;
+    if (reportNode) {
+      const report = lastRaceReport(raceHistory);
+      reportNode.textContent = report.text;
+      reportNode.style.display = report.text ? 'block' : 'none';
+      reportNode.title = report.text
+        ? 'Last saved race: speed, accuracy, misses and duration from the measured race.'
+        : 'No saved race yet.';
+    }
     const targetNode = panel.refs && panel.refs.historyTargetSummary;
     if (targetNode) {
       const target = historyTargetSummary(raceHistory);
@@ -21762,6 +21870,10 @@ function dayCurveAt(at = Date.now()) {
       empty.className = 'hist-empty';
       empty.textContent = 'no races yet';
       box.replaceChildren(empty);
+      if (reportNode) {
+        reportNode.textContent = '';
+        reportNode.style.display = 'none';
+      }
 
       // When you clear the history, the footer cannot keep the average it had before.
       if (panel.refs.foot) {
@@ -21776,7 +21888,7 @@ function dayCurveAt(at = Date.now()) {
     // age column said nothing and the XP was lost in the report.
     const frag = ownerDoc.createDocumentFragment();
     raceHistory
-      .slice()
+      .slice(-10)
       .reverse()
       .forEach((item) => {
         // Deviation from that race's target. Green if it falls within +-2%, which is
@@ -21806,6 +21918,9 @@ function dayCurveAt(at = Date.now()) {
           Number.isFinite(xp) && xp > 0 ? '+' + Math.round(xp) + ' xp' : null,
           Number.isFinite(cash) && cash > 0 ? '+$' + Math.round(cash).toLocaleString('en-US') : null,
           accInt(item.acc) + '% acc',
+          raceSeconds(item) !== null ? raceSeconds(item).toFixed(1) + ' s' : null,
+          item.errors !== null && item.errors !== undefined && item.errors !== '' && Number.isFinite(Number(item.errors)) ? Math.max(0, Math.round(Number(item.errors))) + ' misses' : null,
+          item.typedChars !== null && item.typedChars !== undefined && item.typedChars !== '' && Number.isFinite(Number(item.typedChars)) ? Math.max(0, Math.round(Number(item.typedChars))) + ' typed' : null,
           'model ' + Math.round(Number.isFinite(model) && model > 0 ? model : item.wpm) + ' wpm',
           Number.isFinite(server) && server > 0 ? 'server ' + Math.round(server) + ' wpm (packet clock)' : null,
           nitroChars > 0 ? 'nitro ' + (nitroWords || 1) + ' word · ' + nitroChars + ' ch' : null,
@@ -21845,6 +21960,10 @@ function dayCurveAt(at = Date.now()) {
           wpmCell.append(modelCell);
         }
 
+        const accCell = ownerDoc.createElement('b');
+        accCell.className = 'acc';
+        accCell.textContent = Number.isFinite(Number(item.acc)) ? accInt(item.acc) + '%' : '—';
+
         const devCell = ownerDoc.createElement('b');
         devCell.className = 'dev';
         if (dev !== null) {
@@ -21852,14 +21971,14 @@ function dayCurveAt(at = Date.now()) {
           devCell.textContent = (dev >= 0 ? '+' : '-') + Math.round(Math.abs(dev)) + '%';
         }
 
-        row.append(timeCell, placeCell, xpCell, wpmCell, devCell);
+        row.append(timeCell, placeCell, xpCell, wpmCell, accCell, devCell);
         frag.append(row);
       });
     box.replaceChildren(frag);
 
     // Average and best of what is shown: at a glance, whether it is on trend or
     // the last race was a loose peak.
-    const stats = historyStats(raceHistory);
+    const stats = historyStats(raceHistory.slice(-10));
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {
@@ -22595,15 +22714,16 @@ function dayCurveAt(at = Date.now()) {
               </div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
-                <div class="card-h"><span class="card-t">Last 10 races</span><span class="card-s">place · xp · wpm</span></div>
-                <div class="hist">
+                <div class="card-h"><span class="card-t">Last 10 races</span><span class="card-s">place · xp · wpm · acc</span></div>
+                <div class="hist" title="The last 10 races are shown; up to 50 are kept. CSV and JSON export every saved race.">
                   <canvas class="hist-chart" data-field="historyChart" width="420" height="104" role="img" aria-label="Recent race WPM against the target"></canvas>
                   <div class="hist-chart-key" data-field="historyChartKey"><span class="is-wpm">wpm</span><span class="is-target">target</span></div>
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
-                  <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>dev</span></div>
+                  <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>acc</span><span>dev</span></div>
                   <div data-field="history"></div>
+                  <div class="hist-report" data-field="historyReport" role="status"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">
                     <span>avg <b data-field="avg">—</b></span>
                     <span>best <b data-field="best">—</b></span>
@@ -22899,7 +23019,8 @@ function dayCurveAt(at = Date.now()) {
                     <button class="act" type="button" data-act="export" title="Copy this configuration (profile, limit, sound, switches) so it can be pasted in another browser or account">copy</button>
                     <button class="act" type="button" data-act="import" title="Apply whatever config is pasted in the box below">apply</button>
                     <button class="act" type="button" data-act="report" title="Copy a diagnostic report (version, profile, counters, last races, recent notices, flight recorder, environment) to paste when something is off">report</button>
-                    <button class="act" type="button" data-act="csv" title="Download the history as a CSV: closed sessions, daily totals and one row per race (WPM, target, deviation, accuracy, place, XP, cash, nitro)">csv</button>
+                    <button class="act" type="button" data-act="csv" title="Download the history as a CSV: closed sessions, daily totals and one row per race (WPM, target, deviation, accuracy, place, XP, cash, nitro, duration and misses)">csv</button>
+                    <button class="act" type="button" data-act="json" title="Download the saved sessions, days and races as JSON for backup or another tool">json</button>
                     <button class="act" type="button" data-act="releases" title="Open the GitHub release history to install a previous version if the newest one misbehaves">versions</button>
                     <button class="act" type="button" data-act="channel" title="${CHANNEL === 'canary' ? 'Download the stable release and go back to the normal channel' : 'Install the canary test build; it updates itself from the canary release and never changes the stable one'}">${CHANNEL === 'canary' ? 'stable' : 'canary'}</button>
                   </div>

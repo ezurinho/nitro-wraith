@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.298 — 2026-12-16
+
+- Race detail: each saved race now keeps its measured duration (`ms`), mistakes (`errors`) and typed characters (`typedChars`). The Last 10 races table adds a visible accuracy column, and the last-race line under it prints speed, accuracy, misses, seconds and the gap against the race target.
+- History keeps 50 races instead of 10 (the chart, target summary and hit rate still read only the last 10). CSV export appends `duration_s`, `misses` and `typed_chars`; a new `json` button in TUNE tools downloads sessions, days and races as JSON (`schema: nitro-wraith-history`, version 1).
+- Tests: new `tests/unit/race-stats.test.js` plus updated history CSV expectations; the live harness now checks the accuracy column, the last-race report and both CSV and JSON downloads. Research notes in `docs/ROUND63.md`.
+
 ## 8.14.297 — 2026-12-16
 
 - Daily time budget: the TUNE Daily budget card adds a `min/day` row and slider (`autoTyperDailyMinuteLimit`; free, 30m, 1h, 1h 30m, 2h). It counts the measured race typing time of the day, saved as `raceMs` in the day summary, and closes the day like the other daily caps when it is reached: the queue stops with `daily time limit Nm`, Resume/Alt+A waits for tomorrow, the Live card shows the used and remaining minutes and the garage budget row lists them too. Each measured race row keeps its own `raceMs` as well. Off by default.
@@ -7,7 +13,6 @@
 - The diagnostic report gains a `daily` block (races, XP, time minutes, the three caps, hits, goal and stop-at-goal), so "why did the queue stop today" is answerable from the report alone.
 - The Theme card now marks Carbon as the default dark skin and Paper as opt-in, matching the real default.
 - Add the round 69 unit test `tests/unit/daily-time.test.js` for the pure time math, the day summary, `configInt`, the limits reader and the shipped wiring; research notes in `docs/ROUND62.md`.
-
 ## 8.14.296 — 2026-12-16
 
 - Stop at daily goal: the TUNE Daily budget card adds an opt-in switch (`ntQueue:goalStop`). When it is on, reaching today's measured race goal closes the day exactly like a daily budget hit: the queue stops, the context banner shows `Session complete` with `daily goal N races`, Resume/Alt+A waits for tomorrow and the close log names the reason. The garage goal row shows `stop` while it is on and Shift+click toggles the same flag. Off by default, so the goal stays a target on the wall.

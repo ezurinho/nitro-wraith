@@ -89,6 +89,7 @@
       historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
+      historyReport: pick('[data-field="historyReport"]'),
       progress: pick('[data-field="progress"]'),
       finishEta: pick('[data-field="finishEta"]'),
       progFill: pick('[data-field="progfill"]'),

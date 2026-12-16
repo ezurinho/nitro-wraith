@@ -166,6 +166,8 @@
     const shownWpm = siteWpm === null ? engineWpm : siteWpm;
     const shownAcc = siteAccuracy === null ? engineAcc : siteAccuracy;
     const target = raceWpm();
+    const raceErrors = Math.max(0, Math.round(Number(session.errors) || 0));
+    const raceTyped = Math.max(0, Math.round((Number(session.chars) || 0) - (Number(session.nitroChars) || 0)));
 
     raceHistory.push({
       wpm: Math.round(shownWpm * 10) / 10,
@@ -191,6 +193,10 @@
       // Race typing time, capped by the same rule as the pace log: the daily
       // minutes budget and the history chart can share one sample.
       raceMs: raceTimeMs(session.startedAt, session.endedAt),
+      // Per-race detail for the history table and the JSON export.
+      ms: raceTimeMs(session.startedAt, session.endedAt) || null,
+      errors: raceErrors,
+      typedChars: raceTyped,
       at: Date.now(),
     });
 
@@ -1026,6 +1032,35 @@
     } catch (error) {
       setConfigNote('The browser refused the download: the numbers are still in Alt+H.');
       log('CSV export failed:', error);
+    }
+  }
+
+  // Race data also exports as JSON so another tool or a backup can read the
+  // exact rows without parsing CSV. The payload uses saved data only.
+  function exportSessionsJson() {
+    const days = dayHistoryRead();
+    if (!tandaLog.length && !days.length && !raceHistory.length) {
+      setConfigNote('Nothing to export yet: no closed sessions, days or races recorded.');
+      return;
+    }
+    const payload = buildHistoryJson(tandaLog, days, raceHistory);
+    const text = JSON.stringify(payload, null, 2) + '\n';
+    const stamp = todayKey().replace(/-/g, '');
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nitrotype-history-${stamp}.json`;
+      link.style.display = 'none';
+      (document.body || document.documentElement).appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setConfigNote(`Exported JSON: ${raceHistory.length} race${raceHistory.length === 1 ? '' : 's'} saved.`);
+      log(`History exported to JSON: ${payload.races.length} races.`);
+    } catch (error) {
+      setConfigNote('The browser refused the JSON download: CSV still works.');
+      log('JSON export failed:', error);
     }
   }
 
