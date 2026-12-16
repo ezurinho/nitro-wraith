@@ -321,6 +321,15 @@
     };
   }
 
+  // Opt-in stop: when today's measured races reach the goal, the day counts as
+  // spent, the same as a daily budget hit. Without the switch the goal is only
+  // a target on the wall.
+  function goalStopHit(day, goalRaces, stopOn) {
+    if (stopOn !== true) return false;
+    const goal = goalProgressFor(day, goalRaces);
+    return goal.on && goal.done;
+  }
+
   // The goal changes from its own row: one click moves to the next step
   // (off, 5, 10, 15, 20, 25, off). An odd value jumps to the next step; past
   // the end of the list the goal turns off.

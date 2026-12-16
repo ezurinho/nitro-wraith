@@ -42,6 +42,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Last session recap after a stop or limit: races, average WPM, accuracy, XP, best race, time and a `copy recap` button.
 - TUNE dry run: simulates local sample text with the real pacer and accuracy schedule; it never opens a race or changes the session.
 - Today goal note shows the races left and an estimate in minutes from the measured race cycle.
+- Stop at daily goal: an opt-in TUNE switch closes the day when today's race goal is reached, shows `Session complete` with the goal reason, and waits for tomorrow; Shift+click on the garage goal row toggles it and marks it `stop`.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 
 ## Run from source

@@ -271,3 +271,11 @@ the doctor text.
    During a race the row says `wait for the race to end`.
 6. The unit test `tests/unit/session-extras.test.js` covers the strip split,
    the recap line, the goal forecast and the dry run against the real pacer.
+
+## Round 67 (8.14.295)
+
+1. Open TUNE -> Daily budget. Set a daily goal (for example 5 races) and turn on the `stop at goal` switch. The switch saves `ntQueue:goalStop=1`; Shift+click the garage goal row toggles the same flag and appends `· stop` while it is on.
+2. With today's measured races at or above the goal, the context banner reads `Session complete` with `daily goal N races` as the reason; Resume/Alt+A stays closed until tomorrow. With the switch off the same day keeps the queue ready and the goal stays a target.
+3. `npm run rgb:proof` runs headless Chrome only: two captures 3.2 s apart on the rgb skin, a page reload, and two more captures 3.2 s apart. It fails on a frozen hue, a lost rgb skin, a transparent title or duplicate PNGs, and checks changed pixels in both pairs.
+4. Evidence: `docs/renders/rgb-proof-t0.png`, `rgb-proof-t1.png`, `rgb-proof-t2-after-restart.png` and `rgb-proof-t3-after-restart.png`; readings and hashes in `docs/RGB-EVIDENCE.md`.
+5. `node tests/unit/goal-stop.test.js` covers the opt-in decision, the saved bit, the limit reasons and the shipped wiring; `npm test`, `npm run test:live` and `npm run visual` are green.
