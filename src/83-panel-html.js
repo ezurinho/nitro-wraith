@@ -239,6 +239,15 @@
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
+                  <div class="vsavg" data-field="historyVs" hidden>
+                    <div class="vsavg-head">
+                      <span class="vsavg-title">last races vs average</span>
+                      <button class="act vsavg-export" type="button" data-field="historyVsExport" disabled title="Download the last races versus your average comparison as JSON">export</button>
+                    </div>
+                    <div class="vsavg-chart" data-field="historyVsChart" role="img" aria-label="Last races WPM against your average"></div>
+                    <div class="vsavg-rows" data-field="historyVsRows"></div>
+                    <div class="vsavg-summary" data-field="historyVsSummary" role="status"></div>
+                  </div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>acc</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-report" data-field="historyReport" role="status"></div>

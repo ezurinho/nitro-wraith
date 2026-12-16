@@ -3381,6 +3381,99 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && /14\.9 s/.test(historyCard.title) && /3 misses/.test(historyCard.title),
     historyCard);
 
+  // Last races against the average: five slower earlier races and five faster
+  // recent races. The card paints the bars, the average line, three metric rows
+  // and the export downloads the same comparison as JSON.
+  const vsAverage = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const now = Date.now();
+    const prior = Array.from({ length: 5 }, (_, i) => ({
+      wpm: 100, acc: 95, errors: 4, target: 100, at: now - (10 - i) * 60000,
+    }));
+    const recent = [
+      { wpm: 108, acc: 97, errors: 2 },
+      { wpm: 110, acc: 98, errors: 1 },
+      { wpm: 112, acc: 98, errors: 2 },
+      { wpm: 109, acc: 98, errors: 1 },
+      { wpm: 111, acc: 99, errors: 1 },
+    ].map((row, i) => ({ ...row, target: 110, at: now - (5 - i) * 60000 }));
+    d.seedHistory(prior.concat(recent));
+    const wrap = shadow.querySelector('[data-field="historyVs"]');
+    const chart = shadow.querySelector('[data-field="historyVsChart"]');
+    const rows = [...shadow.querySelectorAll('.vsavg-row')].map((row) => ({
+      metric: row.dataset.metric, tone: row.dataset.tone, text: row.textContent,
+    }));
+    const summary = shadow.querySelector('[data-field="historyVsSummary"]');
+    const exportBtn = shadow.querySelector('[data-field="historyVsExport"]');
+    const painted = {
+      hidden: wrap.hidden,
+      bars: chart.querySelectorAll('.vsavg-bar').length,
+      avgLine: Boolean(chart.querySelector('.vsavg-avg')),
+      aria: chart.getAttribute('aria-label'),
+      rows,
+      summary: summary.textContent,
+      disabled: exportBtn.disabled,
+    };
+
+    let captured = null;
+    let name = '';
+    const realCreate = w.URL.createObjectURL;
+    const realClick = w.HTMLAnchorElement.prototype.click;
+    w.URL.createObjectURL = function (blob) { captured = blob; return 'blob:captured'; };
+    w.HTMLAnchorElement.prototype.click = function () { name = this.download || ''; };
+    let exported = null;
+    let note = '';
+    try {
+      exportBtn.click();
+      if (captured) exported = await captured.text();
+      note = shadow.querySelector('[data-field="cfgNote"]').textContent;
+    } finally {
+      w.URL.createObjectURL = realCreate;
+      w.HTMLAnchorElement.prototype.click = realClick;
+    }
+    d.seedHistory([]);
+    const empty = {
+      hidden: wrap.hidden,
+      disabled: exportBtn.disabled,
+      bars: chart.querySelectorAll('.vsavg-bar').length,
+    };
+    return { painted, exported, name, note, empty };
+  })()`, true);
+  let vsPayload = null;
+  try { vsPayload = JSON.parse(vsAverage.exported || '{}'); } catch { vsPayload = null; }
+  check('last races vs average paints five bars, the average line and three metric rows',
+    vsAverage.painted.hidden === false
+      && vsAverage.painted.bars === 5 && vsAverage.painted.avgLine
+      && /Last 5 races WPM against your average of 100 WPM/.test(vsAverage.painted.aria || '')
+      && vsAverage.painted.rows.length === 3
+      && vsAverage.painted.rows[0].metric === 'wpm'
+      && vsAverage.painted.rows[0].tone === 'good'
+      && /110 \/ 100/.test(vsAverage.painted.rows[0].text)
+      && /\+10/.test(vsAverage.painted.rows[0].text)
+      && vsAverage.painted.rows[1].metric === 'acc'
+      && /98% \/ 95%/.test(vsAverage.painted.rows[1].text)
+      && vsAverage.painted.rows[2].metric === 'misses'
+      && vsAverage.painted.rows[2].tone === 'good'
+      && /1\.4 \/ 4\.0/.test(vsAverage.painted.rows[2].text)
+      && /-2\.6/.test(vsAverage.painted.rows[2].text)
+      && /^vs avg 100 wpm \(5 prior\) · \+10 wpm · \+3% acc · -2\.6 misses$/.test(vsAverage.painted.summary || '')
+      && vsAverage.painted.disabled === false,
+    vsAverage.painted);
+  check('the compare export downloads the same comparison as JSON',
+    vsPayload && vsPayload.schema === 'nitro-wraith-compare' && vsPayload.version === 1
+      && vsPayload.baseline.races === 5 && vsPayload.baseline.avgWpm === 100
+      && vsPayload.recent.races === 5 && vsPayload.recent.avgWpm === 110
+      && vsPayload.delta.wpm === 10 && vsPayload.delta.acc === 3 && vsPayload.delta.errors === -2.6
+      && vsPayload.races.length === 5 && vsPayload.races[0].wpm === 108
+      && /\.json$/.test(vsAverage.name || '') && /nitrotype-compare-/.test(vsAverage.name || '')
+      && /Exported compare JSON/.test(vsAverage.note || ''),
+    vsPayload ? { schema: vsPayload.schema, delta: vsPayload.delta, name: vsAverage.name, note: vsAverage.note } : vsAverage.exported);
+  check('an empty history hides the comparison and disables its export',
+    vsAverage.empty.hidden === true && vsAverage.empty.disabled === true && vsAverage.empty.bars === 0,
+    vsAverage.empty);
+
   // The race cap no longer offers 20: 25 is where the session bonus comes in
   // to its 250 XP ceiling. The first click from free has to land there.
   const limitStep = await cdp.evaluate(`(() => {

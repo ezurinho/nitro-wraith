@@ -11,10 +11,91 @@
     return hit;
   }
 
+  // Last races against the average of the earlier races: flat WPM bars with a
+  // dashed average line, one row per metric and the export button. Built with
+  // text nodes from saved rows; an empty or one-race history hides the block.
+  function paintHistoryVsAverage() {
+    const wrap = panel.refs && panel.refs.historyVs;
+    if (!wrap) return null;
+    const cmp = historyVsAverage(raceHistory, 5);
+    const exportBtn = panel.refs.historyVsExport;
+    if (!cmp.races) {
+      wrap.hidden = true;
+      if (exportBtn) exportBtn.disabled = true;
+      if (panel.refs.historyVsChart) panel.refs.historyVsChart.replaceChildren();
+      if (panel.refs.historyVsRows) panel.refs.historyVsRows.replaceChildren();
+      if (panel.refs.historyVsSummary) panel.refs.historyVsSummary.textContent = '';
+      return cmp;
+    }
+    wrap.hidden = false;
+    if (exportBtn) exportBtn.disabled = false;
+    const owner = wrap.ownerDocument;
+
+    const chart = panel.refs.historyVsChart;
+    if (chart) {
+      chart.setAttribute('aria-label',
+        `Last ${cmp.races} races WPM against your average of ${Math.round(cmp.avgWpm)} WPM: `
+        + cmp.rows.map((row) => Math.round(row.wpm)).join(', '));
+      const nodes = cmp.chart.bars.map((bar) => {
+        const el = owner.createElement('div');
+        el.className = 'vsavg-bar';
+        el.dataset.tone = bar.tone;
+        el.style.transform = `scaleY(${(bar.pct / 100).toFixed(3)})`;
+        const delta = bar.deltaWpm;
+        el.title = `${Math.round(bar.wpm)} wpm · ${delta > 0 ? '+' : ''}${delta.toFixed(1)} vs avg`;
+        return el;
+      });
+      const avg = owner.createElement('div');
+      avg.className = 'vsavg-avg';
+      avg.style.bottom = cmp.chart.avgPct.toFixed(1) + '%';
+      avg.title = `average ${Math.round(cmp.avgWpm)} wpm on ${cmp.baselineRaces} prior race${cmp.baselineRaces === 1 ? '' : 's'}`;
+      nodes.push(avg);
+      chart.replaceChildren(...nodes);
+    }
+
+    const rowsBox = panel.refs.historyVsRows;
+    if (rowsBox) {
+      const rows = [];
+      const addRow = (metric, recentText, priorText, deltaText, tone, hint) => {
+        const row = owner.createElement('div');
+        row.className = 'vsavg-row';
+        row.dataset.metric = metric;
+        row.dataset.tone = tone;
+        row.title = hint;
+        const label = owner.createElement('span');
+        label.textContent = metric;
+        const values = owner.createElement('b');
+        values.textContent = `${recentText} / ${priorText}`;
+        const delta = owner.createElement('i');
+        delta.textContent = deltaText;
+        row.append(label, values, delta);
+        rows.push(row);
+      };
+      const signed = (value, digits = 0) => `${value > 0 ? '+' : ''}${digits ? value.toFixed(digits) : Math.round(value)}`;
+      const hint = `Last ${cmp.races} race${cmp.races === 1 ? '' : 's'} average vs ${cmp.baselineRaces} earlier race${cmp.baselineRaces === 1 ? '' : 's'} average.`;
+      addRow('wpm', String(Math.round(cmp.recentAvgWpm)), String(Math.round(cmp.avgWpm)), signed(cmp.deltaWpm), cmp.toneWpm, hint);
+      if (cmp.deltaAcc !== null) {
+        addRow('acc', `${Math.round(cmp.recentAvgAcc)}%`, `${Math.round(cmp.avgAcc)}%`, `${signed(cmp.deltaAcc)}%`, cmp.toneAcc, hint);
+      }
+      if (cmp.deltaErrors !== null) {
+        addRow('misses', cmp.recentAvgErrors.toFixed(1), cmp.avgErrors.toFixed(1), signed(cmp.deltaErrors, 1), cmp.toneErrors, `${hint} Lower misses is better.`);
+      }
+      rowsBox.replaceChildren(...rows);
+    }
+
+    const summary = panel.refs.historyVsSummary;
+    if (summary) {
+      summary.textContent = cmp.text;
+      summary.title = `Last ${cmp.races} measured race${cmp.races === 1 ? '' : 's'} against the average of the ${cmp.baselineRaces} earlier race${cmp.baselineRaces === 1 ? '' : 's'}.`;
+    }
+    return cmp;
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
+    paintHistoryVsAverage();
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);

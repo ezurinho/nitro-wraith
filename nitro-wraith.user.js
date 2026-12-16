@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.299
+// @version      8.14.300
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.299';
+  const VERSION = '8.14.300';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6841,6 +6841,36 @@ All of this only aims at believable statistics. It is your call and your risk.
     }
   }
 
+  // Last races against the average of the earlier races, as a JSON file. The
+  // panel card shows the same numbers; this export keeps the recent rows and
+  // the baseline aggregates so another tool can read the comparison.
+  function exportCompareJson() {
+    const payload = compareExport(raceHistory);
+    if (!payload) {
+      setConfigNote('Nothing to compare yet: save at least two measured races.');
+      log('Compare export: fewer than two measured races.');
+      return;
+    }
+    const text = JSON.stringify(payload, null, 2) + '\n';
+    const stamp = todayKey().replace(/-/g, '');
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nitrotype-compare-${stamp}.json`;
+      link.style.display = 'none';
+      (document.body || document.documentElement).appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setConfigNote(`Exported compare JSON: last ${payload.recent.races} race${payload.recent.races === 1 ? '' : 's'} vs ${payload.baseline.races} prior.`);
+      log(`Compare exported to JSON: ${payload.recent.races} recent races vs ${payload.baseline.races} prior.`);
+    } catch (error) {
+      setConfigNote('The browser refused the compare download: the numbers are still in LOG.');
+      log('Compare export failed:', error);
+    }
+  }
+
   // The 7-day recap line copied to the clipboard, the same shape as the last
   // session recap. It is built from the saved days and races, so it answers
   // with what was measured and nothing else.
@@ -7699,6 +7729,165 @@ All of this only aims at believable statistics. It is your call and your risk.
       best: best > 0 ? Math.round(best) : null,
       bestDay: bestDay || null,
       text: parts.length ? `week · ${parts.join(' · ')}` : '',
+    };
+  }
+
+  // Last races against the average of the earlier races: WPM, accuracy and
+  // misses in one comparison. The recent window takes at most `limit` measured
+  // races and always leaves at least one earlier race for the baseline, so a
+  // small history never compares the races with themselves. Rows without a real
+  // WPM stay out; accuracy and misses are averaged only where they exist.
+  function historyVsAverage(rows, limit = 5) {
+    const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 5)));
+    const measured = (Array.isArray(rows) ? rows : []).filter((row) => historyWpmNumber(row) !== null);
+    const empty = {
+      races: 0, total: measured.length, baselineRaces: 0, rows: [], avgWpm: null, recentAvgWpm: null,
+      deltaWpm: null, avgAcc: null, recentAvgAcc: null, deltaAcc: null,
+      avgErrors: null, recentAvgErrors: null, deltaErrors: null, chart: { avgPct: 0, bars: [] }, text: '',
+    };
+    if (measured.length < 2) return empty;
+
+    // Never let the recent window outnumber the baseline: with six races the
+    // comparison is three against three, not five against one.
+    const recentCount = Math.min(cap, Math.max(1, Math.floor(measured.length / 2)));
+    const recentRows = measured.slice(-recentCount);
+    const priorRows = measured.slice(0, measured.length - recentCount);
+    const round1 = (value) => Math.round(value * 10) / 10;
+    const accOf = (row) => {
+      const raw = row.acc;
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+      const value = Number(raw);
+      return Number.isFinite(value) && value > 0 && value <= 100 ? value : null;
+    };
+    const errorsOf = (row) => {
+      const raw = row.errors;
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+      const value = Number(raw);
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    };
+    const meanOf = (list, pick) => {
+      let sum = 0;
+      let count = 0;
+      for (const row of list) {
+        const value = pick(row);
+        if (value !== null) {
+          sum += value;
+          count += 1;
+        }
+      }
+      return count ? sum / count : null;
+    };
+
+    const baseWpmRaw = meanOf(priorRows, (row) => historyWpmNumber(row));
+    const recentWpmRaw = meanOf(recentRows, (row) => historyWpmNumber(row));
+    const baseAccRaw = meanOf(priorRows, accOf);
+    const recentAccRaw = meanOf(recentRows, accOf);
+    const baseErrRaw = meanOf(priorRows, errorsOf);
+    const recentErrRaw = meanOf(recentRows, errorsOf);
+
+    const avgWpm = round1(baseWpmRaw);
+    const recentAvgWpm = round1(recentWpmRaw);
+    const deltaWpm = round1(recentWpmRaw - baseWpmRaw);
+    const avgAcc = baseAccRaw === null ? null : round1(baseAccRaw);
+    const recentAvgAcc = recentAccRaw === null ? null : round1(recentAccRaw);
+    const deltaAcc = baseAccRaw === null || recentAccRaw === null ? null : round1(recentAccRaw - baseAccRaw);
+    const avgErrors = baseErrRaw === null ? null : round1(baseErrRaw);
+    const recentAvgErrors = recentErrRaw === null ? null : round1(recentErrRaw);
+    const deltaErrors = baseErrRaw === null || recentErrRaw === null ? null : round1(recentErrRaw - baseErrRaw);
+
+    const toneWpm = deltaWpm >= 1 ? 'good' : deltaWpm <= -1 ? 'bad' : 'even';
+    const toneAcc = deltaAcc === null ? 'even' : deltaAcc >= 0.5 ? 'good' : deltaAcc <= -0.5 ? 'bad' : 'even';
+    const toneErrors = deltaErrors === null ? 'even' : deltaErrors <= -0.05 ? 'good' : deltaErrors >= 0.05 ? 'bad' : 'even';
+
+    const rowsOut = recentRows.map((row) => {
+      const wpm = historyWpmNumber(row);
+      const delta = round1(wpm - baseWpmRaw);
+      const acc = accOf(row);
+      const accDelta = acc === null || baseAccRaw === null ? null : round1(acc - baseAccRaw);
+      const errors = errorsOf(row);
+      const errorsDelta = errors === null || baseErrRaw === null ? null : round1(errors - baseErrRaw);
+      return {
+        at: Number.isFinite(Number(row.at)) ? Number(row.at) : null,
+        wpm,
+        acc,
+        errors,
+        deltaWpm: delta,
+        deltaAcc: accDelta,
+        deltaErrors: errorsDelta,
+        tone: delta >= 1 ? 'good' : delta <= -1 ? 'bad' : 'even',
+      };
+    });
+
+    // Chart scale: the recent WPM bars plus the baseline average. A small pad
+    // keeps the average line and the tallest bar away from the edges.
+    const values = rowsOut.map((row) => row.wpm).concat([baseWpmRaw]);
+    let low = Math.min(...values);
+    let high = Math.max(...values);
+    const pad = Math.max(3, (high - low) * 0.15);
+    low = Math.max(0, low - pad);
+    high += pad;
+    const span = high - low || 1;
+    const chart = {
+      avgPct: Math.max(0, Math.min(100, ((baseWpmRaw - low) / span) * 100)),
+      bars: rowsOut.map((row) => ({
+        wpm: row.wpm,
+        pct: Math.max(2, Math.min(100, ((row.wpm - low) / span) * 100)),
+        deltaWpm: row.deltaWpm,
+        tone: row.tone,
+      })),
+    };
+
+    const signed = (value, digits = 0) => `${value > 0 ? '+' : ''}${digits ? value.toFixed(digits) : Math.round(value)}`;
+    const bits = [`${signed(deltaWpm)} wpm`];
+    if (deltaAcc !== null) bits.push(`${signed(deltaAcc)}% acc`);
+    if (deltaErrors !== null) bits.push(`${signed(deltaErrors, 1)} misses`);
+    const text = `vs avg ${Math.round(avgWpm)} wpm (${priorRows.length} prior) · ${bits.join(' · ')}`;
+
+    return {
+      races: recentRows.length,
+      total: measured.length,
+      baselineRaces: priorRows.length,
+      rows: rowsOut,
+      avgWpm,
+      recentAvgWpm,
+      deltaWpm,
+      toneWpm,
+      avgAcc,
+      recentAvgAcc,
+      deltaAcc,
+      toneAcc,
+      avgErrors,
+      recentAvgErrors,
+      deltaErrors,
+      toneErrors,
+      chart,
+      text,
+    };
+  }
+
+  // Downloadable snapshot of the comparison above. Same schema check as the
+  // history export: the payload is saved data only, never invented values.
+  function compareExport(rows, at = Date.now(), limit = 5) {
+    const cmp = historyVsAverage(rows, limit);
+    if (!cmp.races) return null;
+    return {
+      schema: 'nitro-wraith-compare',
+      version: 1,
+      generatedAt: new Date(at).toISOString(),
+      limit,
+      measuredRaces: cmp.total,
+      baseline: { races: cmp.baselineRaces, avgWpm: cmp.avgWpm, avgAcc: cmp.avgAcc, avgErrors: cmp.avgErrors },
+      recent: { races: cmp.races, avgWpm: cmp.recentAvgWpm, avgAcc: cmp.recentAvgAcc, avgErrors: cmp.recentAvgErrors },
+      delta: { wpm: cmp.deltaWpm, acc: cmp.deltaAcc, errors: cmp.deltaErrors },
+      races: cmp.rows.map((row) => ({
+        at: row.at,
+        wpm: row.wpm,
+        acc: row.acc,
+        errors: row.errors,
+        deltaWpm: row.deltaWpm,
+        deltaAcc: row.deltaAcc,
+        deltaErrors: row.deltaErrors,
+      })),
     };
   }
 /* =============================================================================
@@ -17614,6 +17803,26 @@ function dayCurveAt(at = Date.now()) {
         .hist-empty { padding-top: 2px; font: italic 500 10px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--acc) 14%, transparent); font: 700 9px/1.4 var(--font-ui); letter-spacing: .13em; text-transform: lowercase; color: var(--dim); }
         .hist-foot b { font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--acc-2); }
+        /* Last races against the average: flat bars, dashed average line and
+           three metric rows. Short height/opacity transitions only; the global
+           reduced-motion rule turns them off. */
+        .vsavg { margin: 4px 0 7px; padding-top: 6px; border-top: 1px dashed var(--line); }
+        .vsavg[hidden] { display: none !important; }
+        .vsavg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+        .vsavg-title { font: 700 9.5px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: lowercase; color: var(--dim); }
+        .vsavg-export { flex: 0 0 auto; width: auto; padding: 4px 9px; }
+        .vsavg-chart { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; padding: 0 2px 1px; border-bottom: 1px solid var(--line); }
+        .vsavg-bar { flex: 1 1 0; height: 100%; transform-origin: bottom; border-radius: 3px 3px 0 0; background: var(--dim-2); opacity: .75; transition: transform .18s ease, opacity .18s ease; }
+        .vsavg-bar[data-tone="good"] { background: var(--acc); opacity: 1; }
+        .vsavg-bar[data-tone="bad"] { background: var(--warn); opacity: .9; }
+        .vsavg-avg { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-2); opacity: .55; pointer-events: none; }
+        .vsavg-rows { display: grid; gap: 1px; margin: 4px 0 3px; }
+        .vsavg-row { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 6px; font: 600 9.5px/1.5 var(--font-mono); color: var(--dim); }
+        .vsavg-row b { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+        .vsavg-row i { font-style: normal; font-weight: 700; color: var(--dim); white-space: nowrap; }
+        .vsavg-row[data-tone="good"] i { color: var(--acc); }
+        .vsavg-row[data-tone="bad"] i { color: var(--warn); }
+        .vsavg-summary { font: 500 9.5px/1.45 var(--font-ui); color: var(--dim-2); overflow-wrap: anywhere; }
 
         /* ---------- log lists ------------------------------------------------ */
         .log-toolbar { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }
@@ -18631,6 +18840,11 @@ function dayCurveAt(at = Date.now()) {
       historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
+      historyVs: pick('[data-field="historyVs"]'),
+      historyVsChart: pick('[data-field="historyVsChart"]'),
+      historyVsRows: pick('[data-field="historyVsRows"]'),
+      historyVsSummary: pick('[data-field="historyVsSummary"]'),
+      historyVsExport: pick('[data-field="historyVsExport"]'),
       historyReport: pick('[data-field="historyReport"]'),
       progress: pick('[data-field="progress"]'),
       finishEta: pick('[data-field="finishEta"]'),
@@ -19237,6 +19451,14 @@ function dayCurveAt(at = Date.now()) {
         event.stopPropagation();
         copyWeekRecap();
         panel.refs.weekCopy.focus();
+      });
+    }
+
+    if (panel.refs.historyVsExport) {
+      panel.refs.historyVsExport.addEventListener('click', (event) => {
+        event.stopPropagation();
+        exportCompareJson();
+        panel.refs.historyVsExport.focus();
       });
     }
 
@@ -22206,10 +22428,91 @@ function dayCurveAt(at = Date.now()) {
     return hit;
   }
 
+  // Last races against the average of the earlier races: flat WPM bars with a
+  // dashed average line, one row per metric and the export button. Built with
+  // text nodes from saved rows; an empty or one-race history hides the block.
+  function paintHistoryVsAverage() {
+    const wrap = panel.refs && panel.refs.historyVs;
+    if (!wrap) return null;
+    const cmp = historyVsAverage(raceHistory, 5);
+    const exportBtn = panel.refs.historyVsExport;
+    if (!cmp.races) {
+      wrap.hidden = true;
+      if (exportBtn) exportBtn.disabled = true;
+      if (panel.refs.historyVsChart) panel.refs.historyVsChart.replaceChildren();
+      if (panel.refs.historyVsRows) panel.refs.historyVsRows.replaceChildren();
+      if (panel.refs.historyVsSummary) panel.refs.historyVsSummary.textContent = '';
+      return cmp;
+    }
+    wrap.hidden = false;
+    if (exportBtn) exportBtn.disabled = false;
+    const owner = wrap.ownerDocument;
+
+    const chart = panel.refs.historyVsChart;
+    if (chart) {
+      chart.setAttribute('aria-label',
+        `Last ${cmp.races} races WPM against your average of ${Math.round(cmp.avgWpm)} WPM: `
+        + cmp.rows.map((row) => Math.round(row.wpm)).join(', '));
+      const nodes = cmp.chart.bars.map((bar) => {
+        const el = owner.createElement('div');
+        el.className = 'vsavg-bar';
+        el.dataset.tone = bar.tone;
+        el.style.transform = `scaleY(${(bar.pct / 100).toFixed(3)})`;
+        const delta = bar.deltaWpm;
+        el.title = `${Math.round(bar.wpm)} wpm · ${delta > 0 ? '+' : ''}${delta.toFixed(1)} vs avg`;
+        return el;
+      });
+      const avg = owner.createElement('div');
+      avg.className = 'vsavg-avg';
+      avg.style.bottom = cmp.chart.avgPct.toFixed(1) + '%';
+      avg.title = `average ${Math.round(cmp.avgWpm)} wpm on ${cmp.baselineRaces} prior race${cmp.baselineRaces === 1 ? '' : 's'}`;
+      nodes.push(avg);
+      chart.replaceChildren(...nodes);
+    }
+
+    const rowsBox = panel.refs.historyVsRows;
+    if (rowsBox) {
+      const rows = [];
+      const addRow = (metric, recentText, priorText, deltaText, tone, hint) => {
+        const row = owner.createElement('div');
+        row.className = 'vsavg-row';
+        row.dataset.metric = metric;
+        row.dataset.tone = tone;
+        row.title = hint;
+        const label = owner.createElement('span');
+        label.textContent = metric;
+        const values = owner.createElement('b');
+        values.textContent = `${recentText} / ${priorText}`;
+        const delta = owner.createElement('i');
+        delta.textContent = deltaText;
+        row.append(label, values, delta);
+        rows.push(row);
+      };
+      const signed = (value, digits = 0) => `${value > 0 ? '+' : ''}${digits ? value.toFixed(digits) : Math.round(value)}`;
+      const hint = `Last ${cmp.races} race${cmp.races === 1 ? '' : 's'} average vs ${cmp.baselineRaces} earlier race${cmp.baselineRaces === 1 ? '' : 's'} average.`;
+      addRow('wpm', String(Math.round(cmp.recentAvgWpm)), String(Math.round(cmp.avgWpm)), signed(cmp.deltaWpm), cmp.toneWpm, hint);
+      if (cmp.deltaAcc !== null) {
+        addRow('acc', `${Math.round(cmp.recentAvgAcc)}%`, `${Math.round(cmp.avgAcc)}%`, `${signed(cmp.deltaAcc)}%`, cmp.toneAcc, hint);
+      }
+      if (cmp.deltaErrors !== null) {
+        addRow('misses', cmp.recentAvgErrors.toFixed(1), cmp.avgErrors.toFixed(1), signed(cmp.deltaErrors, 1), cmp.toneErrors, `${hint} Lower misses is better.`);
+      }
+      rowsBox.replaceChildren(...rows);
+    }
+
+    const summary = panel.refs.historyVsSummary;
+    if (summary) {
+      summary.textContent = cmp.text;
+      summary.title = `Last ${cmp.races} measured race${cmp.races === 1 ? '' : 's'} against the average of the ${cmp.baselineRaces} earlier race${cmp.baselineRaces === 1 ? '' : 's'}.`;
+    }
+    return cmp;
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
+    paintHistoryVsAverage();
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);
@@ -23124,6 +23427,15 @@ function dayCurveAt(at = Date.now()) {
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
+                  <div class="vsavg" data-field="historyVs" hidden>
+                    <div class="vsavg-head">
+                      <span class="vsavg-title">last races vs average</span>
+                      <button class="act vsavg-export" type="button" data-field="historyVsExport" disabled title="Download the last races versus your average comparison as JSON">export</button>
+                    </div>
+                    <div class="vsavg-chart" data-field="historyVsChart" role="img" aria-label="Last races WPM against your average"></div>
+                    <div class="vsavg-rows" data-field="historyVsRows"></div>
+                    <div class="vsavg-summary" data-field="historyVsSummary" role="status"></div>
+                  </div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>acc</span><span>dev</span></div>
                   <div data-field="history"></div>
                   <div class="hist-report" data-field="historyReport" role="status"></div>

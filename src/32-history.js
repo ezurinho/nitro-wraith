@@ -1064,6 +1064,36 @@
     }
   }
 
+  // Last races against the average of the earlier races, as a JSON file. The
+  // panel card shows the same numbers; this export keeps the recent rows and
+  // the baseline aggregates so another tool can read the comparison.
+  function exportCompareJson() {
+    const payload = compareExport(raceHistory);
+    if (!payload) {
+      setConfigNote('Nothing to compare yet: save at least two measured races.');
+      log('Compare export: fewer than two measured races.');
+      return;
+    }
+    const text = JSON.stringify(payload, null, 2) + '\n';
+    const stamp = todayKey().replace(/-/g, '');
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nitrotype-compare-${stamp}.json`;
+      link.style.display = 'none';
+      (document.body || document.documentElement).appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setConfigNote(`Exported compare JSON: last ${payload.recent.races} race${payload.recent.races === 1 ? '' : 's'} vs ${payload.baseline.races} prior.`);
+      log(`Compare exported to JSON: ${payload.recent.races} recent races vs ${payload.baseline.races} prior.`);
+    } catch (error) {
+      setConfigNote('The browser refused the compare download: the numbers are still in LOG.');
+      log('Compare export failed:', error);
+    }
+  }
+
   // The 7-day recap line copied to the clipboard, the same shape as the last
   // session recap. It is built from the saved days and races, so it answers
   // with what was measured and nothing else.

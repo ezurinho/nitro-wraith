@@ -287,3 +287,10 @@ the doctor text.
 3. `copy` in TUNE -> Config now writes `dailyRaceLimit`, `dailyXpLimit`, `dailyMinuteLimit`, `dailyGoal` and `goalStop`; `apply` restores them. A pasted config with `"raceLimit": null` leaves the current limit alone instead of clearing it.
 4. `report` includes a `daily` block with the three caps, today's races, XP and race minutes, the goal and stop at goal.
 5. `node tests/unit/daily-time.test.js` covers `raceTimeMs`, the cap threshold and 80% warning, the day summary merge and parse, `configInt`, the limits reader and the shipped wiring.
+
+## Round 70 (8.14.300)
+
+1. Open LOG with at least two measured races. The Last 10 races card shows `last races vs average`: flat WPM bars for the newest window (up to five races, never more than half the saved history), a dashed line at the average of the earlier races, and rows for `wpm`, `acc` and `misses` with `recent / prior` and the signed gap. Fewer misses than the average is green; more is amber.
+2. The summary line reads `vs avg N wpm (M prior) · +X wpm · +Y% acc · -Z misses`. Rows without accuracy or misses are omitted instead of showing zeros; fewer than two measured races hides the block and disables `export`.
+3. Press `export` in the block. The browser downloads `nitrotype-compare-YYYYMMDD.json` with `schema: nitro-wraith-compare`, version 1, baseline and recent averages, deltas and the recent race rows; the config note reads `Exported compare JSON: last N races vs M prior.`
+4. `node tests/unit/history-vs-average.test.js` covers the averages, tones, missing fields, invalid rows, flat history, window split, export payload and shipped wiring. The live harness seeds five slower prior races and five faster recent races, reads the painted bars/rows/summary, captures the JSON download and checks the empty state.

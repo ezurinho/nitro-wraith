@@ -474,3 +474,162 @@
       text: parts.length ? `week · ${parts.join(' · ')}` : '',
     };
   }
+
+  // Last races against the average of the earlier races: WPM, accuracy and
+  // misses in one comparison. The recent window takes at most `limit` measured
+  // races and always leaves at least one earlier race for the baseline, so a
+  // small history never compares the races with themselves. Rows without a real
+  // WPM stay out; accuracy and misses are averaged only where they exist.
+  function historyVsAverage(rows, limit = 5) {
+    const cap = Math.max(1, Math.min(10, Math.round(Number(limit) || 5)));
+    const measured = (Array.isArray(rows) ? rows : []).filter((row) => historyWpmNumber(row) !== null);
+    const empty = {
+      races: 0, total: measured.length, baselineRaces: 0, rows: [], avgWpm: null, recentAvgWpm: null,
+      deltaWpm: null, avgAcc: null, recentAvgAcc: null, deltaAcc: null,
+      avgErrors: null, recentAvgErrors: null, deltaErrors: null, chart: { avgPct: 0, bars: [] }, text: '',
+    };
+    if (measured.length < 2) return empty;
+
+    // Never let the recent window outnumber the baseline: with six races the
+    // comparison is three against three, not five against one.
+    const recentCount = Math.min(cap, Math.max(1, Math.floor(measured.length / 2)));
+    const recentRows = measured.slice(-recentCount);
+    const priorRows = measured.slice(0, measured.length - recentCount);
+    const round1 = (value) => Math.round(value * 10) / 10;
+    const accOf = (row) => {
+      const raw = row.acc;
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+      const value = Number(raw);
+      return Number.isFinite(value) && value > 0 && value <= 100 ? value : null;
+    };
+    const errorsOf = (row) => {
+      const raw = row.errors;
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return null;
+      const value = Number(raw);
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    };
+    const meanOf = (list, pick) => {
+      let sum = 0;
+      let count = 0;
+      for (const row of list) {
+        const value = pick(row);
+        if (value !== null) {
+          sum += value;
+          count += 1;
+        }
+      }
+      return count ? sum / count : null;
+    };
+
+    const baseWpmRaw = meanOf(priorRows, (row) => historyWpmNumber(row));
+    const recentWpmRaw = meanOf(recentRows, (row) => historyWpmNumber(row));
+    const baseAccRaw = meanOf(priorRows, accOf);
+    const recentAccRaw = meanOf(recentRows, accOf);
+    const baseErrRaw = meanOf(priorRows, errorsOf);
+    const recentErrRaw = meanOf(recentRows, errorsOf);
+
+    const avgWpm = round1(baseWpmRaw);
+    const recentAvgWpm = round1(recentWpmRaw);
+    const deltaWpm = round1(recentWpmRaw - baseWpmRaw);
+    const avgAcc = baseAccRaw === null ? null : round1(baseAccRaw);
+    const recentAvgAcc = recentAccRaw === null ? null : round1(recentAccRaw);
+    const deltaAcc = baseAccRaw === null || recentAccRaw === null ? null : round1(recentAccRaw - baseAccRaw);
+    const avgErrors = baseErrRaw === null ? null : round1(baseErrRaw);
+    const recentAvgErrors = recentErrRaw === null ? null : round1(recentErrRaw);
+    const deltaErrors = baseErrRaw === null || recentErrRaw === null ? null : round1(recentErrRaw - baseErrRaw);
+
+    const toneWpm = deltaWpm >= 1 ? 'good' : deltaWpm <= -1 ? 'bad' : 'even';
+    const toneAcc = deltaAcc === null ? 'even' : deltaAcc >= 0.5 ? 'good' : deltaAcc <= -0.5 ? 'bad' : 'even';
+    const toneErrors = deltaErrors === null ? 'even' : deltaErrors <= -0.05 ? 'good' : deltaErrors >= 0.05 ? 'bad' : 'even';
+
+    const rowsOut = recentRows.map((row) => {
+      const wpm = historyWpmNumber(row);
+      const delta = round1(wpm - baseWpmRaw);
+      const acc = accOf(row);
+      const accDelta = acc === null || baseAccRaw === null ? null : round1(acc - baseAccRaw);
+      const errors = errorsOf(row);
+      const errorsDelta = errors === null || baseErrRaw === null ? null : round1(errors - baseErrRaw);
+      return {
+        at: Number.isFinite(Number(row.at)) ? Number(row.at) : null,
+        wpm,
+        acc,
+        errors,
+        deltaWpm: delta,
+        deltaAcc: accDelta,
+        deltaErrors: errorsDelta,
+        tone: delta >= 1 ? 'good' : delta <= -1 ? 'bad' : 'even',
+      };
+    });
+
+    // Chart scale: the recent WPM bars plus the baseline average. A small pad
+    // keeps the average line and the tallest bar away from the edges.
+    const values = rowsOut.map((row) => row.wpm).concat([baseWpmRaw]);
+    let low = Math.min(...values);
+    let high = Math.max(...values);
+    const pad = Math.max(3, (high - low) * 0.15);
+    low = Math.max(0, low - pad);
+    high += pad;
+    const span = high - low || 1;
+    const chart = {
+      avgPct: Math.max(0, Math.min(100, ((baseWpmRaw - low) / span) * 100)),
+      bars: rowsOut.map((row) => ({
+        wpm: row.wpm,
+        pct: Math.max(2, Math.min(100, ((row.wpm - low) / span) * 100)),
+        deltaWpm: row.deltaWpm,
+        tone: row.tone,
+      })),
+    };
+
+    const signed = (value, digits = 0) => `${value > 0 ? '+' : ''}${digits ? value.toFixed(digits) : Math.round(value)}`;
+    const bits = [`${signed(deltaWpm)} wpm`];
+    if (deltaAcc !== null) bits.push(`${signed(deltaAcc)}% acc`);
+    if (deltaErrors !== null) bits.push(`${signed(deltaErrors, 1)} misses`);
+    const text = `vs avg ${Math.round(avgWpm)} wpm (${priorRows.length} prior) · ${bits.join(' · ')}`;
+
+    return {
+      races: recentRows.length,
+      total: measured.length,
+      baselineRaces: priorRows.length,
+      rows: rowsOut,
+      avgWpm,
+      recentAvgWpm,
+      deltaWpm,
+      toneWpm,
+      avgAcc,
+      recentAvgAcc,
+      deltaAcc,
+      toneAcc,
+      avgErrors,
+      recentAvgErrors,
+      deltaErrors,
+      toneErrors,
+      chart,
+      text,
+    };
+  }
+
+  // Downloadable snapshot of the comparison above. Same schema check as the
+  // history export: the payload is saved data only, never invented values.
+  function compareExport(rows, at = Date.now(), limit = 5) {
+    const cmp = historyVsAverage(rows, limit);
+    if (!cmp.races) return null;
+    return {
+      schema: 'nitro-wraith-compare',
+      version: 1,
+      generatedAt: new Date(at).toISOString(),
+      limit,
+      measuredRaces: cmp.total,
+      baseline: { races: cmp.baselineRaces, avgWpm: cmp.avgWpm, avgAcc: cmp.avgAcc, avgErrors: cmp.avgErrors },
+      recent: { races: cmp.races, avgWpm: cmp.recentAvgWpm, avgAcc: cmp.recentAvgAcc, avgErrors: cmp.recentAvgErrors },
+      delta: { wpm: cmp.deltaWpm, acc: cmp.deltaAcc, errors: cmp.deltaErrors },
+      races: cmp.rows.map((row) => ({
+        at: row.at,
+        wpm: row.wpm,
+        acc: row.acc,
+        errors: row.errors,
+        deltaWpm: row.deltaWpm,
+        deltaAcc: row.deltaAcc,
+        deltaErrors: row.deltaErrors,
+      })),
+    };
+  }
