@@ -297,6 +297,22 @@
         : 'empty');
     }
 
+    // The 7-day recap line and its copy button. It is painted on every log
+    // pass (not inside the week signature) because a new race changes the race
+    // rows before the day summary changes.
+    if (panel.refs.weekRecap) {
+      const recap = weekRecap(week, raceHistory);
+      setText(panel.refs.weekRecap, recap.text);
+      setDisplay(panel.refs.weekRecap, Boolean(recap.text));
+      setTitle(panel.refs.weekRecap, recap.text
+        ? `Last seven local days: ${recap.text.replace(/^week · /, '')}.`
+        : 'No races in the last seven days.');
+      if (panel.refs.weekCopy) {
+        const copyDisabled = !recap.text;
+        if (panel.refs.weekCopy.disabled !== copyDisabled) panel.refs.weekCopy.disabled = copyDisabled;
+      }
+    }
+
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
       panel.noticeSig = noticeSig;
@@ -745,6 +761,25 @@
           dayOffToday: win.offToday,
           open: win.open,
           next: win.on && !win.open ? win.nextText : null,
+        };
+      })(),
+      // Saved races and days at a glance: the week recap the LOG card shows
+      // and the history store limits, without exporting the CSV.
+      history: (() => {
+        const week = weekRecap(dayHistoryRead(), raceHistory);
+        return {
+          kept: raceHistory.length,
+          limit: CONFIG.historySize,
+          races: week.races,
+          activeDays: week.activeDays,
+          xp: week.xp,
+          raceMin: Math.floor(week.raceMs / 60000),
+          avgWpm: week.avgWpm,
+          avgAcc: week.avgAcc,
+          onTarget: week.onTarget,
+          counted: week.counted,
+          best: week.best,
+          text: week.text || null,
         };
       })(),
       // The day budget and goal next to the schedule, so "why did the queue

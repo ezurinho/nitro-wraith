@@ -539,6 +539,7 @@
                     <button class="act" type="button" data-act="report" title="Copy a diagnostic report (version, profile, counters, last races, recent notices, flight recorder, environment) to paste when something is off">report</button>
                     <button class="act" type="button" data-act="csv" title="Download the history as a CSV: closed sessions, daily totals and one row per race (WPM, target, deviation, accuracy, place, XP, cash, nitro, duration and misses)">csv</button>
                     <button class="act" type="button" data-act="json" title="Download the saved sessions, days and races as JSON for backup or another tool">json</button>
+                    <button class="act" type="button" data-act="importJson" title="Restore saved races, days and sessions from a JSON history export (the json button writes it); importing the same file twice adds nothing">import json</button>
                     <button class="act" type="button" data-act="releases" title="Open the GitHub release history to install a previous version if the newest one misbehaves">versions</button>
                     <button class="act" type="button" data-act="channel" title="${CHANNEL === 'canary' ? 'Download the stable release and go back to the normal channel' : 'Install the canary test build; it updates itself from the canary release and never changes the stable one'}">${CHANNEL === 'canary' ? 'stable' : 'canary'}</button>
                   </div>
@@ -546,6 +547,7 @@
                     <div class="row up-row" data-field="upRow" title="Auto-update check: the last result, its error and when it will retry"><span>update</span><b data-field="up">—</b></div>
                     <div class="row ch-row" data-field="chRow" title="Daily Challenge popup: close it automatically. Shift+click sets a CSS selector"><span>challenge</span><b data-field="ch">on</b></div>
                   </div>
+                  <input type="file" accept=".json,application/json,text/json" data-field="historyFile" style="display:none" aria-label="Import a history JSON export">
                   <textarea class="cfg-text" data-field="cfgText" spellcheck="false" placeholder="Paste a copied config here and press apply."></textarea>
                   <div class="cfg-note" data-field="cfgNote">Pace and switches are saved on this browser and survive reloads.</div>
                 </div>
@@ -582,6 +584,10 @@
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M10 20V4M16 20v-6M22 20H2"/></svg></span>
                 <div class="card-h"><span class="card-t">Last 7 days</span><span class="card-s" data-field="weekTotal">empty</span></div>
+                <div class="week-recap" data-field="weekRecap" role="status"></div>
+                <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
+                  <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
+                </div>
                 <div class="log-list" data-field="weekList"></div>
               </div>
               <div class="card">

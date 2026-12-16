@@ -149,3 +149,144 @@
 
     return rows.map((row) => row.map(historyCsvCell).join(',')).join('\r\n');
   }
+
+  // Restore a history JSON export (the `json` button writes it). It accepts the
+  // parsed payload or its text, checks the schema and version, drops rows that
+  // are not real samples, merges by timestamp so importing the same file twice
+  // adds nothing, and keeps the newest rows up to the saved limits. Days are
+  // merged field by field with the higher value, so a re-import never doubles
+  // a day's races or XP.
+  function mergeHistoryImport(payload, current = {}, limits = {}) {
+    const failed = (error) => ({
+      ok: false, error, races: [], days: [], sessions: [], touchedDays: [],
+      added: { races: 0, days: 0, sessions: 0 }, skipped: 0,
+    });
+    let incoming = payload;
+    if (typeof incoming === 'string') {
+      try {
+        incoming = JSON.parse(incoming);
+      } catch {
+        return failed('not valid JSON');
+      }
+    }
+    if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+      return failed('not a history export');
+    }
+    if (incoming.schema !== 'nitro-wraith-history') {
+      return failed('not a nitro-wraith history export');
+    }
+    if (Number(incoming.version) !== 1) {
+      return failed('unsupported history export version');
+    }
+
+    const raceLimit = Math.max(1, Math.round(Number(limits.races) || 50));
+    const sessionLimit = Math.max(1, Math.round(Number(limits.sessions) || 12));
+    const usableNumber = (value) => csvUsable(value) && Number.isFinite(Number(value));
+
+    const existingRaces = (Array.isArray(current.races) ? current.races : [])
+      .filter((row) => row && typeof row === 'object');
+    const raceByAt = new Map();
+    for (const row of existingRaces) {
+      const time = Number(row.at);
+      if (Number.isFinite(time) && time > 0 && !raceByAt.has(time)) raceByAt.set(time, row);
+    }
+    const existingRaceKeys = new Set(raceByAt.keys());
+    let skipped = 0;
+    for (const row of Array.isArray(incoming.races) ? incoming.races : []) {
+      if (!row || typeof row !== 'object'
+        || !usableNumber(row.at) || Number(row.at) <= 0
+        || !usableNumber(row.wpm) || Number(row.wpm) <= 0
+        || !usableNumber(row.acc)) {
+        skipped += 1;
+        continue;
+      }
+      const time = Number(row.at);
+      if (!raceByAt.has(time)) raceByAt.set(time, row);
+    }
+    const races = [...raceByAt.values()]
+      .sort((a, b) => Number(a.at) - Number(b.at))
+      .slice(-raceLimit);
+    const addedRaces = races.filter((row) => !existingRaceKeys.has(Number(row.at))).length;
+
+    const dayFields = ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'xp', 'raceMs', 'clean', 'cash'];
+    const dayOut = ['firstAt', 'lastAt', 'dqAt', 'updatedAt'];
+    const cleanDay = (day) => {
+      const copy = { ...day };
+      for (const field of dayFields) copy[field] = Math.max(0, Number(day[field]) || 0);
+      for (const field of dayOut) copy[field] = Math.max(0, Number(day[field]) || 0);
+      copy.best = Math.max(0, Number(day.best) || 0);
+      copy.bestAcc = Math.max(0, Number(day.bestAcc) || 0);
+      copy.chKeys = Array.isArray(day.chKeys)
+        ? [...new Set(day.chKeys.filter((key) => typeof key === 'string' && key))].slice(-50)
+        : [];
+      return copy;
+    };
+    const dayByDate = new Map();
+    for (const day of Array.isArray(current.days) ? current.days : []) {
+      if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))) continue;
+      if (!dayByDate.has(day.date)) dayByDate.set(day.date, cleanDay(day));
+    }
+    const existingDayDates = new Set(dayByDate.keys());
+    const touchedDays = [];
+    for (const day of Array.isArray(incoming.days) ? incoming.days : []) {
+      if (!day || typeof day !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))) {
+        skipped += 1;
+        continue;
+      }
+      const next = cleanDay(day);
+      const held = dayByDate.get(day.date);
+      if (!held) {
+        dayByDate.set(day.date, next);
+      } else {
+        for (const field of [...dayFields, ...dayOut]) {
+          held[field] = Math.max(held[field], next[field]);
+        }
+        // The best WPM moves as a pair with its own accuracy: the higher best
+        // wins and brings its accuracy, never a mix of two days.
+        if (next.best > held.best) {
+          held.best = next.best;
+          held.bestAcc = next.bestAcc;
+        }
+        for (const key of next.chKeys) {
+          if (!held.chKeys.includes(key)) held.chKeys.push(key);
+        }
+        held.chKeys = held.chKeys.slice(-50);
+      }
+      if (!touchedDays.includes(day.date)) touchedDays.push(day.date);
+    }
+    const days = [...dayByDate.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const addedDays = touchedDays.filter((date) => !existingDayDates.has(date)).length;
+
+    const existingSessions = (Array.isArray(current.sessions) ? current.sessions : [])
+      .filter((row) => row && typeof row === 'object');
+    const sessionByAt = new Map();
+    for (const row of existingSessions) {
+      const time = Number(row.at);
+      if (Number.isFinite(time) && time > 0 && !sessionByAt.has(time)) sessionByAt.set(time, row);
+    }
+    const existingSessionKeys = new Set(sessionByAt.keys());
+    for (const row of Array.isArray(incoming.sessions) ? incoming.sessions : []) {
+      if (!row || typeof row !== 'object' || !usableNumber(row.at) || Number(row.at) <= 0
+        || !usableNumber(row.races)) {
+        skipped += 1;
+        continue;
+      }
+      const time = Number(row.at);
+      if (!sessionByAt.has(time)) sessionByAt.set(time, row);
+    }
+    const sessions = [...sessionByAt.values()]
+      .sort((a, b) => Number(a.at) - Number(b.at))
+      .slice(-sessionLimit);
+    const addedSessions = sessions.filter((row) => !existingSessionKeys.has(Number(row.at))).length;
+
+    return {
+      ok: true,
+      error: null,
+      races,
+      days,
+      sessions,
+      touchedDays,
+      added: { races: addedRaces, days: addedDays, sessions: addedSessions },
+      skipped,
+    };
+  }
