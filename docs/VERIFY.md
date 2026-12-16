@@ -323,3 +323,10 @@ the doctor text.
 2. With at least three measured races in one local hour or weekday, the line under the trend reads `best hour HH:00 · X wpm · N races · best day Ddd · Y wpm · M races` (only the buckets that meet the sample are named). Ties prefer the larger sample, then the earlier hour or weekday; a thin history hides the line.
 3. Focus any race row and press ArrowDown or ArrowUp. Focus and the `race detail` sheet move to the next or previous row; at the first or last row the view stays put. Escape or `close` still clears the detail.
 4. `node tests/unit/history-trend.test.js` covers the accuracy math, minimum sample, tie rules and shipped wiring; `node tests/live/run.js` drives the real panel in headless Chrome for the sparkline, average line, best hour/day, arrow keys and the short-history empty state.
+
+## Round 75 (8.14.305)
+
+1. Open LOG with at least one saved race that has WPM and accuracy. The `points goal` row accepts a whole number from 1 to 500; with two races at 100 wpm / 98% and 110 wpm / 99% a goal of 150 reads `points goal 150 · 1/2 hit · best 153 · last met`, and an empty field returns `set a points goal (1-500)`.
+2. In `points what-if`, leave both inputs empty to use the current race plan, or enter a custom WPM and accuracy. `100` and `98` show `147` with `custom · 100 wpm · 98%`, `+1 acc +1.5 pts · +1 wpm +0.5 pts · 1 acc ≈ 3.1 wpm` and `xp #1 730 = 480 base + 200 speed + 50 acc`; invalid or empty inputs fall back to the plan. Saved keys are `autoTyperScoreGoal`, `autoTyperScoreWpm` and `autoTyperScoreAcc`.
+3. Click a race row: the detail sheet lists `points` beside `accuracy` when the row carries both.
+4. `node tests/unit/score-whatif.test.js` covers the formula, goal math, what-if sensitivity, fallbacks, detail points and shipped wiring; `node tests/live/run.js` drives the goal input, plan/custom what-if, XP line and detail cell in headless Chrome. Renders at 1920, 1440 and 390 are `docs/renders/log-1920x1080-carbon.png`, `docs/renders/log-1440x900-carbon.png` and `docs/renders/log-390x844-carbon.png`.

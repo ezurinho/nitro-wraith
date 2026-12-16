@@ -203,8 +203,9 @@ async function pinUpdateOk(cdp) {
   await sleep(120);
 }
 
-// Full-page renders for docs: the race page at a desktop viewport, the panel
-// on its carbon skin at the top-left, nothing clipped and nothing overlapping.
+// Full-page renders for docs: the race page at 1920, 1440, 1366 and 390 wide,
+// the panel on its carbon skin at the top-left, plus the LOG view scrolled to
+// the points goal and what-if block at 1920, 1440 and 390.
 // Runs only when the docs render tool sets VISUAL_FULL_DIR; the baselines never
 // read these files.
 async function captureFullPage(cdp) {
@@ -212,9 +213,16 @@ async function captureFullPage(cdp) {
   if (!dir) return;
   const sizes = [
     { width: 1920, height: 1080, file: 'page-1920x1080-carbon.png' },
+    { width: 1440, height: 900, file: 'page-1440x900-carbon.png' },
     { width: 1366, height: 768, file: 'page-1366x768-carbon.png' },
+    { width: 390, height: 844, file: 'page-390x844-carbon.png' },
   ];
-  for (const size of sizes) {
+  const logSizes = [
+    { width: 1920, height: 1080, file: 'log-1920x1080-carbon.png' },
+    { width: 1440, height: 900, file: 'log-1440x900-carbon.png' },
+    { width: 390, height: 844, file: 'log-390x844-carbon.png' },
+  ];
+  const prepare = async (size, tab) => {
     await pinUpdateOk(cdp);
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: size.width, height: size.height, deviceScaleFactor: 1, mobile: false,
@@ -236,13 +244,45 @@ async function captureFullPage(cdp) {
       const w = frame.contentWindow;
       const d = w.__ntaDebug;
       if (d && d.setTheme) d.setTheme('carbon');
-      const tab = root.querySelector('[data-tab-btn="stats"]');
+      if ('${tab}' === 'log') {
+        const now = Date.now();
+        if (d && d.seedHistory) {
+          d.seedHistory([
+            { wpm: 100, target: 100, acc: 98, errors: 1, at: now - 5 * 60000 },
+            { wpm: 110, target: 104, acc: 99, errors: 0, at: now - 4 * 60000, place: 1, xp: 700 },
+            { wpm: 105, target: 102, acc: 97, errors: 2, at: now - 3 * 60000, place: 2, xp: 610 },
+          ]);
+        }
+        try {
+          w.localStorage.setItem('autoTyperScoreGoal', '150');
+          w.localStorage.removeItem('autoTyperScoreWpm');
+          w.localStorage.removeItem('autoTyperScoreAcc');
+        } catch { /* storage blocked */ }
+      }
+      const tab = root.querySelector('[data-tab-btn="${tab}"]');
       if (tab) tab.click();
       if (d && d.paint) d.paint(true);
       return true;
     })()`);
     if (!fit) throw new Error(`full page render not prepared: ${size.file}`);
     await sleep(450);
+    if (tab === 'log') {
+      await cdp.evaluate(`(() => {
+        const frame = document.querySelector('iframe');
+        const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+        const views = root.querySelector('.views');
+        const points = root.querySelector('[data-field="scoreBox"]');
+        if (views && points) {
+          const vr = views.getBoundingClientRect();
+          const pr = points.getBoundingClientRect();
+          views.scrollTop = Math.max(0, views.scrollTop + pr.top - vr.top - 62);
+        }
+        return true;
+      })()`);
+      await sleep(180);
+    }
+  };
+  const capture = async (size, label) => {
     const box = await cdp.evaluate(`(() => {
       const frame = document.querySelector('iframe');
       const r = frame.getBoundingClientRect();
@@ -266,7 +306,15 @@ async function captureFullPage(cdp) {
     await captureShot(cdp, path.join(dir, size.file), {
       x: 0, y: 0, width: size.width, height: size.height, scale: 1,
     });
-    console.log(`render: ${size.file} · carbon · panel ${box.right - box.left}x${box.bottom - box.top} inside ${size.width}x${size.height}`);
+    console.log(`render: ${size.file} · carbon · ${label} · panel ${box.right - box.left}x${box.bottom - box.top} inside ${size.width}x${size.height}`);
+  };
+  for (const size of sizes) {
+    await prepare(size, 'stats');
+    await capture(size, 'stats');
+  }
+  for (const size of logSizes) {
+    await prepare(size, 'log');
+    await capture(size, 'log');
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }

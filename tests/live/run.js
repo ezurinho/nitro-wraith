@@ -3786,6 +3786,90 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && histTrend.short.trendHidden === true && histTrend.short.clockDisplay === 'none',
     histTrend);
 
+  // Round 70: points goal, points/XP what-if and points in the race detail.
+  const scoreTools = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const now = Date.now();
+    d.seedHistory([
+      { wpm: 100, target: 100, acc: 98, errors: 0, at: now - 120000 },
+      { wpm: 110, target: 100, acc: 99, errors: 1, at: now - 60000 },
+    ]);
+    const goalInput = shadow.querySelector('[data-field="scoreGoalInput"]');
+    const goalNote = shadow.querySelector('[data-field="scoreGoalNote"]');
+    const wpmInput = shadow.querySelector('[data-field="scoreWpmInput"]');
+    const accInput = shadow.querySelector('[data-field="scoreAccInput"]');
+    const out = shadow.querySelector('[data-field="scoreWhatIfOut"]');
+    const source = shadow.querySelector('[data-field="scoreWhatIfSource"]');
+    const setInput = (el, value) => {
+      el.value = value;
+      el.dispatchEvent(new w.Event('change', { bubbles: true }));
+    };
+    setInput(goalInput, '150');
+    const goal = {
+      value: goalInput.value,
+      stored: w.localStorage.getItem('autoTyperScoreGoal'),
+      note: goalNote.textContent,
+      tone: goalNote.dataset.tone,
+    };
+    const plan = {
+      source: source.textContent,
+      value: out.querySelector('.whatif-main b') ? out.querySelector('.whatif-main b').textContent : '',
+      lines: [...out.querySelectorAll('.whatif-line')].map((line) => line.textContent),
+    };
+    setInput(wpmInput, '100');
+    setInput(accInput, '98');
+    const custom = {
+      source: source.textContent,
+      storedWpm: w.localStorage.getItem('autoTyperScoreWpm'),
+      storedAcc: w.localStorage.getItem('autoTyperScoreAcc'),
+      value: out.querySelector('.whatif-main b') ? out.querySelector('.whatif-main b').textContent : '',
+      detail: out.querySelector('.whatif-main span') ? out.querySelector('.whatif-main span').textContent : '',
+      lines: [...out.querySelectorAll('.whatif-line')].map((line) => line.textContent),
+      tone: out.dataset.tone,
+    };
+    const box = shadow.querySelector('[data-field="history"]');
+    const first = box.querySelector('.hist-row');
+    first.click();
+    const detail = shadow.querySelector('[data-field="historyDetail"]');
+    const pointsCell = [...detail.querySelectorAll('.hist-detail-cell')]
+      .map((c) => c.dataset.key + ':' + c.querySelector('b').textContent)
+      .find((cell) => cell.startsWith('points:'));
+    detail.querySelector('[data-hist-detail-close]').click();
+    setInput(goalInput, '');
+    setInput(wpmInput, '');
+    setInput(accInput, '');
+    const cleared = {
+      goal: w.localStorage.getItem('autoTyperScoreGoal'),
+      wpm: w.localStorage.getItem('autoTyperScoreWpm'),
+      acc: w.localStorage.getItem('autoTyperScoreAcc'),
+      note: goalNote.textContent,
+      source: source.textContent,
+    };
+    d.seedHistory([]);
+    return { goal, plan, custom, detail: pointsCell || '', cleared };
+  })()`, true);
+  check('points goal saves, counts hits and clears',
+    scoreTools.goal.value === '150' && scoreTools.goal.stored === '150'
+      && scoreTools.goal.note === 'points goal 150 · 1/2 hit · best 153 · last met'
+      && scoreTools.goal.tone === 'good'
+      && scoreTools.cleared.goal === null
+      && /set a points goal/.test(scoreTools.cleared.note || ''),
+    scoreTools.goal);
+  check('points what-if uses the plan, accepts custom values and names XP',
+    scoreTools.plan.source === 'plan' && /^\d+$/.test(scoreTools.plan.value || '')
+      && scoreTools.custom.source === 'custom' && scoreTools.custom.storedWpm === '100'
+      && scoreTools.custom.storedAcc === '98' && scoreTools.custom.value === '147'
+      && scoreTools.custom.detail === 'custom · 100 wpm · 98%'
+      && scoreTools.custom.lines[0] === '+1 acc +1.5 pts · +1 wpm +0.5 pts · 1 acc ≈ 3.1 wpm'
+      && scoreTools.custom.lines[1] === 'xp #1 730 = 480 base + 200 speed + 50 acc'
+      && scoreTools.cleared.wpm === null && scoreTools.cleared.acc === null
+      && scoreTools.cleared.source === 'plan',
+    scoreTools);
+  check('race detail shows the derived points cell',
+    scoreTools.detail === 'points:153', scoreTools.detail);
+
   // The race cap no longer offers 20: 25 is where the session bonus comes in
   // to its 250 XP ceiling. The first click from free has to land there.
   const limitStep = await cdp.evaluate(`(() => {

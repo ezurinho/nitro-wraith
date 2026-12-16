@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.305 — 2026-12-16
+
+- LOG adds a `points goal` row: enter a per-race points target from 1 to 500 (`autoTyperScoreGoal`), and the line reads `points goal 150 · 1/3 hit · best 153 · last 147` using Nitro Type's `(100 + WPM / 2) × accuracy / 100` formula truncated to whole points. Hits count saved races with both WPM and accuracy; rows missing either stay out, and the goal clears with an empty field.
+- LOG adds a `points what-if` block. It projects the current race plan (`sessionTargetWpm` and `raceAccuracyGoal`) or a saved custom WPM/accuracy pair (`autoTyperScoreWpm`, `autoTyperScoreAcc`) into points, `+1 acc` and `+1 wpm` sensitivity, an accuracy-in-WPM equivalence, and the place-1 XP split (`480 base + 2 × WPM + accuracy tier`, without session bonuses). Empty or invalid inputs fall back to the plan.
+- The `race detail` sheet now includes the derived `points` cell when the row has both WPM and accuracy.
+- Add `tests/unit/score-whatif.test.js` (7 checks) and live harness checks for the points goal, what-if plan/custom inputs, XP line and detail points cell; research notes in `docs/ROUND70.md` and manual steps in `docs/VERIFY.md` Round 75.
+
 ## 8.14.304 — 2026-12-16
 
 - LOG Last 10 races card adds an `accuracy trend` sparkline: the last ten measured races that carry a real accuracy (1-100), a flat line with a dashed average line, the range and `accuracy avg 96% · last 99% · +3.3 vs avg · 6 races`. Three measured races minimum; rows without WPM or accuracy stay out, and the line hides instead of printing 0%.

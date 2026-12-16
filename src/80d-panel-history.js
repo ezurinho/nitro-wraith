@@ -39,6 +39,86 @@
     return goal;
   }
 
+  // Points goal and what-if block: the goal counts saved races whose derived
+  // points reach it; the what-if uses the current race plan unless a custom
+  // WPM or accuracy is saved. XP names the place 1 base plus speed and the
+  // accuracy tier, without the unknown session bonus.
+  function paintScoreWhatIf() {
+    const goalInput = panel.refs && panel.refs.scoreGoalInput;
+    const goalNote = panel.refs && panel.refs.scoreGoalNote;
+    const wpmInput = panel.refs && panel.refs.scoreWpmInput;
+    const accInput = panel.refs && panel.refs.scoreAccInput;
+    const out = panel.refs && panel.refs.scoreWhatIfOut;
+    const source = panel.refs && panel.refs.scoreWhatIfSource;
+    if (!goalInput && !goalNote && !wpmInput && !accInput && !out) return null;
+    const goal = historyPointsGoal(raceHistory, disk.get(KEYS.scoreGoal, ''));
+    if (goalInput) {
+      const root = goalInput.getRootNode ? goalInput.getRootNode() : goalInput.ownerDocument;
+      const active = root && root.activeElement;
+      if (active !== goalInput) goalInput.value = goal.goal === null ? '' : String(goal.goal);
+      if (goal.goal !== null) goalInput.setAttribute('aria-valuetext', goal.text);
+      else goalInput.removeAttribute('aria-valuetext');
+    }
+    if (goalNote) {
+      goalNote.textContent = goal.text;
+      goalNote.dataset.tone = goal.tone;
+      goalNote.title = goal.goal === null
+        ? 'Set a points goal per race from 1 to 500; it is saved with the panel.'
+        : `Saved races at or above ${goal.goal} points: ${goal.hits} of ${goal.races} races. Best ${goal.best === null ? '—' : goal.best} points.`;
+    }
+
+    const measured = raceHistory.filter((row) => racePointsFor(row && row.wpm, row && row.acc) !== null);
+    const latest = measured.length ? measured[measured.length - 1] : null;
+    const sessionWpm = Number(sessionTargetWpm()) || 0;
+    const sessionAcc = Number(raceAccuracyGoal()) || 0;
+    const planWpm = sessionWpm > 0
+      ? Math.round(sessionWpm)
+      : (latest ? (Number(latest.target) > 0 ? Math.round(Number(latest.target)) : Math.round(Number(latest.wpm))) : 0);
+    const planAcc = sessionAcc > 0 ? Math.round(sessionAcc) : (latest ? Math.round(Number(latest.acc)) : 0);
+    const savedWpm = disk.get(KEYS.scoreWpm, '');
+    const savedAcc = disk.get(KEYS.scoreAcc, '');
+    const fill = (input, saved, plan, empty) => {
+      if (!input) return;
+      const root = input.getRootNode ? input.getRootNode() : input.ownerDocument;
+      const active = root && root.activeElement;
+      if (active !== input) input.value = saved === '' || saved === null || saved === undefined ? '' : String(saved);
+      input.placeholder = plan > 0 ? String(plan) : empty;
+    };
+    fill(wpmInput, savedWpm, planWpm, 'plan');
+    fill(accInput, savedAcc, planAcc, 'plan');
+    const what = scoreWhatIf(planWpm, planAcc, savedWpm, savedAcc);
+    if (source) source.textContent = what.custom ? 'custom' : 'plan';
+    if (!out) return what;
+    if (!what.ready) {
+      out.textContent = 'waiting for a race target and accuracy';
+      out.dataset.tone = 'even';
+      out.title = 'A WPM target and accuracy goal, or a saved race with both, are needed for the what-if.';
+      return what;
+    }
+    const doc = out.ownerDocument;
+    const head = doc.createElement('div');
+    head.className = 'whatif-main';
+    const points = doc.createElement('b');
+    points.textContent = String(what.points);
+    const detail = doc.createElement('span');
+    detail.textContent = `${what.custom ? 'custom' : 'plan'} · ${what.wpm} wpm · ${what.acc}%`;
+    head.append(points, detail);
+    const line = doc.createElement('div');
+    line.className = 'whatif-line';
+    line.textContent = `+1 acc +${what.accGain.toFixed(1)} pts · +1 wpm +${what.wpmGain.toFixed(1)} pts · 1 acc ≈ ${what.accInWpm.toFixed(1)} wpm`;
+    const xpBase = typeof xpBaseForPlace === 'function' ? xpBaseForPlace(1) : 480;
+    const xpSpeed = Math.round(what.wpm) * 2;
+    const xpAcc = typeof xpAccuracyTier === 'function' ? xpAccuracyTier(what.acc) : 0;
+    const xpTotal = xpBase + xpSpeed + xpAcc;
+    const xpLine = doc.createElement('div');
+    xpLine.className = 'whatif-line';
+    xpLine.textContent = `xp #1 ${xpTotal} = ${xpBase} base + ${xpSpeed} speed + ${xpAcc} acc`;
+    out.replaceChildren(head, line, xpLine);
+    out.dataset.tone = goal.goal !== null ? (what.points >= goal.goal ? 'good' : 'bad') : 'even';
+    out.title = `Nitro Type points = (100 + WPM / 2) x accuracy / 100, truncated. XP = place 1 base + 2 x WPM + accuracy tier, without session bonuses. ${what.custom ? 'Custom what-if inputs override the plan.' : 'Using the current race plan.'}`;
+    return what;
+  }
+
   function paintHistoryVsAverage() {
     const wrap = panel.refs && panel.refs.historyVs;
     if (!wrap) return null;
@@ -259,6 +339,7 @@
     paintHistoryChart();
     paintHistoryVsAverage();
     paintRaceGoal();
+    paintScoreWhatIf();
     const filterValue = historyFilterValue(currentHistoryFilter());
     const sortValue = historySortValue(currentHistorySort());
     if (panel.refs.historyFilter) panel.refs.historyFilter.value = filterValue;
