@@ -233,6 +233,7 @@
     return dailyCapsFor(dailyCountsOverride || todayRead(), {
       raceCap: session.dailyRaceLimit,
       xpCap: session.dailyXpLimit,
+      timeCap: session.dailyMinuteLimit,
     });
   }
 
@@ -240,7 +241,7 @@
 
   const dailyLimitReached = () => {
     const daily = dailyCaps();
-    return daily.raceHit || daily.xpHit || dailyGoalStopHit();
+    return daily.raceHit || daily.xpHit || daily.timeHit || dailyGoalStopHit();
   };
 
   /* --------------------------------------------------------------------------
@@ -547,6 +548,7 @@
     const daily = dailyCaps();
     if (daily.raceHit) reasons.push(`daily limit ${daily.raceCap} races`);
     if (daily.xpHit) reasons.push(`daily XP limit ${daily.xpCap.toLocaleString()}`);
+    if (daily.timeHit) reasons.push(`daily time limit ${limitMinutesText(daily.timeCap)}`);
     if (dailyGoalStopHit()) {
       const goal = goalProgressFor(todayRead(), goalValue());
       reasons.push(`daily goal ${goal.goal} races`);
@@ -646,6 +648,7 @@
         // snapshot must include it so there are not two truths.
         dailyRaceLimit: session.dailyRaceLimit,
         dailyXpLimit: session.dailyXpLimit,
+        dailyMinuteLimit: session.dailyMinuteLimit,
         at: Date.now(),
       }));
     } catch {
@@ -770,6 +773,10 @@
     const savedDailyXp = Number(resumedCounters.dailyXpLimit);
     if (localStorage.getItem(KEYS.dailyXpLimit) === null && Number.isFinite(savedDailyXp)) {
       session.dailyXpLimit = clamp(savedDailyXp | 0, 0, 10000000);
+    }
+    const savedDailyMinutes = Number(resumedCounters.dailyMinuteLimit);
+    if (localStorage.getItem(KEYS.dailyMinuteLimit) === null && Number.isFinite(savedDailyMinutes)) {
+      session.dailyMinuteLimit = clamp(savedDailyMinutes | 0, 0, 1440);
     }
   }
 

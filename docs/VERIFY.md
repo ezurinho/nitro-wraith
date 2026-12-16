@@ -279,3 +279,11 @@ the doctor text.
 3. `npm run rgb:proof` runs headless Chrome only: two captures 3.2 s apart on the rgb skin, a page reload, and two more captures 3.2 s apart. It fails on a frozen hue, a lost rgb skin, a transparent title or duplicate PNGs, and checks changed pixels in both pairs.
 4. Evidence: `docs/renders/rgb-proof-t0.png`, `rgb-proof-t1.png`, `rgb-proof-t2-after-restart.png` and `rgb-proof-t3-after-restart.png`; readings and hashes in `docs/RGB-EVIDENCE.md`.
 5. `node tests/unit/goal-stop.test.js` covers the opt-in decision, the saved bit, the limit reasons and the shipped wiring; `npm test`, `npm run test:live` and `npm run visual` are green.
+
+## Round 69 (8.14.297)
+
+1. Open TUNE -> Daily budget. The card adds a `min/day` row and slider (`autoTyperDailyMinuteLimit`; free, 30m, 1h, 1h 30m, 2h). Clicking the row cycles to the next step, the slider sets it directly and the value saves across reloads and windows.
+2. Race with the cap at 30m. The raced minutes appear in the `min/day` row and in `left`; after 30 measured minutes the queue stops with `Session complete` and `daily time limit 30m`, Resume/Alt+A waits for tomorrow, and the garage `day left` row lists the minutes left.
+3. `copy` in TUNE -> Config now writes `dailyRaceLimit`, `dailyXpLimit`, `dailyMinuteLimit`, `dailyGoal` and `goalStop`; `apply` restores them. A pasted config with `"raceLimit": null` leaves the current limit alone instead of clearing it.
+4. `report` includes a `daily` block with the three caps, today's races, XP and race minutes, the goal and stop at goal.
+5. `node tests/unit/daily-time.test.js` covers `raceTimeMs`, the cap threshold and 80% warning, the day summary merge and parse, `configInt`, the limits reader and the shipped wiring.

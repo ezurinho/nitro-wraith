@@ -147,6 +147,20 @@
     if (input.title !== title) input.title = title;
   }
 
+  function paintDailyTimeSlider() {
+    const input = panel.refs && panel.refs.dailyTimeSlider;
+    if (!input) return;
+
+    const index = DAILY_MINUTE_STEPS.indexOf(session.dailyMinuteLimit) >= 0 ? DAILY_MINUTE_STEPS.indexOf(session.dailyMinuteLimit) : 0;
+    if (input.value !== String(index)) input.value = String(index);
+    const fill = `${(index / (DAILY_MINUTE_STEPS.length - 1)) * 100}%`;
+    if (input.style.getPropertyValue('--fill') !== fill) input.style.setProperty('--fill', fill);
+    const title = session.dailyMinuteLimit
+      ? `Minutes of racing per day: ${session.dailyMinuteLimit}`
+      : 'Minutes of racing per day: free (no daily time budget)';
+    if (input.title !== title) input.title = title;
+  }
+
   function paintActiveSlider(which) {
     const input = panel.refs && (which === 'start' ? panel.refs.activeStartSlider : panel.refs.activeEndSlider);
     if (!input) return;

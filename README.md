@@ -2,16 +2,18 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.296-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.296) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.297-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.297) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.296](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.296)** · 2026-12-16
+**[8.14.297](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.297)** · 2026-12-16
 
-- Stop at daily goal: the TUNE Daily budget card adds an opt-in switch (`ntQueue:goalStop`). When it is on, reaching today's measured race goal closes the day exactly like a daily budget hit: the queue stops, the context banner shows `Session complete` with `daily goal N races`, Resume/Alt+A waits for tomorrow and the close log names the reason. The garage goal row shows `stop` while it is on and Shift+click toggles the same flag. Off by default, so the goal stays a target on the wall.
-- RGB restart proof: `npm run rgb:proof` now captures two moments before a panel reload and two more after it, decodes the PNGs and requires distinct digests plus changed pixels in both pairs; the live harness also reloads on the rgb skin and asserts the saved theme, the running hue animation and a moving title colour. Four captures live in `docs/renders/rgb-proof-*.png`, with the readings in `docs/RGB-EVIDENCE.md`.
-- Add the round 68 unit test for the stop-at-goal helper, saved flag, limit reasons and shipped wiring; research notes in `docs/ROUND61.md`.
+- Daily time budget: the TUNE Daily budget card adds a `min/day` row and slider (`autoTyperDailyMinuteLimit`; free, 30m, 1h, 1h 30m, 2h). It counts the measured race typing time of the day, saved as `raceMs` in the day summary, and closes the day like the other daily caps when it is reached: the queue stops with `daily time limit Nm`, Resume/Alt+A waits for tomorrow, the Live card shows the used and remaining minutes and the garage budget row lists them too. Each measured race row keeps its own `raceMs` as well. Off by default.
+- Config export/import now carries the whole day budget: daily races, daily XP, daily minutes, the daily goal and stop at goal. Numeric import fields go through `configInt`, so `null`, a blank string, a boolean or junk leaves the current cap alone instead of resetting it to zero.
+- The diagnostic report gains a `daily` block (races, XP, time minutes, the three caps, hits, goal and stop-at-goal), so "why did the queue stop today" is answerable from the report alone.
+- The Theme card now marks Carbon as the default dark skin and Paper as opt-in, matching the real default.
+- Add the round 69 unit test `tests/unit/daily-time.test.js` for the pure time math, the day summary, `configInt`, the limits reader and the shipped wiring; research notes in `docs/ROUND62.md`.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -43,6 +45,8 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - TUNE dry run: simulates local sample text with the real pacer and accuracy schedule; it never opens a race or changes the session.
 - Today goal note shows the races left and an estimate in minutes from the measured race cycle.
 - Stop at daily goal: an opt-in TUNE switch closes the day when today's race goal is reached, shows `Session complete` with the goal reason, and waits for tomorrow; Shift+click on the garage goal row toggles it and marks it `stop`.
+- Daily time budget: TUNE Daily budget sets a `min/day` cap of measured race typing (free, 30m, 1h, 1h 30m, 2h); reaching it closes the day like the race and XP caps, and the garage budget row lists the minutes left.
+- Config export/import carries the daily caps, the daily goal and stop at goal; the diagnostic report has a `daily` block with the day's budget and goal.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 
 ## Run from source

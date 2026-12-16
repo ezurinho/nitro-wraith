@@ -263,6 +263,21 @@
       });
       paintDailyXpSlider();
     }
+    if (panel.refs.dailyTimeRow) {
+      panel.refs.dailyTimeRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const next = DAILY_MINUTE_STEPS.find((value) => value > session.dailyMinuteLimit);
+        setDailyTimeLimit(next === undefined ? 0 : next);
+      });
+    }
+    if (panel.refs.dailyTimeSlider) {
+      panel.refs.dailyTimeSlider.addEventListener('input', (event) => {
+        event.stopPropagation();
+        const index = clamp(parseInt(panel.refs.dailyTimeSlider.value, 10) || 0, 0, DAILY_MINUTE_STEPS.length - 1);
+        setDailyTimeLimit(DAILY_MINUTE_STEPS[index]);
+      });
+      paintDailyTimeSlider();
+    }
 
     // Active hours: the row turns on/off and the two sliders choose the
     // exact time. Shifting the rows moves backwards (or resets the range).

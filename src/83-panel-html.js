@@ -12,7 +12,7 @@
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="paper">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -358,8 +358,13 @@
                   </button>
                   <input class="sld" type="range" min="0" max="3" step="1" value="0" data-field="dailyXpSlider" aria-label="XP per day" title="XP per day: free, 50k, 100k or 200k">
                   <div class="sld-ends"><span>free</span><span>50k</span><span>100k</span><span>200k</span></div>
+                  <button type="button" class="limit-row row time-row" data-field="dailyTimeRow" title="Click: minutes of race typing per day (free, 30m, 1h, 1h 30m, 2h). Counts the measured race time today">
+                    <span>min/day</span><b data-field="dailyTime">free</b>
+                  </button>
+                  <input class="sld" type="range" min="0" max="4" step="1" value="0" data-field="dailyTimeSlider" aria-label="Minutes of racing per day" title="Minutes of racing per day: free, 30m, 1h, 1h 30m or 2h">
+                  <div class="sld-ends"><span>free</span><span>30m</span><span>1h</span><span>1h 30</span><span>2h</span></div>
                   <div class="rows">
-                    <div class="row" data-field="dailyLeftRow" title="Budget left today; both counters reset at midnight"><span>left</span><b data-field="dailyLeft">—</b></div>
+                    <div class="row" data-field="dailyLeftRow" title="Budget left today; the three counters reset at midnight"><span>left</span><b data-field="dailyLeft">—</b></div>
                     <div class="row" title="Stop the queue once today's race goal is reached; it stays stopped until tomorrow like the daily budget"><span>stop at goal</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Stop at daily goal" data-field="goalStop" data-toggle="goalStop" data-on="0" title="Stop at daily goal: stop the queue once today's race goal is reached and resume tomorrow"></button></div>
                   </div>
                 </div>
@@ -483,8 +488,8 @@
                   <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a9 9 0 1 0 0 18h1.6a1.7 1.7 0 0 0 1.2-2.9l-.5-.5a1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3 9 9 0 0 0-9-8.7Z"/><circle cx="7.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="8.3" r="1.1" fill="currentColor" stroke="none"/></svg></span>
                   <div class="card-h"><span class="card-t">Theme</span><span class="card-s" data-field="themeName">Carbon</span></div>
                   <div class="themes" data-field="themes" role="group" aria-label="Panel theme">
-                    <button class="theme" type="button" data-theme-btn="paper" aria-pressed="true" title="Paper: light and calm, the default"><i class="sw-paper"></i><span>Paper</span></button>
-                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="false" title="Carbon: green on carbon, the classic"><i class="sw-carbon"></i><span>Carbon</span></button>
+                    <button class="theme" type="button" data-theme-btn="paper" aria-pressed="false" title="Paper: light and calm, opt-in"><i class="sw-paper"></i><span>Paper</span></button>
+                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="true" title="Carbon: green on carbon, the default dark skin"><i class="sw-carbon"></i><span>Carbon</span></button>
                     <button class="theme" type="button" data-theme-btn="aurora" aria-pressed="false" title="Aurora: teal fading into violet"><i class="sw-aurora"></i><span>Aurora</span></button>
                     <button class="theme" type="button" data-theme-btn="sunset" aria-pressed="false" title="Sunset: warm orange and pink"><i class="sw-sunset"></i><span>Sunset</span></button>
                     <button class="theme" type="button" data-theme-btn="ice" aria-pressed="false" title="Ice: cold cyan on deep blue"><i class="sw-ice"></i><span>Ice</span></button>

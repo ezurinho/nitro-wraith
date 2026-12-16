@@ -725,6 +725,7 @@
           best: measured,
           bestAcc: measuredAcc,
           clean: 1,
+          raceMs: raceTimeMs(session.startedAt, session.endedAt),
           at,
         });
       }

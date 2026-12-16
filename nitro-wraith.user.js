@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.296
+// @version      8.14.297
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.296';
+  const VERSION = '8.14.297';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1501,6 +1501,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     xpLimit: 'autoTyperXpLimit',
     dailyRaceLimit: 'autoTyperDailyRaceLimit',
     dailyXpLimit: 'autoTyperDailyXpLimit',
+    dailyMinuteLimit: 'autoTyperDailyMinuteLimit',
     activeOn: 'autoTyperActiveOn',
     activeStart: 'autoTyperActiveStart',
     activeEnd: 'autoTyperActiveEnd',
@@ -1591,7 +1592,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   function todayEmpty() {
     return {
       date: todayKey(), races: 0, sumWpm: 0, sumTarget: 0, boxes: 0, dq: 0,
-      xp: 0, chKeys: [],
+      xp: 0, raceMs: 0, chKeys: [],
       best: 0, bestAcc: 0, clean: 0, firstAt: 0, lastAt: 0, dqAt: 0, cash: 0,
       updatedAt: 0,
     };
@@ -1609,6 +1610,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     into.clean += part.clean;
     into.cash += part.cash;
     into.xp += Math.max(0, Number(part.xp) || 0);
+    into.raceMs += Math.max(0, Number(part.raceMs) || 0);
     for (const key of part.chKeys || []) {
       if (!into.chKeys.includes(key)) into.chKeys.push(key);
     }
@@ -1637,7 +1639,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     const day = todayEmpty();
     day.date = String(saved.date);
-    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'xp', 'best', 'bestAcc', 'clean', 'firstAt', 'lastAt', 'dqAt', 'cash']) {
+    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'xp', 'raceMs', 'best', 'bestAcc', 'clean', 'firstAt', 'lastAt', 'dqAt', 'cash']) {
       // `Number('Infinity') || 0` keeps Infinity, and the garage then painted
       // "Infinity · NaN wpm". A figure that is not finite is not a figure.
       const value = Number(saved[field]);
@@ -1864,7 +1866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // one place, so they do not drift apart over time.
   function applyDayBump(part, delta, at) {
     if (!Array.isArray(part.chKeys)) part.chKeys = [];
-    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'clean', 'cash', 'xp']) {
+    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'clean', 'cash', 'xp', 'raceMs']) {
       part[field] += Math.max(0, Number(delta[field]) || 0);
     }
     if (typeof delta.chKey === 'string' && delta.chKey && !part.chKeys.includes(delta.chKey)) {
@@ -2183,6 +2185,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  // An imported config number: a missing, blank, boolean or non-finite value
+  // is null so the import leaves the current setting alone instead of
+  // reading it as 0; a real number is rounded and clamped to its range.
+  function configInt(value, min = 0, max = Number.MAX_SAFE_INTEGER) {
+    if (absentValue(value) || typeof value === 'boolean') return null;
+    const number = Number(value);
+    if (!Number.isFinite(number)) return null;
+    return Math.min(max, Math.max(min, Math.round(number)));
+  }
+
   // Cap text is pure formatting: a 0 is "free", not a missing value.
   function limitMinutesText(minutes) {
     const value = Math.max(0, Math.round(Number(minutes) || 0));
@@ -2231,6 +2243,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       // Daily budget: based on today's real summary, not the run.
       dailyRaceLimit: clamp(numberOr(disk.get(keys.dailyRaceLimit), 0), 0, 2000),
       dailyXpLimit: clamp(numberOr(disk.get(keys.dailyXpLimit), 0), 0, 10000000),
+      dailyMinuteLimit: clamp(numberOr(disk.get(keys.dailyMinuteLimit), 0), 0, 1440),
     };
     if (limits.raceLimit === 10 || limits.raceLimit === 20) {
       limits.raceLimit = 25;
@@ -5952,6 +5965,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
       sentKeys: Number(session.sentKeys || session.chars) || 0,
+      // Race typing time, capped by the same rule as the pace log: the daily
+      // minutes budget and the history chart can share one sample.
+      raceMs: raceTimeMs(session.startedAt, session.endedAt),
       at: Date.now(),
     });
 
@@ -7452,23 +7468,40 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  // Daily budget: today's real races and XP against the two caps. `warn`
-  // turns on at 80% so the panel warns before the cap is hit.
+  // Daily budget: today's real races, XP and race time against the three caps.
+  // `warn` turns on at 80% so the panel warns before the cap is hit.
   function dailyCapsFor(day, caps) {
     const races = Math.max(0, Number(day && day.races) || 0);
     const xp = Math.max(0, Number(day && day.xp) || 0);
+    const raceMs = Math.max(0, Number(day && day.raceMs) || 0);
     const raceCap = Math.max(0, Number(caps && caps.raceCap) || 0);
     const xpCap = Math.max(0, Number(caps && caps.xpCap) || 0);
+    const timeCap = Math.max(0, Number(caps && caps.timeCap) || 0);
     return {
       races,
       xp,
+      raceMs,
       raceCap,
       xpCap,
+      timeCap,
       raceHit: raceCap > 0 && races >= raceCap,
       xpHit: xpCap > 0 && xp >= xpCap,
+      timeHit: timeCap > 0 && raceMs >= timeCap * 60000,
       warn: (raceCap > 0 && races >= raceCap * 0.8)
-        || (xpCap > 0 && xp >= xpCap * 0.8),
+        || (xpCap > 0 && xp >= xpCap * 0.8)
+        || (timeCap > 0 && raceMs >= timeCap * 60000 * 0.8),
     };
+  }
+
+  // Time spent typing a measured race. A missing clock, a backwards clock or a
+  // sample longer than half an hour is not race time: it contributes zero
+  // instead of skewing the daily minutes budget.
+  const RACE_TIME_MAX_MS = 30 * 60000;
+  function raceTimeMs(startAt, endAt) {
+    const start = Number(startAt) || 0;
+    const end = Number(endAt) || 0;
+    if (!(start > 0) || !(end > start)) return 0;
+    return Math.min(RACE_TIME_MAX_MS, end - start);
   }
 
   // Session caps. Only measured races count: a DQ never reaches `races`, so
@@ -8348,6 +8381,7 @@ function dayCurveAt(at = Date.now()) {
     return dailyCapsFor(dailyCountsOverride || todayRead(), {
       raceCap: session.dailyRaceLimit,
       xpCap: session.dailyXpLimit,
+      timeCap: session.dailyMinuteLimit,
     });
   }
 
@@ -8355,7 +8389,7 @@ function dayCurveAt(at = Date.now()) {
 
   const dailyLimitReached = () => {
     const daily = dailyCaps();
-    return daily.raceHit || daily.xpHit || dailyGoalStopHit();
+    return daily.raceHit || daily.xpHit || daily.timeHit || dailyGoalStopHit();
   };
 
   /* --------------------------------------------------------------------------
@@ -8662,6 +8696,7 @@ function dayCurveAt(at = Date.now()) {
     const daily = dailyCaps();
     if (daily.raceHit) reasons.push(`daily limit ${daily.raceCap} races`);
     if (daily.xpHit) reasons.push(`daily XP limit ${daily.xpCap.toLocaleString()}`);
+    if (daily.timeHit) reasons.push(`daily time limit ${limitMinutesText(daily.timeCap)}`);
     if (dailyGoalStopHit()) {
       const goal = goalProgressFor(todayRead(), goalValue());
       reasons.push(`daily goal ${goal.goal} races`);
@@ -8761,6 +8796,7 @@ function dayCurveAt(at = Date.now()) {
         // snapshot must include it so there are not two truths.
         dailyRaceLimit: session.dailyRaceLimit,
         dailyXpLimit: session.dailyXpLimit,
+        dailyMinuteLimit: session.dailyMinuteLimit,
         at: Date.now(),
       }));
     } catch {
@@ -8885,6 +8921,10 @@ function dayCurveAt(at = Date.now()) {
     const savedDailyXp = Number(resumedCounters.dailyXpLimit);
     if (localStorage.getItem(KEYS.dailyXpLimit) === null && Number.isFinite(savedDailyXp)) {
       session.dailyXpLimit = clamp(savedDailyXp | 0, 0, 10000000);
+    }
+    const savedDailyMinutes = Number(resumedCounters.dailyMinuteLimit);
+    if (localStorage.getItem(KEYS.dailyMinuteLimit) === null && Number.isFinite(savedDailyMinutes)) {
+      session.dailyMinuteLimit = clamp(savedDailyMinutes | 0, 0, 1440);
     }
   }
 
@@ -9704,6 +9744,9 @@ function dayCurveAt(at = Date.now()) {
   // for a session.
   const DAILY_RACE_STEPS = [0, 100, 200, 300];
   const DAILY_XP_STEPS = [0, 50000, 100000, 200000];
+  // Daily time budget: minutes of race typing per day, a third daily cap next
+  // to races and XP. 30/60/90/120 covers a normal day and an AFK night.
+  const DAILY_MINUTE_STEPS = [0, 30, 60, 90, 120];
   // A race at ~110 WPM pays 700-1,000 XP: 2k was two or three races and there was no time to
   // even collect the session bonus, which starts at the tenth.
   const XP_LIMIT_STEPS = [0, 5000, 10000, 25000, 50000];
@@ -9787,6 +9830,22 @@ function dayCurveAt(at = Date.now()) {
       () => disk.set(KEYS.dailyXpLimit, String(next)), updatePanel)) return false;
     saveCounters();
     log(next ? `Daily XP budget: ${next.toLocaleString()} XP.` : 'Daily XP budget: none.');
+    updatePanel();
+    return true;
+  }
+
+  // Daily time budget, in minutes of measured race typing. It is stored under
+  // its own key like the other two daily caps and resets at local midnight
+  // with the day summary.
+  function setDailyTimeLimit(value) {
+    const next = clamp(value | 0, 0, 1440);
+    if (next === session.dailyMinuteLimit) return false;
+
+    if (!applyPersistedToggle('Daily time budget', session.dailyMinuteLimit, next,
+      (limit) => { session.dailyMinuteLimit = limit; },
+      () => disk.set(KEYS.dailyMinuteLimit, String(next)), updatePanel)) return false;
+    saveCounters();
+    log(next ? `Daily time budget: ${limitMinutesText(next)}.` : 'Daily time budget: none.');
     updatePanel();
     return true;
   }
@@ -12146,6 +12205,7 @@ function dayCurveAt(at = Date.now()) {
           best: measured,
           bestAcc: measuredAcc,
           clean: 1,
+          raceMs: raceTimeMs(session.startedAt, session.endedAt),
           at,
         });
       }
@@ -13530,6 +13590,13 @@ function dayCurveAt(at = Date.now()) {
       raceLimit: session.raceLimit,
       xpLimit: session.xpLimit,
       timeLimit: session.timeLimit,
+      // The three daily caps and the daily goal belong to the same config: a
+      // profile moved to another browser keeps its day budget too.
+      dailyRaceLimit: session.dailyRaceLimit,
+      dailyXpLimit: session.dailyXpLimit,
+      dailyMinuteLimit: session.dailyMinuteLimit,
+      dailyGoal: goalValue(),
+      goalStop: goalStopValue(),
       activeHours: {
         on: session.activeOn === true,
         start: session.activeStart,
@@ -14565,7 +14632,7 @@ function dayCurveAt(at = Date.now()) {
   // Advance the race counters without waiting for races to arrive. It only
   // writes in memory: it does not save the day summary or history.
   window.__ntaDebug.patchSession = (patch = {}) => {
-    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'activeDays', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
+    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'dailyMinuteLimit', 'activeOn', 'activeStart', 'activeEnd', 'activeDays', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }
@@ -15604,19 +15671,49 @@ function dayCurveAt(at = Date.now()) {
       done.push(customAccuracy() ? `custom acc ${customAccuracy()}%` : 'custom acc auto');
     }
 
-    if (Number.isFinite(Number(data.raceLimit))) {
-      setRaceLimit(clamp(Math.round(Number(data.raceLimit)), 0, 500));
+    // A numeric field is read with configInt: null, blank, booleans and junk
+    // leave the current value alone instead of silently resetting a cap to 0.
+    const raceLimit = configInt(data.raceLimit, 0, 500);
+    if (raceLimit !== null) {
+      setRaceLimit(raceLimit);
       done.push(session.raceLimit ? `limit ${session.raceLimit}` : 'limit free');
     }
 
-    if (Number.isFinite(Number(data.timeLimit))) {
-      setTimeLimit(clamp(Math.round(Number(data.timeLimit)), 0, 1440));
+    const timeLimit = configInt(data.timeLimit, 0, 1440);
+    if (timeLimit !== null) {
+      setTimeLimit(timeLimit);
       done.push(session.timeLimit ? `time limit ${limitMinutesText(session.timeLimit)}` : 'time limit free');
     }
 
-    if (Number.isFinite(Number(data.xpLimit))) {
-      setXpLimit(clamp(Math.round(Number(data.xpLimit)), 0, 1000000));
+    const xpLimit = configInt(data.xpLimit, 0, 1000000);
+    if (xpLimit !== null) {
+      setXpLimit(xpLimit);
       done.push(session.xpLimit ? `xp limit ${limitXpText(session.xpLimit)}` : 'xp limit free');
+    }
+
+    const dailyRaceLimit = configInt(data.dailyRaceLimit, 0, 2000);
+    if (dailyRaceLimit !== null) {
+      setDailyRaceLimit(dailyRaceLimit);
+      done.push(session.dailyRaceLimit ? `daily races ${session.dailyRaceLimit}` : 'daily races free');
+    }
+    const dailyXpLimit = configInt(data.dailyXpLimit, 0, 10000000);
+    if (dailyXpLimit !== null) {
+      setDailyXpLimit(dailyXpLimit);
+      done.push(session.dailyXpLimit ? `daily xp ${limitXpText(session.dailyXpLimit)}` : 'daily xp free');
+    }
+    const dailyMinuteLimit = configInt(data.dailyMinuteLimit, 0, 1440);
+    if (dailyMinuteLimit !== null) {
+      setDailyTimeLimit(dailyMinuteLimit);
+      done.push(session.dailyMinuteLimit ? `daily time ${limitMinutesText(session.dailyMinuteLimit)}` : 'daily time free');
+    }
+    const dailyGoal = configInt(data.dailyGoal, 0, 100000);
+    if (dailyGoal !== null) {
+      goalWrite(dailyGoal);
+      done.push(dailyGoal ? `daily goal ${dailyGoal}` : 'daily goal off');
+    }
+    if (typeof data.goalStop === 'boolean') {
+      goalStopWrite(data.goalStop);
+      done.push(`stop at goal ${data.goalStop ? 'on' : 'off'}`);
     }
 
     if (data.activeHours && typeof data.activeHours === 'object') {
@@ -15870,6 +15967,27 @@ function dayCurveAt(at = Date.now()) {
           dayOffToday: win.offToday,
           open: win.open,
           next: win.on && !win.open ? win.nextText : null,
+        };
+      })(),
+      // The day budget and goal next to the schedule, so "why did the queue
+      // stop today" is answerable from the report alone.
+      daily: (() => {
+        const caps = dailyCaps();
+        const goal = goalProgressFor(day, goalValue());
+        return {
+          races: caps.races,
+          raceCap: caps.raceCap,
+          xp: caps.xp,
+          xpCap: caps.xpCap,
+          timeMin: Math.floor(caps.raceMs / 60000),
+          timeCap: caps.timeCap,
+          raceHit: caps.raceHit,
+          xpHit: caps.xpHit,
+          timeHit: caps.timeHit,
+          goal: goal.on ? goal.goal : 0,
+          goalRaces: goal.races,
+          goalDone: goal.done,
+          goalStop: goalStopValue(),
         };
       })(),
       update: update
@@ -18125,6 +18243,9 @@ function dayCurveAt(at = Date.now()) {
       dailyXpRow: pick('[data-field="dailyXpRow"]'),
       dailyXp: pick('[data-field="dailyXp"]'),
       dailyXpSlider: pick('[data-field="dailyXpSlider"]'),
+      dailyTimeRow: pick('[data-field="dailyTimeRow"]'),
+      dailyTime: pick('[data-field="dailyTime"]'),
+      dailyTimeSlider: pick('[data-field="dailyTimeSlider"]'),
       dailyLeft: pick('[data-field="dailyLeft"]'),
       goalStop: pick('[data-field="goalStop"]'),
       activeRow: pick('[data-field="activeRow"]'),
@@ -18923,6 +19044,21 @@ function dayCurveAt(at = Date.now()) {
         setDailyXpLimit(DAILY_XP_STEPS[index]);
       });
       paintDailyXpSlider();
+    }
+    if (panel.refs.dailyTimeRow) {
+      panel.refs.dailyTimeRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const next = DAILY_MINUTE_STEPS.find((value) => value > session.dailyMinuteLimit);
+        setDailyTimeLimit(next === undefined ? 0 : next);
+      });
+    }
+    if (panel.refs.dailyTimeSlider) {
+      panel.refs.dailyTimeSlider.addEventListener('input', (event) => {
+        event.stopPropagation();
+        const index = clamp(parseInt(panel.refs.dailyTimeSlider.value, 10) || 0, 0, DAILY_MINUTE_STEPS.length - 1);
+        setDailyTimeLimit(DAILY_MINUTE_STEPS[index]);
+      });
+      paintDailyTimeSlider();
     }
 
     // Active hours: the row turns on/off and the two sliders choose the
@@ -20867,6 +21003,14 @@ function dayCurveAt(at = Date.now()) {
       setText(panel.refs.dailyXp, daily.xpCap
         ? `${limitXpText(daily.xp)} / ${limitXpText(daily.xpCap)}`
         : 'free');
+      const timePct = daily.timeCap > 0 ? daily.raceMs / (daily.timeCap * 60000) : 0;
+      const timeMin = Math.max(0, Math.floor(daily.raceMs / 60000));
+      if (panel.refs.dailyTime) {
+        setText(panel.refs.dailyTime, daily.timeCap
+          ? `${timeMin ? limitMinutesText(timeMin) : '0m'} / ${limitMinutesText(daily.timeCap)}`
+          : 'free');
+        setGood(panel.refs.dailyTime, daily.timeCap ? timePct < 0.8 : null);
+      }
       setGood(panel.refs.dailyRaces, daily.raceCap ? racePct < 0.8 : null);
       setGood(panel.refs.dailyXp, daily.xpCap ? xpPct < 0.8 : null);
 
@@ -20875,6 +21019,10 @@ function dayCurveAt(at = Date.now()) {
       if (daily.xpCap) {
         const xpLeft = Math.max(0, daily.xpCap - daily.xp);
         left.push(`${xpLeft > 0 ? limitXpText(xpLeft) : '0'} XP`);
+      }
+      if (daily.timeCap) {
+        const minLeft = Math.max(0, Math.ceil((daily.timeCap * 60000 - daily.raceMs) / 60000));
+        left.push(minLeft > 0 ? `${minLeft}m` : '0 min');
       }
       setText(panel.refs.dailyLeft, left.length ? left.join(' · ') : 'no caps');
       if (panel.refs.goalStop) {
@@ -20896,8 +21044,14 @@ function dayCurveAt(at = Date.now()) {
       setTitle(panel.refs.dailyXpRow, daily.xpCap
         ? `Daily XP: ${daily.xp.toLocaleString()} of ${daily.xpCap.toLocaleString()} (${Math.min(100, Math.round(xpPct * 100))}%). Click to change (free, 50k, 100k, 200k); resets at midnight.`
         : 'Daily XP: free. Click to set 50k, 100k or 200k; resets at midnight.');
+      if (panel.refs.dailyTimeRow) {
+        setTitle(panel.refs.dailyTimeRow, daily.timeCap
+          ? `Daily race time: ${timeMin} of ${daily.timeCap} min (${Math.min(100, Math.round(timePct * 100))}%). Click to change (free, 30m, 1h, 1h 30m, 2h); resets at midnight.`
+          : 'Daily race time: free. Click to set 30m, 1h, 1h 30m or 2h; resets at midnight.');
+      }
       paintDailyRaceSlider();
       paintDailyXpSlider();
+      paintDailyTimeSlider();
     }
     // Hours window: the range, the current status and how much is left until
     // open or close. It is calculated on each tick so that the clock does not freeze.
@@ -21946,7 +22100,7 @@ function dayCurveAt(at = Date.now()) {
         return;
       }
       if (!event.newValue) return;
-      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit) invalidateTodayCache();
+      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit || key === KEYS.dailyMinuteLimit) invalidateTodayCache();
       const value = Number(event.newValue);
       let changed = false;
 
@@ -21966,6 +22120,9 @@ function dayCurveAt(at = Date.now()) {
         changed = true;
       } else if (key === KEYS.dailyXpLimit && Number.isFinite(value)) {
         session.dailyXpLimit = clamp(value | 0, 0, 10000000);
+        changed = true;
+      } else if (key === KEYS.dailyMinuteLimit && Number.isFinite(value)) {
+        session.dailyMinuteLimit = clamp(value | 0, 0, 1440);
         changed = true;
       } else if (key === KEYS.activeOn) {
         session.activeOn = event.newValue === '1';
@@ -22178,6 +22335,20 @@ function dayCurveAt(at = Date.now()) {
     if (input.title !== title) input.title = title;
   }
 
+  function paintDailyTimeSlider() {
+    const input = panel.refs && panel.refs.dailyTimeSlider;
+    if (!input) return;
+
+    const index = DAILY_MINUTE_STEPS.indexOf(session.dailyMinuteLimit) >= 0 ? DAILY_MINUTE_STEPS.indexOf(session.dailyMinuteLimit) : 0;
+    if (input.value !== String(index)) input.value = String(index);
+    const fill = `${(index / (DAILY_MINUTE_STEPS.length - 1)) * 100}%`;
+    if (input.style.getPropertyValue('--fill') !== fill) input.style.setProperty('--fill', fill);
+    const title = session.dailyMinuteLimit
+      ? `Minutes of racing per day: ${session.dailyMinuteLimit}`
+      : 'Minutes of racing per day: free (no daily time budget)';
+    if (input.title !== title) input.title = title;
+  }
+
   function paintActiveSlider(which) {
     const input = panel.refs && (which === 'start' ? panel.refs.activeStartSlider : panel.refs.activeEndSlider);
     if (!input) return;
@@ -22204,7 +22375,7 @@ function dayCurveAt(at = Date.now()) {
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="paper">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -22550,8 +22721,13 @@ function dayCurveAt(at = Date.now()) {
                   </button>
                   <input class="sld" type="range" min="0" max="3" step="1" value="0" data-field="dailyXpSlider" aria-label="XP per day" title="XP per day: free, 50k, 100k or 200k">
                   <div class="sld-ends"><span>free</span><span>50k</span><span>100k</span><span>200k</span></div>
+                  <button type="button" class="limit-row row time-row" data-field="dailyTimeRow" title="Click: minutes of race typing per day (free, 30m, 1h, 1h 30m, 2h). Counts the measured race time today">
+                    <span>min/day</span><b data-field="dailyTime">free</b>
+                  </button>
+                  <input class="sld" type="range" min="0" max="4" step="1" value="0" data-field="dailyTimeSlider" aria-label="Minutes of racing per day" title="Minutes of racing per day: free, 30m, 1h, 1h 30m or 2h">
+                  <div class="sld-ends"><span>free</span><span>30m</span><span>1h</span><span>1h 30</span><span>2h</span></div>
                   <div class="rows">
-                    <div class="row" data-field="dailyLeftRow" title="Budget left today; both counters reset at midnight"><span>left</span><b data-field="dailyLeft">—</b></div>
+                    <div class="row" data-field="dailyLeftRow" title="Budget left today; the three counters reset at midnight"><span>left</span><b data-field="dailyLeft">—</b></div>
                     <div class="row" title="Stop the queue once today's race goal is reached; it stays stopped until tomorrow like the daily budget"><span>stop at goal</span><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Stop at daily goal" data-field="goalStop" data-toggle="goalStop" data-on="0" title="Stop at daily goal: stop the queue once today's race goal is reached and resume tomorrow"></button></div>
                   </div>
                 </div>
@@ -22675,8 +22851,8 @@ function dayCurveAt(at = Date.now()) {
                   <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a9 9 0 1 0 0 18h1.6a1.7 1.7 0 0 0 1.2-2.9l-.5-.5a1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3 9 9 0 0 0-9-8.7Z"/><circle cx="7.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="8.3" r="1.1" fill="currentColor" stroke="none"/></svg></span>
                   <div class="card-h"><span class="card-t">Theme</span><span class="card-s" data-field="themeName">Carbon</span></div>
                   <div class="themes" data-field="themes" role="group" aria-label="Panel theme">
-                    <button class="theme" type="button" data-theme-btn="paper" aria-pressed="true" title="Paper: light and calm, the default"><i class="sw-paper"></i><span>Paper</span></button>
-                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="false" title="Carbon: green on carbon, the classic"><i class="sw-carbon"></i><span>Carbon</span></button>
+                    <button class="theme" type="button" data-theme-btn="paper" aria-pressed="false" title="Paper: light and calm, opt-in"><i class="sw-paper"></i><span>Paper</span></button>
+                    <button class="theme" type="button" data-theme-btn="carbon" aria-pressed="true" title="Carbon: green on carbon, the default dark skin"><i class="sw-carbon"></i><span>Carbon</span></button>
                     <button class="theme" type="button" data-theme-btn="aurora" aria-pressed="false" title="Aurora: teal fading into violet"><i class="sw-aurora"></i><span>Aurora</span></button>
                     <button class="theme" type="button" data-theme-btn="sunset" aria-pressed="false" title="Sunset: warm orange and pink"><i class="sw-sunset"></i><span>Sunset</span></button>
                     <button class="theme" type="button" data-theme-btn="ice" aria-pressed="false" title="Ice: cold cyan on deep blue"><i class="sw-ice"></i><span>Ice</span></button>
@@ -27070,7 +27246,7 @@ function garagePanelHtml(panelTheme) {
       // race is opened and before you had to enter the big panel to know how much
       // was left in the day. It is painted only if some daily cap is on.
       const daily = dailyCaps();
-      const hasBudget = daily.raceCap > 0 || daily.xpCap > 0;
+      const hasBudget = daily.raceCap > 0 || daily.xpCap > 0 || daily.timeCap > 0;
       setHidden(qpanel.budgetRow, !hasBudget);
       if (hasBudget) {
         const parts = [];
@@ -27079,11 +27255,16 @@ function garagePanelHtml(panelTheme) {
           const left = Math.max(0, daily.xpCap - daily.xp);
           parts.push(`${left > 0 ? limitXpText(left) : '0'} XP`);
         }
+        if (daily.timeCap) {
+          const minLeft = Math.max(0, Math.ceil((daily.timeCap * 60000 - daily.raceMs) / 60000));
+          parts.push(`${minLeft}m`);
+        }
         setText(qpanel.dayBudget, parts.join(' · '));
-        setWarn(qpanel.budgetRow, daily.raceHit ? '2' : (daily.warn ? '1' : '0'));
+        setWarn(qpanel.budgetRow, daily.raceHit || daily.timeHit ? '2' : (daily.warn ? '1' : '0'));
         setTitle(qpanel.budgetRow, `Daily budget left: ${parts.join(' · ')}`
           + `${daily.raceCap ? ` · ${daily.races} of ${daily.raceCap} races used` : ''}`
           + `${daily.xpCap ? ` · ${daily.xp.toLocaleString()} of ${daily.xpCap.toLocaleString()} XP used` : ''}`
+          + `${daily.timeCap ? ` · ${Math.floor(daily.raceMs / 60000)} of ${daily.timeCap} min raced` : ''}`
           + '. Resets at midnight.');
       }
 
@@ -27305,7 +27486,7 @@ function garagePanelHtml(panelTheme) {
         }
         return;
       }
-      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit) invalidateTodayCache();
+      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit || key === KEYS.dailyMinuteLimit) invalidateTodayCache();
       const value = Number(event.newValue);
       let changed = false;
 
@@ -27325,6 +27506,9 @@ function garagePanelHtml(panelTheme) {
         changed = true;
       } else if (key === KEYS.dailyXpLimit && Number.isFinite(value)) {
         session.dailyXpLimit = clamp(value | 0, 0, 10000000);
+        changed = true;
+      } else if (key === KEYS.dailyMinuteLimit && Number.isFinite(value)) {
+        session.dailyMinuteLimit = clamp(value | 0, 0, 1440);
         changed = true;
       } else if (key === KEYS.activeOn) {
         session.activeOn = event.newValue === '1';

@@ -188,6 +188,9 @@
       nitroWords: session.nitroWords || 0,
       nitroChars: session.nitroChars || 0,
       sentKeys: Number(session.sentKeys || session.chars) || 0,
+      // Race typing time, capped by the same rule as the pace log: the daily
+      // minutes budget and the history chart can share one sample.
+      raceMs: raceTimeMs(session.startedAt, session.endedAt),
       at: Date.now(),
     });
 
