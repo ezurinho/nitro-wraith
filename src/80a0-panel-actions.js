@@ -397,6 +397,14 @@
       });
     }
 
+    if (panel.refs.historyVsExport) {
+      panel.refs.historyVsExport.addEventListener('click', (event) => {
+        event.stopPropagation();
+        exportCompareJson();
+        panel.refs.historyVsExport.focus();
+      });
+    }
+
     if (panel.refs.historyFile) {
       panel.refs.historyFile.addEventListener('change', (event) => {
         event.stopPropagation();

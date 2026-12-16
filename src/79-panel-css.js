@@ -836,6 +836,26 @@
         .hist-empty { padding-top: 2px; font: italic 500 10px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--acc) 14%, transparent); font: 700 9px/1.4 var(--font-ui); letter-spacing: .13em; text-transform: lowercase; color: var(--dim); }
         .hist-foot b { font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--acc-2); }
+        /* Last races against the average: flat bars, dashed average line and
+           three metric rows. Short height/opacity transitions only; the global
+           reduced-motion rule turns them off. */
+        .vsavg { margin: 4px 0 7px; padding-top: 6px; border-top: 1px dashed var(--line); }
+        .vsavg[hidden] { display: none !important; }
+        .vsavg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+        .vsavg-title { font: 700 9.5px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: lowercase; color: var(--dim); }
+        .vsavg-export { flex: 0 0 auto; width: auto; padding: 4px 9px; }
+        .vsavg-chart { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; padding: 0 2px 1px; border-bottom: 1px solid var(--line); }
+        .vsavg-bar { flex: 1 1 0; height: 100%; transform-origin: bottom; border-radius: 3px 3px 0 0; background: var(--dim-2); opacity: .75; transition: transform .18s ease, opacity .18s ease; }
+        .vsavg-bar[data-tone="good"] { background: var(--acc); opacity: 1; }
+        .vsavg-bar[data-tone="bad"] { background: var(--warn); opacity: .9; }
+        .vsavg-avg { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-2); opacity: .55; pointer-events: none; }
+        .vsavg-rows { display: grid; gap: 1px; margin: 4px 0 3px; }
+        .vsavg-row { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 6px; font: 600 9.5px/1.5 var(--font-mono); color: var(--dim); }
+        .vsavg-row b { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+        .vsavg-row i { font-style: normal; font-weight: 700; color: var(--dim); white-space: nowrap; }
+        .vsavg-row[data-tone="good"] i { color: var(--acc); }
+        .vsavg-row[data-tone="bad"] i { color: var(--warn); }
+        .vsavg-summary { font: 500 9.5px/1.45 var(--font-ui); color: var(--dim-2); overflow-wrap: anywhere; }
 
         /* ---------- log lists ------------------------------------------------ */
         .log-toolbar { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }

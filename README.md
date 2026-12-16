@@ -2,16 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.299-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.299) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.300-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.300) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.299](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.299)** · 2026-12-16
+**[8.14.300](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.300)** · 2026-12-16
 
-- LOG Last 7 days card adds a copyable week recap line: races, active days, average WPM and accuracy, target hits, XP, cash, measured race time, boxes, DQ and the best race with its day, computed from the saved days and race rows of the last seven local days. A `copy week` button copies the same line; the line hides and the button disables when no race falls in the window. The diagnostic report gains a `history` block with the same recap, the kept rows and the history limit.
-- TUNE Config adds `import json`: restore saved races, day summaries and closed sessions from a JSON history export. The merge checks the schema and version, drops invalid rows, dedupes by timestamp so importing the same file twice adds nothing, merges days field by field with the higher value and keeps the newest 50 races and 12 sessions; imported day parts replace the parts of their date so the day counters cannot double.
-- Add the round 71 unit test `tests/unit/week-recap.test.js` for `weekRecap`, `mergeHistoryImport` and the shipped wiring; research notes in `docs/ROUND64.md`.
+- LOG Last 10 races card adds a `last races vs average` block: the newest measured races (up to five, never more than half the saved history) are compared with the average of the earlier races in WPM, accuracy and misses. It shows flat WPM bars with a dashed average line, one row per metric with the signed gap (fewer misses is good), and a summary line such as `vs avg 100 wpm (5 prior) · +10 wpm · +3% acc · -2.6 misses`. Rows without a real WPM stay out; accuracy and misses are averaged only where they exist, and fewer than two measured races hides the block instead of printing zeros.
+- The block has an `export` button that downloads `nitrotype-compare-YYYYMMDD.json` (`schema: nitro-wraith-compare`, version 1) with the baseline and recent averages, the deltas and the recent race rows. The export uses saved data only and reports `Exported compare JSON` in the config note.
+- Add `tests/unit/history-vs-average.test.js` (10 checks: averages, tones, missing fields, invalid rows, flat history, window split, export payload and shipped wiring) and live harness checks for the painted card, the JSON download and the empty state.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
