@@ -165,6 +165,14 @@
       setText(panel.refs.dailyXp, daily.xpCap
         ? `${limitXpText(daily.xp)} / ${limitXpText(daily.xpCap)}`
         : 'free');
+      const timePct = daily.timeCap > 0 ? daily.raceMs / (daily.timeCap * 60000) : 0;
+      const timeMin = Math.max(0, Math.floor(daily.raceMs / 60000));
+      if (panel.refs.dailyTime) {
+        setText(panel.refs.dailyTime, daily.timeCap
+          ? `${timeMin ? limitMinutesText(timeMin) : '0m'} / ${limitMinutesText(daily.timeCap)}`
+          : 'free');
+        setGood(panel.refs.dailyTime, daily.timeCap ? timePct < 0.8 : null);
+      }
       setGood(panel.refs.dailyRaces, daily.raceCap ? racePct < 0.8 : null);
       setGood(panel.refs.dailyXp, daily.xpCap ? xpPct < 0.8 : null);
 
@@ -173,6 +181,10 @@
       if (daily.xpCap) {
         const xpLeft = Math.max(0, daily.xpCap - daily.xp);
         left.push(`${xpLeft > 0 ? limitXpText(xpLeft) : '0'} XP`);
+      }
+      if (daily.timeCap) {
+        const minLeft = Math.max(0, Math.ceil((daily.timeCap * 60000 - daily.raceMs) / 60000));
+        left.push(minLeft > 0 ? `${minLeft}m` : '0 min');
       }
       setText(panel.refs.dailyLeft, left.length ? left.join(' · ') : 'no caps');
       if (panel.refs.goalStop) {
@@ -194,8 +206,14 @@
       setTitle(panel.refs.dailyXpRow, daily.xpCap
         ? `Daily XP: ${daily.xp.toLocaleString()} of ${daily.xpCap.toLocaleString()} (${Math.min(100, Math.round(xpPct * 100))}%). Click to change (free, 50k, 100k, 200k); resets at midnight.`
         : 'Daily XP: free. Click to set 50k, 100k or 200k; resets at midnight.');
+      if (panel.refs.dailyTimeRow) {
+        setTitle(panel.refs.dailyTimeRow, daily.timeCap
+          ? `Daily race time: ${timeMin} of ${daily.timeCap} min (${Math.min(100, Math.round(timePct * 100))}%). Click to change (free, 30m, 1h, 1h 30m, 2h); resets at midnight.`
+          : 'Daily race time: free. Click to set 30m, 1h, 1h 30m or 2h; resets at midnight.');
+      }
       paintDailyRaceSlider();
       paintDailyXpSlider();
+      paintDailyTimeSlider();
     }
     // Hours window: the range, the current status and how much is left until
     // open or close. It is calculated on each tick so that the clock does not freeze.

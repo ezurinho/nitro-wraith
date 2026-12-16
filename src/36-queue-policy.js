@@ -166,23 +166,40 @@
     };
   }
 
-  // Daily budget: today's real races and XP against the two caps. `warn`
-  // turns on at 80% so the panel warns before the cap is hit.
+  // Daily budget: today's real races, XP and race time against the three caps.
+  // `warn` turns on at 80% so the panel warns before the cap is hit.
   function dailyCapsFor(day, caps) {
     const races = Math.max(0, Number(day && day.races) || 0);
     const xp = Math.max(0, Number(day && day.xp) || 0);
+    const raceMs = Math.max(0, Number(day && day.raceMs) || 0);
     const raceCap = Math.max(0, Number(caps && caps.raceCap) || 0);
     const xpCap = Math.max(0, Number(caps && caps.xpCap) || 0);
+    const timeCap = Math.max(0, Number(caps && caps.timeCap) || 0);
     return {
       races,
       xp,
+      raceMs,
       raceCap,
       xpCap,
+      timeCap,
       raceHit: raceCap > 0 && races >= raceCap,
       xpHit: xpCap > 0 && xp >= xpCap,
+      timeHit: timeCap > 0 && raceMs >= timeCap * 60000,
       warn: (raceCap > 0 && races >= raceCap * 0.8)
-        || (xpCap > 0 && xp >= xpCap * 0.8),
+        || (xpCap > 0 && xp >= xpCap * 0.8)
+        || (timeCap > 0 && raceMs >= timeCap * 60000 * 0.8),
     };
+  }
+
+  // Time spent typing a measured race. A missing clock, a backwards clock or a
+  // sample longer than half an hour is not race time: it contributes zero
+  // instead of skewing the daily minutes budget.
+  const RACE_TIME_MAX_MS = 30 * 60000;
+  function raceTimeMs(startAt, endAt) {
+    const start = Number(startAt) || 0;
+    const end = Number(endAt) || 0;
+    if (!(start > 0) || !(end > start)) return 0;
+    return Math.min(RACE_TIME_MAX_MS, end - start);
   }
 
   // Session caps. Only measured races count: a DQ never reaches `races`, so

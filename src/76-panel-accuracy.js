@@ -502,7 +502,7 @@
   // Advance the race counters without waiting for races to arrive. It only
   // writes in memory: it does not save the day summary or history.
   window.__ntaDebug.patchSession = (patch = {}) => {
-    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'activeOn', 'activeStart', 'activeEnd', 'activeDays', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
+    for (const key of ['races', 'xp', 'tandaStartedAt', 'raceLimit', 'timeLimit', 'xpLimit', 'dailyRaceLimit', 'dailyXpLimit', 'dailyMinuteLimit', 'activeOn', 'activeStart', 'activeEnd', 'activeDays', 'nitroRaces', 'nitroCharsTotal', 'lastEndAt', 'sumRaces', 'sumWpm', 'sumTarget', 'sumAcc', 'carefulRaces', 'paceStartWpm', 'paceTargetWpm', 'paceAccuracy', 'siteDelayScale', 'pendingSiteDelayScale', 'siteTargetCap']) {
       const value = Number(patch[key]);
       if (Number.isFinite(value)) session[key] = Math.max(0, value);
     }

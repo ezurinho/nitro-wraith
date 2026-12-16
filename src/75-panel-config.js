@@ -14,6 +14,13 @@
       raceLimit: session.raceLimit,
       xpLimit: session.xpLimit,
       timeLimit: session.timeLimit,
+      // The three daily caps and the daily goal belong to the same config: a
+      // profile moved to another browser keeps its day budget too.
+      dailyRaceLimit: session.dailyRaceLimit,
+      dailyXpLimit: session.dailyXpLimit,
+      dailyMinuteLimit: session.dailyMinuteLimit,
+      dailyGoal: goalValue(),
+      goalStop: goalStopValue(),
       activeHours: {
         on: session.activeOn === true,
         start: session.activeStart,

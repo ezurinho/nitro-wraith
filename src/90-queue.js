@@ -2964,7 +2964,7 @@
       // race is opened and before you had to enter the big panel to know how much
       // was left in the day. It is painted only if some daily cap is on.
       const daily = dailyCaps();
-      const hasBudget = daily.raceCap > 0 || daily.xpCap > 0;
+      const hasBudget = daily.raceCap > 0 || daily.xpCap > 0 || daily.timeCap > 0;
       setHidden(qpanel.budgetRow, !hasBudget);
       if (hasBudget) {
         const parts = [];
@@ -2973,11 +2973,16 @@
           const left = Math.max(0, daily.xpCap - daily.xp);
           parts.push(`${left > 0 ? limitXpText(left) : '0'} XP`);
         }
+        if (daily.timeCap) {
+          const minLeft = Math.max(0, Math.ceil((daily.timeCap * 60000 - daily.raceMs) / 60000));
+          parts.push(`${minLeft}m`);
+        }
         setText(qpanel.dayBudget, parts.join(' · '));
-        setWarn(qpanel.budgetRow, daily.raceHit ? '2' : (daily.warn ? '1' : '0'));
+        setWarn(qpanel.budgetRow, daily.raceHit || daily.timeHit ? '2' : (daily.warn ? '1' : '0'));
         setTitle(qpanel.budgetRow, `Daily budget left: ${parts.join(' · ')}`
           + `${daily.raceCap ? ` · ${daily.races} of ${daily.raceCap} races used` : ''}`
           + `${daily.xpCap ? ` · ${daily.xp.toLocaleString()} of ${daily.xpCap.toLocaleString()} XP used` : ''}`
+          + `${daily.timeCap ? ` · ${Math.floor(daily.raceMs / 60000)} of ${daily.timeCap} min raced` : ''}`
           + '. Resets at midnight.');
       }
 
@@ -3199,7 +3204,7 @@
         }
         return;
       }
-      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit) invalidateTodayCache();
+      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit || key === KEYS.dailyMinuteLimit) invalidateTodayCache();
       const value = Number(event.newValue);
       let changed = false;
 
@@ -3219,6 +3224,9 @@
         changed = true;
       } else if (key === KEYS.dailyXpLimit && Number.isFinite(value)) {
         session.dailyXpLimit = clamp(value | 0, 0, 10000000);
+        changed = true;
+      } else if (key === KEYS.dailyMinuteLimit && Number.isFinite(value)) {
+        session.dailyMinuteLimit = clamp(value | 0, 0, 1440);
         changed = true;
       } else if (key === KEYS.activeOn) {
         session.activeOn = event.newValue === '1';

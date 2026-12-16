@@ -378,7 +378,7 @@
 
   };
 
-  const VERSION = '8.14.296';
+  const VERSION = '8.14.297';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1013,6 +1013,7 @@
     xpLimit: 'autoTyperXpLimit',
     dailyRaceLimit: 'autoTyperDailyRaceLimit',
     dailyXpLimit: 'autoTyperDailyXpLimit',
+    dailyMinuteLimit: 'autoTyperDailyMinuteLimit',
     activeOn: 'autoTyperActiveOn',
     activeStart: 'autoTyperActiveStart',
     activeEnd: 'autoTyperActiveEnd',
@@ -1103,7 +1104,7 @@
   function todayEmpty() {
     return {
       date: todayKey(), races: 0, sumWpm: 0, sumTarget: 0, boxes: 0, dq: 0,
-      xp: 0, chKeys: [],
+      xp: 0, raceMs: 0, chKeys: [],
       best: 0, bestAcc: 0, clean: 0, firstAt: 0, lastAt: 0, dqAt: 0, cash: 0,
       updatedAt: 0,
     };
@@ -1121,6 +1122,7 @@
     into.clean += part.clean;
     into.cash += part.cash;
     into.xp += Math.max(0, Number(part.xp) || 0);
+    into.raceMs += Math.max(0, Number(part.raceMs) || 0);
     for (const key of part.chKeys || []) {
       if (!into.chKeys.includes(key)) into.chKeys.push(key);
     }
@@ -1149,7 +1151,7 @@
 
     const day = todayEmpty();
     day.date = String(saved.date);
-    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'xp', 'best', 'bestAcc', 'clean', 'firstAt', 'lastAt', 'dqAt', 'cash']) {
+    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'xp', 'raceMs', 'best', 'bestAcc', 'clean', 'firstAt', 'lastAt', 'dqAt', 'cash']) {
       // `Number('Infinity') || 0` keeps Infinity, and the garage then painted
       // "Infinity · NaN wpm". A figure that is not finite is not a figure.
       const value = Number(saved[field]);
@@ -1376,7 +1378,7 @@
   // one place, so they do not drift apart over time.
   function applyDayBump(part, delta, at) {
     if (!Array.isArray(part.chKeys)) part.chKeys = [];
-    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'clean', 'cash', 'xp']) {
+    for (const field of ['races', 'sumWpm', 'sumTarget', 'boxes', 'dq', 'clean', 'cash', 'xp', 'raceMs']) {
       part[field] += Math.max(0, Number(delta[field]) || 0);
     }
     if (typeof delta.chKey === 'string' && delta.chKey && !part.chKeys.includes(delta.chKey)) {

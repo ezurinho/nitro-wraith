@@ -145,6 +145,16 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  // An imported config number: a missing, blank, boolean or non-finite value
+  // is null so the import leaves the current setting alone instead of
+  // reading it as 0; a real number is rounded and clamped to its range.
+  function configInt(value, min = 0, max = Number.MAX_SAFE_INTEGER) {
+    if (absentValue(value) || typeof value === 'boolean') return null;
+    const number = Number(value);
+    if (!Number.isFinite(number)) return null;
+    return Math.min(max, Math.max(min, Math.round(number)));
+  }
+
   // Cap text is pure formatting: a 0 is "free", not a missing value.
   function limitMinutesText(minutes) {
     const value = Math.max(0, Math.round(Number(minutes) || 0));
@@ -193,6 +203,7 @@
       // Daily budget: based on today's real summary, not the run.
       dailyRaceLimit: clamp(numberOr(disk.get(keys.dailyRaceLimit), 0), 0, 2000),
       dailyXpLimit: clamp(numberOr(disk.get(keys.dailyXpLimit), 0), 0, 10000000),
+      dailyMinuteLimit: clamp(numberOr(disk.get(keys.dailyMinuteLimit), 0), 0, 1440),
     };
     if (limits.raceLimit === 10 || limits.raceLimit === 20) {
       limits.raceLimit = 25;

@@ -229,7 +229,7 @@
         return;
       }
       if (!event.newValue) return;
-      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit) invalidateTodayCache();
+      if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit || key === KEYS.dailyMinuteLimit) invalidateTodayCache();
       const value = Number(event.newValue);
       let changed = false;
 
@@ -249,6 +249,9 @@
         changed = true;
       } else if (key === KEYS.dailyXpLimit && Number.isFinite(value)) {
         session.dailyXpLimit = clamp(value | 0, 0, 10000000);
+        changed = true;
+      } else if (key === KEYS.dailyMinuteLimit && Number.isFinite(value)) {
+        session.dailyMinuteLimit = clamp(value | 0, 0, 1440);
         changed = true;
       } else if (key === KEYS.activeOn) {
         session.activeOn = event.newValue === '1';

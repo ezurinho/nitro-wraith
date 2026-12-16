@@ -12,6 +12,9 @@
   // for a session.
   const DAILY_RACE_STEPS = [0, 100, 200, 300];
   const DAILY_XP_STEPS = [0, 50000, 100000, 200000];
+  // Daily time budget: minutes of race typing per day, a third daily cap next
+  // to races and XP. 30/60/90/120 covers a normal day and an AFK night.
+  const DAILY_MINUTE_STEPS = [0, 30, 60, 90, 120];
   // A race at ~110 WPM pays 700-1,000 XP: 2k was two or three races and there was no time to
   // even collect the session bonus, which starts at the tenth.
   const XP_LIMIT_STEPS = [0, 5000, 10000, 25000, 50000];
@@ -95,6 +98,22 @@
       () => disk.set(KEYS.dailyXpLimit, String(next)), updatePanel)) return false;
     saveCounters();
     log(next ? `Daily XP budget: ${next.toLocaleString()} XP.` : 'Daily XP budget: none.');
+    updatePanel();
+    return true;
+  }
+
+  // Daily time budget, in minutes of measured race typing. It is stored under
+  // its own key like the other two daily caps and resets at local midnight
+  // with the day summary.
+  function setDailyTimeLimit(value) {
+    const next = clamp(value | 0, 0, 1440);
+    if (next === session.dailyMinuteLimit) return false;
+
+    if (!applyPersistedToggle('Daily time budget', session.dailyMinuteLimit, next,
+      (limit) => { session.dailyMinuteLimit = limit; },
+      () => disk.set(KEYS.dailyMinuteLimit, String(next)), updatePanel)) return false;
+    saveCounters();
+    log(next ? `Daily time budget: ${limitMinutesText(next)}.` : 'Daily time budget: none.');
     updatePanel();
     return true;
   }

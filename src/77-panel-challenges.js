@@ -449,19 +449,49 @@
       done.push(customAccuracy() ? `custom acc ${customAccuracy()}%` : 'custom acc auto');
     }
 
-    if (Number.isFinite(Number(data.raceLimit))) {
-      setRaceLimit(clamp(Math.round(Number(data.raceLimit)), 0, 500));
+    // A numeric field is read with configInt: null, blank, booleans and junk
+    // leave the current value alone instead of silently resetting a cap to 0.
+    const raceLimit = configInt(data.raceLimit, 0, 500);
+    if (raceLimit !== null) {
+      setRaceLimit(raceLimit);
       done.push(session.raceLimit ? `limit ${session.raceLimit}` : 'limit free');
     }
 
-    if (Number.isFinite(Number(data.timeLimit))) {
-      setTimeLimit(clamp(Math.round(Number(data.timeLimit)), 0, 1440));
+    const timeLimit = configInt(data.timeLimit, 0, 1440);
+    if (timeLimit !== null) {
+      setTimeLimit(timeLimit);
       done.push(session.timeLimit ? `time limit ${limitMinutesText(session.timeLimit)}` : 'time limit free');
     }
 
-    if (Number.isFinite(Number(data.xpLimit))) {
-      setXpLimit(clamp(Math.round(Number(data.xpLimit)), 0, 1000000));
+    const xpLimit = configInt(data.xpLimit, 0, 1000000);
+    if (xpLimit !== null) {
+      setXpLimit(xpLimit);
       done.push(session.xpLimit ? `xp limit ${limitXpText(session.xpLimit)}` : 'xp limit free');
+    }
+
+    const dailyRaceLimit = configInt(data.dailyRaceLimit, 0, 2000);
+    if (dailyRaceLimit !== null) {
+      setDailyRaceLimit(dailyRaceLimit);
+      done.push(session.dailyRaceLimit ? `daily races ${session.dailyRaceLimit}` : 'daily races free');
+    }
+    const dailyXpLimit = configInt(data.dailyXpLimit, 0, 10000000);
+    if (dailyXpLimit !== null) {
+      setDailyXpLimit(dailyXpLimit);
+      done.push(session.dailyXpLimit ? `daily xp ${limitXpText(session.dailyXpLimit)}` : 'daily xp free');
+    }
+    const dailyMinuteLimit = configInt(data.dailyMinuteLimit, 0, 1440);
+    if (dailyMinuteLimit !== null) {
+      setDailyTimeLimit(dailyMinuteLimit);
+      done.push(session.dailyMinuteLimit ? `daily time ${limitMinutesText(session.dailyMinuteLimit)}` : 'daily time free');
+    }
+    const dailyGoal = configInt(data.dailyGoal, 0, 100000);
+    if (dailyGoal !== null) {
+      goalWrite(dailyGoal);
+      done.push(dailyGoal ? `daily goal ${dailyGoal}` : 'daily goal off');
+    }
+    if (typeof data.goalStop === 'boolean') {
+      goalStopWrite(data.goalStop);
+      done.push(`stop at goal ${data.goalStop ? 'on' : 'off'}`);
     }
 
     if (data.activeHours && typeof data.activeHours === 'object') {
@@ -715,6 +745,27 @@
           dayOffToday: win.offToday,
           open: win.open,
           next: win.on && !win.open ? win.nextText : null,
+        };
+      })(),
+      // The day budget and goal next to the schedule, so "why did the queue
+      // stop today" is answerable from the report alone.
+      daily: (() => {
+        const caps = dailyCaps();
+        const goal = goalProgressFor(day, goalValue());
+        return {
+          races: caps.races,
+          raceCap: caps.raceCap,
+          xp: caps.xp,
+          xpCap: caps.xpCap,
+          timeMin: Math.floor(caps.raceMs / 60000),
+          timeCap: caps.timeCap,
+          raceHit: caps.raceHit,
+          xpHit: caps.xpHit,
+          timeHit: caps.timeHit,
+          goal: goal.on ? goal.goal : 0,
+          goalRaces: goal.races,
+          goalDone: goal.done,
+          goalStop: goalStopValue(),
         };
       })(),
       update: update
