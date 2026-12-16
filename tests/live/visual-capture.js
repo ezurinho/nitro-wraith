@@ -350,6 +350,63 @@ async function captureRgbProof(cdp) {
   if (/rgba?\(0, 0, 0, 0\)/.test(second.titleColor) || /rgba?\(0, 0, 0, 0\)/.test(second.titleFill)) {
     throw new Error('rgb proof: the title is transparent');
   }
+
+  // Restart the panel: reload the page and check the rgb skin is still saved
+  // and that its hue keeps moving after the restart. Two more shots show the
+  // skin still cycling, not just the stored preference.
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await waitFor(async () => {
+    try {
+      return await cdp.evaluate(`(() => {
+        const frame = document.querySelector('iframe');
+        return Boolean(frame && frame.contentWindow.__ntaDebug
+          && frame.contentWindow.document.getElementById('nt-autotyper-panel'));
+      })()`);
+    } catch {
+      return false;
+    }
+  }, 15000, 'the panel after the rgb proof reload');
+  await cdp.evaluate(`(() => {
+    const root = document.querySelector('iframe').contentWindow.document
+      .getElementById('nt-autotyper-panel').shadowRoot;
+    const tab = root.querySelector('[data-tab-btn="stats"]');
+    if (tab) tab.click();
+    return true;
+  })()`);
+  await sleep(400);
+  const clipAfter = await cdp.evaluate(`(() => {
+    const frame = document.querySelector('iframe');
+    const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const panel = root.querySelector('.panel');
+    if (!panel) return null;
+    const f = frame.getBoundingClientRect();
+    const r = panel.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.round(f.left + r.left - 18)),
+      y: Math.max(0, Math.round(f.top + r.top - 18)),
+      width: Math.ceil(r.width + 36),
+      height: Math.ceil(r.height + 36),
+    };
+  })()`);
+  if (!clipAfter) throw new Error('rgb proof after restart: panel not found');
+  const third = await read();
+  await captureShot(cdp, path.join(dir, 'rgb-proof-t2-after-restart.png'), clipAfter);
+  await sleep(3200);
+  const fourth = await read();
+  await captureShot(cdp, path.join(dir, 'rgb-proof-t3-after-restart.png'), clipAfter);
+  console.log(`rgb proof after restart: ${third.titleColor} (hue ${third.hue}) -> ${fourth.titleColor} (hue ${fourth.hue})`);
+  if (third.theme !== 'rgb' || fourth.theme !== 'rgb') {
+    throw new Error(`rgb proof after restart: the saved skin was lost (${third.theme} / ${fourth.theme})`);
+  }
+  if (!fourth.anim || !/nt-rgb-hue/.test(fourth.anim)) {
+    throw new Error(`rgb proof after restart: the hue animation is not running (${fourth.anim})`);
+  }
+  if (third.titleColor === fourth.titleColor || third.hue === fourth.hue) {
+    throw new Error(`rgb proof after restart: the colour is frozen (${third.titleColor} -> ${fourth.titleColor})`);
+  }
+  if (/rgba?\(0, 0, 0, 0\)/.test(fourth.titleColor) || /rgba?\(0, 0, 0, 0\)/.test(fourth.titleFill)) {
+    throw new Error('rgb proof after restart: the title is transparent');
+  }
 }
 
 async function captureViewStates(cdp) {

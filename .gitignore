@@ -48,6 +48,8 @@ screenshots/
 !docs/screenshots/panel-race-number.png
 !docs/screenshots/site-*.png
 !docs/screenshots/garage-real-*.png
+# RGB proof captures are evidence the README and docs point at.
+!docs/renders/rgb-proof-*.png
 
 # c8 output
 coverage/

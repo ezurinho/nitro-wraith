@@ -2171,6 +2171,14 @@
     // open the console.
     refs.goal.addEventListener('click', (event) => {
       event.preventDefault();
+      if (event.shiftKey) {
+        const stop = goalStopWrite(!goalStopValue());
+        queueWhy(stop
+          ? "Goal stop on: the queue stops when today's goal is reached."
+          : 'Goal stop off.');
+        paintGaragePanel();
+        return;
+      }
       const next = goalWrite(goalNext(goalValue()));
       queueWhy(next > 0
         ? `Daily goal: ${next} races today (click the row to change it).`
@@ -2941,14 +2949,15 @@
       const goalClock = goalClockText(goalNow.left, goalArmed && paceNow.ready ? paceNow.racesPerHour : 0);
       setHidden(qpanel.goalRow, !goalArmed);
       if (goalArmed) {
+        const goalStop = goalStopValue();
         setText(qpanel.goal, goalNow.on
-          ? `${goalNow.text}${goalEta ? ` · ${goalEta}` : ''}${goalClock ? ` · ${goalClock}` : ''}`
+          ? `${goalNow.text}${goalStop ? ' · stop' : ''}${goalEta ? ` · ${goalEta}` : ''}${goalClock ? ` · ${goalClock}` : ''}`
           : 'off, click to set');
         setTitle(qpanel.goalRow, goalNow.on
           ? (goalNow.done
-            ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races. Click to cycle: off, 5, 10, 15, 20, 25.`
-            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go${goalEta ? ` (${goalEta} at this hour's pace)` : ''}. Click to cycle: off, 5, 10, 15, 20, 25.`)
-          : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25.');
+            ? `Daily goal reached: ${goalNow.races} of ${goalNow.goal} races.${goalStop ? ' The queue stops until tomorrow because stop at goal is on.' : ''} Click to cycle: off, 5, 10, 15, 20, 25. Shift+click toggles stop at goal.`
+            : `Daily goal: ${goalNow.races} of ${goalNow.goal} races, ${goalNow.left} to go${goalEta ? ` (${goalEta} at this hour's pace)` : ''}. Click to cycle: off, 5, 10, 15, 20, 25. Shift+click toggles stop at goal.`)
+          : 'No daily goal. Click the value to set one: off, 5, 10, 15, 20, 25. Shift+click toggles stop at goal.');
       }
 
       // Remaining daily budget, also in the garage: from here a

@@ -175,6 +175,18 @@
         left.push(`${xpLeft > 0 ? limitXpText(xpLeft) : '0'} XP`);
       }
       setText(panel.refs.dailyLeft, left.length ? left.join(' · ') : 'no caps');
+      if (panel.refs.goalStop) {
+        const stopOn = goalStopValue();
+        const stopValue = stopOn ? '1' : '0';
+        if (panel.refs.goalStop.dataset.on !== stopValue) panel.refs.goalStop.dataset.on = stopValue;
+        const checked = stopOn ? 'true' : 'false';
+        if (panel.refs.goalStop.getAttribute('aria-checked') !== checked) {
+          panel.refs.goalStop.setAttribute('aria-checked', checked);
+        }
+        setTitle(panel.refs.goalStop, stopOn
+          ? "Stop at daily goal is on: the queue stops when today's race goal is reached and resumes tomorrow."
+          : "Stop at daily goal: stop the queue once today's race goal is reached and resume tomorrow.");
+      }
 
       setTitle(panel.refs.dailyRaceRow, daily.raceCap
         ? `Daily races: ${daily.races} of ${daily.raceCap} (${Math.min(100, Math.round(racePct * 100))}%). Click to change (free, 100, 200, 300); resets at midnight.`

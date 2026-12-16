@@ -179,6 +179,7 @@
       dailyXp: pick('[data-field="dailyXp"]'),
       dailyXpSlider: pick('[data-field="dailyXpSlider"]'),
       dailyLeft: pick('[data-field="dailyLeft"]'),
+      goalStop: pick('[data-field="goalStop"]'),
       activeRow: pick('[data-field="activeRow"]'),
       activeState: pick('[data-field="activeState"]'),
       activeStartRow: pick('[data-field="activeStartRow"]'),

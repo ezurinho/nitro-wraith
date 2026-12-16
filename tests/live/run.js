@@ -3292,6 +3292,62 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('daily budget shows what is left today',
     /\d+ races/.test(dailyStep.left) && /XP$/.test(dailyStep.left), dailyStep.left);
 
+  const goalStopStep = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const toggle = shadow.querySelector('[data-field="goalStop"]');
+    if (!toggle) return { missing: true };
+    const previousToday = w.localStorage.getItem('ntQueue:today');
+    const previousGoal = w.localStorage.getItem('ntQueue:raceGoal');
+    const d = new Date();
+    const date = d.getFullYear() + '-'
+      + String(d.getMonth() + 1).padStart(2, '0') + '-'
+      + String(d.getDate()).padStart(2, '0');
+    w.localStorage.setItem('ntQueue:today', JSON.stringify({
+      date, races: 7, sumWpm: 350, sumTarget: 350,
+    }));
+    w.localStorage.removeItem('ntQueue:goalStop');
+    w.localStorage.setItem('ntQueue:raceGoal', '5');
+    w.__ntaDebug.todayReset();
+    w.__ntaDebug.paint(true);
+    const initial = toggle.dataset.on;
+    toggle.click();
+    w.__ntaDebug.paint(true);
+    const on = {
+      stored: w.localStorage.getItem('ntQueue:goalStop'),
+      knob: toggle.dataset.on,
+      checked: toggle.getAttribute('aria-checked'),
+      title: shadow.querySelector('[data-field="contextTitle"]').textContent,
+      detail: shadow.querySelector('[data-field="contextDetail"]').textContent,
+    };
+    toggle.click();
+    w.__ntaDebug.paint(true);
+    const off = {
+      stored: w.localStorage.getItem('ntQueue:goalStop'),
+      knob: toggle.dataset.on,
+      checked: toggle.getAttribute('aria-checked'),
+      title: shadow.querySelector('[data-field="contextTitle"]').textContent,
+      detail: shadow.querySelector('[data-field="contextDetail"]').textContent,
+    };
+    w.localStorage.removeItem('ntQueue:goalStop');
+    if (previousToday === null) w.localStorage.removeItem('ntQueue:today');
+    else w.localStorage.setItem('ntQueue:today', previousToday);
+    if (previousGoal === null) w.localStorage.removeItem('ntQueue:raceGoal');
+    else w.localStorage.setItem('ntQueue:raceGoal', previousGoal);
+    w.__ntaDebug.todayReset();
+    w.__ntaDebug.paint(true);
+    return { initial, on, off };
+  })()`);
+  check('the stop at goal switch saves on and off and closes a reached day',
+    !goalStopStep.missing && goalStopStep.initial === '0'
+      && goalStopStep.on.stored === '1' && goalStopStep.on.knob === '1'
+      && goalStopStep.on.checked === 'true'
+      && goalStopStep.on.title === 'Session complete'
+      && /daily goal 5 races/.test(goalStopStep.on.detail)
+      && goalStopStep.off.stored === '0' && goalStopStep.off.knob === '0'
+      && goalStopStep.off.checked === 'false'
+      && goalStopStep.off.title !== 'Session complete', goalStopStep);
+
   const activeStep = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;

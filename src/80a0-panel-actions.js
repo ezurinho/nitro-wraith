@@ -301,6 +301,12 @@
           const key = chip.dataset.visualToggle;
           setVisualPref(key, key === 'highContrast' ? visualPrefs.highContrast !== true : visualPrefs.raceFocus === false);
           paintVisualControls();
+        } else if (chip.dataset.toggle === 'goalStop') {
+          const next = goalStopWrite(!goalStopValue());
+          updatePanel();
+          log(next
+            ? "Goal stop: on, the queue stops when today's race goal is reached."
+            : 'Goal stop: off.');
         } else if (chip.dataset.toggle === 'autoSticker') {
           CONFIG.stickers.autoSticker = CONFIG.stickers.autoSticker !== true;
           savePrefs();

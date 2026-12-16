@@ -236,9 +236,11 @@
     });
   }
 
+  const dailyGoalStopHit = () => goalStopHit(todayRead(), goalValue(), goalStopValue());
+
   const dailyLimitReached = () => {
     const daily = dailyCaps();
-    return daily.raceHit || daily.xpHit;
+    return daily.raceHit || daily.xpHit || dailyGoalStopHit();
   };
 
   /* --------------------------------------------------------------------------
@@ -385,6 +387,8 @@
   }
 
   const limitReached = () => sessionLimitReached({
+
+  const limitReached = () => dailyGoalStopHit() || sessionLimitReached({
     races: session.races,
     raceLimit: session.raceLimit,
     xp: session.xp,
@@ -545,6 +549,10 @@
     const daily = dailyCaps();
     if (daily.raceHit) reasons.push(`daily limit ${daily.raceCap} races`);
     if (daily.xpHit) reasons.push(`daily XP limit ${daily.xpCap.toLocaleString()}`);
+    if (dailyGoalStopHit()) {
+      const goal = goalProgressFor(todayRead(), goalValue());
+      reasons.push(`daily goal ${goal.goal} races`);
+    }
     return reasons.length ? reasons.join(' · ') : 'session limit';
   }
 

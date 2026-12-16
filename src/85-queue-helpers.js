@@ -44,6 +44,20 @@
     return goal;
   }
 
+  // Opt-in: stop the queue once today's goal is reached. Shared by the race
+  // panel switch, the garage row and the limit checks so both windows agree.
+  const GOAL_STOP_KEY = 'ntQueue:goalStop';
+
+  function goalStopValue() {
+    try { return localStorage.getItem(GOAL_STOP_KEY) === '1'; } catch { return false; }
+  }
+
+  function goalStopWrite(on) {
+    const value = on === true;
+    try { localStorage.setItem(GOAL_STOP_KEY, value ? '1' : '0'); } catch { /* blocked */ }
+    return value;
+  }
+
   // The panel stretches like a window: the grip moves width and height, and the
   // size is saved. The clamp lives here, pure, so tests/unit can check it
   // without the DOM and both the race panel and the garage share the same
