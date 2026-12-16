@@ -3154,7 +3154,16 @@
     // bridge keeps the caps and hours up to date without reloading.
     addEventListener('storage', (event) => {
       const key = event.key;
-      if (!key || !event.newValue) return;
+      if (!key) return;
+      // Day off clearing removes the key, so it is read before the empty-value
+      // guard below: a cleared date must reach the garage too.
+      if (key === KEYS.dayOff) {
+        session.dayOff = dayOffKey(event.newValue);
+        paintGaragePanel();
+        if (session.activeOn) scheduleActiveResume();
+        return;
+      }
+      if (!event.newValue) return;
       if (key === KEYS.prefs) {
         // The AFK/keep-alive change arrives from the iframe or another tab. The
         // main listener already updated CONFIG; here the garage is repainted and,

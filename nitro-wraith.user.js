@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.294
+// @version      8.14.295
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.294';
+  const VERSION = '8.14.295';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1505,6 +1505,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     activeStart: 'autoTyperActiveStart',
     activeEnd: 'autoTyperActiveEnd',
     activeDays: 'autoTyperActiveDays',
+    dayOff: 'autoTyperDayOff',
     calibratedRange: 'autoTyperCalibratedRange',
     calibratedAccuracy: 'autoTyperCalibratedAccuracy',
     wpmCeiling: 'autoTyperWpmCeiling',
@@ -7335,6 +7336,27 @@ function dayCurveAt(at = Date.now()) {
     return DAY_ORDER.filter((day) => mask & (1 << day)).map((day) => DAY_SHORT[day]).join(' ');
   }
 
+  // A day off is one local calendar date (YYYY-MM-DD) the owner skips without
+  // touching the weekly mask. Storing the date instead of a flag means a saved
+  // skip can never leak into another day: it only matches its own date.
+  function dayKeyOf(at = Date.now()) {
+    const date = new Date(at);
+    if (!Number.isFinite(date.getTime())) return '';
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  function dayOffKey(value) {
+    const text = String(value == null ? '' : value).trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
+  }
+
+  function dayOffActive(value, at = Date.now()) {
+    const key = dayOffKey(value);
+    return key !== '' && key === dayKeyOf(at);
+  }
+
   // Day of the week for a weekday label, and whether two timestamps are on the
   // same local calendar day. The window uses both to present a day-aware
   // "opens Mon 08:00" without guessing a format in the panel.
@@ -7355,9 +7377,12 @@ function dayCurveAt(at = Date.now()) {
     const startText = padHour(start);
     const endText = padHour(end);
     const allDay = start === end;
-    const todayOpen = activeDayOpen(days, at);
+    const offDay = dayOffKey(settings && settings.off);
+    const offToday = offDay !== '' && offDay === dayKeyOf(at);
+    const todayOpen = activeDayOpen(days, at) && !offToday;
     const base = {
       on, start, end, startText, endText, allDay, days, daysText, todayOpen,
+      offDay, offToday,
     };
 
     if (!on) {
@@ -7377,6 +7402,10 @@ function dayCurveAt(at = Date.now()) {
       day.setHours(0, 0, 0, 0);
       day.setDate(day.getDate() + offset);
       if (!(days & (1 << day.getDay()))) continue;
+      // A day off drops the whole span that starts on that date, including the
+      // tail after midnight: the span belongs to the day it started, the same
+      // rule the weekly mask follows.
+      if (offDay && offDay === dayKeyOf(day.getTime())) continue;
       const from = new Date(day);
       from.setHours(allDay ? 0 : start, 0, 0, 0);
       const until = new Date(day);
@@ -8172,6 +8201,9 @@ function dayCurveAt(at = Date.now()) {
       const n = parseInt(disk.get(KEYS.activeDays), 10);
       return Number.isFinite(n) ? activeDaysMask(n) : 127;
     })(),
+    // Day off for the active window: one local date (YYYY-MM-DD) that drops
+    // its own span of the schedule. Empty means no day off.
+    dayOff: dayOffKey(disk.get(KEYS.dayOff)),
     xp: 0,               // XP the game paid in this run
     tandaStartedAt: 0,   // run start (time-cap clock)
     sumRaces: 0,         // races that contributed to the totals
@@ -8326,6 +8358,7 @@ function dayCurveAt(at = Date.now()) {
       start: session.activeStart,
       end: session.activeEnd,
       days: session.activeDays,
+      off: session.dayOff,
     }, at);
   }
 
@@ -8333,13 +8366,14 @@ function dayCurveAt(at = Date.now()) {
     if (!win || !win.on || win.open) return null;
     const days = activeDaysMask(win.days);
     const daysText = days === ACTIVE_DAYS_ALL ? '' : activeDaysText(days);
+    const off = win.offToday === true;
     const nextText = win.nextText || win.startText;
     return {
       key: 'hours',
-      label: `hours ${win.startText}–${win.endText}${daysText ? ` · ${daysText}` : ''}`,
+      label: `hours ${win.startText}–${win.endText}${daysText ? ` · ${daysText}` : ''}${off ? ' · day off' : ''}`,
       left: win.msUntilOpen,
       nextText,
-      reason: `active hours ${win.startText}–${win.endText}${daysText ? ` (${daysText})` : ''}; opens at ${nextText}`,
+      reason: `active hours ${win.startText}–${win.endText}${daysText ? ` (${daysText})` : ''}${off ? ', day off' : ''}; opens at ${nextText}`,
     };
   }
 
@@ -8433,6 +8467,27 @@ function dayCurveAt(at = Date.now()) {
   function toggleActiveDay(day, quiet = false) {
     const index = clamp(day | 0, 0, 6);
     return setActiveDays(activeDaysMask(session.activeDays) ^ (1 << index), quiet);
+  }
+
+  // Day off: skip the current local day without editing the weekly mask. One
+  // click sets today; a second click clears it. Any other stored date is
+  // replaced by today, so a leftover from yesterday never needs cleaning up.
+  function setDayOff(value, quiet = false) {
+    const next = dayOffKey(value);
+    const previous = dayOffKey(session.dayOff);
+    if (previous === next) return false;
+
+    if (!applyPersistedToggle('Day off', previous, next,
+      (v) => { session.dayOff = v; },
+      () => (next ? disk.set(KEYS.dayOff, next) : disk.remove(KEYS.dayOff)), updatePanel)) return false;
+    if (!quiet) log(next ? `Day off: no races on ${next}.` : 'Day off cleared.');
+    updatePanel();
+    if (session.activeOn) scheduleActiveResume();
+    return true;
+  }
+
+  function toggleDayOff(quiet = false) {
+    return setDayOff(dayOffActive(session.dayOff) ? '' : dayKeyOf(), quiet);
   }
 
   const limitReached = () => sessionLimitReached({
@@ -13465,6 +13520,7 @@ function dayCurveAt(at = Date.now()) {
         start: session.activeStart,
         end: session.activeEnd,
         days: activeDaysMask(session.activeDays),
+        off: dayOffKey(session.dayOff),
       },
       humanPauses: CONFIG.humanize.pauses !== false,
       sound: sfxOn === true,
@@ -14468,6 +14524,7 @@ function dayCurveAt(at = Date.now()) {
     activeStart: session.activeStart,
     activeEnd: session.activeEnd,
     activeDays: session.activeDays,
+    dayOff: session.dayOff,
     activeOpen: activeWindow().open,
     activeNextAt: activeWindow().nextAt,
     tandaStartedAt: session.tandaStartedAt,
@@ -15557,8 +15614,9 @@ function dayCurveAt(at = Date.now()) {
       }
       if (typeof hours.on === 'boolean') setActiveOn(hours.on, true);
       if (hours.days !== undefined) setActiveDays(hours.days, true);
+      if (hours.off !== undefined) setDayOff(hours.off, true);
       done.push(session.activeOn
-        ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)} · ${activeDaysText(session.activeDays)}`
+        ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)} · ${activeDaysText(session.activeDays)}${dayOffKey(session.dayOff) ? ` · day off ${dayOffKey(session.dayOff)}` : ''}`
         : 'hours off');
     }
 
@@ -15785,6 +15843,20 @@ function dayCurveAt(at = Date.now()) {
       nitro: nitroPreview
         ? { index: nitroPreview.index, word: nitroPreview.word, chars: nitroPreview.chars }
         : null,
+      // The weekly schedule the queue is running on right now, so "why did it
+      // not race today" is answerable from the report alone.
+      schedule: (() => {
+        const win = activeWindow();
+        return {
+          on: win.on,
+          hours: `${win.startText}-${win.endText}`,
+          days: win.daysText,
+          dayOff: win.offDay || null,
+          dayOffToday: win.offToday,
+          open: win.open,
+          next: win.on && !win.open ? win.nextText : null,
+        };
+      })(),
       update: update
         ? {
           checkedAt: new Date(update.at).toISOString(),
@@ -18049,6 +18121,8 @@ function dayCurveAt(at = Date.now()) {
       activeEndSlider: pick('[data-field="activeEndSlider"]'),
       activeDays: pick('[data-field="activeDays"]'),
       activeDayPicks: pick('[data-field="activeDayPicks"]'),
+      activeDayOffRow: pick('[data-field="activeDayOffRow"]'),
+      dayOff: pick('[data-field="dayOff"]'),
       activeNow: pick('[data-field="activeNow"]'),
       calRow: pick('[data-field="calRow"]'),
       cal: pick('[data-field="cal"]'),
@@ -18177,6 +18251,12 @@ function dayCurveAt(at = Date.now()) {
         paintActiveSlider('end');
       });
       paintActiveSlider('end');
+    }
+    if (panel.refs.activeDayOffRow) {
+      panel.refs.activeDayOffRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleDayOff();
+      });
     }
 
     // TUNE search engine: filter by card text and card title
@@ -20812,6 +20892,21 @@ function dayCurveAt(at = Date.now()) {
           ? `Active days: ${win.daysText}. Click a day below to toggle it; turning every day off returns to all days.`
           : `Active days: ${win.daysText}. They apply once the active window is on.`);
       }
+      // Day off: one local date that drops its own span of the schedule. It is
+      // stored as the date, so it expires at midnight without a cleanup pass.
+      if (panel.refs.dayOff) {
+        setText(panel.refs.dayOff, win.offToday ? 'today' : 'off');
+        setGood(panel.refs.dayOff, win.offToday ? false : null);
+      }
+      if (panel.refs.activeDayOffRow) {
+        const pressed = win.offToday ? 'true' : 'false';
+        if (panel.refs.activeDayOffRow.getAttribute('aria-pressed') !== pressed) {
+          panel.refs.activeDayOffRow.setAttribute('aria-pressed', pressed);
+        }
+        setTitle(panel.refs.activeDayOffRow, win.offToday
+          ? `Day off today: the window stays closed until ${win.nextText}. Click to clear it.`
+          : 'Day off: click to skip the rest of today\'s window without changing the weekly days. It clears itself at midnight.');
+      }
 
       if (!win.on) {
         setText(panel.refs.activeNow, 'always');
@@ -20830,7 +20925,9 @@ function dayCurveAt(at = Date.now()) {
         setGood(panel.refs.activeNow, false);
         setTitle(panel.refs.activeNow, win.todayOpen
           ? `Active hours ${range}. Closed now; opens at ${win.startText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`
-          : `Active hours ${range}. Closed today; opens ${win.nextText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`);
+          : win.offToday
+            ? `Day off today: no races until ${win.nextText} (in ${activeLeftText(win.msUntilOpen)}).${daysSuffix} The bot finishes the race in progress and waits.`
+            : `Active hours ${range}. Closed today; opens ${win.nextText} in ${activeLeftText(win.msUntilOpen)}.${daysSuffix} The bot finishes the race in progress and waits.`);
       }
 
       setTitle(panel.refs.activeRow, win.on
@@ -21805,7 +21902,16 @@ function dayCurveAt(at = Date.now()) {
   try {
     addEventListener('storage', (event) => {
       const key = event.key;
-      if (!key || !event.newValue) return;
+      if (!key) return;
+      // Day off clearing removes the key, so it is read before the empty-value
+      // guard below: a cleared date must reach this window too.
+      if (key === KEYS.dayOff) {
+        session.dayOff = dayOffKey(event.newValue);
+        updatePanel();
+        if (session.activeOn) scheduleActiveResume();
+        return;
+      }
+      if (!event.newValue) return;
       if (key === KEYS.dailyRaceLimit || key === KEYS.dailyXpLimit) invalidateTodayCache();
       const value = Number(event.newValue);
       let changed = false;
@@ -22440,6 +22546,9 @@ function dayCurveAt(at = Date.now()) {
                     <button class="day-btn" type="button" data-active-day="6" data-on="1" aria-pressed="true" title="Saturday">S</button>
                     <button class="day-btn" type="button" data-active-day="0" data-on="1" aria-pressed="true" title="Sunday">S</button>
                   </div>
+                  <button type="button" class="limit-row row" data-field="activeDayOffRow" title="Day off: click to skip the rest of today's window without changing the weekly days; click again to clear it. It expires by itself at midnight">
+                    <span>day off</span><b data-field="dayOff">off</b>
+                  </button>
                   <div class="rows">
                     <div class="row" data-field="activeNowRow" title="Local time. Races only start while the window is open"><span>now</span><b data-field="activeNow">always</b></div>
                   </div>
@@ -27102,7 +27211,16 @@ function garagePanelHtml(panelTheme) {
     // bridge keeps the caps and hours up to date without reloading.
     addEventListener('storage', (event) => {
       const key = event.key;
-      if (!key || !event.newValue) return;
+      if (!key) return;
+      // Day off clearing removes the key, so it is read before the empty-value
+      // guard below: a cleared date must reach the garage too.
+      if (key === KEYS.dayOff) {
+        session.dayOff = dayOffKey(event.newValue);
+        paintGaragePanel();
+        if (session.activeOn) scheduleActiveResume();
+        return;
+      }
+      if (!event.newValue) return;
       if (key === KEYS.prefs) {
         // The AFK/keep-alive change arrives from the iframe or another tab. The
         // main listener already updated CONFIG; here the garage is repainted and,

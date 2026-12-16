@@ -388,6 +388,9 @@
                     <button class="day-btn" type="button" data-active-day="6" data-on="1" aria-pressed="true" title="Saturday">S</button>
                     <button class="day-btn" type="button" data-active-day="0" data-on="1" aria-pressed="true" title="Sunday">S</button>
                   </div>
+                  <button type="button" class="limit-row row" data-field="activeDayOffRow" title="Day off: click to skip the rest of today's window without changing the weekly days; click again to clear it. It expires by itself at midnight">
+                    <span>day off</span><b data-field="dayOff">off</b>
+                  </button>
                   <div class="rows">
                     <div class="row" data-field="activeNowRow" title="Local time. Races only start while the window is open"><span>now</span><b data-field="activeNow">always</b></div>
                   </div>

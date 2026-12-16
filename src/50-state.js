@@ -95,6 +95,9 @@
       const n = parseInt(disk.get(KEYS.activeDays), 10);
       return Number.isFinite(n) ? activeDaysMask(n) : 127;
     })(),
+    // Day off for the active window: one local date (YYYY-MM-DD) that drops
+    // its own span of the schedule. Empty means no day off.
+    dayOff: dayOffKey(disk.get(KEYS.dayOff)),
     xp: 0,               // XP the game paid in this run
     tandaStartedAt: 0,   // run start (time-cap clock)
     sumRaces: 0,         // races that contributed to the totals
@@ -249,6 +252,7 @@
       start: session.activeStart,
       end: session.activeEnd,
       days: session.activeDays,
+      off: session.dayOff,
     }, at);
   }
 
@@ -256,13 +260,14 @@
     if (!win || !win.on || win.open) return null;
     const days = activeDaysMask(win.days);
     const daysText = days === ACTIVE_DAYS_ALL ? '' : activeDaysText(days);
+    const off = win.offToday === true;
     const nextText = win.nextText || win.startText;
     return {
       key: 'hours',
-      label: `hours ${win.startText}–${win.endText}${daysText ? ` · ${daysText}` : ''}`,
+      label: `hours ${win.startText}–${win.endText}${daysText ? ` · ${daysText}` : ''}${off ? ' · day off' : ''}`,
       left: win.msUntilOpen,
       nextText,
-      reason: `active hours ${win.startText}–${win.endText}${daysText ? ` (${daysText})` : ''}; opens at ${nextText}`,
+      reason: `active hours ${win.startText}–${win.endText}${daysText ? ` (${daysText})` : ''}${off ? ', day off' : ''}; opens at ${nextText}`,
     };
   }
 
@@ -356,6 +361,27 @@
   function toggleActiveDay(day, quiet = false) {
     const index = clamp(day | 0, 0, 6);
     return setActiveDays(activeDaysMask(session.activeDays) ^ (1 << index), quiet);
+  }
+
+  // Day off: skip the current local day without editing the weekly mask. One
+  // click sets today; a second click clears it. Any other stored date is
+  // replaced by today, so a leftover from yesterday never needs cleaning up.
+  function setDayOff(value, quiet = false) {
+    const next = dayOffKey(value);
+    const previous = dayOffKey(session.dayOff);
+    if (previous === next) return false;
+
+    if (!applyPersistedToggle('Day off', previous, next,
+      (v) => { session.dayOff = v; },
+      () => (next ? disk.set(KEYS.dayOff, next) : disk.remove(KEYS.dayOff)), updatePanel)) return false;
+    if (!quiet) log(next ? `Day off: no races on ${next}.` : 'Day off cleared.');
+    updatePanel();
+    if (session.activeOn) scheduleActiveResume();
+    return true;
+  }
+
+  function toggleDayOff(quiet = false) {
+    return setDayOff(dayOffActive(session.dayOff) ? '' : dayKeyOf(), quiet);
   }
 
   const limitReached = () => sessionLimitReached({

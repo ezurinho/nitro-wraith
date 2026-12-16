@@ -2,16 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.294-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.294) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.295-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.295) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.294](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.294)** · 2026-12-15
+**[8.14.295](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.295)** · 2026-12-16
 
-- Active days: the TUNE Active hours card adds a Monday-first seven-day picker, saved in `autoTyperActiveDays`. The queue only opens races on the selected weekdays, a crossing-midnight window still counts the day it started, the hours gate names the next real opening (`Mon 08:00`), the race panel and the garage sync the key, and config export/import carries the schedule.
-- Natural pauses switch in TUNE Rhythm: it turns the word-start, comma, sentence and thinking gaps on or off at the same target WPM; the pacer subtracts their average either way. The choice is saved in prefs, synced across windows, carried by config export/import and used by the dry run.
-- Add the round 66 unit test for the weekly schedule math, the gate text, the pause model and the shipped wiring.
+- Day off: the TUNE Active hours card adds a `day off` row that skips today's window without touching the weekly days. The date is saved in `autoTyperDayOff`, the span belongs to the day it started (a crossing-midnight window keeps its tail), a saved date ages out by itself at midnight, the hours gate reads `day off` and names the next real opening (`Sun 08:00`), and the race panel and the garage sync the key, cleared state included. Config export/import carries it.
+- The diagnostic report gains a `schedule` block (window on/off, hours, days, day off, open and next opening), so "why did it not race today" is answerable from the report alone.
+- Add the round 67 unit test for the day-off math, the gate text and the shipped wiring.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -33,6 +33,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Pace taken from the account average and top, with a hard cap.
 - Human accuracy band, pauses and a typing rhythm with spread; a TUNE switch turns the natural pauses off for a flat cadence at the same target.
 - Active days beside the active hours window: a seven-day picker limits racing to the chosen weekdays; the hours gate names the next opening.
+- Day off in the Active hours card: one click skips today's window without editing the weekly days, saved in `autoTyperDayOff`, cleared by itself at midnight; the hours gate names the next opening.
 - Alt+P pauses or resumes from the keyboard, the same as the footer button (inside a race the pause lifts by itself before the inactivity DQ).
 - Alt+W cycles the pace profile (soft -> balanced -> fast) and saves it, the same ring as the TUNE chip; the top window forwards it to the race frame.
 - Race count per local day, seven-day count, day streak and a flat setup strip with history and CSV export.

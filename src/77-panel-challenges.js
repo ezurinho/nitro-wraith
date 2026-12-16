@@ -474,8 +474,9 @@
       }
       if (typeof hours.on === 'boolean') setActiveOn(hours.on, true);
       if (hours.days !== undefined) setActiveDays(hours.days, true);
+      if (hours.off !== undefined) setDayOff(hours.off, true);
       done.push(session.activeOn
-        ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)} · ${activeDaysText(session.activeDays)}`
+        ? `hours ${padHour(session.activeStart)}–${padHour(session.activeEnd)} · ${activeDaysText(session.activeDays)}${dayOffKey(session.dayOff) ? ` · day off ${dayOffKey(session.dayOff)}` : ''}`
         : 'hours off');
     }
 
@@ -702,6 +703,20 @@
       nitro: nitroPreview
         ? { index: nitroPreview.index, word: nitroPreview.word, chars: nitroPreview.chars }
         : null,
+      // The weekly schedule the queue is running on right now, so "why did it
+      // not race today" is answerable from the report alone.
+      schedule: (() => {
+        const win = activeWindow();
+        return {
+          on: win.on,
+          hours: `${win.startText}-${win.endText}`,
+          days: win.daysText,
+          dayOff: win.offDay || null,
+          dayOffToday: win.offToday,
+          open: win.open,
+          next: win.on && !win.open ? win.nextText : null,
+        };
+      })(),
       update: update
         ? {
           checkedAt: new Date(update.at).toISOString(),

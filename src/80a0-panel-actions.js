@@ -27,6 +27,12 @@
       });
       paintActiveSlider('end');
     }
+    if (panel.refs.activeDayOffRow) {
+      panel.refs.activeDayOffRow.addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleDayOff();
+      });
+    }
 
     // TUNE search engine: filter by card text and card title
     // block. Hidden settings still exist; They just stop taking up space.

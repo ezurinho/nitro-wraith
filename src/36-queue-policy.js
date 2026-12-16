@@ -50,6 +50,27 @@
     return DAY_ORDER.filter((day) => mask & (1 << day)).map((day) => DAY_SHORT[day]).join(' ');
   }
 
+  // A day off is one local calendar date (YYYY-MM-DD) the owner skips without
+  // touching the weekly mask. Storing the date instead of a flag means a saved
+  // skip can never leak into another day: it only matches its own date.
+  function dayKeyOf(at = Date.now()) {
+    const date = new Date(at);
+    if (!Number.isFinite(date.getTime())) return '';
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  function dayOffKey(value) {
+    const text = String(value == null ? '' : value).trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
+  }
+
+  function dayOffActive(value, at = Date.now()) {
+    const key = dayOffKey(value);
+    return key !== '' && key === dayKeyOf(at);
+  }
+
   // Day of the week for a weekday label, and whether two timestamps are on the
   // same local calendar day. The window uses both to present a day-aware
   // "opens Mon 08:00" without guessing a format in the panel.
@@ -70,9 +91,12 @@
     const startText = padHour(start);
     const endText = padHour(end);
     const allDay = start === end;
-    const todayOpen = activeDayOpen(days, at);
+    const offDay = dayOffKey(settings && settings.off);
+    const offToday = offDay !== '' && offDay === dayKeyOf(at);
+    const todayOpen = activeDayOpen(days, at) && !offToday;
     const base = {
       on, start, end, startText, endText, allDay, days, daysText, todayOpen,
+      offDay, offToday,
     };
 
     if (!on) {
@@ -92,6 +116,10 @@
       day.setHours(0, 0, 0, 0);
       day.setDate(day.getDate() + offset);
       if (!(days & (1 << day.getDay()))) continue;
+      // A day off drops the whole span that starts on that date, including the
+      // tail after midnight: the span belongs to the day it started, the same
+      // rule the weekly mask follows.
+      if (offDay && offDay === dayKeyOf(day.getTime())) continue;
       const from = new Date(day);
       from.setHours(allDay ? 0 : start, 0, 0, 0);
       const until = new Date(day);

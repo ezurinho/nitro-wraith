@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.14.295 — 2026-12-16
+
+- Day off: the TUNE Active hours card adds a `day off` row that skips today's window without touching the weekly days. The date is saved in `autoTyperDayOff`, the span belongs to the day it started (a crossing-midnight window keeps its tail), a saved date ages out by itself at midnight, the hours gate reads `day off` and names the next real opening (`Sun 08:00`), and the race panel and the garage sync the key, cleared state included. Config export/import carries it.
+- The diagnostic report gains a `schedule` block (window on/off, hours, days, day off, open and next opening), so "why did it not race today" is answerable from the report alone.
+- Add the round 67 unit test for the day-off math, the gate text and the shipped wiring.
+
 ## 8.14.294 — 2026-12-15
 
 - Active days: the TUNE Active hours card adds a Monday-first seven-day picker, saved in `autoTyperActiveDays`. The queue only opens races on the selected weekdays, a crossing-midnight window still counts the day it started, the hours gate names the next real opening (`Mon 08:00`), the race panel and the garage sync the key, and config export/import carries the schedule.
