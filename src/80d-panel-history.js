@@ -14,14 +14,48 @@
   // Last races against the average of the earlier races: flat WPM bars with a
   // dashed average line, one row per metric and the export button. Built with
   // text nodes from saved rows; an empty or one-race history hides the block.
+  // Paints the WPM goal row. It lives outside the comparison block because a
+  // goal can be set before there are two races to compare.
+  function paintRaceGoal() {
+    const input = panel.refs && panel.refs.raceGoalInput;
+    const note = panel.refs && panel.refs.raceGoalNote;
+    if (!input && !note) return null;
+    const saved = disk.get(KEYS.raceGoal, '');
+    const goal = historyGoal(raceHistory, saved);
+    if (input) {
+      const root = input.getRootNode ? input.getRootNode() : input.ownerDocument;
+      const active = root && root.activeElement;
+      if (active !== input) input.value = goal.goal === null ? '' : String(goal.goal);
+      if (goal.goal !== null) input.setAttribute('aria-valuetext', goal.text);
+      else input.removeAttribute('aria-valuetext');
+    }
+    if (note) {
+      note.textContent = goal.text;
+      note.dataset.tone = goal.tone;
+      note.title = goal.goal === null
+        ? 'Set a WPM goal from 1 to 300; it is saved with the panel.'
+        : `Saved races at or above ${goal.goal} wpm: ${goal.hits} of ${goal.races}. Best ${goal.best === null ? '—' : goal.best} wpm.`;
+    }
+    return goal;
+  }
+
   function paintHistoryVsAverage() {
     const wrap = panel.refs && panel.refs.historyVs;
     if (!wrap) return null;
-    const cmp = historyVsAverage(raceHistory, 5);
+    const windowLimit = currentCompareWindow();
+    const cmp = historyVsAverage(raceHistory, windowLimit);
+    const winBox = panel.refs.historyVsWindow;
+    if (winBox) {
+      winBox.querySelectorAll('[data-window]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(compareWindowValue(btn.dataset.window) === windowLimit));
+      });
+    }
     const exportBtn = panel.refs.historyVsExport;
+    const csvBtn = panel.refs.historyVsCsv;
     if (!cmp.races) {
       wrap.hidden = true;
       if (exportBtn) exportBtn.disabled = true;
+      if (csvBtn) csvBtn.disabled = true;
       if (panel.refs.historyVsChart) panel.refs.historyVsChart.replaceChildren();
       if (panel.refs.historyVsRows) panel.refs.historyVsRows.replaceChildren();
       if (panel.refs.historyVsSummary) panel.refs.historyVsSummary.textContent = '';
@@ -29,6 +63,7 @@
     }
     wrap.hidden = false;
     if (exportBtn) exportBtn.disabled = false;
+    if (csvBtn) csvBtn.disabled = false;
     const owner = wrap.ownerDocument;
 
     const chart = panel.refs.historyVsChart;
@@ -96,6 +131,7 @@
     if (!box) return;
     paintHistoryChart();
     paintHistoryVsAverage();
+    paintRaceGoal();
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);

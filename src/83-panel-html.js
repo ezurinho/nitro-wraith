@@ -242,11 +242,23 @@
                   <div class="vsavg" data-field="historyVs" hidden>
                     <div class="vsavg-head">
                       <span class="vsavg-title">last races vs average</span>
-                      <button class="act vsavg-export" type="button" data-field="historyVsExport" disabled title="Download the last races versus your average comparison as JSON">export</button>
+                      <div class="vsavg-tools">
+                        <span class="vsavg-win" data-field="historyVsWindow" role="group" aria-label="Compare window">
+                          <button class="act vsavg-win-btn" type="button" data-window="3" aria-pressed="false" title="Compare the last 3 measured races with the earlier ones">3</button>
+                          <button class="act vsavg-win-btn" type="button" data-window="5" aria-pressed="true" title="Compare the last 5 measured races with the earlier ones">5</button>
+                          <button class="act vsavg-win-btn" type="button" data-window="10" aria-pressed="false" title="Compare the last 10 measured races with the earlier ones">10</button>
+                        </span>
+                        <button class="act vsavg-export" type="button" data-field="historyVsCsv" disabled title="Download the last races versus your average comparison as CSV">csv</button>
+                        <button class="act vsavg-export" type="button" data-field="historyVsExport" disabled title="Download the last races versus your average comparison as JSON">json</button>
+                      </div>
                     </div>
                     <div class="vsavg-chart" data-field="historyVsChart" role="img" aria-label="Last races WPM against your average"></div>
                     <div class="vsavg-rows" data-field="historyVsRows"></div>
                     <div class="vsavg-summary" data-field="historyVsSummary" role="status"></div>
+                  </div>
+                  <div class="row goal-row" title="Saved WPM goal for your races. Hits count every measured race at or above it; empty clears the goal.">
+                    <span>race goal</span>
+                    <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="wpm" data-field="raceGoalInput" aria-label="WPM goal for saved races"><b class="goal-note" data-field="raceGoalNote" role="status"></b></span>
                   </div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>acc</span><span>dev</span></div>
                   <div data-field="history"></div>

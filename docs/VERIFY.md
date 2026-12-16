@@ -301,3 +301,10 @@ the doctor text.
 2. Turn Desktop alerts on. When a session closes on a limit (session limit, daily races/XP/time budget, stop at goal) the browser notification names the cap; a manual stop does not notify.
 3. `gh workflow run release.yml -f version=X.Y.Z` now answers 202 instead of 422; the tag, the release title and the notes use the requested version, and a version behind the source fails the prepare step.
 4. `node tests/unit/goal-streak.test.js` covers the streak math, the wording, the junk rows, the alert classifier and the shipped wiring; `node tests/unit/release-workflow.test.js` covers the version input and `requestedVersion`.
+
+## Round 72 (8.14.302)
+
+1. Open LOG with at least two measured races. The `last races vs average` header has `3`, `5` and `10` buttons; `5` is active by default. Clicking `3` repaints three bars and the summary names the nine earlier races; clicking `10` uses up to ten recent races (never more than half of the saved history). Reload: the saved window stays selected (`autoTyperCompareWindow`).
+2. Press `csv` in the same block. The browser downloads `nitrotype-compare-YYYYMMDD.csv` with the 21-column header and one row per recent race; the config note reads `Exported compare CSV: last N races vs M prior.` Press `json` for the existing JSON export; both follow the saved window.
+3. Type a WPM goal in `race goal` (1-300) and press Enter or leave the field. The line reads `goal 109 wpm · 6/12 hit · best 111 · last met`; a goal nobody reached turns amber and says `last 111`. Clear the field: `set a wpm goal (1-300)` and `autoTyperRaceGoal` is removed. Reload keeps a saved goal.
+4. `node tests/unit/history-goals.test.js` covers the window validation, goal math/tones/invalid input, CSV header/quoting/empty payload and shipped wiring. `node tests/live/run.js` drives the window buttons, CSV blob download and goal input in the headless harness.

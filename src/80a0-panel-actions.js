@@ -405,6 +405,34 @@
       });
     }
 
+    if (panel.refs.historyVsCsv) {
+      panel.refs.historyVsCsv.addEventListener('click', (event) => {
+        event.stopPropagation();
+        exportCompareCsv();
+        panel.refs.historyVsCsv.focus();
+      });
+    }
+
+    if (panel.refs.historyVsWindow) {
+      panel.refs.historyVsWindow.addEventListener('click', (event) => {
+        const btn = event.target && event.target.closest ? event.target.closest('[data-window]') : null;
+        if (!btn) return;
+        event.stopPropagation();
+        setCompareWindow(btn.dataset.window);
+        paintHistoryVsAverage();
+        btn.focus();
+      });
+    }
+
+    if (panel.refs.raceGoalInput) {
+      panel.refs.raceGoalInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const goal = setRaceGoal(panel.refs.raceGoalInput.value);
+        panel.refs.raceGoalInput.value = goal === null ? '' : String(goal);
+        paintRaceGoal();
+      });
+    }
+
     if (panel.refs.historyFile) {
       panel.refs.historyFile.addEventListener('change', (event) => {
         event.stopPropagation();

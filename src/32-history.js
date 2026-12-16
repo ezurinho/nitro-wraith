@@ -1067,8 +1067,34 @@
   // Last races against the average of the earlier races, as a JSON file. The
   // panel card shows the same numbers; this export keeps the recent rows and
   // the baseline aggregates so another tool can read the comparison.
+  // The compare window is one of 3, 5 or 10; it is saved so a reload keeps the
+  // choice the player made in the LOG card.
+  function currentCompareWindow() {
+    return compareWindowValue(disk.get(KEYS.compareWindow, '5'));
+  }
+
+  function setCompareWindow(value) {
+    const windowValue = compareWindowValue(value);
+    disk.set(KEYS.compareWindow, String(windowValue));
+    return windowValue;
+  }
+
+  // The saved WPM goal for LOG. Empty means no goal; a valid goal is clamped
+  // to 1..300 so a pasted number cannot break the progress line.
+  function setRaceGoal(raw) {
+    const text = raw === null || raw === undefined ? '' : String(raw).trim();
+    const value = Number(text);
+    if (text === '' || !Number.isFinite(value) || value <= 0) {
+      disk.remove(KEYS.raceGoal);
+      return null;
+    }
+    const goal = Math.max(1, Math.min(300, Math.round(value)));
+    disk.set(KEYS.raceGoal, String(goal));
+    return goal;
+  }
+
   function exportCompareJson() {
-    const payload = compareExport(raceHistory);
+    const payload = compareExport(raceHistory, Date.now(), currentCompareWindow());
     if (!payload) {
       setConfigNote('Nothing to compare yet: save at least two measured races.');
       log('Compare export: fewer than two measured races.');
@@ -1091,6 +1117,35 @@
     } catch (error) {
       setConfigNote('The browser refused the compare download: the numbers are still in LOG.');
       log('Compare export failed:', error);
+    }
+  }
+
+  // The same comparison as CSV, for spreadsheets. Uses the selected window and
+  // writes saved data only; the JSON export stays available beside it.
+  function exportCompareCsv() {
+    const payload = compareExport(raceHistory, Date.now(), currentCompareWindow());
+    const text = compareCsv(payload);
+    if (!text) {
+      setConfigNote('Nothing to compare yet: save at least two measured races.');
+      log('Compare CSV export: fewer than two measured races.');
+      return;
+    }
+    const stamp = todayKey().replace(/-/g, '');
+    try {
+      const url = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nitrotype-compare-${stamp}.csv`;
+      link.style.display = 'none';
+      (document.body || document.documentElement).appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setConfigNote(`Exported compare CSV: last ${payload.recent.races} race${payload.recent.races === 1 ? '' : 's'} vs ${payload.baseline.races} prior.`);
+      log(`Compare exported to CSV: ${payload.recent.races} recent races vs ${payload.baseline.races} prior.`);
+    } catch (error) {
+      setConfigNote('The browser refused the compare download: the numbers are still in LOG.');
+      log('Compare CSV export failed:', error);
     }
   }
 
