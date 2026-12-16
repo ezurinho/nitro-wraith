@@ -239,6 +239,7 @@
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
+                  <div class="hist-target-summary hist-consistency" data-field="historyConsistency" role="status"></div>
                   <div class="vsavg" data-field="historyVs" hidden>
                     <div class="vsavg-head">
                       <span class="vsavg-title">last races vs average</span>
@@ -260,8 +261,25 @@
                     <span>race goal</span>
                     <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="wpm" data-field="raceGoalInput" aria-label="WPM goal for saved races"><b class="goal-note" data-field="raceGoalNote" role="status"></b></span>
                   </div>
+                  <div class="hist-tools">
+                    <label class="hist-tool"><span>show</span><select class="hist-select" data-field="historyFilter" aria-label="Filter saved races">
+                      <option value="all">all races</option>
+                      <option value="on-target">on target</option>
+                      <option value="below">below target</option>
+                      <option value="above">above target</option>
+                      <option value="clean">no misses</option>
+                    </select></label>
+                    <label class="hist-tool"><span>sort</span><select class="hist-select" data-field="historySort" aria-label="Sort saved races">
+                      <option value="newest">newest</option>
+                      <option value="fastest">fastest</option>
+                      <option value="slowest">slowest</option>
+                      <option value="most-misses">most misses</option>
+                    </select></label>
+                  </div>
+                  <div class="hist-filter-note" data-field="historyFilterNote" role="status"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>acc</span><span>dev</span></div>
                   <div data-field="history"></div>
+                  <div class="hist-detail" data-field="historyDetail" hidden></div>
                   <div class="hist-report" data-field="historyReport" role="status"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">
                     <span>avg <b data-field="avg">—</b></span>

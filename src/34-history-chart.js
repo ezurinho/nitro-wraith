@@ -662,6 +662,199 @@
     };
   }
 
+  // Consistency of the measured races: 100% means every race had the same WPM.
+  // Formula: 100 * (1 - standard deviation / mean), clamped to 0..100 - the
+  // same coefficient-of-variation reading Monkeytype explains for its
+  // consistency stat. Three measured races are the minimum, and rows without a
+  // real WPM stay out instead of becoming zero.
+  function historyConsistency(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => historyWpmNumber(row) !== null)
+      .slice(-Math.min(CONFIG.historySize, 20));
+    const empty = { races: list.length, mean: null, sd: null, consistency: null, tone: 'even', label: '', text: '' };
+    if (list.length < 3) return empty;
+    const values = list.map(historyWpmNumber);
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+    const sd = Math.sqrt(variance);
+    const consistency = Math.max(0, Math.min(100, Math.round(100 * (1 - sd / mean))));
+    const label = consistency >= 85 ? 'steady' : consistency >= 65 ? 'even' : 'uneven';
+    const tone = consistency >= 70 ? 'good' : consistency >= 45 ? 'even' : 'bad';
+    return {
+      races: values.length,
+      mean: Math.round(mean),
+      sd: Math.round(sd * 10) / 10,
+      consistency,
+      tone,
+      label,
+      text: `consistency ${consistency}% · ${label} · ${values.length} races · avg ${Math.round(mean)} wpm · ±${sd.toFixed(1)}`,
+    };
+  }
+
+  // History table filters and sorts: all rows or rows inside the same target
+  // bands the card already uses (-5%..+2% on target, below, above), plus races
+  // with zero recorded misses. Rows without the needed field stay out of that
+  // filter instead of matching as zero.
+  const HISTORY_FILTERS = ['all', 'on-target', 'below', 'above', 'clean'];
+  const HISTORY_SORTS = ['newest', 'fastest', 'slowest', 'most-misses'];
+
+  function historyFilterValue(value) {
+    const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+    return HISTORY_FILTERS.includes(text) ? text : 'all';
+  }
+
+  function historySortValue(value) {
+    const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+    return HISTORY_SORTS.includes(text) ? text : 'newest';
+  }
+
+  function historyErrorsNumber(row) {
+    if (!row) return null;
+    const raw = row.errors;
+    if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean' || typeof raw === 'object') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
+  function historyRowMatches(row, filter) {
+    const wpm = historyWpmNumber(row);
+    if (filter === 'all') return true;
+    if (filter === 'clean') return historyErrorsNumber(row) === 0;
+    const target = Number(row && row.target);
+    if (wpm === null || !Number.isFinite(target) || target <= 0) return false;
+    const pct = ((wpm - target) / target) * 100;
+    if (filter === 'on-target') return pct >= -5 && pct <= 2;
+    if (filter === 'below') return pct < -5;
+    if (filter === 'above') return pct > 2;
+    return true;
+  }
+
+  function historyFilterRows(rows, filterRaw, sortRaw) {
+    const filter = historyFilterValue(filterRaw);
+    const sort = historySortValue(sortRaw);
+    const all = (Array.isArray(rows) ? rows : []).filter((row) => row && typeof row === 'object');
+    const matched = [];
+    all.forEach((row, index) => {
+      if (historyRowMatches(row, filter)) matched.push({ row, index });
+    });
+    const newer = (a, b) => b.index - a.index;
+    const ordered = matched.slice().sort((a, b) => {
+      if (sort === 'newest') return newer(a, b);
+      if (sort === 'fastest' || sort === 'slowest') {
+        const wa = historyWpmNumber(a.row);
+        const wb = historyWpmNumber(b.row);
+        if (wa === null && wb === null) return newer(a, b);
+        if (wa === null) return 1;
+        if (wb === null) return -1;
+        const gap = sort === 'fastest' ? wb - wa : wa - wb;
+        return gap || newer(a, b);
+      }
+      const ea = historyErrorsNumber(a.row);
+      const eb = historyErrorsNumber(b.row);
+      if (ea === null && eb === null) return newer(a, b);
+      if (ea === null) return 1;
+      if (eb === null) return -1;
+      return (eb - ea) || newer(a, b);
+    });
+    const matchedRows = matched.map((entry) => entry.row);
+    const shown = ordered.slice(0, 10).map((entry) => entry.row);
+
+    const measured = matchedRows.filter((row) => historyWpmNumber(row) !== null);
+    const sumWpm = measured.reduce((sum, row) => sum + historyWpmNumber(row), 0);
+    const avgWpm = measured.length ? Math.round(sumWpm / measured.length) : null;
+    const bestWpm = measured.length ? Math.round(Math.max(...measured.map(historyWpmNumber))) : null;
+    const accs = [];
+    for (const row of measured) {
+      const raw = row.acc;
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') continue;
+      const acc = Number(raw);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) accs.push(acc);
+    }
+    const avgAcc = accs.length ? Math.round(accs.reduce((sum, value) => sum + value, 0) / accs.length) : null;
+    const errorValues = measured.map(historyErrorsNumber).filter((value) => value !== null);
+    const misses = errorValues.length ? Math.round(errorValues.reduce((sum, value) => sum + value, 0)) : null;
+
+    const noun = all.length === 1 ? 'race' : 'races';
+    const parts = [];
+    if (filter === 'all') {
+      parts.push(`${matched.length} of ${all.length} ${noun}`);
+    } else {
+      parts.push(`${matched.length} of ${all.length} ${noun} match`);
+    }
+    if (shown.length < matched.length) parts.push(`showing ${shown.length}`);
+    if (avgWpm !== null) parts.push(`avg ${avgWpm} wpm`);
+    if (bestWpm !== null) parts.push(`best ${bestWpm}`);
+    if (avgAcc !== null) parts.push(`${avgAcc}% acc`);
+    if (misses !== null) parts.push(`${misses} miss${misses === 1 ? '' : 'es'}`);
+
+    return {
+      filter,
+      sort,
+      total: all.length,
+      matched: matchedRows.length,
+      matchedRows,
+      rows: shown,
+      summary: { avgWpm, bestWpm, avgAcc, misses },
+      text: parts.join(' · '),
+    };
+  }
+
+  // One saved race as a flat detail sheet. Only fields the row really carries
+  // are listed; missing values stay out instead of printing zero.
+  function historyDetail(row) {
+    if (!row || typeof row !== 'object') return { title: 'race detail', lines: [], text: '' };
+    const lines = [];
+    const add = (key, label, value) => lines.push({ key, label, value: String(value) });
+    const at = Number(row.at);
+    if (Number.isFinite(at) && at > 0) {
+      const date = new Date(at);
+      add('time', 'time', `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
+    }
+    if (typeof row.result === 'string' && row.result.trim()) add('result', 'result', row.result.trim());
+    const wpm = historyWpmNumber(row);
+    if (wpm !== null) add('wpm', 'wpm', String(Math.round(wpm)));
+    const target = Number(row.target);
+    if (Number.isFinite(target) && target > 0) {
+      add('target', 'target', `${Math.round(target)} wpm`);
+      if (wpm !== null) {
+        const pct = Math.round(((wpm - target) / target) * 100);
+        add('delta', 'delta', `${pct > 0 ? '+' : ''}${pct}%`);
+      }
+    }
+    const accRaw = row.acc;
+    if (accRaw !== null && accRaw !== undefined && accRaw !== '' && typeof accRaw !== 'boolean') {
+      const acc = Number(accRaw);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) add('acc', 'accuracy', `${Math.round(acc)}%`);
+    }
+    const errors = historyErrorsNumber(row);
+    if (errors !== null) add('misses', 'misses', String(Math.round(errors)));
+    const ms = Number(row.ms);
+    if (Number.isFinite(ms) && ms > 0) add('duration', 'duration', `${(ms / 1000).toFixed(1)} s`);
+    const place = Number(row.place);
+    if (Number.isFinite(place) && place > 0) add('place', 'place', `#${place}`);
+    const xp = Number(row.xp);
+    if (Number.isFinite(xp) && xp > 0) add('xp', 'xp', `+${Math.round(xp)}`);
+    const cash = Number(row.cash);
+    if (Number.isFinite(cash) && cash > 0) add('cash', 'cash', `+$${Math.round(cash).toLocaleString('en-US')}`);
+    const typed = Number(row.typedChars);
+    if (Number.isFinite(typed) && typed > 0) add('typed', 'typed', String(Math.round(typed)));
+    const nitroChars = Number(row.nitroChars);
+    if (Number.isFinite(nitroChars) && nitroChars > 0) {
+      const words = Math.max(1, Math.round(Number(row.nitroWords) || 1));
+      add('nitro', 'nitro', `${words} word${words === 1 ? '' : 's'} · ${Math.round(nitroChars)} ch`);
+    }
+    const model = Number(row.modelWpm);
+    if (Number.isFinite(model) && model > 0) add('model', 'model wpm', String(Math.round(model)));
+    const server = Number(row.serverWpm);
+    if (Number.isFinite(server) && server > 0) add('server', 'server wpm', String(Math.round(server)));
+    const time = lines.find((line) => line.key === 'time');
+    return {
+      title: time ? `race detail · ${time.value}` : 'race detail',
+      lines,
+      text: lines.map((line) => `${line.label} ${line.value}`).join(' · '),
+    };
+  }
+
   // CSV version of the comparison export: one row per recent race, with the
   // baseline/recent aggregates repeated on each row so a spreadsheet can read
   // the file without a second sheet. Empty payloads return an empty string.

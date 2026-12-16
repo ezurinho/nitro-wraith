@@ -84,7 +84,8 @@ test('config keeps 50 races and the panel exports json', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src', '83-panel-html.js'), 'utf8');
   assert.match(html, /data-act="json"/);
   const history = fs.readFileSync(path.join(ROOT, 'src', '80d-panel-history.js'), 'utf8');
-  assert.match(history, /slice\(-10\)/);
+  assert.match(history, /filtered\.rows/);
+  assert.match(history, /historyFilterRows\(raceHistory, filterValue, sortValue\)/);
 });
 
 summary('race stats');
