@@ -449,6 +449,25 @@
       });
     }
 
+    if (panel.refs.history) {
+      panel.refs.history.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const current = event.target && event.target.closest ? event.target.closest('.hist-row') : null;
+        if (!current) return;
+        const rows = [...panel.refs.history.querySelectorAll('.hist-row')];
+        const index = rows.indexOf(current);
+        if (index < 0) return;
+        const next = event.key === 'ArrowDown'
+          ? Math.min(rows.length - 1, index + 1)
+          : Math.max(0, index - 1);
+        event.preventDefault();
+        event.stopPropagation();
+        if (next === index) return;
+        rows[next].focus();
+        rows[next].click();
+      });
+    }
+
     if (panel.refs.historyDetail) {
       panel.refs.historyDetail.addEventListener('click', (event) => {
         const close = event.target && event.target.closest ? event.target.closest('[data-hist-detail-close]') : null;

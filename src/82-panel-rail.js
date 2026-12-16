@@ -29,10 +29,21 @@
     template.remove();
     panel.mountedViews.add(name);
     if (name === 'log') {
+      // The saved-races card lives in the Live section so its refs exist before
+      // this lazy view mounts; the Live skin hides it. Move it into LOG once,
+      // then repaint so the chart reads the mounted width and theme colours.
+      const logView = shadow.querySelector('.v-log');
+      const histCard = shadow.querySelector('.v-stats .hist');
+      const card = histCard && histCard.closest ? histCard.closest('.card') : null;
+      if (logView && card && card.parentElement !== logView) {
+        const firstCard = logView.querySelector('.card');
+        logView.insertBefore(card, firstCard || null);
+      }
       panel.logSig = '';
       panel.chSig = '';
       paintLogLists();
       paintChallengeList();
+      renderHistory();
     }
     return true;
   }

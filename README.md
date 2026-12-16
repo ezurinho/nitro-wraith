@@ -2,17 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.303-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.303) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.304-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.304) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.303](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.303)** · 2026-12-16
+**[8.14.304](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.304)** · 2026-12-16
 
-- LOG Last 10 races card adds a filter (`all races`, `on target`, `below target`, `above target`, `no misses`) and a sort (`newest`, `fastest`, `slowest`, `most misses`) above the table, saved in `autoTyperHistoryFilter` and `autoTyperHistorySort`. The line under the controls counts matches out of the saved races and shows average WPM, best WPM, accuracy and total misses across every matched row; up to ten rows are painted and an empty match reads `no races match this filter`.
-- LOG adds a consistency line from three measured races: `consistency 94% · steady · 6 races · avg 100 wpm · ±6.5`, computed as 100 × (1 − standard deviation ÷ mean) over the latest 20 measured races (the coefficient-of-variation reading Monkeytype explains for consistency); rows without a real WPM stay out.
-- Clicking a race row (or pressing Enter/Space on it) opens a flat `race detail` sheet under the table with only the fields the saved row carries: time, result, wpm, target and delta %, accuracy, misses, duration, place, xp, cash, typed characters, nitro words/chars and model/server wpm. `close` or Escape hides it and clears the row highlight.
-- Add `tests/unit/history-filter.test.js` (7 checks) and live harness checks for the filter, sort, empty state, consistency line and detail sheet; research notes in `docs/ROUND68.md` and manual steps in `docs/VERIFY.md` Round 73.
+- LOG Last 10 races card adds an `accuracy trend` sparkline: the last ten measured races that carry a real accuracy (1-100), a flat line with a dashed average line, the range and `accuracy avg 96% · last 99% · +3.3 vs avg · 6 races`. Three measured races minimum; rows without WPM or accuracy stay out, and the line hides instead of printing 0%.
+- LOG adds a best-time line from local race timestamps: `best hour 10:00 · 107 wpm · 3 races · best day Mon · 107 wpm · 3 races`. An hour or weekday needs at least three measured races; ties prefer the bigger sample, then the earlier hour or weekday, and a short history hides the line.
+- The history table rows respond to ArrowDown and ArrowUp: focus moves to the next or previous row and opens its `race detail` sheet. The first and last row stop at the edge.
+- Add `tests/unit/history-trend.test.js` (6 checks) and live harness checks for the sparkline, average line, best hour/day, minimum sample and arrow keys; research notes in `docs/ROUND69.md` and manual steps in `docs/VERIFY.md` Round 74.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

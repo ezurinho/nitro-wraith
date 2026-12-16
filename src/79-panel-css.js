@@ -91,6 +91,7 @@
           animation: nt-boot .42s cubic-bezier(.2, .9, .25, 1) both;
         }
         @keyframes histDetailIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+        @keyframes accLineIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes nt-boot {
           from { opacity: 0; transform: translateY(10px) scale(.97); }
           to   { opacity: 1; transform: none; }
@@ -853,6 +854,16 @@
         .hist-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 3px 8px; }
         .hist-detail-cell { display: flex; justify-content: space-between; gap: 5px; font: 600 9px/1.45 var(--font-mono); color: var(--dim); }
         .hist-detail-cell b { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+        .hist-acc-trend { margin: 4px 0 2px; padding-top: 5px; border-top: 1px dashed var(--line); }
+        .hist-acc-trend[hidden] { display: none !important; }
+        .acc-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; font: 600 9px/1.45 var(--font-mono); color: var(--dim); }
+        .acc-head b { font-weight: 600; color: var(--acc-2); }
+        .acc-svg { display: block; width: 100%; height: 28px; margin-top: 3px; overflow: visible; }
+        .acc-line { fill: none; stroke: var(--acc-2); stroke-width: 1.5; animation: accLineIn .18s ease both; }
+        .acc-avg-line { stroke: var(--dim-2); stroke-width: 1; stroke-dasharray: 3 3; }
+        .hist-acc-trend[data-tone="good"] .acc-line { stroke: var(--good, var(--acc-2)); }
+        .hist-acc-trend[data-tone="bad"] .acc-line { stroke: var(--bad, #ef7d7d); }
+        .acc-foot { margin-top: 1px; font: 500 9px/1.4 var(--font-mono); color: var(--dim-2); }
         .hist-empty { padding-top: 2px; font: italic 500 10px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--acc) 14%, transparent); font: 700 9px/1.4 var(--font-ui); letter-spacing: .13em; text-transform: lowercase; color: var(--dim); }
         .hist-foot b { font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--acc-2); }

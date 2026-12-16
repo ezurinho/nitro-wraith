@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.303
+// @version      8.14.304
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.303';
+  const VERSION = '8.14.304';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8326,6 +8326,111 @@ All of this only aims at believable statistics. It is your call and your risk.
         deltaErrors: row.deltaErrors,
       })),
     };
+  }
+
+
+  // Accuracy trend for the LOG card: the last ten measured races that carry a
+  // real accuracy (1..100), with the average across that same sample. Three
+  // races are the minimum; rows without WPM or accuracy stay out instead of
+  // reading as zero. Geometry is in a 0..100 box so the SVG scales to any width.
+  function historyAccuracyNumber(row) {
+    if (!row) return null;
+    if (historyWpmNumber(row) === null) return null;
+    const raw = row.acc;
+    if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean' || typeof raw === 'object') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 && value <= 100 ? value : null;
+  }
+
+  function historyAccuracyTrend(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => historyAccuracyNumber(row) !== null)
+      .slice(-Math.min(CONFIG.historySize, 10));
+    const empty = {
+      races: list.length, avg: null, latest: null, delta: null, tone: 'even',
+      min: null, max: null, points: [], path: '', avgPct: 50, text: '',
+    };
+    if (list.length < 3) return empty;
+    const values = list.map(historyAccuracyNumber);
+    const avgRaw = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const latest = values[values.length - 1];
+    const deltaRaw = latest - avgRaw;
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const span = high - low;
+    const yAt = (value) => (span < 0.5 ? 50 : 8 + (1 - (value - low) / span) * 84);
+    const points = values.map((value, index) => ({
+      x: list.length === 1 ? 50 : (index / (list.length - 1)) * 100,
+      y: yAt(value),
+      value,
+    }));
+    const path = points.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+    const avg = Math.round(avgRaw);
+    const delta = Math.round(deltaRaw * 10) / 10;
+    const tone = delta >= 1 ? 'good' : delta <= -1 ? 'bad' : 'even';
+    const signed = `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`;
+    return {
+      races: list.length,
+      avg,
+      latest: Math.round(latest),
+      delta,
+      tone,
+      min: Math.round(low),
+      max: Math.round(high),
+      points,
+      path,
+      avgPct: yAt(avgRaw),
+      text: `accuracy avg ${avg}% · last ${Math.round(latest)}% · ${signed} vs avg · ${list.length} races`,
+    };
+  }
+
+  // Best local hour and weekday from measured races. Each bucket needs at least
+  // `minSample` races (3 by default), like the typing trackers that drop thin
+  // buckets instead of naming a fake best hour from one race. Ties prefer the
+  // bigger sample, then the earlier hour/weekday. Rows without a real WPM or
+  // timestamp stay out.
+  function historyTimeBreakdown(rows, minSample = 3) {
+    const min = Math.max(1, Math.min(20, Math.round(Number(minSample) || 3)));
+    const hours = Array.from({ length: 24 }, () => ({ count: 0, sum: 0 }));
+    const days = Array.from({ length: 7 }, () => ({ count: 0, sum: 0 }));
+    let measured = 0;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const wpm = historyWpmNumber(row);
+      const at = Number(row && row.at);
+      if (wpm === null || !Number.isFinite(at) || at <= 0) continue;
+      const date = new Date(at);
+      const hour = date.getHours();
+      const day = date.getDay();
+      if (!Number.isFinite(hour) || !Number.isFinite(day)) continue;
+      measured += 1;
+      hours[hour].count += 1;
+      hours[hour].sum += wpm;
+      days[day].count += 1;
+      days[day].sum += wpm;
+    }
+    const pick = (buckets) => {
+      let best = null;
+      buckets.forEach((bucket, key) => {
+        if (bucket.count < min) return;
+        const avg = bucket.sum / bucket.count;
+        if (!best || avg > best.avg + 0.001
+          || (Math.abs(avg - best.avg) <= 0.001 && bucket.count > best.count)
+          || (Math.abs(avg - best.avg) <= 0.001 && bucket.count === best.count && key < best.key)) {
+          best = { key, avg, count: bucket.count };
+        }
+      });
+      return best ? { key: best.key, avg: Math.round(best.avg), races: best.count } : null;
+    };
+    const hour = pick(hours);
+    const day = pick(days);
+    if (!hour && !day) {
+      return { measured, minSample: min, hour: null, day: null, text: '' };
+    }
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const parts = [];
+    if (hour) parts.push(`best hour ${String(hour.key).padStart(2, '0')}:00 · ${hour.avg} wpm · ${hour.races} races`);
+    if (day) parts.push(`best day ${dayNames[day.key]} · ${day.avg} wpm · ${day.races} races`);
+    return { measured, minSample: min, hour, day, text: parts.join(' · ') };
   }
 /* =============================================================================
  * 35. CALENDARIO
@@ -17497,6 +17602,7 @@ function dayCurveAt(at = Date.now()) {
           animation: nt-boot .42s cubic-bezier(.2, .9, .25, 1) both;
         }
         @keyframes histDetailIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+        @keyframes accLineIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes nt-boot {
           from { opacity: 0; transform: translateY(10px) scale(.97); }
           to   { opacity: 1; transform: none; }
@@ -18259,6 +18365,16 @@ function dayCurveAt(at = Date.now()) {
         .hist-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 3px 8px; }
         .hist-detail-cell { display: flex; justify-content: space-between; gap: 5px; font: 600 9px/1.45 var(--font-mono); color: var(--dim); }
         .hist-detail-cell b { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+        .hist-acc-trend { margin: 4px 0 2px; padding-top: 5px; border-top: 1px dashed var(--line); }
+        .hist-acc-trend[hidden] { display: none !important; }
+        .acc-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; font: 600 9px/1.45 var(--font-mono); color: var(--dim); }
+        .acc-head b { font-weight: 600; color: var(--acc-2); }
+        .acc-svg { display: block; width: 100%; height: 28px; margin-top: 3px; overflow: visible; }
+        .acc-line { fill: none; stroke: var(--acc-2); stroke-width: 1.5; animation: accLineIn .18s ease both; }
+        .acc-avg-line { stroke: var(--dim-2); stroke-width: 1; stroke-dasharray: 3 3; }
+        .hist-acc-trend[data-tone="good"] .acc-line { stroke: var(--good, var(--acc-2)); }
+        .hist-acc-trend[data-tone="bad"] .acc-line { stroke: var(--bad, #ef7d7d); }
+        .acc-foot { margin-top: 1px; font: 500 9px/1.4 var(--font-mono); color: var(--dim-2); }
         .hist-empty { padding-top: 2px; font: italic 500 10px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--acc) 14%, transparent); font: 700 9px/1.4 var(--font-ui); letter-spacing: .13em; text-transform: lowercase; color: var(--dim); }
         .hist-foot b { font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--acc-2); }
@@ -19309,6 +19425,8 @@ function dayCurveAt(at = Date.now()) {
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
       historyConsistency: pick('[data-field="historyConsistency"]'),
+      historyAccuracyTrend: pick('[data-field="historyAccuracyTrend"]'),
+      historyTimeBreakdown: pick('[data-field="historyTimeBreakdown"]'),
       historyFilter: pick('[data-field="historyFilter"]'),
       historySort: pick('[data-field="historySort"]'),
       historyFilterNote: pick('[data-field="historyFilterNote"]'),
@@ -19981,6 +20099,25 @@ function dayCurveAt(at = Date.now()) {
         event.stopPropagation();
         setHistorySort(panel.refs.historySort.value);
         renderHistory();
+      });
+    }
+
+    if (panel.refs.history) {
+      panel.refs.history.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const current = event.target && event.target.closest ? event.target.closest('.hist-row') : null;
+        if (!current) return;
+        const rows = [...panel.refs.history.querySelectorAll('.hist-row')];
+        const index = rows.indexOf(current);
+        if (index < 0) return;
+        const next = event.key === 'ArrowDown'
+          ? Math.min(rows.length - 1, index + 1)
+          : Math.max(0, index - 1);
+        event.preventDefault();
+        event.stopPropagation();
+        if (next === index) return;
+        rows[next].focus();
+        rows[next].click();
       });
     }
 
@@ -23101,6 +23238,68 @@ function dayCurveAt(at = Date.now()) {
     return info;
   }
 
+  // Accuracy trend: flat line with a dashed average across the same sample of
+  // measured races that carry a real accuracy. Three races are the minimum.
+  function paintHistoryAccuracyTrend(rows) {
+    const box = panel.refs && panel.refs.historyAccuracyTrend;
+    if (!box) return null;
+    const info = historyAccuracyTrend(rows);
+    if (!info.text) {
+      box.hidden = true;
+      box.replaceChildren();
+      return info;
+    }
+    const doc = box.ownerDocument;
+    const wrap = doc.createElement('div');
+    wrap.className = 'acc-head';
+    const label = doc.createElement('b');
+    label.textContent = `accuracy trend · ${info.races} races`;
+    const value = doc.createElement('span');
+    value.textContent = `avg ${info.avg}% · last ${info.latest}% · ${info.delta > 0 ? '+' : ''}${info.delta.toFixed(1)}`;
+    wrap.append(label, value);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'acc-svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', info.text);
+    const avg = doc.createElementNS(ns, 'line');
+    avg.setAttribute('class', 'acc-avg-line');
+    avg.setAttribute('x1', '0');
+    avg.setAttribute('x2', '100');
+    avg.setAttribute('y1', info.avgPct.toFixed(1));
+    avg.setAttribute('y2', info.avgPct.toFixed(1));
+    avg.setAttribute('vector-effect', 'non-scaling-stroke');
+    const line = doc.createElementNS(ns, 'path');
+    line.setAttribute('class', 'acc-line');
+    line.setAttribute('d', info.path);
+    line.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.append(avg, line);
+    const hint = doc.createElement('div');
+    hint.className = 'acc-foot';
+    hint.textContent = `range ${info.min}%–${info.max}% · dashed line is avg ${info.avg}%`;
+    box.replaceChildren(wrap, svg, hint);
+    box.dataset.tone = info.tone;
+    box.title = `${info.text}. Accuracy of the last ${info.races} measured races with a real accuracy; the dashed line is their average.`;
+    box.hidden = false;
+    return info;
+  }
+
+  // Best local hour and weekday: only buckets with the minimum sample are
+  // named; a short history hides the line instead of inventing a peak.
+  function paintHistoryTimeBreakdown(rows) {
+    const node = panel.refs && panel.refs.historyTimeBreakdown;
+    if (!node) return null;
+    const info = historyTimeBreakdown(rows);
+    node.textContent = info.text;
+    node.style.display = info.text ? 'block' : 'none';
+    node.title = info.text
+      ? `Local time from each race timestamp. Only hours and weekdays with at least ${info.minSample} measured races are named.`
+      : `Saved races with WPM and a timestamp are needed: at least ${info.minSample} in one hour or weekday.`;
+    return info;
+  }
+
   // Flat detail sheet under the table. Built with nodes from the saved row;
   // closing it clears the row highlight.
   function paintHistoryDetail(item) {
@@ -23162,6 +23361,8 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.historyFilter) panel.refs.historyFilter.value = filterValue;
     if (panel.refs.historySort) panel.refs.historySort.value = sortValue;
     paintHistoryConsistency(raceHistory);
+    paintHistoryAccuracyTrend(raceHistory);
+    paintHistoryTimeBreakdown(raceHistory);
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);
@@ -23735,10 +23936,21 @@ function dayCurveAt(at = Date.now()) {
     template.remove();
     panel.mountedViews.add(name);
     if (name === 'log') {
+      // The saved-races card lives in the Live section so its refs exist before
+      // this lazy view mounts; the Live skin hides it. Move it into LOG once,
+      // then repaint so the chart reads the mounted width and theme colours.
+      const logView = shadow.querySelector('.v-log');
+      const histCard = shadow.querySelector('.v-stats .hist');
+      const card = histCard && histCard.closest ? histCard.closest('.card') : null;
+      if (logView && card && card.parentElement !== logView) {
+        const firstCard = logView.querySelector('.card');
+        logView.insertBefore(card, firstCard || null);
+      }
       panel.logSig = '';
       panel.chSig = '';
       paintLogLists();
       paintChallengeList();
+      renderHistory();
     }
     return true;
   }
@@ -24121,6 +24333,8 @@ function dayCurveAt(at = Date.now()) {
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
                   <div class="hist-target-summary hist-consistency" data-field="historyConsistency" role="status"></div>
+                  <div class="hist-acc-trend" data-field="historyAccuracyTrend" hidden></div>
+                  <div class="hist-target-summary hist-clock" data-field="historyTimeBreakdown" role="status"></div>
                   <div class="vsavg" data-field="historyVs" hidden>
                     <div class="vsavg-head">
                       <span class="vsavg-title">last races vs average</span>
