@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.301
+// @version      8.14.302
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.301';
+  const VERSION = '8.14.302';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1494,6 +1494,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     garageFolded: 'autoTyperGarageFolded',
     paused: 'autoTyperPaused',
     history: 'autoTyperRaceHistory',
+    compareWindow: 'autoTyperCompareWindow',
+    raceGoal: 'autoTyperRaceGoal',
     session: 'autoTyperSessionCounters',
     tandaLog: 'autoTyperTandaLog',
     raceLimit: 'autoTyperRaceLimit',
@@ -6915,8 +6917,34 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Last races against the average of the earlier races, as a JSON file. The
   // panel card shows the same numbers; this export keeps the recent rows and
   // the baseline aggregates so another tool can read the comparison.
+  // The compare window is one of 3, 5 or 10; it is saved so a reload keeps the
+  // choice the player made in the LOG card.
+  function currentCompareWindow() {
+    return compareWindowValue(disk.get(KEYS.compareWindow, '5'));
+  }
+
+  function setCompareWindow(value) {
+    const windowValue = compareWindowValue(value);
+    disk.set(KEYS.compareWindow, String(windowValue));
+    return windowValue;
+  }
+
+  // The saved WPM goal for LOG. Empty means no goal; a valid goal is clamped
+  // to 1..300 so a pasted number cannot break the progress line.
+  function setRaceGoal(raw) {
+    const text = raw === null || raw === undefined ? '' : String(raw).trim();
+    const value = Number(text);
+    if (text === '' || !Number.isFinite(value) || value <= 0) {
+      disk.remove(KEYS.raceGoal);
+      return null;
+    }
+    const goal = Math.max(1, Math.min(300, Math.round(value)));
+    disk.set(KEYS.raceGoal, String(goal));
+    return goal;
+  }
+
   function exportCompareJson() {
-    const payload = compareExport(raceHistory);
+    const payload = compareExport(raceHistory, Date.now(), currentCompareWindow());
     if (!payload) {
       setConfigNote('Nothing to compare yet: save at least two measured races.');
       log('Compare export: fewer than two measured races.');
@@ -6939,6 +6967,35 @@ All of this only aims at believable statistics. It is your call and your risk.
     } catch (error) {
       setConfigNote('The browser refused the compare download: the numbers are still in LOG.');
       log('Compare export failed:', error);
+    }
+  }
+
+  // The same comparison as CSV, for spreadsheets. Uses the selected window and
+  // writes saved data only; the JSON export stays available beside it.
+  function exportCompareCsv() {
+    const payload = compareExport(raceHistory, Date.now(), currentCompareWindow());
+    const text = compareCsv(payload);
+    if (!text) {
+      setConfigNote('Nothing to compare yet: save at least two measured races.');
+      log('Compare CSV export: fewer than two measured races.');
+      return;
+    }
+    const stamp = todayKey().replace(/-/g, '');
+    try {
+      const url = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nitrotype-compare-${stamp}.csv`;
+      link.style.display = 'none';
+      (document.body || document.documentElement).appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setConfigNote(`Exported compare CSV: last ${payload.recent.races} race${payload.recent.races === 1 ? '' : 's'} vs ${payload.baseline.races} prior.`);
+      log(`Compare exported to CSV: ${payload.recent.races} recent races vs ${payload.baseline.races} prior.`);
+    } catch (error) {
+      setConfigNote('The browser refused the compare download: the numbers are still in LOG.');
+      log('Compare CSV export failed:', error);
     }
   }
 
@@ -7934,6 +7991,96 @@ All of this only aims at believable statistics. It is your call and your risk.
       chart,
       text,
     };
+  }
+
+  // One of the three compare windows the card offers. Anything else falls
+  // back to the five-race split the round 65 card shipped with.
+  function compareWindowValue(value, fallback = 5) {
+    const allowed = [3, 5, 10];
+    const base = allowed.includes(Math.round(Number(fallback))) ? Math.round(Number(fallback)) : 5;
+    const n = Math.round(Number(value));
+    return allowed.includes(n) ? n : base;
+  }
+
+  // WPM goal for saved races. A goal is a whole number from 1 to 300; any
+  // other input means no goal. Hits count every measured race at or above it,
+  // and `lastMet` says whether the newest measured race reached it.
+  function historyGoal(rows, rawGoal) {
+    const measured = (Array.isArray(rows) ? rows : []).filter((row) => historyWpmNumber(row) !== null);
+    const rawText = rawGoal === null || rawGoal === undefined ? '' : String(rawGoal).trim();
+    const raw = Number(rawText);
+    const goal = rawText !== '' && Number.isFinite(raw) && raw >= 1 && raw <= 300 ? Math.round(raw) : null;
+    if (goal === null) {
+      return { goal: null, races: measured.length, hits: 0, best: null, latest: null, pct: 0, lastMet: false, met: false, tone: 'even', text: 'set a wpm goal (1-300)' };
+    }
+    let hits = 0;
+    let best = null;
+    let latest = null;
+    for (const row of measured) {
+      const wpm = historyWpmNumber(row);
+      if (wpm >= goal) hits += 1;
+      if (best === null || wpm > best) best = wpm;
+      latest = wpm;
+    }
+    const bestRounded = best === null ? null : Math.round(best);
+    const latestRounded = latest === null ? null : Math.round(latest);
+    const lastMet = latest !== null && latest >= goal;
+    const bits = [`goal ${goal} wpm`];
+    if (measured.length) {
+      bits.push(`${hits}/${measured.length} hit`);
+      bits.push(`best ${bestRounded}`);
+      bits.push(lastMet ? 'last met' : `last ${latestRounded}`);
+    } else {
+      bits.push('no races yet');
+    }
+    return {
+      goal,
+      races: measured.length,
+      hits,
+      best: bestRounded,
+      latest: latestRounded,
+      pct: best === null ? 0 : Math.max(0, Math.min(100, Math.round((best / goal) * 100))),
+      lastMet,
+      met: hits > 0,
+      tone: hits > 0 ? 'good' : 'bad',
+      text: bits.join(' · '),
+    };
+  }
+
+  // CSV version of the comparison export: one row per recent race, with the
+  // baseline/recent aggregates repeated on each row so a spreadsheet can read
+  // the file without a second sheet. Empty payloads return an empty string.
+  function compareCsv(payload) {
+    if (!payload || !Array.isArray(payload.races) || !payload.races.length) return '';
+    const cell = (value) => {
+      if (value === null || value === undefined) return '';
+      const text = String(value);
+      return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    const num = (value) => (value === null || value === undefined || !Number.isFinite(Number(value)) ? '' : Number(value));
+    const iso = (value) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '' : new Date(Number(value)).toISOString());
+    const head = [
+      'generated_at', 'window', 'measured_races',
+      'baseline_races', 'baseline_wpm', 'baseline_acc', 'baseline_misses',
+      'recent_races', 'recent_wpm', 'recent_acc', 'recent_misses',
+      'delta_wpm', 'delta_acc', 'delta_misses',
+      'race_at', 'wpm', 'acc', 'misses', 'race_delta_wpm', 'race_delta_acc', 'race_delta_misses',
+    ];
+    const lines = [head.join(',')];
+    const b = payload.baseline || {};
+    const r = payload.recent || {};
+    const d = payload.delta || {};
+    for (const race of payload.races) {
+      lines.push([
+        cell(payload.generatedAt || ''), cell(payload.limit === undefined ? '' : payload.limit), cell(payload.measuredRaces === undefined ? '' : payload.measuredRaces),
+        cell(b.races === undefined ? '' : b.races), cell(num(b.avgWpm)), cell(num(b.avgAcc)), cell(num(b.avgErrors)),
+        cell(r.races === undefined ? '' : r.races), cell(num(r.avgWpm)), cell(num(r.avgAcc)), cell(num(r.avgErrors)),
+        cell(num(d.wpm)), cell(num(d.acc)), cell(num(d.errors)),
+        cell(iso(race.at)), cell(num(race.wpm)), cell(num(race.acc)), cell(num(race.errors)),
+        cell(num(race.deltaWpm)), cell(num(race.deltaAcc)), cell(num(race.deltaErrors)),
+      ].join(','));
+    }
+    return lines.join('\n');
   }
 
   // Downloadable snapshot of the comparison above. Same schema check as the
@@ -17881,9 +18028,18 @@ function dayCurveAt(at = Date.now()) {
            reduced-motion rule turns them off. */
         .vsavg { margin: 4px 0 7px; padding-top: 6px; border-top: 1px dashed var(--line); }
         .vsavg[hidden] { display: none !important; }
-        .vsavg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+        .vsavg-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
         .vsavg-title { font: 700 9.5px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: lowercase; color: var(--dim); }
-        .vsavg-export { flex: 0 0 auto; width: auto; padding: 4px 9px; }
+        .vsavg-tools { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
+        .vsavg-win { display: inline-flex; gap: 2px; }
+        .vsavg-win-btn, .vsavg-export { flex: 0 0 auto; width: auto; padding: 4px 7px; transition: color .16s ease, border-color .16s ease, background-color .16s ease, opacity .16s ease; }
+        .vsavg-win-btn[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); background: transparent; }
+        .goal-row { align-items: center; gap: 8px; margin: 2px 0 6px; }
+        .goal-val { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+        .goal-row .num { width: 52px; }
+        .goal-note { font: 600 9.5px/1.45 var(--font-mono); color: var(--dim-2); overflow-wrap: anywhere; text-align: right; }
+        .goal-note[data-tone="good"] { color: var(--acc); }
+        .goal-note[data-tone="bad"] { color: var(--warn); }
         .vsavg-chart { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; padding: 0 2px 1px; border-bottom: 1px solid var(--line); }
         .vsavg-bar { flex: 1 1 0; height: 100%; transform-origin: bottom; border-radius: 3px 3px 0 0; background: var(--dim-2); opacity: .75; transition: transform .18s ease, opacity .18s ease; }
         .vsavg-bar[data-tone="good"] { background: var(--acc); opacity: 1; }
@@ -18918,6 +19074,10 @@ function dayCurveAt(at = Date.now()) {
       historyVsRows: pick('[data-field="historyVsRows"]'),
       historyVsSummary: pick('[data-field="historyVsSummary"]'),
       historyVsExport: pick('[data-field="historyVsExport"]'),
+      historyVsCsv: pick('[data-field="historyVsCsv"]'),
+      historyVsWindow: pick('[data-field="historyVsWindow"]'),
+      raceGoalInput: pick('[data-field="raceGoalInput"]'),
+      raceGoalNote: pick('[data-field="raceGoalNote"]'),
       historyReport: pick('[data-field="historyReport"]'),
       progress: pick('[data-field="progress"]'),
       finishEta: pick('[data-field="finishEta"]'),
@@ -19533,6 +19693,34 @@ function dayCurveAt(at = Date.now()) {
         event.stopPropagation();
         exportCompareJson();
         panel.refs.historyVsExport.focus();
+      });
+    }
+
+    if (panel.refs.historyVsCsv) {
+      panel.refs.historyVsCsv.addEventListener('click', (event) => {
+        event.stopPropagation();
+        exportCompareCsv();
+        panel.refs.historyVsCsv.focus();
+      });
+    }
+
+    if (panel.refs.historyVsWindow) {
+      panel.refs.historyVsWindow.addEventListener('click', (event) => {
+        const btn = event.target && event.target.closest ? event.target.closest('[data-window]') : null;
+        if (!btn) return;
+        event.stopPropagation();
+        setCompareWindow(btn.dataset.window);
+        paintHistoryVsAverage();
+        btn.focus();
+      });
+    }
+
+    if (panel.refs.raceGoalInput) {
+      panel.refs.raceGoalInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const goal = setRaceGoal(panel.refs.raceGoalInput.value);
+        panel.refs.raceGoalInput.value = goal === null ? '' : String(goal);
+        paintRaceGoal();
       });
     }
 
@@ -22512,14 +22700,48 @@ function dayCurveAt(at = Date.now()) {
   // Last races against the average of the earlier races: flat WPM bars with a
   // dashed average line, one row per metric and the export button. Built with
   // text nodes from saved rows; an empty or one-race history hides the block.
+  // Paints the WPM goal row. It lives outside the comparison block because a
+  // goal can be set before there are two races to compare.
+  function paintRaceGoal() {
+    const input = panel.refs && panel.refs.raceGoalInput;
+    const note = panel.refs && panel.refs.raceGoalNote;
+    if (!input && !note) return null;
+    const saved = disk.get(KEYS.raceGoal, '');
+    const goal = historyGoal(raceHistory, saved);
+    if (input) {
+      const root = input.getRootNode ? input.getRootNode() : input.ownerDocument;
+      const active = root && root.activeElement;
+      if (active !== input) input.value = goal.goal === null ? '' : String(goal.goal);
+      if (goal.goal !== null) input.setAttribute('aria-valuetext', goal.text);
+      else input.removeAttribute('aria-valuetext');
+    }
+    if (note) {
+      note.textContent = goal.text;
+      note.dataset.tone = goal.tone;
+      note.title = goal.goal === null
+        ? 'Set a WPM goal from 1 to 300; it is saved with the panel.'
+        : `Saved races at or above ${goal.goal} wpm: ${goal.hits} of ${goal.races}. Best ${goal.best === null ? '—' : goal.best} wpm.`;
+    }
+    return goal;
+  }
+
   function paintHistoryVsAverage() {
     const wrap = panel.refs && panel.refs.historyVs;
     if (!wrap) return null;
-    const cmp = historyVsAverage(raceHistory, 5);
+    const windowLimit = currentCompareWindow();
+    const cmp = historyVsAverage(raceHistory, windowLimit);
+    const winBox = panel.refs.historyVsWindow;
+    if (winBox) {
+      winBox.querySelectorAll('[data-window]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(compareWindowValue(btn.dataset.window) === windowLimit));
+      });
+    }
     const exportBtn = panel.refs.historyVsExport;
+    const csvBtn = panel.refs.historyVsCsv;
     if (!cmp.races) {
       wrap.hidden = true;
       if (exportBtn) exportBtn.disabled = true;
+      if (csvBtn) csvBtn.disabled = true;
       if (panel.refs.historyVsChart) panel.refs.historyVsChart.replaceChildren();
       if (panel.refs.historyVsRows) panel.refs.historyVsRows.replaceChildren();
       if (panel.refs.historyVsSummary) panel.refs.historyVsSummary.textContent = '';
@@ -22527,6 +22749,7 @@ function dayCurveAt(at = Date.now()) {
     }
     wrap.hidden = false;
     if (exportBtn) exportBtn.disabled = false;
+    if (csvBtn) csvBtn.disabled = false;
     const owner = wrap.ownerDocument;
 
     const chart = panel.refs.historyVsChart;
@@ -22594,6 +22817,7 @@ function dayCurveAt(at = Date.now()) {
     if (!box) return;
     paintHistoryChart();
     paintHistoryVsAverage();
+    paintRaceGoal();
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);
@@ -23511,11 +23735,23 @@ function dayCurveAt(at = Date.now()) {
                   <div class="vsavg" data-field="historyVs" hidden>
                     <div class="vsavg-head">
                       <span class="vsavg-title">last races vs average</span>
-                      <button class="act vsavg-export" type="button" data-field="historyVsExport" disabled title="Download the last races versus your average comparison as JSON">export</button>
+                      <div class="vsavg-tools">
+                        <span class="vsavg-win" data-field="historyVsWindow" role="group" aria-label="Compare window">
+                          <button class="act vsavg-win-btn" type="button" data-window="3" aria-pressed="false" title="Compare the last 3 measured races with the earlier ones">3</button>
+                          <button class="act vsavg-win-btn" type="button" data-window="5" aria-pressed="true" title="Compare the last 5 measured races with the earlier ones">5</button>
+                          <button class="act vsavg-win-btn" type="button" data-window="10" aria-pressed="false" title="Compare the last 10 measured races with the earlier ones">10</button>
+                        </span>
+                        <button class="act vsavg-export" type="button" data-field="historyVsCsv" disabled title="Download the last races versus your average comparison as CSV">csv</button>
+                        <button class="act vsavg-export" type="button" data-field="historyVsExport" disabled title="Download the last races versus your average comparison as JSON">json</button>
+                      </div>
                     </div>
                     <div class="vsavg-chart" data-field="historyVsChart" role="img" aria-label="Last races WPM against your average"></div>
                     <div class="vsavg-rows" data-field="historyVsRows"></div>
                     <div class="vsavg-summary" data-field="historyVsSummary" role="status"></div>
+                  </div>
+                  <div class="row goal-row" title="Saved WPM goal for your races. Hits count every measured race at or above it; empty clears the goal.">
+                    <span>race goal</span>
+                    <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="wpm" data-field="raceGoalInput" aria-label="WPM goal for saved races"><b class="goal-note" data-field="raceGoalNote" role="status"></b></span>
                   </div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>acc</span><span>dev</span></div>
                   <div data-field="history"></div>

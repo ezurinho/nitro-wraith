@@ -2,17 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.301-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.301) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.302-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.302) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.301](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.301)** · 2026-12-16
+**[8.14.302](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.302)** · 2026-12-16
 
-- TUNE Daily budget adds a `goal streak` row: consecutive days that met the daily race goal, the best run and the days met in the saved year, read from the stored races-per-day counts (`goalStreakFor`). Today counts once it meets the goal; a day still in progress never breaks the streak; a goal that is off shows `—`.
-- Desktop alerts now also fire when a session closes on a cap (session limit, daily races, XP or time budget, stop at goal). Manual stops and the other failure paths stay quiet; the alert uses the same permission and dedupe as the DQ, site-block and AFK alerts.
-- `release.yml` declares an optional `version` input, so `gh workflow run release.yml -f version=X.Y.Z` picks the release version: `tools/release.js prepare` bumps the version markers to it when it is ahead of the source, refuses a malformed or older value, and the tag, release title and notes use it. The input defaults to the version in the source.
-- Add `tests/unit/goal-streak.test.js` and release-workflow checks for the version input and `requestedVersion`; research notes in `docs/ROUND66.md`.
+- LOG Last 10 races card adds a compare window selector (`3`, `5`, `10`) beside the `last races vs average` header. The choice is saved in `autoTyperCompareWindow` and restored on reload; the default stays 5 and the comparison still never lets the recent window outnumber the earlier baseline.
+- The comparison block now has two export buttons: `json` keeps `nitrotype-compare-YYYYMMDD.json` and `csv` downloads `nitrotype-compare-YYYYMMDD.csv` with a 21-column header and one row per recent race carrying the baseline, recent and delta aggregates plus that race's WPM, accuracy, misses and deltas. Both exports follow the saved compare window.
+- LOG adds a saved `race goal` row: enter a WPM target from 1 to 300 (`autoTyperRaceGoal`), empty clears it. The line reads `goal 100 wpm · 3/4 hit · best 110 · last met` (or `last 95` when the newest race missed); hits count every measured race at or above the goal and rows without a real WPM stay out. It stays available before there are two races to compare.
+- Add `tests/unit/history-goals.test.js` (7 checks: window validation, goal math and tones, invalid/empty goals, CSV header/rows/quoting, shipped wiring) and live harness checks for the window buttons, CSV download and goal input; research notes in `docs/ROUND67.md` and manual steps in `docs/VERIFY.md` Round 72.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -37,7 +37,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Day off in the Active hours card: one click skips today's window without editing the weekly days, saved in `autoTyperDayOff`, cleared by itself at midnight; the hours gate names the next opening.
 - Alt+P pauses or resumes from the keyboard, the same as the footer button (inside a race the pause lifts by itself before the inactivity DQ).
 - Alt+W cycles the pace profile (soft -> balanced -> fast) and saves it, the same ring as the TUNE chip; the top window forwards it to the race frame.
-- Race count per local day, seven-day count, day streak and a flat setup strip with history: the Last 10 races card shows accuracy, WPM, place, XP and gap per row plus a last-race line with duration and misses; up to 50 races stay saved and CSV/JSON export carries every session, day and race.
+- Race count per local day, seven-day count, day streak and a flat setup strip with history: the Last 10 races card shows accuracy, WPM, place, XP and gap per row plus a last-race line with duration and misses; up to 50 races stay saved and CSV/JSON export carries every session, day and race. The `last races vs average` block compares the newest 3, 5 or 10 measured races with the earlier baseline (saved window, JSON and CSV export), and a saved `race goal` row tracks hits, best and whether the newest race met a 1-300 WPM target.
 - Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it; the TUNE speed buttons follow.
 - Live race strip in the Live card: current word with the typed letters and the next seven words, read from the site typing component without touching it.
 - Last session recap after a stop or limit: races, average WPM, accuracy, XP, best race, time and a `copy recap` button.

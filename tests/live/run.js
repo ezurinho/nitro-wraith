@@ -3474,6 +3474,119 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     vsAverage.empty.hidden === true && vsAverage.empty.disabled === true && vsAverage.empty.bars === 0,
     vsAverage.empty);
 
+  // Round 66: compare window 3/5/10, CSV export and the saved WPM goal.
+  const vsTools = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const now = Date.now();
+    const prior = Array.from({ length: 6 }, (_, i) => ({
+      wpm: 100, acc: 95, errors: 4, target: 100, at: now - (12 - i) * 60000,
+    }));
+    const recent = Array.from({ length: 6 }, (_, i) => ({
+      wpm: 110 + (i % 2), acc: 98, errors: 1, target: 110, at: now - (6 - i) * 60000,
+    }));
+    d.seedHistory(prior.concat(recent));
+    const wrap = shadow.querySelector('[data-field="historyVs"]');
+    const chart = shadow.querySelector('[data-field="historyVsChart"]');
+    const winBox = shadow.querySelector('[data-field="historyVsWindow"]');
+    const btn3 = winBox.querySelector('[data-window="3"]');
+    const btn5 = winBox.querySelector('[data-window="5"]');
+    const btn10 = winBox.querySelector('[data-window="10"]');
+    const summary = shadow.querySelector('[data-field="historyVsSummary"]');
+    const initial = {
+      pressed: [...winBox.querySelectorAll('[data-window]')].map((b) => b.getAttribute('aria-pressed')).join(','),
+      bars: chart.querySelectorAll('.vsavg-bar').length,
+      stored: w.localStorage.getItem('autoTyperCompareWindow'),
+    };
+    btn3.click();
+    const three = {
+      bars: chart.querySelectorAll('.vsavg-bar').length,
+      pressed: btn3.getAttribute('aria-pressed'),
+      other: btn5.getAttribute('aria-pressed'),
+      stored: w.localStorage.getItem('autoTyperCompareWindow'),
+      summary: summary.textContent,
+      aria: chart.getAttribute('aria-label'),
+    };
+    btn10.click();
+    const ten = {
+      bars: chart.querySelectorAll('.vsavg-bar').length,
+      stored: w.localStorage.getItem('autoTyperCompareWindow'),
+      summary: summary.textContent,
+      pressed: btn10.getAttribute('aria-pressed'),
+    };
+    btn5.click();
+
+    let captured = null;
+    let name = '';
+    const realCreate = w.URL.createObjectURL;
+    const realClick = w.HTMLAnchorElement.prototype.click;
+    w.URL.createObjectURL = function (blob) { captured = blob; return 'blob:captured'; };
+    w.HTMLAnchorElement.prototype.click = function () { name = this.download || ''; };
+    let csv = '';
+    let csvNote = '';
+    try {
+      chart.parentElement.querySelector('[data-field="historyVsCsv"]').click();
+      if (captured) csv = await captured.text();
+      csvNote = shadow.querySelector('[data-field="cfgNote"]').textContent;
+    } finally {
+      w.URL.createObjectURL = realCreate;
+      w.HTMLAnchorElement.prototype.click = realClick;
+    }
+
+    const goalInput = shadow.querySelector('[data-field="raceGoalInput"]');
+    const goalNote = shadow.querySelector('[data-field="raceGoalNote"]');
+    const setGoal = (value) => {
+      goalInput.value = value;
+      goalInput.dispatchEvent(new w.Event('change', { bubbles: true }));
+      return {
+        value: goalInput.value,
+        stored: w.localStorage.getItem('autoTyperRaceGoal'),
+        note: goalNote.textContent,
+        tone: goalNote.dataset.tone,
+      };
+    };
+    const goalHit = setGoal('109');
+    const goalMiss = setGoal('130');
+    const goalClear = setGoal('');
+    const goalClamped = setGoal('999');
+    setGoal('');
+
+    d.seedHistory([]);
+    const empty = {
+      hidden: wrap.hidden,
+      csvDisabled: chart.parentElement.querySelector('[data-field="historyVsCsv"]').disabled,
+      goalText: shadow.querySelector('[data-field="raceGoalNote"]').textContent,
+    };
+    return { initial, three, ten, csv, csvName: name, csvNote, goalHit, goalMiss, goalClear, goalClamped, empty };
+  })()`, true);
+  check('the compare window switches 3/5/10, repaints and persists',
+    vsTools.initial.pressed === 'false,true,false' && vsTools.initial.bars === 5
+      && vsTools.three.bars === 3 && vsTools.three.pressed === 'true' && vsTools.three.other === 'false'
+      && vsTools.three.stored === '3' && /Last 3 races WPM/.test(vsTools.three.aria || '')
+      && /9 prior/.test(vsTools.three.summary || '')
+      && vsTools.ten.bars === 6 && vsTools.ten.stored === '10' && vsTools.ten.pressed === 'true'
+      && /6 prior/.test(vsTools.ten.summary || ''),
+    vsTools);
+  check('the compare CSV downloads the header and one row per recent race',
+    /^nitrotype-compare-\d{8}\.csv$/.test(vsTools.csvName || '')
+      && /^generated_at,window,measured_races/.test(vsTools.csv || '')
+      && vsTools.csv.trim().split('\n').length === 6
+      && /Exported compare CSV: last 5 races vs 7 prior/.test(vsTools.csvNote || ''),
+    { name: vsTools.csvName, head: (vsTools.csv || '').split('\n')[0], note: vsTools.csvNote });
+  check('the race goal saves, counts hits, marks a miss and clears',
+    vsTools.goalHit.stored === '109' && vsTools.goalHit.value === '109'
+      && /^goal 109 wpm · 6\/12 hit · best 111 · last met$/.test(vsTools.goalHit.note || '')
+      && vsTools.goalHit.tone === 'good'
+      && vsTools.goalMiss.stored === '130' && /0\/12 hit/.test(vsTools.goalMiss.note || '')
+      && /last 111/.test(vsTools.goalMiss.note || '') && vsTools.goalMiss.tone === 'bad'
+      && vsTools.goalClear.stored === null && vsTools.goalClear.value === ''
+      && /set a wpm goal/.test(vsTools.goalClear.note || '')
+      && vsTools.goalClamped.stored === '300' && vsTools.goalClamped.value === '300'
+      && vsTools.empty.hidden === true && vsTools.empty.csvDisabled === true
+      && /set a wpm goal/.test(vsTools.empty.goalText || ''),
+    { hit: vsTools.goalHit, miss: vsTools.goalMiss, clear: vsTools.goalClear, clamped: vsTools.goalClamped, empty: vsTools.empty });
+
   // The race cap no longer offers 20: 25 is where the session bonus comes in
   // to its 250 XP ceiling. The first click from free has to land there.
   const limitStep = await cdp.evaluate(`(() => {

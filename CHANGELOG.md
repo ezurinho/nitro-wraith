@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.302 — 2026-12-16
+
+- LOG Last 10 races card adds a compare window selector (`3`, `5`, `10`) beside the `last races vs average` header. The choice is saved in `autoTyperCompareWindow` and restored on reload; the default stays 5 and the comparison still never lets the recent window outnumber the earlier baseline.
+- The comparison block now has two export buttons: `json` keeps `nitrotype-compare-YYYYMMDD.json` and `csv` downloads `nitrotype-compare-YYYYMMDD.csv` with a 21-column header and one row per recent race carrying the baseline, recent and delta aggregates plus that race's WPM, accuracy, misses and deltas. Both exports follow the saved compare window.
+- LOG adds a saved `race goal` row: enter a WPM target from 1 to 300 (`autoTyperRaceGoal`), empty clears it. The line reads `goal 100 wpm · 3/4 hit · best 110 · last met` (or `last 95` when the newest race missed); hits count every measured race at or above the goal and rows without a real WPM stay out. It stays available before there are two races to compare.
+- Add `tests/unit/history-goals.test.js` (7 checks: window validation, goal math and tones, invalid/empty goals, CSV header/rows/quoting, shipped wiring) and live harness checks for the window buttons, CSV download and goal input; research notes in `docs/ROUND67.md` and manual steps in `docs/VERIFY.md` Round 72.
+
 ## 8.14.301 — 2026-12-16
 
 - TUNE Daily budget adds a `goal streak` row: consecutive days that met the daily race goal, the best run and the days met in the saved year, read from the stored races-per-day counts (`goalStreakFor`). Today counts once it meets the goal; a day still in progress never breaks the streak; a goal that is off shows `—`.

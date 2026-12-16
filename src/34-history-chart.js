@@ -608,6 +608,96 @@
     };
   }
 
+  // One of the three compare windows the card offers. Anything else falls
+  // back to the five-race split the round 65 card shipped with.
+  function compareWindowValue(value, fallback = 5) {
+    const allowed = [3, 5, 10];
+    const base = allowed.includes(Math.round(Number(fallback))) ? Math.round(Number(fallback)) : 5;
+    const n = Math.round(Number(value));
+    return allowed.includes(n) ? n : base;
+  }
+
+  // WPM goal for saved races. A goal is a whole number from 1 to 300; any
+  // other input means no goal. Hits count every measured race at or above it,
+  // and `lastMet` says whether the newest measured race reached it.
+  function historyGoal(rows, rawGoal) {
+    const measured = (Array.isArray(rows) ? rows : []).filter((row) => historyWpmNumber(row) !== null);
+    const rawText = rawGoal === null || rawGoal === undefined ? '' : String(rawGoal).trim();
+    const raw = Number(rawText);
+    const goal = rawText !== '' && Number.isFinite(raw) && raw >= 1 && raw <= 300 ? Math.round(raw) : null;
+    if (goal === null) {
+      return { goal: null, races: measured.length, hits: 0, best: null, latest: null, pct: 0, lastMet: false, met: false, tone: 'even', text: 'set a wpm goal (1-300)' };
+    }
+    let hits = 0;
+    let best = null;
+    let latest = null;
+    for (const row of measured) {
+      const wpm = historyWpmNumber(row);
+      if (wpm >= goal) hits += 1;
+      if (best === null || wpm > best) best = wpm;
+      latest = wpm;
+    }
+    const bestRounded = best === null ? null : Math.round(best);
+    const latestRounded = latest === null ? null : Math.round(latest);
+    const lastMet = latest !== null && latest >= goal;
+    const bits = [`goal ${goal} wpm`];
+    if (measured.length) {
+      bits.push(`${hits}/${measured.length} hit`);
+      bits.push(`best ${bestRounded}`);
+      bits.push(lastMet ? 'last met' : `last ${latestRounded}`);
+    } else {
+      bits.push('no races yet');
+    }
+    return {
+      goal,
+      races: measured.length,
+      hits,
+      best: bestRounded,
+      latest: latestRounded,
+      pct: best === null ? 0 : Math.max(0, Math.min(100, Math.round((best / goal) * 100))),
+      lastMet,
+      met: hits > 0,
+      tone: hits > 0 ? 'good' : 'bad',
+      text: bits.join(' · '),
+    };
+  }
+
+  // CSV version of the comparison export: one row per recent race, with the
+  // baseline/recent aggregates repeated on each row so a spreadsheet can read
+  // the file without a second sheet. Empty payloads return an empty string.
+  function compareCsv(payload) {
+    if (!payload || !Array.isArray(payload.races) || !payload.races.length) return '';
+    const cell = (value) => {
+      if (value === null || value === undefined) return '';
+      const text = String(value);
+      return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    const num = (value) => (value === null || value === undefined || !Number.isFinite(Number(value)) ? '' : Number(value));
+    const iso = (value) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '' : new Date(Number(value)).toISOString());
+    const head = [
+      'generated_at', 'window', 'measured_races',
+      'baseline_races', 'baseline_wpm', 'baseline_acc', 'baseline_misses',
+      'recent_races', 'recent_wpm', 'recent_acc', 'recent_misses',
+      'delta_wpm', 'delta_acc', 'delta_misses',
+      'race_at', 'wpm', 'acc', 'misses', 'race_delta_wpm', 'race_delta_acc', 'race_delta_misses',
+    ];
+    const lines = [head.join(',')];
+    const b = payload.baseline || {};
+    const r = payload.recent || {};
+    const d = payload.delta || {};
+    for (const race of payload.races) {
+      lines.push([
+        cell(payload.generatedAt || ''), cell(payload.limit === undefined ? '' : payload.limit), cell(payload.measuredRaces === undefined ? '' : payload.measuredRaces),
+        cell(b.races === undefined ? '' : b.races), cell(num(b.avgWpm)), cell(num(b.avgAcc)), cell(num(b.avgErrors)),
+        cell(r.races === undefined ? '' : r.races), cell(num(r.avgWpm)), cell(num(r.avgAcc)), cell(num(r.avgErrors)),
+        cell(num(d.wpm)), cell(num(d.acc)), cell(num(d.errors)),
+        cell(iso(race.at)), cell(num(race.wpm)), cell(num(race.acc)), cell(num(race.errors)),
+        cell(num(race.deltaWpm)), cell(num(race.deltaAcc)), cell(num(race.deltaErrors)),
+      ].join(','));
+    }
+    return lines.join('\n');
+  }
+
   // Downloadable snapshot of the comparison above. Same schema check as the
   // history export: the payload is saved data only, never invented values.
   function compareExport(rows, at = Date.now(), limit = 5) {
