@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.302
+// @version      8.14.303
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.302';
+  const VERSION = '8.14.303';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1496,6 +1496,8 @@ All of this only aims at believable statistics. It is your call and your risk.
     history: 'autoTyperRaceHistory',
     compareWindow: 'autoTyperCompareWindow',
     raceGoal: 'autoTyperRaceGoal',
+    historyFilter: 'autoTyperHistoryFilter',
+    historySort: 'autoTyperHistorySort',
     session: 'autoTyperSessionCounters',
     tandaLog: 'autoTyperTandaLog',
     raceLimit: 'autoTyperRaceLimit',
@@ -6236,6 +6238,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // Alt+R: leave the panel clean when starting a new session.
   function clearHistory() {
     raceHistory = [];
+    panel.historyDetailIdx = null;
     // With no rows there is nothing to correct: the saved contributions can no
     // longer match a race in the history.
     session.sumWpmLedger = [];
@@ -6927,6 +6930,29 @@ All of this only aims at believable statistics. It is your call and your risk.
     const windowValue = compareWindowValue(value);
     disk.set(KEYS.compareWindow, String(windowValue));
     return windowValue;
+  }
+
+  // Saved table filter and sort for the LOG history card. Unknown values fall
+  // back to all races and newest first, so an old or edited localStorage entry
+  // cannot empty the table by accident.
+  function currentHistoryFilter() {
+    return historyFilterValue(disk.get(KEYS.historyFilter, 'all'));
+  }
+
+  function setHistoryFilter(value) {
+    const filter = historyFilterValue(value);
+    disk.set(KEYS.historyFilter, filter);
+    return filter;
+  }
+
+  function currentHistorySort() {
+    return historySortValue(disk.get(KEYS.historySort, 'newest'));
+  }
+
+  function setHistorySort(value) {
+    const sort = historySortValue(value);
+    disk.set(KEYS.historySort, sort);
+    return sort;
   }
 
   // The saved WPM goal for LOG. Empty means no goal; a valid goal is clamped
@@ -8044,6 +8070,199 @@ All of this only aims at believable statistics. It is your call and your risk.
       met: hits > 0,
       tone: hits > 0 ? 'good' : 'bad',
       text: bits.join(' · '),
+    };
+  }
+
+  // Consistency of the measured races: 100% means every race had the same WPM.
+  // Formula: 100 * (1 - standard deviation / mean), clamped to 0..100 - the
+  // same coefficient-of-variation reading Monkeytype explains for its
+  // consistency stat. Three measured races are the minimum, and rows without a
+  // real WPM stay out instead of becoming zero.
+  function historyConsistency(rows) {
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => historyWpmNumber(row) !== null)
+      .slice(-Math.min(CONFIG.historySize, 20));
+    const empty = { races: list.length, mean: null, sd: null, consistency: null, tone: 'even', label: '', text: '' };
+    if (list.length < 3) return empty;
+    const values = list.map(historyWpmNumber);
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+    const sd = Math.sqrt(variance);
+    const consistency = Math.max(0, Math.min(100, Math.round(100 * (1 - sd / mean))));
+    const label = consistency >= 85 ? 'steady' : consistency >= 65 ? 'even' : 'uneven';
+    const tone = consistency >= 70 ? 'good' : consistency >= 45 ? 'even' : 'bad';
+    return {
+      races: values.length,
+      mean: Math.round(mean),
+      sd: Math.round(sd * 10) / 10,
+      consistency,
+      tone,
+      label,
+      text: `consistency ${consistency}% · ${label} · ${values.length} races · avg ${Math.round(mean)} wpm · ±${sd.toFixed(1)}`,
+    };
+  }
+
+  // History table filters and sorts: all rows or rows inside the same target
+  // bands the card already uses (-5%..+2% on target, below, above), plus races
+  // with zero recorded misses. Rows without the needed field stay out of that
+  // filter instead of matching as zero.
+  const HISTORY_FILTERS = ['all', 'on-target', 'below', 'above', 'clean'];
+  const HISTORY_SORTS = ['newest', 'fastest', 'slowest', 'most-misses'];
+
+  function historyFilterValue(value) {
+    const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+    return HISTORY_FILTERS.includes(text) ? text : 'all';
+  }
+
+  function historySortValue(value) {
+    const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+    return HISTORY_SORTS.includes(text) ? text : 'newest';
+  }
+
+  function historyErrorsNumber(row) {
+    if (!row) return null;
+    const raw = row.errors;
+    if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean' || typeof raw === 'object') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
+  function historyRowMatches(row, filter) {
+    const wpm = historyWpmNumber(row);
+    if (filter === 'all') return true;
+    if (filter === 'clean') return historyErrorsNumber(row) === 0;
+    const target = Number(row && row.target);
+    if (wpm === null || !Number.isFinite(target) || target <= 0) return false;
+    const pct = ((wpm - target) / target) * 100;
+    if (filter === 'on-target') return pct >= -5 && pct <= 2;
+    if (filter === 'below') return pct < -5;
+    if (filter === 'above') return pct > 2;
+    return true;
+  }
+
+  function historyFilterRows(rows, filterRaw, sortRaw) {
+    const filter = historyFilterValue(filterRaw);
+    const sort = historySortValue(sortRaw);
+    const all = (Array.isArray(rows) ? rows : []).filter((row) => row && typeof row === 'object');
+    const matched = [];
+    all.forEach((row, index) => {
+      if (historyRowMatches(row, filter)) matched.push({ row, index });
+    });
+    const newer = (a, b) => b.index - a.index;
+    const ordered = matched.slice().sort((a, b) => {
+      if (sort === 'newest') return newer(a, b);
+      if (sort === 'fastest' || sort === 'slowest') {
+        const wa = historyWpmNumber(a.row);
+        const wb = historyWpmNumber(b.row);
+        if (wa === null && wb === null) return newer(a, b);
+        if (wa === null) return 1;
+        if (wb === null) return -1;
+        const gap = sort === 'fastest' ? wb - wa : wa - wb;
+        return gap || newer(a, b);
+      }
+      const ea = historyErrorsNumber(a.row);
+      const eb = historyErrorsNumber(b.row);
+      if (ea === null && eb === null) return newer(a, b);
+      if (ea === null) return 1;
+      if (eb === null) return -1;
+      return (eb - ea) || newer(a, b);
+    });
+    const matchedRows = matched.map((entry) => entry.row);
+    const shown = ordered.slice(0, 10).map((entry) => entry.row);
+
+    const measured = matchedRows.filter((row) => historyWpmNumber(row) !== null);
+    const sumWpm = measured.reduce((sum, row) => sum + historyWpmNumber(row), 0);
+    const avgWpm = measured.length ? Math.round(sumWpm / measured.length) : null;
+    const bestWpm = measured.length ? Math.round(Math.max(...measured.map(historyWpmNumber))) : null;
+    const accs = [];
+    for (const row of measured) {
+      const raw = row.acc;
+      if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') continue;
+      const acc = Number(raw);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) accs.push(acc);
+    }
+    const avgAcc = accs.length ? Math.round(accs.reduce((sum, value) => sum + value, 0) / accs.length) : null;
+    const errorValues = measured.map(historyErrorsNumber).filter((value) => value !== null);
+    const misses = errorValues.length ? Math.round(errorValues.reduce((sum, value) => sum + value, 0)) : null;
+
+    const noun = all.length === 1 ? 'race' : 'races';
+    const parts = [];
+    if (filter === 'all') {
+      parts.push(`${matched.length} of ${all.length} ${noun}`);
+    } else {
+      parts.push(`${matched.length} of ${all.length} ${noun} match`);
+    }
+    if (shown.length < matched.length) parts.push(`showing ${shown.length}`);
+    if (avgWpm !== null) parts.push(`avg ${avgWpm} wpm`);
+    if (bestWpm !== null) parts.push(`best ${bestWpm}`);
+    if (avgAcc !== null) parts.push(`${avgAcc}% acc`);
+    if (misses !== null) parts.push(`${misses} miss${misses === 1 ? '' : 'es'}`);
+
+    return {
+      filter,
+      sort,
+      total: all.length,
+      matched: matchedRows.length,
+      matchedRows,
+      rows: shown,
+      summary: { avgWpm, bestWpm, avgAcc, misses },
+      text: parts.join(' · '),
+    };
+  }
+
+  // One saved race as a flat detail sheet. Only fields the row really carries
+  // are listed; missing values stay out instead of printing zero.
+  function historyDetail(row) {
+    if (!row || typeof row !== 'object') return { title: 'race detail', lines: [], text: '' };
+    const lines = [];
+    const add = (key, label, value) => lines.push({ key, label, value: String(value) });
+    const at = Number(row.at);
+    if (Number.isFinite(at) && at > 0) {
+      const date = new Date(at);
+      add('time', 'time', `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`);
+    }
+    if (typeof row.result === 'string' && row.result.trim()) add('result', 'result', row.result.trim());
+    const wpm = historyWpmNumber(row);
+    if (wpm !== null) add('wpm', 'wpm', String(Math.round(wpm)));
+    const target = Number(row.target);
+    if (Number.isFinite(target) && target > 0) {
+      add('target', 'target', `${Math.round(target)} wpm`);
+      if (wpm !== null) {
+        const pct = Math.round(((wpm - target) / target) * 100);
+        add('delta', 'delta', `${pct > 0 ? '+' : ''}${pct}%`);
+      }
+    }
+    const accRaw = row.acc;
+    if (accRaw !== null && accRaw !== undefined && accRaw !== '' && typeof accRaw !== 'boolean') {
+      const acc = Number(accRaw);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) add('acc', 'accuracy', `${Math.round(acc)}%`);
+    }
+    const errors = historyErrorsNumber(row);
+    if (errors !== null) add('misses', 'misses', String(Math.round(errors)));
+    const ms = Number(row.ms);
+    if (Number.isFinite(ms) && ms > 0) add('duration', 'duration', `${(ms / 1000).toFixed(1)} s`);
+    const place = Number(row.place);
+    if (Number.isFinite(place) && place > 0) add('place', 'place', `#${place}`);
+    const xp = Number(row.xp);
+    if (Number.isFinite(xp) && xp > 0) add('xp', 'xp', `+${Math.round(xp)}`);
+    const cash = Number(row.cash);
+    if (Number.isFinite(cash) && cash > 0) add('cash', 'cash', `+$${Math.round(cash).toLocaleString('en-US')}`);
+    const typed = Number(row.typedChars);
+    if (Number.isFinite(typed) && typed > 0) add('typed', 'typed', String(Math.round(typed)));
+    const nitroChars = Number(row.nitroChars);
+    if (Number.isFinite(nitroChars) && nitroChars > 0) {
+      const words = Math.max(1, Math.round(Number(row.nitroWords) || 1));
+      add('nitro', 'nitro', `${words} word${words === 1 ? '' : 's'} · ${Math.round(nitroChars)} ch`);
+    }
+    const model = Number(row.modelWpm);
+    if (Number.isFinite(model) && model > 0) add('model', 'model wpm', String(Math.round(model)));
+    const server = Number(row.serverWpm);
+    if (Number.isFinite(server) && server > 0) add('server', 'server wpm', String(Math.round(server)));
+    const time = lines.find((line) => line.key === 'time');
+    return {
+      title: time ? `race detail · ${time.value}` : 'race detail',
+      lines,
+      text: lines.map((line) => `${line.label} ${line.value}`).join(' · '),
     };
   }
 
@@ -17277,6 +17496,7 @@ function dayCurveAt(at = Date.now()) {
           user-select: none;
           animation: nt-boot .42s cubic-bezier(.2, .9, .25, 1) both;
         }
+        @keyframes histDetailIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
         @keyframes nt-boot {
           from { opacity: 0; transform: translateY(10px) scale(.97); }
           to   { opacity: 1; transform: none; }
@@ -18020,6 +18240,25 @@ function dayCurveAt(at = Date.now()) {
         .hist-row .place[data-medal="2"] { color: var(--medal-2); }
         .hist-row .place[data-medal="3"] { color: var(--medal-3); }
         .hist-row .xp { color: var(--acc-2); }
+        .hist-consistency { padding-top: 1px; }
+        .hist-consistency[data-tone="good"] { color: var(--acc); }
+        .hist-consistency[data-tone="bad"] { color: var(--warn); }
+        .hist-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 5px 0 3px; }
+        .hist-tool { display: inline-flex; align-items: center; gap: 4px; font: 700 9px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: lowercase; color: var(--dim-2); }
+        .hist-select { height: 23px; padding: 1px 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg-2, transparent); color: var(--ink-2); font: 600 9.5px/1.3 var(--font-mono); letter-spacing: 0; transition: border-color .16s ease, color .16s ease, opacity .16s ease; }
+        .hist-select:hover, .hist-select:focus-visible { border-color: var(--acc); color: var(--ink); }
+        .hist-filter-note { margin: 0 0 4px; font: 600 9px/1.45 var(--font-mono); color: var(--dim-2); overflow-wrap: anywhere; }
+        .hist-row { cursor: pointer; }
+        .hist-row:focus-visible { outline: 1px solid var(--acc); outline-offset: 1px; }
+        .hist-row[aria-pressed="true"] { background: color-mix(in srgb, var(--acc) 9%, transparent); }
+        .hist-detail { margin-top: 6px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; background: color-mix(in srgb, var(--bg-2, #111) 70%, transparent); animation: histDetailIn .17s ease both; }
+        .hist-detail[hidden] { display: none !important; }
+        .hist-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+        .hist-detail-head b { font: 700 9.5px/1.4 var(--font-ui); letter-spacing: .08em; text-transform: lowercase; color: var(--acc); }
+        .hist-detail-close { width: auto; padding: 3px 7px; }
+        .hist-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 3px 8px; }
+        .hist-detail-cell { display: flex; justify-content: space-between; gap: 5px; font: 600 9px/1.45 var(--font-mono); color: var(--dim); }
+        .hist-detail-cell b { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
         .hist-empty { padding-top: 2px; font: italic 500 10px/1.4 var(--font-ui); color: var(--dim-2); }
         .hist-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--acc) 14%, transparent); font: 700 9px/1.4 var(--font-ui); letter-spacing: .13em; text-transform: lowercase; color: var(--dim); }
         .hist-foot b { font: 600 10px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--acc-2); }
@@ -19069,6 +19308,11 @@ function dayCurveAt(at = Date.now()) {
       historySwing: pick('[data-field="historySwing"]'),
       historyCompare: pick('[data-field="historyCompare"]'),
       historyHitRate: pick('[data-field="historyHitRate"]'),
+      historyConsistency: pick('[data-field="historyConsistency"]'),
+      historyFilter: pick('[data-field="historyFilter"]'),
+      historySort: pick('[data-field="historySort"]'),
+      historyFilterNote: pick('[data-field="historyFilterNote"]'),
+      historyDetail: pick('[data-field="historyDetail"]'),
       historyVs: pick('[data-field="historyVs"]'),
       historyVsChart: pick('[data-field="historyVsChart"]'),
       historyVsRows: pick('[data-field="historyVsRows"]'),
@@ -19721,6 +19965,36 @@ function dayCurveAt(at = Date.now()) {
         const goal = setRaceGoal(panel.refs.raceGoalInput.value);
         panel.refs.raceGoalInput.value = goal === null ? '' : String(goal);
         paintRaceGoal();
+      });
+    }
+
+    if (panel.refs.historyFilter) {
+      panel.refs.historyFilter.addEventListener('change', (event) => {
+        event.stopPropagation();
+        setHistoryFilter(panel.refs.historyFilter.value);
+        renderHistory();
+      });
+    }
+
+    if (panel.refs.historySort) {
+      panel.refs.historySort.addEventListener('change', (event) => {
+        event.stopPropagation();
+        setHistorySort(panel.refs.historySort.value);
+        renderHistory();
+      });
+    }
+
+    if (panel.refs.historyDetail) {
+      panel.refs.historyDetail.addEventListener('click', (event) => {
+        const close = event.target && event.target.closest ? event.target.closest('[data-hist-detail-close]') : null;
+        if (!close) return;
+        event.stopPropagation();
+        closeHistoryDetail();
+      });
+      panel.refs.historyDetail.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        closeHistoryDetail();
       });
     }
 
@@ -22812,12 +23086,82 @@ function dayCurveAt(at = Date.now()) {
     return cmp;
   }
 
+  // Consistency line: only painted from three measured races on, with the
+  // coefficient-of-variation reading explained in the tooltip.
+  function paintHistoryConsistency(rows) {
+    const node = panel.refs && panel.refs.historyConsistency;
+    if (!node) return null;
+    const info = historyConsistency(rows);
+    node.textContent = info.text;
+    node.style.display = info.text ? 'block' : 'none';
+    node.dataset.tone = info.tone;
+    node.title = info.text
+      ? 'Consistency is 100% when every measured race has the same WPM: 100 × (1 − standard deviation ÷ mean), over the latest 20 measured races. Three races minimum.'
+      : 'Saved races with WPM are needed: three minimum.';
+    return info;
+  }
+
+  // Flat detail sheet under the table. Built with nodes from the saved row;
+  // closing it clears the row highlight.
+  function paintHistoryDetail(item) {
+    const detail = panel.refs && panel.refs.historyDetail;
+    if (!detail) return null;
+    if (!item) {
+      detail.hidden = true;
+      detail.replaceChildren();
+      return null;
+    }
+    const owner = detail.ownerDocument;
+    const info = historyDetail(item);
+    const head = owner.createElement('div');
+    head.className = 'hist-detail-head';
+    const title = owner.createElement('b');
+    title.textContent = info.title;
+    const close = owner.createElement('button');
+    close.type = 'button';
+    close.className = 'act hist-detail-close';
+    close.dataset.histDetailClose = '1';
+    close.textContent = 'close';
+    close.setAttribute('aria-label', 'Close race detail');
+    head.append(title, close);
+    const grid = owner.createElement('div');
+    grid.className = 'hist-detail-grid';
+    for (const line of info.lines) {
+      const cell = owner.createElement('div');
+      cell.className = 'hist-detail-cell';
+      cell.dataset.key = line.key;
+      const key = owner.createElement('span');
+      key.textContent = line.label;
+      const value = owner.createElement('b');
+      value.textContent = line.value;
+      cell.append(key, value);
+      grid.append(cell);
+    }
+    detail.replaceChildren(head, grid);
+    detail.hidden = false;
+    return info;
+  }
+
+  function closeHistoryDetail() {
+    panel.historyDetailIdx = null;
+    const box = panel.refs && panel.refs.history;
+    if (box) {
+      box.querySelectorAll('.hist-row').forEach((row) => row.setAttribute('aria-pressed', 'false'));
+    }
+    paintHistoryDetail(null);
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
     paintHistoryVsAverage();
     paintRaceGoal();
+    const filterValue = historyFilterValue(currentHistoryFilter());
+    const sortValue = historySortValue(currentHistorySort());
+    if (panel.refs.historyFilter) panel.refs.historyFilter.value = filterValue;
+    if (panel.refs.historySort) panel.refs.historySort.value = sortValue;
+    paintHistoryConsistency(raceHistory);
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);
@@ -22881,6 +23225,9 @@ function dayCurveAt(at = Date.now()) {
       empty.className = 'hist-empty';
       empty.textContent = 'no races yet';
       box.replaceChildren(empty);
+      if (panel.refs.historyFilterNote) panel.refs.historyFilterNote.textContent = '';
+      panel.historyDetailIdx = null;
+      paintHistoryDetail(null);
       if (reportNode) {
         reportNode.textContent = '';
         reportNode.style.display = 'none';
@@ -22895,12 +23242,33 @@ function dayCurveAt(at = Date.now()) {
       return;
     }
 
-    // Most recent first. Time and place are what you look at when you return: the
-    // age column said nothing and the XP was lost in the report.
+    const filtered = historyFilterRows(raceHistory, filterValue, sortValue);
+    const filterNote = panel.refs && panel.refs.historyFilterNote;
+    if (filterNote) {
+      filterNote.textContent = filtered.text;
+      filterNote.title = `Saved races filtered by ${filtered.filter} and sorted by ${filtered.sort}. The table shows up to 10 rows; stats cover every matching race.`;
+    }
+    if (!filtered.rows.length) {
+      const empty = ownerDoc.createElement('div');
+      empty.className = 'hist-empty';
+      empty.textContent = 'no races match this filter';
+      box.replaceChildren(empty);
+      panel.historyDetailIdx = null;
+      paintHistoryDetail(null);
+      if (panel.refs.foot) panel.refs.foot.style.display = 'none';
+      return;
+    }
+    const selectedIdx = Number.isInteger(panel.historyDetailIdx)
+      && panel.historyDetailIdx >= 0 && panel.historyDetailIdx < raceHistory.length
+      && filtered.matchedRows.includes(raceHistory[panel.historyDetailIdx])
+      ? panel.historyDetailIdx : null;
+    panel.historyDetailIdx = selectedIdx;
+    paintHistoryDetail(selectedIdx === null ? null : raceHistory[selectedIdx]);
+
+    // Newest first by default. Time and place are what you look at when you
+    // return: the age column said nothing and the XP was lost in the report.
     const frag = ownerDoc.createDocumentFragment();
-    raceHistory
-      .slice(-10)
-      .reverse()
+    filtered.rows
       .forEach((item) => {
         // Deviation from that race's target. Green if it falls within +-2%, which is
         // where autocalibration should keep it.
@@ -22941,6 +23309,26 @@ function dayCurveAt(at = Date.now()) {
         const row = ownerDoc.createElement('div');
         row.className = 'hist-row';
         row.title = title;
+        const idx = raceHistory.indexOf(item);
+        row.dataset.idx = String(idx);
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.setAttribute('aria-pressed', String(idx >= 0 && idx === selectedIdx));
+        row.setAttribute('aria-label', `Show race detail: ${title || 'saved race'}`);
+        const openDetail = () => {
+          panel.historyDetailIdx = idx;
+          box.querySelectorAll('.hist-row').forEach((el) => {
+            el.setAttribute('aria-pressed', String(Number(el.dataset.idx) === idx));
+          });
+          paintHistoryDetail(item);
+        };
+        row.addEventListener('click', openDetail);
+        row.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          event.stopPropagation();
+          openDetail();
+        });
 
         const timeCell = ownerDoc.createElement('span');
         timeCell.textContent = clockText(item.at) || '—';
@@ -22989,7 +23377,7 @@ function dayCurveAt(at = Date.now()) {
 
     // Average and best of what is shown: at a glance, whether it is on trend or
     // the last race was a loose peak.
-    const stats = historyStats(raceHistory.slice(-10));
+    const stats = historyStats(filtered.rows);
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {
@@ -23732,6 +24120,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="hist-target-summary" data-field="historyTargetSummary"></div>
                   <div class="hist-compare" data-field="historyCompare" aria-label="Last five races against their targets"></div>
                   <div class="hist-target-summary" data-field="historyHitRate" role="status"></div>
+                  <div class="hist-target-summary hist-consistency" data-field="historyConsistency" role="status"></div>
                   <div class="vsavg" data-field="historyVs" hidden>
                     <div class="vsavg-head">
                       <span class="vsavg-title">last races vs average</span>
@@ -23753,8 +24142,25 @@ function dayCurveAt(at = Date.now()) {
                     <span>race goal</span>
                     <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="wpm" data-field="raceGoalInput" aria-label="WPM goal for saved races"><b class="goal-note" data-field="raceGoalNote" role="status"></b></span>
                   </div>
+                  <div class="hist-tools">
+                    <label class="hist-tool"><span>show</span><select class="hist-select" data-field="historyFilter" aria-label="Filter saved races">
+                      <option value="all">all races</option>
+                      <option value="on-target">on target</option>
+                      <option value="below">below target</option>
+                      <option value="above">above target</option>
+                      <option value="clean">no misses</option>
+                    </select></label>
+                    <label class="hist-tool"><span>sort</span><select class="hist-select" data-field="historySort" aria-label="Sort saved races">
+                      <option value="newest">newest</option>
+                      <option value="fastest">fastest</option>
+                      <option value="slowest">slowest</option>
+                      <option value="most-misses">most misses</option>
+                    </select></label>
+                  </div>
+                  <div class="hist-filter-note" data-field="historyFilterNote" role="status"></div>
                   <div class="hist-head"><span>time</span><span>place</span><span>xp</span><span>wpm</span><span>acc</span><span>dev</span></div>
                   <div data-field="history"></div>
+                  <div class="hist-detail" data-field="historyDetail" hidden></div>
                   <div class="hist-report" data-field="historyReport" role="status"></div>
                   <div class="hist-foot" data-field="foot" style="display:none">
                     <span>avg <b data-field="avg">—</b></span>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.14.303 — 2026-12-16
+
+- LOG Last 10 races card adds a filter (`all races`, `on target`, `below target`, `above target`, `no misses`) and a sort (`newest`, `fastest`, `slowest`, `most misses`) above the table, saved in `autoTyperHistoryFilter` and `autoTyperHistorySort`. The line under the controls counts matches out of the saved races and shows average WPM, best WPM, accuracy and total misses across every matched row; up to ten rows are painted and an empty match reads `no races match this filter`.
+- LOG adds a consistency line from three measured races: `consistency 94% · steady · 6 races · avg 100 wpm · ±6.5`, computed as 100 × (1 − standard deviation ÷ mean) over the latest 20 measured races (the coefficient-of-variation reading Monkeytype explains for consistency); rows without a real WPM stay out.
+- Clicking a race row (or pressing Enter/Space on it) opens a flat `race detail` sheet under the table with only the fields the saved row carries: time, result, wpm, target and delta %, accuracy, misses, duration, place, xp, cash, typed characters, nitro words/chars and model/server wpm. `close` or Escape hides it and clears the row highlight.
+- Add `tests/unit/history-filter.test.js` (7 checks) and live harness checks for the filter, sort, empty state, consistency line and detail sheet; research notes in `docs/ROUND68.md` and manual steps in `docs/VERIFY.md` Round 73.
+
 ## 8.14.302 — 2026-12-16
 
 - LOG Last 10 races card adds a compare window selector (`3`, `5`, `10`) beside the `last races vs average` header. The choice is saved in `autoTyperCompareWindow` and restored on reload; the default stays 5 and the comparison still never lets the recent window outnumber the earlier baseline.

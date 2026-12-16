@@ -614,8 +614,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`);
   check('panel startup mounts only the live view',
     // Round 65 adds the live race strip and the recap card to the static Live
-    // template, so the ceiling moves from 400 to 430 nodes.
-    startup.nodes > 0 && startup.nodes < 430 && startup.views === 1
+    // template (ceiling 430); round 68 adds the history filter/sort selects,
+    // their note and the race detail sheet, so the ceiling moves to 460.
+    startup.nodes > 0 && startup.nodes < 460 && startup.views === 1
       // Different keys, not called: The total number of reads depends on whether the
       // 500 ms caches expire during boot (80 on a slow runner, 54
       // in a quick one). The real budget is how many keys the starter touches;
@@ -3586,6 +3587,131 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && vsTools.empty.hidden === true && vsTools.empty.csvDisabled === true
       && /set a wpm goal/.test(vsTools.empty.goalText || ''),
     { hit: vsTools.goalHit, miss: vsTools.goalMiss, clear: vsTools.goalClear, clamped: vsTools.goalClamped, empty: vsTools.empty });
+
+  // Round 68: history filter and sort, consistency line, per-race detail sheet.
+  const histTools = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const now = Date.now();
+    const seed = [
+      { wpm: 90, target: 100, acc: 90, errors: 5, at: now - 6 * 60000 },
+      { wpm: 100, target: 100, acc: 98, errors: 0, at: now - 5 * 60000 },
+      { wpm: 110, target: 100, acc: 96, errors: 2, at: now - 4 * 60000 },
+      { wpm: 101, target: 100, acc: 97, errors: 0, at: now - 3 * 60000 },
+      { wpm: 95, target: null, acc: 94, errors: 1, at: now - 2 * 60000 },
+      { wpm: 105, target: 104, acc: 99, errors: 1, at: now - 60000, place: 2, xp: 590, ms: 14900, cash: 25, typedChars: 120, nitroWords: 1, nitroChars: 8 },
+    ];
+    d.seedHistory(seed);
+    const box = shadow.querySelector('[data-field="history"]');
+    const filter = shadow.querySelector('[data-field="historyFilter"]');
+    const sort = shadow.querySelector('[data-field="historySort"]');
+    const note = shadow.querySelector('[data-field="historyFilterNote"]');
+    const consistency = shadow.querySelector('[data-field="historyConsistency"]');
+    const detail = shadow.querySelector('[data-field="historyDetail"]');
+    const setSel = (el, value) => {
+      el.value = value;
+      el.dispatchEvent(new w.Event('change', { bubbles: true }));
+    };
+    const wpmList = () => [...box.querySelectorAll('.hist-row')].map((row) => {
+      const cell = row.querySelector('.wpm');
+      return cell ? cell.textContent.replace(/[^0-9]/g, '') : '';
+    }).join(',');
+    const initial = {
+      rows: box.querySelectorAll('.hist-row').length,
+      order: wpmList(),
+      filter: filter.value,
+      sort: sort.value,
+      note: note.textContent,
+      consistency: consistency.textContent,
+      consistencyTone: consistency.dataset.tone,
+      detailHidden: detail.hidden,
+    };
+    const first = box.querySelector('.hist-row');
+    first.click();
+    const opened = {
+      hidden: detail.hidden,
+      pressed: first.getAttribute('aria-pressed'),
+      title: detail.querySelector('.hist-detail-head b').textContent,
+      text: detail.textContent,
+      cells: [...detail.querySelectorAll('.hist-detail-cell')].map((c) => c.dataset.key + ':' + c.querySelector('b').textContent),
+    };
+    detail.querySelector('[data-hist-detail-close]').click();
+    const closed = { hidden: detail.hidden, pressed: first.getAttribute('aria-pressed') };
+    first.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const keyboard = { hidden: detail.hidden, pressed: first.getAttribute('aria-pressed') };
+    detail.querySelector('[data-hist-detail-close]').click();
+
+    setSel(filter, 'on-target');
+    const onTarget = {
+      rows: box.querySelectorAll('.hist-row').length,
+      order: wpmList(),
+      note: note.textContent,
+      stored: w.localStorage.getItem('autoTyperHistoryFilter'),
+    };
+    setSel(sort, 'fastest');
+    const fastest = {
+      order: wpmList(),
+      stored: w.localStorage.getItem('autoTyperHistorySort'),
+      sort: sort.value,
+    };
+    setSel(filter, 'clean');
+    const clean = { rows: box.querySelectorAll('.hist-row').length, order: wpmList(), note: note.textContent };
+    setSel(filter, 'above');
+    const above = { rows: box.querySelectorAll('.hist-row').length, order: wpmList(), note: note.textContent };
+
+    setSel(sort, 'newest');
+    setSel(filter, 'below');
+    d.seedHistory([{ wpm: 110, target: 100, acc: 96, errors: 1, at: now - 1000 }]);
+    const empty = {
+      text: box.textContent,
+      note: note.textContent,
+      foot: shadow.querySelector('[data-field="foot"]').style.display,
+      detailHidden: detail.hidden,
+    };
+
+    d.seedHistory([]);
+    setSel(filter, 'all');
+    setSel(sort, 'newest');
+    w.localStorage.removeItem('autoTyperHistoryFilter');
+    w.localStorage.removeItem('autoTyperHistorySort');
+    const cleared = { emptyText: box.textContent, consistency: consistency.style.display, detailHidden: detail.hidden };
+    return { initial, opened, closed, keyboard, onTarget, fastest, clean, above, empty, cleared };
+  })()`, true);
+
+  check('the history card paints consistency, filter, sort and summary from saved races',
+    histTools.initial.rows === 6 && histTools.initial.order === '105,95,101,110,100,90'
+      && histTools.initial.filter === 'all' && histTools.initial.sort === 'newest'
+      && histTools.initial.note === '6 of 6 races · avg 100 wpm · best 110 · 96% acc · 9 misses'
+      && histTools.initial.consistency === 'consistency 94% · steady · 6 races · avg 100 wpm · ±6.5'
+      && histTools.initial.consistencyTone === 'good' && histTools.initial.detailHidden === true,
+    histTools.initial);
+  check('clicking a race opens its detail sheet and close clears the highlight',
+    histTools.opened.hidden === false && histTools.opened.pressed === 'true'
+      && /^race detail · \d\d:\d\d$/.test(histTools.opened.title || '')
+      && histTools.opened.cells.includes('wpm:105') && histTools.opened.cells.includes('target:104 wpm')
+      && histTools.opened.cells.includes('delta:+1%') && histTools.opened.cells.includes('acc:99%')
+      && histTools.opened.cells.includes('misses:1') && histTools.opened.cells.includes('duration:14.9 s')
+      && histTools.opened.cells.includes('place:#2') && histTools.opened.cells.includes('xp:+590')
+      && histTools.opened.cells.includes('cash:+$25') && histTools.opened.cells.includes('nitro:1 word · 8 ch')
+      && histTools.closed.hidden === true && histTools.closed.pressed === 'false'
+      && histTools.keyboard.hidden === false && histTools.keyboard.pressed === 'true',
+    { opened: { hidden: histTools.opened.hidden, cells: histTools.opened.cells, title: histTools.opened.title }, closed: histTools.closed, keyboard: histTools.keyboard });
+  check('filter and sort repaint the table, persist and keep an honest empty state',
+    histTools.onTarget.rows === 3 && histTools.onTarget.order === '105,101,100'
+      && histTools.onTarget.note === '3 of 6 races match · avg 102 wpm · best 105 · 98% acc · 1 miss'
+      && histTools.onTarget.stored === 'on-target'
+      && histTools.fastest.order === '105,101,100' && histTools.fastest.stored === 'fastest'
+      && histTools.clean.rows === 2 && histTools.clean.order === '101,100'
+      && histTools.clean.note === '2 of 6 races match · avg 101 wpm · best 101 · 98% acc · 0 misses'
+      && histTools.above.rows === 1 && histTools.above.order === '110'
+      && histTools.above.note === '1 of 6 races match · avg 110 wpm · best 110 · 96% acc · 2 misses'
+      && histTools.empty.text === 'no races match this filter'
+      && histTools.empty.note === '0 of 1 race match' && histTools.empty.foot === 'none'
+      && histTools.empty.detailHidden === true
+      && histTools.cleared.emptyText === 'no races yet' && histTools.cleared.consistency === 'none'
+      && histTools.cleared.detailHidden === true,
+    { onTarget: histTools.onTarget, fastest: histTools.fastest, clean: histTools.clean, above: histTools.above, empty: histTools.empty, cleared: histTools.cleared });
 
   // The race cap no longer offers 20: 25 is where the session bonus comes in
   // to its 250 XP ceiling. The first click from free has to land there.

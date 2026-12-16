@@ -126,12 +126,82 @@
     return cmp;
   }
 
+  // Consistency line: only painted from three measured races on, with the
+  // coefficient-of-variation reading explained in the tooltip.
+  function paintHistoryConsistency(rows) {
+    const node = panel.refs && panel.refs.historyConsistency;
+    if (!node) return null;
+    const info = historyConsistency(rows);
+    node.textContent = info.text;
+    node.style.display = info.text ? 'block' : 'none';
+    node.dataset.tone = info.tone;
+    node.title = info.text
+      ? 'Consistency is 100% when every measured race has the same WPM: 100 × (1 − standard deviation ÷ mean), over the latest 20 measured races. Three races minimum.'
+      : 'Saved races with WPM are needed: three minimum.';
+    return info;
+  }
+
+  // Flat detail sheet under the table. Built with nodes from the saved row;
+  // closing it clears the row highlight.
+  function paintHistoryDetail(item) {
+    const detail = panel.refs && panel.refs.historyDetail;
+    if (!detail) return null;
+    if (!item) {
+      detail.hidden = true;
+      detail.replaceChildren();
+      return null;
+    }
+    const owner = detail.ownerDocument;
+    const info = historyDetail(item);
+    const head = owner.createElement('div');
+    head.className = 'hist-detail-head';
+    const title = owner.createElement('b');
+    title.textContent = info.title;
+    const close = owner.createElement('button');
+    close.type = 'button';
+    close.className = 'act hist-detail-close';
+    close.dataset.histDetailClose = '1';
+    close.textContent = 'close';
+    close.setAttribute('aria-label', 'Close race detail');
+    head.append(title, close);
+    const grid = owner.createElement('div');
+    grid.className = 'hist-detail-grid';
+    for (const line of info.lines) {
+      const cell = owner.createElement('div');
+      cell.className = 'hist-detail-cell';
+      cell.dataset.key = line.key;
+      const key = owner.createElement('span');
+      key.textContent = line.label;
+      const value = owner.createElement('b');
+      value.textContent = line.value;
+      cell.append(key, value);
+      grid.append(cell);
+    }
+    detail.replaceChildren(head, grid);
+    detail.hidden = false;
+    return info;
+  }
+
+  function closeHistoryDetail() {
+    panel.historyDetailIdx = null;
+    const box = panel.refs && panel.refs.history;
+    if (box) {
+      box.querySelectorAll('.hist-row').forEach((row) => row.setAttribute('aria-pressed', 'false'));
+    }
+    paintHistoryDetail(null);
+  }
+
   function renderHistory() {
     const box = panel.refs && panel.refs.history;
     if (!box) return;
     paintHistoryChart();
     paintHistoryVsAverage();
     paintRaceGoal();
+    const filterValue = historyFilterValue(currentHistoryFilter());
+    const sortValue = historySortValue(currentHistorySort());
+    if (panel.refs.historyFilter) panel.refs.historyFilter.value = filterValue;
+    if (panel.refs.historySort) panel.refs.historySort.value = sortValue;
+    paintHistoryConsistency(raceHistory);
     const reportNode = panel.refs && panel.refs.historyReport;
     if (reportNode) {
       const report = lastRaceReport(raceHistory);
@@ -195,6 +265,9 @@
       empty.className = 'hist-empty';
       empty.textContent = 'no races yet';
       box.replaceChildren(empty);
+      if (panel.refs.historyFilterNote) panel.refs.historyFilterNote.textContent = '';
+      panel.historyDetailIdx = null;
+      paintHistoryDetail(null);
       if (reportNode) {
         reportNode.textContent = '';
         reportNode.style.display = 'none';
@@ -209,12 +282,33 @@
       return;
     }
 
-    // Most recent first. Time and place are what you look at when you return: the
-    // age column said nothing and the XP was lost in the report.
+    const filtered = historyFilterRows(raceHistory, filterValue, sortValue);
+    const filterNote = panel.refs && panel.refs.historyFilterNote;
+    if (filterNote) {
+      filterNote.textContent = filtered.text;
+      filterNote.title = `Saved races filtered by ${filtered.filter} and sorted by ${filtered.sort}. The table shows up to 10 rows; stats cover every matching race.`;
+    }
+    if (!filtered.rows.length) {
+      const empty = ownerDoc.createElement('div');
+      empty.className = 'hist-empty';
+      empty.textContent = 'no races match this filter';
+      box.replaceChildren(empty);
+      panel.historyDetailIdx = null;
+      paintHistoryDetail(null);
+      if (panel.refs.foot) panel.refs.foot.style.display = 'none';
+      return;
+    }
+    const selectedIdx = Number.isInteger(panel.historyDetailIdx)
+      && panel.historyDetailIdx >= 0 && panel.historyDetailIdx < raceHistory.length
+      && filtered.matchedRows.includes(raceHistory[panel.historyDetailIdx])
+      ? panel.historyDetailIdx : null;
+    panel.historyDetailIdx = selectedIdx;
+    paintHistoryDetail(selectedIdx === null ? null : raceHistory[selectedIdx]);
+
+    // Newest first by default. Time and place are what you look at when you
+    // return: the age column said nothing and the XP was lost in the report.
     const frag = ownerDoc.createDocumentFragment();
-    raceHistory
-      .slice(-10)
-      .reverse()
+    filtered.rows
       .forEach((item) => {
         // Deviation from that race's target. Green if it falls within +-2%, which is
         // where autocalibration should keep it.
@@ -255,6 +349,26 @@
         const row = ownerDoc.createElement('div');
         row.className = 'hist-row';
         row.title = title;
+        const idx = raceHistory.indexOf(item);
+        row.dataset.idx = String(idx);
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.setAttribute('aria-pressed', String(idx >= 0 && idx === selectedIdx));
+        row.setAttribute('aria-label', `Show race detail: ${title || 'saved race'}`);
+        const openDetail = () => {
+          panel.historyDetailIdx = idx;
+          box.querySelectorAll('.hist-row').forEach((el) => {
+            el.setAttribute('aria-pressed', String(Number(el.dataset.idx) === idx));
+          });
+          paintHistoryDetail(item);
+        };
+        row.addEventListener('click', openDetail);
+        row.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          event.stopPropagation();
+          openDetail();
+        });
 
         const timeCell = ownerDoc.createElement('span');
         timeCell.textContent = clockText(item.at) || '—';
@@ -303,7 +417,7 @@
 
     // Average and best of what is shown: at a glance, whether it is on trend or
     // the last race was a loose peak.
-    const stats = historyStats(raceHistory.slice(-10));
+    const stats = historyStats(filtered.rows);
     if (panel.refs.foot) {
       panel.refs.foot.style.display = stats ? 'flex' : 'none';
       if (stats) {

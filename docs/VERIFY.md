@@ -308,3 +308,12 @@ the doctor text.
 2. Press `csv` in the same block. The browser downloads `nitrotype-compare-YYYYMMDD.csv` with the 21-column header and one row per recent race; the config note reads `Exported compare CSV: last N races vs M prior.` Press `json` for the existing JSON export; both follow the saved window.
 3. Type a WPM goal in `race goal` (1-300) and press Enter or leave the field. The line reads `goal 109 wpm · 6/12 hit · best 111 · last met`; a goal nobody reached turns amber and says `last 111`. Clear the field: `set a wpm goal (1-300)` and `autoTyperRaceGoal` is removed. Reload keeps a saved goal.
 4. `node tests/unit/history-goals.test.js` covers the window validation, goal math/tones/invalid input, CSV header/quoting/empty payload and shipped wiring. `node tests/live/run.js` drives the window buttons, CSV blob download and goal input in the headless harness.
+
+## Round 73 (8.14.303)
+
+1. Open LOG with at least three measured races. Under the target hit-rate line the card shows `consistency N% · steady/even/uneven · R races · avg X wpm · ±S`; fewer than three measured races hides it instead of printing 0%.
+2. Use `show` above the table: `all races`, `on target`, `below target`, `above target`, `no misses`. The row count and the summary line (`N of M races match · avg ... · best ... · ...% acc · ... misses`) follow the filter, and `no races match this filter` appears when nothing fits. Reload keeps the chosen filter (`autoTyperHistoryFilter`).
+3. Use `sort`: `newest`, `fastest`, `slowest`, `most misses`. The table repaints and the choice survives reload (`autoTyperHistorySort`).
+4. Click a race row or press Enter/Space on it. The `race detail` sheet shows the saved fields (time, result when present, wpm, target/delta, accuracy, misses, duration, place, xp, cash, typed, nitro, model/server wpm); missing fields stay out. Press `close` or Escape to hide it and clear the highlight.
+5. `node tests/unit/history-filter.test.js` covers filter bands, sort orders and ties, summary math, consistency, detail fields and shipped wiring. `node tests/live/run.js` drives the real panel in headless Chrome: filter/sort changes, persisted keys, detail sheet click/keyboard/close and the empty match.
+

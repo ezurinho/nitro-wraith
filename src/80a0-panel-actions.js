@@ -433,6 +433,36 @@
       });
     }
 
+    if (panel.refs.historyFilter) {
+      panel.refs.historyFilter.addEventListener('change', (event) => {
+        event.stopPropagation();
+        setHistoryFilter(panel.refs.historyFilter.value);
+        renderHistory();
+      });
+    }
+
+    if (panel.refs.historySort) {
+      panel.refs.historySort.addEventListener('change', (event) => {
+        event.stopPropagation();
+        setHistorySort(panel.refs.historySort.value);
+        renderHistory();
+      });
+    }
+
+    if (panel.refs.historyDetail) {
+      panel.refs.historyDetail.addEventListener('click', (event) => {
+        const close = event.target && event.target.closest ? event.target.closest('[data-hist-detail-close]') : null;
+        if (!close) return;
+        event.stopPropagation();
+        closeHistoryDetail();
+      });
+      panel.refs.historyDetail.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        closeHistoryDetail();
+      });
+    }
+
     if (panel.refs.historyFile) {
       panel.refs.historyFile.addEventListener('change', (event) => {
         event.stopPropagation();

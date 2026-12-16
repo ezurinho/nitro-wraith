@@ -386,6 +386,7 @@
   // Alt+R: leave the panel clean when starting a new session.
   function clearHistory() {
     raceHistory = [];
+    panel.historyDetailIdx = null;
     // With no rows there is nothing to correct: the saved contributions can no
     // longer match a race in the history.
     session.sumWpmLedger = [];
@@ -1077,6 +1078,29 @@
     const windowValue = compareWindowValue(value);
     disk.set(KEYS.compareWindow, String(windowValue));
     return windowValue;
+  }
+
+  // Saved table filter and sort for the LOG history card. Unknown values fall
+  // back to all races and newest first, so an old or edited localStorage entry
+  // cannot empty the table by accident.
+  function currentHistoryFilter() {
+    return historyFilterValue(disk.get(KEYS.historyFilter, 'all'));
+  }
+
+  function setHistoryFilter(value) {
+    const filter = historyFilterValue(value);
+    disk.set(KEYS.historyFilter, filter);
+    return filter;
+  }
+
+  function currentHistorySort() {
+    return historySortValue(disk.get(KEYS.historySort, 'newest'));
+  }
+
+  function setHistorySort(value) {
+    const sort = historySortValue(value);
+    disk.set(KEYS.historySort, sort);
+    return sort;
   }
 
   // The saved WPM goal for LOG. Empty means no goal; a valid goal is clamped
