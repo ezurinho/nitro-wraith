@@ -662,6 +662,100 @@
     };
   }
 
+  // Nitro Type race points: (100 + WPM / 2) * accuracy / 100, truncated to
+  // whole points like the published examples (60 wpm at 95% = 123, 90 wpm at
+  // 95% = 137). Rows without a real WPM or accuracy stay out.
+  function racePointsFor(wpm, acc) {
+    const speed = Number(wpm);
+    const accuracy = Number(acc);
+    if (!Number.isFinite(speed) || speed <= 0) return null;
+    if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 100) return null;
+    return Math.floor((100 + speed / 2) * (accuracy / 100) + 1e-9);
+  }
+
+  // Saved points goal for the LOG card: whole points from 1 to 500. Hits count
+  // saved races whose derived points reach the goal; rows without both WPM
+  // and accuracy stay out instead of becoming zero.
+  function historyPointsGoal(rows, rawGoal) {
+    const measured = [];
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const points = racePointsFor(row && row.wpm, row && row.acc);
+      if (points !== null) measured.push(points);
+    }
+    const rawText = rawGoal === null || rawGoal === undefined ? '' : String(rawGoal).trim();
+    const raw = Number(rawText);
+    const goal = rawText !== '' && Number.isFinite(raw) && raw >= 1 && raw <= 500 ? Math.round(raw) : null;
+    if (goal === null) {
+      return {
+        goal: null, races: measured.length, hits: 0, best: null, latest: null,
+        pct: 0, lastMet: false, met: false, tone: 'even', text: 'set a points goal (1-500)',
+      };
+    }
+    let hits = 0;
+    let best = null;
+    let latest = null;
+    for (const points of measured) {
+      if (points >= goal) hits += 1;
+      if (best === null || points > best) best = points;
+      latest = points;
+    }
+    const lastMet = latest !== null && latest >= goal;
+    const bits = [`points goal ${goal}`];
+    if (measured.length) {
+      bits.push(`${hits}/${measured.length} hit`);
+      bits.push(`best ${best}`);
+      bits.push(lastMet ? 'last met' : `last ${latest}`);
+    } else {
+      bits.push('no races yet');
+    }
+    return {
+      goal,
+      races: measured.length,
+      hits,
+      best,
+      latest,
+      pct: best === null ? 0 : Math.max(0, Math.min(100, Math.round((best / goal) * 100))),
+      lastMet,
+      met: hits > 0,
+      tone: hits > 0 ? 'good' : 'bad',
+      text: bits.join(' · '),
+    };
+  }
+
+  // What-if projection for the points formula. Empty or invalid custom inputs
+  // fall back to the plan; custom values are whole WPM (1-300) and whole
+  // accuracy (1-100). The sensitivity uses the unrounded formula so a +1 step
+  // does not collapse to zero from truncation.
+  function scoreWhatIf(planWpm, planAcc, rawWpm, rawAcc) {
+    const parse = (value, min, max) => {
+      const text = value === null || value === undefined ? '' : String(value).trim();
+      if (text === '') return null;
+      const n = Number(text);
+      if (!Number.isFinite(n) || n < min || n > max) return null;
+      return Math.round(n);
+    };
+    const planW = parse(planWpm, 1, 300) || 0;
+    const planA = parse(planAcc, 1, 100) || 0;
+    const customW = parse(rawWpm, 1, 300);
+    const customA = parse(rawAcc, 1, 100);
+    const wpm = customW !== null ? customW : planW;
+    const acc = customA !== null ? customA : planA;
+    if (!(wpm > 0 && acc > 0)) {
+      return {
+        ready: false, wpm: 0, acc: 0, planWpm: planW, planAcc: planA, points: null,
+        accGain: 0, wpmGain: 0, accInWpm: 0, custom: false, text: '',
+      };
+    }
+    const raw = (w, a) => (100 + w / 2) * (a / 100);
+    const points = racePointsFor(wpm, acc);
+    const accGain = acc < 100 ? raw(wpm, Math.min(100, acc + 1)) - raw(wpm, acc) : 0;
+    const wpmGain = wpm < 300 ? raw(Math.min(300, wpm + 1), acc) - raw(wpm, acc) : 0;
+    const accInWpm = wpmGain > 0 ? accGain / wpmGain : 0;
+    const custom = customW !== null || customA !== null;
+    const text = `${wpm} wpm · ${acc}% → ${points} pts · +1 acc +${accGain.toFixed(1)} pts · +1 wpm +${wpmGain.toFixed(1)} pts · 1 acc ≈ ${accInWpm.toFixed(1)} wpm`;
+    return { ready: true, wpm, acc, planWpm: planW, planAcc: planA, points, accGain, wpmGain, accInWpm, custom, text };
+  }
+
   // Consistency of the measured races: 100% means every race had the same WPM.
   // Formula: 100 * (1 - standard deviation / mean), clamped to 0..100 - the
   // same coefficient-of-variation reading Monkeytype explains for its
@@ -824,7 +918,13 @@
     const accRaw = row.acc;
     if (accRaw !== null && accRaw !== undefined && accRaw !== '' && typeof accRaw !== 'boolean') {
       const acc = Number(accRaw);
-      if (Number.isFinite(acc) && acc > 0 && acc <= 100) add('acc', 'accuracy', `${Math.round(acc)}%`);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) {
+        add('acc', 'accuracy', `${Math.round(acc)}%`);
+        if (wpm !== null) {
+          const points = racePointsFor(wpm, acc);
+          if (points !== null) add('points', 'points', String(points));
+        }
+      }
     }
     const errors = historyErrorsNumber(row);
     if (errors !== null) add('misses', 'misses', String(Math.round(errors)));

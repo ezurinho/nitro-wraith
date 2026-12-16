@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.304
+// @version      8.14.305
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -866,7 +866,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.304';
+  const VERSION = '8.14.305';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1496,6 +1496,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     history: 'autoTyperRaceHistory',
     compareWindow: 'autoTyperCompareWindow',
     raceGoal: 'autoTyperRaceGoal',
+    scoreGoal: 'autoTyperScoreGoal',
+    scoreWpm: 'autoTyperScoreWpm',
+    scoreAcc: 'autoTyperScoreAcc',
     historyFilter: 'autoTyperHistoryFilter',
     historySort: 'autoTyperHistorySort',
     session: 'autoTyperSessionCounters',
@@ -6969,6 +6972,30 @@ All of this only aims at believable statistics. It is your call and your risk.
     return goal;
   }
 
+  function setBoundedScoreKey(key, raw, max) {
+    const text = raw === null || raw === undefined ? '' : String(raw).trim();
+    const value = Number(text);
+    if (text === '' || !Number.isFinite(value) || value <= 0) {
+      disk.remove(key);
+      return null;
+    }
+    const next = Math.max(1, Math.min(max, Math.round(value)));
+    disk.set(key, String(next));
+    return next;
+  }
+
+  function setScoreGoal(raw) {
+    return setBoundedScoreKey(KEYS.scoreGoal, raw, 500);
+  }
+
+  function setScoreWpm(raw) {
+    return setBoundedScoreKey(KEYS.scoreWpm, raw, 300);
+  }
+
+  function setScoreAcc(raw) {
+    return setBoundedScoreKey(KEYS.scoreAcc, raw, 100);
+  }
+
   function exportCompareJson() {
     const payload = compareExport(raceHistory, Date.now(), currentCompareWindow());
     if (!payload) {
@@ -8073,6 +8100,100 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
   }
 
+  // Nitro Type race points: (100 + WPM / 2) * accuracy / 100, truncated to
+  // whole points like the published examples (60 wpm at 95% = 123, 90 wpm at
+  // 95% = 137). Rows without a real WPM or accuracy stay out.
+  function racePointsFor(wpm, acc) {
+    const speed = Number(wpm);
+    const accuracy = Number(acc);
+    if (!Number.isFinite(speed) || speed <= 0) return null;
+    if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 100) return null;
+    return Math.floor((100 + speed / 2) * (accuracy / 100) + 1e-9);
+  }
+
+  // Saved points goal for the LOG card: whole points from 1 to 500. Hits count
+  // saved races whose derived points reach the goal; rows without both WPM
+  // and accuracy stay out instead of becoming zero.
+  function historyPointsGoal(rows, rawGoal) {
+    const measured = [];
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const points = racePointsFor(row && row.wpm, row && row.acc);
+      if (points !== null) measured.push(points);
+    }
+    const rawText = rawGoal === null || rawGoal === undefined ? '' : String(rawGoal).trim();
+    const raw = Number(rawText);
+    const goal = rawText !== '' && Number.isFinite(raw) && raw >= 1 && raw <= 500 ? Math.round(raw) : null;
+    if (goal === null) {
+      return {
+        goal: null, races: measured.length, hits: 0, best: null, latest: null,
+        pct: 0, lastMet: false, met: false, tone: 'even', text: 'set a points goal (1-500)',
+      };
+    }
+    let hits = 0;
+    let best = null;
+    let latest = null;
+    for (const points of measured) {
+      if (points >= goal) hits += 1;
+      if (best === null || points > best) best = points;
+      latest = points;
+    }
+    const lastMet = latest !== null && latest >= goal;
+    const bits = [`points goal ${goal}`];
+    if (measured.length) {
+      bits.push(`${hits}/${measured.length} hit`);
+      bits.push(`best ${best}`);
+      bits.push(lastMet ? 'last met' : `last ${latest}`);
+    } else {
+      bits.push('no races yet');
+    }
+    return {
+      goal,
+      races: measured.length,
+      hits,
+      best,
+      latest,
+      pct: best === null ? 0 : Math.max(0, Math.min(100, Math.round((best / goal) * 100))),
+      lastMet,
+      met: hits > 0,
+      tone: hits > 0 ? 'good' : 'bad',
+      text: bits.join(' · '),
+    };
+  }
+
+  // What-if projection for the points formula. Empty or invalid custom inputs
+  // fall back to the plan; custom values are whole WPM (1-300) and whole
+  // accuracy (1-100). The sensitivity uses the unrounded formula so a +1 step
+  // does not collapse to zero from truncation.
+  function scoreWhatIf(planWpm, planAcc, rawWpm, rawAcc) {
+    const parse = (value, min, max) => {
+      const text = value === null || value === undefined ? '' : String(value).trim();
+      if (text === '') return null;
+      const n = Number(text);
+      if (!Number.isFinite(n) || n < min || n > max) return null;
+      return Math.round(n);
+    };
+    const planW = parse(planWpm, 1, 300) || 0;
+    const planA = parse(planAcc, 1, 100) || 0;
+    const customW = parse(rawWpm, 1, 300);
+    const customA = parse(rawAcc, 1, 100);
+    const wpm = customW !== null ? customW : planW;
+    const acc = customA !== null ? customA : planA;
+    if (!(wpm > 0 && acc > 0)) {
+      return {
+        ready: false, wpm: 0, acc: 0, planWpm: planW, planAcc: planA, points: null,
+        accGain: 0, wpmGain: 0, accInWpm: 0, custom: false, text: '',
+      };
+    }
+    const raw = (w, a) => (100 + w / 2) * (a / 100);
+    const points = racePointsFor(wpm, acc);
+    const accGain = acc < 100 ? raw(wpm, Math.min(100, acc + 1)) - raw(wpm, acc) : 0;
+    const wpmGain = wpm < 300 ? raw(Math.min(300, wpm + 1), acc) - raw(wpm, acc) : 0;
+    const accInWpm = wpmGain > 0 ? accGain / wpmGain : 0;
+    const custom = customW !== null || customA !== null;
+    const text = `${wpm} wpm · ${acc}% → ${points} pts · +1 acc +${accGain.toFixed(1)} pts · +1 wpm +${wpmGain.toFixed(1)} pts · 1 acc ≈ ${accInWpm.toFixed(1)} wpm`;
+    return { ready: true, wpm, acc, planWpm: planW, planAcc: planA, points, accGain, wpmGain, accInWpm, custom, text };
+  }
+
   // Consistency of the measured races: 100% means every race had the same WPM.
   // Formula: 100 * (1 - standard deviation / mean), clamped to 0..100 - the
   // same coefficient-of-variation reading Monkeytype explains for its
@@ -8235,7 +8356,13 @@ All of this only aims at believable statistics. It is your call and your risk.
     const accRaw = row.acc;
     if (accRaw !== null && accRaw !== undefined && accRaw !== '' && typeof accRaw !== 'boolean') {
       const acc = Number(accRaw);
-      if (Number.isFinite(acc) && acc > 0 && acc <= 100) add('acc', 'accuracy', `${Math.round(acc)}%`);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) {
+        add('acc', 'accuracy', `${Math.round(acc)}%`);
+        if (wpm !== null) {
+          const points = racePointsFor(wpm, acc);
+          if (points !== null) add('points', 'points', String(points));
+        }
+      }
     }
     const errors = historyErrorsNumber(row);
     if (errors !== null) add('misses', 'misses', String(Math.round(errors)));
@@ -18395,6 +18522,23 @@ function dayCurveAt(at = Date.now()) {
         .goal-note { font: 600 9.5px/1.45 var(--font-mono); color: var(--dim-2); overflow-wrap: anywhere; text-align: right; }
         .goal-note[data-tone="good"] { color: var(--acc); }
         .goal-note[data-tone="bad"] { color: var(--warn); }
+        .points-box { margin: 5px 0 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+        .points-box .goal-row { margin: 0 0 5px; }
+        .points-goal > span:first-child { white-space: nowrap; }
+        .whatif-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 4px; font: 700 9.5px/1.4 var(--font-ui); letter-spacing: .06em; text-transform: lowercase; color: var(--dim); }
+        .whatif-head span { font: 600 9px/1.3 var(--font-mono); letter-spacing: 0; color: var(--dim-2); }
+        .whatif-controls { display: flex; gap: 6px; margin-bottom: 5px; }
+        .whatif-field { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; font: 600 9px/1.3 var(--font-ui); color: var(--dim-2); }
+        .whatif-field .num { width: 100%; min-width: 0; height: 24px; padding: 0 5px; border: 1px solid var(--line); border-radius: 6px; background: rgba(0, 0, 0, .20); color: var(--ink); font: 600 10px/1 var(--font-mono); }
+        .whatif-field .num:focus { outline: none; border-color: var(--acc); }
+        .whatif-out { display: grid; gap: 2px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 7px; background: rgba(0, 0, 0, .16); transition: border-color .16s ease, background-color .16s ease; }
+        .whatif-main { display: flex; align-items: baseline; gap: 6px; }
+        .whatif-main b { font: 800 15px/1 var(--font-mono); color: var(--acc-2); font-variant-numeric: tabular-nums; }
+        .whatif-main span { font: 600 9px/1.3 var(--font-ui); color: var(--dim); }
+        .whatif-line { font: 600 9px/1.45 var(--font-mono); color: var(--dim-2); overflow-wrap: anywhere; }
+        .whatif-out[data-tone="good"] { border-color: color-mix(in srgb, var(--acc) 42%, var(--line)); }
+        .whatif-out[data-tone="good"] .whatif-main b { color: var(--acc); }
+        .whatif-out[data-tone="bad"] .whatif-main b { color: var(--warn); }
         .vsavg-chart { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; padding: 0 2px 1px; border-bottom: 1px solid var(--line); }
         .vsavg-bar { flex: 1 1 0; height: 100%; transform-origin: bottom; border-radius: 3px 3px 0 0; background: var(--dim-2); opacity: .75; transition: transform .18s ease, opacity .18s ease; }
         .vsavg-bar[data-tone="good"] { background: var(--acc); opacity: 1; }
@@ -19440,6 +19584,12 @@ function dayCurveAt(at = Date.now()) {
       historyVsWindow: pick('[data-field="historyVsWindow"]'),
       raceGoalInput: pick('[data-field="raceGoalInput"]'),
       raceGoalNote: pick('[data-field="raceGoalNote"]'),
+      scoreGoalInput: pick('[data-field="scoreGoalInput"]'),
+      scoreGoalNote: pick('[data-field="scoreGoalNote"]'),
+      scoreWhatIfSource: pick('[data-field="scoreWhatIfSource"]'),
+      scoreWpmInput: pick('[data-field="scoreWpmInput"]'),
+      scoreAccInput: pick('[data-field="scoreAccInput"]'),
+      scoreWhatIfOut: pick('[data-field="scoreWhatIfOut"]'),
       historyReport: pick('[data-field="historyReport"]'),
       progress: pick('[data-field="progress"]'),
       finishEta: pick('[data-field="finishEta"]'),
@@ -20083,6 +20233,33 @@ function dayCurveAt(at = Date.now()) {
         const goal = setRaceGoal(panel.refs.raceGoalInput.value);
         panel.refs.raceGoalInput.value = goal === null ? '' : String(goal);
         paintRaceGoal();
+      });
+    }
+
+    if (panel.refs.scoreGoalInput) {
+      panel.refs.scoreGoalInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const goal = setScoreGoal(panel.refs.scoreGoalInput.value);
+        panel.refs.scoreGoalInput.value = goal === null ? '' : String(goal);
+        paintScoreWhatIf();
+      });
+    }
+
+    if (panel.refs.scoreWpmInput) {
+      panel.refs.scoreWpmInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const value = setScoreWpm(panel.refs.scoreWpmInput.value);
+        panel.refs.scoreWpmInput.value = value === null ? '' : String(value);
+        paintScoreWhatIf();
+      });
+    }
+
+    if (panel.refs.scoreAccInput) {
+      panel.refs.scoreAccInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const value = setScoreAcc(panel.refs.scoreAccInput.value);
+        panel.refs.scoreAccInput.value = value === null ? '' : String(value);
+        paintScoreWhatIf();
       });
     }
 
@@ -23136,6 +23313,86 @@ function dayCurveAt(at = Date.now()) {
     return goal;
   }
 
+  // Points goal and what-if block: the goal counts saved races whose derived
+  // points reach it; the what-if uses the current race plan unless a custom
+  // WPM or accuracy is saved. XP names the place 1 base plus speed and the
+  // accuracy tier, without the unknown session bonus.
+  function paintScoreWhatIf() {
+    const goalInput = panel.refs && panel.refs.scoreGoalInput;
+    const goalNote = panel.refs && panel.refs.scoreGoalNote;
+    const wpmInput = panel.refs && panel.refs.scoreWpmInput;
+    const accInput = panel.refs && panel.refs.scoreAccInput;
+    const out = panel.refs && panel.refs.scoreWhatIfOut;
+    const source = panel.refs && panel.refs.scoreWhatIfSource;
+    if (!goalInput && !goalNote && !wpmInput && !accInput && !out) return null;
+    const goal = historyPointsGoal(raceHistory, disk.get(KEYS.scoreGoal, ''));
+    if (goalInput) {
+      const root = goalInput.getRootNode ? goalInput.getRootNode() : goalInput.ownerDocument;
+      const active = root && root.activeElement;
+      if (active !== goalInput) goalInput.value = goal.goal === null ? '' : String(goal.goal);
+      if (goal.goal !== null) goalInput.setAttribute('aria-valuetext', goal.text);
+      else goalInput.removeAttribute('aria-valuetext');
+    }
+    if (goalNote) {
+      goalNote.textContent = goal.text;
+      goalNote.dataset.tone = goal.tone;
+      goalNote.title = goal.goal === null
+        ? 'Set a points goal per race from 1 to 500; it is saved with the panel.'
+        : `Saved races at or above ${goal.goal} points: ${goal.hits} of ${goal.races} races. Best ${goal.best === null ? '—' : goal.best} points.`;
+    }
+
+    const measured = raceHistory.filter((row) => racePointsFor(row && row.wpm, row && row.acc) !== null);
+    const latest = measured.length ? measured[measured.length - 1] : null;
+    const sessionWpm = Number(sessionTargetWpm()) || 0;
+    const sessionAcc = Number(raceAccuracyGoal()) || 0;
+    const planWpm = sessionWpm > 0
+      ? Math.round(sessionWpm)
+      : (latest ? (Number(latest.target) > 0 ? Math.round(Number(latest.target)) : Math.round(Number(latest.wpm))) : 0);
+    const planAcc = sessionAcc > 0 ? Math.round(sessionAcc) : (latest ? Math.round(Number(latest.acc)) : 0);
+    const savedWpm = disk.get(KEYS.scoreWpm, '');
+    const savedAcc = disk.get(KEYS.scoreAcc, '');
+    const fill = (input, saved, plan, empty) => {
+      if (!input) return;
+      const root = input.getRootNode ? input.getRootNode() : input.ownerDocument;
+      const active = root && root.activeElement;
+      if (active !== input) input.value = saved === '' || saved === null || saved === undefined ? '' : String(saved);
+      input.placeholder = plan > 0 ? String(plan) : empty;
+    };
+    fill(wpmInput, savedWpm, planWpm, 'plan');
+    fill(accInput, savedAcc, planAcc, 'plan');
+    const what = scoreWhatIf(planWpm, planAcc, savedWpm, savedAcc);
+    if (source) source.textContent = what.custom ? 'custom' : 'plan';
+    if (!out) return what;
+    if (!what.ready) {
+      out.textContent = 'waiting for a race target and accuracy';
+      out.dataset.tone = 'even';
+      out.title = 'A WPM target and accuracy goal, or a saved race with both, are needed for the what-if.';
+      return what;
+    }
+    const doc = out.ownerDocument;
+    const head = doc.createElement('div');
+    head.className = 'whatif-main';
+    const points = doc.createElement('b');
+    points.textContent = String(what.points);
+    const detail = doc.createElement('span');
+    detail.textContent = `${what.custom ? 'custom' : 'plan'} · ${what.wpm} wpm · ${what.acc}%`;
+    head.append(points, detail);
+    const line = doc.createElement('div');
+    line.className = 'whatif-line';
+    line.textContent = `+1 acc +${what.accGain.toFixed(1)} pts · +1 wpm +${what.wpmGain.toFixed(1)} pts · 1 acc ≈ ${what.accInWpm.toFixed(1)} wpm`;
+    const xpBase = typeof xpBaseForPlace === 'function' ? xpBaseForPlace(1) : 480;
+    const xpSpeed = Math.round(what.wpm) * 2;
+    const xpAcc = typeof xpAccuracyTier === 'function' ? xpAccuracyTier(what.acc) : 0;
+    const xpTotal = xpBase + xpSpeed + xpAcc;
+    const xpLine = doc.createElement('div');
+    xpLine.className = 'whatif-line';
+    xpLine.textContent = `xp #1 ${xpTotal} = ${xpBase} base + ${xpSpeed} speed + ${xpAcc} acc`;
+    out.replaceChildren(head, line, xpLine);
+    out.dataset.tone = goal.goal !== null ? (what.points >= goal.goal ? 'good' : 'bad') : 'even';
+    out.title = `Nitro Type points = (100 + WPM / 2) x accuracy / 100, truncated. XP = place 1 base + 2 x WPM + accuracy tier, without session bonuses. ${what.custom ? 'Custom what-if inputs override the plan.' : 'Using the current race plan.'}`;
+    return what;
+  }
+
   function paintHistoryVsAverage() {
     const wrap = panel.refs && panel.refs.historyVs;
     if (!wrap) return null;
@@ -23356,6 +23613,7 @@ function dayCurveAt(at = Date.now()) {
     paintHistoryChart();
     paintHistoryVsAverage();
     paintRaceGoal();
+    paintScoreWhatIf();
     const filterValue = historyFilterValue(currentHistoryFilter());
     const sortValue = historySortValue(currentHistorySort());
     if (panel.refs.historyFilter) panel.refs.historyFilter.value = filterValue;
@@ -24355,6 +24613,18 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row goal-row" title="Saved WPM goal for your races. Hits count every measured race at or above it; empty clears the goal.">
                     <span>race goal</span>
                     <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="wpm" data-field="raceGoalInput" aria-label="WPM goal for saved races"><b class="goal-note" data-field="raceGoalNote" role="status"></b></span>
+                  </div>
+                  <div class="points-box" data-field="scoreBox" title="Nitro Type race points: (100 + WPM / 2) x accuracy / 100, truncated to whole points. Save a per-race points goal or test a custom WPM and accuracy before the next race.">
+                    <div class="row goal-row points-goal">
+                      <span>points goal</span>
+                      <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="500" step="1" placeholder="pts" data-field="scoreGoalInput" aria-label="Points goal for saved races"><b class="goal-note" data-field="scoreGoalNote" role="status"></b></span>
+                    </div>
+                    <div class="whatif-head"><b>points what-if</b><span data-field="scoreWhatIfSource">plan</span></div>
+                    <div class="whatif-controls">
+                      <label class="whatif-field"><span>wpm</span><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="plan" data-field="scoreWpmInput" aria-label="What-if WPM"></label>
+                      <label class="whatif-field"><span>acc</span><input class="num" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="plan" data-field="scoreAccInput" aria-label="What-if accuracy percentage"></label>
+                    </div>
+                    <div class="whatif-out" data-field="scoreWhatIfOut" role="status"></div>
                   </div>
                   <div class="hist-tools">
                     <label class="hist-tool"><span>show</span><select class="hist-select" data-field="historyFilter" aria-label="Filter saved races">

@@ -884,6 +884,23 @@
         .goal-note { font: 600 9.5px/1.45 var(--font-mono); color: var(--dim-2); overflow-wrap: anywhere; text-align: right; }
         .goal-note[data-tone="good"] { color: var(--acc); }
         .goal-note[data-tone="bad"] { color: var(--warn); }
+        .points-box { margin: 5px 0 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+        .points-box .goal-row { margin: 0 0 5px; }
+        .points-goal > span:first-child { white-space: nowrap; }
+        .whatif-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 4px; font: 700 9.5px/1.4 var(--font-ui); letter-spacing: .06em; text-transform: lowercase; color: var(--dim); }
+        .whatif-head span { font: 600 9px/1.3 var(--font-mono); letter-spacing: 0; color: var(--dim-2); }
+        .whatif-controls { display: flex; gap: 6px; margin-bottom: 5px; }
+        .whatif-field { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; font: 600 9px/1.3 var(--font-ui); color: var(--dim-2); }
+        .whatif-field .num { width: 100%; min-width: 0; height: 24px; padding: 0 5px; border: 1px solid var(--line); border-radius: 6px; background: rgba(0, 0, 0, .20); color: var(--ink); font: 600 10px/1 var(--font-mono); }
+        .whatif-field .num:focus { outline: none; border-color: var(--acc); }
+        .whatif-out { display: grid; gap: 2px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 7px; background: rgba(0, 0, 0, .16); transition: border-color .16s ease, background-color .16s ease; }
+        .whatif-main { display: flex; align-items: baseline; gap: 6px; }
+        .whatif-main b { font: 800 15px/1 var(--font-mono); color: var(--acc-2); font-variant-numeric: tabular-nums; }
+        .whatif-main span { font: 600 9px/1.3 var(--font-ui); color: var(--dim); }
+        .whatif-line { font: 600 9px/1.45 var(--font-mono); color: var(--dim-2); overflow-wrap: anywhere; }
+        .whatif-out[data-tone="good"] { border-color: color-mix(in srgb, var(--acc) 42%, var(--line)); }
+        .whatif-out[data-tone="good"] .whatif-main b { color: var(--acc); }
+        .whatif-out[data-tone="bad"] .whatif-main b { color: var(--warn); }
         .vsavg-chart { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; padding: 0 2px 1px; border-bottom: 1px solid var(--line); }
         .vsavg-bar { flex: 1 1 0; height: 100%; transform-origin: bottom; border-radius: 3px 3px 0 0; background: var(--dim-2); opacity: .75; transition: transform .18s ease, opacity .18s ease; }
         .vsavg-bar[data-tone="good"] { background: var(--acc); opacity: 1; }

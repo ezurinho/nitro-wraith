@@ -263,6 +263,18 @@
                     <span>race goal</span>
                     <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="wpm" data-field="raceGoalInput" aria-label="WPM goal for saved races"><b class="goal-note" data-field="raceGoalNote" role="status"></b></span>
                   </div>
+                  <div class="points-box" data-field="scoreBox" title="Nitro Type race points: (100 + WPM / 2) x accuracy / 100, truncated to whole points. Save a per-race points goal or test a custom WPM and accuracy before the next race.">
+                    <div class="row goal-row points-goal">
+                      <span>points goal</span>
+                      <span class="goal-val"><input class="num" type="number" inputmode="numeric" min="1" max="500" step="1" placeholder="pts" data-field="scoreGoalInput" aria-label="Points goal for saved races"><b class="goal-note" data-field="scoreGoalNote" role="status"></b></span>
+                    </div>
+                    <div class="whatif-head"><b>points what-if</b><span data-field="scoreWhatIfSource">plan</span></div>
+                    <div class="whatif-controls">
+                      <label class="whatif-field"><span>wpm</span><input class="num" type="number" inputmode="numeric" min="1" max="300" step="1" placeholder="plan" data-field="scoreWpmInput" aria-label="What-if WPM"></label>
+                      <label class="whatif-field"><span>acc</span><input class="num" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="plan" data-field="scoreAccInput" aria-label="What-if accuracy percentage"></label>
+                    </div>
+                    <div class="whatif-out" data-field="scoreWhatIfOut" role="status"></div>
+                  </div>
                   <div class="hist-tools">
                     <label class="hist-tool"><span>show</span><select class="hist-select" data-field="historyFilter" aria-label="Filter saved races">
                       <option value="all">all races</option>

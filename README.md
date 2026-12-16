@@ -2,17 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.304-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.304) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.305-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.305) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.304](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.304)** · 2026-12-16
+**[8.14.305](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.305)** · 2026-12-16
 
-- LOG Last 10 races card adds an `accuracy trend` sparkline: the last ten measured races that carry a real accuracy (1-100), a flat line with a dashed average line, the range and `accuracy avg 96% · last 99% · +3.3 vs avg · 6 races`. Three measured races minimum; rows without WPM or accuracy stay out, and the line hides instead of printing 0%.
-- LOG adds a best-time line from local race timestamps: `best hour 10:00 · 107 wpm · 3 races · best day Mon · 107 wpm · 3 races`. An hour or weekday needs at least three measured races; ties prefer the bigger sample, then the earlier hour or weekday, and a short history hides the line.
-- The history table rows respond to ArrowDown and ArrowUp: focus moves to the next or previous row and opens its `race detail` sheet. The first and last row stop at the edge.
-- Add `tests/unit/history-trend.test.js` (6 checks) and live harness checks for the sparkline, average line, best hour/day, minimum sample and arrow keys; research notes in `docs/ROUND69.md` and manual steps in `docs/VERIFY.md` Round 74.
+- LOG adds a `points goal` row: enter a per-race points target from 1 to 500 (`autoTyperScoreGoal`), and the line reads `points goal 150 · 1/3 hit · best 153 · last 147` using Nitro Type's `(100 + WPM / 2) × accuracy / 100` formula truncated to whole points. Hits count saved races with both WPM and accuracy; rows missing either stay out, and the goal clears with an empty field.
+- LOG adds a `points what-if` block. It projects the current race plan (`sessionTargetWpm` and `raceAccuracyGoal`) or a saved custom WPM/accuracy pair (`autoTyperScoreWpm`, `autoTyperScoreAcc`) into points, `+1 acc` and `+1 wpm` sensitivity, an accuracy-in-WPM equivalence, and the place-1 XP split (`480 base + 2 × WPM + accuracy tier`, without session bonuses). Empty or invalid inputs fall back to the plan.
+- The `race detail` sheet now includes the derived `points` cell when the row has both WPM and accuracy.
+- Add `tests/unit/score-whatif.test.js` (7 checks) and live harness checks for the points goal, what-if plan/custom inputs, XP line and detail points cell; research notes in `docs/ROUND70.md` and manual steps in `docs/VERIFY.md` Round 75.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -37,7 +37,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Day off in the Active hours card: one click skips today's window without editing the weekly days, saved in `autoTyperDayOff`, cleared by itself at midnight; the hours gate names the next opening.
 - Alt+P pauses or resumes from the keyboard, the same as the footer button (inside a race the pause lifts by itself before the inactivity DQ).
 - Alt+W cycles the pace profile (soft -> balanced -> fast) and saves it, the same ring as the TUNE chip; the top window forwards it to the race frame.
-- Race count per local day, seven-day count, day streak and a flat setup strip with history: the Last 10 races card shows accuracy, WPM, place, XP and gap per row plus a last-race line with duration and misses; up to 50 races stay saved and CSV/JSON export carries every session, day and race. The `last races vs average` block compares the newest 3, 5 or 10 measured races with the earlier baseline (saved window, JSON and CSV export), and a saved `race goal` row tracks hits, best and whether the newest race met a 1-300 WPM target. The table filters (`all races`, `on target`, `below target`, `above target`, `no misses`) and sorts (`newest`, `fastest`, `slowest`, `most misses`) with a match summary line, a consistency score from three measured races, and a `race detail` sheet on row click.
+- Race count per local day, seven-day count, day streak and a flat setup strip with history: the Last 10 races card shows accuracy, WPM, place, XP and gap per row plus a last-race line with duration and misses; up to 50 races stay saved and CSV/JSON export carries every session, day and race. The `last races vs average` block compares the newest 3, 5 or 10 measured races with the earlier baseline (saved window, JSON and CSV export), and a saved `race goal` row tracks hits, best and whether the newest race met a 1-300 WPM target. The table filters (`all races`, `on target`, `below target`, `above target`, `no misses`) and sorts (`newest`, `fastest`, `slowest`, `most misses`) with a match summary line, a consistency score from three measured races, and a `race detail` sheet on row click. The card also derives Nitro Type points from each saved race: a saved `points goal` tracks hits, best and latest, a `points what-if` block compares WPM against accuracy with the `+1 acc` / `+1 wpm` sensitivity and the place-1 XP split, and the detail sheet carries the derived points cell.
 - Alt+Shift+T cycles the RGB hue speed (0.5x -> 1x -> 2x) and saves it; the TUNE speed buttons follow.
 - Live race strip in the Live card: current word with the typed letters and the next seven words, read from the site typing component without touching it.
 - Last session recap after a stop or limit: races, average WPM, accuracy, XP, best race, time and a `copy recap` button.

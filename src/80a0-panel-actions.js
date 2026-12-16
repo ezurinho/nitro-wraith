@@ -433,6 +433,33 @@
       });
     }
 
+    if (panel.refs.scoreGoalInput) {
+      panel.refs.scoreGoalInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const goal = setScoreGoal(panel.refs.scoreGoalInput.value);
+        panel.refs.scoreGoalInput.value = goal === null ? '' : String(goal);
+        paintScoreWhatIf();
+      });
+    }
+
+    if (panel.refs.scoreWpmInput) {
+      panel.refs.scoreWpmInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const value = setScoreWpm(panel.refs.scoreWpmInput.value);
+        panel.refs.scoreWpmInput.value = value === null ? '' : String(value);
+        paintScoreWhatIf();
+      });
+    }
+
+    if (panel.refs.scoreAccInput) {
+      panel.refs.scoreAccInput.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const value = setScoreAcc(panel.refs.scoreAccInput.value);
+        panel.refs.scoreAccInput.value = value === null ? '' : String(value);
+        paintScoreWhatIf();
+      });
+    }
+
     if (panel.refs.historyFilter) {
       panel.refs.historyFilter.addEventListener('change', (event) => {
         event.stopPropagation();

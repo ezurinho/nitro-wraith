@@ -1117,6 +1117,30 @@
     return goal;
   }
 
+  function setBoundedScoreKey(key, raw, max) {
+    const text = raw === null || raw === undefined ? '' : String(raw).trim();
+    const value = Number(text);
+    if (text === '' || !Number.isFinite(value) || value <= 0) {
+      disk.remove(key);
+      return null;
+    }
+    const next = Math.max(1, Math.min(max, Math.round(value)));
+    disk.set(key, String(next));
+    return next;
+  }
+
+  function setScoreGoal(raw) {
+    return setBoundedScoreKey(KEYS.scoreGoal, raw, 500);
+  }
+
+  function setScoreWpm(raw) {
+    return setBoundedScoreKey(KEYS.scoreWpm, raw, 300);
+  }
+
+  function setScoreAcc(raw) {
+    return setBoundedScoreKey(KEYS.scoreAcc, raw, 100);
+  }
+
   function exportCompareJson() {
     const payload = compareExport(raceHistory, Date.now(), currentCompareWindow());
     if (!payload) {
