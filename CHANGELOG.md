@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.14.308 — 2026-12-17
+
+- Release assets are now published on GitHub for 8.14.307 and 8.14.308 (userscript, meta, SHA256SUMS).
+- Windows visual baselines refreshed for the achievements rewards card.
+
 ## 8.14.307 — 2026-12-17
 
 - List 37-achievements.js in src/README.md module order.
