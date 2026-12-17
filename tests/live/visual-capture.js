@@ -372,6 +372,32 @@ async function captureFullPage(cdp) {
       x: 0, y: 0, width: size.width, height: size.height, scale: 1,
     });
     console.log(`render: ${size.file.replace('log-', 'days-')} · ${days.text}`);
+    // The milestone line sits under the days line: same scroll, same proof.
+    const milestone = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="milestoneLine"]');
+      if (!views || !line) return { missing: true };
+      const style = frame.contentWindow.getComputedStyle(line);
+      const lr = line.getBoundingClientRect();
+      const v2 = views.getBoundingClientRect();
+      return {
+        text: line.textContent,
+        shown: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+        inside: lr.top >= v2.top - 1 && lr.bottom <= v2.bottom + 1 && lr.left >= v2.left - 1 && lr.right <= v2.right + 1,
+        width: Math.round(lr.width), right: Math.round(lr.right), limit: Math.round(v2.right),
+        races: line.dataset.races || '', nextRaces: line.dataset.nextRaces || '', nextWpm: line.dataset.nextWpm || '',
+      };
+    })()`);
+    if (!milestone || milestone.missing) throw new Error(`milestone line not found for ${size.file}`);
+    if (!milestone.shown) throw new Error(`milestone line is hidden at ${size.width}: ${JSON.stringify(milestone)}`);
+    if (!milestone.inside) throw new Error(`milestone line is clipped at ${size.width}: ${JSON.stringify(milestone)}`);
+    if (!/^next · \d+ races? to \d+/.test(milestone.text)) throw new Error(`milestone line is empty at ${size.width}: ${JSON.stringify(milestone)}`);
+    await captureShot(cdp, path.join(dir, size.file.replace('log-', 'milestone-')), {
+      x: 0, y: 0, width: size.width, height: size.height, scale: 1,
+    });
+    console.log(`render: ${size.file.replace('log-', 'milestone-')} · ${milestone.text}`);
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }

@@ -282,6 +282,7 @@
       recordsLine: pick('[data-field="recordsLine"]'),
       clockLine: pick('[data-field="clockLine"]'),
       daysLine: pick('[data-field="daysLine"]'),
+      milestoneLine: pick('[data-field="milestoneLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),

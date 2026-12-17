@@ -2,15 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.17.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.17.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.18.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.18.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.17.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.17.0)** · 2026-12-17
+**[8.18.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.18.0)** · 2026-12-17
 
-- Active-days line in the Last 7 days card (`historyDays`, `[data-field="daysLine"]`): from the dated saved races it counts how many of the last seven local days had a measured race (`5/7 days`), the longest run of active days in a row (`best streak 3`) and the most recent active day (`last Thu 17 Dec`). Rows without a real timestamp or a measured WPM stay out; a week with no dated race prints nothing. The line rises in 180 ms with opacity and translateY only, off under prefers-reduced-motion.
-- `tests/unit/history-consistency.test.js` adds 5 checks; the unit suite registers it. `tools/renders.js` / the visual harness also prove the days line at 1920, 1440 and 390 (docs/renders/days-*.png).
+- Next milestone line in the Last 7 days card (`historyMilestone`, `[data-field="milestoneLine"]`): from the saved races it names the measured races left to the next round count (`7 races to 10`) and the WPM left to the next ten-WPM band of the all-time average (`6 wpm to 90 avg`); rows without a real WPM stay out and an empty history prints nothing.
+- Typing cadence: letter repetition (`ll`, `ee`) now has its own factor (`repetitionFactor` 0.89, from Dhakal et al. 2018: 176 ms mean IKI against 198 ms for hand alternation) instead of the same-hand factor; the lesson mean is normalized, so the target WPM does not move.
+- `tests/unit/history-milestone.test.js` adds 5 checks and `tests/unit/typing-human.test.js` adds 5 checks; the unit suite registers both. `tools/renders.js` / the visual harness also prove the milestone line at 1920, 1440 and 390 (docs/renders/milestone-*.png).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

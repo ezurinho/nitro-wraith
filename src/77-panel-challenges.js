@@ -391,6 +391,20 @@
         ? 'Saved races in the last seven local days: days with a race, the longest run of days in a row and the most recent day.'
         : 'No dated race in the last seven days.');
     }
+    if (panel.refs.milestoneLine) {
+      const step = historyMilestone(raceHistory);
+      setText(panel.refs.milestoneLine, step.text);
+      setDisplay(panel.refs.milestoneLine, Boolean(step.text));
+      if (panel.refs.milestoneLine.dataset) {
+        panel.refs.milestoneLine.dataset.races = String(step.races);
+        panel.refs.milestoneLine.dataset.racesLeft = step.racesLeft === null ? '' : String(step.racesLeft);
+        panel.refs.milestoneLine.dataset.nextRaces = step.nextRaces === null ? '' : String(step.nextRaces);
+        panel.refs.milestoneLine.dataset.nextWpm = String(step.nextWpm);
+      }
+      setTitle(panel.refs.milestoneLine, step.text
+        ? 'Saved races to the next round race count and the next ten-WPM band of the all-time average.'
+        : 'No saved race yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
