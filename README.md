@@ -2,15 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.16.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.16.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.17.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.17.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.16.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.16.0)** · 2026-12-17
+**[8.17.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.17.0)** · 2026-12-17
 
-- Clock line in the Last 7 days card (`historyClock`, `[data-field="clockLine"]`): from the saved races with a real timestamp it names the busiest local hour (`busiest 20:00-21:00 (3)`), the weekday with the most races and the weekday with the highest average WPM. An hour or weekday needs at least two races before it is named, rows without a measured WPM or without a usable timestamp stay out, and an empty history prints no line. The line rises in 180 ms with opacity and transform only and stops under `prefers-reduced-motion`.
-- `tests/unit/history-clock.test.js` adds 5 checks; the unit suite registers it.
+- Active-days line in the Last 7 days card (`historyDays`, `[data-field="daysLine"]`): from the dated saved races it counts how many of the last seven local days had a measured race (`5/7 days`), the longest run of active days in a row (`best streak 3`) and the most recent active day (`last Thu 17 Dec`). Rows without a real timestamp or a measured WPM stay out; a week with no dated race prints nothing. The line rises in 180 ms with opacity and translateY only, off under prefers-reduced-motion.
+- `tests/unit/history-consistency.test.js` adds 5 checks; the unit suite registers it. `tools/renders.js` / the visual harness also prove the days line at 1920, 1440 and 390 (docs/renders/days-*.png).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

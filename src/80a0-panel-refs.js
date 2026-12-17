@@ -281,6 +281,7 @@
       weekRecap: pick('[data-field="weekRecap"]'),
       recordsLine: pick('[data-field="recordsLine"]'),
       clockLine: pick('[data-field="clockLine"]'),
+      daysLine: pick('[data-field="daysLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),

@@ -378,6 +378,19 @@
         ? 'Saved races by local clock: the busiest hour, the weekday with the most races and the weekday with the highest average WPM.'
         : 'No dated race yet.');
     }
+    if (panel.refs.daysLine) {
+      const daysInfo = historyDays(raceHistory);
+      setText(panel.refs.daysLine, daysInfo.text);
+      setDisplay(panel.refs.daysLine, Boolean(daysInfo.text));
+      if (panel.refs.daysLine.dataset) {
+        panel.refs.daysLine.dataset.days = String(daysInfo.days);
+        panel.refs.daysLine.dataset.streak = String(daysInfo.streak);
+        panel.refs.daysLine.dataset.lastDay = daysInfo.lastDay;
+      }
+      setTitle(panel.refs.daysLine, daysInfo.text
+        ? 'Saved races in the last seven local days: days with a race, the longest run of days in a row and the most recent day.'
+        : 'No dated race in the last seven days.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {

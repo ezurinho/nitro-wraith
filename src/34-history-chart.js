@@ -617,6 +617,70 @@
     };
   }
 
+  // Active-days line: how many of the last seven local days (today included)
+  // had at least one measured race, the longest run of such days in a row, and
+  // the most recent active day. From the dated race rows only; a race with no
+  // real timestamp or no measured WPM is not counted. An empty history prints
+  // nothing instead of a row of zeros.
+  function historyDays(rows, at = Date.now()) {
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now());
+    end.setHours(0, 0, 0, 0);
+    const keys = [];
+    for (let i = 0; i < 7; i += 1) keys.push(keyOf(new Date(end.getTime() - i * 86400e3)));
+    const window = new Set(keys);
+    const active = new Set();
+    let measured = 0;
+    let dated = 0;
+    const list = Array.isArray(rows) ? rows : [];
+    for (const row of list) {
+      if (!row) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      measured += 1;
+      const stamp = Number(row.at);
+      if (!Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      dated += 1;
+      const key = keyOf(new Date(stamp));
+      if (window.has(key)) active.add(key);
+    }
+    let days = 0;
+    for (const key of keys) if (active.has(key)) days += 1;
+    let streak = 0;
+    let best = 0;
+    // Oldest to newest so a streak reads in calendar order.
+    for (let i = 6; i >= 0; i -= 1) {
+      if (active.has(keys[i])) { streak += 1; if (streak > best) best = streak; } else streak = 0;
+    }
+    let lastKey = '';
+    for (const key of keys) if (active.has(key) && !lastKey) lastKey = key;
+    let lastLabel = '';
+    if (lastKey) {
+      const [y, m, d] = lastKey.split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      lastLabel = `${DAYS[(date.getDay() + 6) % 7]} ${d} ${MONTHS[m - 1]}`;
+    }
+    const parts = [];
+    if (dated > 0) {
+      parts.push(`${days}/7 days`);
+      parts.push(`best streak ${best}`);
+      if (lastLabel) parts.push(`last ${lastLabel}`);
+    }
+    return {
+      measured,
+      dated,
+      days,
+      streak: best,
+      lastDay: lastKey,
+      lastLabel,
+      activeKeys: keys.filter((key) => active.has(key)).sort(),
+      text: parts.length ? `days · ${parts.join(' · ')}` : '',
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a

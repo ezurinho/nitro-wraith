@@ -822,7 +822,9 @@
         @keyframes records-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
         .clock-line { color: var(--ink-3); animation: clock-in 180ms ease both; }
         @keyframes clock-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } .clock-line { animation: none; } }
+        .days-line { color: var(--ink-3); animation: days-in 180ms ease both; }
+        @keyframes days-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } .clock-line { animation: none; } .days-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.16.0
+// @version      8.17.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -883,7 +883,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.16.0';
+  const VERSION = '8.17.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8072,6 +8072,70 @@ All of this only aims at believable statistics. It is your call and your risk.
       fastestWeekdayAvg: topDay >= 0 ? Math.round(topDayAvg) : null,
       fastest,
       text: parts.length ? `clock · ${parts.join(' · ')}` : '',
+    };
+  }
+
+  // Active-days line: how many of the last seven local days (today included)
+  // had at least one measured race, the longest run of such days in a row, and
+  // the most recent active day. From the dated race rows only; a race with no
+  // real timestamp or no measured WPM is not counted. An empty history prints
+  // nothing instead of a row of zeros.
+  function historyDays(rows, at = Date.now()) {
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now());
+    end.setHours(0, 0, 0, 0);
+    const keys = [];
+    for (let i = 0; i < 7; i += 1) keys.push(keyOf(new Date(end.getTime() - i * 86400e3)));
+    const window = new Set(keys);
+    const active = new Set();
+    let measured = 0;
+    let dated = 0;
+    const list = Array.isArray(rows) ? rows : [];
+    for (const row of list) {
+      if (!row) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      measured += 1;
+      const stamp = Number(row.at);
+      if (!Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      dated += 1;
+      const key = keyOf(new Date(stamp));
+      if (window.has(key)) active.add(key);
+    }
+    let days = 0;
+    for (const key of keys) if (active.has(key)) days += 1;
+    let streak = 0;
+    let best = 0;
+    // Oldest to newest so a streak reads in calendar order.
+    for (let i = 6; i >= 0; i -= 1) {
+      if (active.has(keys[i])) { streak += 1; if (streak > best) best = streak; } else streak = 0;
+    }
+    let lastKey = '';
+    for (const key of keys) if (active.has(key) && !lastKey) lastKey = key;
+    let lastLabel = '';
+    if (lastKey) {
+      const [y, m, d] = lastKey.split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      lastLabel = `${DAYS[(date.getDay() + 6) % 7]} ${d} ${MONTHS[m - 1]}`;
+    }
+    const parts = [];
+    if (dated > 0) {
+      parts.push(`${days}/7 days`);
+      parts.push(`best streak ${best}`);
+      if (lastLabel) parts.push(`last ${lastLabel}`);
+    }
+    return {
+      measured,
+      dated,
+      days,
+      streak: best,
+      lastDay: lastKey,
+      lastLabel,
+      activeKeys: keys.filter((key) => active.has(key)).sort(),
+      text: parts.length ? `days · ${parts.join(' · ')}` : '',
     };
   }
 
@@ -17253,6 +17317,19 @@ function dayCurveAt(at = Date.now()) {
         ? 'Saved races by local clock: the busiest hour, the weekday with the most races and the weekday with the highest average WPM.'
         : 'No dated race yet.');
     }
+    if (panel.refs.daysLine) {
+      const daysInfo = historyDays(raceHistory);
+      setText(panel.refs.daysLine, daysInfo.text);
+      setDisplay(panel.refs.daysLine, Boolean(daysInfo.text));
+      if (panel.refs.daysLine.dataset) {
+        panel.refs.daysLine.dataset.days = String(daysInfo.days);
+        panel.refs.daysLine.dataset.streak = String(daysInfo.streak);
+        panel.refs.daysLine.dataset.lastDay = daysInfo.lastDay;
+      }
+      setTitle(panel.refs.daysLine, daysInfo.text
+        ? 'Saved races in the last seven local days: days with a race, the longest run of days in a row and the most recent day.'
+        : 'No dated race in the last seven days.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -18883,7 +18960,9 @@ function dayCurveAt(at = Date.now()) {
         @keyframes records-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
         .clock-line { color: var(--ink-3); animation: clock-in 180ms ease both; }
         @keyframes clock-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } .clock-line { animation: none; } }
+        .days-line { color: var(--ink-3); animation: days-in 180ms ease both; }
+        @keyframes days-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } .clock-line { animation: none; } .days-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -20188,6 +20267,7 @@ function dayCurveAt(at = Date.now()) {
       weekRecap: pick('[data-field="weekRecap"]'),
       recordsLine: pick('[data-field="recordsLine"]'),
       clockLine: pick('[data-field="clockLine"]'),
+      daysLine: pick('[data-field="daysLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25440,6 +25520,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap" data-field="weekRecap" role="status"></div>
                 <div class="week-recap records-line" data-field="recordsLine" role="status"></div>
                 <div class="week-recap clock-line" data-field="clockLine" role="status"></div>
+                <div class="week-recap days-line" data-field="daysLine" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>
