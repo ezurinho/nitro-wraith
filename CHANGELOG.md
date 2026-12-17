@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.14.307 — 2026-12-17
+
+- List 37-achievements.js in src/README.md module order.
+
 ## 8.14.306 — 2026-12-17
 
 - Achievements rewards: on `nitrotype.com/achievements` the script reads the list of achievements, counts what is claimed, unclaimed and still locked, and claims earned rewards one at a time (`src/37-achievements.js`, queue worker `handleAchievementsOnce`). A human pause of 2.5-6.5 s separates two claims; the site's own Claim button is pressed first, and when a row has an id but no usable button the claim goes through the claim API (`/api/v2/achievements/claim/...` first, the legacy `/api/achievements/claim/id/<id>` second, with the session bearer token).
