@@ -351,6 +351,19 @@
         if (panel.refs.weekCopy.disabled !== copyDisabled) panel.refs.weekCopy.disabled = copyDisabled;
       }
     }
+    if (panel.refs.recordsLine) {
+      const records = personalRecords(raceHistory, week);
+      setText(panel.refs.recordsLine, records.text);
+      setDisplay(panel.refs.recordsLine, Boolean(records.text));
+      if (panel.refs.recordsLine.dataset) {
+        panel.refs.recordsLine.dataset.streak = String(records.streak);
+        panel.refs.recordsLine.dataset.bestWpm = records.bestWpm === null ? '' : String(records.bestWpm);
+        panel.refs.recordsLine.dataset.bestAcc = records.bestAcc === null ? '' : String(records.bestAcc);
+      }
+      setTitle(panel.refs.recordsLine, records.text
+        ? `Saved history records: fastest WPM, cleanest accuracy, shortest raced time and the current day streak.`
+        : 'No saved race yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {

@@ -818,6 +818,9 @@
         .hist-report { margin-top: 5px; font: 600 9.5px/1.4 var(--font-mono); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .week-recap { margin-top: 5px; font: 600 9.5px/1.5 var(--font-mono); color: var(--ink-2); overflow-wrap: anywhere; }
         .week-recap:empty { display: none; }
+        .records-line { color: var(--ink-3); animation: records-in 160ms ease both; }
+        @keyframes records-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*

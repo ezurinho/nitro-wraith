@@ -475,6 +475,66 @@
     };
   }
 
+  // All-time personal records from the saved races and day counters: the
+  // fastest race (WPM), the cleanest race (accuracy), the longest streak of
+  // local days with at least one race and the shortest measured race. Every
+  // field is null when no saved row proves it, so the line never invents a
+  // record over an empty history.
+  function personalRecords(rows, days, at = Date.now()) {
+    const list = Array.isArray(rows) ? rows : [];
+    let bestWpm = null;
+    let bestAcc = null;
+    let fastestMs = null;
+    let measured = 0;
+    for (const row of list) {
+      if (!row) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      measured += 1;
+      if (bestWpm === null || wpm > bestWpm) bestWpm = Math.round(wpm);
+      const acc = Number(row.acc);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100 && (bestAcc === null || acc > bestAcc)) bestAcc = Math.round(acc * 10) / 10;
+      const ms = Number(row.ms);
+      if (Number.isFinite(ms) && ms >= 5000 && ms <= 3600000 && (fastestMs === null || ms < fastestMs)) fastestMs = Math.round(ms);
+    }
+
+    // Streak over the saved day counters, ending today or yesterday so an
+    // unfinished day never breaks a run that is still alive.
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const active = new Set();
+    for (const day of Array.isArray(days) ? days : []) {
+      if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))) continue;
+      if ((Number(day.races) || 0) > 0) active.add(day.date);
+    }
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    let cursor = new Date(end.getTime());
+    if (!active.has(keyOf(cursor))) cursor = new Date(cursor.getTime() - 86400e3);
+    let streak = 0;
+    while (active.has(keyOf(cursor))) {
+      streak += 1;
+      cursor = new Date(cursor.getTime() - 86400e3);
+    }
+
+    const parts = [];
+    if (measured > 0) {
+      parts.push(`${measured} race${measured === 1 ? '' : 's'}`);
+      if (bestWpm !== null) parts.push(`best ${bestWpm} wpm`);
+      if (bestAcc !== null) parts.push(`best ${bestAcc}% acc`);
+      if (fastestMs !== null) parts.push(`fastest ${Math.round(fastestMs / 1000)} s`);
+    }
+    if (streak > 0) parts.push(`streak ${streak} day${streak === 1 ? '' : 's'}`);
+    return {
+      races: measured,
+      bestWpm,
+      bestAcc,
+      fastestMs,
+      streak,
+      text: parts.length ? `records · ${parts.join(' · ')}` : '',
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a

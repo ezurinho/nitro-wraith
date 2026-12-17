@@ -2,15 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.308-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.308) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.15.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.15.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.308](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.308)** · 2026-12-17
+**[8.15.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.15.0)** · 2026-12-17
 
-- Release assets are now published on GitHub for 8.14.307 and 8.14.308 (userscript, meta, SHA256SUMS).
-- Windows visual baselines refreshed for the achievements rewards card.
+- Personal records line in the Last 7 days card (`personalRecords`, `[data-field="recordsLine"]`): best WPM, cleanest accuracy, fastest measured race and the current streak of local days with a race, built from the saved races and day counters. A live streak survives a day with no race yet; an empty history prints nothing and a 0% accuracy or a 10 ms row is never a record. Fades in at 160 ms and stays still under reduced motion.
+- `tests/unit/personal-records.test.js` adds 4 checks; the panel map and the unit suite register the new line.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

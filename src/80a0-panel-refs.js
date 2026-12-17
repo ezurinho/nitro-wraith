@@ -279,6 +279,7 @@
       weekList: pick('[data-field="weekList"]'),
       weekTotal: pick('[data-field="weekTotal"]'),
       weekRecap: pick('[data-field="weekRecap"]'),
+      recordsLine: pick('[data-field="recordsLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
