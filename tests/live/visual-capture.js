@@ -346,6 +346,32 @@ async function captureFullPage(cdp) {
       x: 0, y: 0, width: size.width, height: size.height, scale: 1,
     });
     console.log(`render: ${size.file.replace('log-', 'clock-')} · ${clock.text}`);
+    // The days line sits right under the clock line: same scroll, same proof.
+    const days = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="daysLine"]');
+      if (!views || !line) return { missing: true };
+      const style = frame.contentWindow.getComputedStyle(line);
+      const lr = line.getBoundingClientRect();
+      const v2 = views.getBoundingClientRect();
+      return {
+        text: line.textContent,
+        shown: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+        inside: lr.top >= v2.top - 1 && lr.bottom <= v2.bottom + 1 && lr.left >= v2.left - 1 && lr.right <= v2.right + 1,
+        width: Math.round(lr.width), right: Math.round(lr.right), limit: Math.round(v2.right),
+        days: line.dataset.days || '', streak: line.dataset.streak || '', lastDay: line.dataset.lastDay || '',
+      };
+    })()`);
+    if (!days || days.missing) throw new Error(`days line not found for ${size.file}`);
+    if (!days.shown) throw new Error(`days line is hidden at ${size.width}: ${JSON.stringify(days)}`);
+    if (!days.inside) throw new Error(`days line is clipped at ${size.width}: ${JSON.stringify(days)}`);
+    if (!/^days · [0-7]\/7 days · best streak [0-7]/.test(days.text)) throw new Error(`days line is empty at ${size.width}: ${JSON.stringify(days)}`);
+    await captureShot(cdp, path.join(dir, size.file.replace('log-', 'days-')), {
+      x: 0, y: 0, width: size.width, height: size.height, scale: 1,
+    });
+    console.log(`render: ${size.file.replace('log-', 'days-')} · ${days.text}`);
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }

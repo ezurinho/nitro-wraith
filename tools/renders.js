@@ -51,6 +51,7 @@ for (const file of [
   'page-1920x1080-carbon.png', 'page-1440x900-carbon.png', 'page-1366x768-carbon.png', 'page-390x844-carbon.png',
   'log-1920x1080-carbon.png', 'log-1440x900-carbon.png', 'log-390x844-carbon.png',
   'clock-1920x1080-carbon.png', 'clock-1440x900-carbon.png', 'clock-390x844-carbon.png',
+  'days-1920x1080-carbon.png', 'days-1440x900-carbon.png', 'days-390x844-carbon.png',
 ]) {
   const p = path.join(OUT_DIR, file);
   if (!fs.existsSync(p) || fs.statSync(p).size < 4096) {

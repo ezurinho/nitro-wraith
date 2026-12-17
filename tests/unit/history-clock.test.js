@@ -102,7 +102,7 @@ test('shipped wiring: clock line markup, ref, painter and 180 ms animation', () 
   assert.match(challenges, /clockLine\.dataset\.peakHour/);
   assert.match(css, /\.clock-line \{ color: var\(--ink-3\); animation: clock-in 180ms ease both; \}/);
   assert.match(css, /@keyframes clock-in \{ from \{ opacity: 0; transform: translateY\(3px\); \} to \{ opacity: 1; transform: none; \} \}/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.records-line \{ animation: none; \} \.clock-line \{ animation: none; \} \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.records-line \{ animation: none; \} \.clock-line \{ animation: none; \} \.days-line \{ animation: none; \} \}/);
 });
 
 summary('history clock');
