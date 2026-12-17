@@ -75,7 +75,7 @@ test('shipped wiring: records line markup, ref, painter and 160 ms animation', (
   assert.match(challenges, /recordsLine\.dataset\.streak/);
   assert.match(css, /\.records-line \{ color: var\(--ink-3\); animation: records-in 160ms ease both; \}/);
   assert.match(css, /@keyframes records-in/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.records-line \{ animation: none; \} \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.records-line \{ animation: none; \}/);
 });
 
 summary('personal records');

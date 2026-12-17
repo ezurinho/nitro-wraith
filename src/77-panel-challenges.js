@@ -364,6 +364,20 @@
         ? `Saved history records: fastest WPM, cleanest accuracy, shortest raced time and the current day streak.`
         : 'No saved race yet.');
     }
+    if (panel.refs.clockLine) {
+      const clock = historyClock(raceHistory);
+      setText(panel.refs.clockLine, clock.text);
+      setDisplay(panel.refs.clockLine, Boolean(clock.text));
+      if (panel.refs.clockLine.dataset) {
+        panel.refs.clockLine.dataset.peakHour = clock.peakHourCount >= 2 ? String(clock.peakHour) : '';
+        panel.refs.clockLine.dataset.peakHourCount = String(clock.peakHourCount);
+        panel.refs.clockLine.dataset.bestWeekday = clock.bestWeekday;
+        panel.refs.clockLine.dataset.fastestWeekday = clock.fastestWeekday;
+      }
+      setTitle(panel.refs.clockLine, clock.text
+        ? 'Saved races by local clock: the busiest hour, the weekday with the most races and the weekday with the highest average WPM.'
+        : 'No dated race yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {

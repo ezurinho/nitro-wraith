@@ -315,6 +315,37 @@ async function captureFullPage(cdp) {
   for (const size of logSizes) {
     await prepare(size, 'log');
     await capture(size, 'log');
+    // The clock line lives in the Last 7 days card below the goal block: scroll
+    // it into the panel view and prove it is painted, not hidden or clipped.
+    const clock = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="clockLine"]');
+      if (!views || !line) return { missing: true };
+      const vr = views.getBoundingClientRect();
+      const lr = line.getBoundingClientRect();
+      views.scrollTop = Math.max(0, views.scrollTop + lr.top - vr.top - 80);
+      const after = line.getBoundingClientRect();
+      const v2 = views.getBoundingClientRect();
+      const style = frame.contentWindow.getComputedStyle(line);
+      return {
+        text: line.textContent,
+        shown: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+        inside: after.top >= v2.top - 1 && after.bottom <= v2.bottom + 1 && after.left >= v2.left - 1 && after.right <= v2.right + 1,
+        width: Math.round(after.width), right: Math.round(after.right), limit: Math.round(v2.right),
+        peakHour: line.dataset.peakHour || '', bestWeekday: line.dataset.bestWeekday || '',
+      };
+    })()`);
+    if (!clock || clock.missing) throw new Error(`clock line not found for ${size.file}`);
+    if (!clock.shown) throw new Error(`clock line is hidden at ${size.width}: ${JSON.stringify(clock)}`);
+    if (!clock.inside) throw new Error(`clock line is clipped at ${size.width}: ${JSON.stringify(clock)}`);
+    if (!/^clock · /.test(clock.text)) throw new Error(`clock line is empty at ${size.width}: ${JSON.stringify(clock)}`);
+    await sleep(200);
+    await captureShot(cdp, path.join(dir, size.file.replace('log-', 'clock-')), {
+      x: 0, y: 0, width: size.width, height: size.height, scale: 1,
+    });
+    console.log(`render: ${size.file.replace('log-', 'clock-')} · ${clock.text}`);
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }
