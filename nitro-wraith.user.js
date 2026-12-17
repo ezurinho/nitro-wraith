@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.308
+// @version      8.15.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -883,7 +883,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.308';
+  const VERSION = '8.15.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -7930,6 +7930,66 @@ All of this only aims at believable statistics. It is your call and your risk.
       best: best > 0 ? Math.round(best) : null,
       bestDay: bestDay || null,
       text: parts.length ? `week · ${parts.join(' · ')}` : '',
+    };
+  }
+
+  // All-time personal records from the saved races and day counters: the
+  // fastest race (WPM), the cleanest race (accuracy), the longest streak of
+  // local days with at least one race and the shortest measured race. Every
+  // field is null when no saved row proves it, so the line never invents a
+  // record over an empty history.
+  function personalRecords(rows, days, at = Date.now()) {
+    const list = Array.isArray(rows) ? rows : [];
+    let bestWpm = null;
+    let bestAcc = null;
+    let fastestMs = null;
+    let measured = 0;
+    for (const row of list) {
+      if (!row) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      measured += 1;
+      if (bestWpm === null || wpm > bestWpm) bestWpm = Math.round(wpm);
+      const acc = Number(row.acc);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100 && (bestAcc === null || acc > bestAcc)) bestAcc = Math.round(acc * 10) / 10;
+      const ms = Number(row.ms);
+      if (Number.isFinite(ms) && ms >= 5000 && ms <= 3600000 && (fastestMs === null || ms < fastestMs)) fastestMs = Math.round(ms);
+    }
+
+    // Streak over the saved day counters, ending today or yesterday so an
+    // unfinished day never breaks a run that is still alive.
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const active = new Set();
+    for (const day of Array.isArray(days) ? days : []) {
+      if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || ''))) continue;
+      if ((Number(day.races) || 0) > 0) active.add(day.date);
+    }
+    const end = new Date(at);
+    end.setHours(0, 0, 0, 0);
+    let cursor = new Date(end.getTime());
+    if (!active.has(keyOf(cursor))) cursor = new Date(cursor.getTime() - 86400e3);
+    let streak = 0;
+    while (active.has(keyOf(cursor))) {
+      streak += 1;
+      cursor = new Date(cursor.getTime() - 86400e3);
+    }
+
+    const parts = [];
+    if (measured > 0) {
+      parts.push(`${measured} race${measured === 1 ? '' : 's'}`);
+      if (bestWpm !== null) parts.push(`best ${bestWpm} wpm`);
+      if (bestAcc !== null) parts.push(`best ${bestAcc}% acc`);
+      if (fastestMs !== null) parts.push(`fastest ${Math.round(fastestMs / 1000)} s`);
+    }
+    if (streak > 0) parts.push(`streak ${streak} day${streak === 1 ? '' : 's'}`);
+    return {
+      races: measured,
+      bestWpm,
+      bestAcc,
+      fastestMs,
+      streak,
+      text: parts.length ? `records · ${parts.join(' · ')}` : '',
     };
   }
 
@@ -17084,6 +17144,19 @@ function dayCurveAt(at = Date.now()) {
         if (panel.refs.weekCopy.disabled !== copyDisabled) panel.refs.weekCopy.disabled = copyDisabled;
       }
     }
+    if (panel.refs.recordsLine) {
+      const records = personalRecords(raceHistory, week);
+      setText(panel.refs.recordsLine, records.text);
+      setDisplay(panel.refs.recordsLine, Boolean(records.text));
+      if (panel.refs.recordsLine.dataset) {
+        panel.refs.recordsLine.dataset.streak = String(records.streak);
+        panel.refs.recordsLine.dataset.bestWpm = records.bestWpm === null ? '' : String(records.bestWpm);
+        panel.refs.recordsLine.dataset.bestAcc = records.bestAcc === null ? '' : String(records.bestAcc);
+      }
+      setTitle(panel.refs.recordsLine, records.text
+        ? `Saved history records: fastest WPM, cleanest accuracy, shortest raced time and the current day streak.`
+        : 'No saved race yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -18710,6 +18783,9 @@ function dayCurveAt(at = Date.now()) {
         .hist-report { margin-top: 5px; font: 600 9.5px/1.4 var(--font-mono); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .week-recap { margin-top: 5px; font: 600 9.5px/1.5 var(--font-mono); color: var(--ink-2); overflow-wrap: anywhere; }
         .week-recap:empty { display: none; }
+        .records-line { color: var(--ink-3); animation: records-in 160ms ease both; }
+        @keyframes records-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -20012,6 +20088,7 @@ function dayCurveAt(at = Date.now()) {
       weekList: pick('[data-field="weekList"]'),
       weekTotal: pick('[data-field="weekTotal"]'),
       weekRecap: pick('[data-field="weekRecap"]'),
+      recordsLine: pick('[data-field="recordsLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25262,6 +25339,7 @@ function dayCurveAt(at = Date.now()) {
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M10 20V4M16 20v-6M22 20H2"/></svg></span>
                 <div class="card-h"><span class="card-t">Last 7 days</span><span class="card-s" data-field="weekTotal">empty</span></div>
                 <div class="week-recap" data-field="weekRecap" role="status"></div>
+                <div class="week-recap records-line" data-field="recordsLine" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>
