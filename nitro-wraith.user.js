@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.15.0
+// @version      8.16.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -883,7 +883,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.15.0';
+  const VERSION = '8.16.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -7990,6 +7990,88 @@ All of this only aims at believable statistics. It is your call and your risk.
       fastestMs,
       streak,
       text: parts.length ? `records · ${parts.join(' · ')}` : '',
+    };
+  }
+
+  // Busiest hour and best day-of-week from the saved races: the local clock
+  // hour with the most measured races (and its average WPM) and the weekday
+  // (Mon..Sun) with the most races and the highest average WPM. Only rows with
+  // a real timestamp and a measured WPM count; an hour or weekday needs at
+  // least two races to be named, so one lucky race is never "best".
+  function historyClock(rows) {
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const list = Array.isArray(rows) ? rows : [];
+    const hours = new Array(24).fill(0);
+    const hourWpm = new Array(24).fill(0);
+    const days = new Array(7).fill(0);
+    const dayWpm = new Array(7).fill(0);
+    let measured = 0;
+    let undated = 0;
+    let fastest = null;
+    for (const row of list) {
+      if (!row) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      measured += 1;
+      const at = Number(row.at);
+      if (!Number.isFinite(at) || at <= 0 || at > 4102444800000) { undated += 1; continue; }
+      const date = new Date(at);
+      const hour = date.getHours();
+      const dow = (date.getDay() + 6) % 7; // Mon = 0 .. Sun = 6
+      hours[hour] += 1;
+      hourWpm[hour] += wpm;
+      days[dow] += 1;
+      dayWpm[dow] += wpm;
+      if (fastest === null || wpm > fastest) fastest = Math.round(wpm);
+    }
+    let peakHour = -1;
+    let peakHourCount = 0;
+    let bestDay = -1;
+    let bestDayCount = 0;
+    let topDayAvg = -1;
+    let topDay = -1;
+    let topDayCount = 0;
+    for (let i = 0; i < 24; i += 1) {
+      if (hours[i] > peakHourCount) { peakHourCount = hours[i]; peakHour = i; }
+    }
+    for (let i = 0; i < 7; i += 1) {
+      if (days[i] > bestDayCount) { bestDayCount = days[i]; bestDay = i; }
+      const avg = days[i] ? dayWpm[i] / days[i] : 0;
+      if (days[i] >= 2 && (avg > topDayAvg || (avg === topDayAvg && days[i] > topDayCount))) {
+        topDayAvg = avg; topDay = i; topDayCount = days[i];
+      }
+    }
+    const dated = measured - undated;
+    // A weekday needs at least two dated races to be named as the busiest or
+    // the fastest: one race says nothing about a day of the week.
+    const bestWeekday = bestDay >= 0 && bestDayCount >= 2 ? DAYS[bestDay] : '';
+    const fastestWeekday = topDay >= 0 ? DAYS[topDay] : '';
+    const hourLabel = peakHour >= 0 && peakHourCount >= 2
+      ? `${String(peakHour).padStart(2, '0')}:00-${String((peakHour + 1) % 24).padStart(2, '0')}:00`
+      : '';
+    const parts = [];
+    if (dated > 0) {
+      parts.push(`${dated} race${dated === 1 ? '' : 's'}`);
+      if (hourLabel) parts.push(`busiest ${hourLabel} (${peakHourCount})`);
+      if (bestWeekday) parts.push(`most on ${bestWeekday} (${bestDayCount})`);
+      if (fastestWeekday) parts.push(`fastest ${fastestWeekday} ${Math.round(topDayAvg)} wpm`);
+    }
+    return {
+      measured,
+      dated,
+      undated,
+      hours,
+      days,
+      peakHour,
+      peakHourCount,
+      peakHourAvg: peakHourCount ? Math.round(hourWpm[peakHour] / peakHourCount) : null,
+      bestDay,
+      bestDayCount,
+      bestWeekday,
+      fastestWeekday,
+      fastestWeekdayAvg: topDay >= 0 ? Math.round(topDayAvg) : null,
+      fastest,
+      text: parts.length ? `clock · ${parts.join(' · ')}` : '',
     };
   }
 
@@ -17157,6 +17239,20 @@ function dayCurveAt(at = Date.now()) {
         ? `Saved history records: fastest WPM, cleanest accuracy, shortest raced time and the current day streak.`
         : 'No saved race yet.');
     }
+    if (panel.refs.clockLine) {
+      const clock = historyClock(raceHistory);
+      setText(panel.refs.clockLine, clock.text);
+      setDisplay(panel.refs.clockLine, Boolean(clock.text));
+      if (panel.refs.clockLine.dataset) {
+        panel.refs.clockLine.dataset.peakHour = clock.peakHourCount >= 2 ? String(clock.peakHour) : '';
+        panel.refs.clockLine.dataset.peakHourCount = String(clock.peakHourCount);
+        panel.refs.clockLine.dataset.bestWeekday = clock.bestWeekday;
+        panel.refs.clockLine.dataset.fastestWeekday = clock.fastestWeekday;
+      }
+      setTitle(panel.refs.clockLine, clock.text
+        ? 'Saved races by local clock: the busiest hour, the weekday with the most races and the weekday with the highest average WPM.'
+        : 'No dated race yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -18785,7 +18881,9 @@ function dayCurveAt(at = Date.now()) {
         .week-recap:empty { display: none; }
         .records-line { color: var(--ink-3); animation: records-in 160ms ease both; }
         @keyframes records-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
-        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } }
+        .clock-line { color: var(--ink-3); animation: clock-in 180ms ease both; }
+        @keyframes clock-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } .clock-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -20089,6 +20187,7 @@ function dayCurveAt(at = Date.now()) {
       weekTotal: pick('[data-field="weekTotal"]'),
       weekRecap: pick('[data-field="weekRecap"]'),
       recordsLine: pick('[data-field="recordsLine"]'),
+      clockLine: pick('[data-field="clockLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25340,6 +25439,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="card-h"><span class="card-t">Last 7 days</span><span class="card-s" data-field="weekTotal">empty</span></div>
                 <div class="week-recap" data-field="weekRecap" role="status"></div>
                 <div class="week-recap records-line" data-field="recordsLine" role="status"></div>
+                <div class="week-recap clock-line" data-field="clockLine" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>

@@ -535,6 +535,88 @@
     };
   }
 
+  // Busiest hour and best day-of-week from the saved races: the local clock
+  // hour with the most measured races (and its average WPM) and the weekday
+  // (Mon..Sun) with the most races and the highest average WPM. Only rows with
+  // a real timestamp and a measured WPM count; an hour or weekday needs at
+  // least two races to be named, so one lucky race is never "best".
+  function historyClock(rows) {
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const list = Array.isArray(rows) ? rows : [];
+    const hours = new Array(24).fill(0);
+    const hourWpm = new Array(24).fill(0);
+    const days = new Array(7).fill(0);
+    const dayWpm = new Array(7).fill(0);
+    let measured = 0;
+    let undated = 0;
+    let fastest = null;
+    for (const row of list) {
+      if (!row) continue;
+      const wpm = historyWpmNumber(row);
+      if (wpm === null) continue;
+      measured += 1;
+      const at = Number(row.at);
+      if (!Number.isFinite(at) || at <= 0 || at > 4102444800000) { undated += 1; continue; }
+      const date = new Date(at);
+      const hour = date.getHours();
+      const dow = (date.getDay() + 6) % 7; // Mon = 0 .. Sun = 6
+      hours[hour] += 1;
+      hourWpm[hour] += wpm;
+      days[dow] += 1;
+      dayWpm[dow] += wpm;
+      if (fastest === null || wpm > fastest) fastest = Math.round(wpm);
+    }
+    let peakHour = -1;
+    let peakHourCount = 0;
+    let bestDay = -1;
+    let bestDayCount = 0;
+    let topDayAvg = -1;
+    let topDay = -1;
+    let topDayCount = 0;
+    for (let i = 0; i < 24; i += 1) {
+      if (hours[i] > peakHourCount) { peakHourCount = hours[i]; peakHour = i; }
+    }
+    for (let i = 0; i < 7; i += 1) {
+      if (days[i] > bestDayCount) { bestDayCount = days[i]; bestDay = i; }
+      const avg = days[i] ? dayWpm[i] / days[i] : 0;
+      if (days[i] >= 2 && (avg > topDayAvg || (avg === topDayAvg && days[i] > topDayCount))) {
+        topDayAvg = avg; topDay = i; topDayCount = days[i];
+      }
+    }
+    const dated = measured - undated;
+    // A weekday needs at least two dated races to be named as the busiest or
+    // the fastest: one race says nothing about a day of the week.
+    const bestWeekday = bestDay >= 0 && bestDayCount >= 2 ? DAYS[bestDay] : '';
+    const fastestWeekday = topDay >= 0 ? DAYS[topDay] : '';
+    const hourLabel = peakHour >= 0 && peakHourCount >= 2
+      ? `${String(peakHour).padStart(2, '0')}:00-${String((peakHour + 1) % 24).padStart(2, '0')}:00`
+      : '';
+    const parts = [];
+    if (dated > 0) {
+      parts.push(`${dated} race${dated === 1 ? '' : 's'}`);
+      if (hourLabel) parts.push(`busiest ${hourLabel} (${peakHourCount})`);
+      if (bestWeekday) parts.push(`most on ${bestWeekday} (${bestDayCount})`);
+      if (fastestWeekday) parts.push(`fastest ${fastestWeekday} ${Math.round(topDayAvg)} wpm`);
+    }
+    return {
+      measured,
+      dated,
+      undated,
+      hours,
+      days,
+      peakHour,
+      peakHourCount,
+      peakHourAvg: peakHourCount ? Math.round(hourWpm[peakHour] / peakHourCount) : null,
+      bestDay,
+      bestDayCount,
+      bestWeekday,
+      fastestWeekday,
+      fastestWeekdayAvg: topDay >= 0 ? Math.round(topDayAvg) : null,
+      fastest,
+      text: parts.length ? `clock · ${parts.join(' · ')}` : '',
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a
