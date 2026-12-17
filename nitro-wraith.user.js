@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.17.0
+// @version      8.18.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -809,6 +809,11 @@ All of this only aims at believable statistics. It is your call and your risk.
       sameHandFactor: 1.12,
       alternateHandFactor: 0.97,
       commonBigramFactor: 0.97,
+      // Letter repetition (the same key twice, 'll', 'ee') is faster than a
+      // hand change: Dhakal et al. 2018 (CHI, 136 million keystrokes) measures
+      // 176 ms mean IKI for repetition against 198 ms for hand alternation, a
+      // ratio of ~0.89. Applied instead of the hand factors, not on top.
+      repetitionFactor: 0.89,
       // Pauses at punctuation boundaries: in real writing word, comma and
       // sentence gaps scale ~330 / 721 / 1262 ms geometric means (Fuchs &
       // Krivokapic 2016). Here they are applied to the gap after the sign,
@@ -883,7 +888,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.17.0';
+  const VERSION = '8.18.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8139,6 +8144,37 @@ All of this only aims at believable statistics. It is your call and your risk.
     };
   }
 
+  // Next milestone line: how many measured races remain to the next round
+  // count (10, 25, 50, 100 ...) and how many WPM remain to the next ten-WPM
+  // band of the all-time average. From the saved races with a real WPM only;
+  // an empty history prints nothing instead of a row of zeros.
+  function historyMilestone(rows) {
+    const list = (Array.isArray(rows) ? rows : []).filter((row) => row && historyWpmNumber(row) !== null);
+    const empty = {
+      races: 0, avg: null, nextRaces: null, racesLeft: null, nextWpm: null, wpmLeft: null, text: '',
+    };
+    if (!list.length) return empty;
+    const MARKS = [10, 25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000];
+    const nextRaces = MARKS.find((mark) => mark > list.length) || null;
+    const sum = list.reduce((total, row) => total + historyWpmNumber(row), 0);
+    const avg = Math.round(sum / list.length);
+    const nextWpm = (Math.floor(sum / list.length / 10) + 1) * 10;
+    const racesLeft = nextRaces ? nextRaces - list.length : null;
+    const wpmLeft = nextWpm - avg;
+    const parts = [];
+    if (racesLeft) parts.push(`${racesLeft} race${racesLeft === 1 ? '' : 's'} to ${nextRaces}`);
+    if (wpmLeft > 0) parts.push(`${wpmLeft} wpm to ${nextWpm} avg`);
+    return {
+      races: list.length,
+      avg,
+      nextRaces,
+      racesLeft,
+      nextWpm,
+      wpmLeft,
+      text: parts.length ? `next · ${parts.join(' · ')}` : '',
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a
@@ -10950,7 +10986,13 @@ function dayCurveAt(at = Date.now()) {
     const b = (expected || '').toLowerCase();
     if (!/[a-z]/.test(a) || !/[a-z]/.test(b)) return 1;
 
-    const { sameHandFactor, alternateHandFactor, commonBigramFactor } = CONFIG.humanize;
+    const { sameHandFactor, alternateHandFactor, commonBigramFactor, repetitionFactor } = CONFIG.humanize;
+    // Repetition of one key is its own case: the same finger presses twice and
+    // the mixed studies put it faster than a hand change (Dhakal et al. 2018).
+    // A missing or junk knob is ignored so an old profile never breaks the cadence.
+    if (a === b) {
+      return Number.isFinite(repetitionFactor) && repetitionFactor > 0 ? repetitionFactor : 1;
+    }
     let factor = LEFT_HAND.has(a) === LEFT_HAND.has(b) ? sameHandFactor : alternateHandFactor;
     if (COMMON_BIGRAMS.has(a + b)) factor *= commonBigramFactor;
     return factor;
@@ -17330,6 +17372,20 @@ function dayCurveAt(at = Date.now()) {
         ? 'Saved races in the last seven local days: days with a race, the longest run of days in a row and the most recent day.'
         : 'No dated race in the last seven days.');
     }
+    if (panel.refs.milestoneLine) {
+      const step = historyMilestone(raceHistory);
+      setText(panel.refs.milestoneLine, step.text);
+      setDisplay(panel.refs.milestoneLine, Boolean(step.text));
+      if (panel.refs.milestoneLine.dataset) {
+        panel.refs.milestoneLine.dataset.races = String(step.races);
+        panel.refs.milestoneLine.dataset.racesLeft = step.racesLeft === null ? '' : String(step.racesLeft);
+        panel.refs.milestoneLine.dataset.nextRaces = step.nextRaces === null ? '' : String(step.nextRaces);
+        panel.refs.milestoneLine.dataset.nextWpm = String(step.nextWpm);
+      }
+      setTitle(panel.refs.milestoneLine, step.text
+        ? 'Saved races to the next round race count and the next ten-WPM band of the all-time average.'
+        : 'No saved race yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -18962,7 +19018,10 @@ function dayCurveAt(at = Date.now()) {
         @keyframes clock-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
         .days-line { color: var(--ink-3); animation: days-in 180ms ease both; }
         @keyframes days-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+        .milestone-line { color: var(--ink-3); animation: milestone-in 180ms ease both; }
+        @keyframes milestone-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } .clock-line { animation: none; } .days-line { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .milestone-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -20268,6 +20327,7 @@ function dayCurveAt(at = Date.now()) {
       recordsLine: pick('[data-field="recordsLine"]'),
       clockLine: pick('[data-field="clockLine"]'),
       daysLine: pick('[data-field="daysLine"]'),
+      milestoneLine: pick('[data-field="milestoneLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25521,6 +25581,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap records-line" data-field="recordsLine" role="status"></div>
                 <div class="week-recap clock-line" data-field="clockLine" role="status"></div>
                 <div class="week-recap days-line" data-field="daysLine" role="status"></div>
+                <div class="week-recap milestone-line" data-field="milestoneLine" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>

@@ -321,6 +321,11 @@
       sameHandFactor: 1.12,
       alternateHandFactor: 0.97,
       commonBigramFactor: 0.97,
+      // Letter repetition (the same key twice, 'll', 'ee') is faster than a
+      // hand change: Dhakal et al. 2018 (CHI, 136 million keystrokes) measures
+      // 176 ms mean IKI for repetition against 198 ms for hand alternation, a
+      // ratio of ~0.89. Applied instead of the hand factors, not on top.
+      repetitionFactor: 0.89,
       // Pauses at punctuation boundaries: in real writing word, comma and
       // sentence gaps scale ~330 / 721 / 1262 ms geometric means (Fuchs &
       // Krivokapic 2016). Here they are applied to the gap after the sign,
@@ -395,7 +400,7 @@
 
   };
 
-  const VERSION = '8.17.0';
+  const VERSION = '8.18.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

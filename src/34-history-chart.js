@@ -681,6 +681,37 @@
     };
   }
 
+  // Next milestone line: how many measured races remain to the next round
+  // count (10, 25, 50, 100 ...) and how many WPM remain to the next ten-WPM
+  // band of the all-time average. From the saved races with a real WPM only;
+  // an empty history prints nothing instead of a row of zeros.
+  function historyMilestone(rows) {
+    const list = (Array.isArray(rows) ? rows : []).filter((row) => row && historyWpmNumber(row) !== null);
+    const empty = {
+      races: 0, avg: null, nextRaces: null, racesLeft: null, nextWpm: null, wpmLeft: null, text: '',
+    };
+    if (!list.length) return empty;
+    const MARKS = [10, 25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000];
+    const nextRaces = MARKS.find((mark) => mark > list.length) || null;
+    const sum = list.reduce((total, row) => total + historyWpmNumber(row), 0);
+    const avg = Math.round(sum / list.length);
+    const nextWpm = (Math.floor(sum / list.length / 10) + 1) * 10;
+    const racesLeft = nextRaces ? nextRaces - list.length : null;
+    const wpmLeft = nextWpm - avg;
+    const parts = [];
+    if (racesLeft) parts.push(`${racesLeft} race${racesLeft === 1 ? '' : 's'} to ${nextRaces}`);
+    if (wpmLeft > 0) parts.push(`${wpmLeft} wpm to ${nextWpm} avg`);
+    return {
+      races: list.length,
+      avg,
+      nextRaces,
+      racesLeft,
+      nextWpm,
+      wpmLeft,
+      text: parts.length ? `next · ${parts.join(' · ')}` : '',
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a

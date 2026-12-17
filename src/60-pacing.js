@@ -113,7 +113,13 @@
     const b = (expected || '').toLowerCase();
     if (!/[a-z]/.test(a) || !/[a-z]/.test(b)) return 1;
 
-    const { sameHandFactor, alternateHandFactor, commonBigramFactor } = CONFIG.humanize;
+    const { sameHandFactor, alternateHandFactor, commonBigramFactor, repetitionFactor } = CONFIG.humanize;
+    // Repetition of one key is its own case: the same finger presses twice and
+    // the mixed studies put it faster than a hand change (Dhakal et al. 2018).
+    // A missing or junk knob is ignored so an old profile never breaks the cadence.
+    if (a === b) {
+      return Number.isFinite(repetitionFactor) && repetitionFactor > 0 ? repetitionFactor : 1;
+    }
     let factor = LEFT_HAND.has(a) === LEFT_HAND.has(b) ? sameHandFactor : alternateHandFactor;
     if (COMMON_BIGRAMS.has(a + b)) factor *= commonBigramFactor;
     return factor;
