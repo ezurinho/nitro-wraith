@@ -20,6 +20,7 @@ listed in `tools/build.js`:
 | `34-history-chart.js` | Pure geometry for the WPM-versus-target chart |
 | `35-calendar.js` | Rest days and the day curve (activity realism) |
 | `36-queue-policy.js` | Pure queue policy: active hours, daily caps, session limits, garage context |
+| `37-achievements.js` | Achievements page: reward collection state and the one-at-a-time auto collect |
 | `40-dom.js` | React/game DOM discovery |
 | `50-state.js` | Runtime state and session helpers |
 | `60-pacing.js` | Typing model, accuracy, nitro and logs |
