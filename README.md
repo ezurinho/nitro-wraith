@@ -2,17 +2,14 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.306-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.306) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.307-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.307) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.306](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.306)** · 2026-12-17
+**[8.14.307](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.307)** · 2026-12-17
 
-- Achievements rewards: on `nitrotype.com/achievements` the script reads the list of achievements, counts what is claimed, unclaimed and still locked, and claims earned rewards one at a time (`src/37-achievements.js`, queue worker `handleAchievementsOnce`). A human pause of 2.5-6.5 s separates two claims; the site's own Claim button is pressed first, and when a row has an id but no usable button the claim goes through the claim API (`/api/v2/achievements/claim/...` first, the legacy `/api/achievements/claim/id/<id>` second, with the session bearer token).
-- The worker backs off 15 minutes on HTTP 429, stops for a 30-minute retry on a refused claim and waits for the next look on an empty list, a signed-out session or no network; it never solves a CAPTCHA.
-- LOG gets an `Achievements rewards` card: unclaimed, claimed, last claim time and id, a `Claim earned rewards` switch (saved in the prefs as `achievements`) and a `claim now` button; the one-line status reads `achievements rewards: 3 claimed · 2 left · ready`.
-- Add `tests/unit/achievements.test.js` (9 checks); research notes in `docs/ROUND76.md` and manual steps in `docs/VERIFY.md` Round 76.
+- List 37-achievements.js in src/README.md module order.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
