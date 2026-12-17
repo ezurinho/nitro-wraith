@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.14.305
+// @version      8.14.306
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -712,6 +712,23 @@ All of this only aims at believable statistics. It is your call and your risk.
       requireArmed: false,         // true = only claim with the queue armed
     },
 
+    // Achievements rewards (round 76): the /achievements page lists the earned
+    // achievements with a Claim button while their reward is still unclaimed.
+    // The script claims them one at a time with a human pause between two
+    // claims, through the site's own button first and the claim API
+    // (GET /api/achievements/claim/id/<id>, v2 path first) when the page shows
+    // no list. A 429 stops the run with a backoff; a CAPTCHA stops everything.
+    achievements: {
+      enabled: true,
+      gapMs: [2500, 6500],         // pause before a claim (a human does not press twice in a row)
+      minGapMs: 2000,              // floor: a configured 0 cannot turn the loop into a burst
+      maxPerRun: 5,                // claims per visit before the next look
+      lookAgainMs: 600000,         // nothing to claim: look again in 10 min
+      retryAfterMs: 1800000,       // a failed claim: try again in 30 min
+      rateLimitMs: 900000,         // 429: back off 15 min before the next claim
+      scanPath: '/achievements',   // where the achieving page lives; the header link is followed too
+    },
+
     // Safety guard: the two failures that once pushed the game's counter to 6696
     // WPM. Two copies of the script were injected into the same tab, both were
     // sending keys at the same time and the account ended up banned for 24 h for
@@ -866,7 +883,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.14.305';
+  const VERSION = '8.14.306';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -4272,6 +4289,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       schema,
       breaks: flag('breaks'),
       mysteryBox: flag('mysteryBox'),
+      achievements: flag('achievements'),
       stickers: flag('stickers'),
       autoSticker: saved.autoSticker === true,
       autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(saved.autoStickerChoice) || 1))),
@@ -4316,6 +4334,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       schema: PREFS_SCHEMA,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
+      achievements: CONFIG.achievements.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(CONFIG.stickers.autoStickerChoice) || 1))),
@@ -4371,6 +4390,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const prefs = readPrefs();
     CONFIG.breaks.enabled = prefs.breaks;
     CONFIG.mysteryBox.enabled = prefs.mysteryBox;
+    CONFIG.achievements.enabled = prefs.achievements;
     CONFIG.stickers.enabled = prefs.stickers;
     CONFIG.stickers.autoSticker = prefs.autoSticker;
     CONFIG.stickers.autoStickerChoice = prefs.autoStickerChoice;
@@ -8996,6 +9016,198 @@ function dayCurveAt(at = Date.now()) {
     const sameDay = at.getFullYear() === start.getFullYear()
       && at.getMonth() === start.getMonth() && at.getDate() === start.getDate();
     return sameDay ? `by ${clock}` : `by ${clock} on ${at.getMonth() + 1}/${at.getDate()}`;
+  }
+  /* --------------------------------------------------------------------------
+   * Achievements rewards (round 76)
+   *
+   * /achievements lists every achievement with a "Claim" button when its reward
+   * is ready. The script claims them itself: one at a time, with a human pause
+   * between two claims, through the site's own button, and the same claim call
+   * the old site API exposed (GET /api/achievements/claim/id/<id> and the v2
+   * path, with the session bearer token) when the header login card or the
+   * profile link to the achievements page instead of showing a list.
+   *
+   * The pure helpers below never touch the DOM, so the unit suite runs them in
+   * Node against the real source. The queue worker (90-queue.js) and the panel
+   * (paintAchievementsLog) only read what these helpers return.
+   *
+   * Text is data, not markup: nothing here clicks a link, opens a page or
+   * touches a CAPTCHA. A challenge or captcha prompt on the page stops the run
+   * until the next full pause, exactly like the Mystery Box.
+   * -------------------------------------------------------------------------- */
+
+  // Headers a request that claims a reward carries. The site adds `player_token`
+  // as a bearer token and `x-uid` from its `sub` claim when the token exists;
+  // without one the cookie session still travels. Same shape as the Mystery
+  // Box call in 90-queue.js, minus the body (GET).
+  function achievementsHeaders(token) {
+    const headers = { accept: 'application/json, text/plain, */*' };
+    if (!token) return headers;
+    headers.Authorization = `Bearer ${token}`;
+    try {
+      const claims = jwtClaims(token);
+      if (claims && claims.sub) headers['x-uid'] = String(claims.sub);
+    } catch { /* unreadable token: the bearer alone is still sent */ }
+    return headers;
+  }
+
+  // A reward is a claim when the site marks the row "Claimed"/"Collected" or a
+  // disabled button; an achievement still in progress ("Locked", a progress
+  // bar below 100%, no button) is never claimed.
+  function achievementStateFromText(text) {
+    const t = String(text || '').toLowerCase();
+    if (/claimed|collected|already claimed/.test(t)) return 'claimed';
+    if (/locked|not earned|in progress|progress|still/i.test(t)) return 'locked';
+    return 'ready';
+  }
+
+  // Reads the current /achievements markup into plain rows. Every row needs an
+  // id (data-id / data-achievement-id / data-achievement / the id in the claim
+  // button's href) so the same achievement is never counted twice. Rows that
+  // carry no id fall back to the heading text as their key, which is enough for
+  // counting but never for a claim.
+  function achievementsFromDocument(root) {
+    const doc = root || document;
+    const rows = [];
+    const seen = new Set();
+
+    const idFrom = (node) => {
+      if (!node) return '';
+      const dataId = node.dataset && (node.dataset.achievementId || node.dataset.achievement || node.dataset.id);
+      if (dataId) return String(dataId).trim();
+      const link = node.querySelector ? node.querySelector('a[href*="/claim"], a[href*="achievement"]') : null;
+      if (link) {
+        const href = String(link.getAttribute('href') || '');
+        const idMatch = href.match(/claim\/id\/(\d+)/) || href.match(/achievements?\/(\d+)/) || href.match(/[?&]id=(\d+)/);
+        if (idMatch) return idMatch[1];
+      }
+      const attr = node.getAttribute ? (node.getAttribute('data-id') || node.getAttribute('data-achievement-id') || '') : '';
+      return String(attr || '').trim();
+    };
+
+    const cardSelectors = [
+      '[data-achievement-id]', '[data-achievement]', '[data-id].achievement',
+      '.achievement', '.achievement-card', '.achievement-row', '.achv', '.achv-row', '.achievement-item',
+    ];
+    let candidates = [];
+    for (const selector of cardSelectors) {
+      try {
+        const found = doc.querySelectorAll(selector);
+        if (found && found.length) candidates = candidates.concat(Array.from(found));
+      } catch { /* older DOM without matches */ }
+    }
+    // A row nested inside another row is the same achievement.
+    candidates = candidates.filter((node) => !candidates.some((other) => other !== node && other.contains && other.contains(node)));
+
+    for (const node of candidates) {
+      const text = normalize((node.textContent || '')).trim();
+      if (!text && !(node.querySelector && node.querySelector('button, a, [role="button"]'))) continue;
+      const id = idFrom(node);
+      const key = id || `t:${text.slice(0, 80)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const button = node.querySelector ? node.querySelector('button, a, [role="button"]') : null;
+      const label = normalize((button && button.textContent || '')).trim();
+      const disabled = Boolean(node.className && /locked|disabled|is-complete|claimed/i.test(String(node.className)));
+      let state = achievementStateFromText(`${text} ${label} ${node.className || ''}`);
+      if (disabled && state === 'ready') state = /claim/i.test(label) ? 'claimed' : 'locked';
+      if (!/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
+      rows.push({ id, text, label, state });
+    }
+    return rows;
+  }
+
+  // One summary object shared by the queue, the panel and the LOG line:
+  // claimed (done), left (claimable now), locked (not earned yet), total.
+  function achievementsSummary(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    let claimed = 0;
+    let left = 0;
+    let locked = 0;
+    for (const row of list) {
+      if (!row) continue;
+      if (row.state === 'claimed') claimed += 1;
+      else if (row.state === 'locked') locked += 1;
+      else left += 1;
+    }
+    return { total: claimed + left + locked, claimed, left, locked };
+  }
+
+  // A claim is only sent when the response says so. The v2 body may nest the
+  // result under `data` or `results`; a bare `{ success: true }` or
+  // `{ reward: true }` counts too. Anything else is a refusal, and a refusal is
+  // never counted or retried in a loop.
+  function achievementClaimAccepted(body, status) {
+    const code = Number(status) || 0;
+    if (code < 200 || code >= 300) return false;
+    if (!body || typeof body !== 'object') return code === 200 || code === 204;
+    const inner = body.data && typeof body.data === 'object' ? body.data : (body.results && typeof body.results === 'object' ? body.results : body);
+    if (inner.success === true || inner.reward === true || inner.claimed === true || inner.updated === true) return true;
+    if (inner.success === false || body.success === false) return false;
+    if (body.error || (inner && inner.error)) return false;
+    return true;
+  }
+
+  // Candidate URLs for one claim, most specific first. The v2 path is tried
+  // before the old one; the old `claim/id/<id>` shape is the one the 2018 API
+  // documentation names. The loop stops at the first 2xx.
+  function achievementClaimUrls(id, version) {
+    const key = encodeURIComponent(String(id == null ? '' : id));
+    if (!key) return [];
+    const legacy = [`/api/achievements/claim/id/${key}`, `/api/achievements/claim/${key}`];
+    const v2 = [`/api/v2/achievements/claim/${key}`, `/api/v2/achievements/claim/id/${key}`];
+    // version 1 asks for the legacy shape first; anything else tries v2 first.
+    return Number(version) === 1 ? [...legacy, ...v2] : [...v2, ...legacy];
+  }
+
+  // When the page has no claim buttons but has unclaimed rows with ids, the
+  // claim goes through the API instead (the same fallback the Mystery Box
+  // uses while racing). Returns null when there is nothing to claim by API.
+  function achievementApiTarget(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    for (const row of list) {
+      if (row && row.state === 'ready' && row.id) return row;
+    }
+    return null;
+  }
+
+  // One-line LOG row and panel text. Kept here so the unit test pins the exact
+  // wording: `achievements rewards: 3 claimed · 2 left · ready`.
+  function achievementsLine(summary, state) {
+    const s = summary || { claimed: 0, left: 0, locked: 0 };
+    const parts = [`${s.claimed || 0} claimed`, `${s.left || 0} left`];
+    if (s.locked) parts.push(`${s.locked} locked`);
+    parts.push(state || 'none');
+    return `achievements rewards: ${parts.join(' · ')}`;
+  }
+
+  // The human pause between two claims: drawn from CONFIG.achievements.gapMs
+  // and never below its floor, so a 0 configured value cannot turn the loop
+  // into a burst of requests.
+  function achievementsDelay(rng, range) {
+    const cfg = CONFIG.achievements || {};
+    const bounds = Array.isArray(range) ? range : (cfg.gapMs || [2500, 6500]);
+    const lo = Math.max(cfg.minGapMs || 2000, Number(bounds[0]) || 0);
+    const hi = Math.max(lo, Number(bounds[1]) || lo);
+    const pick = Math.random;
+    const r = typeof rng === 'function' ? rng() : pick();
+    const value = Math.round(lo + (hi - lo) * (Number.isFinite(r) ? r : 0.5));
+    return Math.min(30000, Math.max(cfg.minGapMs || 2000, value));
+  }
+
+  // The panel-facing view of the saved achievements state. Missing or older
+  // state is `off`/`none` instead of a guessed number.
+  function achievementsStatusText(view) {
+    if (!view || !view.enabled) return 'off';
+    if (view.state === 'running') return 'claiming';
+    if (view.state === 'limited') return `rate-limited, retry in ${view.retryMin || 1}m`;
+    if (view.state === 'signed-out' || view.state === 'login') return 'wait for sign in';
+    if (view.state === 'offline') return 'offline';
+    if (view.state === 'error') return 'last claim failed';
+    if (view.state === 'ready') return 'ready';
+    if (view.state === 'empty') return 'no unclaimed rewards';
+    if (view.state === 'done') return 'done';
+    return 'waiting';
   }
 
   /* ==========================================================================
@@ -14905,6 +15117,7 @@ function dayCurveAt(at = Date.now()) {
       sound: sfxOn === true,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
+      achievements: CONFIG.achievements.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
@@ -15319,6 +15532,7 @@ function dayCurveAt(at = Date.now()) {
     const toggles = {
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
+      achievements: CONFIG.achievements.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
@@ -16714,7 +16928,46 @@ function dayCurveAt(at = Date.now()) {
     filterLog();
   }
 
+  // Achievements rewards card (round 76): reads the state the queue worker
+  // leaves in localStorage, the same way the Mystery Box card reads its own.
+  // Until the first look the card says it is waiting instead of printing zeros.
+  function paintAchievementsLog() {
+    if (!panel.refs || !panel.refs.achCount) return;
+    let view = null;
+    try {
+      const raw = localStorage.getItem('ntQueue:achState');
+      view = raw ? JSON.parse(raw) : null;
+    } catch { view = null; }
+    const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
+    const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
+      view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt]);
+    if (panel.achSig === sig) return;
+    panel.achSig = sig;
+    const state = view && typeof view === 'object' ? { ...view, enabled: on } : { enabled: on, state: 'waiting' };
+    const status = !on ? 'off' : (view ? achievementsStatusText(state) : 'no look yet');
+    setText(panel.refs.achCount, status);
+    if (panel.refs.achLeft) {
+      setText(panel.refs.achLeft, view && view.total ? `${view.left}` : '—');
+    }
+    if (panel.refs.achClaimed) {
+      setText(panel.refs.achClaimed, view ? `${view.claimed || 0}` : '—');
+    }
+    if (panel.refs.achLast) {
+      const last = view && view.lastAt
+        ? `${clockText(view.lastAt)}${view.lastId ? ` · #${view.lastId}` : ''}`
+        : '—';
+      setText(panel.refs.achLast, last);
+    }
+    if (panel.refs.achCount) {
+      setTitle(panel.refs.achCount, view
+        ? achievementsLine({ claimed: view.claimed || 0, left: view.left || 0, locked: view.locked || 0 }, status)
+        : 'Achievements rewards: waiting for the first look at /achievements.');
+      panel.refs.achCount.dataset.state = !on ? 'off' : (view && view.state) || 'waiting';
+    }
+  }
+
   function paintLogLists() {
+    paintAchievementsLog();
     const prevSig = `${tandaLog.length}:${tandaLog.length ? tandaLog[tandaLog.length - 1].at : 0}`;
     if (panel.refs.closedList && panel.logSig !== prevSig) {
       panel.logSig = prevSig;
@@ -17050,7 +17303,7 @@ function dayCurveAt(at = Date.now()) {
       done.push(`natural pauses ${data.humanPauses ? 'on' : 'off'}`);
     }
 
-    for (const key of ['breaks', 'mysteryBox', 'stickers', 'guard']) {
+    for (const key of ['breaks', 'mysteryBox', 'achievements', 'stickers', 'guard']) {
       if (typeof data[key] === 'boolean' && CONFIG[key]) {
         CONFIG[key].enabled = data[key];
         done.push(`${key} ${data[key] ? 'on' : 'off'}`);
@@ -17239,6 +17492,7 @@ function dayCurveAt(at = Date.now()) {
       switches: {
         breaks: CONFIG.breaks.enabled !== false,
         mysteryBox: CONFIG.mysteryBox.enabled !== false,
+        achievements: CONFIG.achievements.enabled !== false,
         stickers: CONFIG.stickers.enabled !== false,
         autoSticker: CONFIG.stickers.autoSticker === true,
         guard: CONFIG.guard.enabled !== false,
@@ -19746,6 +20000,10 @@ function dayCurveAt(at = Date.now()) {
       liveSpread: pick('[data-field="liveSpread"]'),
       chCount: pick('[data-field="chCount"]'),
       chList: pick('[data-field="chList"]'),
+      achCount: pick('[data-field="achCount"]'),
+      achLeft: pick('[data-field="achLeft"]'),
+      achClaimed: pick('[data-field="achClaimed"]'),
+      achLast: pick('[data-field="achLast"]'),
       calLogWhen: pick('[data-field="calLogWhen"]'),
       calLogWpm: pick('[data-field="calLogWpm"]'),
       calLogAcc: pick('[data-field="calLogAcc"]'),
@@ -20140,6 +20398,16 @@ function dayCurveAt(at = Date.now()) {
             (value) => { CONFIG[key].enabled = value; }, savePrefs, paintConfig)) return;
           paintConfig();
           log(`${key} ${next ? 'on' : 'off'}.`);
+        } else if (chip.dataset.act === 'achScan') {
+          // One immediate look: the worker skips the wait estimates, not the
+          // human gap after a claim (that is in storage, not in this call).
+          const api = window.__ntaAchievements;
+          if (api && typeof api.scanNow === 'function') {
+            api.scanNow().then((view) => {
+              if (view && view.line) log(view.line);
+              if (typeof updatePanel === 'function') updatePanel();
+            }).catch(() => { /* the next look recounts */ });
+          }
         } else if (chip.dataset.act === 'export') {
           exportConfig();
         } else if (chip.dataset.act === 'import') {
@@ -24826,6 +25094,10 @@ function dayCurveAt(at = Date.now()) {
                     <span class="set-val"><b data-sw-txt="mysteryBox" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Mystery box" data-toggle="mysteryBox" data-on="1" title="Claim the free garage reward roughly every 21 h"></button></span>
                   </div>
                   <div class="set-row">
+                    <span class="set-lbl">Achievements rewards<i>claim earned achievements</i></span>
+                    <span class="set-val"><b data-sw-txt="achievements" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements rewards" data-toggle="achievements" data-on="1" title="Claim earned achievement rewards on /achievements, one at a time with a human pause"></button></span>
+                  </div>
+                  <div class="set-row">
                     <span class="set-lbl">Stickers<i>one in every race</i></span>
                     <span class="set-val"><b data-sw-txt="stickers" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Stickers" data-toggle="stickers" data-on="1" title="Send one sticker in every race"></button></span>
                   </div>
@@ -24999,6 +25271,22 @@ function dayCurveAt(at = Date.now()) {
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
                 <div class="card-h"><span class="card-t">Daily Challenges</span><span class="card-s" data-field="chCount">no data</span></div>
                 <div class="log-list" data-field="chList"></div>
+              </div>
+              <div class="card">
+                <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 12v4M8 20h8"/></svg></span>
+                <div class="card-h"><span class="card-t">Achievements rewards</span><span class="card-s" data-field="achCount">no data</span></div>
+                <div class="rows">
+                  <div class="row" title="Unclaimed achievement rewards on nitrotype.com/achievements, counted with the site's own Claim buttons"><span>unclaimed</span><b data-field="achLeft">—</b></div>
+                  <div class="row" title="Rewards claimed by the script on this browser, one at a time with a human pause"><span>claimed</span><b data-field="achClaimed">—</b></div>
+                  <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
+                </div>
+                <div class="set-row">
+                  <span class="set-lbl">Claim earned rewards<i>one at a time, human pause</i></span>
+                  <span class="set-val"><b data-sw-txt="achievements" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements rewards" data-toggle="achievements" data-on="1" title="Claim earned achievement rewards on /achievements, one at a time with a human pause"></button></span>
+                </div>
+                <div class="rows">
+                  <button class="act" type="button" data-act="achScan" title="Scan the achievements page now and claim the next unclaimed reward">claim now</button>
+                </div>
               </div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg></span>
@@ -26849,6 +27137,344 @@ function garagePanelHtml(panelTheme) {
     // new modal, a dead frame or an endless loading. It is the case that left the
     // tab stuck asking for a manual F5. It does it alone, with a cap on
     // reloads per window so it cannot become a loop.
+
+    /* ---- achievements rewards (round 76) ------------------------------------
+     * On the achievements page the site lists every achievement; an earned one
+     * with an unclaimed reward has its own "Claim" button. The worker reads the
+     * list, claims one reward at a time, and the pause between two claims is
+     * human (CONFIG.achievements.gapMs): the claim leaves `armAt` in storage and
+     * the next look does not press anything before it. When the page shows rows
+     * with ids but no usable button, the same claim call the API exposes is
+     * used (GET /api/achievements/claim/id/<id>, the v2 path first). It never
+     * solves a CAPTCHA: the scan above already left the page when one appeared.
+     * Everything is stored in localStorage so a reload cannot count twice.
+     */
+    const ACH_STATE = 'ntQueue:achState';
+    const ACH_NEXT = 'ntQueue:achNextAt';
+    const ACH_ARM = 'ntQueue:achArmAt';
+    const ACH_FAIL = 'ntQueue:achFailAt';
+    const ACH_FORCE = 'ntQueue:achForceAt';
+
+    let achLooping = false;
+
+    function achRead() {
+      const saved = boxStore.get(ACH_STATE, null);
+      if (saved && typeof saved === 'object') {
+        return {
+          enabled: saved.enabled !== false,
+          state: typeof saved.state === 'string' ? saved.state : 'waiting',
+          claimed: Number(saved.claimed) >= 0 ? Number(saved.claimed) : 0,
+          left: Number(saved.left) >= 0 ? Number(saved.left) : 0,
+          locked: Number(saved.locked) >= 0 ? Number(saved.locked) : 0,
+          total: Number(saved.total) >= 0 ? Number(saved.total) : 0,
+          lastAt: Number(saved.lastAt) || 0,
+          lastId: saved.lastId == null ? null : String(saved.lastId),
+          retryAt: Number(saved.retryAt) || 0,
+          err: saved.err || '',
+          line: typeof saved.line === 'string' ? saved.line : '',
+        };
+      }
+      return { enabled: true, state: 'waiting', claimed: 0, left: 0, locked: 0, total: 0,
+        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '' };
+    }
+
+    function achText(view) {
+      return achievementsLine(
+        { claimed: view.claimed, left: view.left, locked: view.locked },
+        achievementsStatusText(view),
+      );
+    }
+
+    function achSave(view) {
+      const next = { ...view, line: achText(view) };
+      boxStore.set(ACH_STATE, next);
+      return next;
+    }
+
+    // One reason code for the status line; `err` keeps the detail for the console.
+    function achSet(state, extra = {}) {
+      const view = { ...achRead(), ...extra, state };
+      if (state !== 'error' && state !== 'limited') view.err = '';
+      return achSave(view);
+    }
+
+    function achievementsPageHere() {
+      const p = String(location.pathname || '');
+      return p === CONFIG.achievements.scanPath || p.startsWith(`${CONFIG.achievements.scanPath}/`);
+    }
+
+    function achRemainingMs() {
+      const now = Date.now();
+      const next = Number(boxStore.get(ACH_NEXT, 0)) || 0;
+      if (next > now && next <= now + 86400000) return next - now;
+      const retry = achRead().retryAt;
+      if (retry > now && retry <= now + 86400000) return retry - now;
+      return 0;
+    }
+
+    // After a claim (click or API) the next one waits one human gap.
+    function achWaitGap() {
+      boxStore.set(ACH_ARM, Date.now() + achievementsDelay(Math.random, CONFIG.achievements.gapMs));
+    }
+
+    function achGapLeft() {
+      const arm = Number(boxStore.get(ACH_ARM, 0)) || 0;
+      const now = Date.now();
+      return arm > now && arm <= now + 3600000 ? arm - now : 0;
+    }
+
+    function achClaimByApi(id) {
+      const token = readToken();
+      const headers = achievementsHeaders(token);
+      const urls = achievementClaimUrls(id, 2);
+      let index = 0;
+      const tryNext = async () => {
+        while (index < urls.length) {
+          const url = urls[index];
+          index += 1;
+          const controller = typeof AbortController === 'function' ? new AbortController() : null;
+          const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
+          try {
+            const response = await fetch(url, {
+              method: 'GET', credentials: 'include', headers,
+              signal: controller ? controller.signal : undefined,
+            });
+            if (timer) clearTimeout(timer);
+            if (response.status === 429) return { ok: false, status: 429, id, url, limited: true };
+            if (response.status === 401 || response.status === 403) {
+              return { ok: false, status: response.status, id, url, auth: true };
+            }
+            if (response.status === 404) continue;
+            let body = null;
+            try { body = await response.json(); } catch { /* 200 without a body */ }
+            if (response.ok && achievementClaimAccepted(body, response.status)) {
+              return { ok: true, status: response.status, id, url };
+            }
+            return { ok: false, status: response.status, id, url };
+          } catch (error) {
+            if (timer) clearTimeout(timer);
+            return { ok: false, status: null, id, url, network: String(error && error.message ? error.message : 'network') };
+          }
+        }
+        return { ok: false, status: 404, id, url: null };
+      };
+      return tryNext();
+    }
+
+    // What the scan sees right now, for the panel and for the headless harness.
+    function achievementsScanNow() {
+      try {
+        return achievementsFromDocument(document);
+      } catch {
+        return [];
+      }
+    }
+
+    // The button for one row, found inside the card that carries this id.
+    function achievementsScanButton(id) {
+      if (!id) return null;
+      try {
+        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id]');
+        for (const card of cards) {
+          const key = card.getAttribute('data-achievement-id')
+            || card.getAttribute('data-achievement') || card.getAttribute('data-id');
+          if (String(key || '').trim() !== String(id).trim()) continue;
+          for (const el of card.querySelectorAll('button, a, [role="button"]')) {
+            if (!usable(el)) continue;
+            if (/claim|collect|open|reward/i.test(normalize(el.textContent))) return el;
+          }
+          return null;
+        }
+      } catch { /* markup without matches */ }
+      return null;
+    }
+
+    // After a click the site updates the card by itself: wait until the same
+    // row no longer offers a claim, or until the timeout runs out.
+    function achWaitForClaim(id, timeoutMs) {
+      return new Promise((resolve) => {
+        const started = Date.now();
+        const check = () => {
+          const rows = achievementsScanNow();
+          const row = rows.find((item) => item.id === id);
+          if (!row || row.state !== 'ready') return resolve(true);
+          if (Date.now() - started >= timeoutMs) return resolve(false);
+          setTimeout(check, 250);
+        };
+        setTimeout(check, 250);
+      });
+    }
+
+    // One look at the page: counts, then at most one claim. `force` is the
+    // panel's "claim now" and the harness; it skips the wait estimates, not
+    // the pause the human gap put on the page (CONFIG.achievements.minGapMs).
+    async function handleAchievementsOnce(force = false) {
+      const cfg = CONFIG.achievements;
+      if (!cfg.enabled) {
+        achSet('off');
+        return false;
+      }
+      if (location.pathname === '/login' || location.pathname.startsWith('/login/')) {
+        achSet('login');
+        return false;
+      }
+      if (!signedIn()) {
+        achSet('signed-out');
+        return false;
+      }
+      if (!onlineNow()) {
+        achSet('offline');
+        return false;
+      }
+      const gapLeft = achGapLeft();
+      if (!force) {
+        if (achRemainingMs() > 0) return false;
+        const fail = Number(boxStore.get(ACH_FAIL, 0)) || 0;
+        if (fail > 0 && Date.now() - fail < cfg.retryAfterMs) return false;
+      }
+
+      const rows = achievementsScanNow();
+      const summary = achievementsSummary(rows);
+      const base = { total: summary.total, claimed: summary.claimed, locked: summary.locked };
+
+      if (!rows.length) {
+        const wait = cfg.lookAgainMs;
+        boxStore.set(ACH_FORCE, 0);
+        if (!achievementsPageHere()) {
+          // No list on this page: nothing is guessed and nothing is claimed.
+          boxStore.set(ACH_NEXT, Date.now() + wait);
+          achSet('waiting', { ...base, left: 0, retryAt: Date.now() + wait });
+          return false;
+        }
+        // On the page with an empty list: no reward is left to claim.
+        boxStore.set(ACH_NEXT, Date.now() + wait);
+        return achSet('done', { ...base, left: 0, retryAt: Date.now() + wait });
+      }
+
+      const readyRow = rows.find((row) => row.state === 'ready');
+      if (!readyRow) {
+        boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+        boxStore.set(ACH_FORCE, 0);
+        return achSet('empty', { ...base, left: 0, retryAt: Date.now() + cfg.lookAgainMs });
+      }
+
+      if (gapLeft > 0) {
+        // A claim just went out: the pause is running. Only the status paints.
+        boxStore.set(ACH_FORCE, 0);
+        achSet('ready', { ...base, left: summary.left, retryAt: Date.now() + gapLeft });
+        return false;
+      }
+      if (achLooping) return false;
+      achLooping = true;
+      try {
+        const freshRows = achievementsScanNow();
+        const freshSummary = achievementsSummary(freshRows);
+        const target = freshRows.find((row) => row.state === 'ready');
+        const freshBase = { total: freshSummary.total, claimed: freshSummary.claimed, locked: freshSummary.locked };
+        if (!target) {
+          boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+          return achSet('empty', { ...freshBase, left: 0, retryAt: Date.now() + cfg.lookAgainMs });
+        }
+
+        const button = target.label && /claim|collect|open|reward/i.test(target.label)
+          ? achievementsScanButton(target.id) : null;
+        if (button) {
+          achLooping = false;
+          dispatchClick(button);
+          achWaitGap();
+          boxStore.set(ACH_FORCE, 0);
+          achSet('running', { ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: target.id || null });
+          achWaitForClaim(target.id, 4000).then((settled) => {
+            if (!settled) return;
+            const after = achievementsSummary(achievementsScanNow());
+            const now = achRead();
+            const view = achSet(after.left ? 'ready' : 'done', {
+              ...after, claimed: now.claimed + 1, lastAt: Date.now(), lastId: target.id || null,
+              retryAt: Date.now() + cfg.gapMs[0],
+            });
+            queueLog(view.line);
+          }).catch(() => { /* the next look recounts */ });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          return true;
+        }
+
+        const apiTarget = achievementApiTarget(freshRows);
+        if (!apiTarget) {
+          // A ready row without an id and without a usable button: nothing to
+          // send and nothing to press. It is left for the next full look.
+          boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+          return achSet('waiting', { ...freshBase, left: freshSummary.left, retryAt: Date.now() + cfg.lookAgainMs });
+        }
+        const outcome = await achClaimByApi(apiTarget.id);
+        boxStore.set(ACH_FORCE, 0);
+        if (outcome.ok) {
+          const left = Math.max(0, freshSummary.left - 1);
+          achWaitGap();
+          const view = achSet(left ? 'ready' : 'done', {
+            ...freshBase, left, claimed: freshSummary.claimed + 1,
+            lastAt: Date.now(), lastId: apiTarget.id, retryAt: Date.now() + cfg.gapMs[0],
+          });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          queueLog(`${view.line} (api ${outcome.status})`);
+          return view;
+        }
+        if (outcome.limited) {
+          const view = achSet('limited', {
+            ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: apiTarget.id,
+            retryAt: Date.now() + cfg.rateLimitMs, err: `http 429 ${outcome.url || ''}`.trim(),
+          });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.rateLimitMs);
+          queueLog(`achievements rewards: HTTP 429, backing off ${Math.round(cfg.rateLimitMs / 60000)} min`);
+          return view;
+        }
+        if (outcome.auth) {
+          const view = achSet('signed-out', {
+            ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: apiTarget.id,
+            retryAt: Date.now() + cfg.lookAgainMs,
+          });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+          queueLog(`achievements rewards: HTTP ${outcome.status}, waiting for a signed-in session`);
+          return view;
+        }
+        boxStore.set(ACH_FAIL, Date.now());
+        const view = achSet('error', {
+          ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: apiTarget.id,
+          retryAt: Date.now() + cfg.retryAfterMs,
+          err: outcome.network ? `network: ${outcome.network}` : `http ${outcome.status}`,
+        });
+        boxStore.set(ACH_NEXT, Date.now() + cfg.retryAfterMs);
+        queueLog(`achievements rewards: claim failed (${view.err}); retry later`);
+        return view;
+      } finally {
+        achLooping = false;
+      }
+    }
+
+    // Called by the queue heartbeat: the look is cheap and the pause pins are
+    // all in storage, so a tick between two claims only paints the status.
+    async function handleAchievements() {
+      return handleAchievementsOnce(false);
+    }
+
+    // The panel's "claim now": one look that skips the estimates.
+    async function scanAchievements() {
+      boxStore.set(ACH_FORCE, 1);
+      try {
+        return await handleAchievementsOnce(true);
+      } catch {
+        return false;
+      }
+    }
+
+    // A small read-only hook for the headless harness and the panel.
+    window.__ntaAchievements = {
+      read: achRead,
+      scan: achievementsScanNow,
+      once: () => handleAchievementsOnce(true),
+      scanNow: scanAchievements,
+      line: () => achText(achRead()),
+    };
+
     let lastProgressAt = Date.now();
     let stuckWarned = false;
 
@@ -31004,6 +31630,13 @@ function garagePanelHtml(panelTheme) {
       // Daily Mystery Box: handled before anything else so a claim and a "Race
       // Now" never land in the same tick.
       if (await handleMysteryBox()) return;
+
+      // Achievements rewards: only where the list lives (or the site put a
+      // list on the page). One look per heartbeat; the pauses live in storage.
+      if (!achLooping && ((typeof achievementsPageHere === 'function' && achievementsPageHere())
+        || document.querySelector('[data-achievement-id], [data-achievement], .achievement'))) {
+        await handleAchievements();
+      }
 
       if (path === '/' || path === '/garage' || path.startsWith('/garage/')) {
         handleGaragePage();

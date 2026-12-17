@@ -517,6 +517,344 @@
     // new modal, a dead frame or an endless loading. It is the case that left the
     // tab stuck asking for a manual F5. It does it alone, with a cap on
     // reloads per window so it cannot become a loop.
+
+    /* ---- achievements rewards (round 76) ------------------------------------
+     * On the achievements page the site lists every achievement; an earned one
+     * with an unclaimed reward has its own "Claim" button. The worker reads the
+     * list, claims one reward at a time, and the pause between two claims is
+     * human (CONFIG.achievements.gapMs): the claim leaves `armAt` in storage and
+     * the next look does not press anything before it. When the page shows rows
+     * with ids but no usable button, the same claim call the API exposes is
+     * used (GET /api/achievements/claim/id/<id>, the v2 path first). It never
+     * solves a CAPTCHA: the scan above already left the page when one appeared.
+     * Everything is stored in localStorage so a reload cannot count twice.
+     */
+    const ACH_STATE = 'ntQueue:achState';
+    const ACH_NEXT = 'ntQueue:achNextAt';
+    const ACH_ARM = 'ntQueue:achArmAt';
+    const ACH_FAIL = 'ntQueue:achFailAt';
+    const ACH_FORCE = 'ntQueue:achForceAt';
+
+    let achLooping = false;
+
+    function achRead() {
+      const saved = boxStore.get(ACH_STATE, null);
+      if (saved && typeof saved === 'object') {
+        return {
+          enabled: saved.enabled !== false,
+          state: typeof saved.state === 'string' ? saved.state : 'waiting',
+          claimed: Number(saved.claimed) >= 0 ? Number(saved.claimed) : 0,
+          left: Number(saved.left) >= 0 ? Number(saved.left) : 0,
+          locked: Number(saved.locked) >= 0 ? Number(saved.locked) : 0,
+          total: Number(saved.total) >= 0 ? Number(saved.total) : 0,
+          lastAt: Number(saved.lastAt) || 0,
+          lastId: saved.lastId == null ? null : String(saved.lastId),
+          retryAt: Number(saved.retryAt) || 0,
+          err: saved.err || '',
+          line: typeof saved.line === 'string' ? saved.line : '',
+        };
+      }
+      return { enabled: true, state: 'waiting', claimed: 0, left: 0, locked: 0, total: 0,
+        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '' };
+    }
+
+    function achText(view) {
+      return achievementsLine(
+        { claimed: view.claimed, left: view.left, locked: view.locked },
+        achievementsStatusText(view),
+      );
+    }
+
+    function achSave(view) {
+      const next = { ...view, line: achText(view) };
+      boxStore.set(ACH_STATE, next);
+      return next;
+    }
+
+    // One reason code for the status line; `err` keeps the detail for the console.
+    function achSet(state, extra = {}) {
+      const view = { ...achRead(), ...extra, state };
+      if (state !== 'error' && state !== 'limited') view.err = '';
+      return achSave(view);
+    }
+
+    function achievementsPageHere() {
+      const p = String(location.pathname || '');
+      return p === CONFIG.achievements.scanPath || p.startsWith(`${CONFIG.achievements.scanPath}/`);
+    }
+
+    function achRemainingMs() {
+      const now = Date.now();
+      const next = Number(boxStore.get(ACH_NEXT, 0)) || 0;
+      if (next > now && next <= now + 86400000) return next - now;
+      const retry = achRead().retryAt;
+      if (retry > now && retry <= now + 86400000) return retry - now;
+      return 0;
+    }
+
+    // After a claim (click or API) the next one waits one human gap.
+    function achWaitGap() {
+      boxStore.set(ACH_ARM, Date.now() + achievementsDelay(Math.random, CONFIG.achievements.gapMs));
+    }
+
+    function achGapLeft() {
+      const arm = Number(boxStore.get(ACH_ARM, 0)) || 0;
+      const now = Date.now();
+      return arm > now && arm <= now + 3600000 ? arm - now : 0;
+    }
+
+    function achClaimByApi(id) {
+      const token = readToken();
+      const headers = achievementsHeaders(token);
+      const urls = achievementClaimUrls(id, 2);
+      let index = 0;
+      const tryNext = async () => {
+        while (index < urls.length) {
+          const url = urls[index];
+          index += 1;
+          const controller = typeof AbortController === 'function' ? new AbortController() : null;
+          const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
+          try {
+            const response = await fetch(url, {
+              method: 'GET', credentials: 'include', headers,
+              signal: controller ? controller.signal : undefined,
+            });
+            if (timer) clearTimeout(timer);
+            if (response.status === 429) return { ok: false, status: 429, id, url, limited: true };
+            if (response.status === 401 || response.status === 403) {
+              return { ok: false, status: response.status, id, url, auth: true };
+            }
+            if (response.status === 404) continue;
+            let body = null;
+            try { body = await response.json(); } catch { /* 200 without a body */ }
+            if (response.ok && achievementClaimAccepted(body, response.status)) {
+              return { ok: true, status: response.status, id, url };
+            }
+            return { ok: false, status: response.status, id, url };
+          } catch (error) {
+            if (timer) clearTimeout(timer);
+            return { ok: false, status: null, id, url, network: String(error && error.message ? error.message : 'network') };
+          }
+        }
+        return { ok: false, status: 404, id, url: null };
+      };
+      return tryNext();
+    }
+
+    // What the scan sees right now, for the panel and for the headless harness.
+    function achievementsScanNow() {
+      try {
+        return achievementsFromDocument(document);
+      } catch {
+        return [];
+      }
+    }
+
+    // The button for one row, found inside the card that carries this id.
+    function achievementsScanButton(id) {
+      if (!id) return null;
+      try {
+        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id]');
+        for (const card of cards) {
+          const key = card.getAttribute('data-achievement-id')
+            || card.getAttribute('data-achievement') || card.getAttribute('data-id');
+          if (String(key || '').trim() !== String(id).trim()) continue;
+          for (const el of card.querySelectorAll('button, a, [role="button"]')) {
+            if (!usable(el)) continue;
+            if (/claim|collect|open|reward/i.test(normalize(el.textContent))) return el;
+          }
+          return null;
+        }
+      } catch { /* markup without matches */ }
+      return null;
+    }
+
+    // After a click the site updates the card by itself: wait until the same
+    // row no longer offers a claim, or until the timeout runs out.
+    function achWaitForClaim(id, timeoutMs) {
+      return new Promise((resolve) => {
+        const started = Date.now();
+        const check = () => {
+          const rows = achievementsScanNow();
+          const row = rows.find((item) => item.id === id);
+          if (!row || row.state !== 'ready') return resolve(true);
+          if (Date.now() - started >= timeoutMs) return resolve(false);
+          setTimeout(check, 250);
+        };
+        setTimeout(check, 250);
+      });
+    }
+
+    // One look at the page: counts, then at most one claim. `force` is the
+    // panel's "claim now" and the harness; it skips the wait estimates, not
+    // the pause the human gap put on the page (CONFIG.achievements.minGapMs).
+    async function handleAchievementsOnce(force = false) {
+      const cfg = CONFIG.achievements;
+      if (!cfg.enabled) {
+        achSet('off');
+        return false;
+      }
+      if (location.pathname === '/login' || location.pathname.startsWith('/login/')) {
+        achSet('login');
+        return false;
+      }
+      if (!signedIn()) {
+        achSet('signed-out');
+        return false;
+      }
+      if (!onlineNow()) {
+        achSet('offline');
+        return false;
+      }
+      const gapLeft = achGapLeft();
+      if (!force) {
+        if (achRemainingMs() > 0) return false;
+        const fail = Number(boxStore.get(ACH_FAIL, 0)) || 0;
+        if (fail > 0 && Date.now() - fail < cfg.retryAfterMs) return false;
+      }
+
+      const rows = achievementsScanNow();
+      const summary = achievementsSummary(rows);
+      const base = { total: summary.total, claimed: summary.claimed, locked: summary.locked };
+
+      if (!rows.length) {
+        const wait = cfg.lookAgainMs;
+        boxStore.set(ACH_FORCE, 0);
+        if (!achievementsPageHere()) {
+          // No list on this page: nothing is guessed and nothing is claimed.
+          boxStore.set(ACH_NEXT, Date.now() + wait);
+          achSet('waiting', { ...base, left: 0, retryAt: Date.now() + wait });
+          return false;
+        }
+        // On the page with an empty list: no reward is left to claim.
+        boxStore.set(ACH_NEXT, Date.now() + wait);
+        return achSet('done', { ...base, left: 0, retryAt: Date.now() + wait });
+      }
+
+      const readyRow = rows.find((row) => row.state === 'ready');
+      if (!readyRow) {
+        boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+        boxStore.set(ACH_FORCE, 0);
+        return achSet('empty', { ...base, left: 0, retryAt: Date.now() + cfg.lookAgainMs });
+      }
+
+      if (gapLeft > 0) {
+        // A claim just went out: the pause is running. Only the status paints.
+        boxStore.set(ACH_FORCE, 0);
+        achSet('ready', { ...base, left: summary.left, retryAt: Date.now() + gapLeft });
+        return false;
+      }
+      if (achLooping) return false;
+      achLooping = true;
+      try {
+        const freshRows = achievementsScanNow();
+        const freshSummary = achievementsSummary(freshRows);
+        const target = freshRows.find((row) => row.state === 'ready');
+        const freshBase = { total: freshSummary.total, claimed: freshSummary.claimed, locked: freshSummary.locked };
+        if (!target) {
+          boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+          return achSet('empty', { ...freshBase, left: 0, retryAt: Date.now() + cfg.lookAgainMs });
+        }
+
+        const button = target.label && /claim|collect|open|reward/i.test(target.label)
+          ? achievementsScanButton(target.id) : null;
+        if (button) {
+          achLooping = false;
+          dispatchClick(button);
+          achWaitGap();
+          boxStore.set(ACH_FORCE, 0);
+          achSet('running', { ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: target.id || null });
+          achWaitForClaim(target.id, 4000).then((settled) => {
+            if (!settled) return;
+            const after = achievementsSummary(achievementsScanNow());
+            const now = achRead();
+            const view = achSet(after.left ? 'ready' : 'done', {
+              ...after, claimed: now.claimed + 1, lastAt: Date.now(), lastId: target.id || null,
+              retryAt: Date.now() + cfg.gapMs[0],
+            });
+            queueLog(view.line);
+          }).catch(() => { /* the next look recounts */ });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          return true;
+        }
+
+        const apiTarget = achievementApiTarget(freshRows);
+        if (!apiTarget) {
+          // A ready row without an id and without a usable button: nothing to
+          // send and nothing to press. It is left for the next full look.
+          boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+          return achSet('waiting', { ...freshBase, left: freshSummary.left, retryAt: Date.now() + cfg.lookAgainMs });
+        }
+        const outcome = await achClaimByApi(apiTarget.id);
+        boxStore.set(ACH_FORCE, 0);
+        if (outcome.ok) {
+          const left = Math.max(0, freshSummary.left - 1);
+          achWaitGap();
+          const view = achSet(left ? 'ready' : 'done', {
+            ...freshBase, left, claimed: freshSummary.claimed + 1,
+            lastAt: Date.now(), lastId: apiTarget.id, retryAt: Date.now() + cfg.gapMs[0],
+          });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          queueLog(`${view.line} (api ${outcome.status})`);
+          return view;
+        }
+        if (outcome.limited) {
+          const view = achSet('limited', {
+            ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: apiTarget.id,
+            retryAt: Date.now() + cfg.rateLimitMs, err: `http 429 ${outcome.url || ''}`.trim(),
+          });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.rateLimitMs);
+          queueLog(`achievements rewards: HTTP 429, backing off ${Math.round(cfg.rateLimitMs / 60000)} min`);
+          return view;
+        }
+        if (outcome.auth) {
+          const view = achSet('signed-out', {
+            ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: apiTarget.id,
+            retryAt: Date.now() + cfg.lookAgainMs,
+          });
+          boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
+          queueLog(`achievements rewards: HTTP ${outcome.status}, waiting for a signed-in session`);
+          return view;
+        }
+        boxStore.set(ACH_FAIL, Date.now());
+        const view = achSet('error', {
+          ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: apiTarget.id,
+          retryAt: Date.now() + cfg.retryAfterMs,
+          err: outcome.network ? `network: ${outcome.network}` : `http ${outcome.status}`,
+        });
+        boxStore.set(ACH_NEXT, Date.now() + cfg.retryAfterMs);
+        queueLog(`achievements rewards: claim failed (${view.err}); retry later`);
+        return view;
+      } finally {
+        achLooping = false;
+      }
+    }
+
+    // Called by the queue heartbeat: the look is cheap and the pause pins are
+    // all in storage, so a tick between two claims only paints the status.
+    async function handleAchievements() {
+      return handleAchievementsOnce(false);
+    }
+
+    // The panel's "claim now": one look that skips the estimates.
+    async function scanAchievements() {
+      boxStore.set(ACH_FORCE, 1);
+      try {
+        return await handleAchievementsOnce(true);
+      } catch {
+        return false;
+      }
+    }
+
+    // A small read-only hook for the headless harness and the panel.
+    window.__ntaAchievements = {
+      read: achRead,
+      scan: achievementsScanNow,
+      once: () => handleAchievementsOnce(true),
+      scanNow: scanAchievements,
+      line: () => achText(achRead()),
+    };
+
     let lastProgressAt = Date.now();
     let stuckWarned = false;
 
@@ -4672,6 +5010,13 @@
       // Daily Mystery Box: handled before anything else so a claim and a "Race
       // Now" never land in the same tick.
       if (await handleMysteryBox()) return;
+
+      // Achievements rewards: only where the list lives (or the site put a
+      // list on the page). One look per heartbeat; the pauses live in storage.
+      if (!achLooping && ((typeof achievementsPageHere === 'function' && achievementsPageHere())
+        || document.querySelector('[data-achievement-id], [data-achievement], .achievement'))) {
+        await handleAchievements();
+      }
 
       if (path === '/' || path === '/garage' || path.startsWith('/garage/')) {
         handleGaragePage();

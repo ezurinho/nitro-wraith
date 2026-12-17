@@ -475,6 +475,10 @@
                     <span class="set-val"><b data-sw-txt="mysteryBox" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Mystery box" data-toggle="mysteryBox" data-on="1" title="Claim the free garage reward roughly every 21 h"></button></span>
                   </div>
                   <div class="set-row">
+                    <span class="set-lbl">Achievements rewards<i>claim earned achievements</i></span>
+                    <span class="set-val"><b data-sw-txt="achievements" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements rewards" data-toggle="achievements" data-on="1" title="Claim earned achievement rewards on /achievements, one at a time with a human pause"></button></span>
+                  </div>
+                  <div class="set-row">
                     <span class="set-lbl">Stickers<i>one in every race</i></span>
                     <span class="set-val"><b data-sw-txt="stickers" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Stickers" data-toggle="stickers" data-on="1" title="Send one sticker in every race"></button></span>
                   </div>
@@ -648,6 +652,22 @@
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
                 <div class="card-h"><span class="card-t">Daily Challenges</span><span class="card-s" data-field="chCount">no data</span></div>
                 <div class="log-list" data-field="chList"></div>
+              </div>
+              <div class="card">
+                <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 12v4M8 20h8"/></svg></span>
+                <div class="card-h"><span class="card-t">Achievements rewards</span><span class="card-s" data-field="achCount">no data</span></div>
+                <div class="rows">
+                  <div class="row" title="Unclaimed achievement rewards on nitrotype.com/achievements, counted with the site's own Claim buttons"><span>unclaimed</span><b data-field="achLeft">—</b></div>
+                  <div class="row" title="Rewards claimed by the script on this browser, one at a time with a human pause"><span>claimed</span><b data-field="achClaimed">—</b></div>
+                  <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
+                </div>
+                <div class="set-row">
+                  <span class="set-lbl">Claim earned rewards<i>one at a time, human pause</i></span>
+                  <span class="set-val"><b data-sw-txt="achievements" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements rewards" data-toggle="achievements" data-on="1" title="Claim earned achievement rewards on /achievements, one at a time with a human pause"></button></span>
+                </div>
+                <div class="rows">
+                  <button class="act" type="button" data-act="achScan" title="Scan the achievements page now and claim the next unclaimed reward">claim now</button>
+                </div>
               </div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg></span>

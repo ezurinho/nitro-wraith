@@ -224,6 +224,23 @@
       requireArmed: false,         // true = only claim with the queue armed
     },
 
+    // Achievements rewards (round 76): the /achievements page lists the earned
+    // achievements with a Claim button while their reward is still unclaimed.
+    // The script claims them one at a time with a human pause between two
+    // claims, through the site's own button first and the claim API
+    // (GET /api/achievements/claim/id/<id>, v2 path first) when the page shows
+    // no list. A 429 stops the run with a backoff; a CAPTCHA stops everything.
+    achievements: {
+      enabled: true,
+      gapMs: [2500, 6500],         // pause before a claim (a human does not press twice in a row)
+      minGapMs: 2000,              // floor: a configured 0 cannot turn the loop into a burst
+      maxPerRun: 5,                // claims per visit before the next look
+      lookAgainMs: 600000,         // nothing to claim: look again in 10 min
+      retryAfterMs: 1800000,       // a failed claim: try again in 30 min
+      rateLimitMs: 900000,         // 429: back off 15 min before the next claim
+      scanPath: '/achievements',   // where the achieving page lives; the header link is followed too
+    },
+
     // Safety guard: the two failures that once pushed the game's counter to 6696
     // WPM. Two copies of the script were injected into the same tab, both were
     // sending keys at the same time and the account ended up banned for 24 h for
@@ -378,7 +395,7 @@
 
   };
 
-  const VERSION = '8.14.305';
+  const VERSION = '8.14.306';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

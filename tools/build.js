@@ -29,6 +29,7 @@ const MODULES = [
   '34-history-chart.js',
   '35-calendar.js',
   '36-queue-policy.js',
+  '37-achievements.js',
   '40-dom.js',
   '50-state.js',
   '60-pacing.js',

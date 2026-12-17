@@ -859,6 +859,7 @@
       schema,
       breaks: flag('breaks'),
       mysteryBox: flag('mysteryBox'),
+      achievements: flag('achievements'),
       stickers: flag('stickers'),
       autoSticker: saved.autoSticker === true,
       autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(saved.autoStickerChoice) || 1))),
@@ -903,6 +904,7 @@
       schema: PREFS_SCHEMA,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
+      achievements: CONFIG.achievements.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(CONFIG.stickers.autoStickerChoice) || 1))),
@@ -958,6 +960,7 @@
     const prefs = readPrefs();
     CONFIG.breaks.enabled = prefs.breaks;
     CONFIG.mysteryBox.enabled = prefs.mysteryBox;
+    CONFIG.achievements.enabled = prefs.achievements;
     CONFIG.stickers.enabled = prefs.stickers;
     CONFIG.stickers.autoSticker = prefs.autoSticker;
     CONFIG.stickers.autoStickerChoice = prefs.autoStickerChoice;

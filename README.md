@@ -2,17 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.14.305-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.305) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.14.306-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.306) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.14.305](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.305)** · 2026-12-16
+**[8.14.306](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.14.306)** · 2026-12-17
 
-- LOG adds a `points goal` row: enter a per-race points target from 1 to 500 (`autoTyperScoreGoal`), and the line reads `points goal 150 · 1/3 hit · best 153 · last 147` using Nitro Type's `(100 + WPM / 2) × accuracy / 100` formula truncated to whole points. Hits count saved races with both WPM and accuracy; rows missing either stay out, and the goal clears with an empty field.
-- LOG adds a `points what-if` block. It projects the current race plan (`sessionTargetWpm` and `raceAccuracyGoal`) or a saved custom WPM/accuracy pair (`autoTyperScoreWpm`, `autoTyperScoreAcc`) into points, `+1 acc` and `+1 wpm` sensitivity, an accuracy-in-WPM equivalence, and the place-1 XP split (`480 base + 2 × WPM + accuracy tier`, without session bonuses). Empty or invalid inputs fall back to the plan.
-- The `race detail` sheet now includes the derived `points` cell when the row has both WPM and accuracy.
-- Add `tests/unit/score-whatif.test.js` (7 checks) and live harness checks for the points goal, what-if plan/custom inputs, XP line and detail points cell; research notes in `docs/ROUND70.md` and manual steps in `docs/VERIFY.md` Round 75.
+- Achievements rewards: on `nitrotype.com/achievements` the script reads the list of achievements, counts what is claimed, unclaimed and still locked, and claims earned rewards one at a time (`src/37-achievements.js`, queue worker `handleAchievementsOnce`). A human pause of 2.5-6.5 s separates two claims; the site's own Claim button is pressed first, and when a row has an id but no usable button the claim goes through the claim API (`/api/v2/achievements/claim/...` first, the legacy `/api/achievements/claim/id/<id>` second, with the session bearer token).
+- The worker backs off 15 minutes on HTTP 429, stops for a 30-minute retry on a refused claim and waits for the next look on an empty list, a signed-out session or no network; it never solves a CAPTCHA.
+- LOG gets an `Achievements rewards` card: unclaimed, claimed, last claim time and id, a `Claim earned rewards` switch (saved in the prefs as `achievements`) and a `claim now` button; the one-line status reads `achievements rewards: 3 claimed · 2 left · ready`.
+- Add `tests/unit/achievements.test.js` (9 checks); research notes in `docs/ROUND76.md` and manual steps in `docs/VERIFY.md` Round 76.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

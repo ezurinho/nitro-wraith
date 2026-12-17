@@ -337,6 +337,16 @@
             (value) => { CONFIG[key].enabled = value; }, savePrefs, paintConfig)) return;
           paintConfig();
           log(`${key} ${next ? 'on' : 'off'}.`);
+        } else if (chip.dataset.act === 'achScan') {
+          // One immediate look: the worker skips the wait estimates, not the
+          // human gap after a claim (that is in storage, not in this call).
+          const api = window.__ntaAchievements;
+          if (api && typeof api.scanNow === 'function') {
+            api.scanNow().then((view) => {
+              if (view && view.line) log(view.line);
+              if (typeof updatePanel === 'function') updatePanel();
+            }).catch(() => { /* the next look recounts */ });
+          }
         } else if (chip.dataset.act === 'export') {
           exportConfig();
         } else if (chip.dataset.act === 'import') {

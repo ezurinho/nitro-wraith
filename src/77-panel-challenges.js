@@ -195,7 +195,46 @@
     filterLog();
   }
 
+  // Achievements rewards card (round 76): reads the state the queue worker
+  // leaves in localStorage, the same way the Mystery Box card reads its own.
+  // Until the first look the card says it is waiting instead of printing zeros.
+  function paintAchievementsLog() {
+    if (!panel.refs || !panel.refs.achCount) return;
+    let view = null;
+    try {
+      const raw = localStorage.getItem('ntQueue:achState');
+      view = raw ? JSON.parse(raw) : null;
+    } catch { view = null; }
+    const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
+    const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
+      view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt]);
+    if (panel.achSig === sig) return;
+    panel.achSig = sig;
+    const state = view && typeof view === 'object' ? { ...view, enabled: on } : { enabled: on, state: 'waiting' };
+    const status = !on ? 'off' : (view ? achievementsStatusText(state) : 'no look yet');
+    setText(panel.refs.achCount, status);
+    if (panel.refs.achLeft) {
+      setText(panel.refs.achLeft, view && view.total ? `${view.left}` : '—');
+    }
+    if (panel.refs.achClaimed) {
+      setText(panel.refs.achClaimed, view ? `${view.claimed || 0}` : '—');
+    }
+    if (panel.refs.achLast) {
+      const last = view && view.lastAt
+        ? `${clockText(view.lastAt)}${view.lastId ? ` · #${view.lastId}` : ''}`
+        : '—';
+      setText(panel.refs.achLast, last);
+    }
+    if (panel.refs.achCount) {
+      setTitle(panel.refs.achCount, view
+        ? achievementsLine({ claimed: view.claimed || 0, left: view.left || 0, locked: view.locked || 0 }, status)
+        : 'Achievements rewards: waiting for the first look at /achievements.');
+      panel.refs.achCount.dataset.state = !on ? 'off' : (view && view.state) || 'waiting';
+    }
+  }
+
   function paintLogLists() {
+    paintAchievementsLog();
     const prevSig = `${tandaLog.length}:${tandaLog.length ? tandaLog[tandaLog.length - 1].at : 0}`;
     if (panel.refs.closedList && panel.logSig !== prevSig) {
       panel.logSig = prevSig;
@@ -531,7 +570,7 @@
       done.push(`natural pauses ${data.humanPauses ? 'on' : 'off'}`);
     }
 
-    for (const key of ['breaks', 'mysteryBox', 'stickers', 'guard']) {
+    for (const key of ['breaks', 'mysteryBox', 'achievements', 'stickers', 'guard']) {
       if (typeof data[key] === 'boolean' && CONFIG[key]) {
         CONFIG[key].enabled = data[key];
         done.push(`${key} ${data[key] ? 'on' : 'off'}`);
@@ -720,6 +759,7 @@
       switches: {
         breaks: CONFIG.breaks.enabled !== false,
         mysteryBox: CONFIG.mysteryBox.enabled !== false,
+        achievements: CONFIG.achievements.enabled !== false,
         stickers: CONFIG.stickers.enabled !== false,
         autoSticker: CONFIG.stickers.autoSticker === true,
         guard: CONFIG.guard.enabled !== false,
