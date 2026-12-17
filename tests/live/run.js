@@ -253,13 +253,13 @@ function connect(wsUrl) {
     }
   };
 
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, timeoutMs = CDP_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const id = ++seq;
     const timer = setTimeout(() => {
       if (!pending.has(id)) return;
       pending.delete(id);
-      reject(new Error(`CDP ${method} timed out after ${CDP_TIMEOUT_MS / 1000}s`));
-    }, CDP_TIMEOUT_MS);
+      reject(new Error(`CDP ${method} timed out after ${timeoutMs / 1000}s`));
+    }, timeoutMs);
     pending.set(id, {
       resolve: (value) => { clearTimeout(timer); resolve(value); },
       reject: (error) => { clearTimeout(timer); reject(error); },
@@ -291,8 +291,8 @@ function connect(wsUrl) {
     ws.onopen = () => resolve({
       send,
       consoleLines,
-      async evaluate(expression, awaitPromise = false, userGesture = false) {
-        const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise, userGesture });
+      async evaluate(expression, awaitPromise = false, userGesture = false, timeoutMs = CDP_TIMEOUT_MS) {
+        const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise, userGesture }, timeoutMs);
         if (result.exceptionDetails) {
           throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
         }
@@ -9958,8 +9958,36 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       storageTypes: 'local_storage',
     });
 
-    tabA = await openTab(devtoolsPort, appUrl);
-    tabB = await openTab(devtoolsPort, appUrl);
+    // A background tab can stall Runtime.evaluate in a loaded CI runner.
+    // Each tab gets a short deadline, and on a timeout the tab is brought
+    // back to the front before the same read is retried. Only this two-tab
+    // block recovers: the hidden-tab checks must keep their hidden state.
+    const hardenTab = (tab) => {
+      const rawEvaluate = tab.evaluate;
+      tab.evaluate = async (expression, awaitPromise = false) => {
+        let lastError = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            if (attempt > 0) {
+              try { await tab.send('Page.bringToFront', {}, 5000); } catch { /* target closed */ }
+              await sleep(200);
+            }
+            return await rawEvaluate(expression, awaitPromise, false, 8000);
+          } catch (error) {
+            lastError = error;
+            if (!/timed out/.test(String(error && error.message))) throw error;
+          }
+        }
+        throw lastError;
+      };
+      return tab;
+    };
+    tabA = hardenTab(await openTab(devtoolsPort, appUrl));
+    tabB = hardenTab(await openTab(devtoolsPort, appUrl));
+    for (const tab of [tabA, tabB]) {
+      try { await tab.send('Page.bringToFront', {}, 5000); } catch { /* target closed */ }
+      await sleep(150);
+    }
 
     const roleRead = `(() => {
       const frame = document.querySelector('iframe');
