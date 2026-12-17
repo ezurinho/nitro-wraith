@@ -1,0 +1,192 @@
+  /* --------------------------------------------------------------------------
+   * Achievements rewards (round 76)
+   *
+   * /achievements lists every achievement with a "Claim" button when its reward
+   * is ready. The script claims them itself: one at a time, with a human pause
+   * between two claims, through the site's own button, and the same claim call
+   * the old site API exposed (GET /api/achievements/claim/id/<id> and the v2
+   * path, with the session bearer token) when the header login card or the
+   * profile link to the achievements page instead of showing a list.
+   *
+   * The pure helpers below never touch the DOM, so the unit suite runs them in
+   * Node against the real source. The queue worker (90-queue.js) and the panel
+   * (paintAchievementsLog) only read what these helpers return.
+   *
+   * Text is data, not markup: nothing here clicks a link, opens a page or
+   * touches a CAPTCHA. A challenge or captcha prompt on the page stops the run
+   * until the next full pause, exactly like the Mystery Box.
+   * -------------------------------------------------------------------------- */
+
+  // Headers a request that claims a reward carries. The site adds `player_token`
+  // as a bearer token and `x-uid` from its `sub` claim when the token exists;
+  // without one the cookie session still travels. Same shape as the Mystery
+  // Box call in 90-queue.js, minus the body (GET).
+  function achievementsHeaders(token) {
+    const headers = { accept: 'application/json, text/plain, */*' };
+    if (!token) return headers;
+    headers.Authorization = `Bearer ${token}`;
+    try {
+      const claims = jwtClaims(token);
+      if (claims && claims.sub) headers['x-uid'] = String(claims.sub);
+    } catch { /* unreadable token: the bearer alone is still sent */ }
+    return headers;
+  }
+
+  // A reward is a claim when the site marks the row "Claimed"/"Collected" or a
+  // disabled button; an achievement still in progress ("Locked", a progress
+  // bar below 100%, no button) is never claimed.
+  function achievementStateFromText(text) {
+    const t = String(text || '').toLowerCase();
+    if (/claimed|collected|already claimed/.test(t)) return 'claimed';
+    if (/locked|not earned|in progress|progress|still/i.test(t)) return 'locked';
+    return 'ready';
+  }
+
+  // Reads the current /achievements markup into plain rows. Every row needs an
+  // id (data-id / data-achievement-id / data-achievement / the id in the claim
+  // button's href) so the same achievement is never counted twice. Rows that
+  // carry no id fall back to the heading text as their key, which is enough for
+  // counting but never for a claim.
+  function achievementsFromDocument(root) {
+    const doc = root || document;
+    const rows = [];
+    const seen = new Set();
+
+    const idFrom = (node) => {
+      if (!node) return '';
+      const dataId = node.dataset && (node.dataset.achievementId || node.dataset.achievement || node.dataset.id);
+      if (dataId) return String(dataId).trim();
+      const link = node.querySelector ? node.querySelector('a[href*="/claim"], a[href*="achievement"]') : null;
+      if (link) {
+        const href = String(link.getAttribute('href') || '');
+        const idMatch = href.match(/claim\/id\/(\d+)/) || href.match(/achievements?\/(\d+)/) || href.match(/[?&]id=(\d+)/);
+        if (idMatch) return idMatch[1];
+      }
+      const attr = node.getAttribute ? (node.getAttribute('data-id') || node.getAttribute('data-achievement-id') || '') : '';
+      return String(attr || '').trim();
+    };
+
+    const cardSelectors = [
+      '[data-achievement-id]', '[data-achievement]', '[data-id].achievement',
+      '.achievement', '.achievement-card', '.achievement-row', '.achv', '.achv-row', '.achievement-item',
+    ];
+    let candidates = [];
+    for (const selector of cardSelectors) {
+      try {
+        const found = doc.querySelectorAll(selector);
+        if (found && found.length) candidates = candidates.concat(Array.from(found));
+      } catch { /* older DOM without matches */ }
+    }
+    // A row nested inside another row is the same achievement.
+    candidates = candidates.filter((node) => !candidates.some((other) => other !== node && other.contains && other.contains(node)));
+
+    for (const node of candidates) {
+      const text = normalize((node.textContent || '')).trim();
+      if (!text && !(node.querySelector && node.querySelector('button, a, [role="button"]'))) continue;
+      const id = idFrom(node);
+      const key = id || `t:${text.slice(0, 80)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const button = node.querySelector ? node.querySelector('button, a, [role="button"]') : null;
+      const label = normalize((button && button.textContent || '')).trim();
+      const disabled = Boolean(node.className && /locked|disabled|is-complete|claimed/i.test(String(node.className)));
+      let state = achievementStateFromText(`${text} ${label} ${node.className || ''}`);
+      if (disabled && state === 'ready') state = /claim/i.test(label) ? 'claimed' : 'locked';
+      if (!/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
+      rows.push({ id, text, label, state });
+    }
+    return rows;
+  }
+
+  // One summary object shared by the queue, the panel and the LOG line:
+  // claimed (done), left (claimable now), locked (not earned yet), total.
+  function achievementsSummary(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    let claimed = 0;
+    let left = 0;
+    let locked = 0;
+    for (const row of list) {
+      if (!row) continue;
+      if (row.state === 'claimed') claimed += 1;
+      else if (row.state === 'locked') locked += 1;
+      else left += 1;
+    }
+    return { total: claimed + left + locked, claimed, left, locked };
+  }
+
+  // A claim is only sent when the response says so. The v2 body may nest the
+  // result under `data` or `results`; a bare `{ success: true }` or
+  // `{ reward: true }` counts too. Anything else is a refusal, and a refusal is
+  // never counted or retried in a loop.
+  function achievementClaimAccepted(body, status) {
+    const code = Number(status) || 0;
+    if (code < 200 || code >= 300) return false;
+    if (!body || typeof body !== 'object') return code === 200 || code === 204;
+    const inner = body.data && typeof body.data === 'object' ? body.data : (body.results && typeof body.results === 'object' ? body.results : body);
+    if (inner.success === true || inner.reward === true || inner.claimed === true || inner.updated === true) return true;
+    if (inner.success === false || body.success === false) return false;
+    if (body.error || (inner && inner.error)) return false;
+    return true;
+  }
+
+  // Candidate URLs for one claim, most specific first. The v2 path is tried
+  // before the old one; the old `claim/id/<id>` shape is the one the 2018 API
+  // documentation names. The loop stops at the first 2xx.
+  function achievementClaimUrls(id, version) {
+    const key = encodeURIComponent(String(id == null ? '' : id));
+    if (!key) return [];
+    const legacy = [`/api/achievements/claim/id/${key}`, `/api/achievements/claim/${key}`];
+    const v2 = [`/api/v2/achievements/claim/${key}`, `/api/v2/achievements/claim/id/${key}`];
+    // version 1 asks for the legacy shape first; anything else tries v2 first.
+    return Number(version) === 1 ? [...legacy, ...v2] : [...v2, ...legacy];
+  }
+
+  // When the page has no claim buttons but has unclaimed rows with ids, the
+  // claim goes through the API instead (the same fallback the Mystery Box
+  // uses while racing). Returns null when there is nothing to claim by API.
+  function achievementApiTarget(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    for (const row of list) {
+      if (row && row.state === 'ready' && row.id) return row;
+    }
+    return null;
+  }
+
+  // One-line LOG row and panel text. Kept here so the unit test pins the exact
+  // wording: `achievements rewards: 3 claimed · 2 left · ready`.
+  function achievementsLine(summary, state) {
+    const s = summary || { claimed: 0, left: 0, locked: 0 };
+    const parts = [`${s.claimed || 0} claimed`, `${s.left || 0} left`];
+    if (s.locked) parts.push(`${s.locked} locked`);
+    parts.push(state || 'none');
+    return `achievements rewards: ${parts.join(' · ')}`;
+  }
+
+  // The human pause between two claims: drawn from CONFIG.achievements.gapMs
+  // and never below its floor, so a 0 configured value cannot turn the loop
+  // into a burst of requests.
+  function achievementsDelay(rng, range) {
+    const cfg = CONFIG.achievements || {};
+    const bounds = Array.isArray(range) ? range : (cfg.gapMs || [2500, 6500]);
+    const lo = Math.max(cfg.minGapMs || 2000, Number(bounds[0]) || 0);
+    const hi = Math.max(lo, Number(bounds[1]) || lo);
+    const pick = Math.random;
+    const r = typeof rng === 'function' ? rng() : pick();
+    const value = Math.round(lo + (hi - lo) * (Number.isFinite(r) ? r : 0.5));
+    return Math.min(30000, Math.max(cfg.minGapMs || 2000, value));
+  }
+
+  // The panel-facing view of the saved achievements state. Missing or older
+  // state is `off`/`none` instead of a guessed number.
+  function achievementsStatusText(view) {
+    if (!view || !view.enabled) return 'off';
+    if (view.state === 'running') return 'claiming';
+    if (view.state === 'limited') return `rate-limited, retry in ${view.retryMin || 1}m`;
+    if (view.state === 'signed-out' || view.state === 'login') return 'wait for sign in';
+    if (view.state === 'offline') return 'offline';
+    if (view.state === 'error') return 'last claim failed';
+    if (view.state === 'ready') return 'ready';
+    if (view.state === 'empty') return 'no unclaimed rewards';
+    if (view.state === 'done') return 'done';
+    return 'waiting';
+  }

@@ -330,3 +330,10 @@ the doctor text.
 2. In `points what-if`, leave both inputs empty to use the current race plan, or enter a custom WPM and accuracy. `100` and `98` show `147` with `custom · 100 wpm · 98%`, `+1 acc +1.5 pts · +1 wpm +0.5 pts · 1 acc ≈ 3.1 wpm` and `xp #1 730 = 480 base + 200 speed + 50 acc`; invalid or empty inputs fall back to the plan. Saved keys are `autoTyperScoreGoal`, `autoTyperScoreWpm` and `autoTyperScoreAcc`.
 3. Click a race row: the detail sheet lists `points` beside `accuracy` when the row carries both.
 4. `node tests/unit/score-whatif.test.js` covers the formula, goal math, what-if sensitivity, fallbacks, detail points and shipped wiring; `node tests/live/run.js` drives the goal input, plan/custom what-if, XP line and detail cell in headless Chrome. Renders at 1920, 1440 and 390 are `docs/renders/log-1920x1080-carbon.png`, `docs/renders/log-1440x900-carbon.png` and `docs/renders/log-390x844-carbon.png`.
+
+## Round 76 (8.14.306)
+
+1. Open Nitro Type signed in and go to `/achievements` with at least one earned reward still unclaimed. LOG shows the `Achievements rewards` card with the unclaimed count, the claimed count and a status line (`ready`, `no unclaimed rewards`, `waiting for sign in`, `rate-limited, retry in 15m`).
+2. With `Claim earned rewards` on, the script presses the first Claim button one time, waits 2.5-6.5 s, then the next; the card's `last` row shows the time and `#id`. `claim now` runs one look without waiting for the next scheduled look; it still respects the pause after a claim.
+3. Turn the switch off: the status reads `off`, nothing is claimed and the choice survives a reload (`autoTyperPrefs`).
+4. `node tests/unit/achievements.test.js` covers the summary, state text, accepted bodies, URL order, gap floor, headers and status text.

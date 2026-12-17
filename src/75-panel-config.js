@@ -32,6 +32,7 @@
       sound: sfxOn === true,
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
+      achievements: CONFIG.achievements.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
@@ -446,6 +447,7 @@
     const toggles = {
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
+      achievements: CONFIG.achievements.enabled !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
