@@ -719,7 +719,7 @@
   // with a count, the same shape as the target summary above.
   function historyErrorLine(rows, limit = 10) {
     const cap = Math.max(1, Math.min(50, Math.round(Number(limit) || 10)));
-    const list = (Array.isArray(rows) ? rows : [])
+        const list = (Array.isArray(rows) ? rows : [])
       .filter((row) => row && historyErrorsNumber(row) !== null)
       .slice(-cap);
     const empty = { races: 0, avg: 0, clean: 0, cleanPct: 0, worst: 0, text: '' };
@@ -747,6 +747,46 @@
       cleanPct,
       worst,
       text: `errors · ${parts.join(' · ')}`,
+    };
+  }
+
+  // Pace of the last saved races: mean WPM, mean accuracy and the best WPM of
+  // the window. Only rows with a real WPM take part; accuracy is averaged only
+  // where it was saved and sits in a sane range (0 < acc <= 100), so a race
+  // without accuracy never pulls the mean down. The window is the last `limit`
+  // measured races, the same shape as the target and error summaries above.
+  function historyPaceLine(rows, limit = 10) {
+    const cap = Math.max(1, Math.min(50, Math.round(Number(limit) || 10)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => historyWpmNumber(row) !== null)
+      .slice(-cap);
+    const empty = { races: 0, avgWpm: 0, avgAcc: null, best: 0, text: '' };
+    if (!list.length) return empty;
+    let sumWpm = 0;
+    let best = 0;
+    let sumAcc = 0;
+    let accCount = 0;
+    for (const row of list) {
+      const wpm = historyWpmNumber(row);
+      sumWpm += wpm;
+      if (wpm > best) best = wpm;
+      const acc = Number(row.acc);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) {
+        sumAcc += acc;
+        accCount += 1;
+      }
+    }
+    const avgWpm = Math.round(sumWpm / list.length);
+    const avgAcc = accCount ? Math.round(sumAcc / accCount) : null;
+    const parts = [`avg ${avgWpm} wpm`];
+    if (avgAcc !== null) parts.push(`${avgAcc}% acc`);
+    parts.push(`best ${Math.round(best)} wpm`);
+    return {
+      races: list.length,
+      avgWpm,
+      avgAcc,
+      best: Math.round(best),
+      text: `pace · ${parts.join(' · ')}`,
     };
   }
 

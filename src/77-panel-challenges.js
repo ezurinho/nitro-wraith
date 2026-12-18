@@ -413,6 +413,18 @@
         ? 'Errors in the last saved races: average errors per race, the share of races with zero errors and the worst race.'
         : 'No saved race has an error count yet.');
     }
+    if (panel.refs.paceLine) {
+      const pace = historyPaceLine(raceHistory);
+      setText(panel.refs.paceLine, pace.text);
+      setDisplay(panel.refs.paceLine, Boolean(pace.text));
+      setData(panel.refs.paceLine, 'races', String(pace.races));
+      setData(panel.refs.paceLine, 'avgWpm', String(pace.avgWpm));
+      setData(panel.refs.paceLine, 'avgAcc', pace.avgAcc === null ? '' : String(pace.avgAcc));
+      setData(panel.refs.paceLine, 'best', String(pace.best));
+      setTitle(panel.refs.paceLine, pace.text
+        ? 'Pace in the last saved races: mean WPM, mean accuracy and the best WPM of the window.'
+        : 'No saved race has a WPM value yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {

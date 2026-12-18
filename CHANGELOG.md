@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.21.0 — 2026-12-18
+
+- Pace line in the Last 7 days card (`historyPaceLine`, `[data-field="paceLine"]`): from the last ten saved races with a real WPM it names the mean WPM, the mean accuracy and the best WPM (`pace · avg 65 wpm · 97% acc · best 78 wpm`). Rows without a WPM stay out, accuracy outside 0–100 stays out, and a history with no measured race prints nothing.
+- `tests/unit/history-pace.test.js` adds 6 checks; the unit suite registers it.
+
 ## 8.20.0 — 2026-12-18
 
 - Errors line in the Last 7 days card (`historyErrorLine`, `[data-field="errorLine"]`): from the last ten saved races that carry an error count it names the average errors per race, the share of races with zero errors and the worst race (`errors · 1.8/race · 40% clean · worst 6`). Rows without a real count stay out and a history with no count prints nothing.

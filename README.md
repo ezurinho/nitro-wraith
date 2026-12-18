@@ -2,15 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.20.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.20.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.21.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.21.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.20.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.20.0)** · 2026-12-18
+**[8.21.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.21.0)** · 2026-12-18
 
-- Errors line in the Last 7 days card (`historyErrorLine`, `[data-field="errorLine"]`): from the last ten saved races that carry an error count it names the average errors per race, the share of races with zero errors and the worst race (`errors · 1.8/race · 40% clean · worst 6`). Rows without a real count stay out and a history with no count prints nothing.
-- `tests/unit/history-error.test.js` adds 5 checks; the unit suite registers it.
+- Pace line in the Last 7 days card (`historyPaceLine`, `[data-field="paceLine"]`): from the last ten saved races with a real WPM it names the mean WPM, the mean accuracy and the best WPM (`pace · avg 65 wpm · 97% acc · best 78 wpm`). Rows without a WPM stay out, accuracy outside 0–100 stays out, and a history with no measured race prints nothing.
+- `tests/unit/history-pace.test.js` adds 6 checks; the unit suite registers it.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
