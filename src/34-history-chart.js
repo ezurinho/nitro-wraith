@@ -712,6 +712,44 @@
     };
   }
 
+  // Errors in the saved races: the average errors per race, the share of clean
+  // races (zero errors) and the worst race of the window. Only rows that carry
+  // a real errors count take part; a trip where the count was never saved
+  // prints nothing instead of a fake zero. The window is the last `limit` rows
+  // with a count, the same shape as the target summary above.
+  function historyErrorLine(rows, limit = 10) {
+    const cap = Math.max(1, Math.min(50, Math.round(Number(limit) || 10)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && historyErrorsNumber(row) !== null)
+      .slice(-cap);
+    const empty = { races: 0, avg: 0, clean: 0, cleanPct: 0, worst: 0, text: '' };
+    if (!list.length) return empty;
+    let sum = 0;
+    let clean = 0;
+    let worst = 0;
+    for (const row of list) {
+      const value = historyErrorsNumber(row);
+      sum += value;
+      if (value === 0) clean += 1;
+      if (value > worst) worst = value;
+    }
+    const avg = Math.round((sum / list.length) * 10) / 10;
+    const cleanPct = Math.round((clean / list.length) * 100);
+    const parts = [
+      `${avg}/race`,
+      `${cleanPct}% clean`,
+      `worst ${worst}`,
+    ];
+    return {
+      races: list.length,
+      avg,
+      clean,
+      cleanPct,
+      worst,
+      text: `errors · ${parts.join(' · ')}`,
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a

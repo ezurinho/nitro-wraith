@@ -401,6 +401,18 @@
         ? 'Saved races to the next round race count and the next ten-WPM band of the all-time average.'
         : 'No saved race yet.');
     }
+    if (panel.refs.errorLine) {
+      const err = historyErrorLine(raceHistory);
+      setText(panel.refs.errorLine, err.text);
+      setDisplay(panel.refs.errorLine, Boolean(err.text));
+      setData(panel.refs.errorLine, 'races', String(err.races));
+      setData(panel.refs.errorLine, 'avg', String(err.avg));
+      setData(panel.refs.errorLine, 'clean', String(err.cleanPct));
+      setData(panel.refs.errorLine, 'worst', String(err.worst));
+      setTitle(panel.refs.errorLine, err.text
+        ? 'Errors in the last saved races: average errors per race, the share of races with zero errors and the worst race.'
+        : 'No saved race has an error count yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {

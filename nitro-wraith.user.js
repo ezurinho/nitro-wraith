@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.19.0
+// @version      8.20.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -888,7 +888,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.19.0';
+  const VERSION = '8.20.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8173,6 +8173,44 @@ All of this only aims at believable statistics. It is your call and your risk.
       nextWpm,
       wpmLeft,
       text: parts.length ? `next · ${parts.join(' · ')}` : '',
+    };
+  }
+
+  // Errors in the saved races: the average errors per race, the share of clean
+  // races (zero errors) and the worst race of the window. Only rows that carry
+  // a real errors count take part; a trip where the count was never saved
+  // prints nothing instead of a fake zero. The window is the last `limit` rows
+  // with a count, the same shape as the target summary above.
+  function historyErrorLine(rows, limit = 10) {
+    const cap = Math.max(1, Math.min(50, Math.round(Number(limit) || 10)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => row && historyErrorsNumber(row) !== null)
+      .slice(-cap);
+    const empty = { races: 0, avg: 0, clean: 0, cleanPct: 0, worst: 0, text: '' };
+    if (!list.length) return empty;
+    let sum = 0;
+    let clean = 0;
+    let worst = 0;
+    for (const row of list) {
+      const value = historyErrorsNumber(row);
+      sum += value;
+      if (value === 0) clean += 1;
+      if (value > worst) worst = value;
+    }
+    const avg = Math.round((sum / list.length) * 10) / 10;
+    const cleanPct = Math.round((clean / list.length) * 100);
+    const parts = [
+      `${avg}/race`,
+      `${cleanPct}% clean`,
+      `worst ${worst}`,
+    ];
+    return {
+      races: list.length,
+      avg,
+      clean,
+      cleanPct,
+      worst,
+      text: `errors · ${parts.join(' · ')}`,
     };
   }
 
@@ -17396,6 +17434,18 @@ function dayCurveAt(at = Date.now()) {
         ? 'Saved races to the next round race count and the next ten-WPM band of the all-time average.'
         : 'No saved race yet.');
     }
+    if (panel.refs.errorLine) {
+      const err = historyErrorLine(raceHistory);
+      setText(panel.refs.errorLine, err.text);
+      setDisplay(panel.refs.errorLine, Boolean(err.text));
+      setData(panel.refs.errorLine, 'races', String(err.races));
+      setData(panel.refs.errorLine, 'avg', String(err.avg));
+      setData(panel.refs.errorLine, 'clean', String(err.cleanPct));
+      setData(panel.refs.errorLine, 'worst', String(err.worst));
+      setTitle(panel.refs.errorLine, err.text
+        ? 'Errors in the last saved races: average errors per race, the share of races with zero errors and the worst race.'
+        : 'No saved race has an error count yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -20357,6 +20407,7 @@ function dayCurveAt(at = Date.now()) {
       clockLine: pick('[data-field="clockLine"]'),
       daysLine: pick('[data-field="daysLine"]'),
       milestoneLine: pick('[data-field="milestoneLine"]'),
+      errorLine: pick('[data-field="errorLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25650,6 +25701,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap clock-line" data-field="clockLine" role="status"></div>
                 <div class="week-recap days-line" data-field="daysLine" role="status"></div>
                 <div class="week-recap milestone-line" data-field="milestoneLine" role="status"></div>
+                <div class="week-recap error-line" data-field="errorLine" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>

@@ -648,6 +648,7 @@
                 <div class="week-recap clock-line" data-field="clockLine" role="status"></div>
                 <div class="week-recap days-line" data-field="daysLine" role="status"></div>
                 <div class="week-recap milestone-line" data-field="milestoneLine" role="status"></div>
+                <div class="week-recap error-line" data-field="errorLine" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>
