@@ -852,6 +852,12 @@
         .day-goal-bar { height: 4px; margin: 2px 0 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
         .day-goal-fill { display: block; width: 100%; height: 100%; border-radius: 2px; background: var(--acc); transform-origin: left center; transform: scaleX(0); transition: transform 180ms ease; }
         @media (prefers-reduced-motion: reduce) { .day-goal-line { animation: none; } .day-goal-fill { transition: none; } }
+        .day-chart { animation: pace-in 180ms ease both; }
+        .day-chart svg { display: block; width: 100%; height: 28px; margin: 2px 0 1px; }
+        .day-chart polyline { fill: none; stroke: var(--acc); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+        .day-chart span { font-size: 10px; color: var(--ink-3); }
+        .reward-log-line { color: var(--ink-3); animation: pace-in 180ms ease both; }
+        @media (prefers-reduced-motion: reduce) { .day-chart { animation: none; } .reward-log-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*

@@ -441,6 +441,38 @@
         ? 'Today\u2019s measured races against the daily goal: the goal is CONFIG.historyDayGoal.'
         : 'No saved race has a WPM value yet.');
     }
+    if (panel.refs.dailyChart) {
+      const chart = dailyWpmSeries(raceHistory);
+      const chartSig = chart.polyline + '|' + chart.text;
+      if (panel.dayChartSig !== chartSig) {
+        panel.dayChartSig = chartSig;
+        setDisplay(panel.refs.dailyChart, Boolean(chart.text));
+        if (chart.text) {
+          panel.refs.dailyChart.innerHTML = '<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">'
+            + '<polyline points="' + chart.polyline + '"></polyline></svg>'
+            + '<span>' + chart.text + '</span>';
+        } else {
+          panel.refs.dailyChart.textContent = '';
+        }
+        setData(panel.refs.dailyChart, 'measured', String(chart.measured));
+        setData(panel.refs.dailyChart, 'min', String(chart.min));
+        setData(panel.refs.dailyChart, 'max', String(chart.max));
+        setTitle(panel.refs.dailyChart, chart.text
+          ? 'Mean WPM of each local day over the last seven days; days without a measured race stay empty.'
+          : 'No measured race in the last seven days.');
+      }
+    }
+    if (panel.refs.rewardLog) {
+      const rewards = rewardsLogLine(achievementsLogRead());
+      setText(panel.refs.rewardLog, rewards.text);
+      setDisplay(panel.refs.rewardLog, Boolean(rewards.text));
+      setData(panel.refs.rewardLog, 'today', String(rewards.today));
+      setData(panel.refs.rewardLog, 'week', String(rewards.week));
+      setData(panel.refs.rewardLog, 'total', String(rewards.total));
+      setTitle(panel.refs.rewardLog, rewards.text
+        ? 'Achievement rewards claimed by the script: today, this week and the last claim time.'
+        : 'No achievement reward claimed on this browser yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {

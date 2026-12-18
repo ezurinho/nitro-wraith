@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.22.0
+// @version      8.23.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -889,7 +889,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.22.0';
+  const VERSION = '8.23.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -904,6 +904,14 @@ All of this only aims at believable statistics. It is your call and your risk.
   // as a fallback. It is checked every 5 min and when the tab returns; a
   // network failure does not erase a previous notice or block the race.
   const UPDATE_META_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js';
+  // The release API answers with Access-Control-Allow-Origin: *, so a page on
+  // nitrotype.com can read it. GitHub release-asset URLs and the Gist mirror
+  // do not send that header (the Gist is also stale), which is why the old
+  // check never saw a newer release from the browser.
+  const UPDATE_API_URL = 'https://api.github.com/repos/ezurinho/nitro-wraith/releases/latest';
+  // raw.githubusercontent.com sends CORS * and main carries the latest meta.
+  const UPDATE_RAW_META_URL = 'https://raw.githubusercontent.com/ezurinho/nitro-wraith/main/nitro-wraith.meta.js';
+  const UPDATE_RAW_DOWNLOAD_URL = 'https://raw.githubusercontent.com/ezurinho/nitro-wraith/main/nitro-wraith.user.js';
   const UPDATE_GIST_META_URL = 'https://gist.githubusercontent.com/ezurinho/88f8b25546f8bb0ea588291bab8ffa58/raw/nitro-wraith.meta.js';
   const UPDATE_DOWNLOAD_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js';
   const UPDATE_GIST_DOWNLOAD_URL = 'https://gist.githubusercontent.com/ezurinho/88f8b25546f8bb0ea588291bab8ffa58/raw/nitro-wraith.user.js';
@@ -937,8 +945,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     const result = String(resultVersion || '');
     if (!versionNewer(result, current)) return result;
     const previous = String(previousLatest || '');
-    if (via === 'gist' && versionNewer(previous, result)) return previous;
+    if (via !== 'github' && versionNewer(previous, result)) return previous;
     return result;
+  }
+
+  // Which mirror produced the notice decides where the download goes. Only the
+  // Gist and raw mirrors are alternatives; anything else uses the release.
+  function updateDownloadFor(info) {
+    if (info && info.via === 'gist') return UPDATE_GIST_DOWNLOAD_URL;
+    if (info && info.via === 'raw') return UPDATE_RAW_DOWNLOAD_URL;
+    return UPDATE_DOWNLOAD_URL;
+  }
+  function updateViaName(via) {
+    return via === 'gist' ? 'the Gist mirror' : via === 'raw' ? 'the raw mirror' : 'GitHub';
   }
 
   // Age of the last check, for the badge tooltip: a notice copied from a check
@@ -947,14 +966,14 @@ All of this only aims at believable statistics. It is your call and your risk.
   // mirror keeps a higher notice, the download button must still open the
   // primary release; the mirror may not have that version yet.
   function mergedUpdateVia(previous, keep, resultVia) {
-    const via = resultVia === 'github' ? 'github' : 'gist';
+    const via = resultVia === 'github' ? 'github' : resultVia === 'raw' ? 'raw' : 'gist';
     if (!previous || !previous.latest) return via;
     // Keep the old source only while the kept notice is higher than what this
     // check read: that is the lagging mirror case, and the download must open
     // the release that really has that version. A working fallback after the
     // primary failed is the gist, even when both read the same version.
     if (!versionNewer(keep, previous.latest)) {
-      return previous.via === 'github' ? 'github' : 'gist';
+      return previous.via === 'github' ? 'github' : previous.via === 'raw' ? 'raw' : 'gist';
     }
     return via;
   }
@@ -997,10 +1016,10 @@ All of this only aims at believable statistics. It is your call and your risk.
         status: Number(saved.status) || 0,
         error: saved.error ? String(saved.error) : null,
         latest: saved.latest ? String(saved.latest) : null,
-        via: saved.via === 'github' ? 'github' : 'gist',
+        via: saved.via === 'github' ? 'github' : saved.via === 'raw' ? 'raw' : 'gist',
         // The source of the last read, which can differ from `via` when a
         // higher notice from the primary release is kept over a fallback read.
-        readVia: saved.readVia === 'gist' ? 'gist' : 'github',
+        readVia: saved.readVia === 'gist' ? 'gist' : saved.readVia === 'raw' ? 'raw' : 'github',
         // A stamp from the future has no honest age; say it is due, not older.
         ageMs: future ? UPDATE_RECHECK_MS : Math.max(0, now - at),
         future,
@@ -1091,7 +1110,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const mins = Math.max(0, Math.round(state.ageMs / 60000));
     const age = state.future ? 'now' : mins < 1 ? 'now' : mins < 60 ? `${mins}m ago` : `${Math.round(mins / 60)}h ago`;
     const hasGood = Boolean(state.latest);
-    const source = state.via === 'gist' ? 'the Gist mirror' : 'GitHub';
+    const source = updateViaName(state.via);
     const clock = state.future
       ? ' The saved check is ahead of this clock, so it is due now.' : '';
     const summary = hasGood && versionNewer(state.latest, VERSION)
@@ -1154,7 +1173,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const badgeText = withVersion ? `update v${info.latest}` : 'update';
     if (textNode && textNode.textContent !== badgeText) textNode.textContent = badgeText;
     const seen = updateInfoCache.at ? ` Checked ${updateSeenText(Date.now() - updateInfoCache.at)}.` : '';
-    const source = info.via === 'gist' ? 'the Gist mirror' : 'GitHub';
+    const source = updateViaName(info.via);
     const title = `v${info.latest} is available; this copy is v${VERSION}.${seen} Click to download the new userscript from ${source}.`;
     if (node.title !== title) node.title = title;
     const label = `Update available: v${info.latest}. Download the new userscript.`;
@@ -1173,7 +1192,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     let timeout = 0;
     const fail = (status, error) => {
       const keep = previous && previous.latest ? previous.latest : '';
-      const via = previous && previous.via === 'github' ? 'github' : 'gist';
+      const via = previous && previous.via === 'github' ? 'github' : previous && previous.via === 'raw' ? 'raw' : 'gist';
       saveUpdateState({ at: Date.now(), latest: keep, status, error, via });
       paintUpdateHealth(true);
       paintUpdateBadge(panel.refs && panel.refs.update);
@@ -1215,15 +1234,54 @@ All of this only aims at believable statistics. It is your call and your risk.
         return { version: match[1], status: response.status || 200, via };
       };
 
-      // The release is the normal install path. If its CDN fails, the Gist
-      // keeps the same meta as a second source.
-      let result;
-      try {
-        result = await readMeta(UPDATE_META_URL, 'github');
-      } catch (firstError) {
-        if (firstError && firstError.name === 'AbortError') throw firstError;
-        result = await readMeta(UPDATE_GIST_META_URL, 'gist');
+      // The release API is the primary source: it is CORS-safe. raw main is
+      // CORS-safe and updated on every release too. The release asset and the
+      // Gist stay as last resorts (asset URLs lack CORS headers in a browser).
+      const readRelease = async (url, via) => {
+        const response = await fetch(url, {
+          cache: 'no-store',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          signal: controller ? controller.signal : undefined,
+        });
+        if (!response || !response.ok) {
+          const status = Number(response && response.status) || 0;
+          const error = new Error(`HTTP ${status}`);
+          error.updateStatus = status;
+          throw error;
+        }
+        const text = await response.text();
+        let release;
+        try { release = JSON.parse(String(text || '')); } catch { release = null; }
+        const version = String((release && release.tag_name) || '').replace(/^v/, '');
+        if (!release || !/^[\d.]+$/.test(version)) {
+          const error = new Error('release API has no tag');
+          error.updateStatus = response.status || 200;
+          throw error;
+        }
+        return {
+          version, status: response.status || 200, via,
+          body: typeof release.body === 'string' ? release.body : '',
+        };
+      };
+      const sources = [
+        () => readRelease(UPDATE_API_URL, 'github'),
+        () => readMeta(UPDATE_RAW_META_URL, 'raw'),
+        () => readMeta(UPDATE_META_URL, 'github'),
+        () => readMeta(UPDATE_GIST_META_URL, 'gist'),
+      ];
+      let result = null;
+      let lastError = null;
+      for (const read of sources) {
+        try {
+          result = await read();
+          break;
+        } catch (sourceError) {
+          if (sourceError && sourceError.name === 'AbortError') throw sourceError;
+          lastError = sourceError;
+        }
       }
+      if (!result) throw lastError || new Error('no update source answered');
 
       const keep = nextLatestVersion(
         previous && previous.latest,
@@ -1235,11 +1293,19 @@ All of this only aims at believable statistics. It is your call and your risk.
       // kept version. A higher notice kept from the primary release stays on
       // the primary source, because the mirror may not have that version yet.
       const via = mergedUpdateVia(previous, keep, result.via);
-      saveUpdateState({
+      const nextState = {
         at: Date.now(), latest: keep, status: result.status, error: null, via,
         readVia: result.via,
-      });
-      if (versionNewer(keep, VERSION)
+      };
+      // The release API body already carries the short changelog: keep it and
+      // skip the second API call (which could hit the rate limit on its own).
+      const bodyNote = result.via === 'github' ? releaseNoteLine(result.body) : '';
+      if (versionNewer(keep, VERSION) && bodyNote) {
+        nextState.notes = bodyNote;
+        nextState.notesVersion = keep;
+      }
+      saveUpdateState(nextState);
+      if (versionNewer(keep, VERSION) && !nextState.notes
         && (!previous || previous.notesVersion !== keep)) {
         void fetchReleaseNotes(keep);
       }
@@ -1260,7 +1326,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       paintUpdateBadge(garageUpdateNode, true);
       paintUpdateBadge(garageCompactUpdateNode, false, true);
       if (previous && previous.error) {
-        log(`Update check recovered: latest meta v${result.version}${result.via === 'gist' ? ' (fallback mirror)' : ''}.`);
+        log(`Update check recovered: latest meta v${result.version}${result.via === 'gist' || result.via === 'raw' ? ' (fallback mirror)' : ''}.`);
       }
       maybeArmAutoUpdate();
       paintAutoUpdate(true);
@@ -1281,7 +1347,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const info = updateInfo();
     // If the release CDN failed and the notice came from the mirror, the
     // download uses the Gist: the user is not sent to a dead endpoint.
-    const url = info && info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
+    const url = updateDownloadFor(info);
     try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
   }
 
@@ -1354,7 +1420,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   function installUpdate() {
     const info = updateInfo();
     if (!info) return null;
-    const url = info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
+    const url = updateDownloadFor(info);
     try {
       window.__ntaAutoUpdateLast = { url, version: info.latest, at: Date.now() };
     } catch { /* no access */ }
@@ -1419,7 +1485,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       paintAutoUpdate(true);
       return autoUpdateState();
     }
-    const url = info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
+    const url = updateDownloadFor(info);
     autoUpdateArm = { at: Date.now() + UPDATE_AUTO_DELAY_MS, url };
     if (!autoUpdateTickTimer) {
       autoUpdateTickTimer = setInterval(() => autoUpdateTick(), 1000);
@@ -8283,6 +8349,94 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { races, goal, day, pct, met, text };
   }
 
+  // WPM per local day for the Last 7 days card: the mean of each day with at
+  // least one measured race, oldest first, and the SVG polyline points on a
+  // 0-100 x 0-28 box. A day without a measured race stays a gap, never a zero.
+  function dailyWpmSeries(rows, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now());
+    const days = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      days.push(keyOf(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i)));
+    }
+    const sum = {};
+    const count = {};
+    for (const row of (Array.isArray(rows) ? rows : [])) {
+      const wpm = historyWpmNumber(row);
+      const stamp = Number(row && row.at);
+      if (wpm === null || !Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      const key = keyOf(new Date(stamp));
+      if (days.indexOf(key) < 0) continue;
+      sum[key] = (sum[key] || 0) + wpm;
+      count[key] = (count[key] || 0) + 1;
+    }
+    const points = days.map((day) => (count[day]
+      ? { day, wpm: Math.round(sum[day] / count[day]), races: count[day] }
+      : { day, wpm: null, races: 0 }));
+    const values = points.filter((p) => p.wpm !== null).map((p) => p.wpm);
+    if (!values.length) {
+      return { points, days: 7, measured: 0, min: 0, max: 0, polyline: '', text: '' };
+    }
+    const min = Math.min.apply(null, values);
+    const max = Math.max.apply(null, values);
+    const span = Math.max(1, max - min);
+    const coords = [];
+    let segment = [];
+    const flush = () => {
+      if (segment.length === 1) coords.push(segment[0]);
+      if (segment.length > 1) coords.push(segment.join(' '));
+      segment = [];
+    };
+    points.forEach((point, index) => {
+      if (point.wpm === null) { flush(); return; }
+      const x = Math.round((index / 6) * 1000) / 10;
+      const y = Math.round((26 - ((point.wpm - min) / span) * 22) * 10) / 10;
+      segment.push(`${x},${y}`);
+    });
+    flush();
+    return {
+      points, days: 7, measured: values.length, min, max,
+      polyline: coords.join(' '),
+      text: `wpm by day \u00b7 low ${min} \u00b7 high ${max}`,
+    };
+  }
+
+  // Rewards claimed by the queue worker, read from the saved claim log
+  // (`ntQueue:achLog`: an array of { at, id }). Counts the local day, the
+  // current week (today and the six days before) and the whole saved log.
+  function rewardsLogLine(log, at = Date.now()) {
+    const now = Number.isFinite(Number(at)) ? Number(at) : Date.now();
+    const list = (Array.isArray(log) ? log : [])
+      .filter((row) => row && Number.isFinite(Number(row.at)) && Number(row.at) > 0 && Number(row.at) <= now + 60000);
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const today = keyOf(new Date(now));
+    const weekKeys = [];
+    const base = new Date(now);
+    for (let i = 0; i < 7; i += 1) {
+      weekKeys.push(keyOf(new Date(base.getFullYear(), base.getMonth(), base.getDate() - i)));
+    }
+    let todayCount = 0;
+    let weekCount = 0;
+    let lastAt = 0;
+    for (const row of list) {
+      const stamp = Number(row.at);
+      const key = keyOf(new Date(stamp));
+      if (key === today) todayCount += 1;
+      if (weekKeys.indexOf(key) >= 0) weekCount += 1;
+      if (stamp > lastAt) lastAt = stamp;
+    }
+    const empty = { today: 0, week: 0, total: 0, lastAt: 0, last: '', text: '' };
+    if (!list.length) return empty;
+    const lastDate = new Date(lastAt);
+    const last = `${pad(lastDate.getHours())}:${pad(lastDate.getMinutes())}`;
+    return {
+      today: todayCount, week: weekCount, total: list.length, lastAt, last,
+      text: `rewards \u00b7 ${todayCount} today \u00b7 ${weekCount} this week \u00b7 last ${last}`,
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a
@@ -9550,6 +9704,34 @@ function dayCurveAt(at = Date.now()) {
     const r = typeof rng === 'function' ? rng() : pick();
     const value = Math.round(lo + (hi - lo) * (Number.isFinite(r) ? r : 0.5));
     return Math.min(30000, Math.max(cfg.minGapMs || 2000, value));
+  }
+
+  //
+  // Rewards claim log: one small entry { at, id } per claimed reward, newest
+  // last, capped at 60 rows. It lives next to the queue state under its own
+  // key so a state rewrite never drops the history.
+  const ACH_LOG_KEY = 'ntQueue:achLog';
+  function achievementsLogAppend(id, at, cap = 60) {
+    let list = [];
+    try {
+      const raw = localStorage.getItem(ACH_LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) list = parsed;
+    } catch { list = []; }
+    const stamp = Number.isFinite(Number(at)) ? Number(at) : Date.now();
+    list = list.filter((row) => row && Number(row.at) > 0)
+      .concat([{ at: stamp, id: id == null ? null : String(id) }]);
+    const limit = Math.max(1, Math.min(200, Math.round(Number(cap) || 60)));
+    if (list.length > limit) list = list.slice(-limit);
+    try { localStorage.setItem(ACH_LOG_KEY, JSON.stringify(list)); } catch { /* storage blocked */ }
+    return list;
+  }
+  function achievementsLogRead() {
+    try {
+      const raw = localStorage.getItem(ACH_LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
   }
 
   // The panel-facing view of the saved achievements state. Missing or older
@@ -17543,6 +17725,38 @@ function dayCurveAt(at = Date.now()) {
         ? 'Today\u2019s measured races against the daily goal: the goal is CONFIG.historyDayGoal.'
         : 'No saved race has a WPM value yet.');
     }
+    if (panel.refs.dailyChart) {
+      const chart = dailyWpmSeries(raceHistory);
+      const chartSig = chart.polyline + '|' + chart.text;
+      if (panel.dayChartSig !== chartSig) {
+        panel.dayChartSig = chartSig;
+        setDisplay(panel.refs.dailyChart, Boolean(chart.text));
+        if (chart.text) {
+          panel.refs.dailyChart.innerHTML = '<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">'
+            + '<polyline points="' + chart.polyline + '"></polyline></svg>'
+            + '<span>' + chart.text + '</span>';
+        } else {
+          panel.refs.dailyChart.textContent = '';
+        }
+        setData(panel.refs.dailyChart, 'measured', String(chart.measured));
+        setData(panel.refs.dailyChart, 'min', String(chart.min));
+        setData(panel.refs.dailyChart, 'max', String(chart.max));
+        setTitle(panel.refs.dailyChart, chart.text
+          ? 'Mean WPM of each local day over the last seven days; days without a measured race stay empty.'
+          : 'No measured race in the last seven days.');
+      }
+    }
+    if (panel.refs.rewardLog) {
+      const rewards = rewardsLogLine(achievementsLogRead());
+      setText(panel.refs.rewardLog, rewards.text);
+      setDisplay(panel.refs.rewardLog, Boolean(rewards.text));
+      setData(panel.refs.rewardLog, 'today', String(rewards.today));
+      setData(panel.refs.rewardLog, 'week', String(rewards.week));
+      setData(panel.refs.rewardLog, 'total', String(rewards.total));
+      setTitle(panel.refs.rewardLog, rewards.text
+        ? 'Achievement rewards claimed by the script: today, this week and the last claim time.'
+        : 'No achievement reward claimed on this browser yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -19203,6 +19417,12 @@ function dayCurveAt(at = Date.now()) {
         .day-goal-bar { height: 4px; margin: 2px 0 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
         .day-goal-fill { display: block; width: 100%; height: 100%; border-radius: 2px; background: var(--acc); transform-origin: left center; transform: scaleX(0); transition: transform 180ms ease; }
         @media (prefers-reduced-motion: reduce) { .day-goal-line { animation: none; } .day-goal-fill { transition: none; } }
+        .day-chart { animation: pace-in 180ms ease both; }
+        .day-chart svg { display: block; width: 100%; height: 28px; margin: 2px 0 1px; }
+        .day-chart polyline { fill: none; stroke: var(--acc); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+        .day-chart span { font-size: 10px; color: var(--ink-3); }
+        .reward-log-line { color: var(--ink-3); animation: pace-in 180ms ease both; }
+        @media (prefers-reduced-motion: reduce) { .day-chart { animation: none; } .reward-log-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -20516,6 +20736,8 @@ function dayCurveAt(at = Date.now()) {
       dailyGoal: pick('[data-field="dailyGoal"]'),
       dailyGoalBar: pick('[data-field="dailyGoalBar"]'),
       dailyGoalFill: pick('[data-field="dailyGoalFill"]'),
+      dailyChart: pick('[data-field="dailyChart"]'),
+      rewardLog: pick('[data-field="rewardLog"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25813,6 +26035,8 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap pace-line" data-field="paceLine" role="status"></div>
                 <div class="day-goal-bar" data-field="dailyGoalBar" aria-hidden="true"><span class="day-goal-fill" data-field="dailyGoalFill"></span></div>
                 <div class="week-recap day-goal-line" data-field="dailyGoal" role="status"></div>
+                <div class="week-recap day-chart" data-field="dailyChart" role="img" aria-label="WPM per day, last seven days"></div>
+                <div class="week-recap reward-log-line" data-field="rewardLog" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>
@@ -27947,6 +28171,7 @@ function garagePanelHtml(panelTheme) {
               retryAt: Date.now() + cfg.gapMs[0],
               todayKey: todayKey(), todayCount: achievementsToday(now, todayKey()) + 1,
             });
+            achievementsLogAppend(target.id, view.lastAt);
             queueLog(view.line);
           }).catch(() => { /* the next look recounts */ });
           boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
@@ -27971,6 +28196,7 @@ function garagePanelHtml(panelTheme) {
             todayKey: todayKey(), todayCount: achievementsToday(achRead(), todayKey()) + 1,
           });
           boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          achievementsLogAppend(apiTarget.id, view.lastAt);
           queueLog(`${view.line} (api ${outcome.status})`);
           return view;
         }

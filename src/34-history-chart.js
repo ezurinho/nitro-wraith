@@ -818,6 +818,94 @@
     return { races, goal, day, pct, met, text };
   }
 
+  // WPM per local day for the Last 7 days card: the mean of each day with at
+  // least one measured race, oldest first, and the SVG polyline points on a
+  // 0-100 x 0-28 box. A day without a measured race stays a gap, never a zero.
+  function dailyWpmSeries(rows, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now());
+    const days = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      days.push(keyOf(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i)));
+    }
+    const sum = {};
+    const count = {};
+    for (const row of (Array.isArray(rows) ? rows : [])) {
+      const wpm = historyWpmNumber(row);
+      const stamp = Number(row && row.at);
+      if (wpm === null || !Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      const key = keyOf(new Date(stamp));
+      if (days.indexOf(key) < 0) continue;
+      sum[key] = (sum[key] || 0) + wpm;
+      count[key] = (count[key] || 0) + 1;
+    }
+    const points = days.map((day) => (count[day]
+      ? { day, wpm: Math.round(sum[day] / count[day]), races: count[day] }
+      : { day, wpm: null, races: 0 }));
+    const values = points.filter((p) => p.wpm !== null).map((p) => p.wpm);
+    if (!values.length) {
+      return { points, days: 7, measured: 0, min: 0, max: 0, polyline: '', text: '' };
+    }
+    const min = Math.min.apply(null, values);
+    const max = Math.max.apply(null, values);
+    const span = Math.max(1, max - min);
+    const coords = [];
+    let segment = [];
+    const flush = () => {
+      if (segment.length === 1) coords.push(segment[0]);
+      if (segment.length > 1) coords.push(segment.join(' '));
+      segment = [];
+    };
+    points.forEach((point, index) => {
+      if (point.wpm === null) { flush(); return; }
+      const x = Math.round((index / 6) * 1000) / 10;
+      const y = Math.round((26 - ((point.wpm - min) / span) * 22) * 10) / 10;
+      segment.push(`${x},${y}`);
+    });
+    flush();
+    return {
+      points, days: 7, measured: values.length, min, max,
+      polyline: coords.join(' '),
+      text: `wpm by day \u00b7 low ${min} \u00b7 high ${max}`,
+    };
+  }
+
+  // Rewards claimed by the queue worker, read from the saved claim log
+  // (`ntQueue:achLog`: an array of { at, id }). Counts the local day, the
+  // current week (today and the six days before) and the whole saved log.
+  function rewardsLogLine(log, at = Date.now()) {
+    const now = Number.isFinite(Number(at)) ? Number(at) : Date.now();
+    const list = (Array.isArray(log) ? log : [])
+      .filter((row) => row && Number.isFinite(Number(row.at)) && Number(row.at) > 0 && Number(row.at) <= now + 60000);
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const today = keyOf(new Date(now));
+    const weekKeys = [];
+    const base = new Date(now);
+    for (let i = 0; i < 7; i += 1) {
+      weekKeys.push(keyOf(new Date(base.getFullYear(), base.getMonth(), base.getDate() - i)));
+    }
+    let todayCount = 0;
+    let weekCount = 0;
+    let lastAt = 0;
+    for (const row of list) {
+      const stamp = Number(row.at);
+      const key = keyOf(new Date(stamp));
+      if (key === today) todayCount += 1;
+      if (weekKeys.indexOf(key) >= 0) weekCount += 1;
+      if (stamp > lastAt) lastAt = stamp;
+    }
+    const empty = { today: 0, week: 0, total: 0, lastAt: 0, last: '', text: '' };
+    if (!list.length) return empty;
+    const lastDate = new Date(lastAt);
+    const last = `${pad(lastDate.getHours())}:${pad(lastDate.getMinutes())}`;
+    return {
+      today: todayCount, week: weekCount, total: list.length, lastAt, last,
+      text: `rewards \u00b7 ${todayCount} today \u00b7 ${weekCount} this week \u00b7 last ${last}`,
+    };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a

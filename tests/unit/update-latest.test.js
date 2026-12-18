@@ -26,9 +26,28 @@ const sandbox = {
 const cfg = loadFragment(
   '10-config.js',
   ['versionNewer', 'nextLatestVersion', 'mergedUpdateVia', 'updateSeenText',
-    'nextCheckText', 'updateDue', 'updateState'],
+    'nextCheckText', 'updateDue', 'updateState', 'updateDownloadFor', 'updateViaName'],
   sandbox,
 );
+
+test('the release API is the primary source and raw main is the CORS-safe fallback', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'src', '10-config.js'), 'utf8');
+  assert.match(source, /UPDATE_API_URL = 'https:\/\/api\.github\.com\/repos\/ezurinho\/nitro-wraith\/releases\/latest'/);
+  assert.match(source, /UPDATE_RAW_META_URL = 'https:\/\/raw\.githubusercontent\.com\/ezurinho\/nitro-wraith\/main\/nitro-wraith\.meta\.js'/);
+  const api = source.indexOf("readRelease(UPDATE_API_URL, 'github')");
+  const raw = source.indexOf("readMeta(UPDATE_RAW_META_URL, 'raw')");
+  assert.ok(api > 0 && raw > api, 'API first, raw fallback second');
+});
+
+test('each notice source downloads from its own mirror', () => {
+  assert.match(cfg.updateDownloadFor({ via: 'github' }), /releases\/latest\/download\/nitro-wraith\.user\.js$/);
+  assert.match(cfg.updateDownloadFor({ via: 'raw' }), /raw\.githubusercontent\.com\/ezurinho\/nitro-wraith\/main\/nitro-wraith\.user\.js$/);
+  assert.match(cfg.updateDownloadFor({ via: 'gist' }), /gist\.githubusercontent\.com/);
+  assert.equal(cfg.updateDownloadFor(null), cfg.updateDownloadFor({ via: 'github' }));
+  assert.equal(cfg.updateViaName('github'), 'GitHub');
+  assert.equal(cfg.updateViaName('raw'), 'the raw mirror');
+  assert.equal(cfg.updateViaName('gist'), 'the Gist mirror');
+});
 
 test('a primary check replaces a higher stale notice', () => {
   assert.equal(cfg.nextLatestVersion('8.14.300', '8.14.267', 'github', '8.14.266'), '8.14.267');

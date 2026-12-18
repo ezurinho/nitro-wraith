@@ -56,6 +56,7 @@ for (const file of [
   'milestone-1920x1080-carbon.png', 'milestone-1440x900-carbon.png', 'milestone-390x844-carbon.png',
   'pace-1920x1080-carbon.png', 'pace-1440x900-carbon.png', 'pace-390x844-carbon.png',
   'goal-1920x1080-carbon.png', 'goal-1440x900-carbon.png', 'goal-390x844-carbon.png',
+  'chart-1920x1080-carbon.png', 'chart-1440x900-carbon.png', 'chart-390x844-carbon.png',
 ]) {
   const p = path.join(OUT_DIR, file);
   if (!fs.existsSync(p) || fs.statSync(p).size < 4096) {

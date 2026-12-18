@@ -901,6 +901,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && updateDownload.endsWith('/releases/latest/download/nitro-wraith.user.js')
       && /^https:\/\/gist\.githubusercontent\.com\/[^/]+\/[0-9a-f]+\/raw\/nitro-wraith\.user\.js$/.test(gistMirror),
     { updateDownload, downloadURL, gistMirror });
+  const apiUrl = (scriptText.match(/const UPDATE_API_URL = '([^']+)'/) || [])[1] || '';
+  const rawMeta = (scriptText.match(/const UPDATE_RAW_META_URL = '([^']+)'/) || [])[1] || '';
+  check('the update check reads the CORS-safe GitHub API first with raw main as fallback',
+    apiUrl === 'https://api.github.com/repos/ezurinho/nitro-wraith/releases/latest'
+      && rawMeta === 'https://raw.githubusercontent.com/ezurinho/nitro-wraith/main/nitro-wraith.meta.js'
+      && /readRelease\(UPDATE_API_URL, 'github'\)[\s\S]{0,160}readMeta\(UPDATE_RAW_META_URL, 'raw'\)/.test(scriptText)
+      && /tag_name/.test(scriptText),
+    { apiUrl, rawMeta });
 
   // A 404 is no longer saved as "no news": it leaves status and error visible,
   // and a subsequent good response clears them. The fetch replaces itself
@@ -1012,7 +1020,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && updateHealth.fallbackState.status === 200
       && updateHealth.fallbackState.error === null
       && updateHealth.fallbackState.latest === scriptVersion
-      && updateHealth.fallbackState.readVia === 'gist',
+      && (updateHealth.fallbackState.readVia === 'gist' || updateHealth.fallbackState.readVia === 'raw'),
     updateHealth);
   check('results-page failure falls back to the garage before stopping',
     scriptText.includes("notifyTopNeedGarage('the results page would not open another race')")
