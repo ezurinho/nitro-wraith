@@ -98,6 +98,13 @@
     return rows;
   }
 
+  // Claims made today (local date): the saved view keeps the date and the
+  // count, so a new day starts at zero without a reset pass.
+  function achievementsToday(view, dayKey) {
+    if (!view || view.todayKey !== dayKey) return 0;
+    return Number(view.todayCount) > 0 ? Number(view.todayCount) : 0;
+  }
+
   // One summary object shared by the queue, the panel and the LOG line:
   // claimed (done), left (claimable now), locked (not earned yet), total.
   function achievementsSummary(rows) {

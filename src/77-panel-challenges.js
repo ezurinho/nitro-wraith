@@ -207,7 +207,8 @@
     } catch { view = null; }
     const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
     const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
-      view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt]);
+      view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt,
+      view && view.todayKey, view && view.todayCount]);
     if (panel.achSig === sig) return;
     panel.achSig = sig;
     const state = view && typeof view === 'object' ? { ...view, enabled: on } : { enabled: on, state: 'waiting' };
@@ -218,6 +219,9 @@
     }
     if (panel.refs.achClaimed) {
       setText(panel.refs.achClaimed, view ? `${view.claimed || 0}` : '—');
+    }
+    if (panel.refs.achToday) {
+      setText(panel.refs.achToday, view ? String(achievementsToday(view, todayKey())) : '—');
     }
     if (panel.refs.achLast) {
       const last = view && view.lastAt
@@ -355,11 +359,9 @@
       const records = personalRecords(raceHistory, week);
       setText(panel.refs.recordsLine, records.text);
       setDisplay(panel.refs.recordsLine, Boolean(records.text));
-      if (panel.refs.recordsLine.dataset) {
-        panel.refs.recordsLine.dataset.streak = String(records.streak);
-        panel.refs.recordsLine.dataset.bestWpm = records.bestWpm === null ? '' : String(records.bestWpm);
-        panel.refs.recordsLine.dataset.bestAcc = records.bestAcc === null ? '' : String(records.bestAcc);
-      }
+      setData(panel.refs.recordsLine, 'streak', String(records.streak));
+      setData(panel.refs.recordsLine, 'bestWpm', records.bestWpm === null ? '' : String(records.bestWpm));
+      setData(panel.refs.recordsLine, 'bestAcc', records.bestAcc === null ? '' : String(records.bestAcc));
       setTitle(panel.refs.recordsLine, records.text
         ? `Saved history records: fastest WPM, cleanest accuracy, shortest raced time and the current day streak.`
         : 'No saved race yet.');
@@ -368,12 +370,10 @@
       const clock = historyClock(raceHistory);
       setText(panel.refs.clockLine, clock.text);
       setDisplay(panel.refs.clockLine, Boolean(clock.text));
-      if (panel.refs.clockLine.dataset) {
-        panel.refs.clockLine.dataset.peakHour = clock.peakHourCount >= 2 ? String(clock.peakHour) : '';
-        panel.refs.clockLine.dataset.peakHourCount = String(clock.peakHourCount);
-        panel.refs.clockLine.dataset.bestWeekday = clock.bestWeekday;
-        panel.refs.clockLine.dataset.fastestWeekday = clock.fastestWeekday;
-      }
+      setData(panel.refs.clockLine, 'peakHour', clock.peakHourCount >= 2 ? String(clock.peakHour) : '');
+      setData(panel.refs.clockLine, 'peakHourCount', String(clock.peakHourCount));
+      setData(panel.refs.clockLine, 'bestWeekday', clock.bestWeekday);
+      setData(panel.refs.clockLine, 'fastestWeekday', clock.fastestWeekday);
       setTitle(panel.refs.clockLine, clock.text
         ? 'Saved races by local clock: the busiest hour, the weekday with the most races and the weekday with the highest average WPM.'
         : 'No dated race yet.');
@@ -382,11 +382,9 @@
       const daysInfo = historyDays(raceHistory);
       setText(panel.refs.daysLine, daysInfo.text);
       setDisplay(panel.refs.daysLine, Boolean(daysInfo.text));
-      if (panel.refs.daysLine.dataset) {
-        panel.refs.daysLine.dataset.days = String(daysInfo.days);
-        panel.refs.daysLine.dataset.streak = String(daysInfo.streak);
-        panel.refs.daysLine.dataset.lastDay = daysInfo.lastDay;
-      }
+      setData(panel.refs.daysLine, 'days', String(daysInfo.days));
+      setData(panel.refs.daysLine, 'streak', String(daysInfo.streak));
+      setData(panel.refs.daysLine, 'lastDay', daysInfo.lastDay);
       setTitle(panel.refs.daysLine, daysInfo.text
         ? 'Saved races in the last seven local days: days with a race, the longest run of days in a row and the most recent day.'
         : 'No dated race in the last seven days.');
@@ -395,12 +393,10 @@
       const step = historyMilestone(raceHistory);
       setText(panel.refs.milestoneLine, step.text);
       setDisplay(panel.refs.milestoneLine, Boolean(step.text));
-      if (panel.refs.milestoneLine.dataset) {
-        panel.refs.milestoneLine.dataset.races = String(step.races);
-        panel.refs.milestoneLine.dataset.racesLeft = step.racesLeft === null ? '' : String(step.racesLeft);
-        panel.refs.milestoneLine.dataset.nextRaces = step.nextRaces === null ? '' : String(step.nextRaces);
-        panel.refs.milestoneLine.dataset.nextWpm = String(step.nextWpm);
-      }
+      setData(panel.refs.milestoneLine, 'races', String(step.races));
+      setData(panel.refs.milestoneLine, 'racesLeft', step.racesLeft === null ? '' : String(step.racesLeft));
+      setData(panel.refs.milestoneLine, 'nextRaces', step.nextRaces === null ? '' : String(step.nextRaces));
+      setData(panel.refs.milestoneLine, 'nextWpm', String(step.nextWpm));
       setTitle(panel.refs.milestoneLine, step.text
         ? 'Saved races to the next round race count and the next ten-WPM band of the all-time average.'
         : 'No saved race yet.');

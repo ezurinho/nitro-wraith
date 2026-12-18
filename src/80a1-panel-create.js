@@ -314,6 +314,7 @@
     // against the real tab order, not against any saved string.
     const savedTab = disk.get(KEYS.panelTab);
     showTab(TAB_ORDER.includes(savedTab) ? savedTab : 'stats');
+    applyUiMode(disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple', { persist: false });
 
     // The panel exists from here on: the state owner may repaint it.
     panelReady = true;

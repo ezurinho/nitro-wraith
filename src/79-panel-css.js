@@ -452,6 +452,23 @@
         .ghlink:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
         .ghlink[hidden] { display: none !important; }
         .ghlink svg { width: 10px; height: 10px; display: block; }
+        /* Simple / Advanced: the header chip names the current mode. Simple hides
+           the rail and the extra cards; Advanced opens every tab and control. */
+        .uimode { flex: none; display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 800 9px/1 var(--font-ui); letter-spacing: .08em; text-transform: lowercase; cursor: pointer; }
+        .uimode:hover { color: var(--ink); background: color-mix(in srgb, var(--acc) 20%, transparent); border-color: var(--acc); }
+        .uimode:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+        .panel[data-ui="advanced"] .uimode { color: var(--acc); border-color: var(--acc); }
+        .panel[data-ui="simple"] .rail { display: none; }
+        .panel[data-ui="simple"] .actions .gear { display: none; }
+        .panel[data-ui="simple"] .v-tune,
+        .panel[data-ui="simple"] .v-log,
+        .panel[data-ui="simple"] .v-info { display: none !important; }
+        .panel[data-ui="simple"] .v-stats .recap-card,
+        .panel[data-ui="simple"] .v-stats .form-strip,
+        .panel[data-ui="simple"] .v-stats .hist-swing,
+        .panel[data-ui="simple"] .v-stats .race-strip { display: none; }
+        .panel.ui-swap .views { animation: nt-ui-swap .18s ease both; }
+        @keyframes nt-ui-swap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
         .who i { width: 5px; height: 5px; border-radius: 50%; background: var(--acc);  }
         .iconbtn { all: unset; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; cursor: pointer; color: var(--dim); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); transition: color .15s ease, background .15s ease, border-color .15s ease, transform .12s ease; }
         .iconbtn:hover { color: var(--acc-2); background: var(--acc-dim); border-color: var(--line-strong); }
@@ -1363,6 +1380,7 @@
           .head .who,
           .head .sub { display: none; }
           .head .ghlink { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; }
+          .head .uimode { display: none; }
           .head .ghlink span { display: none; }
           .title { font-size: 11px; letter-spacing: .08em; }
           .chips-row { flex: none; flex-wrap: wrap; row-gap: 5px; padding: 0 8px 7px; }

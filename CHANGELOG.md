@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.19.0 — 2026-12-18
+
+- Simple / Advanced view mode: a visible `simple`/`advanced` chip in the header (`data-field="uiMode"`, `applyUiMode`, `cycleUiMode`). Simple is the default: the Live view with the essentials (on/off, target, today's races, status), the rail, the gear and the other views hidden. Advanced opens every tab and card. The choice is saved in `autoTyperUiMode` and restored on load; the swap rises in 180 ms (opacity and translateY, off under reduced motion).
+- Achievements rewards card: a `today` row (`[data-field="achToday"]`, `achievementsToday`) counts the rewards claimed today (local date); the claim paths keep the date and the count in the saved state.
+- `tests/unit/panel-mode.test.js` adds 3 checks; the live harness proves the simple default, the toggle and the saved choice at boot.
+- Renders: `advanced-{1920x1080,1440x900,1366x768,390x844}-carbon.png` show the Advanced view; the `page-*` renders show the Simple default.
+
 ## 8.18.0 — 2026-12-17
 
 - Next milestone line in the Last 7 days card (`historyMilestone`, `[data-field="milestoneLine"]`): from the saved races it names the measured races left to the next round count (`7 races to 10`) and the WPM left to the next ten-WPM band of the all-time average (`6 wpm to 90 avg`); rows without a real WPM stay out and an empty history prints nothing.

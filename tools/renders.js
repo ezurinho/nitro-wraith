@@ -49,6 +49,7 @@ if (result.status !== 0) {
 let missing = 0;
 for (const file of [
   'page-1920x1080-carbon.png', 'page-1440x900-carbon.png', 'page-1366x768-carbon.png', 'page-390x844-carbon.png',
+  'advanced-1920x1080-carbon.png', 'advanced-1440x900-carbon.png', 'advanced-1366x768-carbon.png', 'advanced-390x844-carbon.png',
   'log-1920x1080-carbon.png', 'log-1440x900-carbon.png', 'log-390x844-carbon.png',
   'clock-1920x1080-carbon.png', 'clock-1440x900-carbon.png', 'clock-390x844-carbon.png',
   'days-1920x1080-carbon.png', 'days-1440x900-carbon.png', 'days-390x844-carbon.png',

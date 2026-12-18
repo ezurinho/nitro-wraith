@@ -259,6 +259,10 @@ async function captureFullPage(cdp) {
           w.localStorage.removeItem('autoTyperScoreAcc');
         } catch { /* storage blocked */ }
       }
+      const panelEl = root.querySelector('.panel');
+      const modeBtn = root.querySelector('[data-field="uiMode"]');
+      const wantAdvanced = '${tab}' === 'log';
+      if (panelEl && modeBtn && (panelEl.dataset.ui === 'advanced') !== wantAdvanced) modeBtn.click();
       const tab = root.querySelector('[data-tab-btn="${tab}"]');
       if (tab) tab.click();
       if (d && d.paint) d.paint(true);
@@ -311,6 +315,20 @@ async function captureFullPage(cdp) {
   for (const size of sizes) {
     await prepare(size, 'stats');
     await capture(size, 'stats');
+  }
+  // Advanced mode: the same page with the rail and every card open.
+  for (const size of sizes) {
+    await prepare(size, 'stats');
+    await cdp.evaluate(`(() => {
+      const root = document.querySelector('iframe').contentWindow.document
+        .getElementById('nt-autotyper-panel').shadowRoot;
+      const panelEl = root.querySelector('.panel');
+      const modeBtn = root.querySelector('[data-field="uiMode"]');
+      if (panelEl && modeBtn && panelEl.dataset.ui !== 'advanced') modeBtn.click();
+      return true;
+    })()`);
+    await sleep(220);
+    await capture({ ...size, file: size.file.replace('page-', 'advanced-') }, 'advanced');
   }
   for (const size of logSizes) {
     await prepare(size, 'log');
@@ -545,6 +563,9 @@ async function captureViewStates(cdp) {
     const root = document.querySelector('iframe').contentWindow.document
       .getElementById('nt-autotyper-panel').shadowRoot;
     if (!root || root.getElementById('nta-visual-expand')) return false;
+    const modeBtn = root.querySelector('[data-field="uiMode"]');
+    const panelEl = root.querySelector('.panel');
+    if (modeBtn && panelEl && panelEl.dataset.ui !== 'advanced') modeBtn.click();
     const style = document.createElement('style');
     style.id = 'nta-visual-expand';
     // Without the panel height stop: with the view without scroll but the panel
