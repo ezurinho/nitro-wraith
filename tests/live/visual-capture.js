@@ -455,6 +455,50 @@ async function captureFullPage(cdp) {
       x: 0, y: 0, width: size.width, height: size.height, scale: 1,
     });
     console.log(`render: ${size.file.replace('log-', 'pace-')} · ${pace.text}`);
+    // 8.22.0: the daily goal line and bar sit right under the pace line.
+    await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="dailyGoal"]');
+      if (!views || !line) return false;
+      const vr = views.getBoundingClientRect();
+      const lr = line.getBoundingClientRect();
+      views.scrollTop = Math.max(0, views.scrollTop + lr.bottom - vr.bottom + 24);
+      return true;
+    })()`);
+    await sleep(220);
+    const goal = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="dailyGoal"]');
+      const bar = root.querySelector('[data-field="dailyGoalBar"]');
+      const fill = root.querySelector('[data-field="dailyGoalFill"]');
+      if (!views || !line || !bar || !fill) return { missing: true };
+      const style = frame.contentWindow.getComputedStyle(line);
+      const lr = line.getBoundingClientRect();
+      const br = bar.getBoundingClientRect();
+      const v2 = views.getBoundingClientRect();
+      return {
+        text: line.textContent,
+        shown: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+        barShown: frame.contentWindow.getComputedStyle(bar).display !== 'none' && br.width > 20 && br.height > 0,
+        inside: lr.top >= v2.top - 1 && lr.bottom <= v2.bottom + 1 && lr.left >= v2.left - 1 && lr.right <= v2.right + 1,
+        transform: fill.style.transform || '',
+        races: line.dataset.races || '', goal: line.dataset.goal || '', pct: line.dataset.pct || '',
+      };
+    })()`);
+    if (!goal || goal.missing) throw new Error(`daily goal line not found for ${size.file}`);
+    if (!goal.shown) throw new Error(`daily goal line is hidden at ${size.width}: ${JSON.stringify(goal)}`);
+    if (!goal.barShown) throw new Error(`daily goal bar is not painted at ${size.width}: ${JSON.stringify(goal)}`);
+    if (!goal.inside) throw new Error(`daily goal line is clipped at ${size.width}: ${JSON.stringify(goal)}`);
+    if (!/^today \d+\/\d+ races \u00b7 \d+%( \u00b7 goal met)?$/.test(goal.text)) throw new Error(`daily goal line is empty at ${size.width}: ${JSON.stringify(goal)}`);
+    if (!/^scaleX\((0?\.\d+|1)\)$/.test(goal.transform)) throw new Error(`daily goal bar has no scale at ${size.width}: ${JSON.stringify(goal)}`);
+    await captureShot(cdp, path.join(dir, size.file.replace('log-', 'goal-')), {
+      x: 0, y: 0, width: size.width, height: size.height, scale: 1,
+    });
+    console.log(`render: ${size.file.replace('log-', 'goal-')} · ${goal.text} · ${goal.transform}`);
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }

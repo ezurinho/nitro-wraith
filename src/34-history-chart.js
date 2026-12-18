@@ -790,6 +790,34 @@
     };
   }
 
+  // Today's race count against the daily goal. A race counts only when it has
+  // a real WPM and a local timestamp on the same day as todayKey; rows without
+  // a date stay out instead of landing on today. The goal is a whole number
+  // 1-200; bad input falls back to 20. A history with no measured race prints
+  // nothing instead of a fake 0/20 line.
+  function historyDailyProgress(rows, todayKey, rawGoal, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const raw = Number(rawGoal);
+    const goal = Number.isFinite(raw) && raw >= 1 && raw <= 200 ? Math.round(raw) : 20;
+    const day = typeof todayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(todayKey)
+      ? todayKey
+      : keyOf(new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now()));
+    const list = (Array.isArray(rows) ? rows : []).filter((row) => historyWpmNumber(row) !== null);
+    let races = 0;
+    for (const row of list) {
+      const stamp = Number(row.at);
+      if (!Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      if (keyOf(new Date(stamp)) === day) races += 1;
+    }
+    const pct = Math.max(0, Math.min(100, Math.round((races / goal) * 100)));
+    const met = races >= goal;
+    const text = list.length
+      ? `today ${races}/${goal} races \u00b7 ${pct}%${met ? ' \u00b7 goal met' : ''}`
+      : '';
+    return { races, goal, day, pct, met, text };
+  }
+
   // Last races against the average of the earlier races: WPM, accuracy and
   // misses in one comparison. The recent window takes at most `limit` measured
   // races and always leaves at least one earlier race for the baseline, so a

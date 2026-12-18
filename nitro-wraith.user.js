@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.21.0
+// @version      8.22.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -567,6 +567,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       clickDelayMs: [250, 900],
     },
     historySize: 50,           // races kept; panel shows last 10, CSV/JSON export all
+    historyDayGoal: 20,        // races per day shown as a progress bar in the Last 7 days card (1-200)
     tandaLogSize: 12,          // closed sessions kept in the log (Alt+H)
 
     // Estimate of what is left in the session (panel `limit` row): it relies on
@@ -888,7 +889,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.21.0';
+  const VERSION = '8.22.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8252,6 +8253,34 @@ All of this only aims at believable statistics. It is your call and your risk.
       best: Math.round(best),
       text: `pace · ${parts.join(' · ')}`,
     };
+  }
+
+  // Today's race count against the daily goal. A race counts only when it has
+  // a real WPM and a local timestamp on the same day as todayKey; rows without
+  // a date stay out instead of landing on today. The goal is a whole number
+  // 1-200; bad input falls back to 20. A history with no measured race prints
+  // nothing instead of a fake 0/20 line.
+  function historyDailyProgress(rows, todayKey, rawGoal, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const raw = Number(rawGoal);
+    const goal = Number.isFinite(raw) && raw >= 1 && raw <= 200 ? Math.round(raw) : 20;
+    const day = typeof todayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(todayKey)
+      ? todayKey
+      : keyOf(new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now()));
+    const list = (Array.isArray(rows) ? rows : []).filter((row) => historyWpmNumber(row) !== null);
+    let races = 0;
+    for (const row of list) {
+      const stamp = Number(row.at);
+      if (!Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      if (keyOf(new Date(stamp)) === day) races += 1;
+    }
+    const pct = Math.max(0, Math.min(100, Math.round((races / goal) * 100)));
+    const met = races >= goal;
+    const text = list.length
+      ? `today ${races}/${goal} races \u00b7 ${pct}%${met ? ' \u00b7 goal met' : ''}`
+      : '';
+    return { races, goal, day, pct, met, text };
   }
 
   // Last races against the average of the earlier races: WPM, accuracy and
@@ -17498,6 +17527,22 @@ function dayCurveAt(at = Date.now()) {
         ? 'Pace in the last saved races: mean WPM, mean accuracy and the best WPM of the window.'
         : 'No saved race has a WPM value yet.');
     }
+    if (panel.refs.dailyGoal) {
+      const day = historyDailyProgress(raceHistory, null, CONFIG.historyDayGoal);
+      setText(panel.refs.dailyGoal, day.text);
+      setDisplay(panel.refs.dailyGoal, Boolean(day.text));
+      setDisplay(panel.refs.dailyGoalBar, Boolean(day.text));
+      setData(panel.refs.dailyGoal, 'races', String(day.races));
+      setData(panel.refs.dailyGoal, 'goal', String(day.goal));
+      setData(panel.refs.dailyGoal, 'pct', String(day.pct));
+      setData(panel.refs.dailyGoal, 'met', day.met ? '1' : '0');
+      if (panel.refs.dailyGoalFill) {
+        panel.refs.dailyGoalFill.style.transform = `scaleX(${day.pct / 100})`;
+      }
+      setTitle(panel.refs.dailyGoal, day.text
+        ? 'Today\u2019s measured races against the daily goal: the goal is CONFIG.historyDayGoal.'
+        : 'No saved race has a WPM value yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -19154,6 +19199,10 @@ function dayCurveAt(at = Date.now()) {
         .pace-line { color: var(--ink-3); animation: pace-in 180ms ease both; }
         @keyframes pace-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .pace-line { animation: none; } }
+        .day-goal-line { color: var(--ink-3); animation: pace-in 180ms ease both; }
+        .day-goal-bar { height: 4px; margin: 2px 0 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+        .day-goal-fill { display: block; width: 100%; height: 100%; border-radius: 2px; background: var(--acc); transform-origin: left center; transform: scaleX(0); transition: transform 180ms ease; }
+        @media (prefers-reduced-motion: reduce) { .day-goal-line { animation: none; } .day-goal-fill { transition: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -20464,6 +20513,9 @@ function dayCurveAt(at = Date.now()) {
       milestoneLine: pick('[data-field="milestoneLine"]'),
       errorLine: pick('[data-field="errorLine"]'),
       paceLine: pick('[data-field="paceLine"]'),
+      dailyGoal: pick('[data-field="dailyGoal"]'),
+      dailyGoalBar: pick('[data-field="dailyGoalBar"]'),
+      dailyGoalFill: pick('[data-field="dailyGoalFill"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25759,6 +25811,8 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap milestone-line" data-field="milestoneLine" role="status"></div>
                 <div class="week-recap error-line" data-field="errorLine" role="status"></div>
                 <div class="week-recap pace-line" data-field="paceLine" role="status"></div>
+                <div class="day-goal-bar" data-field="dailyGoalBar" aria-hidden="true"><span class="day-goal-fill" data-field="dailyGoalFill"></span></div>
+                <div class="week-recap day-goal-line" data-field="dailyGoal" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>

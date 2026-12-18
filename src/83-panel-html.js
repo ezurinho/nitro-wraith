@@ -650,6 +650,8 @@
                 <div class="week-recap milestone-line" data-field="milestoneLine" role="status"></div>
                 <div class="week-recap error-line" data-field="errorLine" role="status"></div>
                 <div class="week-recap pace-line" data-field="paceLine" role="status"></div>
+                <div class="day-goal-bar" data-field="dailyGoalBar" aria-hidden="true"><span class="day-goal-fill" data-field="dailyGoalFill"></span></div>
+                <div class="week-recap day-goal-line" data-field="dailyGoal" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>
