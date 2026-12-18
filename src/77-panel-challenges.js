@@ -425,6 +425,22 @@
         ? 'Pace in the last saved races: mean WPM, mean accuracy and the best WPM of the window.'
         : 'No saved race has a WPM value yet.');
     }
+    if (panel.refs.dailyGoal) {
+      const day = historyDailyProgress(raceHistory, null, CONFIG.historyDayGoal);
+      setText(panel.refs.dailyGoal, day.text);
+      setDisplay(panel.refs.dailyGoal, Boolean(day.text));
+      setDisplay(panel.refs.dailyGoalBar, Boolean(day.text));
+      setData(panel.refs.dailyGoal, 'races', String(day.races));
+      setData(panel.refs.dailyGoal, 'goal', String(day.goal));
+      setData(panel.refs.dailyGoal, 'pct', String(day.pct));
+      setData(panel.refs.dailyGoal, 'met', day.met ? '1' : '0');
+      if (panel.refs.dailyGoalFill) {
+        panel.refs.dailyGoalFill.style.transform = `scaleX(${day.pct / 100})`;
+      }
+      setTitle(panel.refs.dailyGoal, day.text
+        ? 'Today\u2019s measured races against the daily goal: the goal is CONFIG.historyDayGoal.'
+        : 'No saved race has a WPM value yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {

@@ -2,15 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.21.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.21.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.22.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.22.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.21.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.21.0)** · 2026-12-18
+**[8.22.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.22.0)** · 2026-12-18
 
-- Pace line in the Last 7 days card (`historyPaceLine`, `[data-field="paceLine"]`): from the last ten saved races with a real WPM it names the mean WPM, the mean accuracy and the best WPM (`pace · avg 65 wpm · 97% acc · best 78 wpm`). Rows without a WPM stay out, accuracy outside 0–100 stays out, and a history with no measured race prints nothing.
-- `tests/unit/history-pace.test.js` adds 6 checks; the unit suite registers it.
+- Daily goal progress in the Last 7 days card (`historyDailyProgress`, `[data-field="dailyGoal"]`, bar `[data-field="dailyGoalBar"]` with fill `[data-field="dailyGoalFill"]`): counts today’s measured races against `CONFIG.historyDayGoal` (default 20, whole number 1–200) and reads `today 4/20 races · 20%`, or `· goal met` at the goal. The bar scales with transform on 180 ms; off under reduced motion. Rows without a real WPM or a local timestamp on today stay out, and an empty history prints nothing.
+- `tests/unit/history-goal.test.js` adds 5 checks; the unit suite registers it; `tools/renders.js` and the visual harness prove the line and bar at 1920, 1440 and 390 (`docs/renders/goal-*.png`).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

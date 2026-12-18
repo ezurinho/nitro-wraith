@@ -848,6 +848,10 @@
         .pace-line { color: var(--ink-3); animation: pace-in 180ms ease both; }
         @keyframes pace-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .pace-line { animation: none; } }
+        .day-goal-line { color: var(--ink-3); animation: pace-in 180ms ease both; }
+        .day-goal-bar { height: 4px; margin: 2px 0 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+        .day-goal-fill { display: block; width: 100%; height: 100%; border-radius: 2px; background: var(--acc); transform-origin: left center; transform: scaleX(0); transition: transform 180ms ease; }
+        @media (prefers-reduced-motion: reduce) { .day-goal-line { animation: none; } .day-goal-fill { transition: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*

@@ -79,6 +79,7 @@
       clickDelayMs: [250, 900],
     },
     historySize: 50,           // races kept; panel shows last 10, CSV/JSON export all
+    historyDayGoal: 20,        // races per day shown as a progress bar in the Last 7 days card (1-200)
     tandaLogSize: 12,          // closed sessions kept in the log (Alt+H)
 
     // Estimate of what is left in the session (panel `limit` row): it relies on
@@ -400,7 +401,7 @@
 
   };
 
-  const VERSION = '8.21.0';
+  const VERSION = '8.22.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
