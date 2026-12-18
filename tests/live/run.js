@@ -624,6 +624,34 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && startup.storageKeys < 80
       && startup.storageReads <= startup.storageKeys * 3, startup);
 
+  // Simple is the default view: the rest of the bank opens the rail tabs and
+  // cards, so it switches to Advanced once and checks the toggle and the saved
+  // choice here.
+  const uiModeBoot = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const panel = s.querySelector('.panel');
+    const btn = s.querySelector('[data-field="uiMode"]');
+    const rail = s.querySelector('.rail');
+    const out = {
+      has: Boolean(btn && rail && panel),
+      ui: panel.dataset.ui,
+      stored: w.localStorage.getItem('autoTyperUiMode'),
+      railHidden: rail ? w.getComputedStyle(rail).display === 'none' : null,
+      label: btn ? btn.textContent.trim() : '',
+    };
+    if (btn && panel.dataset.ui !== 'advanced') btn.click();
+    out.after = panel.dataset.ui;
+    out.storedAfter = w.localStorage.getItem('autoTyperUiMode');
+    out.railShown = rail ? w.getComputedStyle(rail).display !== 'none' : null;
+    return out;
+  })()`);
+  check('the panel starts in simple mode and the toggle switches to advanced',
+    uiModeBoot.has && uiModeBoot.ui === 'simple' && uiModeBoot.stored === null
+      && uiModeBoot.railHidden === true && uiModeBoot.label === 'simple'
+      && uiModeBoot.after === 'advanced' && uiModeBoot.storedAfter === 'advanced'
+      && uiModeBoot.railShown === true, uiModeBoot);
+
   const hydrated = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
     return w.__ntaDebug && w.__ntaDebug.hydrateAllViews ? w.__ntaDebug.hydrateAllViews() : null;
@@ -1855,6 +1883,39 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && tabMemory.selected === 'true' && tabMemory.tabIndex === 0
       && tabMemory.statsSelected === 'false' && tabMemory.statsTab === -1,
     tabMemory);
+
+  const uiModeSimple = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    const panel = s.querySelector('.panel');
+    const btn = s.querySelector('[data-field="uiMode"]');
+    btn.click();
+    const rail = s.querySelector('.rail');
+    const gear = s.querySelector('.gear');
+    const tune = s.querySelector('.v-tune');
+    const live = s.querySelector('.live-card');
+    const out = {
+      ui: panel.dataset.ui,
+      stored: w.localStorage.getItem('autoTyperUiMode'),
+      railHidden: w.getComputedStyle(rail).display === 'none',
+      gearHidden: w.getComputedStyle(gear).display === 'none',
+      tuneHidden: w.getComputedStyle(tune).display === 'none',
+      liveShown: live.getBoundingClientRect().height > 0,
+      label: btn.textContent.trim(),
+      pressed: btn.getAttribute('aria-pressed'),
+    };
+    btn.click();
+    out.back = panel.dataset.ui;
+    out.backStored = w.localStorage.getItem('autoTyperUiMode');
+    return out;
+  })()`);
+  check('simple mode hides the rail, the gear and the other views and keeps the Live card',
+    uiModeSimple.ui === 'simple' && uiModeSimple.stored === 'simple'
+      && uiModeSimple.railHidden === true && uiModeSimple.gearHidden === true
+      && uiModeSimple.tuneHidden === true && uiModeSimple.liveShown === true
+      && uiModeSimple.label === 'simple' && uiModeSimple.pressed === 'false'
+      && uiModeSimple.back === 'advanced' && uiModeSimple.backStored === 'advanced',
+    uiModeSimple);
 
   const rhythm = { missing: true };
   check('the simplified Live view has no rhythm chart', rhythm.missing === true, rhythm);

@@ -83,7 +83,7 @@ test('shipped wiring: days line markup, ref, painter and 180 ms animation', () =
   assert.match(html, /class="week-recap days-line"/);
   assert.match(refs, /daysLine: pick\('\[data-field="daysLine"\]'\)/);
   assert.match(challenges, /historyDays\(raceHistory\)/);
-  assert.match(challenges, /daysLine\.dataset\.streak/);
+  assert.match(challenges, /setData\(panel\.refs\.daysLine, 'streak'/);
   assert.match(css, /\.days-line \{ color: var\(--ink-3\); animation: days-in 180ms ease both; \}/);
   assert.match(css, /@keyframes days-in \{ from \{ opacity: 0; transform: translateY\(3px\); \} to \{ opacity: 1; transform: none; \} \}/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.records-line \{ animation: none; \} \.clock-line \{ animation: none; \} \.days-line \{ animation: none; \} \}/);

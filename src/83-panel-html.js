@@ -12,7 +12,7 @@
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon" data-ui="simple">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -23,6 +23,7 @@
             <span class="sub">human pace · <b data-field="ver">v${VERSION}</b></span>
           </span>
           <span class="race-badge" data-field="headRaces" hidden title="Race number; it stays in the header when the panel is folded">#0</span>
+          <button class="uimode" type="button" data-act="ui-mode" data-field="uiMode" aria-pressed="false" title="Simple shows the essentials; Advanced shows every card and control">simple</button>
           <a class="ghlink" href="${UPDATE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" hidden title="Download the latest NITRO WRAITH userscript from GitHub" aria-label="Download the latest NITRO WRAITH userscript from GitHub">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
           </a>
@@ -664,6 +665,7 @@
                   <div class="row" title="Unclaimed achievement rewards on nitrotype.com/achievements, counted with the site's own Claim buttons"><span>unclaimed</span><b data-field="achLeft">—</b></div>
                   <div class="row" title="Rewards claimed by the script on this browser, one at a time with a human pause"><span>claimed</span><b data-field="achClaimed">—</b></div>
                   <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
+                  <div class="row" title="Achievement rewards claimed today (local date)"><span>today</span><b data-field="achToday">—</b></div>
                 </div>
                 <div class="set-row">
                   <span class="set-lbl">Claim earned rewards<i>one at a time, human pause</i></span>

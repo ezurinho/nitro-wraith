@@ -260,6 +260,13 @@
       });
     }
 
+    if (panel.refs.uiMode) {
+      panel.refs.uiMode.addEventListener('click', (event) => {
+        event.stopPropagation();
+        cycleUiMode();
+      });
+    }
+
     // ⚙ takes you to the settings view (and comes back): it's the same drawer as always,
     // now as one more tab on the rail.
     if (panel.refs.gear) {

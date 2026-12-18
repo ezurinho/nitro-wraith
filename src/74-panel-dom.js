@@ -67,6 +67,12 @@
     if (el && el.hidden !== hide) el.hidden = hide;
   }
 
+  // Dataset attributes are read by the harness and the CSS: writing the same
+  // value on every beat invalidates style even when nothing changed.
+  function setData(el, key, value) {
+    if (el && el.dataset && el.dataset[key] !== value) el.dataset[key] = value;
+  }
+
   function setWarn(el, value) {
     if (el && el.dataset.warn !== value) el.dataset.warn = value;
   }

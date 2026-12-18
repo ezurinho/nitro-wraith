@@ -70,7 +70,7 @@ test('shipped wiring: milestone line markup, ref, painter and 180 ms animation',
   assert.match(html, /class="week-recap milestone-line"/);
   assert.match(refs, /milestoneLine: pick\('\[data-field="milestoneLine"\]'\)/);
   assert.match(challenges, /historyMilestone\(raceHistory\)/);
-  assert.match(challenges, /milestoneLine\.dataset\.nextWpm/);
+  assert.match(challenges, /setData\(panel\.refs\.milestoneLine, 'nextWpm'/);
   assert.match(css, /\.milestone-line \{ color: var\(--ink-3\); animation: milestone-in 180ms ease both; \}/);
   assert.match(css, /@keyframes milestone-in \{ from \{ opacity: 0; transform: translateY\(3px\); \} to \{ opacity: 1; transform: none; \} \}/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.milestone-line \{ animation: none; \} \}/);

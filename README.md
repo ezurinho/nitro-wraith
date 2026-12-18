@@ -2,16 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.18.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.18.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.19.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.19.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.18.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.18.0)** · 2026-12-17
+**[8.19.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.19.0)** · 2026-12-18
 
-- Next milestone line in the Last 7 days card (`historyMilestone`, `[data-field="milestoneLine"]`): from the saved races it names the measured races left to the next round count (`7 races to 10`) and the WPM left to the next ten-WPM band of the all-time average (`6 wpm to 90 avg`); rows without a real WPM stay out and an empty history prints nothing.
-- Typing cadence: letter repetition (`ll`, `ee`) now has its own factor (`repetitionFactor` 0.89, from Dhakal et al. 2018: 176 ms mean IKI against 198 ms for hand alternation) instead of the same-hand factor; the lesson mean is normalized, so the target WPM does not move.
-- `tests/unit/history-milestone.test.js` adds 5 checks and `tests/unit/typing-human.test.js` adds 5 checks; the unit suite registers both. `tools/renders.js` / the visual harness also prove the milestone line at 1920, 1440 and 390 (docs/renders/milestone-*.png).
+- Simple / Advanced view mode: a visible `simple`/`advanced` chip in the header (`data-field="uiMode"`, `applyUiMode`, `cycleUiMode`). Simple is the default: the Live view with the essentials (on/off, target, today's races, status), the rail, the gear and the other views hidden. Advanced opens every tab and card. The choice is saved in `autoTyperUiMode` and restored on load; the swap rises in 180 ms (opacity and translateY, off under reduced motion).
+- Achievements rewards card: a `today` row (`[data-field="achToday"]`, `achievementsToday`) counts the rewards claimed today (local date); the claim paths keep the date and the count in the saved state.
+- `tests/unit/panel-mode.test.js` adds 3 checks; the live harness proves the simple default, the toggle and the saved choice at boot.
+- Renders: `advanced-{1920x1080,1440x900,1366x768,390x844}-carbon.png` show the Advanced view; the `page-*` renders show the Simple default.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

@@ -552,10 +552,12 @@
           retryAt: Number(saved.retryAt) || 0,
           err: saved.err || '',
           line: typeof saved.line === 'string' ? saved.line : '',
+          todayKey: typeof saved.todayKey === 'string' ? saved.todayKey : '',
+          todayCount: Number(saved.todayCount) > 0 ? Number(saved.todayCount) : 0,
         };
       }
       return { enabled: true, state: 'waiting', claimed: 0, left: 0, locked: 0, total: 0,
-        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '' };
+        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '', todayKey: '', todayCount: 0 };
     }
 
     function achText(view) {
@@ -771,6 +773,7 @@
             const view = achSet(after.left ? 'ready' : 'done', {
               ...after, claimed: now.claimed + 1, lastAt: Date.now(), lastId: target.id || null,
               retryAt: Date.now() + cfg.gapMs[0],
+              todayKey: todayKey(), todayCount: achievementsToday(now, todayKey()) + 1,
             });
             queueLog(view.line);
           }).catch(() => { /* the next look recounts */ });
@@ -793,6 +796,7 @@
           const view = achSet(left ? 'ready' : 'done', {
             ...freshBase, left, claimed: freshSummary.claimed + 1,
             lastAt: Date.now(), lastId: apiTarget.id, retryAt: Date.now() + cfg.gapMs[0],
+            todayKey: todayKey(), todayCount: achievementsToday(achRead(), todayKey()) + 1,
           });
           boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
           queueLog(`${view.line} (api ${outcome.status})`);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.18.0
+// @version      8.19.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -888,7 +888,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.18.0';
+  const VERSION = '8.19.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1505,6 +1505,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     wpmSeries: 'dynamicWpmValues',
     accSeries: 'dynamicAccuracies',
     panelCollapsed: 'autoTyperPanelCollapsed',
+    uiMode: 'autoTyperUiMode',
     panelPosition: 'autoTyperPanelPosition',
     panelSize: 'autoTyperPanelSize',
     panelTab: 'autoTyperPanelTab',
@@ -9359,6 +9360,13 @@ function dayCurveAt(at = Date.now()) {
     return rows;
   }
 
+  // Claims made today (local date): the saved view keeps the date and the
+  // count, so a new day starts at zero without a reset pass.
+  function achievementsToday(view, dayKey) {
+    if (!view || view.todayKey !== dayKey) return 0;
+    return Number(view.todayCount) > 0 ? Number(view.todayCount) : 0;
+  }
+
   // One summary object shared by the queue, the panel and the LOG line:
   // claimed (done), left (claimable now), locked (not earned yet), total.
   function achievementsSummary(rows) {
@@ -15327,6 +15335,12 @@ function dayCurveAt(at = Date.now()) {
     if (el && el.hidden !== hide) el.hidden = hide;
   }
 
+  // Dataset attributes are read by the harness and the CSS: writing the same
+  // value on every beat invalidates style even when nothing changed.
+  function setData(el, key, value) {
+    if (el && el.dataset && el.dataset[key] !== value) el.dataset[key] = value;
+  }
+
   function setWarn(el, value) {
     if (el && el.dataset.warn !== value) el.dataset.warn = value;
   }
@@ -17188,7 +17202,8 @@ function dayCurveAt(at = Date.now()) {
     } catch { view = null; }
     const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
     const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
-      view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt]);
+      view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt,
+      view && view.todayKey, view && view.todayCount]);
     if (panel.achSig === sig) return;
     panel.achSig = sig;
     const state = view && typeof view === 'object' ? { ...view, enabled: on } : { enabled: on, state: 'waiting' };
@@ -17199,6 +17214,9 @@ function dayCurveAt(at = Date.now()) {
     }
     if (panel.refs.achClaimed) {
       setText(panel.refs.achClaimed, view ? `${view.claimed || 0}` : '—');
+    }
+    if (panel.refs.achToday) {
+      setText(panel.refs.achToday, view ? String(achievementsToday(view, todayKey())) : '—');
     }
     if (panel.refs.achLast) {
       const last = view && view.lastAt
@@ -17336,11 +17354,9 @@ function dayCurveAt(at = Date.now()) {
       const records = personalRecords(raceHistory, week);
       setText(panel.refs.recordsLine, records.text);
       setDisplay(panel.refs.recordsLine, Boolean(records.text));
-      if (panel.refs.recordsLine.dataset) {
-        panel.refs.recordsLine.dataset.streak = String(records.streak);
-        panel.refs.recordsLine.dataset.bestWpm = records.bestWpm === null ? '' : String(records.bestWpm);
-        panel.refs.recordsLine.dataset.bestAcc = records.bestAcc === null ? '' : String(records.bestAcc);
-      }
+      setData(panel.refs.recordsLine, 'streak', String(records.streak));
+      setData(panel.refs.recordsLine, 'bestWpm', records.bestWpm === null ? '' : String(records.bestWpm));
+      setData(panel.refs.recordsLine, 'bestAcc', records.bestAcc === null ? '' : String(records.bestAcc));
       setTitle(panel.refs.recordsLine, records.text
         ? `Saved history records: fastest WPM, cleanest accuracy, shortest raced time and the current day streak.`
         : 'No saved race yet.');
@@ -17349,12 +17365,10 @@ function dayCurveAt(at = Date.now()) {
       const clock = historyClock(raceHistory);
       setText(panel.refs.clockLine, clock.text);
       setDisplay(panel.refs.clockLine, Boolean(clock.text));
-      if (panel.refs.clockLine.dataset) {
-        panel.refs.clockLine.dataset.peakHour = clock.peakHourCount >= 2 ? String(clock.peakHour) : '';
-        panel.refs.clockLine.dataset.peakHourCount = String(clock.peakHourCount);
-        panel.refs.clockLine.dataset.bestWeekday = clock.bestWeekday;
-        panel.refs.clockLine.dataset.fastestWeekday = clock.fastestWeekday;
-      }
+      setData(panel.refs.clockLine, 'peakHour', clock.peakHourCount >= 2 ? String(clock.peakHour) : '');
+      setData(panel.refs.clockLine, 'peakHourCount', String(clock.peakHourCount));
+      setData(panel.refs.clockLine, 'bestWeekday', clock.bestWeekday);
+      setData(panel.refs.clockLine, 'fastestWeekday', clock.fastestWeekday);
       setTitle(panel.refs.clockLine, clock.text
         ? 'Saved races by local clock: the busiest hour, the weekday with the most races and the weekday with the highest average WPM.'
         : 'No dated race yet.');
@@ -17363,11 +17377,9 @@ function dayCurveAt(at = Date.now()) {
       const daysInfo = historyDays(raceHistory);
       setText(panel.refs.daysLine, daysInfo.text);
       setDisplay(panel.refs.daysLine, Boolean(daysInfo.text));
-      if (panel.refs.daysLine.dataset) {
-        panel.refs.daysLine.dataset.days = String(daysInfo.days);
-        panel.refs.daysLine.dataset.streak = String(daysInfo.streak);
-        panel.refs.daysLine.dataset.lastDay = daysInfo.lastDay;
-      }
+      setData(panel.refs.daysLine, 'days', String(daysInfo.days));
+      setData(panel.refs.daysLine, 'streak', String(daysInfo.streak));
+      setData(panel.refs.daysLine, 'lastDay', daysInfo.lastDay);
       setTitle(panel.refs.daysLine, daysInfo.text
         ? 'Saved races in the last seven local days: days with a race, the longest run of days in a row and the most recent day.'
         : 'No dated race in the last seven days.');
@@ -17376,12 +17388,10 @@ function dayCurveAt(at = Date.now()) {
       const step = historyMilestone(raceHistory);
       setText(panel.refs.milestoneLine, step.text);
       setDisplay(panel.refs.milestoneLine, Boolean(step.text));
-      if (panel.refs.milestoneLine.dataset) {
-        panel.refs.milestoneLine.dataset.races = String(step.races);
-        panel.refs.milestoneLine.dataset.racesLeft = step.racesLeft === null ? '' : String(step.racesLeft);
-        panel.refs.milestoneLine.dataset.nextRaces = step.nextRaces === null ? '' : String(step.nextRaces);
-        panel.refs.milestoneLine.dataset.nextWpm = String(step.nextWpm);
-      }
+      setData(panel.refs.milestoneLine, 'races', String(step.races));
+      setData(panel.refs.milestoneLine, 'racesLeft', step.racesLeft === null ? '' : String(step.racesLeft));
+      setData(panel.refs.milestoneLine, 'nextRaces', step.nextRaces === null ? '' : String(step.nextRaces));
+      setData(panel.refs.milestoneLine, 'nextWpm', String(step.nextWpm));
       setTitle(panel.refs.milestoneLine, step.text
         ? 'Saved races to the next round race count and the next ten-WPM band of the all-time average.'
         : 'No saved race yet.');
@@ -18646,6 +18656,23 @@ function dayCurveAt(at = Date.now()) {
         .ghlink:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
         .ghlink[hidden] { display: none !important; }
         .ghlink svg { width: 10px; height: 10px; display: block; }
+        /* Simple / Advanced: the header chip names the current mode. Simple hides
+           the rail and the extra cards; Advanced opens every tab and control. */
+        .uimode { flex: none; display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 800 9px/1 var(--font-ui); letter-spacing: .08em; text-transform: lowercase; cursor: pointer; }
+        .uimode:hover { color: var(--ink); background: color-mix(in srgb, var(--acc) 20%, transparent); border-color: var(--acc); }
+        .uimode:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+        .panel[data-ui="advanced"] .uimode { color: var(--acc); border-color: var(--acc); }
+        .panel[data-ui="simple"] .rail { display: none; }
+        .panel[data-ui="simple"] .actions .gear { display: none; }
+        .panel[data-ui="simple"] .v-tune,
+        .panel[data-ui="simple"] .v-log,
+        .panel[data-ui="simple"] .v-info { display: none !important; }
+        .panel[data-ui="simple"] .v-stats .recap-card,
+        .panel[data-ui="simple"] .v-stats .form-strip,
+        .panel[data-ui="simple"] .v-stats .hist-swing,
+        .panel[data-ui="simple"] .v-stats .race-strip { display: none; }
+        .panel.ui-swap .views { animation: nt-ui-swap .18s ease both; }
+        @keyframes nt-ui-swap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
         .who i { width: 5px; height: 5px; border-radius: 50%; background: var(--acc);  }
         .iconbtn { all: unset; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; cursor: pointer; color: var(--dim); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); transition: color .15s ease, background .15s ease, border-color .15s ease, transform .12s ease; }
         .iconbtn:hover { color: var(--acc-2); background: var(--acc-dim); border-color: var(--line-strong); }
@@ -19557,6 +19584,7 @@ function dayCurveAt(at = Date.now()) {
           .head .who,
           .head .sub { display: none; }
           .head .ghlink { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; }
+          .head .uimode { display: none; }
           .head .ghlink span { display: none; }
           .title { font-size: 11px; letter-spacing: .08em; }
           .chips-row { flex: none; flex-wrap: wrap; row-gap: 5px; padding: 0 8px 7px; }
@@ -20316,6 +20344,7 @@ function dayCurveAt(at = Date.now()) {
       achLeft: pick('[data-field="achLeft"]'),
       achClaimed: pick('[data-field="achClaimed"]'),
       achLast: pick('[data-field="achLast"]'),
+      achToday: pick('[data-field="achToday"]'),
       calLogWhen: pick('[data-field="calLogWhen"]'),
       calLogWpm: pick('[data-field="calLogWpm"]'),
       calLogAcc: pick('[data-field="calLogAcc"]'),
@@ -20360,6 +20389,7 @@ function dayCurveAt(at = Date.now()) {
       toggle: pick('.toggle'),
       stop: pick('.stop'),
       collapse: pick('.collapse'),
+      uiMode: pick('[data-field="uiMode"]'),
       seasonCard: pick('[data-field="seasonCard"]'),
       seasonTag: pick('[data-field="seasonTag"]'),
       seasonName: pick('[data-field="seasonName"]'),
@@ -20634,6 +20664,13 @@ function dayCurveAt(at = Date.now()) {
         event.stopPropagation();
         setVisualPref(key, key === 'scale' ? Number(event.target.value) : event.target.value);
         paintVisualControls();
+      });
+    }
+
+    if (panel.refs.uiMode) {
+      panel.refs.uiMode.addEventListener('click', (event) => {
+        event.stopPropagation();
+        cycleUiMode();
       });
     }
 
@@ -21254,6 +21291,7 @@ function dayCurveAt(at = Date.now()) {
     // against the real tab order, not against any saved string.
     const savedTab = disk.get(KEYS.panelTab);
     showTab(TAB_ORDER.includes(savedTab) ? savedTab : 'stats');
+    applyUiMode(disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple', { persist: false });
 
     // The panel exists from here on: the state owner may repaint it.
     panelReady = true;
@@ -21277,6 +21315,35 @@ function dayCurveAt(at = Date.now()) {
       panel.refs.headRaces.style.display = '';
     }
     if (options.persist !== false) disk.set(KEYS.panelCollapsed, collapsed ? '1' : '0');
+  }
+
+  // Simple shows the Live view with the essentials (on/off, target, today's
+  // races and status); Advanced opens the rail with every tab and card. The
+  // choice is saved so a reload keeps it.
+  function applyUiMode(mode, options = {}) {
+    if (!panel.root) return;
+    const next = mode === 'advanced' ? 'advanced' : 'simple';
+    panel.root.dataset.ui = next;
+    if (panel.refs.uiMode) {
+      panel.refs.uiMode.textContent = next;
+      panel.refs.uiMode.setAttribute('aria-pressed', next === 'advanced' ? 'true' : 'false');
+      setTitle(panel.refs.uiMode, next === 'advanced'
+        ? 'Advanced: every tab, card and control. Click for Simple.'
+        : "Simple: on/off, target, today's races and status. Click for Advanced.");
+    }
+    if (next === 'simple' && panel.root.dataset.tab !== 'stats') showTab('stats');
+    if (options.persist !== false) disk.set(KEYS.uiMode, next);
+  }
+
+  function cycleUiMode() {
+    const next = panel.root && panel.root.dataset.ui === 'advanced' ? 'simple' : 'advanced';
+    applyUiMode(next);
+    if (panel.root) {
+      panel.root.classList.remove('ui-swap');
+      void panel.root.offsetWidth;
+      panel.root.classList.add('ui-swap');
+      setTimeout(() => { if (panel.root) panel.root.classList.remove('ui-swap'); }, 220);
+    }
   }
 
   // The mini-HUD sticks to the bottom edge while the panel is minimized.
@@ -24947,7 +25014,7 @@ function dayCurveAt(at = Date.now()) {
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon" data-ui="simple">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -24958,6 +25025,7 @@ function dayCurveAt(at = Date.now()) {
             <span class="sub">human pace · <b data-field="ver">v${VERSION}</b></span>
           </span>
           <span class="race-badge" data-field="headRaces" hidden title="Race number; it stays in the header when the panel is folded">#0</span>
+          <button class="uimode" type="button" data-act="ui-mode" data-field="uiMode" aria-pressed="false" title="Simple shows the essentials; Advanced shows every card and control">simple</button>
           <a class="ghlink" href="${UPDATE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" hidden title="Download the latest NITRO WRAITH userscript from GitHub" aria-label="Download the latest NITRO WRAITH userscript from GitHub">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
           </a>
@@ -25599,6 +25667,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row" title="Unclaimed achievement rewards on nitrotype.com/achievements, counted with the site's own Claim buttons"><span>unclaimed</span><b data-field="achLeft">—</b></div>
                   <div class="row" title="Rewards claimed by the script on this browser, one at a time with a human pause"><span>claimed</span><b data-field="achClaimed">—</b></div>
                   <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
+                  <div class="row" title="Achievement rewards claimed today (local date)"><span>today</span><b data-field="achToday">—</b></div>
                 </div>
                 <div class="set-row">
                   <span class="set-lbl">Claim earned rewards<i>one at a time, human pause</i></span>
@@ -27492,10 +27561,12 @@ function garagePanelHtml(panelTheme) {
           retryAt: Number(saved.retryAt) || 0,
           err: saved.err || '',
           line: typeof saved.line === 'string' ? saved.line : '',
+          todayKey: typeof saved.todayKey === 'string' ? saved.todayKey : '',
+          todayCount: Number(saved.todayCount) > 0 ? Number(saved.todayCount) : 0,
         };
       }
       return { enabled: true, state: 'waiting', claimed: 0, left: 0, locked: 0, total: 0,
-        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '' };
+        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '', todayKey: '', todayCount: 0 };
     }
 
     function achText(view) {
@@ -27711,6 +27782,7 @@ function garagePanelHtml(panelTheme) {
             const view = achSet(after.left ? 'ready' : 'done', {
               ...after, claimed: now.claimed + 1, lastAt: Date.now(), lastId: target.id || null,
               retryAt: Date.now() + cfg.gapMs[0],
+              todayKey: todayKey(), todayCount: achievementsToday(now, todayKey()) + 1,
             });
             queueLog(view.line);
           }).catch(() => { /* the next look recounts */ });
@@ -27733,6 +27805,7 @@ function garagePanelHtml(panelTheme) {
           const view = achSet(left ? 'ready' : 'done', {
             ...freshBase, left, claimed: freshSummary.claimed + 1,
             lastAt: Date.now(), lastId: apiTarget.id, retryAt: Date.now() + cfg.gapMs[0],
+            todayKey: todayKey(), todayCount: achievementsToday(achRead(), todayKey()) + 1,
           });
           boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
           queueLog(`${view.line} (api ${outcome.status})`);

@@ -16,6 +16,35 @@
     if (options.persist !== false) disk.set(KEYS.panelCollapsed, collapsed ? '1' : '0');
   }
 
+  // Simple shows the Live view with the essentials (on/off, target, today's
+  // races and status); Advanced opens the rail with every tab and card. The
+  // choice is saved so a reload keeps it.
+  function applyUiMode(mode, options = {}) {
+    if (!panel.root) return;
+    const next = mode === 'advanced' ? 'advanced' : 'simple';
+    panel.root.dataset.ui = next;
+    if (panel.refs.uiMode) {
+      panel.refs.uiMode.textContent = next;
+      panel.refs.uiMode.setAttribute('aria-pressed', next === 'advanced' ? 'true' : 'false');
+      setTitle(panel.refs.uiMode, next === 'advanced'
+        ? 'Advanced: every tab, card and control. Click for Simple.'
+        : "Simple: on/off, target, today's races and status. Click for Advanced.");
+    }
+    if (next === 'simple' && panel.root.dataset.tab !== 'stats') showTab('stats');
+    if (options.persist !== false) disk.set(KEYS.uiMode, next);
+  }
+
+  function cycleUiMode() {
+    const next = panel.root && panel.root.dataset.ui === 'advanced' ? 'simple' : 'advanced';
+    applyUiMode(next);
+    if (panel.root) {
+      panel.root.classList.remove('ui-swap');
+      void panel.root.offsetWidth;
+      panel.root.classList.add('ui-swap');
+      setTimeout(() => { if (panel.root) panel.root.classList.remove('ui-swap'); }, 220);
+    }
+  }
+
   // The mini-HUD sticks to the bottom edge while the panel is minimized.
   // Alt+M cycles it: full -> compact (LED, state, WPM, accuracy and clock) ->
   // hidden -> full. The state is saved so a reload does not bring back the bar if

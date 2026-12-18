@@ -400,7 +400,7 @@
 
   };
 
-  const VERSION = '8.18.0';
+  const VERSION = '8.19.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1017,6 +1017,7 @@
     wpmSeries: 'dynamicWpmValues',
     accSeries: 'dynamicAccuracies',
     panelCollapsed: 'autoTyperPanelCollapsed',
+    uiMode: 'autoTyperUiMode',
     panelPosition: 'autoTyperPanelPosition',
     panelSize: 'autoTyperPanelSize',
     panelTab: 'autoTyperPanelTab',
