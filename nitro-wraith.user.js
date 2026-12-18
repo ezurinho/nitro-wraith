@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.20.0
+// @version      8.21.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -888,7 +888,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.20.0';
+  const VERSION = '8.21.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8183,7 +8183,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // with a count, the same shape as the target summary above.
   function historyErrorLine(rows, limit = 10) {
     const cap = Math.max(1, Math.min(50, Math.round(Number(limit) || 10)));
-    const list = (Array.isArray(rows) ? rows : [])
+        const list = (Array.isArray(rows) ? rows : [])
       .filter((row) => row && historyErrorsNumber(row) !== null)
       .slice(-cap);
     const empty = { races: 0, avg: 0, clean: 0, cleanPct: 0, worst: 0, text: '' };
@@ -8211,6 +8211,46 @@ All of this only aims at believable statistics. It is your call and your risk.
       cleanPct,
       worst,
       text: `errors · ${parts.join(' · ')}`,
+    };
+  }
+
+  // Pace of the last saved races: mean WPM, mean accuracy and the best WPM of
+  // the window. Only rows with a real WPM take part; accuracy is averaged only
+  // where it was saved and sits in a sane range (0 < acc <= 100), so a race
+  // without accuracy never pulls the mean down. The window is the last `limit`
+  // measured races, the same shape as the target and error summaries above.
+  function historyPaceLine(rows, limit = 10) {
+    const cap = Math.max(1, Math.min(50, Math.round(Number(limit) || 10)));
+    const list = (Array.isArray(rows) ? rows : [])
+      .filter((row) => historyWpmNumber(row) !== null)
+      .slice(-cap);
+    const empty = { races: 0, avgWpm: 0, avgAcc: null, best: 0, text: '' };
+    if (!list.length) return empty;
+    let sumWpm = 0;
+    let best = 0;
+    let sumAcc = 0;
+    let accCount = 0;
+    for (const row of list) {
+      const wpm = historyWpmNumber(row);
+      sumWpm += wpm;
+      if (wpm > best) best = wpm;
+      const acc = Number(row.acc);
+      if (Number.isFinite(acc) && acc > 0 && acc <= 100) {
+        sumAcc += acc;
+        accCount += 1;
+      }
+    }
+    const avgWpm = Math.round(sumWpm / list.length);
+    const avgAcc = accCount ? Math.round(sumAcc / accCount) : null;
+    const parts = [`avg ${avgWpm} wpm`];
+    if (avgAcc !== null) parts.push(`${avgAcc}% acc`);
+    parts.push(`best ${Math.round(best)} wpm`);
+    return {
+      races: list.length,
+      avgWpm,
+      avgAcc,
+      best: Math.round(best),
+      text: `pace · ${parts.join(' · ')}`,
     };
   }
 
@@ -17446,6 +17486,18 @@ function dayCurveAt(at = Date.now()) {
         ? 'Errors in the last saved races: average errors per race, the share of races with zero errors and the worst race.'
         : 'No saved race has an error count yet.');
     }
+    if (panel.refs.paceLine) {
+      const pace = historyPaceLine(raceHistory);
+      setText(panel.refs.paceLine, pace.text);
+      setDisplay(panel.refs.paceLine, Boolean(pace.text));
+      setData(panel.refs.paceLine, 'races', String(pace.races));
+      setData(panel.refs.paceLine, 'avgWpm', String(pace.avgWpm));
+      setData(panel.refs.paceLine, 'avgAcc', pace.avgAcc === null ? '' : String(pace.avgAcc));
+      setData(panel.refs.paceLine, 'best', String(pace.best));
+      setTitle(panel.refs.paceLine, pace.text
+        ? 'Pace in the last saved races: mean WPM, mean accuracy and the best WPM of the window.'
+        : 'No saved race has a WPM value yet.');
+    }
 
     const noticeSig = `${noticeRing.length}:${noticeRing.length ? noticeRing[noticeRing.length - 1].at : 0}`;
     if (panel.refs.noticeList && panel.noticeSig !== noticeSig) {
@@ -19099,6 +19151,9 @@ function dayCurveAt(at = Date.now()) {
         @keyframes milestone-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .records-line { animation: none; } .clock-line { animation: none; } .days-line { animation: none; } }
         @media (prefers-reduced-motion: reduce) { .milestone-line { animation: none; } }
+        .pace-line { color: var(--ink-3); animation: pace-in 180ms ease both; }
+        @keyframes pace-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .pace-line { animation: none; } }
         .hist-row .dev[data-good="1"] { color: var(--acc); }
         .hist-row .dev[data-good="0"] { color: var(--warn); }
         /*
@@ -20408,6 +20463,7 @@ function dayCurveAt(at = Date.now()) {
       daysLine: pick('[data-field="daysLine"]'),
       milestoneLine: pick('[data-field="milestoneLine"]'),
       errorLine: pick('[data-field="errorLine"]'),
+      paceLine: pick('[data-field="paceLine"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),
@@ -25702,6 +25758,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap days-line" data-field="daysLine" role="status"></div>
                 <div class="week-recap milestone-line" data-field="milestoneLine" role="status"></div>
                 <div class="week-recap error-line" data-field="errorLine" role="status"></div>
+                <div class="week-recap pace-line" data-field="paceLine" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
                 </div>

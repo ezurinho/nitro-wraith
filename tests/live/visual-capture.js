@@ -416,6 +416,45 @@ async function captureFullPage(cdp) {
       x: 0, y: 0, width: size.width, height: size.height, scale: 1,
     });
     console.log(`render: ${size.file.replace('log-', 'milestone-')} · ${milestone.text}`);
+    // The pace line sits at the end of the Last 7 days card: scroll it into the
+    // panel view and prove it is painted, unclipped and reads the saved rows.
+    await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="paceLine"]');
+      if (!views || !line) return false;
+      const vr = views.getBoundingClientRect();
+      const lr = line.getBoundingClientRect();
+      views.scrollTop = Math.max(0, views.scrollTop + lr.bottom - vr.bottom + 24);
+      return true;
+    })()`);
+    await sleep(220);
+    const pace = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="paceLine"]');
+      if (!views || !line) return { missing: true };
+      const style = frame.contentWindow.getComputedStyle(line);
+      const lr = line.getBoundingClientRect();
+      const v2 = views.getBoundingClientRect();
+      return {
+        text: line.textContent,
+        shown: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+        inside: lr.top >= v2.top - 1 && lr.bottom <= v2.bottom + 1 && lr.left >= v2.left - 1 && lr.right <= v2.right + 1,
+        width: Math.round(lr.width), right: Math.round(lr.right), limit: Math.round(v2.right),
+        races: line.dataset.races || '', avgWpm: line.dataset.avgWpm || '', avgAcc: line.dataset.avgAcc || '', best: line.dataset.best || '',
+      };
+    })()`);
+    if (!pace || pace.missing) throw new Error(`pace line not found for ${size.file}`);
+    if (!pace.shown) throw new Error(`pace line is hidden at ${size.width}: ${JSON.stringify(pace)}`);
+    if (!pace.inside) throw new Error(`pace line is clipped at ${size.width}: ${JSON.stringify(pace)}`);
+    if (!/^pace \u00b7 avg \d+ wpm( \u00b7 \d+% acc)? \u00b7 best \d+ wpm$/.test(pace.text)) throw new Error(`pace line is empty at ${size.width}: ${JSON.stringify(pace)}`);
+    await captureShot(cdp, path.join(dir, size.file.replace('log-', 'pace-')), {
+      x: 0, y: 0, width: size.width, height: size.height, scale: 1,
+    });
+    console.log(`render: ${size.file.replace('log-', 'pace-')} · ${pace.text}`);
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }
