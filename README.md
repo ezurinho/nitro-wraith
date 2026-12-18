@@ -2,17 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.19.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.19.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.20.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.20.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.19.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.19.0)** · 2026-12-18
+**[8.20.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.20.0)** · 2026-12-18
 
-- Simple / Advanced view mode: a visible `simple`/`advanced` chip in the header (`data-field="uiMode"`, `applyUiMode`, `cycleUiMode`). Simple is the default: the Live view with the essentials (on/off, target, today's races, status), the rail, the gear and the other views hidden. Advanced opens every tab and card. The choice is saved in `autoTyperUiMode` and restored on load; the swap rises in 180 ms (opacity and translateY, off under reduced motion).
-- Achievements rewards card: a `today` row (`[data-field="achToday"]`, `achievementsToday`) counts the rewards claimed today (local date); the claim paths keep the date and the count in the saved state.
-- `tests/unit/panel-mode.test.js` adds 3 checks; the live harness proves the simple default, the toggle and the saved choice at boot.
-- Renders: `advanced-{1920x1080,1440x900,1366x768,390x844}-carbon.png` show the Advanced view; the `page-*` renders show the Simple default.
+- Errors line in the Last 7 days card (`historyErrorLine`, `[data-field="errorLine"]`): from the last ten saved races that carry an error count it names the average errors per race, the share of races with zero errors and the worst race (`errors · 1.8/race · 40% clean · worst 6`). Rows without a real count stay out and a history with no count prints nothing.
+- `tests/unit/history-error.test.js` adds 5 checks; the unit suite registers it.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

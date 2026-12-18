@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.20.0 — 2026-12-18
+
+- Errors line in the Last 7 days card (`historyErrorLine`, `[data-field="errorLine"]`): from the last ten saved races that carry an error count it names the average errors per race, the share of races with zero errors and the worst race (`errors · 1.8/race · 40% clean · worst 6`). Rows without a real count stay out and a history with no count prints nothing.
+- `tests/unit/history-error.test.js` adds 5 checks; the unit suite registers it.
+
 ## 8.19.0 — 2026-12-18
 
 - Simple / Advanced view mode: a visible `simple`/`advanced` chip in the header (`data-field="uiMode"`, `applyUiMode`, `cycleUiMode`). Simple is the default: the Live view with the essentials (on/off, target, today's races, status), the rail, the gear and the other views hidden. Advanced opens every tab and card. The choice is saved in `autoTyperUiMode` and restored on load; the swap rises in 180 ms (opacity and translateY, off under reduced motion).
