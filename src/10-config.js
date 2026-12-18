@@ -401,7 +401,7 @@
 
   };
 
-  const VERSION = '8.22.0';
+  const VERSION = '8.23.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -416,6 +416,14 @@
   // as a fallback. It is checked every 5 min and when the tab returns; a
   // network failure does not erase a previous notice or block the race.
   const UPDATE_META_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js';
+  // The release API answers with Access-Control-Allow-Origin: *, so a page on
+  // nitrotype.com can read it. GitHub release-asset URLs and the Gist mirror
+  // do not send that header (the Gist is also stale), which is why the old
+  // check never saw a newer release from the browser.
+  const UPDATE_API_URL = 'https://api.github.com/repos/ezurinho/nitro-wraith/releases/latest';
+  // raw.githubusercontent.com sends CORS * and main carries the latest meta.
+  const UPDATE_RAW_META_URL = 'https://raw.githubusercontent.com/ezurinho/nitro-wraith/main/nitro-wraith.meta.js';
+  const UPDATE_RAW_DOWNLOAD_URL = 'https://raw.githubusercontent.com/ezurinho/nitro-wraith/main/nitro-wraith.user.js';
   const UPDATE_GIST_META_URL = 'https://gist.githubusercontent.com/ezurinho/88f8b25546f8bb0ea588291bab8ffa58/raw/nitro-wraith.meta.js';
   const UPDATE_DOWNLOAD_URL = 'https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js';
   const UPDATE_GIST_DOWNLOAD_URL = 'https://gist.githubusercontent.com/ezurinho/88f8b25546f8bb0ea588291bab8ffa58/raw/nitro-wraith.user.js';
@@ -449,8 +457,19 @@
     const result = String(resultVersion || '');
     if (!versionNewer(result, current)) return result;
     const previous = String(previousLatest || '');
-    if (via === 'gist' && versionNewer(previous, result)) return previous;
+    if (via !== 'github' && versionNewer(previous, result)) return previous;
     return result;
+  }
+
+  // Which mirror produced the notice decides where the download goes. Only the
+  // Gist and raw mirrors are alternatives; anything else uses the release.
+  function updateDownloadFor(info) {
+    if (info && info.via === 'gist') return UPDATE_GIST_DOWNLOAD_URL;
+    if (info && info.via === 'raw') return UPDATE_RAW_DOWNLOAD_URL;
+    return UPDATE_DOWNLOAD_URL;
+  }
+  function updateViaName(via) {
+    return via === 'gist' ? 'the Gist mirror' : via === 'raw' ? 'the raw mirror' : 'GitHub';
   }
 
   // Age of the last check, for the badge tooltip: a notice copied from a check
@@ -459,14 +478,14 @@
   // mirror keeps a higher notice, the download button must still open the
   // primary release; the mirror may not have that version yet.
   function mergedUpdateVia(previous, keep, resultVia) {
-    const via = resultVia === 'github' ? 'github' : 'gist';
+    const via = resultVia === 'github' ? 'github' : resultVia === 'raw' ? 'raw' : 'gist';
     if (!previous || !previous.latest) return via;
     // Keep the old source only while the kept notice is higher than what this
     // check read: that is the lagging mirror case, and the download must open
     // the release that really has that version. A working fallback after the
     // primary failed is the gist, even when both read the same version.
     if (!versionNewer(keep, previous.latest)) {
-      return previous.via === 'github' ? 'github' : 'gist';
+      return previous.via === 'github' ? 'github' : previous.via === 'raw' ? 'raw' : 'gist';
     }
     return via;
   }
@@ -509,10 +528,10 @@
         status: Number(saved.status) || 0,
         error: saved.error ? String(saved.error) : null,
         latest: saved.latest ? String(saved.latest) : null,
-        via: saved.via === 'github' ? 'github' : 'gist',
+        via: saved.via === 'github' ? 'github' : saved.via === 'raw' ? 'raw' : 'gist',
         // The source of the last read, which can differ from `via` when a
         // higher notice from the primary release is kept over a fallback read.
-        readVia: saved.readVia === 'gist' ? 'gist' : 'github',
+        readVia: saved.readVia === 'gist' ? 'gist' : saved.readVia === 'raw' ? 'raw' : 'github',
         // A stamp from the future has no honest age; say it is due, not older.
         ageMs: future ? UPDATE_RECHECK_MS : Math.max(0, now - at),
         future,
@@ -603,7 +622,7 @@
     const mins = Math.max(0, Math.round(state.ageMs / 60000));
     const age = state.future ? 'now' : mins < 1 ? 'now' : mins < 60 ? `${mins}m ago` : `${Math.round(mins / 60)}h ago`;
     const hasGood = Boolean(state.latest);
-    const source = state.via === 'gist' ? 'the Gist mirror' : 'GitHub';
+    const source = updateViaName(state.via);
     const clock = state.future
       ? ' The saved check is ahead of this clock, so it is due now.' : '';
     const summary = hasGood && versionNewer(state.latest, VERSION)
@@ -666,7 +685,7 @@
     const badgeText = withVersion ? `update v${info.latest}` : 'update';
     if (textNode && textNode.textContent !== badgeText) textNode.textContent = badgeText;
     const seen = updateInfoCache.at ? ` Checked ${updateSeenText(Date.now() - updateInfoCache.at)}.` : '';
-    const source = info.via === 'gist' ? 'the Gist mirror' : 'GitHub';
+    const source = updateViaName(info.via);
     const title = `v${info.latest} is available; this copy is v${VERSION}.${seen} Click to download the new userscript from ${source}.`;
     if (node.title !== title) node.title = title;
     const label = `Update available: v${info.latest}. Download the new userscript.`;
@@ -685,7 +704,7 @@
     let timeout = 0;
     const fail = (status, error) => {
       const keep = previous && previous.latest ? previous.latest : '';
-      const via = previous && previous.via === 'github' ? 'github' : 'gist';
+      const via = previous && previous.via === 'github' ? 'github' : previous && previous.via === 'raw' ? 'raw' : 'gist';
       saveUpdateState({ at: Date.now(), latest: keep, status, error, via });
       paintUpdateHealth(true);
       paintUpdateBadge(panel.refs && panel.refs.update);
@@ -727,15 +746,54 @@
         return { version: match[1], status: response.status || 200, via };
       };
 
-      // The release is the normal install path. If its CDN fails, the Gist
-      // keeps the same meta as a second source.
-      let result;
-      try {
-        result = await readMeta(UPDATE_META_URL, 'github');
-      } catch (firstError) {
-        if (firstError && firstError.name === 'AbortError') throw firstError;
-        result = await readMeta(UPDATE_GIST_META_URL, 'gist');
+      // The release API is the primary source: it is CORS-safe. raw main is
+      // CORS-safe and updated on every release too. The release asset and the
+      // Gist stay as last resorts (asset URLs lack CORS headers in a browser).
+      const readRelease = async (url, via) => {
+        const response = await fetch(url, {
+          cache: 'no-store',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          signal: controller ? controller.signal : undefined,
+        });
+        if (!response || !response.ok) {
+          const status = Number(response && response.status) || 0;
+          const error = new Error(`HTTP ${status}`);
+          error.updateStatus = status;
+          throw error;
+        }
+        const text = await response.text();
+        let release;
+        try { release = JSON.parse(String(text || '')); } catch { release = null; }
+        const version = String((release && release.tag_name) || '').replace(/^v/, '');
+        if (!release || !/^[\d.]+$/.test(version)) {
+          const error = new Error('release API has no tag');
+          error.updateStatus = response.status || 200;
+          throw error;
+        }
+        return {
+          version, status: response.status || 200, via,
+          body: typeof release.body === 'string' ? release.body : '',
+        };
+      };
+      const sources = [
+        () => readRelease(UPDATE_API_URL, 'github'),
+        () => readMeta(UPDATE_RAW_META_URL, 'raw'),
+        () => readMeta(UPDATE_META_URL, 'github'),
+        () => readMeta(UPDATE_GIST_META_URL, 'gist'),
+      ];
+      let result = null;
+      let lastError = null;
+      for (const read of sources) {
+        try {
+          result = await read();
+          break;
+        } catch (sourceError) {
+          if (sourceError && sourceError.name === 'AbortError') throw sourceError;
+          lastError = sourceError;
+        }
       }
+      if (!result) throw lastError || new Error('no update source answered');
 
       const keep = nextLatestVersion(
         previous && previous.latest,
@@ -747,11 +805,19 @@
       // kept version. A higher notice kept from the primary release stays on
       // the primary source, because the mirror may not have that version yet.
       const via = mergedUpdateVia(previous, keep, result.via);
-      saveUpdateState({
+      const nextState = {
         at: Date.now(), latest: keep, status: result.status, error: null, via,
         readVia: result.via,
-      });
-      if (versionNewer(keep, VERSION)
+      };
+      // The release API body already carries the short changelog: keep it and
+      // skip the second API call (which could hit the rate limit on its own).
+      const bodyNote = result.via === 'github' ? releaseNoteLine(result.body) : '';
+      if (versionNewer(keep, VERSION) && bodyNote) {
+        nextState.notes = bodyNote;
+        nextState.notesVersion = keep;
+      }
+      saveUpdateState(nextState);
+      if (versionNewer(keep, VERSION) && !nextState.notes
         && (!previous || previous.notesVersion !== keep)) {
         void fetchReleaseNotes(keep);
       }
@@ -772,7 +838,7 @@
       paintUpdateBadge(garageUpdateNode, true);
       paintUpdateBadge(garageCompactUpdateNode, false, true);
       if (previous && previous.error) {
-        log(`Update check recovered: latest meta v${result.version}${result.via === 'gist' ? ' (fallback mirror)' : ''}.`);
+        log(`Update check recovered: latest meta v${result.version}${result.via === 'gist' || result.via === 'raw' ? ' (fallback mirror)' : ''}.`);
       }
       maybeArmAutoUpdate();
       paintAutoUpdate(true);
@@ -793,7 +859,7 @@
     const info = updateInfo();
     // If the release CDN failed and the notice came from the mirror, the
     // download uses the Gist: the user is not sent to a dead endpoint.
-    const url = info && info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
+    const url = updateDownloadFor(info);
     try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
   }
 
@@ -866,7 +932,7 @@
   function installUpdate() {
     const info = updateInfo();
     if (!info) return null;
-    const url = info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
+    const url = updateDownloadFor(info);
     try {
       window.__ntaAutoUpdateLast = { url, version: info.latest, at: Date.now() };
     } catch { /* no access */ }
@@ -931,7 +997,7 @@
       paintAutoUpdate(true);
       return autoUpdateState();
     }
-    const url = info.via === 'gist' ? UPDATE_GIST_DOWNLOAD_URL : UPDATE_DOWNLOAD_URL;
+    const url = updateDownloadFor(info);
     autoUpdateArm = { at: Date.now() + UPDATE_AUTO_DELAY_MS, url };
     if (!autoUpdateTickTimer) {
       autoUpdateTickTimer = setInterval(() => autoUpdateTick(), 1000);

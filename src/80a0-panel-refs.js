@@ -289,6 +289,8 @@
       dailyGoal: pick('[data-field="dailyGoal"]'),
       dailyGoalBar: pick('[data-field="dailyGoalBar"]'),
       dailyGoalFill: pick('[data-field="dailyGoalFill"]'),
+      dailyChart: pick('[data-field="dailyChart"]'),
+      rewardLog: pick('[data-field="rewardLog"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
       closedList: pick('[data-field="closedList"]'),

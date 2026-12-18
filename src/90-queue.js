@@ -775,6 +775,7 @@
               retryAt: Date.now() + cfg.gapMs[0],
               todayKey: todayKey(), todayCount: achievementsToday(now, todayKey()) + 1,
             });
+            achievementsLogAppend(target.id, view.lastAt);
             queueLog(view.line);
           }).catch(() => { /* the next look recounts */ });
           boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
@@ -799,6 +800,7 @@
             todayKey: todayKey(), todayCount: achievementsToday(achRead(), todayKey()) + 1,
           });
           boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          achievementsLogAppend(apiTarget.id, view.lastAt);
           queueLog(`${view.line} (api ${outcome.status})`);
           return view;
         }

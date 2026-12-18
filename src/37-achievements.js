@@ -183,6 +183,34 @@
     return Math.min(30000, Math.max(cfg.minGapMs || 2000, value));
   }
 
+  //
+  // Rewards claim log: one small entry { at, id } per claimed reward, newest
+  // last, capped at 60 rows. It lives next to the queue state under its own
+  // key so a state rewrite never drops the history.
+  const ACH_LOG_KEY = 'ntQueue:achLog';
+  function achievementsLogAppend(id, at, cap = 60) {
+    let list = [];
+    try {
+      const raw = localStorage.getItem(ACH_LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) list = parsed;
+    } catch { list = []; }
+    const stamp = Number.isFinite(Number(at)) ? Number(at) : Date.now();
+    list = list.filter((row) => row && Number(row.at) > 0)
+      .concat([{ at: stamp, id: id == null ? null : String(id) }]);
+    const limit = Math.max(1, Math.min(200, Math.round(Number(cap) || 60)));
+    if (list.length > limit) list = list.slice(-limit);
+    try { localStorage.setItem(ACH_LOG_KEY, JSON.stringify(list)); } catch { /* storage blocked */ }
+    return list;
+  }
+  function achievementsLogRead() {
+    try {
+      const raw = localStorage.getItem(ACH_LOG_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+
   // The panel-facing view of the saved achievements state. Missing or older
   // state is `off`/`none` instead of a guessed number.
   function achievementsStatusText(view) {

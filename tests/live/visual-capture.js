@@ -499,6 +499,74 @@ async function captureFullPage(cdp) {
       x: 0, y: 0, width: size.width, height: size.height, scale: 1,
     });
     console.log(`render: ${size.file.replace('log-', 'goal-')} · ${goal.text} · ${goal.transform}`);
+    // 8.23.0: WPM per day chart and the rewards log line under the daily goal.
+    await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const w = frame.contentWindow;
+      const d = w.__ntaDebug;
+      try {
+        const now = Date.now();
+        const day = 86400000;
+        w.localStorage.setItem('ntQueue:achLog', JSON.stringify([
+          { at: now - 2 * day, id: 'a' }, { at: now - 60000, id: 'b' }, { at: now - 30000, id: 'c' },
+        ]));
+        if (d && typeof d.seedHistory === 'function') {
+          d.seedHistory([
+            { wpm: 104, target: 100, acc: 98, errors: 1, at: now - 5 * day },
+            { wpm: 108, target: 100, acc: 98, errors: 1, at: now - 4 * day },
+            { wpm: 102, target: 100, acc: 97, errors: 2, at: now - 3 * day },
+            { wpm: 112, target: 100, acc: 99, errors: 0, at: now - 2 * day },
+            { wpm: 110, target: 100, acc: 98, errors: 1, at: now - 1 * day },
+            { wpm: 106, target: 100, acc: 98, errors: 1, at: now - 4 * 60000 },
+            { wpm: 116, target: 100, acc: 99, errors: 0, at: now - 2 * 60000 },
+          ]);
+        }
+        if (d && typeof d.paint === 'function') d.paint(true);
+      } catch { /* keep going */ }
+      const root = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const line = root.querySelector('[data-field="dailyChart"]');
+      if (!views || !line) return false;
+      const vr = views.getBoundingClientRect();
+      const lr = line.getBoundingClientRect();
+      views.scrollTop = Math.max(0, views.scrollTop + lr.bottom - vr.bottom + 160);
+      return true;
+    })()`);
+    await sleep(700);
+    const chart = await cdp.evaluate(`(() => {
+      const frame = document.querySelector('iframe');
+      const root = frame.contentWindow.document.getElementById('nt-autotyper-panel').shadowRoot;
+      const views = root.querySelector('.views');
+      const box = root.querySelector('[data-field="dailyChart"]');
+      const reward = root.querySelector('[data-field="rewardLog"]');
+      if (!views || !box || !reward) return { missing: true };
+      const style = frame.contentWindow.getComputedStyle(box);
+      const rect = box.getBoundingClientRect();
+      const v2 = views.getBoundingClientRect();
+      const svg = box.querySelector('svg');
+      const poly = box.querySelector('polyline');
+      const rr = reward.getBoundingClientRect();
+      return {
+        text: box.textContent,
+        svg: Boolean(svg), points: poly ? (poly.getAttribute('points') || '') : '',
+        shown: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0,
+        inside: rect.top >= v2.top - 1 && rect.bottom <= v2.bottom + 1 && rect.left >= v2.left - 1 && rect.right <= v2.right + 1,
+        reward: reward.textContent,
+        rewardShown: frame.contentWindow.getComputedStyle(reward).display !== 'none' && rr.width > 0,
+        rewardInside: rr.top >= v2.top - 1 && rr.bottom <= v2.bottom + 1 && rr.right <= v2.right + 1,
+      };
+    })()`);
+    if (!chart || chart.missing) throw new Error(`daily chart not found for ${size.file}`);
+    if (!chart.shown) throw new Error(`daily chart is hidden at ${size.width}: ${JSON.stringify(chart)}`);
+    if (!chart.svg || !chart.points) throw new Error(`daily chart has no svg line at ${size.width}: ${JSON.stringify(chart)}`);
+    if (!chart.inside) throw new Error(`daily chart is clipped at ${size.width}: ${JSON.stringify(chart)}`);
+    if (!/^wpm by day \u00b7 low \d+ \u00b7 high \d+$/.test(chart.text.trim())) throw new Error(`daily chart line is odd at ${size.width}: ${JSON.stringify(chart.text)}`);
+    if (!chart.rewardShown || !chart.rewardInside) throw new Error(`rewards log line is hidden at ${size.width}: ${JSON.stringify(chart)}`);
+    if (!/^rewards \u00b7 \d+ today \u00b7 \d+ this week \u00b7 last \d\d:\d\d$/.test(chart.reward.trim())) throw new Error(`rewards log line is odd at ${size.width}: ${JSON.stringify(chart.reward)}`);
+    await captureShot(cdp, path.join(dir, size.file.replace('log-', 'chart-')), {
+      x: 0, y: 0, width: size.width, height: size.height, scale: 1,
+    });
+    console.log(`render: ${size.file.replace('log-', 'chart-')} · ${chart.text.trim()} · ${chart.reward.trim()}`);
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 }
