@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.24.0 — 2026-12-19
+
+- Seven-day summary line under the WPM-per-day chart (`dailyWpmSummary`, `[data-field="dailySummary"]`, CSS `.week-recap.day-summary`): counts measured races of the last seven days, the mean WPM, the best day with its mean and the change against the previous seven days when that week has at least two races (`7 days · 12 races · avg 82 wpm · best day 12-17 (95) · +7 vs prior week`). Rows without a measured WPM or outside the fourteen-day window stay out; an empty week hides the line instead of showing zeros.
+- Tests: `tests/unit/daily-wpm-chart.test.js` (4 checks: version markers, summary numbers and text, no prior week, filtered rows), registered in the unit suite.
+
 ## 8.23.1 — 2026-12-18
 
 - Windows visual baselines refreshed from the `windows` workflow on windows-latest (`accept=true`): the 8.23.0 panel made every theme shot, stats card and log shot differ in size or pixels from the 8.14.306 baselines, so the release job blocked. 25 baseline PNGs plus `manifest.json` now match the current panel; no runtime code changed.

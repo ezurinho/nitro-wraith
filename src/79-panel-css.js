@@ -1782,7 +1782,10 @@
         .panel[data-race="1"] .grip { background: var(--line-strong); }
         .panel[data-race="1"] .prog i,
         .panel[data-race="1"] .race-line i { background: var(--acc); }
+        /* 8.24.0: race history summary line under the WPM chart. */
+        .week-recap.day-summary { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
   }
+

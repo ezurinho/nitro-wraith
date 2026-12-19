@@ -462,6 +462,18 @@
           : 'No measured race in the last seven days.');
       }
     }
+    if (panel.refs.dailySummary) {
+      const sum = dailyWpmSummary(raceHistory);
+      setText(panel.refs.dailySummary, sum.text);
+      setDisplay(panel.refs.dailySummary, Boolean(sum.text));
+      setData(panel.refs.dailySummary, 'races', String(sum.races));
+      setData(panel.refs.dailySummary, 'avg', String(sum.avg));
+      setData(panel.refs.dailySummary, 'bestDay', sum.bestDay);
+      setData(panel.refs.dailySummary, 'delta', sum.delta === null ? '' : String(sum.delta));
+      setTitle(panel.refs.dailySummary, sum.text
+        ? 'Last seven days of measured races: total, mean WPM, best day and change against the previous seven days.'
+        : 'No measured race in the last seven days.');
+    }
     if (panel.refs.rewardLog) {
       const rewards = rewardsLogLine(achievementsLogRead());
       setText(panel.refs.rewardLog, rewards.text);

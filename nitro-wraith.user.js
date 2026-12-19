@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.23.1
+// @version      8.24.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -889,7 +889,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.23.1';
+  const VERSION = '8.24.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8399,6 +8399,60 @@ All of this only aims at believable statistics. It is your call and your risk.
       points, days: 7, measured: values.length, min, max,
       polyline: coords.join(' '),
       text: `wpm by day \u00b7 low ${min} \u00b7 high ${max}`,
+    };
+  }
+
+  // 8.24.0: one line summarising the last seven days of measured races, shown
+  // under the WPM-per-day chart. Counts measured races only, the best day by
+  // mean WPM and the change against the seven days before (null without an
+  // earlier day with races, never a fake zero).
+  function dailyWpmSummary(rows, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now());
+    const sumNow = {}; const cntNow = {}; const sumBefore = {}; const cntBefore = {};
+    const nowKeys = [];
+    const beforeKeys = [];
+    for (let i = 0; i < 14; i += 1) {
+      const key = keyOf(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i));
+      if (i < 7) nowKeys.push(key); else beforeKeys.push(key);
+    }
+    for (const row of (Array.isArray(rows) ? rows : [])) {
+      const wpm = historyWpmNumber(row);
+      const stamp = Number(row && row.at);
+      if (wpm === null || !Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      const key = keyOf(new Date(stamp));
+      if (nowKeys.indexOf(key) >= 0) {
+        sumNow[key] = (sumNow[key] || 0) + wpm;
+        cntNow[key] = (cntNow[key] || 0) + 1;
+      } else if (beforeKeys.indexOf(key) >= 0) {
+        sumBefore[key] = (sumBefore[key] || 0) + wpm;
+        cntBefore[key] = (cntBefore[key] || 0) + 1;
+      }
+    }
+    let races = 0; let total = 0; let bestDay = ''; let bestWpm = 0;
+    for (const key of nowKeys) {
+      if (!cntNow[key]) continue;
+      races += cntNow[key];
+      total += sumNow[key];
+      const mean = sumNow[key] / cntNow[key];
+      if (mean > bestWpm) { bestWpm = mean; bestDay = key; }
+    }
+    let beforeRaces = 0; let beforeTotal = 0;
+    for (const key of beforeKeys) {
+      if (!cntBefore[key]) continue;
+      beforeRaces += cntBefore[key];
+      beforeTotal += sumBefore[key];
+    }
+    if (!races) return { races: 0, avg: 0, bestDay: '', bestWpm: 0, delta: null, text: '' };
+    const avg = total / races;
+    const delta = beforeRaces >= 2 ? Math.round(avg - beforeTotal / beforeRaces) : null;
+    const shortDay = bestDay.slice(5);
+    return {
+      races, avg: Math.round(avg), bestDay, bestWpm: Math.round(bestWpm), delta,
+      text: `7 days \u00b7 ${races} race${races === 1 ? '' : 's'} \u00b7 avg ${Math.round(avg)} wpm`
+        + ` \u00b7 best day ${shortDay} (${Math.round(bestWpm)})`
+        + (delta === null ? '' : ` \u00b7 ${delta >= 0 ? '+' : ''}${delta} vs prior week`),
     };
   }
 
@@ -17746,6 +17800,18 @@ function dayCurveAt(at = Date.now()) {
           : 'No measured race in the last seven days.');
       }
     }
+    if (panel.refs.dailySummary) {
+      const sum = dailyWpmSummary(raceHistory);
+      setText(panel.refs.dailySummary, sum.text);
+      setDisplay(panel.refs.dailySummary, Boolean(sum.text));
+      setData(panel.refs.dailySummary, 'races', String(sum.races));
+      setData(panel.refs.dailySummary, 'avg', String(sum.avg));
+      setData(panel.refs.dailySummary, 'bestDay', sum.bestDay);
+      setData(panel.refs.dailySummary, 'delta', sum.delta === null ? '' : String(sum.delta));
+      setTitle(panel.refs.dailySummary, sum.text
+        ? 'Last seven days of measured races: total, mean WPM, best day and change against the previous seven days.'
+        : 'No measured race in the last seven days.');
+    }
     if (panel.refs.rewardLog) {
       const rewards = rewardsLogLine(achievementsLogRead());
       setText(panel.refs.rewardLog, rewards.text);
@@ -20347,10 +20413,13 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-race="1"] .grip { background: var(--line-strong); }
         .panel[data-race="1"] .prog i,
         .panel[data-race="1"] .race-line i { background: var(--acc); }
+        /* 8.24.0: race history summary line under the WPM chart. */
+        .week-recap.day-summary { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
   }
+
   // The Auto nitro switch reads CONFIG on every key. It also saves it to prefs
   // so a reload does not accidentally turn it back on.
   function setUseNitro(on, options = {}) {
@@ -20737,6 +20806,7 @@ function dayCurveAt(at = Date.now()) {
       dailyGoalBar: pick('[data-field="dailyGoalBar"]'),
       dailyGoalFill: pick('[data-field="dailyGoalFill"]'),
       dailyChart: pick('[data-field="dailyChart"]'),
+  dailySummary: pick('[data-field="dailySummary"]'),
       rewardLog: pick('[data-field="rewardLog"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
@@ -26036,6 +26106,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="day-goal-bar" data-field="dailyGoalBar" aria-hidden="true"><span class="day-goal-fill" data-field="dailyGoalFill"></span></div>
                 <div class="week-recap day-goal-line" data-field="dailyGoal" role="status"></div>
                 <div class="week-recap day-chart" data-field="dailyChart" role="img" aria-label="WPM per day, last seven days"></div>
+<div class="week-recap day-summary" data-field="dailySummary" role="status"></div>
                 <div class="week-recap reward-log-line" data-field="rewardLog" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
