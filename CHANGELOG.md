@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.26.0 — 2026-12-19
+
+- Trouble keys line in the Last 7 days card (`troubleKeys` and `keyHeatName` in `34-history-chart.js`, `[data-field="troubleLine"]`, CSS `.week-recap.trouble-line`): every race now records how many times each expected key was pressed and how many of those presses were deliberate misses (`session.keyCounts` / `session.missKeys`, max 48 keys, saved on the history row). The line sums the last 20 races with key data, sorts by misses and shows per-key accuracy: `trouble keys · e 5 misses (97%) · space 4 misses (97%)`. Keys never missed stay out, old rows without key data are skipped, and the line stays hidden until a miss is recorded. Tooltip explains misses ÷ presses.
+- Tests: `tests/unit/trouble-keys.test.js` (6 checks), registered in the test and unit suites; chart renders seeded with key heat so the line shows at 1920/1440/390.
+
 ## 8.25.1 — 2026-12-19
 
 - Windows visual baselines refreshed on windows-latest for the 8.24.0/8.25.0 log panel (the seven-day summary and consistency line make the log shots 8-140 px taller); no runtime change beyond the version stamp.

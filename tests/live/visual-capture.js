@@ -515,10 +515,10 @@ async function captureFullPage(cdp) {
             { wpm: 104, target: 100, acc: 98, errors: 1, at: now - 5 * day },
             { wpm: 108, target: 100, acc: 98, errors: 1, at: now - 4 * day },
             { wpm: 102, target: 100, acc: 97, errors: 2, at: now - 3 * day },
-            { wpm: 112, target: 100, acc: 99, errors: 0, at: now - 2 * day },
-            { wpm: 110, target: 100, acc: 98, errors: 1, at: now - 1 * day },
-            { wpm: 106, target: 100, acc: 98, errors: 1, at: now - 4 * 60000 },
-            { wpm: 116, target: 100, acc: 99, errors: 0, at: now - 2 * 60000 },
+            { wpm: 112, target: 100, acc: 99, errors: 0, at: now - 2 * day, keyCounts: { space: 30, e: 40, s: 35, t: 30, a: 28 }, missKeys: { space: 2, e: 1, a: 1 } },
+            { wpm: 110, target: 100, acc: 98, errors: 1, at: now - 1 * day, keyCounts: { space: 30, e: 38, s: 36, t: 30, a: 30 }, missKeys: { space: 1, e: 2, t: 1 } },
+            { wpm: 106, target: 100, acc: 98, errors: 1, at: now - 4 * 60000, keyCounts: { space: 28, e: 36, s: 34, t: 28, a: 26 }, missKeys: { space: 1, e: 1, s: 1 } },
+            { wpm: 116, target: 100, acc: 99, errors: 0, at: now - 2 * 60000, keyCounts: { space: 32, e: 40, s: 36, t: 30, a: 28 }, missKeys: { e: 1 } },
           ]);
         }
         if (d && typeof d.paint === 'function') d.paint(true);

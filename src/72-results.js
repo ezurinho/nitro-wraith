@@ -899,6 +899,22 @@
 
   let lastTypingLockNoteAt = 0;
 
+  // Trouble-key heat: which EXPECTED characters were pressed and how many of
+  // those presses were deliberate misses. The key is the letter the race asked
+  // for, not the wrong key sent: that is what a typing trainer calls a missed
+  // key. Only one or two character keys are kept and the map stops at 48 keys
+  // so a strange lesson cannot grow the saved row (keyHeatName lives in
+  // 34-history-chart.js with the reading side).
+  function noteKeyAttempt(ch, failed) {
+    const name = keyHeatName(ch);
+    if (!name || name.length > 2) return;
+    if (!session.keyCounts || typeof session.keyCounts !== 'object') session.keyCounts = {};
+    if (!session.missKeys || typeof session.missKeys !== 'object') session.missKeys = {};
+    if (!Object.prototype.hasOwnProperty.call(session.keyCounts, name) && Object.keys(session.keyCounts).length >= 48) return;
+    session.keyCounts[name] = (Number(session.keyCounts[name]) || 0) + 1;
+    if (failed) session.missKeys[name] = (Number(session.missKeys[name]) || 0) + 1;
+  }
+
   async function raceOnce() {
     // Another instance is in charge: this one does not enter the race or measure it.
     // It used to enter, and when it saw the lesson advance (through the other
@@ -1311,6 +1327,7 @@
         continue;
       }
       sendFails = 0;
+      noteKeyAttempt(expected, fail);
 
       session.chars++;
       session.sentKeys = Math.max(1, Number(session.sentKeys) || 0) + 1;

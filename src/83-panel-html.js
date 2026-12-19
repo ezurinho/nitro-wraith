@@ -655,6 +655,7 @@
                 <div class="week-recap day-chart" data-field="dailyChart" role="img" aria-label="WPM per day, last seven days"></div>
 <div class="week-recap day-summary" data-field="dailySummary" role="status"></div>
                 <div class="week-recap consistency-line" data-field="consistency" role="status"></div>
+                <div class="week-recap trouble-line" data-field="troubleLine" role="status"></div>
                 <div class="week-recap reward-log-line" data-field="rewardLog" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>

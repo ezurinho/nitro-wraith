@@ -484,6 +484,16 @@
         ? `Standard deviation of your last ${steady.races} measured races (mean ${steady.mean} WPM): under 3 is steady, under 7 uneven, above that erratic.`
         : 'Needs at least three measured races to show consistency.');
     }
+    if (panel.refs.troubleLine) {
+      const trouble = troubleKeys(raceHistory);
+      setText(panel.refs.troubleLine, trouble.text);
+      setDisplay(panel.refs.troubleLine, Boolean(trouble.text));
+      setData(panel.refs.troubleLine, 'keys', trouble.keys.map((item) => item.key).join(' '));
+      setData(panel.refs.troubleLine, 'misses', String(trouble.totalMisses));
+      setTitle(panel.refs.troubleLine, trouble.text
+        ? `Expected keys missed over the last ${trouble.races} race${trouble.races === 1 ? '' : 's'} with key data: misses and accuracy per key (misses ÷ presses).`
+        : 'No missed-key data yet: the next races record which expected keys are missed.');
+    }
     if (panel.refs.rewardLog) {
       const rewards = rewardsLogLine(achievementsLogRead());
       setText(panel.refs.rewardLog, rewards.text);

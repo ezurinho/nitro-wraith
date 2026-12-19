@@ -43,6 +43,8 @@
     streakPulseAt: 0,    // last 25-clean milestone: the panel celebrates it once
     missStreak: 0,       // wrong keys in a row this race
     missWorst: 0,        // worst wrong-key run of the race
+    missKeys: {},        // expected keys missed this race (trouble-key heatmap)
+    keyCounts: {},       // expected keys sent this race (trouble-key heatmap)
     lastLogAt: 0,
     lastKeyAt: 0,        // last key sent (even if the game rejects it)
     lastAcceptedAt: 0,   // last key the game counted: the one that avoids a DQ
@@ -801,6 +803,8 @@
     session.streakPulseAt = 0;
     session.missStreak = 0;
     session.missWorst = 0;
+    session.missKeys = {};
+    session.keyCounts = {};
     session.lastLogAt = 0;
     session.lastKeyAt = 0;
     session.lastAcceptedAt = 0;

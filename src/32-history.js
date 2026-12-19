@@ -197,6 +197,9 @@
       ms: raceTimeMs(session.startedAt, session.endedAt) || null,
       errors: raceErrors,
       typedChars: raceTyped,
+      // Trouble-key heat for this race: presses and misses per expected key.
+      keyCounts: Object.keys(session.keyCounts || {}).length ? { ...session.keyCounts } : null,
+      missKeys: Object.keys(session.missKeys || {}).length ? { ...session.missKeys } : null,
       at: Date.now(),
     });
 

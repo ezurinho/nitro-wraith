@@ -418,7 +418,7 @@
     const keys = ['chars', 'total', 'errors', 'errorBudget', 'nextErrorAt', 'lastErrorAt',
       'startedAt', 'endedAt', 'typing', 'trim', 'carefulRaces', 'nitroSpread', 'siteDelayScale',
       'raceAccDrift', 'raceAccPhase', 'pauseKey', 'pauseSpaces', 'nextHesitation', 'nextWordPause',
-      'racePlanWpm'];
+      'racePlanWpm', 'missKeys', 'keyCounts'];
     const saved = {};
     for (const key of keys) saved[key] = session[key];
     try {

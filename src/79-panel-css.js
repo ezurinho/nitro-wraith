@@ -1788,6 +1788,8 @@
         .week-recap.consistency-line { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
         .week-recap.consistency-line[data-label="steady"] { color: var(--good, var(--acc)); }
         .week-recap.consistency-line[data-label="erratic"] { color: var(--warn, var(--amber, var(--muted))); }
+        /* 8.26.0: trouble keys line (expected characters missed most). */
+        .week-recap.trouble-line { display: block; margin-top: 2px; font-size: 11px; color: var(--amber, var(--muted)); }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;

@@ -292,6 +292,7 @@
       dailyChart: pick('[data-field="dailyChart"]'),
   dailySummary: pick('[data-field="dailySummary"]'),
   consistency: pick('[data-field="consistency"]'),
+  troubleLine: pick('[data-field="troubleLine"]'),
       rewardLog: pick('[data-field="rewardLog"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
