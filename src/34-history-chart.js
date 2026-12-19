@@ -925,6 +925,28 @@
     };
   }
 
+  // 8.25.0: WPM consistency over the last races, shown under the seven-day
+  // summary. Population standard deviation of the measured WPM values of the
+  // newest rows (default 10). Fewer than three measured races is not a trend:
+  // the line stays hidden (text empty) instead of guessing.
+  function wpmConsistency(rows, limit = 10) {
+    const list = (Array.isArray(rows) ? rows : []).filter(Boolean);
+    const values = [];
+    for (let i = list.length - 1; i >= 0 && values.length < Math.max(3, Number(limit) || 10); i -= 1) {
+      const wpm = historyWpmNumber(list[i]);
+      if (wpm !== null) values.push(wpm);
+    }
+    if (values.length < 3) return { races: values.length, mean: 0, spread: 0, label: '', text: '' };
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+    const spread = Math.round(Math.sqrt(variance) * 10) / 10;
+    const label = spread <= 3 ? 'steady' : spread <= 7 ? 'uneven' : 'erratic';
+    return {
+      races: values.length, mean: Math.round(mean), spread, label,
+      text: `consistency \u00b7 \u00b1${spread} wpm \u00b7 ${label} (last ${values.length} races)`,
+    };
+  }
+
   // Rewards claimed by the queue worker, read from the saved claim log
   // (`ntQueue:achLog`: an array of { at, id }). Counts the local day, the
   // current week (today and the six days before) and the whole saved log.

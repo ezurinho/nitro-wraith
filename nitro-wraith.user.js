@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.24.0
+// @version      8.25.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -889,7 +889,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.24.0';
+  const VERSION = '8.25.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -8453,6 +8453,28 @@ All of this only aims at believable statistics. It is your call and your risk.
       text: `7 days \u00b7 ${races} race${races === 1 ? '' : 's'} \u00b7 avg ${Math.round(avg)} wpm`
         + ` \u00b7 best day ${shortDay} (${Math.round(bestWpm)})`
         + (delta === null ? '' : ` \u00b7 ${delta >= 0 ? '+' : ''}${delta} vs prior week`),
+    };
+  }
+
+  // 8.25.0: WPM consistency over the last races, shown under the seven-day
+  // summary. Population standard deviation of the measured WPM values of the
+  // newest rows (default 10). Fewer than three measured races is not a trend:
+  // the line stays hidden (text empty) instead of guessing.
+  function wpmConsistency(rows, limit = 10) {
+    const list = (Array.isArray(rows) ? rows : []).filter(Boolean);
+    const values = [];
+    for (let i = list.length - 1; i >= 0 && values.length < Math.max(3, Number(limit) || 10); i -= 1) {
+      const wpm = historyWpmNumber(list[i]);
+      if (wpm !== null) values.push(wpm);
+    }
+    if (values.length < 3) return { races: values.length, mean: 0, spread: 0, label: '', text: '' };
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+    const spread = Math.round(Math.sqrt(variance) * 10) / 10;
+    const label = spread <= 3 ? 'steady' : spread <= 7 ? 'uneven' : 'erratic';
+    return {
+      races: values.length, mean: Math.round(mean), spread, label,
+      text: `consistency \u00b7 \u00b1${spread} wpm \u00b7 ${label} (last ${values.length} races)`,
     };
   }
 
@@ -17812,6 +17834,16 @@ function dayCurveAt(at = Date.now()) {
         ? 'Last seven days of measured races: total, mean WPM, best day and change against the previous seven days.'
         : 'No measured race in the last seven days.');
     }
+    if (panel.refs.consistency) {
+      const steady = wpmConsistency(raceHistory);
+      setText(panel.refs.consistency, steady.text);
+      setDisplay(panel.refs.consistency, Boolean(steady.text));
+      setData(panel.refs.consistency, 'spread', steady.text ? String(steady.spread) : '');
+      setData(panel.refs.consistency, 'label', steady.label);
+      setTitle(panel.refs.consistency, steady.text
+        ? `Standard deviation of your last ${steady.races} measured races (mean ${steady.mean} WPM): under 3 is steady, under 7 uneven, above that erratic.`
+        : 'Needs at least three measured races to show consistency.');
+    }
     if (panel.refs.rewardLog) {
       const rewards = rewardsLogLine(achievementsLogRead());
       setText(panel.refs.rewardLog, rewards.text);
@@ -20415,6 +20447,10 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-race="1"] .race-line i { background: var(--acc); }
         /* 8.24.0: race history summary line under the WPM chart. */
         .week-recap.day-summary { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+        /* 8.25.0: WPM consistency line (spread of the last measured races). */
+        .week-recap.consistency-line { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+        .week-recap.consistency-line[data-label="steady"] { color: var(--good, var(--acc)); }
+        .week-recap.consistency-line[data-label="erratic"] { color: var(--warn, var(--amber, var(--muted))); }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -20807,6 +20843,7 @@ function dayCurveAt(at = Date.now()) {
       dailyGoalFill: pick('[data-field="dailyGoalFill"]'),
       dailyChart: pick('[data-field="dailyChart"]'),
   dailySummary: pick('[data-field="dailySummary"]'),
+  consistency: pick('[data-field="consistency"]'),
       rewardLog: pick('[data-field="rewardLog"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
@@ -26107,6 +26144,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap day-goal-line" data-field="dailyGoal" role="status"></div>
                 <div class="week-recap day-chart" data-field="dailyChart" role="img" aria-label="WPM per day, last seven days"></div>
 <div class="week-recap day-summary" data-field="dailySummary" role="status"></div>
+                <div class="week-recap consistency-line" data-field="consistency" role="status"></div>
                 <div class="week-recap reward-log-line" data-field="rewardLog" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>
