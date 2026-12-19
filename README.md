@@ -2,15 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.24.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.24.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.25.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.25.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.24.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.24.0)** · 2026-12-19
+**[8.25.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.25.0)** · 2026-12-19
 
-- Seven-day summary line under the WPM-per-day chart (`dailyWpmSummary`, `[data-field="dailySummary"]`, CSS `.week-recap.day-summary`): counts measured races of the last seven days, the mean WPM, the best day with its mean and the change against the previous seven days when that week has at least two races (`7 days · 12 races · avg 82 wpm · best day 12-17 (95) · +7 vs prior week`). Rows without a measured WPM or outside the fourteen-day window stay out; an empty week hides the line instead of showing zeros.
-- Tests: `tests/unit/daily-wpm-chart.test.js` (4 checks: version markers, summary numbers and text, no prior week, filtered rows), registered in the unit suite.
+- Consistency line under the seven-day summary (`wpmConsistency`, `[data-field="consistency"]`, CSS `.week-recap.consistency-line`): population standard deviation of the last ten measured races gives `consistency · ±1.6 wpm · steady (last 3 races)`, labelled steady (up to 3), uneven (up to 7) or erratic. Fewer than three measured races hide the line; unmeasured rows stay out.
+- Update check unchanged and re-verified: automatic on boot, every 5 minutes, on window focus and on visibility change; the badge with the short changelog shows only when the latest tag is newer; API first, then raw main, release asset and Gist; the download verifies the release SHA-256 before installing.
+- Tests: `tests/unit/consistency.test.js` (5 checks), registered in the test and unit suites.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

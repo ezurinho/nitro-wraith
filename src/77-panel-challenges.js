@@ -474,6 +474,16 @@
         ? 'Last seven days of measured races: total, mean WPM, best day and change against the previous seven days.'
         : 'No measured race in the last seven days.');
     }
+    if (panel.refs.consistency) {
+      const steady = wpmConsistency(raceHistory);
+      setText(panel.refs.consistency, steady.text);
+      setDisplay(panel.refs.consistency, Boolean(steady.text));
+      setData(panel.refs.consistency, 'spread', steady.text ? String(steady.spread) : '');
+      setData(panel.refs.consistency, 'label', steady.label);
+      setTitle(panel.refs.consistency, steady.text
+        ? `Standard deviation of your last ${steady.races} measured races (mean ${steady.mean} WPM): under 3 is steady, under 7 uneven, above that erratic.`
+        : 'Needs at least three measured races to show consistency.');
+    }
     if (panel.refs.rewardLog) {
       const rewards = rewardsLogLine(achievementsLogRead());
       setText(panel.refs.rewardLog, rewards.text);

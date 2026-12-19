@@ -1784,6 +1784,10 @@
         .panel[data-race="1"] .race-line i { background: var(--acc); }
         /* 8.24.0: race history summary line under the WPM chart. */
         .week-recap.day-summary { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+        /* 8.25.0: WPM consistency line (spread of the last measured races). */
+        .week-recap.consistency-line { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+        .week-recap.consistency-line[data-label="steady"] { color: var(--good, var(--acc)); }
+        .week-recap.consistency-line[data-label="erratic"] { color: var(--warn, var(--amber, var(--muted))); }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
