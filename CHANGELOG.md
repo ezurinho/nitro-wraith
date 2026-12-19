@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.25.1 — 2026-12-19
+
+- Windows visual baselines refreshed on windows-latest for the 8.24.0/8.25.0 log panel (the seven-day summary and consistency line make the log shots 8-140 px taller); no runtime change beyond the version stamp.
+
 ## 8.25.0 — 2026-12-19
 
 - Consistency line under the seven-day summary (`wpmConsistency`, `[data-field="consistency"]`, CSS `.week-recap.consistency-line`): population standard deviation of the last ten measured races gives `consistency · ±1.6 wpm · steady (last 3 races)`, labelled steady (up to 3), uneven (up to 7) or erratic. Fewer than three measured races hide the line; unmeasured rows stay out.
