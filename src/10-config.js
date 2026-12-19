@@ -236,6 +236,7 @@
       gapMs: [2500, 6500],         // pause before a claim (a human does not press twice in a row)
       minGapMs: 2000,              // floor: a configured 0 cannot turn the loop into a burst
       maxPerRun: 5,                // claims per visit before the next look
+      maxPerRunPauseMs: 120000,    // pause after maxPerRun claims in one visit
       lookAgainMs: 600000,         // nothing to claim: look again in 10 min
       retryAfterMs: 1800000,       // a failed claim: try again in 30 min
       rateLimitMs: 900000,         // 429: back off 15 min before the next claim
@@ -401,7 +402,7 @@
 
   };
 
-  const VERSION = '8.26.0';
+  const VERSION = '8.27.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

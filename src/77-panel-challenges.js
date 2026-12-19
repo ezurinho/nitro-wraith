@@ -208,7 +208,7 @@
     const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
     const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
       view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt,
-      view && view.todayKey, view && view.todayCount]);
+      view && view.todayKey, view && view.todayCount, view && view.rewardLine]);
     if (panel.achSig === sig) return;
     panel.achSig = sig;
     const state = view && typeof view === 'object' ? { ...view, enabled: on } : { enabled: on, state: 'waiting' };
@@ -222,6 +222,9 @@
     }
     if (panel.refs.achToday) {
       setText(panel.refs.achToday, view ? String(achievementsToday(view, todayKey())) : '—');
+    }
+    if (panel.refs.achReward) {
+      setText(panel.refs.achReward, view && view.rewardLine ? view.rewardLine : '—');
     }
     if (panel.refs.achLast) {
       const last = view && view.lastAt

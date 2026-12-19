@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.26.0
+// @version      8.27.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -724,6 +724,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       gapMs: [2500, 6500],         // pause before a claim (a human does not press twice in a row)
       minGapMs: 2000,              // floor: a configured 0 cannot turn the loop into a burst
       maxPerRun: 5,                // claims per visit before the next look
+      maxPerRunPauseMs: 120000,    // pause after maxPerRun claims in one visit
       lookAgainMs: 600000,         // nothing to claim: look again in 10 min
       retryAfterMs: 1800000,       // a failed claim: try again in 30 min
       rateLimitMs: 900000,         // 429: back off 15 min before the next claim
@@ -889,7 +890,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.26.0';
+  const VERSION = '8.27.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -9806,6 +9807,49 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
+  // Reward value written on a card ("250 tokens", "500 XP", "reward: 100 cash"):
+  // returns { amount, unit } or { amount: 0, unit: '' } when the card names none.
+  function achievementRewardValue(text) {
+    const t = String(text || '');
+    const m = t.match(/(\d[\d,]*)\s*(tokens?|xp|nitro cash|cash|dollars?|points?)\b/i)
+      || t.match(/\b(tokens?|xp|nitro cash|cash|dollars?|points?)\s*:?\s*(\d[\d,]*)/i);
+    if (!m) return { amount: 0, unit: '' };
+    const first = /^\d/.test(m[1]);
+    const num = first ? m[1] : m[2];
+    const raw = (first ? m[2] : m[1]).toLowerCase();
+    let unit = raw;
+    if (raw.startsWith('token')) unit = 'tokens';
+    else if (raw.startsWith('point')) unit = 'points';
+    else if (raw.startsWith('dollar')) unit = 'dollars';
+    else if (raw.startsWith('nitro') || raw === 'cash') unit = 'cash';
+    const amount = Number(String(num).replace(/,/g, ''));
+    return { amount: Number.isFinite(amount) ? amount : 0, unit };
+  }
+
+  // Claim order: ready rows with the biggest reward first, ties keep page order.
+  function achievementsClaimOrder(rows) {
+    const list = Array.isArray(rows) ? rows.filter((row) => row && row.state === 'ready') : [];
+    return list
+      .map((row, index) => ({ row, index, value: achievementRewardValue(`${row.text || ''} ${row.label || ''}`).amount }))
+      .sort((a, b) => (b.value - a.value) || (a.index - b.index))
+      .map((item) => item.row);
+  }
+
+  // Total value still waiting in the ready rows, per unit: `2 rewards ready · 750 tokens`.
+  function achievementsReadyReward(rows) {
+    const list = Array.isArray(rows) ? rows.filter((row) => row && row.state === 'ready') : [];
+    const totals = new Map();
+    for (const row of list) {
+      const value = achievementRewardValue(`${row.text || ''} ${row.label || ''}`);
+      if (value.amount > 0 && value.unit) totals.set(value.unit, (totals.get(value.unit) || 0) + value.amount);
+    }
+    const parts = [];
+    for (const [unit, amount] of totals) parts.push(`${amount.toLocaleString('en-US')} ${unit}`);
+    let text = `${list.length} ${list.length === 1 ? 'reward' : 'rewards'} ready`;
+    if (parts.length) text += ` · ${parts.join(' · ')}`;
+    return { count: list.length, byUnit: Object.fromEntries(totals), text };
+  }
+
   // One-line LOG row and panel text. Kept here so the unit test pins the exact
   // wording: `achievements rewards: 3 claimed · 2 left · ready`.
   function achievementsLine(summary, state) {
@@ -17637,7 +17681,7 @@ function dayCurveAt(at = Date.now()) {
     const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
     const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
       view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt,
-      view && view.todayKey, view && view.todayCount]);
+      view && view.todayKey, view && view.todayCount, view && view.rewardLine]);
     if (panel.achSig === sig) return;
     panel.achSig = sig;
     const state = view && typeof view === 'object' ? { ...view, enabled: on } : { enabled: on, state: 'waiting' };
@@ -17651,6 +17695,9 @@ function dayCurveAt(at = Date.now()) {
     }
     if (panel.refs.achToday) {
       setText(panel.refs.achToday, view ? String(achievementsToday(view, todayKey())) : '—');
+    }
+    if (panel.refs.achReward) {
+      setText(panel.refs.achReward, view && view.rewardLine ? view.rewardLine : '—');
     }
     if (panel.refs.achLast) {
       const last = view && view.lastAt
@@ -20905,6 +20952,7 @@ function dayCurveAt(at = Date.now()) {
       achClaimed: pick('[data-field="achClaimed"]'),
       achLast: pick('[data-field="achLast"]'),
       achToday: pick('[data-field="achToday"]'),
+      achReward: pick('[data-field="achReward"]'),
       calLogWhen: pick('[data-field="calLogWhen"]'),
       calLogWpm: pick('[data-field="calLogWpm"]'),
       calLogAcc: pick('[data-field="calLogAcc"]'),
@@ -26246,6 +26294,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row" title="Unclaimed achievement rewards on nitrotype.com/achievements, counted with the site's own Claim buttons"><span>unclaimed</span><b data-field="achLeft">—</b></div>
                   <div class="row" title="Rewards claimed by the script on this browser, one at a time with a human pause"><span>claimed</span><b data-field="achClaimed">—</b></div>
                   <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
+                  <div class="row" title="Points or tokens still waiting inside the ready achievement rewards"><span>ready value</span><b data-field="achReward">—</b></div>
                   <div class="row" title="Achievement rewards claimed today (local date)"><span>today</span><b data-field="achToday">—</b></div>
                 </div>
                 <div class="set-row">
@@ -28124,6 +28173,9 @@ function garagePanelHtml(panelTheme) {
     const ACH_FORCE = 'ntQueue:achForceAt';
 
     let achLooping = false;
+    let achClaimsThisVisit = 0;
+    let achVisitPath = '';
+    let achVisitAt = 0;
 
     function achRead() {
       const saved = boxStore.get(ACH_STATE, null);
@@ -28142,10 +28194,11 @@ function garagePanelHtml(panelTheme) {
           line: typeof saved.line === 'string' ? saved.line : '',
           todayKey: typeof saved.todayKey === 'string' ? saved.todayKey : '',
           todayCount: Number(saved.todayCount) > 0 ? Number(saved.todayCount) : 0,
+          rewardLine: typeof saved.rewardLine === 'string' ? saved.rewardLine : '',
         };
       }
       return { enabled: true, state: 'waiting', claimed: 0, left: 0, locked: 0, total: 0,
-        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '', todayKey: '', todayCount: 0 };
+        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '', todayKey: '', todayCount: 0, rewardLine: '' };
     }
 
     function achText(view) {
@@ -28280,6 +28333,12 @@ function garagePanelHtml(panelTheme) {
     // the pause the human gap put on the page (CONFIG.achievements.minGapMs).
     async function handleAchievementsOnce(force = false) {
       const cfg = CONFIG.achievements;
+      const herePath = String(location.pathname || '');
+      if (herePath !== achVisitPath || Date.now() - achVisitAt > (cfg.lookAgainMs || 600000)) {
+        achVisitPath = herePath;
+        achVisitAt = Date.now();
+        achClaimsThisVisit = 0;
+      }
       if (!cfg.enabled) {
         achSet('off');
         return false;
@@ -28339,8 +28398,8 @@ function garagePanelHtml(panelTheme) {
       try {
         const freshRows = achievementsScanNow();
         const freshSummary = achievementsSummary(freshRows);
-        const target = freshRows.find((row) => row.state === 'ready');
-        const freshBase = { total: freshSummary.total, claimed: freshSummary.claimed, locked: freshSummary.locked };
+        const target = achievementsClaimOrder(freshRows)[0];
+        const freshBase = { total: freshSummary.total, claimed: freshSummary.claimed, locked: freshSummary.locked, rewardLine: achievementsReadyReward(freshRows).text };
         if (!target) {
           boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
           return achSet('empty', { ...freshBase, left: 0, retryAt: Date.now() + cfg.lookAgainMs });
@@ -28353,8 +28412,10 @@ function garagePanelHtml(panelTheme) {
           dispatchClick(button);
           achWaitGap();
           boxStore.set(ACH_FORCE, 0);
+          achClaimsThisVisit += 1;
           achSet('running', { ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: target.id || null });
-          achWaitForClaim(target.id, 4000).then((settled) => {
+          const maxRunClick = Math.max(1, Math.round(Number(cfg.maxPerRun) || 5));
+          achWaitForClaim(target.id, 8000).then((settled) => {
             if (!settled) return;
             const after = achievementsSummary(achievementsScanNow());
             const now = achRead();
@@ -28366,7 +28427,12 @@ function garagePanelHtml(panelTheme) {
             achievementsLogAppend(target.id, view.lastAt);
             queueLog(view.line);
           }).catch(() => { /* the next look recounts */ });
-          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          if (achClaimsThisVisit >= maxRunClick) {
+            boxStore.set(ACH_NEXT, Date.now() + (cfg.maxPerRunPauseMs || 120000));
+            queueLog(`achievements rewards: ${achClaimsThisVisit} claims this visit, pausing`);
+          } else {
+            boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          }
           return true;
         }
 
@@ -28382,12 +28448,19 @@ function garagePanelHtml(panelTheme) {
         if (outcome.ok) {
           const left = Math.max(0, freshSummary.left - 1);
           achWaitGap();
+          achClaimsThisVisit += 1;
           const view = achSet(left ? 'ready' : 'done', {
             ...freshBase, left, claimed: freshSummary.claimed + 1,
             lastAt: Date.now(), lastId: apiTarget.id, retryAt: Date.now() + cfg.gapMs[0],
             todayKey: todayKey(), todayCount: achievementsToday(achRead(), todayKey()) + 1,
           });
-          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          const maxRunApi = Math.max(1, Math.round(Number(cfg.maxPerRun) || 5));
+          if (achClaimsThisVisit >= maxRunApi) {
+            boxStore.set(ACH_NEXT, Date.now() + (cfg.maxPerRunPauseMs || 120000));
+            queueLog(`achievements rewards: ${achClaimsThisVisit} claims this visit, pausing`);
+          } else {
+            boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          }
           achievementsLogAppend(apiTarget.id, view.lastAt);
           queueLog(`${view.line} (api ${outcome.status})`);
           return view;

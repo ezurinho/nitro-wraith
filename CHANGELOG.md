@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.27.0 — 2026-12-19
+
+- Achievements auto-collect v2: claim order picks the biggest ready reward first (achievementsClaimOrder, reward amounts read from card text by achievementRewardValue), maxPerRun is enforced per visit with a pause (maxPerRunPauseMs) and the post-click wait grows to 8 s.
+- New ready value row in the Achievements rewards card ([data-field="achReward"], stored as rewardLine): 2 rewards ready · 750 tokens.
+- Tests: reward value, claim order and ready-reward text in tests/unit/achievements.test.js.
+
 ## 8.26.0 — 2026-12-19
 
 - Trouble keys line in the Last 7 days card (`troubleKeys` and `keyHeatName` in `34-history-chart.js`, `[data-field="troubleLine"]`, CSS `.week-recap.trouble-line`): every race now records how many times each expected key was pressed and how many of those presses were deliberate misses (`session.keyCounts` / `session.missKeys`, max 48 keys, saved on the history row). The line sums the last 20 races with key data, sorts by misses and shows per-key accuracy: `trouble keys · e 5 misses (97%) · space 4 misses (97%)`. Keys never missed stay out, old rows without key data are skipped, and the line stays hidden until a miss is recorded. Tooltip explains misses ÷ presses.
