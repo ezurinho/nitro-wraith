@@ -871,6 +871,60 @@
     };
   }
 
+  // 8.24.0: one line summarising the last seven days of measured races, shown
+  // under the WPM-per-day chart. Counts measured races only, the best day by
+  // mean WPM and the change against the seven days before (null without an
+  // earlier day with races, never a fake zero).
+  function dailyWpmSummary(rows, at = Date.now()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const keyOf = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const end = new Date(Number.isFinite(Number(at)) ? Number(at) : Date.now());
+    const sumNow = {}; const cntNow = {}; const sumBefore = {}; const cntBefore = {};
+    const nowKeys = [];
+    const beforeKeys = [];
+    for (let i = 0; i < 14; i += 1) {
+      const key = keyOf(new Date(end.getFullYear(), end.getMonth(), end.getDate() - i));
+      if (i < 7) nowKeys.push(key); else beforeKeys.push(key);
+    }
+    for (const row of (Array.isArray(rows) ? rows : [])) {
+      const wpm = historyWpmNumber(row);
+      const stamp = Number(row && row.at);
+      if (wpm === null || !Number.isFinite(stamp) || stamp <= 0 || stamp > 4102444800000) continue;
+      const key = keyOf(new Date(stamp));
+      if (nowKeys.indexOf(key) >= 0) {
+        sumNow[key] = (sumNow[key] || 0) + wpm;
+        cntNow[key] = (cntNow[key] || 0) + 1;
+      } else if (beforeKeys.indexOf(key) >= 0) {
+        sumBefore[key] = (sumBefore[key] || 0) + wpm;
+        cntBefore[key] = (cntBefore[key] || 0) + 1;
+      }
+    }
+    let races = 0; let total = 0; let bestDay = ''; let bestWpm = 0;
+    for (const key of nowKeys) {
+      if (!cntNow[key]) continue;
+      races += cntNow[key];
+      total += sumNow[key];
+      const mean = sumNow[key] / cntNow[key];
+      if (mean > bestWpm) { bestWpm = mean; bestDay = key; }
+    }
+    let beforeRaces = 0; let beforeTotal = 0;
+    for (const key of beforeKeys) {
+      if (!cntBefore[key]) continue;
+      beforeRaces += cntBefore[key];
+      beforeTotal += sumBefore[key];
+    }
+    if (!races) return { races: 0, avg: 0, bestDay: '', bestWpm: 0, delta: null, text: '' };
+    const avg = total / races;
+    const delta = beforeRaces >= 2 ? Math.round(avg - beforeTotal / beforeRaces) : null;
+    const shortDay = bestDay.slice(5);
+    return {
+      races, avg: Math.round(avg), bestDay, bestWpm: Math.round(bestWpm), delta,
+      text: `7 days \u00b7 ${races} race${races === 1 ? '' : 's'} \u00b7 avg ${Math.round(avg)} wpm`
+        + ` \u00b7 best day ${shortDay} (${Math.round(bestWpm)})`
+        + (delta === null ? '' : ` \u00b7 ${delta >= 0 ? '+' : ''}${delta} vs prior week`),
+    };
+  }
+
   // Rewards claimed by the queue worker, read from the saved claim log
   // (`ntQueue:achLog`: an array of { at, id }). Counts the local day, the
   // current week (today and the six days before) and the whole saved log.
