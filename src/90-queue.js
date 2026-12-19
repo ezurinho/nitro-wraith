@@ -536,6 +536,9 @@
     const ACH_FORCE = 'ntQueue:achForceAt';
 
     let achLooping = false;
+    let achClaimsThisVisit = 0;
+    let achVisitPath = '';
+    let achVisitAt = 0;
 
     function achRead() {
       const saved = boxStore.get(ACH_STATE, null);
@@ -554,10 +557,11 @@
           line: typeof saved.line === 'string' ? saved.line : '',
           todayKey: typeof saved.todayKey === 'string' ? saved.todayKey : '',
           todayCount: Number(saved.todayCount) > 0 ? Number(saved.todayCount) : 0,
+          rewardLine: typeof saved.rewardLine === 'string' ? saved.rewardLine : '',
         };
       }
       return { enabled: true, state: 'waiting', claimed: 0, left: 0, locked: 0, total: 0,
-        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '', todayKey: '', todayCount: 0 };
+        lastAt: 0, lastId: null, retryAt: 0, err: '', line: '', todayKey: '', todayCount: 0, rewardLine: '' };
     }
 
     function achText(view) {
@@ -692,6 +696,12 @@
     // the pause the human gap put on the page (CONFIG.achievements.minGapMs).
     async function handleAchievementsOnce(force = false) {
       const cfg = CONFIG.achievements;
+      const herePath = String(location.pathname || '');
+      if (herePath !== achVisitPath || Date.now() - achVisitAt > (cfg.lookAgainMs || 600000)) {
+        achVisitPath = herePath;
+        achVisitAt = Date.now();
+        achClaimsThisVisit = 0;
+      }
       if (!cfg.enabled) {
         achSet('off');
         return false;
@@ -751,8 +761,8 @@
       try {
         const freshRows = achievementsScanNow();
         const freshSummary = achievementsSummary(freshRows);
-        const target = freshRows.find((row) => row.state === 'ready');
-        const freshBase = { total: freshSummary.total, claimed: freshSummary.claimed, locked: freshSummary.locked };
+        const target = achievementsClaimOrder(freshRows)[0];
+        const freshBase = { total: freshSummary.total, claimed: freshSummary.claimed, locked: freshSummary.locked, rewardLine: achievementsReadyReward(freshRows).text };
         if (!target) {
           boxStore.set(ACH_NEXT, Date.now() + cfg.lookAgainMs);
           return achSet('empty', { ...freshBase, left: 0, retryAt: Date.now() + cfg.lookAgainMs });
@@ -765,8 +775,10 @@
           dispatchClick(button);
           achWaitGap();
           boxStore.set(ACH_FORCE, 0);
+          achClaimsThisVisit += 1;
           achSet('running', { ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: target.id || null });
-          achWaitForClaim(target.id, 4000).then((settled) => {
+          const maxRunClick = Math.max(1, Math.round(Number(cfg.maxPerRun) || 5));
+          achWaitForClaim(target.id, 8000).then((settled) => {
             if (!settled) return;
             const after = achievementsSummary(achievementsScanNow());
             const now = achRead();
@@ -778,7 +790,12 @@
             achievementsLogAppend(target.id, view.lastAt);
             queueLog(view.line);
           }).catch(() => { /* the next look recounts */ });
-          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          if (achClaimsThisVisit >= maxRunClick) {
+            boxStore.set(ACH_NEXT, Date.now() + (cfg.maxPerRunPauseMs || 120000));
+            queueLog(`achievements rewards: ${achClaimsThisVisit} claims this visit, pausing`);
+          } else {
+            boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          }
           return true;
         }
 
@@ -794,12 +811,19 @@
         if (outcome.ok) {
           const left = Math.max(0, freshSummary.left - 1);
           achWaitGap();
+          achClaimsThisVisit += 1;
           const view = achSet(left ? 'ready' : 'done', {
             ...freshBase, left, claimed: freshSummary.claimed + 1,
             lastAt: Date.now(), lastId: apiTarget.id, retryAt: Date.now() + cfg.gapMs[0],
             todayKey: todayKey(), todayCount: achievementsToday(achRead(), todayKey()) + 1,
           });
-          boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          const maxRunApi = Math.max(1, Math.round(Number(cfg.maxPerRun) || 5));
+          if (achClaimsThisVisit >= maxRunApi) {
+            boxStore.set(ACH_NEXT, Date.now() + (cfg.maxPerRunPauseMs || 120000));
+            queueLog(`achievements rewards: ${achClaimsThisVisit} claims this visit, pausing`);
+          } else {
+            boxStore.set(ACH_NEXT, Date.now() + cfg.gapMs[0]);
+          }
           achievementsLogAppend(apiTarget.id, view.lastAt);
           queueLog(`${view.line} (api ${outcome.status})`);
           return view;

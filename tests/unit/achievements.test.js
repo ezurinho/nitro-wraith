@@ -18,6 +18,9 @@ const helpers = loadFragment('37-achievements.js', [
   'achievementsLine',
   'achievementsDelay',
   'achievementsStatusText',
+  'achievementRewardValue',
+  'achievementsClaimOrder',
+  'achievementsReadyReward',
 ], {
   CONFIG: { achievements: { gapMs: [2500, 6500], minGapMs: 2000 } },
   jwtClaims: () => ({ sub: 4242 }),
@@ -98,6 +101,39 @@ test('status text for the panel states', () => {
   assert.equal(helpers.achievementsStatusText({ enabled: true, state: 'empty' }), 'no unclaimed rewards');
   assert.equal(helpers.achievementsStatusText({ enabled: true, state: 'limited', retryMin: 15 }),
     'rate-limited, retry in 15m');
+});
+
+test('reward value reads tokens, xp and cash amounts from card text', () => {
+  assert.equal(JSON.stringify(helpers.achievementRewardValue('Win 10 races 250 tokens')), JSON.stringify({ amount: 250, unit: 'tokens' }));
+  assert.equal(JSON.stringify(helpers.achievementRewardValue('500 XP bonus')), JSON.stringify({ amount: 500, unit: 'xp' }));
+  assert.equal(JSON.stringify(helpers.achievementRewardValue('reward: 1,500 tokens')), JSON.stringify({ amount: 1500, unit: 'tokens' }));
+  assert.equal(helpers.achievementRewardValue('no reward here').amount, 0);
+});
+
+test('claim order puts the biggest ready reward first and keeps ties in page order', () => {
+  const list = [
+    { id: 'small', text: 'first race 50 tokens', state: 'ready' },
+    { id: 'locked', text: 'locked 900 tokens', state: 'locked' },
+    { id: 'big', text: 'hundred races 500 tokens', state: 'ready' },
+    { id: 'tie', text: 'fifty races 50 tokens', state: 'ready' },
+  ];
+  const order = helpers.achievementsClaimOrder(list).map((row) => row.id);
+  assert.equal(order.join(','), 'big,small,tie');
+  assert.equal(helpers.achievementsClaimOrder(null).length, 0);
+});
+
+test('ready reward text sums the waiting rewards per unit', () => {
+  const list = [
+    { text: 'first race 250 tokens', state: 'ready' },
+    { text: 'ten races 500 tokens', state: 'ready' },
+    { text: 'xp 100 XP', state: 'ready' },
+    { text: 'done 999 tokens', state: 'claimed' },
+  ];
+  const r = helpers.achievementsReadyReward(list);
+  assert.equal(r.count, 3);
+  assert.equal(r.text, '3 rewards ready · 750 tokens · 100 xp');
+  assert.equal(helpers.achievementsReadyReward([{ text: 'plain', state: 'ready' }]).text, '1 reward ready');
+  assert.equal(helpers.achievementsReadyReward([]).text, '0 rewards ready');
 });
 
 summary('achievements');

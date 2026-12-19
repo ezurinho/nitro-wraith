@@ -272,6 +272,7 @@
       achClaimed: pick('[data-field="achClaimed"]'),
       achLast: pick('[data-field="achLast"]'),
       achToday: pick('[data-field="achToday"]'),
+      achReward: pick('[data-field="achReward"]'),
       calLogWhen: pick('[data-field="calLogWhen"]'),
       calLogWpm: pick('[data-field="calLogWpm"]'),
       calLogAcc: pick('[data-field="calLogAcc"]'),

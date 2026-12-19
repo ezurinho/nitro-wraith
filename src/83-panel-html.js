@@ -674,6 +674,7 @@
                   <div class="row" title="Unclaimed achievement rewards on nitrotype.com/achievements, counted with the site's own Claim buttons"><span>unclaimed</span><b data-field="achLeft">—</b></div>
                   <div class="row" title="Rewards claimed by the script on this browser, one at a time with a human pause"><span>claimed</span><b data-field="achClaimed">—</b></div>
                   <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
+                  <div class="row" title="Points or tokens still waiting inside the ready achievement rewards"><span>ready value</span><b data-field="achReward">—</b></div>
                   <div class="row" title="Achievement rewards claimed today (local date)"><span>today</span><b data-field="achToday">—</b></div>
                 </div>
                 <div class="set-row">

@@ -159,6 +159,49 @@
     return null;
   }
 
+  // Reward value written on a card ("250 tokens", "500 XP", "reward: 100 cash"):
+  // returns { amount, unit } or { amount: 0, unit: '' } when the card names none.
+  function achievementRewardValue(text) {
+    const t = String(text || '');
+    const m = t.match(/(\d[\d,]*)\s*(tokens?|xp|nitro cash|cash|dollars?|points?)\b/i)
+      || t.match(/\b(tokens?|xp|nitro cash|cash|dollars?|points?)\s*:?\s*(\d[\d,]*)/i);
+    if (!m) return { amount: 0, unit: '' };
+    const first = /^\d/.test(m[1]);
+    const num = first ? m[1] : m[2];
+    const raw = (first ? m[2] : m[1]).toLowerCase();
+    let unit = raw;
+    if (raw.startsWith('token')) unit = 'tokens';
+    else if (raw.startsWith('point')) unit = 'points';
+    else if (raw.startsWith('dollar')) unit = 'dollars';
+    else if (raw.startsWith('nitro') || raw === 'cash') unit = 'cash';
+    const amount = Number(String(num).replace(/,/g, ''));
+    return { amount: Number.isFinite(amount) ? amount : 0, unit };
+  }
+
+  // Claim order: ready rows with the biggest reward first, ties keep page order.
+  function achievementsClaimOrder(rows) {
+    const list = Array.isArray(rows) ? rows.filter((row) => row && row.state === 'ready') : [];
+    return list
+      .map((row, index) => ({ row, index, value: achievementRewardValue(`${row.text || ''} ${row.label || ''}`).amount }))
+      .sort((a, b) => (b.value - a.value) || (a.index - b.index))
+      .map((item) => item.row);
+  }
+
+  // Total value still waiting in the ready rows, per unit: `2 rewards ready · 750 tokens`.
+  function achievementsReadyReward(rows) {
+    const list = Array.isArray(rows) ? rows.filter((row) => row && row.state === 'ready') : [];
+    const totals = new Map();
+    for (const row of list) {
+      const value = achievementRewardValue(`${row.text || ''} ${row.label || ''}`);
+      if (value.amount > 0 && value.unit) totals.set(value.unit, (totals.get(value.unit) || 0) + value.amount);
+    }
+    const parts = [];
+    for (const [unit, amount] of totals) parts.push(`${amount.toLocaleString('en-US')} ${unit}`);
+    let text = `${list.length} ${list.length === 1 ? 'reward' : 'rewards'} ready`;
+    if (parts.length) text += ` · ${parts.join(' · ')}`;
+    return { count: list.length, byUnit: Object.fromEntries(totals), text };
+  }
+
   // One-line LOG row and panel text. Kept here so the unit test pins the exact
   // wording: `achievements rewards: 3 claimed · 2 left · ready`.
   function achievementsLine(summary, state) {

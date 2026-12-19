@@ -2,15 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.26.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.26.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.27.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.27.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.26.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.26.0)** · 2026-12-19
+**[8.27.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.27.0)** · 2026-12-19
 
-- Trouble keys line in the Last 7 days card (`troubleKeys` and `keyHeatName` in `34-history-chart.js`, `[data-field="troubleLine"]`, CSS `.week-recap.trouble-line`): every race now records how many times each expected key was pressed and how many of those presses were deliberate misses (`session.keyCounts` / `session.missKeys`, max 48 keys, saved on the history row). The line sums the last 20 races with key data, sorts by misses and shows per-key accuracy: `trouble keys · e 5 misses (97%) · space 4 misses (97%)`. Keys never missed stay out, old rows without key data are skipped, and the line stays hidden until a miss is recorded. Tooltip explains misses ÷ presses.
-- Tests: `tests/unit/trouble-keys.test.js` (6 checks), registered in the test and unit suites; chart renders seeded with key heat so the line shows at 1920/1440/390.
+- Achievements auto-collect v2: claim order picks the biggest ready reward first (achievementsClaimOrder, reward amounts read from card text by achievementRewardValue), maxPerRun is enforced per visit with a pause (maxPerRunPauseMs) and the post-click wait grows to 8 s.
+- New ready value row in the Achievements rewards card ([data-field="achReward"], stored as rewardLine): 2 rewards ready · 750 tokens.
+- Tests: reward value, claim order and ready-reward text in tests/unit/achievements.test.js.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
