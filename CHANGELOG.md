@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.23.1 — 2026-12-18
+
+- Windows visual baselines refreshed from the `windows` workflow on windows-latest (`accept=true`): the 8.23.0 panel made every theme shot, stats card and log shot differ in size or pixels from the 8.14.306 baselines, so the release job blocked. 25 baseline PNGs plus `manifest.json` now match the current panel; no runtime code changed.
+
 ## 8.23.0 — 2026-12-18
 
 - Update check fixed for the browser: the primary source is now the GitHub release API (`https://api.github.com/repos/ezurinho/nitro-wraith/releases/latest`, which sends `Access-Control-Allow-Origin: *`), with raw `main` (`raw.githubusercontent.com`, also CORS-safe), the release meta asset and the Gist mirror as fallbacks in that order. The old primary (the release asset URL) sends no CORS header, so the page fetch failed and the stale Gist hid every newer release. The short changelog is taken from the API body without a second call; each source downloads from its own mirror (`updateDownloadFor`).

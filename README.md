@@ -2,17 +2,14 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.23.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.23.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.23.1-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.23.1) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.23.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.23.0)** · 2026-12-18
+**[8.23.1](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.23.1)** · 2026-12-18
 
-- Update check fixed for the browser: the primary source is now the GitHub release API (`https://api.github.com/repos/ezurinho/nitro-wraith/releases/latest`, which sends `Access-Control-Allow-Origin: *`), with raw `main` (`raw.githubusercontent.com`, also CORS-safe), the release meta asset and the Gist mirror as fallbacks in that order. The old primary (the release asset URL) sends no CORS header, so the page fetch failed and the stale Gist hid every newer release. The short changelog is taken from the API body without a second call; each source downloads from its own mirror (`updateDownloadFor`).
-- WPM per day chart in the Last 7 days card (`dailyWpmSeries`, `[data-field="dailyChart"]`): mean WPM of each local day over the last seven days as an inline SVG polyline; days without a measured race stay gaps, never zeros; 180 ms fade, off under reduced motion.
-- Rewards log (`achievementsLogAppend`/`achievementsLogRead`, key `ntQueue:achLog`, cap 60; `rewardsLogLine`, `[data-field="rewardLog"]`): one entry per claimed achievement reward; the card reads `rewards · 2 today · 4 this week · last 14:05`.
-- Tests: `tests/unit/history-wpm-chart.test.js` (5 checks) and `tests/unit/rewards-log.test.js` (6 checks), both registered in the unit suite; `tests/live/run.js` asserts the API-first order.
+- Windows visual baselines refreshed from the `windows` workflow on windows-latest (`accept=true`): the 8.23.0 panel made every theme shot, stats card and log shot differ in size or pixels from the 8.14.306 baselines, so the release job blocked. 25 baseline PNGs plus `manifest.json` now match the current panel; no runtime code changed.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
