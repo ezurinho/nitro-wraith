@@ -1,6 +1,6 @@
 'use strict';
 
-// 8.25.0: the seven-day WPM summary line under the daily chart.
+// 8.25.1: the seven-day WPM summary line under the daily chart.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -15,9 +15,9 @@ const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8').
 const at = new Date(2026, 11, 19, 12, 0, 0).getTime();
 const day = (offset, hour = 12) => new Date(2026, 11, 19 - offset, hour, 0, 0).getTime();
 
-test('the userscript carries 8.25.0 and exposes dailyWpmSummary', () => {
-  assert.match(source, /\/\/ @version\s+8.25.0/);
-  assert.match(source, /const VERSION = '8.25.0';/);
+test('the userscript carries 8.25.1 and exposes dailyWpmSummary', () => {
+  assert.match(source, /\/\/ @version\s+8.25.1/);
+  assert.match(source, /const VERSION = '8.25.1';/);
   assert.match(source, /function dailyWpmSummary\(/);
   assert.match(source, /data-field="dailySummary"/);
 });
