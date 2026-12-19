@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.25.1
+// @version      8.26.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -889,7 +889,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.25.1';
+  const VERSION = '8.26.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6145,6 +6145,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       ms: raceTimeMs(session.startedAt, session.endedAt) || null,
       errors: raceErrors,
       typedChars: raceTyped,
+      // Trouble-key heat for this race: presses and misses per expected key.
+      keyCounts: Object.keys(session.keyCounts || {}).length ? { ...session.keyCounts } : null,
+      missKeys: Object.keys(session.missKeys || {}).length ? { ...session.missKeys } : null,
       at: Date.now(),
     });
 
@@ -8794,6 +8797,51 @@ All of this only aims at believable statistics. It is your call and your risk.
     return { ready: true, wpm, acc, planWpm: planW, planAcc: planA, points, accGain, wpmGain, accInWpm, custom, text };
   }
 
+  // Key name used by the trouble-key heat on both sides (writer and reader):
+  // the expected character, lowercased; a space is called `space`.
+  function keyHeatName(ch) {
+    const raw = String(ch === null || ch === undefined ? '' : ch);
+    if (raw === ' ') return 'space';
+    return raw.toLowerCase();
+  }
+
+  // Trouble keys: the expected characters missed most, summed over the last 20
+  // saved races that carry key data. Accuracy per key is misses over presses;
+  // keys never missed stay out and rows saved before 8.26.0 are skipped.
+  function troubleKeys(rows, limit = 8) {
+    const list = (Array.isArray(rows) ? rows : []).slice(-Math.min(CONFIG.historySize || 50, 20));
+    const totals = {};
+    let races = 0;
+    for (const row of list) {
+      if (!row || typeof row !== 'object') continue;
+      const counts = row.keyCounts && typeof row.keyCounts === 'object' ? row.keyCounts : null;
+      const misses = row.missKeys && typeof row.missKeys === 'object' ? row.missKeys : null;
+      if (!counts && !misses) continue;
+      races += 1;
+      const names = new Set([...Object.keys(counts || {}), ...Object.keys(misses || {})]);
+      for (const raw of names) {
+        const name = keyHeatName(raw);
+        if (!name || (name.length > 2 && name !== 'space')) continue;
+        const total = Math.max(0, Math.round(Number(counts && counts[raw]) || 0));
+        const miss = Math.max(0, Math.round(Number(misses && misses[raw]) || 0));
+        if (total <= 0 && miss <= 0) continue;
+        if (!totals[name]) totals[name] = { key: name, misses: 0, total: 0 };
+        totals[name].misses += miss;
+        totals[name].total += Math.max(total, miss);
+      }
+    }
+    const cap = Math.max(1, Math.min(12, Number(limit) || 8));
+    const keys = Object.values(totals)
+      .filter((item) => item.misses > 0)
+      .map((item) => ({ ...item, acc: Math.round((1 - item.misses / item.total) * 100) }))
+      .sort((a, b) => b.misses - a.misses || a.acc - b.acc || a.key.localeCompare(b.key))
+      .slice(0, cap);
+    if (!keys.length) return { races, keys: [], totalMisses: 0, text: '' };
+    const totalMisses = keys.reduce((sum, item) => sum + item.misses, 0);
+    const parts = keys.map((item) => `${item.key} ${item.misses} miss${item.misses === 1 ? '' : 'es'} (${item.acc}%)`);
+    return { races, keys, totalMisses, text: `trouble keys · ${parts.join(' · ')}` };
+  }
+
   // Consistency of the measured races: 100% means every race had the same WPM.
   // Formula: 100 * (1 - standard deviation / mean), clamped to 0..100 - the
   // same coefficient-of-variation reading Monkeytype explains for its
@@ -10313,6 +10361,8 @@ function dayCurveAt(at = Date.now()) {
     streakPulseAt: 0,    // last 25-clean milestone: the panel celebrates it once
     missStreak: 0,       // wrong keys in a row this race
     missWorst: 0,        // worst wrong-key run of the race
+    missKeys: {},        // expected keys missed this race (trouble-key heatmap)
+    keyCounts: {},       // expected keys sent this race (trouble-key heatmap)
     lastLogAt: 0,
     lastKeyAt: 0,        // last key sent (even if the game rejects it)
     lastAcceptedAt: 0,   // last key the game counted: the one that avoids a DQ
@@ -11071,6 +11121,8 @@ function dayCurveAt(at = Date.now()) {
     session.streakPulseAt = 0;
     session.missStreak = 0;
     session.missWorst = 0;
+    session.missKeys = {};
+    session.keyCounts = {};
     session.lastLogAt = 0;
     session.lastKeyAt = 0;
     session.lastAcceptedAt = 0;
@@ -11664,7 +11716,7 @@ function dayCurveAt(at = Date.now()) {
     const keys = ['chars', 'total', 'errors', 'errorBudget', 'nextErrorAt', 'lastErrorAt',
       'startedAt', 'endedAt', 'typing', 'trim', 'carefulRaces', 'nitroSpread', 'siteDelayScale',
       'raceAccDrift', 'raceAccPhase', 'pauseKey', 'pauseSpaces', 'nextHesitation', 'nextWordPause',
-      'racePlanWpm'];
+      'racePlanWpm', 'missKeys', 'keyCounts'];
     const saved = {};
     for (const key of keys) saved[key] = session[key];
     try {
@@ -14509,6 +14561,22 @@ function dayCurveAt(at = Date.now()) {
 
   let lastTypingLockNoteAt = 0;
 
+  // Trouble-key heat: which EXPECTED characters were pressed and how many of
+  // those presses were deliberate misses. The key is the letter the race asked
+  // for, not the wrong key sent: that is what a typing trainer calls a missed
+  // key. Only one or two character keys are kept and the map stops at 48 keys
+  // so a strange lesson cannot grow the saved row (keyHeatName lives in
+  // 34-history-chart.js with the reading side).
+  function noteKeyAttempt(ch, failed) {
+    const name = keyHeatName(ch);
+    if (!name || name.length > 2) return;
+    if (!session.keyCounts || typeof session.keyCounts !== 'object') session.keyCounts = {};
+    if (!session.missKeys || typeof session.missKeys !== 'object') session.missKeys = {};
+    if (!Object.prototype.hasOwnProperty.call(session.keyCounts, name) && Object.keys(session.keyCounts).length >= 48) return;
+    session.keyCounts[name] = (Number(session.keyCounts[name]) || 0) + 1;
+    if (failed) session.missKeys[name] = (Number(session.missKeys[name]) || 0) + 1;
+  }
+
   async function raceOnce() {
     // Another instance is in charge: this one does not enter the race or measure it.
     // It used to enter, and when it saw the lesson advance (through the other
@@ -14921,6 +14989,7 @@ function dayCurveAt(at = Date.now()) {
         continue;
       }
       sendFails = 0;
+      noteKeyAttempt(expected, fail);
 
       session.chars++;
       session.sentKeys = Math.max(1, Number(session.sentKeys) || 0) + 1;
@@ -17844,6 +17913,16 @@ function dayCurveAt(at = Date.now()) {
         ? `Standard deviation of your last ${steady.races} measured races (mean ${steady.mean} WPM): under 3 is steady, under 7 uneven, above that erratic.`
         : 'Needs at least three measured races to show consistency.');
     }
+    if (panel.refs.troubleLine) {
+      const trouble = troubleKeys(raceHistory);
+      setText(panel.refs.troubleLine, trouble.text);
+      setDisplay(panel.refs.troubleLine, Boolean(trouble.text));
+      setData(panel.refs.troubleLine, 'keys', trouble.keys.map((item) => item.key).join(' '));
+      setData(panel.refs.troubleLine, 'misses', String(trouble.totalMisses));
+      setTitle(panel.refs.troubleLine, trouble.text
+        ? `Expected keys missed over the last ${trouble.races} race${trouble.races === 1 ? '' : 's'} with key data: misses and accuracy per key (misses ÷ presses).`
+        : 'No missed-key data yet: the next races record which expected keys are missed.');
+    }
     if (panel.refs.rewardLog) {
       const rewards = rewardsLogLine(achievementsLogRead());
       setText(panel.refs.rewardLog, rewards.text);
@@ -20451,6 +20530,8 @@ function dayCurveAt(at = Date.now()) {
         .week-recap.consistency-line { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
         .week-recap.consistency-line[data-label="steady"] { color: var(--good, var(--acc)); }
         .week-recap.consistency-line[data-label="erratic"] { color: var(--warn, var(--amber, var(--muted))); }
+        /* 8.26.0: trouble keys line (expected characters missed most). */
+        .week-recap.trouble-line { display: block; margin-top: 2px; font-size: 11px; color: var(--amber, var(--muted)); }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -20844,6 +20925,7 @@ function dayCurveAt(at = Date.now()) {
       dailyChart: pick('[data-field="dailyChart"]'),
   dailySummary: pick('[data-field="dailySummary"]'),
   consistency: pick('[data-field="consistency"]'),
+  troubleLine: pick('[data-field="troubleLine"]'),
       rewardLog: pick('[data-field="rewardLog"]'),
       weekCopy: pick('[data-field="weekCopy"]'),
       historyFile: pick('[data-field="historyFile"]'),
@@ -26145,6 +26227,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="week-recap day-chart" data-field="dailyChart" role="img" aria-label="WPM per day, last seven days"></div>
 <div class="week-recap day-summary" data-field="dailySummary" role="status"></div>
                 <div class="week-recap consistency-line" data-field="consistency" role="status"></div>
+                <div class="week-recap trouble-line" data-field="troubleLine" role="status"></div>
                 <div class="week-recap reward-log-line" data-field="rewardLog" role="status"></div>
                 <div class="rows week-actions" style="display:flex; gap:6px; margin:6px 0 2px">
                   <button class="act" type="button" data-field="weekCopy" disabled title="Copy the 7-day recap line (races, active days, average WPM, accuracy, target hits, XP and time racing) to the clipboard">copy week</button>

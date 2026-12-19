@@ -1263,6 +1263,51 @@
     return { ready: true, wpm, acc, planWpm: planW, planAcc: planA, points, accGain, wpmGain, accInWpm, custom, text };
   }
 
+  // Key name used by the trouble-key heat on both sides (writer and reader):
+  // the expected character, lowercased; a space is called `space`.
+  function keyHeatName(ch) {
+    const raw = String(ch === null || ch === undefined ? '' : ch);
+    if (raw === ' ') return 'space';
+    return raw.toLowerCase();
+  }
+
+  // Trouble keys: the expected characters missed most, summed over the last 20
+  // saved races that carry key data. Accuracy per key is misses over presses;
+  // keys never missed stay out and rows saved before 8.26.0 are skipped.
+  function troubleKeys(rows, limit = 8) {
+    const list = (Array.isArray(rows) ? rows : []).slice(-Math.min(CONFIG.historySize || 50, 20));
+    const totals = {};
+    let races = 0;
+    for (const row of list) {
+      if (!row || typeof row !== 'object') continue;
+      const counts = row.keyCounts && typeof row.keyCounts === 'object' ? row.keyCounts : null;
+      const misses = row.missKeys && typeof row.missKeys === 'object' ? row.missKeys : null;
+      if (!counts && !misses) continue;
+      races += 1;
+      const names = new Set([...Object.keys(counts || {}), ...Object.keys(misses || {})]);
+      for (const raw of names) {
+        const name = keyHeatName(raw);
+        if (!name || (name.length > 2 && name !== 'space')) continue;
+        const total = Math.max(0, Math.round(Number(counts && counts[raw]) || 0));
+        const miss = Math.max(0, Math.round(Number(misses && misses[raw]) || 0));
+        if (total <= 0 && miss <= 0) continue;
+        if (!totals[name]) totals[name] = { key: name, misses: 0, total: 0 };
+        totals[name].misses += miss;
+        totals[name].total += Math.max(total, miss);
+      }
+    }
+    const cap = Math.max(1, Math.min(12, Number(limit) || 8));
+    const keys = Object.values(totals)
+      .filter((item) => item.misses > 0)
+      .map((item) => ({ ...item, acc: Math.round((1 - item.misses / item.total) * 100) }))
+      .sort((a, b) => b.misses - a.misses || a.acc - b.acc || a.key.localeCompare(b.key))
+      .slice(0, cap);
+    if (!keys.length) return { races, keys: [], totalMisses: 0, text: '' };
+    const totalMisses = keys.reduce((sum, item) => sum + item.misses, 0);
+    const parts = keys.map((item) => `${item.key} ${item.misses} miss${item.misses === 1 ? '' : 'es'} (${item.acc}%)`);
+    return { races, keys, totalMisses, text: `trouble keys · ${parts.join(' · ')}` };
+  }
+
   // Consistency of the measured races: 100% means every race had the same WPM.
   // Formula: 100 * (1 - standard deviation / mean), clamped to 0..100 - the
   // same coefficient-of-variation reading Monkeytype explains for its
