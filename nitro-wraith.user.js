@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.28.0
+// @version      8.29.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -729,6 +729,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       retryAfterMs: 1800000,       // a failed claim: try again in 30 min
       rateLimitMs: 900000,         // 429: back off 15 min before the next claim
       scanPath: '/achievements',   // where the achieving page lives; the header link is followed too
+      autoVisit: true,             // full auto: between races the bot opens /achievements itself when a look is due
+      autoEveryMs: 600000,         // full auto look interval while nothing was ready (10 min)
+      autoReturnDelayMs: 1800,     // pause on /achievements before going back to racing
     },
 
     // Safety guard: the two failures that once pushed the game's counter to 6696
@@ -890,7 +893,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.28.0';
+  const VERSION = '8.29.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -4364,6 +4367,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       breaks: flag('breaks'),
       mysteryBox: flag('mysteryBox'),
       achievements: flag('achievements'),
+      achAuto: flag('achAuto'),
       stickers: flag('stickers'),
       autoSticker: saved.autoSticker === true,
       autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(saved.autoStickerChoice) || 1))),
@@ -4409,6 +4413,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       achievements: CONFIG.achievements.enabled !== false,
+      achAuto: CONFIG.achievements.autoVisit !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       autoStickerChoice: Math.min(8, Math.max(1, Math.round(Number(CONFIG.stickers.autoStickerChoice) || 1))),
@@ -4465,6 +4470,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     CONFIG.breaks.enabled = prefs.breaks;
     CONFIG.mysteryBox.enabled = prefs.mysteryBox;
     CONFIG.achievements.enabled = prefs.achievements;
+    CONFIG.achievements.autoVisit = prefs.achAuto;
     CONFIG.stickers.enabled = prefs.stickers;
     CONFIG.stickers.autoSticker = prefs.autoSticker;
     CONFIG.stickers.autoStickerChoice = prefs.autoStickerChoice;
@@ -9690,6 +9696,30 @@ function dayCurveAt(at = Date.now()) {
     return 'ready';
   }
 
+  // Nitro Gold rows never carry a real claim: the site prints "Requires Nitro
+  // Gold Membership To Claim!" with an "Upgrade Now To Claim" link. Those rows
+  // stay locked for this script, whatever button text they show.
+  function achievementsGoldLocked(text) {
+    return /nitro\s*gold|gold\s+membership|upgrade\s+now\s+to\s+claim|requires?\s+(a\s+)?nitro/i.test(String(text || ''));
+  }
+
+  // The claim control of one row: a real Claim/Collect button, never the
+  // "Upgrade Now To Claim" link of a Gold row. Returns null when the row has
+  // no usable control, so a row is only ready when it can really be claimed.
+  function achievementsClaimButton(node) {
+    if (!node || !node.querySelectorAll) return null;
+    let controls = [];
+    try { controls = Array.from(node.querySelectorAll('button, a, [role="button"]')); } catch { controls = []; }
+    const usable = controls.filter((el) => !achievementsGoldLocked(el.textContent || ''));
+    for (const el of usable) {
+      if (/claim|collect/i.test(String(el.textContent || ''))) return el;
+    }
+    for (const el of usable) {
+      if (/open|reward/i.test(String(el.textContent || ''))) return el;
+    }
+    return null;
+  }
+
   // Reads the current /achievements markup into plain rows. Every row needs an
   // id (data-id / data-achievement-id / data-achievement / the id in the claim
   // button's href) so the same achievement is never counted twice. Rows that
@@ -9735,13 +9765,19 @@ function dayCurveAt(at = Date.now()) {
       const key = id || `t:${text.slice(0, 80)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const button = node.querySelector ? node.querySelector('button, a, [role="button"]') : null;
+      const button = achievementsClaimButton(node);
       const label = normalize((button && button.textContent || '')).trim();
+      const gold = achievementsGoldLocked(text);
       const disabled = Boolean(node.className && /locked|disabled|is-complete|claimed/i.test(String(node.className)));
-      let state = achievementStateFromText(`${text} ${label} ${node.className || ''}`);
+      let state = gold ? 'locked' : achievementStateFromText(`${text} ${label} ${node.className || ''}`);
       if (disabled && state === 'ready') state = /claim/i.test(label) ? 'claimed' : 'locked';
-      if (!/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
-      rows.push({ id, text, label, state });
+      if (!gold && !/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
+      // A row that shows an unfinished counter ("3 / 20 Total Races") and has no
+      // claim control is still in progress, not ready.
+      const frac = text.match(/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/);
+      const unfinished = Boolean(frac) && Number(frac[1].replace(/,/g, '')) < Number(frac[2].replace(/,/g, ''));
+      if (!gold && state === 'ready' && !button && unfinished) state = 'locked';
+      rows.push({ id, text, label, state, gold });
     }
     return rows;
   }
@@ -9900,6 +9936,57 @@ function dayCurveAt(at = Date.now()) {
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch { return []; }
+  }
+
+  // Full auto (round 93): start, play, collect, repeat. Between races the
+  // queue opens /achievements by itself when a look is due, claims what is
+  // ready and goes back to racing. This pure planner says what the next step
+  // is; 90-queue.js does the navigating. Missing input never visits.
+  function achAutoPlan(input) {
+    const i = input || {};
+    if (!i.enabled) return { action: 'off', reason: 'achievements off' };
+    if (!i.armed) return { action: 'idle', reason: 'bot not armed' };
+    if (!i.signedIn) return { action: 'idle', reason: 'signed out' };
+    if (!i.online) return { action: 'wait', reason: 'offline' };
+    const now = Number(i.now) || 0;
+    const maxRun = Math.max(1, Math.round(Number(i.maxPerRun) || 5));
+    if (i.onAchievements) {
+      if ((Number(i.claimsThisVisit) || 0) >= maxRun) return { action: 'return', reason: 'visit claims cap reached' };
+      if (!(Number(i.ready) > 0)) return { action: 'return', reason: 'nothing left to claim' };
+      if ((Number(i.gapLeft) || 0) > 0) return { action: 'wait', reason: 'human pause after claim' };
+      if (i.blocked) return { action: 'wait', reason: String(i.blocked) };
+      return { action: 'claim', reason: 'reward ready' };
+    }
+    if (i.racing) return { action: 'wait', reason: 'race in progress' };
+    if (i.between !== true) return { action: 'wait', reason: 'no safe moment between races' };
+    if (i.blocked) return { action: 'wait', reason: String(i.blocked) };
+    const nextAt = Number(i.nextAt) || 0;
+    if (nextAt > now + 1000 && nextAt <= now + 86400000) return { action: 'wait', reason: 'next check later' };
+    return { action: 'visit', reason: Number(i.ready) > 0 ? 'rewards waiting' : 'scheduled check' };
+  }
+
+  // Where the bot goes back after a visit. Only a same-site path is accepted;
+  // the achievements and login pages are never a return target.
+  function achAutoReturnPath(saved, fallback) {
+    const path = typeof saved === 'string' ? saved.trim() : '';
+    const back = typeof fallback === 'string' && fallback.trim() ? fallback.trim() : '/race';
+    if (!path || path[0] !== '/' || path.startsWith('//')) return back;
+    if (path === '/achievements' || path.startsWith('/achievements/') || path.startsWith('/achievements?')) return back;
+    if (path === '/login' || path.startsWith('/login/') || path.startsWith('/login?')) return back;
+    return path;
+  }
+
+  // One line for the panel: what full auto is doing and when it looks again.
+  function achAutoLine(plan, nextAt, now) {
+    const p = plan || { action: 'off', reason: '' };
+    const left = Math.max(0, Math.round(((Number(nextAt) || 0) - (Number(now) || 0)) / 60000));
+    if (p.action === 'off') return 'full auto · off';
+    if (p.action === 'idle') return `full auto · ready (${p.reason})`;
+    if (p.action === 'visit') return 'full auto · going to collect now';
+    if (p.action === 'claim') return 'full auto · claiming rewards';
+    if (p.action === 'return') return `full auto · back to racing (${p.reason})`;
+    if (p.reason === 'next check later') return `full auto · next check in ${left}m`;
+    return `full auto · waiting (${p.reason})`;
   }
 
   // The panel-facing view of the saved achievements state. Missing or older
@@ -15859,6 +15946,7 @@ function dayCurveAt(at = Date.now()) {
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       achievements: CONFIG.achievements.enabled !== false,
+      achAuto: CONFIG.achievements.autoVisit !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
@@ -16274,6 +16362,7 @@ function dayCurveAt(at = Date.now()) {
       breaks: CONFIG.breaks.enabled !== false,
       mysteryBox: CONFIG.mysteryBox.enabled !== false,
       achievements: CONFIG.achievements.enabled !== false,
+      achAuto: CONFIG.achievements.autoVisit !== false,
       stickers: CONFIG.stickers.enabled !== false,
       autoSticker: CONFIG.stickers.autoSticker === true,
       guard: CONFIG.guard.enabled !== false,
@@ -17680,7 +17769,14 @@ function dayCurveAt(at = Date.now()) {
       view = raw ? JSON.parse(raw) : null;
     } catch { view = null; }
     const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
-    const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
+    let auto = null;
+    try {
+      const rawAuto = localStorage.getItem('ntQueue:achAuto');
+      auto = rawAuto ? JSON.parse(rawAuto) : null;
+    } catch { auto = null; }
+    const autoOn = CONFIG.achievements && CONFIG.achievements.autoVisit !== false;
+    const autoText = !autoOn ? 'off' : (auto && auto.line ? String(auto.line) : 'waiting');
+    const sig = JSON.stringify([on, autoText, view && view.state, view && view.claimed, view && view.left,
       view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt,
       view && view.todayKey, view && view.todayCount, view && view.rewardLine]);
     if (panel.achSig === sig) return;
@@ -17696,6 +17792,10 @@ function dayCurveAt(at = Date.now()) {
     }
     if (panel.refs.achToday) {
       setText(panel.refs.achToday, view ? String(achievementsToday(view, todayKey())) : '—');
+    }
+    if (panel.refs.achAuto) {
+      setText(panel.refs.achAuto, autoText);
+      panel.refs.achAuto.dataset.state = autoOn ? ((auto && auto.state) || 'idle') : 'off';
     }
     if (panel.refs.achReward) {
       setText(panel.refs.achReward, view && view.rewardLine ? view.rewardLine : '—');
@@ -20954,6 +21054,7 @@ function dayCurveAt(at = Date.now()) {
       achLast: pick('[data-field="achLast"]'),
       achToday: pick('[data-field="achToday"]'),
       achReward: pick('[data-field="achReward"]'),
+      achAuto: pick('[data-field="achAuto"]'),
       calLogWhen: pick('[data-field="calLogWhen"]'),
       calLogWpm: pick('[data-field="calLogWpm"]'),
       calLogAcc: pick('[data-field="calLogAcc"]'),
@@ -21362,6 +21463,15 @@ function dayCurveAt(at = Date.now()) {
         } else if (chip.dataset.toggle === 'sound') {
           // The click is now a valid gesture for the audio: when you turn it on, it sounds.
           setSfx(!sfxOn);
+        } else if (chip.dataset.toggle === 'achAuto') {
+          const next = CONFIG.achievements.autoVisit === false;
+          CONFIG.achievements.autoVisit = next;
+          savePrefs();
+          paintConfig();
+          updatePanel();
+          log(next
+            ? 'Achievements full auto: on, the bot visits /achievements between races.'
+            : 'Achievements full auto: off.');
         } else if (chip.dataset.toggle && CONFIG[chip.dataset.toggle]) {
           const key = chip.dataset.toggle;
           const previous = CONFIG[key].enabled !== false;
@@ -26297,10 +26407,15 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
                   <div class="row" title="Points or tokens still waiting inside the ready achievement rewards"><span>ready value</span><b data-field="achReward">—</b></div>
                   <div class="row" title="Achievement rewards claimed today (local date)"><span>today</span><b data-field="achToday">—</b></div>
+                  <div class="row" title="Full auto: between races the bot opens /achievements, claims what is ready and goes back to racing"><span>full auto</span><b data-field="achAuto">—</b></div>
                 </div>
                 <div class="set-row">
                   <span class="set-lbl">Claim earned rewards<i>one at a time, human pause</i></span>
                   <span class="set-val"><b data-sw-txt="achievements" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements rewards" data-toggle="achievements" data-on="1" title="Claim earned achievement rewards on /achievements, one at a time with a human pause"></button></span>
+                </div>
+                <div class="set-row">
+                  <span class="set-lbl">Full auto collect<i>visit between races, then back</i></span>
+                  <span class="set-val"><b data-sw-txt="achAuto" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements full auto" data-toggle="achAuto" data-on="1" title="Between races the bot opens /achievements, claims what is ready and goes back to racing"></button></span>
                 </div>
                 <div class="rows">
                   <button class="act" type="button" data-act="achScan" title="Scan the achievements page now and claim the next unclaimed reward">claim now</button>
@@ -28514,6 +28629,125 @@ function garagePanelHtml(panelTheme) {
       }
     }
 
+    /* ---- achievements full auto (round 93) ----------------------------------
+     * Start, play, collect, repeat. With the queue armed and a look due (the
+     * saved next-look time has passed), the queue opens /achievements from a
+     * safe moment between races, remembers where it came from, lets
+     * handleAchievements() claim one reward per human gap, and goes back to
+     * racing once nothing is left or the visit claims cap is reached. A live
+     * race is never abandoned: with the typer typing, the visit waits.
+     */
+    const ACH_AUTO = 'ntQueue:achAuto';
+    const ACH_RETURN = 'achReturn';
+    const ACH_VISIT_AT = 'achVisitAt';
+    let achAutoTimer = null;
+
+    function achAutoSave(state, line, nextAt) {
+      const prev = boxStore.get(ACH_AUTO, null) || {};
+      const counted = prev.state === state ? 0 : 1;
+      const view = {
+        state: String(state || 'idle'),
+        line: String(line || ''),
+        nextAt: Number(nextAt) || 0,
+        visits: (Number(prev.visits) || 0) + (state === 'visit' ? counted : 0),
+        returns: (Number(prev.returns) || 0) + (state === 'return' ? counted : 0),
+        at: Date.now(),
+      };
+      boxStore.set(ACH_AUTO, view);
+      return view;
+    }
+
+    function achAutoNextAt() {
+      const now = Date.now();
+      const saved = Number(boxStore.get(ACH_NEXT, 0)) || 0;
+      return saved > now && saved <= now + 86400000 ? saved : 0;
+    }
+
+    // The safe moment: the results screen on /race, with a fresh typer state
+    // that is not typing and already typed characters. A break, a live race,
+    // a stale publication, the garage or no typer at all wait: without that
+    // proof the bot does not leave the page.
+    function achAutoBetween(state) {
+      const onRacePath = location.pathname === '/race' || location.pathname.startsWith('/race/');
+      if (!onRacePath) return false;
+      if (!state) return false;
+      const fresh = Date.now() - (Number(state.at) || 0) < 4000;
+      if (!fresh) return false;
+      if (state.stopped) return false;
+      if (state.typing) return false;
+      if (state.breakUntil && Number(state.breakUntil) > Date.now()) return false;
+      if (!(Number(state.chars) > 0)) return false;
+      return true;
+    }
+
+    function achAutoInputs(state) {
+      const cfg = CONFIG.achievements;
+      const here = String(location.pathname || '');
+      const onAch = here === cfg.scanPath || here.startsWith(`${cfg.scanPath}/`);
+      const view = achRead();
+      const readyNow = onAch
+        ? (view.state === 'ready' ? Math.max(1, Number(view.left) || 1) : 0)
+        : (view.total ? Number(view.left) || 0 : 0);
+      return {
+        enabled: cfg.enabled !== false && cfg.autoVisit !== false,
+        armed: isArmed(),
+        signedIn: signedIn(),
+        online: onlineNow(),
+        onAchievements: onAch,
+        racing: Boolean(state && !state.stopped && state.typing),
+        between: achAutoBetween(state),
+        claimsThisVisit: achClaimsThisVisit,
+        maxPerRun: cfg.maxPerRun,
+        gapLeft: achGapLeft(),
+        ready: readyNow,
+        nextAt: achAutoNextAt(),
+        now: Date.now(),
+        blocked: blockUntil() > Date.now() ? 'site block' : '',
+      };
+    }
+
+    // Called on every heartbeat after the achievements look. Returns true when
+    // it navigated and the tick must stop there.
+    function achAutoTick(state) {
+      const cfg = CONFIG.achievements;
+      if (!cfg || cfg.autoVisit === false) return false;
+      if (achAutoTimer || redirecting || achLooping) return false;
+      const plan = achAutoPlan(achAutoInputs(state));
+      const nextAt = achAutoNextAt();
+      if (plan.action !== 'return') achAutoSave(plan.action, achAutoLine(plan, nextAt, Date.now()), nextAt);
+      if (plan.action === 'claim') return false;
+      if (plan.action === 'visit') {
+        // One redirect in flight at a time: a navigation that never completes
+        // must not turn the heartbeat into a reload loop.
+        const lastTry = Number(store.get(ACH_VISIT_AT, 0)) || 0;
+        if (Date.now() - lastTry < 15000) return false;
+        store.set(ACH_VISIT_AT, Date.now());
+        const from = location.pathname + location.search;
+        store.set(ACH_RETURN, achAutoReturnPath(from, '/race'));
+        queueWhy('Achievements full auto: checking rewards.');
+        achAutoSave('visit', 'full auto · going to collect now', 0);
+        navigate(cfg.scanPath);
+        return true;
+      }
+      if (plan.action === 'return' && achievementsPageHere()) {
+        const back = achAutoReturnPath(store.get(ACH_RETURN, ''), '/race');
+        store.remove(ACH_RETURN);
+        store.remove(ACH_VISIT_AT);
+        const wait = Math.max(600, Number(cfg.autoReturnDelayMs) || 1800);
+        const laterAt = Date.now() + wait + (Number(cfg.autoEveryMs) || cfg.lookAgainMs || 600000);
+        boxStore.set(ACH_NEXT, laterAt);
+        achAutoSave('return', achAutoLine({ action: 'wait', reason: 'next check later' }, laterAt, Date.now()), laterAt);
+        queueWhy(`Achievements full auto: ${plan.reason}; back to ${back}.`);
+        achAutoTimer = later(() => {
+          achAutoTimer = null;
+          if (!achievementsPageHere() || redirecting) return;
+          navigate(back);
+        }, wait);
+        return true;
+      }
+      return false;
+    }
+
     // A small read-only hook for the headless harness and the panel.
     window.__ntaAchievements = {
       read: achRead,
@@ -28521,6 +28755,8 @@ function garagePanelHtml(panelTheme) {
       once: () => handleAchievementsOnce(true),
       scanNow: scanAchievements,
       line: () => achText(achRead()),
+      autoPlan: (state) => achAutoPlan(achAutoInputs(state)),
+      autoState: () => boxStore.get(ACH_AUTO, null),
     };
 
     let lastProgressAt = Date.now();
@@ -32685,6 +32921,10 @@ function garagePanelHtml(panelTheme) {
         || document.querySelector('[data-achievement-id], [data-achievement], .achievement'))) {
         await handleAchievements();
       }
+
+      // Achievements full auto: start, play, collect, repeat. Only navigates
+      // from a safe moment between races; see achAutoTick above.
+      if (typeof achAutoTick === 'function' && achAutoTick(state)) return;
 
       if (path === '/' || path === '/garage' || path.startsWith('/garage/')) {
         handleGaragePage();

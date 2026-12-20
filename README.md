@@ -2,16 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.28.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.28.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.29.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.29.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.28.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.28.0)** · 2026-12-20
+**[8.29.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.29.0)** · 2026-12-20
 
-- Session warning watcher checked against the live site bundle (2026-12-20): the "Logout Warning" modal is `.modal-overlay > .modal-container > .modal-body` with a `button.btn.btn--light.btn--thin` reading "Yes, I'm here!". The context fallback now looks inside `.modal-container`, `.modal-body`, `.modal-overlay` and `[role="dialog"]`, so the button is still found if its wording changes.
-- Auto-update notice unchanged and re-verified: automatic check on boot, every 5 minutes, on focus and visibility; badge with the short changelog only when the latest tag is newer; API first, then raw main, release asset and Gist; SHA-256 checked before install.
-- Tests: `tests/unit/session-markup.test.js` (real markup selectors, version markers).
+- Achievements full auto: start, play, collect, repeat. With the queue armed and a look due, the bot opens /achievements by itself from the results screen on /race (fresh typer state, not typing, characters already typed; never during a race, a break, the garage or without typer proof), claims one reward per human pause through the site's own Claim button or the claim API, and goes back to where it came from (`achAutoPlan`, `achAutoReturnPath`, `achAutoLine` in `src/37-achievements.js`; `achAutoTick` in `src/90-queue.js`). A live race is never abandoned: with the typer typing, the visit waits. After a visit the next look is 10 minutes later (`autoVisit`, `autoEveryMs`, `autoReturnDelayMs` in `CONFIG.achievements`), and the next-look time survives a reload.
+- Gold rows are locked: a row that says "Requires Nitro Gold Membership To Claim!" or shows an "Upgrade Now To Claim" link is never treated as ready and its Upgrade link is never clicked (`achievementsGoldLocked`, `achievementsClaimButton`). Rows with an unfinished counter (`3 / 20 Total Races`) and no claim control stay locked too.
+- Achievements card: new `full auto` row (`[data-field="achAuto"]`) reading `full auto · ready (bot not armed)`, `going to collect now`, `claiming rewards`, `back to racing (...)` or `next check in 4m`, and a `Full auto collect` switch (`data-toggle="achAuto"`, saved in prefs as `achAuto`).
+- Tests: `tests/unit/ach-full-auto.test.js` (8 checks: Gold rows, fake-DOM scan, planner, return path, wording, version markers).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

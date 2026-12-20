@@ -336,6 +336,15 @@
         } else if (chip.dataset.toggle === 'sound') {
           // The click is now a valid gesture for the audio: when you turn it on, it sounds.
           setSfx(!sfxOn);
+        } else if (chip.dataset.toggle === 'achAuto') {
+          const next = CONFIG.achievements.autoVisit === false;
+          CONFIG.achievements.autoVisit = next;
+          savePrefs();
+          paintConfig();
+          updatePanel();
+          log(next
+            ? 'Achievements full auto: on, the bot visits /achievements between races.'
+            : 'Achievements full auto: off.');
         } else if (chip.dataset.toggle && CONFIG[chip.dataset.toggle]) {
           const key = chip.dataset.toggle;
           const previous = CONFIG[key].enabled !== false;
