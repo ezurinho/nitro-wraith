@@ -241,6 +241,9 @@
       retryAfterMs: 1800000,       // a failed claim: try again in 30 min
       rateLimitMs: 900000,         // 429: back off 15 min before the next claim
       scanPath: '/achievements',   // where the achieving page lives; the header link is followed too
+      autoVisit: true,             // full auto: between races the bot opens /achievements itself when a look is due
+      autoEveryMs: 600000,         // full auto look interval while nothing was ready (10 min)
+      autoReturnDelayMs: 1800,     // pause on /achievements before going back to racing
     },
 
     // Safety guard: the two failures that once pushed the game's counter to 6696
@@ -402,7 +405,7 @@
 
   };
 
-  const VERSION = '8.28.0';
+  const VERSION = '8.29.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

@@ -206,7 +206,14 @@
       view = raw ? JSON.parse(raw) : null;
     } catch { view = null; }
     const on = CONFIG.achievements && CONFIG.achievements.enabled !== false;
-    const sig = JSON.stringify([on, view && view.state, view && view.claimed, view && view.left,
+    let auto = null;
+    try {
+      const rawAuto = localStorage.getItem('ntQueue:achAuto');
+      auto = rawAuto ? JSON.parse(rawAuto) : null;
+    } catch { auto = null; }
+    const autoOn = CONFIG.achievements && CONFIG.achievements.autoVisit !== false;
+    const autoText = !autoOn ? 'off' : (auto && auto.line ? String(auto.line) : 'waiting');
+    const sig = JSON.stringify([on, autoText, view && view.state, view && view.claimed, view && view.left,
       view && view.locked, view && view.lastAt, view && view.line, view && view.retryAt,
       view && view.todayKey, view && view.todayCount, view && view.rewardLine]);
     if (panel.achSig === sig) return;
@@ -222,6 +229,10 @@
     }
     if (panel.refs.achToday) {
       setText(panel.refs.achToday, view ? String(achievementsToday(view, todayKey())) : '—');
+    }
+    if (panel.refs.achAuto) {
+      setText(panel.refs.achAuto, autoText);
+      panel.refs.achAuto.dataset.state = autoOn ? ((auto && auto.state) || 'idle') : 'off';
     }
     if (panel.refs.achReward) {
       setText(panel.refs.achReward, view && view.rewardLine ? view.rewardLine : '—');

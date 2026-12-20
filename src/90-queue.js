@@ -876,6 +876,125 @@
       }
     }
 
+    /* ---- achievements full auto (round 93) ----------------------------------
+     * Start, play, collect, repeat. With the queue armed and a look due (the
+     * saved next-look time has passed), the queue opens /achievements from a
+     * safe moment between races, remembers where it came from, lets
+     * handleAchievements() claim one reward per human gap, and goes back to
+     * racing once nothing is left or the visit claims cap is reached. A live
+     * race is never abandoned: with the typer typing, the visit waits.
+     */
+    const ACH_AUTO = 'ntQueue:achAuto';
+    const ACH_RETURN = 'achReturn';
+    const ACH_VISIT_AT = 'achVisitAt';
+    let achAutoTimer = null;
+
+    function achAutoSave(state, line, nextAt) {
+      const prev = boxStore.get(ACH_AUTO, null) || {};
+      const counted = prev.state === state ? 0 : 1;
+      const view = {
+        state: String(state || 'idle'),
+        line: String(line || ''),
+        nextAt: Number(nextAt) || 0,
+        visits: (Number(prev.visits) || 0) + (state === 'visit' ? counted : 0),
+        returns: (Number(prev.returns) || 0) + (state === 'return' ? counted : 0),
+        at: Date.now(),
+      };
+      boxStore.set(ACH_AUTO, view);
+      return view;
+    }
+
+    function achAutoNextAt() {
+      const now = Date.now();
+      const saved = Number(boxStore.get(ACH_NEXT, 0)) || 0;
+      return saved > now && saved <= now + 86400000 ? saved : 0;
+    }
+
+    // The safe moment: the results screen on /race, with a fresh typer state
+    // that is not typing and already typed characters. A break, a live race,
+    // a stale publication, the garage or no typer at all wait: without that
+    // proof the bot does not leave the page.
+    function achAutoBetween(state) {
+      const onRacePath = location.pathname === '/race' || location.pathname.startsWith('/race/');
+      if (!onRacePath) return false;
+      if (!state) return false;
+      const fresh = Date.now() - (Number(state.at) || 0) < 4000;
+      if (!fresh) return false;
+      if (state.stopped) return false;
+      if (state.typing) return false;
+      if (state.breakUntil && Number(state.breakUntil) > Date.now()) return false;
+      if (!(Number(state.chars) > 0)) return false;
+      return true;
+    }
+
+    function achAutoInputs(state) {
+      const cfg = CONFIG.achievements;
+      const here = String(location.pathname || '');
+      const onAch = here === cfg.scanPath || here.startsWith(`${cfg.scanPath}/`);
+      const view = achRead();
+      const readyNow = onAch
+        ? (view.state === 'ready' ? Math.max(1, Number(view.left) || 1) : 0)
+        : (view.total ? Number(view.left) || 0 : 0);
+      return {
+        enabled: cfg.enabled !== false && cfg.autoVisit !== false,
+        armed: isArmed(),
+        signedIn: signedIn(),
+        online: onlineNow(),
+        onAchievements: onAch,
+        racing: Boolean(state && !state.stopped && state.typing),
+        between: achAutoBetween(state),
+        claimsThisVisit: achClaimsThisVisit,
+        maxPerRun: cfg.maxPerRun,
+        gapLeft: achGapLeft(),
+        ready: readyNow,
+        nextAt: achAutoNextAt(),
+        now: Date.now(),
+        blocked: blockUntil() > Date.now() ? 'site block' : '',
+      };
+    }
+
+    // Called on every heartbeat after the achievements look. Returns true when
+    // it navigated and the tick must stop there.
+    function achAutoTick(state) {
+      const cfg = CONFIG.achievements;
+      if (!cfg || cfg.autoVisit === false) return false;
+      if (achAutoTimer || redirecting || achLooping) return false;
+      const plan = achAutoPlan(achAutoInputs(state));
+      const nextAt = achAutoNextAt();
+      if (plan.action !== 'return') achAutoSave(plan.action, achAutoLine(plan, nextAt, Date.now()), nextAt);
+      if (plan.action === 'claim') return false;
+      if (plan.action === 'visit') {
+        // One redirect in flight at a time: a navigation that never completes
+        // must not turn the heartbeat into a reload loop.
+        const lastTry = Number(store.get(ACH_VISIT_AT, 0)) || 0;
+        if (Date.now() - lastTry < 15000) return false;
+        store.set(ACH_VISIT_AT, Date.now());
+        const from = location.pathname + location.search;
+        store.set(ACH_RETURN, achAutoReturnPath(from, '/race'));
+        queueWhy('Achievements full auto: checking rewards.');
+        achAutoSave('visit', 'full auto · going to collect now', 0);
+        navigate(cfg.scanPath);
+        return true;
+      }
+      if (plan.action === 'return' && achievementsPageHere()) {
+        const back = achAutoReturnPath(store.get(ACH_RETURN, ''), '/race');
+        store.remove(ACH_RETURN);
+        store.remove(ACH_VISIT_AT);
+        const wait = Math.max(600, Number(cfg.autoReturnDelayMs) || 1800);
+        const laterAt = Date.now() + wait + (Number(cfg.autoEveryMs) || cfg.lookAgainMs || 600000);
+        boxStore.set(ACH_NEXT, laterAt);
+        achAutoSave('return', achAutoLine({ action: 'wait', reason: 'next check later' }, laterAt, Date.now()), laterAt);
+        queueWhy(`Achievements full auto: ${plan.reason}; back to ${back}.`);
+        achAutoTimer = later(() => {
+          achAutoTimer = null;
+          if (!achievementsPageHere() || redirecting) return;
+          navigate(back);
+        }, wait);
+        return true;
+      }
+      return false;
+    }
+
     // A small read-only hook for the headless harness and the panel.
     window.__ntaAchievements = {
       read: achRead,
@@ -883,6 +1002,8 @@
       once: () => handleAchievementsOnce(true),
       scanNow: scanAchievements,
       line: () => achText(achRead()),
+      autoPlan: (state) => achAutoPlan(achAutoInputs(state)),
+      autoState: () => boxStore.get(ACH_AUTO, null),
     };
 
     let lastProgressAt = Date.now();
@@ -5047,6 +5168,10 @@
         || document.querySelector('[data-achievement-id], [data-achievement], .achievement'))) {
         await handleAchievements();
       }
+
+      // Achievements full auto: start, play, collect, repeat. Only navigates
+      // from a safe moment between races; see achAutoTick above.
+      if (typeof achAutoTick === 'function' && achAutoTick(state)) return;
 
       if (path === '/' || path === '/garage' || path.startsWith('/garage/')) {
         handleGaragePage();

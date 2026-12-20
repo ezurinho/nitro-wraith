@@ -42,6 +42,30 @@
     return 'ready';
   }
 
+  // Nitro Gold rows never carry a real claim: the site prints "Requires Nitro
+  // Gold Membership To Claim!" with an "Upgrade Now To Claim" link. Those rows
+  // stay locked for this script, whatever button text they show.
+  function achievementsGoldLocked(text) {
+    return /nitro\s*gold|gold\s+membership|upgrade\s+now\s+to\s+claim|requires?\s+(a\s+)?nitro/i.test(String(text || ''));
+  }
+
+  // The claim control of one row: a real Claim/Collect button, never the
+  // "Upgrade Now To Claim" link of a Gold row. Returns null when the row has
+  // no usable control, so a row is only ready when it can really be claimed.
+  function achievementsClaimButton(node) {
+    if (!node || !node.querySelectorAll) return null;
+    let controls = [];
+    try { controls = Array.from(node.querySelectorAll('button, a, [role="button"]')); } catch { controls = []; }
+    const usable = controls.filter((el) => !achievementsGoldLocked(el.textContent || ''));
+    for (const el of usable) {
+      if (/claim|collect/i.test(String(el.textContent || ''))) return el;
+    }
+    for (const el of usable) {
+      if (/open|reward/i.test(String(el.textContent || ''))) return el;
+    }
+    return null;
+  }
+
   // Reads the current /achievements markup into plain rows. Every row needs an
   // id (data-id / data-achievement-id / data-achievement / the id in the claim
   // button's href) so the same achievement is never counted twice. Rows that
@@ -87,13 +111,19 @@
       const key = id || `t:${text.slice(0, 80)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const button = node.querySelector ? node.querySelector('button, a, [role="button"]') : null;
+      const button = achievementsClaimButton(node);
       const label = normalize((button && button.textContent || '')).trim();
+      const gold = achievementsGoldLocked(text);
       const disabled = Boolean(node.className && /locked|disabled|is-complete|claimed/i.test(String(node.className)));
-      let state = achievementStateFromText(`${text} ${label} ${node.className || ''}`);
+      let state = gold ? 'locked' : achievementStateFromText(`${text} ${label} ${node.className || ''}`);
       if (disabled && state === 'ready') state = /claim/i.test(label) ? 'claimed' : 'locked';
-      if (!/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
-      rows.push({ id, text, label, state });
+      if (!gold && !/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
+      // A row that shows an unfinished counter ("3 / 20 Total Races") and has no
+      // claim control is still in progress, not ready.
+      const frac = text.match(/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/);
+      const unfinished = Boolean(frac) && Number(frac[1].replace(/,/g, '')) < Number(frac[2].replace(/,/g, ''));
+      if (!gold && state === 'ready' && !button && unfinished) state = 'locked';
+      rows.push({ id, text, label, state, gold });
     }
     return rows;
   }
@@ -252,6 +282,57 @@
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch { return []; }
+  }
+
+  // Full auto (round 93): start, play, collect, repeat. Between races the
+  // queue opens /achievements by itself when a look is due, claims what is
+  // ready and goes back to racing. This pure planner says what the next step
+  // is; 90-queue.js does the navigating. Missing input never visits.
+  function achAutoPlan(input) {
+    const i = input || {};
+    if (!i.enabled) return { action: 'off', reason: 'achievements off' };
+    if (!i.armed) return { action: 'idle', reason: 'bot not armed' };
+    if (!i.signedIn) return { action: 'idle', reason: 'signed out' };
+    if (!i.online) return { action: 'wait', reason: 'offline' };
+    const now = Number(i.now) || 0;
+    const maxRun = Math.max(1, Math.round(Number(i.maxPerRun) || 5));
+    if (i.onAchievements) {
+      if ((Number(i.claimsThisVisit) || 0) >= maxRun) return { action: 'return', reason: 'visit claims cap reached' };
+      if (!(Number(i.ready) > 0)) return { action: 'return', reason: 'nothing left to claim' };
+      if ((Number(i.gapLeft) || 0) > 0) return { action: 'wait', reason: 'human pause after claim' };
+      if (i.blocked) return { action: 'wait', reason: String(i.blocked) };
+      return { action: 'claim', reason: 'reward ready' };
+    }
+    if (i.racing) return { action: 'wait', reason: 'race in progress' };
+    if (i.between !== true) return { action: 'wait', reason: 'no safe moment between races' };
+    if (i.blocked) return { action: 'wait', reason: String(i.blocked) };
+    const nextAt = Number(i.nextAt) || 0;
+    if (nextAt > now + 1000 && nextAt <= now + 86400000) return { action: 'wait', reason: 'next check later' };
+    return { action: 'visit', reason: Number(i.ready) > 0 ? 'rewards waiting' : 'scheduled check' };
+  }
+
+  // Where the bot goes back after a visit. Only a same-site path is accepted;
+  // the achievements and login pages are never a return target.
+  function achAutoReturnPath(saved, fallback) {
+    const path = typeof saved === 'string' ? saved.trim() : '';
+    const back = typeof fallback === 'string' && fallback.trim() ? fallback.trim() : '/race';
+    if (!path || path[0] !== '/' || path.startsWith('//')) return back;
+    if (path === '/achievements' || path.startsWith('/achievements/') || path.startsWith('/achievements?')) return back;
+    if (path === '/login' || path.startsWith('/login/') || path.startsWith('/login?')) return back;
+    return path;
+  }
+
+  // One line for the panel: what full auto is doing and when it looks again.
+  function achAutoLine(plan, nextAt, now) {
+    const p = plan || { action: 'off', reason: '' };
+    const left = Math.max(0, Math.round(((Number(nextAt) || 0) - (Number(now) || 0)) / 60000));
+    if (p.action === 'off') return 'full auto · off';
+    if (p.action === 'idle') return `full auto · ready (${p.reason})`;
+    if (p.action === 'visit') return 'full auto · going to collect now';
+    if (p.action === 'claim') return 'full auto · claiming rewards';
+    if (p.action === 'return') return `full auto · back to racing (${p.reason})`;
+    if (p.reason === 'next check later') return `full auto · next check in ${left}m`;
+    return `full auto · waiting (${p.reason})`;
   }
 
   // The panel-facing view of the saved achievements state. Missing or older

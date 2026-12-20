@@ -676,10 +676,15 @@
                   <div class="row" title="Last claim attempt and the time it was made"><span>last</span><b data-field="achLast">—</b></div>
                   <div class="row" title="Points or tokens still waiting inside the ready achievement rewards"><span>ready value</span><b data-field="achReward">—</b></div>
                   <div class="row" title="Achievement rewards claimed today (local date)"><span>today</span><b data-field="achToday">—</b></div>
+                  <div class="row" title="Full auto: between races the bot opens /achievements, claims what is ready and goes back to racing"><span>full auto</span><b data-field="achAuto">—</b></div>
                 </div>
                 <div class="set-row">
                   <span class="set-lbl">Claim earned rewards<i>one at a time, human pause</i></span>
                   <span class="set-val"><b data-sw-txt="achievements" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements rewards" data-toggle="achievements" data-on="1" title="Claim earned achievement rewards on /achievements, one at a time with a human pause"></button></span>
+                </div>
+                <div class="set-row">
+                  <span class="set-lbl">Full auto collect<i>visit between races, then back</i></span>
+                  <span class="set-val"><b data-sw-txt="achAuto" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Achievements full auto" data-toggle="achAuto" data-on="1" title="Between races the bot opens /achievements, claims what is ready and goes back to racing"></button></span>
                 </div>
                 <div class="rows">
                   <button class="act" type="button" data-act="achScan" title="Scan the achievements page now and claim the next unclaimed reward">claim now</button>
