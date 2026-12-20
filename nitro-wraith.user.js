@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.27.0
+// @version      8.28.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -890,7 +890,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.27.0';
+  const VERSION = '8.28.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -10209,7 +10209,8 @@ function dayCurveAt(at = Date.now()) {
       const looksRight = /^yes,?\s*i'?m here!?$/.test(label) || /stay (logged|signed) in/.test(label);
       let inWarning = false;
       if (!looksRight) {
-        let scope = el.closest ? el.closest('.modal') : null;
+        // Current site build (bundle 1867) wraps the notice in .modal-overlay > .modal-container > .modal-body, with no plain .modal class.
+        let scope = el.closest ? el.closest('.modal, .modal-container, .modal-body, .modal-overlay, [role="dialog"]') : null;
         if (!scope) {
           scope = el;
           for (let i = 0; i < 4 && scope.parentElement; i++) scope = scope.parentElement;

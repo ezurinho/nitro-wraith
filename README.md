@@ -2,16 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.27.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.27.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.28.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.28.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.27.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.27.0)** · 2026-12-19
+**[8.28.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.28.0)** · 2026-12-20
 
-- Achievements auto-collect v2: claim order picks the biggest ready reward first (achievementsClaimOrder, reward amounts read from card text by achievementRewardValue), maxPerRun is enforced per visit with a pause (maxPerRunPauseMs) and the post-click wait grows to 8 s.
-- New ready value row in the Achievements rewards card ([data-field="achReward"], stored as rewardLine): 2 rewards ready · 750 tokens.
-- Tests: reward value, claim order and ready-reward text in tests/unit/achievements.test.js.
+- Session warning watcher checked against the live site bundle (2026-12-20): the "Logout Warning" modal is `.modal-overlay > .modal-container > .modal-body` with a `button.btn.btn--light.btn--thin` reading "Yes, I'm here!". The context fallback now looks inside `.modal-container`, `.modal-body`, `.modal-overlay` and `[role="dialog"]`, so the button is still found if its wording changes.
+- Auto-update notice unchanged and re-verified: automatic check on boot, every 5 minutes, on focus and visibility; badge with the short changelog only when the latest tag is newer; API first, then raw main, release asset and Gist; SHA-256 checked before install.
+- Tests: `tests/unit/session-markup.test.js` (real markup selectors, version markers).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

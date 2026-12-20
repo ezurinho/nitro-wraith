@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.28.0 — 2026-12-20
+
+- Session warning watcher checked against the live site bundle (2026-12-20): the "Logout Warning" modal is `.modal-overlay > .modal-container > .modal-body` with a `button.btn.btn--light.btn--thin` reading "Yes, I'm here!". The context fallback now looks inside `.modal-container`, `.modal-body`, `.modal-overlay` and `[role="dialog"]`, so the button is still found if its wording changes.
+- Auto-update notice unchanged and re-verified: automatic check on boot, every 5 minutes, on focus and visibility; badge with the short changelog only when the latest tag is newer; API first, then raw main, release asset and Gist; SHA-256 checked before install.
+- Tests: `tests/unit/session-markup.test.js` (real markup selectors, version markers).
+
 ## 8.27.0 — 2026-12-19
 
 - Achievements auto-collect v2: claim order picks the biggest ready reward first (achievementsClaimOrder, reward amounts read from card text by achievementRewardValue), maxPerRun is enforced per visit with a pause (maxPerRunPauseMs) and the post-click wait grows to 8 s.
