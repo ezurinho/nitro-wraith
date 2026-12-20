@@ -291,7 +291,8 @@
       const looksRight = /^yes,?\s*i'?m here!?$/.test(label) || /stay (logged|signed) in/.test(label);
       let inWarning = false;
       if (!looksRight) {
-        let scope = el.closest ? el.closest('.modal') : null;
+        // Current site build (bundle 1867) wraps the notice in .modal-overlay > .modal-container > .modal-body, with no plain .modal class.
+        let scope = el.closest ? el.closest('.modal, .modal-container, .modal-body, .modal-overlay, [role="dialog"]') : null;
         if (!scope) {
           scope = el;
           for (let i = 0; i < 4 && scope.parentElement; i++) scope = scope.parentElement;

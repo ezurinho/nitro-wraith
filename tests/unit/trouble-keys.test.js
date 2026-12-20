@@ -1,6 +1,6 @@
 'use strict';
 
-// 8.27.0: trouble keys — the expected characters missed most across the last
+// 8.28.0: trouble keys — the expected characters missed most across the last
 // races with key data (presses and misses per expected key saved in each row).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,9 +13,9 @@ const { troubleKeys, keyHeatName } = loadFragment('34-history-chart.js', ['troub
 });
 const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8').replace(/\r\n/g, '\n');
 
-test('the userscript carries 8.27.0 and carries the trouble-key code', () => {
-  assert.match(source, /\/\/ @version\s+8\.27\.0/);
-  assert.match(source, /const VERSION = '8\.27\.0';/);
+test('the userscript carries 8.28.0 and carries the trouble-key code', () => {
+  assert.match(source, /\/\/ @version\s+8\.28\.0/);
+  assert.match(source, /const VERSION = '8\.28\.0';/);
   assert.match(source, /function troubleKeys\(/);
   assert.match(source, /data-field="troubleLine"/);
   assert.match(source, /function noteKeyAttempt\(/);
