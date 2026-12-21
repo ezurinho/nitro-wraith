@@ -16,7 +16,9 @@ const helpers = loadFragment('37-achievements.js', [
   'achievementsCategoryLinks',
   'achSweepNext',
   'achSweepLine',
+  'achSweepSummary',
   'achAutoPlan',
+  'achAutoLine',
 ], {
   CONFIG: { achievements: { gapMs: [2500, 6500], minGapMs: 2000, maxPerRun: 5 } },
   normalize: (text) => (text || '').replace(/\s+/g, ' ').trim().toLowerCase(),
@@ -31,15 +33,18 @@ function fakeDoc(hrefs) {
   return { querySelectorAll: (selector) => (selector === 'a[href]' ? links : []) };
 }
 
-test('the userscript carries 8.30.0 and the category sweep code', () => {
-  assert.equal(pkg.version, '8.30.0');
-  assert.match(source, /\/\/ @version\s+8\.30\.0/);
-  assert.match(source, /const VERSION = '8\.30\.0';/);
+test('the userscript carries 8.31.0 and the category sweep code', () => {
+  assert.equal(pkg.version, '8.31.0');
+  assert.match(source, /\/\/ @version\s+8\.31\.0/);
+  assert.match(source, /const VERSION = '8\.31\.0';/);
   assert.match(source, /function achievementsCategoryLinks\(/);
   assert.match(source, /function achSweepNext\(/);
   assert.match(source, /function achSweepLine\(/);
+  assert.match(source, /function achSweepSummary\(/);
   assert.match(source, /const ACH_SWEEP = 'achSweep';/);
+  assert.match(source, /const ACH_SWEEP_LAST = 'achSweepLast';/);
   assert.match(source, /achSweepLine\(visited\.length - 1, totalPages\)/);
+  assert.match(source, /achSweepSummary\(sweptDone, achClaimsThisVisit\)/);
 });
 
 test('category links keep only same-site category tabs, in page order', () => {
@@ -105,6 +110,36 @@ test('a category with nothing to claim still plans the return that starts the sw
   });
   assert.equal(plan.action, 'return');
   assert.equal(plan.reason, 'nothing left to claim');
+});
+
+test('the sweep summary counts unique categories and claims without zeros', () => {
+  assert.equal(helpers.achSweepSummary(['/achievements', '/achievements/winning', '/achievements/winning/'], 2).text, 'swept 2 categories · 2 claimed');
+  assert.equal(helpers.achSweepSummary(['/achievements'], 0).text, 'swept 1 category');
+  assert.equal(helpers.achSweepSummary(['/achievements/winning', '/achievements/winning/'], 1).text, 'swept 1 category · 1 claimed');
+  const empty = helpers.achSweepSummary([], 3);
+  assert.equal(empty.text, '');
+  assert.equal(empty.categories, 0);
+  assert.equal(empty.claimed, 3);
+  const one = helpers.achSweepSummary(['/achievements/winning', '/achievements/winning/'], 1);
+  assert.equal(one.categories, 1);
+  assert.equal(one.claimed, 1);
+  assert.equal(helpers.achSweepSummary(null, -1).text, '');
+  assert.equal(helpers.achSweepSummary(['', '/'], 0).text, '');
+});
+
+test('the full auto row names the last sweep only while waiting or returning', () => {
+  const wait = { action: 'wait', reason: 'next check later' };
+  assert.equal(helpers.achAutoLine(wait, 600000, 0), 'full auto · next check in 10m');
+  assert.equal(helpers.achAutoLine(wait, 600000, 0, 'swept 5 categories · 2 claimed'), 'full auto · next check in 10m · swept 5 categories · 2 claimed');
+  assert.equal(helpers.achAutoLine(wait, 600000, 0, '   '), 'full auto · next check in 10m');
+  assert.equal(helpers.achAutoLine({ action: 'return', reason: 'nothing left to claim' }, 0, 0, 'swept 3 categories'), 'full auto · back to racing (nothing left to claim) · swept 3 categories');
+  assert.equal(helpers.achAutoLine({ action: 'return', reason: 'nothing left to claim' }, 0, 0), 'full auto · back to racing (nothing left to claim)');
+  // The summary never leaks onto the visit or claim lines.
+  assert.equal(helpers.achAutoLine({ action: 'visit', reason: 'scheduled check' }, 0, 0, 'swept 3 categories'), 'full auto · going to collect now');
+  assert.equal(helpers.achAutoLine({ action: 'claim', reason: 'reward ready' }, 0, 0, 'swept 3 categories'), 'full auto · claiming rewards');
+  assert.match(source, /boxStore\.set\(ACH_SWEEP_LAST, sweepDone\.text \? sweepDone : null\)/);
+  assert.match(source, /boxStore\.set\(ACH_SWEEP_LAST, null\)/);
+  assert.match(source, /achAutoLine\(plan, nextAt, Date\.now\(\), sweepText\)/);
 });
 
 summary('achievements category sweep');

@@ -888,6 +888,10 @@
     const ACH_RETURN = 'achReturn';
     const ACH_VISIT_AT = 'achVisitAt';
     const ACH_SWEEP = 'achSweep';
+    // 8.31: summary of the last finished sweep (categories checked, rewards
+    // claimed during the visit) so the full auto row can name it while it
+    // waits for the next check.
+    const ACH_SWEEP_LAST = 'achSweepLast';
     let achAutoTimer = null;
 
     function achAutoSave(state, line, nextAt) {
@@ -962,7 +966,9 @@
       if (achAutoTimer || redirecting || achLooping) return false;
       const plan = achAutoPlan(achAutoInputs(state));
       const nextAt = achAutoNextAt();
-      if (plan.action !== 'return') achAutoSave(plan.action, achAutoLine(plan, nextAt, Date.now()), nextAt);
+      const sweepLast = boxStore.get(ACH_SWEEP_LAST, null);
+      const sweepText = sweepLast && sweepLast.text ? String(sweepLast.text) : '';
+      if (plan.action !== 'return') achAutoSave(plan.action, achAutoLine(plan, nextAt, Date.now(), sweepText), nextAt);
       if (plan.action === 'claim') return false;
       if (plan.action === 'visit') {
         // One redirect in flight at a time: a navigation that never completes
@@ -973,6 +979,7 @@
         const from = location.pathname + location.search;
         store.set(ACH_RETURN, achAutoReturnPath(from, '/race'));
         store.set(ACH_SWEEP, [String(cfg.scanPath || '/achievements').toLowerCase()]);
+        boxStore.set(ACH_SWEEP_LAST, null);
         boxStore.set(ACH_NEXT, 0);
         queueWhy('Achievements full auto: checking rewards.');
         achAutoSave('visit', 'full auto · going to collect now', 0);
@@ -985,10 +992,12 @@
         // on the page is opened before going back; `seen` keeps the sweep
         // bounded so the bot always returns to racing.
         const herePath = String(location.pathname || '').replace(/\/+$/, '').toLowerCase();
+        let sweptDone = [herePath];
         if (cfg.autoSweep !== false) {
           const visited = (store.get(ACH_SWEEP, []) || [])
             .map((entry) => String(entry || '').replace(/\/+$/, '').toLowerCase());
           if (!visited.includes(herePath)) visited.push(herePath);
+          sweptDone = visited.slice();
           const maxPages = Math.max(1, Math.min(24, Math.round(Number(cfg.autoSweepMax) || 12)));
           const tabs = achievementsCategoryLinks(document, herePath, Math.max(1, maxPages - 1));
           const nextPath = visited.length < maxPages ? achSweepNext(tabs, visited, herePath) : null;
@@ -1019,7 +1028,9 @@
         const wait = Math.max(600, Number(cfg.autoReturnDelayMs) || 1800);
         const laterAt = Date.now() + wait + (Number(cfg.autoEveryMs) || cfg.lookAgainMs || 600000);
         boxStore.set(ACH_NEXT, laterAt);
-        achAutoSave('return', achAutoLine({ action: 'wait', reason: 'next check later' }, laterAt, Date.now()), laterAt);
+        const sweepDone = achSweepSummary(sweptDone, achClaimsThisVisit);
+        boxStore.set(ACH_SWEEP_LAST, sweepDone.text ? sweepDone : null);
+        achAutoSave('return', achAutoLine({ action: 'wait', reason: 'next check later' }, laterAt, Date.now(), sweepDone.text), laterAt);
         queueWhy(`Achievements full auto: ${plan.reason}; back to ${back}.`);
         achAutoTimer = later(() => {
           achAutoTimer = null;
