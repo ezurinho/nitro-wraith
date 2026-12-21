@@ -55,6 +55,7 @@
       recapBest: pick('[data-field="recapBest"]'),
       recapTime: pick('[data-field="recapTime"]'),
       recapCopy: pick('[data-field="recapCopy"]'),
+      sessCopy: pick('[data-field="sessCopy"]'),
       dryRunNote: pick('[data-field="dryRunNote"]'),
       bestLine: pick('[data-field="bestLine"]'),
       bestWpm: pick('[data-field="bestWpm"]'),

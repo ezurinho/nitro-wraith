@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.34.0
+// @version      8.35.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -895,7 +895,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.34.0';
+  const VERSION = '8.35.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2408,6 +2408,33 @@ All of this only aims at believable statistics. It is your call and your risk.
     const peak = Math.round(Number(peakWpm) || 0);
     if (!(peak > 0) || peak <= avg) return '';
     return ` · pk ${peak}`;
+  }
+
+  // 8.35: one-line digest of the session that is open right now, for the
+  // clipboard (`copy stats` in the Live card). The header names the build;
+  // races is the only required value, so an empty session returns '' instead
+  // of a line full of zeros. Average, accuracy, peak (only above the average),
+  // target, XP and cash are added only when they are real numbers.
+  function sessionStatsLine(v) {
+    const src = v && typeof v === 'object' ? v : {};
+    const races = Math.max(0, Math.round(Number(src.races) || 0));
+    if (!(races > 0)) return '';
+    const ver = String(src.version === null || src.version === undefined ? '' : src.version).trim();
+    const parts = [ver ? `nitro-wraith ${ver} session` : 'nitro-wraith session'];
+    parts.push(`${races} ${races === 1 ? 'race' : 'races'}`);
+    const avg = Math.round(Number(src.avgWpm) || 0);
+    if (avg > 0) parts.push(`avg ${avg} wpm`);
+    const acc = Math.round(Number(src.acc) || 0);
+    if (acc > 0) parts.push(`acc ${acc}%`);
+    const peak = Math.round(Number(src.peak) || 0);
+    if (peak > avg) parts.push(`pk ${peak}`);
+    const target = Math.round(Number(src.target) || 0);
+    if (target > 0) parts.push(`target ${target}`);
+    const xp = Math.max(0, Math.round(Number(src.xp) || 0));
+    if (xp > 0) parts.push(`${xp.toLocaleString('en-US')} XP`);
+    const cash = Math.max(0, Math.round(Number(src.cash) || 0));
+    if (cash > 0) parts.push(`$${cash.toLocaleString('en-US')}`);
+    return parts.join(' | ');
   }
 
   // 8.34: the "Yes, I'm here!" notice matcher. The site bundle has changed
@@ -20767,6 +20794,11 @@ function dayCurveAt(at = Date.now()) {
         .recap-cells span { font: 700 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: lowercase; color: var(--dim); }
         .recap-copy { width: 100%; }
 
+        /* Copy stats: a small chip on the right of the Live header. It never
+         * wraps under the title and stays out of the compact large layout. */
+        .card-h .sess-copy { flex: 0 0 auto; margin-left: auto; padding: 4px 8px; font-size: 9px; }
+        .v-stats .live-card .sess-copy { display: none; }
+
         /* Dry run row in TUNE: the button and the result line share one row. */
         .dry-row { display: flex; align-items: center; gap: 8px; }
         .dry-row b { min-width: 0; flex: 1 1 auto; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
@@ -20975,6 +21007,7 @@ function dayCurveAt(at = Date.now()) {
       recapBest: pick('[data-field="recapBest"]'),
       recapTime: pick('[data-field="recapTime"]'),
       recapCopy: pick('[data-field="recapCopy"]'),
+      sessCopy: pick('[data-field="sessCopy"]'),
       dryRunNote: pick('[data-field="dryRunNote"]'),
       bestLine: pick('[data-field="bestLine"]'),
       bestWpm: pick('[data-field="bestWpm"]'),
@@ -21678,6 +21711,14 @@ function dayCurveAt(at = Date.now()) {
         event.stopPropagation();
         copyLastRecap();
         panel.refs.recapCopy.focus();
+      });
+    }
+
+    if (panel.refs.sessCopy) {
+      panel.refs.sessCopy.addEventListener('click', (event) => {
+        event.stopPropagation();
+        copySessionStats();
+        panel.refs.sessCopy.focus();
       });
     }
 
@@ -23362,6 +23403,45 @@ function dayCurveAt(at = Date.now()) {
     const line = recapCopyLine(recap);
     if (!line) {
       log('No session recap yet.');
+      return false;
+    }
+    const noted = () => log(`Copied: ${line}`);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
+      } else if (fallbackCopy(line)) {
+        noted();
+      }
+    } catch {
+      if (fallbackCopy(line)) noted();
+    }
+    return true;
+  }
+
+  // 8.35: values for the `copy stats` button in the Live header. They come from
+  // the same totals the Live card paints: tandaAverages() for the measured
+  // races and todayRead() for XP and cash. Nothing is estimated.
+  function sessionStatsInfo() {
+    const avg = tandaAverages();
+    const day = todayRead();
+    const races = Math.max(Number(session.races) || 0, Number(session.sumRaces) || 0);
+    const dayXp = day && Number(day.xp) > 0 ? Number(day.xp) : 0;
+    return {
+      version: VERSION,
+      races,
+      avgWpm: avg ? avg.wpm : 0,
+      acc: avg ? avg.acc : 0,
+      peak: Number(session.peakSiteWpm) || 0,
+      target: avg ? avg.target : 0,
+      xp: dayXp > 0 ? dayXp : (Number(session.xp) || 0),
+      cash: day && Number(day.cash) > 0 ? Number(day.cash) : 0,
+    };
+  }
+
+  function copySessionStats() {
+    const line = sessionStatsLine(sessionStatsInfo());
+    if (!line) {
+      log('No measured races in this session yet.');
       return false;
     }
     const noted = () => log(`Copied: ${line}`);
@@ -25947,7 +26027,7 @@ function dayCurveAt(at = Date.now()) {
               <div class="view-head"><span>Live</span><b>race telemetry</b></div>
               <div class="card live-card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17a9 9 0 1 1 18 0"/><path d="M12 13l4-3"/></svg></span>
-                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span></div>
+                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span><button class="act sess-copy" type="button" data-field="sessCopy" title="Copy this session's stats to the clipboard: races, average WPM, accuracy, peak, target, XP and cash">copy stats</button></div>
                 <div class="focus-strip" data-field="focusStrip" role="group" aria-label="Race focus: pace, accuracy, progress and next action">
                   <span class="focus-state" data-field="focusState">LIVE</span>
                   <b data-field="focusNext">Waiting for the next key.</b>

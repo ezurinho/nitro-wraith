@@ -1738,6 +1738,11 @@
         .recap-cells span { font: 700 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: lowercase; color: var(--dim); }
         .recap-copy { width: 100%; }
 
+        /* Copy stats: a small chip on the right of the Live header. It never
+         * wraps under the title and stays out of the compact large layout. */
+        .card-h .sess-copy { flex: 0 0 auto; margin-left: auto; padding: 4px 8px; font-size: 9px; }
+        .v-stats .live-card .sess-copy { display: none; }
+
         /* Dry run row in TUNE: the button and the result line share one row. */
         .dry-row { display: flex; align-items: center; gap: 8px; }
         .dry-row b { min-width: 0; flex: 1 1 auto; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
