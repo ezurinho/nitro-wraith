@@ -323,16 +323,37 @@
   }
 
   // One line for the panel: what full auto is doing and when it looks again.
-  function achAutoLine(plan, nextAt, now) {
+  // `sweep` is the text of the last finished sweep (`achSweepSummary`); it is
+  // appended only while waiting for the next check or while returning, so the
+  // row says what the sweep found: `next check in 10m · swept 3 categories · 2 claimed`.
+  function achAutoLine(plan, nextAt, now, sweep) {
     const p = plan || { action: 'off', reason: '' };
     const left = Math.max(0, Math.round(((Number(nextAt) || 0) - (Number(now) || 0)) / 60000));
+    const sw = typeof sweep === 'string' ? sweep.trim() : '';
+    const tail = sw ? ` · ${sw}` : '';
     if (p.action === 'off') return 'full auto · off';
     if (p.action === 'idle') return `full auto · ready (${p.reason})`;
     if (p.action === 'visit') return 'full auto · going to collect now';
     if (p.action === 'claim') return 'full auto · claiming rewards';
-    if (p.action === 'return') return `full auto · back to racing (${p.reason})`;
-    if (p.reason === 'next check later') return `full auto · next check in ${left}m`;
+    if (p.action === 'return') return `full auto · back to racing (${p.reason})${tail}`;
+    if (p.reason === 'next check later') return `full auto · next check in ${left}m${tail}`;
     return `full auto · waiting (${p.reason})`;
+  }
+
+  // What a finished sweep did, for the full auto row: how many category pages
+  // were checked (unique, same normalisation as the sweep list) and how many
+  // rewards were claimed during the visit. No page gives an empty text, so
+  // the line never shows a zero sweep.
+  function achSweepSummary(visited, claimed) {
+    const seen = new Set((Array.isArray(visited) ? visited : [])
+      .map((entry) => String(entry || '').replace(/\/+$/, '').toLowerCase())
+      .filter(Boolean));
+    const categories = seen.size;
+    const count = Math.max(0, Math.round(Number(claimed) || 0));
+    if (!categories) return { categories: 0, claimed: count, text: '' };
+    let text = `swept ${categories} ${categories === 1 ? 'category' : 'categories'}`;
+    if (count > 0) text += ` · ${count} claimed`;
+    return { categories, claimed: count, text };
   }
 
   // Category tabs on the achievements page. Each tab is a same-site path like

@@ -2,16 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.30.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.30.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.31.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.31.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.30.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.30.0)** · 2026-12-21
+**[8.31.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.31.0)** · 2026-12-21
 
-- Achievements category sweep: the rewards list is split across tabs (/achievements/winning, /achievements/king-of-the-race, /achievements/savings-earnings and so on). Full auto now walks every category tab on the page instead of stopping after the first one: when a category has nothing left to claim (or reached the visit claim cap) it opens the next unvisited tab, claims what is ready there, and only goes back to racing when every tab was seen or the page cap is reached (`achievementsCategoryLinks`, `achSweepNext`, `achSweepLine` in `src/37-achievements.js`; `achSweep` in `src/90-queue.js`). The sweep is bounded (`autoSweep`, `autoSweepMax` in `CONFIG.achievements`, default 12 pages), opens the next category with the same safe delay as the return, and the full auto row reads `full auto · checking category 2/7`.
-- The sweep clears the pending retry of the previous category so the next tab is scanned at once, keeps the human pause between two claims, and keeps the saved return path, so the bot always lands back where it left racing.
-- Tests: `tests/unit/ach-sweep.test.js` (7 checks: category link parsing, current tab excluded, cap, sweep order, bounded finish, sweep line, return plan).
+- Sweep summary on the full auto row: after a category sweep ends, the Achievements card names what it did while the bot waits for the next check: `full auto · next check in 10m · swept 5 categories · 2 claimed` (`achSweepSummary` in `src/37-achievements.js`, saved as `ntQueue:achSweepLast` by `achAutoTick` in `src/90-queue.js`). The return line also carries it once: `full auto · back to racing (nothing left to claim) · swept 5 categories`. A new visit resets the summary, and a sweep with no pages adds nothing to the line.
+- The `SHA256SUMS.txt` kept in the repository is refreshed to the built 8.31.0 files (it still held the 8.29.0 hashes); the release workflow regenerates it from the real uploaded assets.
+- Tests: `tests/unit/ach-sweep.test.js` gains 3 checks for the summary, the line wording and the queue wiring.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
