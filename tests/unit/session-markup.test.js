@@ -1,6 +1,6 @@
 'use strict';
 
-// 8.33.0: the "Logout Warning" modal, checked against the live site bundle
+// 8.34.0: the "Logout Warning" modal, checked against the live site bundle
 // (2026-12-20): .modal-overlay > .modal-container > .modal-body with
 // button.btn.btn--light.btn--thin "Yes, I'm here!".
 const assert = require('node:assert/strict');
@@ -13,10 +13,10 @@ const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8');
 const dom = fs.readFileSync(path.join(ROOT, 'src', '40-dom.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-test('the userscript carries 8.33.0', () => {
-  assert.match(source, /\/\/ @version\s+8.33.0/);
-  assert.match(source, /const VERSION = '8.33.0';/);
-  assert.equal(pkg.version, '8.33.0');
+test('the userscript carries 8.34.0', () => {
+  assert.match(source, /\/\/ @version\s+8.34.0/);
+  assert.match(source, /const VERSION = '8.34.0';/);
+  assert.equal(pkg.version, '8.34.0');
 });
 
 test('the watcher looks inside the real modal classes', () => {
@@ -26,8 +26,9 @@ test('the watcher looks inside the real modal classes', () => {
   assert.match(source, /\.modal-container, \.modal-body, \.modal-overlay/);
 });
 
-test('the button matcher accepts the real label and keyboard fallback exists', () => {
-  assert.ok(dom.includes("i'?m here!?$/.test(label)"), 'real label matcher present');
+test('the button matcher uses the cleaned helper and presses the button', () => {
+  assert.ok(dom.includes("if (!sessionWarningHit(raw, '')) {"), 'real label matcher present');
+  assert.ok(source.includes('function sessionWarningHit(rawLabel, contextText)'), 'matcher helper shipped');
   assert.match(source, /button\.click\(\)/);
   assert.ok(dom.includes('btn btn--light btn--thin'), 'real button classes documented');
 });

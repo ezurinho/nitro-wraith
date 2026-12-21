@@ -1,6 +1,6 @@
 'use strict';
 
-// 8.33.0: the WPM consistency line under the seven-day summary.
+// 8.34.0: the WPM consistency line under the seven-day summary.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,9 +12,9 @@ const { wpmConsistency } = loadFragment('34-history-chart.js', ['wpmConsistency'
 });
 const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8').replace(/\r\n/g, '\n');
 
-test('the userscript carries 8.33.0 and exposes wpmConsistency', () => {
-  assert.match(source, /\/\/ @version\s+8.33.0/);
-  assert.match(source, /const VERSION = '8.33.0';/);
+test('the userscript carries 8.34.0 and exposes wpmConsistency', () => {
+  assert.match(source, /\/\/ @version\s+8.34.0/);
+  assert.match(source, /const VERSION = '8.34.0';/);
   assert.match(source, /function wpmConsistency\(/);
   assert.match(source, /data-field="consistency"/);
 });

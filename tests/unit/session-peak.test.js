@@ -1,6 +1,6 @@
 'use strict';
 
-// Round 98 / 8.33.0: the Live card "session" row adds the peak WPM the game
+// Round 98 / 8.34.0: the Live card "session" row adds the peak WPM the game
 // printed on its HUD this session (session.peakSiteWpm) only when the rounded
 // peak is above the rounded session average. A peak equal to the average adds
 // nothing; junk never invents a number.
@@ -38,7 +38,7 @@ test('the shipped panel wires the peak into the session row', () => {
   assert.ok(upd.includes("const peakText = tandaAvg ? sessionPeakText(tandaAvg.wpm, session.peakSiteWpm) : '';"));
   assert.ok(upd.includes('`${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%${peakText}`'));
   assert.ok(html.includes('pk N is the peak WPM the game printed on its HUD this session'));
-  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8\.33\.0/);
+  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8.34.0/);
   assert.match(source('nitro-wraith.user.js'), /function sessionPeakText\(avgWpm, peakWpm\)/);
 });
 

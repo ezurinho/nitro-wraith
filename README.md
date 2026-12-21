@@ -2,15 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.33.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.33.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.34.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.34.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.33.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.33.0)** · 2026-12-21
+**[8.34.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.34.0)** · 2026-12-21
 
-- The Live card `session` row now names the peak WPM the game printed on its HUD this session: `101 · 98% · pk 128` (`sessionPeakText` in `src/20-utils.js`, wired in `src/80c1-panel-update.js` from `session.peakSiteWpm`, which starts at 0 with every session and is fed by the Nitro Type HUD reading). The suffix appears only when the rounded peak is above the rounded session average, so a flat session reads exactly as before, and junk never invents a number. The row tooltip names `pk N`.
-- Tests: `tests/unit/session-peak.test.js` (3 checks: suffix rule, junk clamping, shipped wiring and version markers).
+- The "Yes, I'm here!" session notice is now found and pressed through `sessionWarningHit` (`src/20-utils.js`, wired in `src/40-dom.js`): the raw label and the container text are cleaned of zero-width characters, non-breaking spaces and typographic apostrophes before matching, so a re-rendered button or a copied label with hidden characters no longer slips past the watcher.
+- The press retries once: if the notice is still on screen 700 ms after the first click (the bundle re-rendered the button or its handler threw), it logs `Session warning still on screen after the first press; pressing again.` and presses again. A failed click is caught and logged instead of stopping the watcher.
+- Tests: `tests/unit/session-warning.test.js` (4 checks: label variants, context fallback, junk, shipped wiring and version markers).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
