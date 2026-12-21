@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.32.0
+// @version      8.33.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -895,7 +895,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.32.0';
+  const VERSION = '8.33.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2397,6 +2397,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (xp > 0) parts.push(`${xp.toLocaleString('en-US')} XP`);
     if (cash > 0) parts.push(`$${cash.toLocaleString('en-US')}`);
     return parts.length ? parts.join(' · ') : '—';
+  }
+
+  // 8.33: the session row also names the peak WPM the game printed on its HUD
+  // this session (`101 · 98% · pk 128`). It appears only when the rounded peak
+  // is above the rounded session average: a peak equal to the average adds
+  // nothing, and junk clamps to zero instead of inventing a number.
+  function sessionPeakText(avgWpm, peakWpm) {
+    const avg = Math.round(Number(avgWpm) || 0);
+    const peak = Math.round(Number(peakWpm) || 0);
+    if (!(peak > 0) || peak <= avg) return '';
+    return ` · pk ${peak}`;
   }
 
   // A WPM counts five characters, spaces included, so a race of `remaining`
@@ -24282,8 +24293,9 @@ function dayCurveAt(at = Date.now()) {
     // green when the deviation from the average target is within +-2%.
     const tandaAvg = tandaAverages();
     if (panel.refs.tanda) {
+      const peakText = tandaAvg ? sessionPeakText(tandaAvg.wpm, session.peakSiteWpm) : '';
       setText(panel.refs.tanda, tandaAvg
-        ? `${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%`
+        ? `${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%${peakText}`
         : '—');
       setGood(panel.refs.tanda, tandaAvg
         ? Math.abs((tandaAvg.wpm - tandaAvg.target) / tandaAvg.target) * 100 <= 2
@@ -25996,7 +26008,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row miss-row" style="display:none" title="Wrong keys in a row this race. A correct key clears the run; the tooltip keeps the worst run."><span>misses</span><b data-field="missStreak">×0</b></div>
                   <div class="row"><span>races</span><b data-field="races">0</b></div>
                   <div class="row day-xp-row" title="XP and cash the game paid today, read from the same daily summary as the 7-day card"><span>today</span><b data-field="dayXp">—</b></div>
-                  <div class="row tanda-row" title="Average of every measured race in this session, not just the ones in the list"><span>session</span><b data-field="tanda">—</b></div>
+                  <div class="row tanda-row" title="Average of every measured race in this session, not just the ones in the list. pk N is the peak WPM the game printed on its HUD this session, shown only when it is above the average"><span>session</span><b data-field="tanda">—</b></div>
                   <div class="row secondary" title="Which WPM calibration sample is active"><span>set</span><b data-field="session">—</b></div>
                   <div class="row rate-row secondary" title="XP per hour at the current session pace"><span>rate</span><b data-field="rate">—</b></div>
                   <div class="row nitro-row secondary" title="Nitro this session: races that used it, characters the game typed for you and the time they would have taken at the planned pace"><span>nitro</span><b data-field="nitro">—</b></div>

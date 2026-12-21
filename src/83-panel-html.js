@@ -172,7 +172,7 @@
                   <div class="row miss-row" style="display:none" title="Wrong keys in a row this race. A correct key clears the run; the tooltip keeps the worst run."><span>misses</span><b data-field="missStreak">×0</b></div>
                   <div class="row"><span>races</span><b data-field="races">0</b></div>
                   <div class="row day-xp-row" title="XP and cash the game paid today, read from the same daily summary as the 7-day card"><span>today</span><b data-field="dayXp">—</b></div>
-                  <div class="row tanda-row" title="Average of every measured race in this session, not just the ones in the list"><span>session</span><b data-field="tanda">—</b></div>
+                  <div class="row tanda-row" title="Average of every measured race in this session, not just the ones in the list. pk N is the peak WPM the game printed on its HUD this session, shown only when it is above the average"><span>session</span><b data-field="tanda">—</b></div>
                   <div class="row secondary" title="Which WPM calibration sample is active"><span>set</span><b data-field="session">—</b></div>
                   <div class="row rate-row secondary" title="XP per hour at the current session pace"><span>rate</span><b data-field="rate">—</b></div>
                   <div class="row nitro-row secondary" title="Nitro this session: races that used it, characters the game typed for you and the time they would have taken at the planned pace"><span>nitro</span><b data-field="nitro">—</b></div>

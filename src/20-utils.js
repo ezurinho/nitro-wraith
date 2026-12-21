@@ -256,6 +256,17 @@
     return parts.length ? parts.join(' · ') : '—';
   }
 
+  // 8.33: the session row also names the peak WPM the game printed on its HUD
+  // this session (`101 · 98% · pk 128`). It appears only when the rounded peak
+  // is above the rounded session average: a peak equal to the average adds
+  // nothing, and junk clamps to zero instead of inventing a number.
+  function sessionPeakText(avgWpm, peakWpm) {
+    const avg = Math.round(Number(avgWpm) || 0);
+    const peak = Math.round(Number(peakWpm) || 0);
+    if (!(peak > 0) || peak <= avg) return '';
+    return ` · pk ${peak}`;
+  }
+
   // A WPM counts five characters, spaces included, so a race of `remaining`
   // keys at `wpm` takes `remaining / (wpm * 5)` minutes. The panel shows it as
   // a clock; an unknown speed stays unknown instead of printing 0:00.
