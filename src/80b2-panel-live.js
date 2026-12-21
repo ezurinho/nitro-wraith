@@ -320,6 +320,45 @@
     return true;
   }
 
+  // 8.35: values for the `copy stats` button in the Live header. They come from
+  // the same totals the Live card paints: tandaAverages() for the measured
+  // races and todayRead() for XP and cash. Nothing is estimated.
+  function sessionStatsInfo() {
+    const avg = tandaAverages();
+    const day = todayRead();
+    const races = Math.max(Number(session.races) || 0, Number(session.sumRaces) || 0);
+    const dayXp = day && Number(day.xp) > 0 ? Number(day.xp) : 0;
+    return {
+      version: VERSION,
+      races,
+      avgWpm: avg ? avg.wpm : 0,
+      acc: avg ? avg.acc : 0,
+      peak: Number(session.peakSiteWpm) || 0,
+      target: avg ? avg.target : 0,
+      xp: dayXp > 0 ? dayXp : (Number(session.xp) || 0),
+      cash: day && Number(day.cash) > 0 ? Number(day.cash) : 0,
+    };
+  }
+
+  function copySessionStats() {
+    const line = sessionStatsLine(sessionStatsInfo());
+    if (!line) {
+      log('No measured races in this session yet.');
+      return false;
+    }
+    const noted = () => log(`Copied: ${line}`);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
+      } else if (fallbackCopy(line)) {
+        noted();
+      }
+    } catch {
+      if (fallbackCopy(line)) noted();
+    }
+    return true;
+  }
+
   function paintRecap() {
     const refs = panel.refs;
     if (!refs || !refs.recapCard) return;

@@ -415,6 +415,14 @@
       });
     }
 
+    if (panel.refs.sessCopy) {
+      panel.refs.sessCopy.addEventListener('click', (event) => {
+        event.stopPropagation();
+        copySessionStats();
+        panel.refs.sessCopy.focus();
+      });
+    }
+
     if (panel.refs.weekCopy) {
       panel.refs.weekCopy.addEventListener('click', (event) => {
         event.stopPropagation();

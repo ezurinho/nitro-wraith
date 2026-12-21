@@ -267,6 +267,33 @@
     return ` · pk ${peak}`;
   }
 
+  // 8.35: one-line digest of the session that is open right now, for the
+  // clipboard (`copy stats` in the Live card). The header names the build;
+  // races is the only required value, so an empty session returns '' instead
+  // of a line full of zeros. Average, accuracy, peak (only above the average),
+  // target, XP and cash are added only when they are real numbers.
+  function sessionStatsLine(v) {
+    const src = v && typeof v === 'object' ? v : {};
+    const races = Math.max(0, Math.round(Number(src.races) || 0));
+    if (!(races > 0)) return '';
+    const ver = String(src.version === null || src.version === undefined ? '' : src.version).trim();
+    const parts = [ver ? `nitro-wraith ${ver} session` : 'nitro-wraith session'];
+    parts.push(`${races} ${races === 1 ? 'race' : 'races'}`);
+    const avg = Math.round(Number(src.avgWpm) || 0);
+    if (avg > 0) parts.push(`avg ${avg} wpm`);
+    const acc = Math.round(Number(src.acc) || 0);
+    if (acc > 0) parts.push(`acc ${acc}%`);
+    const peak = Math.round(Number(src.peak) || 0);
+    if (peak > avg) parts.push(`pk ${peak}`);
+    const target = Math.round(Number(src.target) || 0);
+    if (target > 0) parts.push(`target ${target}`);
+    const xp = Math.max(0, Math.round(Number(src.xp) || 0));
+    if (xp > 0) parts.push(`${xp.toLocaleString('en-US')} XP`);
+    const cash = Math.max(0, Math.round(Number(src.cash) || 0));
+    if (cash > 0) parts.push(`$${cash.toLocaleString('en-US')}`);
+    return parts.join(' | ');
+  }
+
   // 8.34: the "Yes, I'm here!" notice matcher. The site bundle has changed
   // the button label more than once, and a copied label may carry zero-width
   // characters or non-breaking spaces between its words. sessionWarningHit
