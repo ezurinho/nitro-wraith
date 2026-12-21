@@ -887,6 +887,7 @@
     const ACH_AUTO = 'ntQueue:achAuto';
     const ACH_RETURN = 'achReturn';
     const ACH_VISIT_AT = 'achVisitAt';
+    const ACH_SWEEP = 'achSweep';
     let achAutoTimer = null;
 
     function achAutoSave(state, line, nextAt) {
@@ -971,12 +972,47 @@
         store.set(ACH_VISIT_AT, Date.now());
         const from = location.pathname + location.search;
         store.set(ACH_RETURN, achAutoReturnPath(from, '/race'));
+        store.set(ACH_SWEEP, [String(cfg.scanPath || '/achievements').toLowerCase()]);
+        boxStore.set(ACH_NEXT, 0);
         queueWhy('Achievements full auto: checking rewards.');
         achAutoSave('visit', 'full auto · going to collect now', 0);
         navigate(cfg.scanPath);
         return true;
       }
       if (plan.action === 'return' && achievementsPageHere()) {
+        // Category sweep: the achievements list is split across tabs such as
+        // /achievements/winning. When this page has nothing left, the next tab
+        // on the page is opened before going back; `seen` keeps the sweep
+        // bounded so the bot always returns to racing.
+        const herePath = String(location.pathname || '').replace(/\/+$/, '').toLowerCase();
+        if (cfg.autoSweep !== false) {
+          const visited = (store.get(ACH_SWEEP, []) || [])
+            .map((entry) => String(entry || '').replace(/\/+$/, '').toLowerCase());
+          if (!visited.includes(herePath)) visited.push(herePath);
+          const maxPages = Math.max(1, Math.min(24, Math.round(Number(cfg.autoSweepMax) || 12)));
+          const tabs = achievementsCategoryLinks(document, herePath, Math.max(1, maxPages - 1));
+          const nextPath = visited.length < maxPages ? achSweepNext(tabs, visited, herePath) : null;
+          if (nextPath) {
+            visited.push(nextPath);
+            store.set(ACH_SWEEP, visited);
+            store.remove(ACH_VISIT_AT);
+            boxStore.set(ACH_NEXT, 0);
+            const view = achRead();
+            achSet('waiting', {
+              total: view.total, claimed: view.claimed, locked: view.locked, left: 0, retryAt: 0,
+            });
+            const totalPages = Math.min(maxPages, Math.max(visited.length, tabs.length + 1));
+            achAutoSave('sweep', achSweepLine(visited.length - 1, totalPages), 0);
+            queueWhy(`Achievements full auto: ${plan.reason} here; checking ${nextPath}.`);
+            achAutoTimer = later(() => {
+              achAutoTimer = null;
+              if (!achievementsPageHere() || redirecting) return;
+              navigate(nextPath);
+            }, Math.max(600, Number(cfg.autoReturnDelayMs) || 1800));
+            return true;
+          }
+          store.remove(ACH_SWEEP);
+        }
         const back = achAutoReturnPath(store.get(ACH_RETURN, ''), '/race');
         store.remove(ACH_RETURN);
         store.remove(ACH_VISIT_AT);

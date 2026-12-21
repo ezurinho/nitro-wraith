@@ -2,17 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.29.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.29.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.30.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.30.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.29.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.29.0)** · 2026-12-20
+**[8.30.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.30.0)** · 2026-12-21
 
-- Achievements full auto: start, play, collect, repeat. With the queue armed and a look due, the bot opens /achievements by itself from the results screen on /race (fresh typer state, not typing, characters already typed; never during a race, a break, the garage or without typer proof), claims one reward per human pause through the site's own Claim button or the claim API, and goes back to where it came from (`achAutoPlan`, `achAutoReturnPath`, `achAutoLine` in `src/37-achievements.js`; `achAutoTick` in `src/90-queue.js`). A live race is never abandoned: with the typer typing, the visit waits. After a visit the next look is 10 minutes later (`autoVisit`, `autoEveryMs`, `autoReturnDelayMs` in `CONFIG.achievements`), and the next-look time survives a reload.
-- Gold rows are locked: a row that says "Requires Nitro Gold Membership To Claim!" or shows an "Upgrade Now To Claim" link is never treated as ready and its Upgrade link is never clicked (`achievementsGoldLocked`, `achievementsClaimButton`). Rows with an unfinished counter (`3 / 20 Total Races`) and no claim control stay locked too.
-- Achievements card: new `full auto` row (`[data-field="achAuto"]`) reading `full auto · ready (bot not armed)`, `going to collect now`, `claiming rewards`, `back to racing (...)` or `next check in 4m`, and a `Full auto collect` switch (`data-toggle="achAuto"`, saved in prefs as `achAuto`).
-- Tests: `tests/unit/ach-full-auto.test.js` (8 checks: Gold rows, fake-DOM scan, planner, return path, wording, version markers).
+- Achievements category sweep: the rewards list is split across tabs (/achievements/winning, /achievements/king-of-the-race, /achievements/savings-earnings and so on). Full auto now walks every category tab on the page instead of stopping after the first one: when a category has nothing left to claim (or reached the visit claim cap) it opens the next unvisited tab, claims what is ready there, and only goes back to racing when every tab was seen or the page cap is reached (`achievementsCategoryLinks`, `achSweepNext`, `achSweepLine` in `src/37-achievements.js`; `achSweep` in `src/90-queue.js`). The sweep is bounded (`autoSweep`, `autoSweepMax` in `CONFIG.achievements`, default 12 pages), opens the next category with the same safe delay as the return, and the full auto row reads `full auto · checking category 2/7`.
+- The sweep clears the pending retry of the previous category so the next tab is scanned at once, keeps the human pause between two claims, and keeps the saved return path, so the bot always lands back where it left racing.
+- Tests: `tests/unit/ach-sweep.test.js` (7 checks: category link parsing, current tab excluded, cap, sweep order, bounded finish, sweep line, return plan).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
