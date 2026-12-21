@@ -244,6 +244,8 @@
       autoVisit: true,             // full auto: between races the bot opens /achievements itself when a look is due
       autoEveryMs: 600000,         // full auto look interval while nothing was ready (10 min)
       autoReturnDelayMs: 1800,     // pause on /achievements before going back to racing
+      autoSweep: true,             // full auto: after one category has nothing left, walk the other category tabs too
+      autoSweepMax: 12,            // most category pages one visit may open
     },
 
     // Safety guard: the two failures that once pushed the game's counter to 6696
@@ -405,7 +407,7 @@
 
   };
 
-  const VERSION = '8.29.0';
+  const VERSION = '8.30.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.29.0
+// @version      8.30.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -732,6 +732,8 @@ All of this only aims at believable statistics. It is your call and your risk.
       autoVisit: true,             // full auto: between races the bot opens /achievements itself when a look is due
       autoEveryMs: 600000,         // full auto look interval while nothing was ready (10 min)
       autoReturnDelayMs: 1800,     // pause on /achievements before going back to racing
+      autoSweep: true,             // full auto: after one category has nothing left, walk the other category tabs too
+      autoSweepMax: 12,            // most category pages one visit may open
     },
 
     // Safety guard: the two failures that once pushed the game's counter to 6696
@@ -893,7 +895,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.29.0';
+  const VERSION = '8.30.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -9987,6 +9989,57 @@ function dayCurveAt(at = Date.now()) {
     if (p.action === 'return') return `full auto · back to racing (${p.reason})`;
     if (p.reason === 'next check later') return `full auto · next check in ${left}m`;
     return `full auto · waiting (${p.reason})`;
+  }
+
+  // Category tabs on the achievements page. Each tab is a same-site path like
+  // /achievements/winning; the page itself, claim endpoints and every other
+  // link are dropped. Order is the page order, so the sweep walks top to bottom.
+  function achievementsCategoryLinks(doc, currentPath, cap = 12) {
+    const root = doc || (typeof document !== 'undefined' ? document : null);
+    const here = String(currentPath || '').replace(/\/+$/, '').toLowerCase();
+    const limit = Math.max(1, Math.min(24, Math.round(Number(cap) || 12)));
+    const out = [];
+    let links = [];
+    if (root) {
+      try { links = Array.from(root.querySelectorAll('a[href]')); } catch { links = []; }
+    }
+    for (const link of links) {
+      let href = String((link && link.getAttribute && link.getAttribute('href')) || '').trim();
+      if (!href) continue;
+      href = href.replace(/^https?:\/\/(?:www\.)?nitrotype\.com(?=\/)/i, '');
+      if (href[0] !== '/') continue;
+      const clean = href.split(/[?#]/)[0].replace(/\/+$/, '');
+      const match = clean.match(/^\/achievements\/([a-z0-9][a-z0-9-]*)$/i);
+      if (!match) continue;
+      const path = `/achievements/${match[1].toLowerCase()}`;
+      if (path === here || out.includes(path)) continue;
+      out.push(path);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  // Next category page to sweep: the first one in `all` that was not visited
+  // in this visit (`seen`) and is not the page the bot is on. Null means the
+  // sweep is done and the bot can go back to racing.
+  function achSweepNext(all, seen, currentPath) {
+    const list = Array.isArray(all) ? all : [];
+    const visited = new Set((Array.isArray(seen) ? seen : [])
+      .map((entry) => String(entry || '').replace(/\/+$/, '').toLowerCase()));
+    const here = String(currentPath || '').replace(/\/+$/, '').toLowerCase();
+    for (const entry of list) {
+      const path = String(entry || '').replace(/\/+$/, '').toLowerCase();
+      if (!path || path === here || visited.has(path)) continue;
+      return path;
+    }
+    return null;
+  }
+
+  // One line for the panel while the sweep walks the categories.
+  function achSweepLine(index, total) {
+    const at = Math.max(1, Math.round(Number(index) || 1));
+    const of = Math.max(at, Math.round(Number(total) || at));
+    return `full auto · checking category ${at}/${of}`;
   }
 
   // The panel-facing view of the saved achievements state. Missing or older
@@ -28640,6 +28693,7 @@ function garagePanelHtml(panelTheme) {
     const ACH_AUTO = 'ntQueue:achAuto';
     const ACH_RETURN = 'achReturn';
     const ACH_VISIT_AT = 'achVisitAt';
+    const ACH_SWEEP = 'achSweep';
     let achAutoTimer = null;
 
     function achAutoSave(state, line, nextAt) {
@@ -28724,12 +28778,47 @@ function garagePanelHtml(panelTheme) {
         store.set(ACH_VISIT_AT, Date.now());
         const from = location.pathname + location.search;
         store.set(ACH_RETURN, achAutoReturnPath(from, '/race'));
+        store.set(ACH_SWEEP, [String(cfg.scanPath || '/achievements').toLowerCase()]);
+        boxStore.set(ACH_NEXT, 0);
         queueWhy('Achievements full auto: checking rewards.');
         achAutoSave('visit', 'full auto · going to collect now', 0);
         navigate(cfg.scanPath);
         return true;
       }
       if (plan.action === 'return' && achievementsPageHere()) {
+        // Category sweep: the achievements list is split across tabs such as
+        // /achievements/winning. When this page has nothing left, the next tab
+        // on the page is opened before going back; `seen` keeps the sweep
+        // bounded so the bot always returns to racing.
+        const herePath = String(location.pathname || '').replace(/\/+$/, '').toLowerCase();
+        if (cfg.autoSweep !== false) {
+          const visited = (store.get(ACH_SWEEP, []) || [])
+            .map((entry) => String(entry || '').replace(/\/+$/, '').toLowerCase());
+          if (!visited.includes(herePath)) visited.push(herePath);
+          const maxPages = Math.max(1, Math.min(24, Math.round(Number(cfg.autoSweepMax) || 12)));
+          const tabs = achievementsCategoryLinks(document, herePath, Math.max(1, maxPages - 1));
+          const nextPath = visited.length < maxPages ? achSweepNext(tabs, visited, herePath) : null;
+          if (nextPath) {
+            visited.push(nextPath);
+            store.set(ACH_SWEEP, visited);
+            store.remove(ACH_VISIT_AT);
+            boxStore.set(ACH_NEXT, 0);
+            const view = achRead();
+            achSet('waiting', {
+              total: view.total, claimed: view.claimed, locked: view.locked, left: 0, retryAt: 0,
+            });
+            const totalPages = Math.min(maxPages, Math.max(visited.length, tabs.length + 1));
+            achAutoSave('sweep', achSweepLine(visited.length - 1, totalPages), 0);
+            queueWhy(`Achievements full auto: ${plan.reason} here; checking ${nextPath}.`);
+            achAutoTimer = later(() => {
+              achAutoTimer = null;
+              if (!achievementsPageHere() || redirecting) return;
+              navigate(nextPath);
+            }, Math.max(600, Number(cfg.autoReturnDelayMs) || 1800));
+            return true;
+          }
+          store.remove(ACH_SWEEP);
+        }
         const back = achAutoReturnPath(store.get(ACH_RETURN, ''), '/race');
         store.remove(ACH_RETURN);
         store.remove(ACH_VISIT_AT);

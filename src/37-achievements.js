@@ -335,6 +335,57 @@
     return `full auto · waiting (${p.reason})`;
   }
 
+  // Category tabs on the achievements page. Each tab is a same-site path like
+  // /achievements/winning; the page itself, claim endpoints and every other
+  // link are dropped. Order is the page order, so the sweep walks top to bottom.
+  function achievementsCategoryLinks(doc, currentPath, cap = 12) {
+    const root = doc || (typeof document !== 'undefined' ? document : null);
+    const here = String(currentPath || '').replace(/\/+$/, '').toLowerCase();
+    const limit = Math.max(1, Math.min(24, Math.round(Number(cap) || 12)));
+    const out = [];
+    let links = [];
+    if (root) {
+      try { links = Array.from(root.querySelectorAll('a[href]')); } catch { links = []; }
+    }
+    for (const link of links) {
+      let href = String((link && link.getAttribute && link.getAttribute('href')) || '').trim();
+      if (!href) continue;
+      href = href.replace(/^https?:\/\/(?:www\.)?nitrotype\.com(?=\/)/i, '');
+      if (href[0] !== '/') continue;
+      const clean = href.split(/[?#]/)[0].replace(/\/+$/, '');
+      const match = clean.match(/^\/achievements\/([a-z0-9][a-z0-9-]*)$/i);
+      if (!match) continue;
+      const path = `/achievements/${match[1].toLowerCase()}`;
+      if (path === here || out.includes(path)) continue;
+      out.push(path);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  // Next category page to sweep: the first one in `all` that was not visited
+  // in this visit (`seen`) and is not the page the bot is on. Null means the
+  // sweep is done and the bot can go back to racing.
+  function achSweepNext(all, seen, currentPath) {
+    const list = Array.isArray(all) ? all : [];
+    const visited = new Set((Array.isArray(seen) ? seen : [])
+      .map((entry) => String(entry || '').replace(/\/+$/, '').toLowerCase()));
+    const here = String(currentPath || '').replace(/\/+$/, '').toLowerCase();
+    for (const entry of list) {
+      const path = String(entry || '').replace(/\/+$/, '').toLowerCase();
+      if (!path || path === here || visited.has(path)) continue;
+      return path;
+    }
+    return null;
+  }
+
+  // One line for the panel while the sweep walks the categories.
+  function achSweepLine(index, total) {
+    const at = Math.max(1, Math.round(Number(index) || 1));
+    const of = Math.max(at, Math.round(Number(total) || at));
+    return `full auto · checking category ${at}/${of}`;
+  }
+
   // The panel-facing view of the saved achievements state. Missing or older
   // state is `off`/`none` instead of a guessed number.
   function achievementsStatusText(view) {
