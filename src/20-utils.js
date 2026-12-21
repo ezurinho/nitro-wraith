@@ -294,6 +294,23 @@
     return parts.join(' | ');
   }
 
+  // 8.36: session age chip in the Live header: how long the current run has
+  // been going (session.tandaStartedAt). Under a minute reads `45s`, under an
+  // hour `12m`, above that `2h 05m`. No start or a clock before the start
+  // returns '' so the chip stays hidden instead of showing a fake time.
+  function sessionAgeText(startedAt, now) {
+    const start = Number(startedAt) || 0;
+    const at = Number(now) || 0;
+    if (!(start > 0) || !(at > start)) return '';
+    const sec = Math.floor((at - start) / 1000);
+    if (sec < 60) return `${sec}s`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min}m`;
+    const h = Math.floor(min / 60);
+    const rest = min % 60;
+    return rest ? `${h}h ${String(rest).padStart(2, '0')}m` : `${h}h`;
+  }
+
   // 8.34: the "Yes, I'm here!" notice matcher. The site bundle has changed
   // the button label more than once, and a copied label may carry zero-width
   // characters or non-breaking spaces between its words. sessionWarningHit

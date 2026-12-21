@@ -138,6 +138,7 @@
       views: pick('.views'),
       liveTag: pick('[data-field="liveTag"]'),
       liveAge: pick('[data-field="liveAge"]'),
+      sessAge: pick('[data-field="sessAge"]'),
       focusStrip: pick('[data-field="focusStrip"]'),
       focusState: pick('[data-field="focusState"]'),
       focusNext: pick('[data-field="focusNext"]'),

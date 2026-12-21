@@ -682,6 +682,8 @@
          */
         .card-age { margin-left: auto; min-width: var(--live-age-w, 0); text-align: right; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
         .card-age[data-good="0"] { color: var(--warn); }
+        .card-h .sess-age { font-variant-numeric: tabular-nums; }
+        .card-h .sess-age[hidden] { display: none; }
         /* The live tag dot says whether telemetry is moving. */
         .v-stats .live-card .card-s[data-field="liveTag"] { display: inline-flex; align-items: center; gap: 5px; }
         .v-stats .live-card .card-s[data-field="liveTag"]::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .8; }

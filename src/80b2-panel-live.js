@@ -250,6 +250,15 @@
     setTitle(panel.refs.liveAge, stale
       ? frozenWarning
       : 'Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.');
+    // 8.36: session age chip next to the Live header: time since this run started.
+    if (panel.refs.sessAge) {
+      const ageLine = sessionAgeText(session.tandaStartedAt, Date.now());
+      setText(panel.refs.sessAge, ageLine || '—');
+      setHidden(panel.refs.sessAge, !ageLine);
+      setTitle(panel.refs.sessAge, ageLine
+        ? `Session age: ${ageLine} since this run started.`
+        : 'Session age: waiting for the first race.');
+    }
     paintRaceStrip();
     return { pace: recentPace, accuracy: recentAcc, stale };
   }

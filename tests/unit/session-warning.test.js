@@ -1,6 +1,6 @@
 'use strict';
 
-// Round 99 / 8.35.0: the "Logout Warning" notice ("Yes, I'm here!") pressed
+// Round 99 / 8.36.0: the "Logout Warning" notice ("Yes, I'm here!") pressed
 // by itself. sessionWarningHit cleans zero-width characters, non-breaking
 // spaces and typographic apostrophes before matching the label, and the
 // press retries once if the notice is still on screen after the first click.
@@ -48,7 +48,7 @@ test('the shipped watcher uses the helper and retries the press once', () => {
   assert.ok(dom.includes("if (!sessionWarningHit(raw, (scope && scope.textContent) || '')) continue;"), 'context path in the watcher');
   assert.ok(dom.includes('if (attempt === 0 && button.isConnected) {'), 'retry guard after the first press');
   assert.ok(dom.includes('Session warning still on screen after the first press; pressing again.'), 'retry log line');
-  assert.match(bundle, /\/\/ @version\s+8.35.0/);
+  assert.match(bundle, /\/\/ @version\s+8.36.0/);
   assert.ok(bundle.includes('function sessionWarningHit(rawLabel, contextText)'));
   assert.ok(bundle.includes('function findSessionWarningButton(doc)'));
 });
