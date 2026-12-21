@@ -241,6 +241,21 @@
     return `${(xp / 1000).toFixed(xp % 1000 === 0 ? 0 : 1)}k`;
   }
 
+  // 8.32: the "today" row on the Live card shows the XP the game paid and the
+  // cash earned today, both from todayRead() (the daily summary the 7-day card
+  // reads). Only real values are printed: a day with XP but no cash reads
+  // `777 XP`, a day with both reads `777 XP · $450`, and a day with neither
+  // stays an em dash instead of a fake zero. Junk clamps to zero.
+  function dayTodayText(day) {
+    const src = day && typeof day === 'object' ? day : {};
+    const parts = [];
+    const xp = Math.max(0, Math.round(Number(src.xp) || 0));
+    const cash = Math.max(0, Math.round(Number(src.cash) || 0));
+    if (xp > 0) parts.push(`${xp.toLocaleString('en-US')} XP`);
+    if (cash > 0) parts.push(`$${cash.toLocaleString('en-US')}`);
+    return parts.length ? parts.join(' · ') : '—';
+  }
+
   // A WPM counts five characters, spaces included, so a race of `remaining`
   // keys at `wpm` takes `remaining / (wpm * 5)` minutes. The panel shows it as
   // a clock; an unknown speed stays unknown instead of printing 0:00.

@@ -2,16 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.31.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.31.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.32.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.32.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.31.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.31.0)** · 2026-12-21
+**[8.32.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.32.0)** · 2026-12-21
 
-- Sweep summary on the full auto row: after a category sweep ends, the Achievements card names what it did while the bot waits for the next check: `full auto · next check in 10m · swept 5 categories · 2 claimed` (`achSweepSummary` in `src/37-achievements.js`, saved as `ntQueue:achSweepLast` by `achAutoTick` in `src/90-queue.js`). The return line also carries it once: `full auto · back to racing (nothing left to claim) · swept 5 categories`. A new visit resets the summary, and a sweep with no pages adds nothing to the line.
-- The `SHA256SUMS.txt` kept in the repository is refreshed to the built 8.31.0 files (it still held the 8.29.0 hashes); the release workflow regenerates it from the real uploaded assets.
-- Tests: `tests/unit/ach-sweep.test.js` gains 3 checks for the summary, the line wording and the queue wiring.
+- The Live card `today` row now shows the cash earned today next to the XP the game paid: `777 XP`, `777 XP · $450` or `$450`; with neither it stays an em dash, and the tooltip names each part. Both numbers come from `todayRead()`, the same daily summary the 7-day card reads, so nothing is invented (`dayTodayText` in `src/20-utils.js`, wired in `src/80c1-panel-update.js`). A day with no cash reads exactly as before (`777 XP`).
+- Tests: `tests/unit/day-cash.test.js` (3 checks: formatting of XP, cash and both, junk clamping, shipped wiring and version markers).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.31.0
+// @version      8.32.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -895,7 +895,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.31.0';
+  const VERSION = '8.32.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2382,6 +2382,21 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (!xp) return 'free';
     if (xp < 1000) return String(xp);
     return `${(xp / 1000).toFixed(xp % 1000 === 0 ? 0 : 1)}k`;
+  }
+
+  // 8.32: the "today" row on the Live card shows the XP the game paid and the
+  // cash earned today, both from todayRead() (the daily summary the 7-day card
+  // reads). Only real values are printed: a day with XP but no cash reads
+  // `777 XP`, a day with both reads `777 XP · $450`, and a day with neither
+  // stays an em dash instead of a fake zero. Junk clamps to zero.
+  function dayTodayText(day) {
+    const src = day && typeof day === 'object' ? day : {};
+    const parts = [];
+    const xp = Math.max(0, Math.round(Number(src.xp) || 0));
+    const cash = Math.max(0, Math.round(Number(src.cash) || 0));
+    if (xp > 0) parts.push(`${xp.toLocaleString('en-US')} XP`);
+    if (cash > 0) parts.push(`$${cash.toLocaleString('en-US')}`);
+    return parts.length ? parts.join(' · ') : '—';
   }
 
   // A WPM counts five characters, spaces included, so a race of `remaining`
@@ -24017,8 +24032,12 @@ function dayCurveAt(at = Date.now()) {
     // XP for the day, the same as the 7-day card: visible here without switching
     // views while the session runs. Without XP it does not invent a 0.
     if (panel.refs.dayXp) {
-      const dayXp = todayRead().xp;
-      setText(panel.refs.dayXp, dayXp > 0 ? `${dayXp.toLocaleString()} XP` : '—');
+      const today = todayRead();
+      setText(panel.refs.dayXp, dayTodayText(today));
+      const row = panel.refs.dayXp.parentElement || panel.refs.dayXp;
+      setTitle(row, dayTodayText(today) === '—'
+        ? 'Today: nothing paid yet. XP and cash the game paid today, from the same daily summary as the 7-day card.'
+        : `Today: ${today.xp > 0 ? `${Math.round(today.xp).toLocaleString()} XP` : 'no XP'} · ${today.cash > 0 ? `$${Math.round(today.cash).toLocaleString('en-US')} cash` : 'no cash'} — same daily summary as the 7-day card.`);
     }
     // Daily budget: consumption against the limit, with a notice at 80%. It is
     // the only one that does not restart when a new session opens.
@@ -25976,7 +25995,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="row streak-row" style="display:none" title="Clean streak: correct keys in a row this race. A mistake resets it, and every 25 clean keys the row pulses once"><span>clean</span><b data-field="streak">×0</b></div>
                   <div class="row miss-row" style="display:none" title="Wrong keys in a row this race. A correct key clears the run; the tooltip keeps the worst run."><span>misses</span><b data-field="missStreak">×0</b></div>
                   <div class="row"><span>races</span><b data-field="races">0</b></div>
-                  <div class="row day-xp-row" title="XP the game awarded today, read from the same daily summary as the 7-day card"><span>today</span><b data-field="dayXp">—</b></div>
+                  <div class="row day-xp-row" title="XP and cash the game paid today, read from the same daily summary as the 7-day card"><span>today</span><b data-field="dayXp">—</b></div>
                   <div class="row tanda-row" title="Average of every measured race in this session, not just the ones in the list"><span>session</span><b data-field="tanda">—</b></div>
                   <div class="row secondary" title="Which WPM calibration sample is active"><span>set</span><b data-field="session">—</b></div>
                   <div class="row rate-row secondary" title="XP per hour at the current session pace"><span>rate</span><b data-field="rate">—</b></div>

@@ -151,8 +151,12 @@
     // XP for the day, the same as the 7-day card: visible here without switching
     // views while the session runs. Without XP it does not invent a 0.
     if (panel.refs.dayXp) {
-      const dayXp = todayRead().xp;
-      setText(panel.refs.dayXp, dayXp > 0 ? `${dayXp.toLocaleString()} XP` : '—');
+      const today = todayRead();
+      setText(panel.refs.dayXp, dayTodayText(today));
+      const row = panel.refs.dayXp.parentElement || panel.refs.dayXp;
+      setTitle(row, dayTodayText(today) === '—'
+        ? 'Today: nothing paid yet. XP and cash the game paid today, from the same daily summary as the 7-day card.'
+        : `Today: ${today.xp > 0 ? `${Math.round(today.xp).toLocaleString()} XP` : 'no XP'} · ${today.cash > 0 ? `$${Math.round(today.cash).toLocaleString('en-US')} cash` : 'no cash'} — same daily summary as the 7-day card.`);
     }
     // Daily budget: consumption against the limit, with a notice at 80%. It is
     // the only one that does not restart when a new session opens.
