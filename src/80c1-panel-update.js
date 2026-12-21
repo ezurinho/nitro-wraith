@@ -401,8 +401,9 @@
     // green when the deviation from the average target is within +-2%.
     const tandaAvg = tandaAverages();
     if (panel.refs.tanda) {
+      const peakText = tandaAvg ? sessionPeakText(tandaAvg.wpm, session.peakSiteWpm) : '';
       setText(panel.refs.tanda, tandaAvg
-        ? `${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%`
+        ? `${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%${peakText}`
         : '—');
       setGood(panel.refs.tanda, tandaAvg
         ? Math.abs((tandaAvg.wpm - tandaAvg.target) / tandaAvg.target) * 100 <= 2
