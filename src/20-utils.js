@@ -267,6 +267,29 @@
     return ` · pk ${peak}`;
   }
 
+  // 8.34: the "Yes, I'm here!" notice matcher. The site bundle has changed
+  // the button label more than once, and a copied label may carry zero-width
+  // characters or non-breaking spaces between its words. sessionWarningHit
+  // cleans the raw label and the container text and says how the button was
+  // recognised: 'label' (the exact notice button, any comma or apostrophe),
+  // 'context' (the notice text around a button that still says yes/here or
+  // stay logged in) or '' (not the notice).
+  function sessionWarningHit(rawLabel, contextText) {
+    const clean = (text) => String(text === null || text === undefined ? '' : text)
+      .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/[\u00A0\u2007\u202F]/g, ' ')
+      .replace(/[\u2018\u2019\u02BC]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+    const label = clean(rawLabel);
+    if (!label) return '';
+    if (/^yes,?\s*i'?m here!?$/.test(label) || /stay (logged|signed) in/.test(label)) return 'label';
+    if (!/logout warning|session will expire|stay logged in/.test(clean(contextText))) return '';
+    if (/^yes\b.*\bhere\b/.test(label) || /^stay (logged|signed) in\b/.test(label)) return 'context';
+    return '';
+  }
+
   // A WPM counts five characters, spaces included, so a race of `remaining`
   // keys at `wpm` takes `remaining / (wpm * 5)` minutes. The panel shows it as
   // a clock; an unknown speed stays unknown instead of printing 0:00.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.33.0
+// @version      8.34.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -895,7 +895,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.33.0';
+  const VERSION = '8.34.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2408,6 +2408,29 @@ All of this only aims at believable statistics. It is your call and your risk.
     const peak = Math.round(Number(peakWpm) || 0);
     if (!(peak > 0) || peak <= avg) return '';
     return ` · pk ${peak}`;
+  }
+
+  // 8.34: the "Yes, I'm here!" notice matcher. The site bundle has changed
+  // the button label more than once, and a copied label may carry zero-width
+  // characters or non-breaking spaces between its words. sessionWarningHit
+  // cleans the raw label and the container text and says how the button was
+  // recognised: 'label' (the exact notice button, any comma or apostrophe),
+  // 'context' (the notice text around a button that still says yes/here or
+  // stay logged in) or '' (not the notice).
+  function sessionWarningHit(rawLabel, contextText) {
+    const clean = (text) => String(text === null || text === undefined ? '' : text)
+      .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/[\u00A0\u2007\u202F]/g, ' ')
+      .replace(/[\u2018\u2019\u02BC]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+    const label = clean(rawLabel);
+    if (!label) return '';
+    if (/^yes,?\s*i'?m here!?$/.test(label) || /stay (logged|signed) in/.test(label)) return 'label';
+    if (!/logout warning|session will expire|stay logged in/.test(clean(contextText))) return '';
+    if (/^yes\b.*\bhere\b/.test(label) || /^stay (logged|signed) in\b/.test(label)) return 'context';
+    return '';
   }
 
   // A WPM counts five characters, spaces included, so a race of `remaining`
@@ -10360,6 +10383,7 @@ function dayCurveAt(at = Date.now()) {
    * -------------------------------------------------------------------------- */
   let sessionKickAt = 0;
   let sessionKickTimer = null;
+  let sessionKickRetry = null;
 
   // Documents where the notice can appear: this one, the top window (same
   // origin) and accessible iframes.
@@ -10384,32 +10408,22 @@ function dayCurveAt(at = Date.now()) {
       // apostrophe may be typographic (’): normalize does not convert it, and
       // without this the notice was never pressed and the session expired.
       const raw = el.tagName === 'INPUT' ? (el.value || '') : (el.textContent || '');
-      const label = normalize(raw).replace(/[\u2018\u2019\u02bc]/g, "'");
-      if (!label) continue;
       if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') continue;
 
       // The site's exact text is "Yes, I'm here!", but the button is also
       // found by the notice context: if a comma or sign changes, it must not
       // go unpressed. Context is checked in the modal and, without .modal, in
       // nearby containers: never the whole body, since this heartbeat runs
-      // every 500 ms.
-      const looksRight = /^yes,?\s*i'?m here!?$/.test(label) || /stay (logged|signed) in/.test(label);
-      let inWarning = false;
-      if (!looksRight) {
-        // Current site build (bundle 1867) wraps the notice in .modal-overlay > .modal-container > .modal-body, with no plain .modal class.
+      // every 500 ms. sessionWarningHit cleans zero-width characters,
+      // non-breaking spaces and typographic apostrophes before matching.
+      if (!sessionWarningHit(raw, '')) {
         let scope = el.closest ? el.closest('.modal, .modal-container, .modal-body, .modal-overlay, [role="dialog"]') : null;
         if (!scope) {
           scope = el;
           for (let i = 0; i < 4 && scope.parentElement; i++) scope = scope.parentElement;
         }
-        const context = normalize((scope && scope.textContent) || '');
-        inWarning = /logout warning|session will expire|stay logged in/.test(context);
+        if (!sessionWarningHit(raw, (scope && scope.textContent) || '')) continue;
       }
-      // The context fallback cannot accept just any "Continue": the button
-      // must still mention "here" or "stay logged in".
-      const contextual = inWarning
-        && (/^yes\b.*\bhere\b/.test(label) || /^stay (logged|signed) in\b/.test(label));
-      if (!looksRight && !contextual) continue;
 
       if (isVisible(el)) return el;
     }
@@ -10470,6 +10484,27 @@ function dayCurveAt(at = Date.now()) {
       const delay = randInt(CONFIG.queue.sessionKickDelayMs[0], CONFIG.queue.sessionKickDelayMs[1]);
       const fromTop = doc !== document;
 
+      // Presses the notice button. A single click can miss: the bundle can
+      // re-render the button between the lookup and the press, or the click
+      // handler can throw before it reloads. If the notice is still on screen
+      // after one short beat, it presses once more before giving up.
+      const press = (attempt) => {
+        if (!button.isConnected) return;
+        try {
+          button.click();
+        } catch (error) {
+          log('Session warning click failed; trying again.', error);
+        }
+        if (attempt === 0 && button.isConnected) {
+          sessionKickRetry = later(() => {
+            sessionKickRetry = null;
+            if (!button.isConnected) return;
+            log(`${fromTop ? '(top window) ' : ''}Session warning still on screen after the first press; pressing again.`);
+            press(1);
+          }, 700);
+        }
+      };
+
       sessionKickTimer = later(() => {
         sessionKickTimer = null;
         if (!button.isConnected) {
@@ -10479,7 +10514,7 @@ function dayCurveAt(at = Date.now()) {
           return;
         }
         log(`Session warning: pressing «Yes, I'm here!»${fromTop ? ' (top window)' : ''}; the app reloads and the session is renewed.`);
-        button.click();
+        press(0);
       }, delay);
 
       log(`Session warning ("Logout Warning"): pressing it in ${Math.round(delay / 1000)}s.`);
@@ -10501,6 +10536,10 @@ function dayCurveAt(at = Date.now()) {
     if (sessionKickTimer) {
       clearLater(sessionKickTimer);
       sessionKickTimer = null;
+    }
+    if (sessionKickRetry) {
+      clearLater(sessionKickRetry);
+      sessionKickRetry = null;
     }
     clearSessionKick();
     return window.__ntaDebug.sessionKick();
