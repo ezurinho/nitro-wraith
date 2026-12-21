@@ -2,15 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.35.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.35.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.36.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.36.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.35.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.35.0)** · 2026-12-21
+**[8.36.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.36.0)** · 2026-12-21
 
-- The Live card header has a new `copy stats` button. It puts the session that is open right now on the clipboard as one plain line: `nitro-wraith 8.35.0 session | 12 races | avg 101 wpm | acc 98% | pk 128 | target 100 | 4,560 XP | $450`. Races is the only required value; average, accuracy, peak (only above the average), target, XP and cash are added only when they are real, so an empty session logs `No measured races in this session yet.` and copies nothing (`sessionStatsLine` in `src/20-utils.js`, `sessionStatsInfo`/`copySessionStats` in `src/80b2-panel-live.js`, wired to the Live header in `src/83-panel-html.js` and `src/80a0-panel-actions.js`). The values come from the same totals the Live card paints: `tandaAverages()` and `todayRead()`.
-- Tests: `tests/unit/session-stats.test.js` (4 checks: full line, optional parts and junk, empty session, shipped wiring and version markers).
+- The Live card header now names the age of the run that is open: a small chip next to the live tag reads `45s`, `12m` or `2h 05m` (`sessionAgeText` in `src/20-utils.js`, painted in `src/80b2-panel-live.js` from `session.tandaStartedAt`). It stays hidden until a run has started, so a fresh panel looks the same. Racer-stat userscripts in the niche show the current session time; this brings that to the Nitro Wraith panel without a new view.
+- Tests: `tests/unit/session-age.test.js` (3 checks: formatting, junk and missing start, shipped wiring and version markers).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

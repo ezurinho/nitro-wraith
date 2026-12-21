@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.35.0
+// @version      8.36.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -895,7 +895,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.35.0';
+  const VERSION = '8.36.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2435,6 +2435,23 @@ All of this only aims at believable statistics. It is your call and your risk.
     const cash = Math.max(0, Math.round(Number(src.cash) || 0));
     if (cash > 0) parts.push(`$${cash.toLocaleString('en-US')}`);
     return parts.join(' | ');
+  }
+
+  // 8.36: session age chip in the Live header: how long the current run has
+  // been going (session.tandaStartedAt). Under a minute reads `45s`, under an
+  // hour `12m`, above that `2h 05m`. No start or a clock before the start
+  // returns '' so the chip stays hidden instead of showing a fake time.
+  function sessionAgeText(startedAt, now) {
+    const start = Number(startedAt) || 0;
+    const at = Number(now) || 0;
+    if (!(start > 0) || !(at > start)) return '';
+    const sec = Math.floor((at - start) / 1000);
+    if (sec < 60) return `${sec}s`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min}m`;
+    const h = Math.floor(min / 60);
+    const rest = min % 60;
+    return rest ? `${h}h ${String(rest).padStart(2, '0')}m` : `${h}h`;
   }
 
   // 8.34: the "Yes, I'm here!" notice matcher. The site bundle has changed
@@ -19738,6 +19755,8 @@ function dayCurveAt(at = Date.now()) {
          */
         .card-age { margin-left: auto; min-width: var(--live-age-w, 0); text-align: right; font: 600 9px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--dim-2); }
         .card-age[data-good="0"] { color: var(--warn); }
+        .card-h .sess-age { font-variant-numeric: tabular-nums; }
+        .card-h .sess-age[hidden] { display: none; }
         /* The live tag dot says whether telemetry is moving. */
         .v-stats .live-card .card-s[data-field="liveTag"] { display: inline-flex; align-items: center; gap: 5px; }
         .v-stats .live-card .card-s[data-field="liveTag"]::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .8; }
@@ -21090,6 +21109,7 @@ function dayCurveAt(at = Date.now()) {
       views: pick('.views'),
       liveTag: pick('[data-field="liveTag"]'),
       liveAge: pick('[data-field="liveAge"]'),
+      sessAge: pick('[data-field="sessAge"]'),
       focusStrip: pick('[data-field="focusStrip"]'),
       focusState: pick('[data-field="focusState"]'),
       focusNext: pick('[data-field="focusNext"]'),
@@ -23348,6 +23368,15 @@ function dayCurveAt(at = Date.now()) {
     setTitle(panel.refs.liveAge, stale
       ? frozenWarning
       : 'Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.');
+    // 8.36: session age chip next to the Live header: time since this run started.
+    if (panel.refs.sessAge) {
+      const ageLine = sessionAgeText(session.tandaStartedAt, Date.now());
+      setText(panel.refs.sessAge, ageLine || '—');
+      setHidden(panel.refs.sessAge, !ageLine);
+      setTitle(panel.refs.sessAge, ageLine
+        ? `Session age: ${ageLine} since this run started.`
+        : 'Session age: waiting for the first race.');
+    }
     paintRaceStrip();
     return { pace: recentPace, accuracy: recentAcc, stale };
   }
@@ -26027,7 +26056,7 @@ function dayCurveAt(at = Date.now()) {
               <div class="view-head"><span>Live</span><b>race telemetry</b></div>
               <div class="card live-card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17a9 9 0 1 1 18 0"/><path d="M12 13l4-3"/></svg></span>
-                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span><button class="act sess-copy" type="button" data-field="sessCopy" title="Copy this session's stats to the clipboard: races, average WPM, accuracy, peak, target, XP and cash">copy stats</button></div>
+                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-s sess-age" data-field="sessAge" hidden title="Session age: time since this run started.">—</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span><button class="act sess-copy" type="button" data-field="sessCopy" title="Copy this session's stats to the clipboard: races, average WPM, accuracy, peak, target, XP and cash">copy stats</button></div>
                 <div class="focus-strip" data-field="focusStrip" role="group" aria-label="Race focus: pace, accuracy, progress and next action">
                   <span class="focus-state" data-field="focusState">LIVE</span>
                   <b data-field="focusNext">Waiting for the next key.</b>
