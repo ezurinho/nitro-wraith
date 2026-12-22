@@ -13,10 +13,10 @@ const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8');
 const dom = fs.readFileSync(path.join(ROOT, 'src', '40-dom.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-test('the userscript carries 8.37.0', () => {
-  assert.match(source, /\/\/ @version\s+8.37.0/);
-  assert.match(source, /const VERSION = '8.37.0';/);
-  assert.equal(pkg.version, '8.37.0');
+test('the userscript carries 8.37.1', () => {
+  assert.match(source, /\/\/ @version\s+8.37.1/);
+  assert.match(source, /const VERSION = '8.37.1';/);
+  assert.equal(pkg.version, '8.37.1');
 });
 
 test('the watcher looks inside the real modal classes', () => {
