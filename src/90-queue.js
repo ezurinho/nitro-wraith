@@ -3413,10 +3413,16 @@
       setHidden(qpanel.challengeRow, challengeList.length === 0);
       if (challengeList.length) {
         const resetLeft = chResetAt > Date.now() ? chResetAt - Date.now() : 0;
+        const accFloor = accuracyChallengeFloor(challengeList, CONFIG.challenges.accuracyAssist !== false);
+        const sessionGap = sessionChallengeGap(challengeList, session.raceLimit);
+        const rewardLeft = challengeRewardLeft(challengeList);
         setText(qpanel.challenges, `${challengesDone}/${challengeList.length}`
           + (resetLeft > 0 ? ` · ${shortWait(resetLeft)} left` : ''));
         setTitle(qpanel.challengeRow, `${challengesDone} of ${challengeList.length} Daily Challenges complete.`
-          + challengeList.map((item) => ` ${item.title}: ${item.goal ? `${Math.min(item.progress, item.goal)}/${item.goal}` : item.progress}.`).join('')
+          + challengeList.map((item) => ` ${item.title}: ${item.goal ? `${Math.min(item.progress, item.goal)}/${item.goal}` : item.progress}${item.reward ? ` (+${item.reward.toLocaleString('en-US')} XP)` : ''}.`).join('')
+          + (accFloor.floor ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.` : '')
+          + (sessionGap.needed ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.` : '')
+          + (rewardLeft ? ` ${rewardLeft.toLocaleString('en-US')} XP still available.` : '')
           + (resetLeft > 0 ? ` Resets in ${shortWait(resetLeft)} (00:00 ET).` : ''));
       }
 

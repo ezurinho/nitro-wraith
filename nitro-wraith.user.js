@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.39.0
+// @version      8.40.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -569,6 +569,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       // auto nitro off until it completes. A pending "use nitro" challenge
       // goes first, because only nitro moves it forward.
       nitroRest: true,
+      // A pending challenge that asks for races with 96%+ or 98%+ accuracy
+      // raises the race accuracy goal to that floor until it completes.
+      accuracyAssist: true,
     },
 
     // Weekly league tracker: reads the league activity from the site API and
@@ -908,7 +911,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.39.0';
+  const VERSION = '8.40.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -5159,6 +5162,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     return raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
   }
 
+  // Accuracy floor for a pending daily challenge (96%+ or 98%+ accuracy).
+  // The helper lives in 36-queue-policy.js; the guards keep unit tests that
+  // load this fragment alone working.
+  function accuracyChallengeFloorNow() {
+    if (CONFIG.challenges.accuracyAssist === false) return 0;
+    try {
+      if (typeof accuracyChallengeFloor !== 'function' || typeof challengeProgressAll !== 'function') return 0;
+      return accuracyChallengeFloor(challengeProgressAll(), true).floor;
+    } catch {
+      return 0;
+    }
+  }
+
   function raceAccuracyGoal() {
     if (pinnedRaceTarget) return pinnedRaceTarget.accuracy;
     const progress = session && session.total > 0 ? session.chars / session.total : 0;
@@ -5172,7 +5188,10 @@ All of this only aims at believable statistics. It is your call and your risk.
     // Long and fast races cost a point: a human loses accuracy as the text and
     // the pace stretch, instead of printing the same number every race.
     const long = Number(session && session.total) > 450;
-    return clamp(goal - (long ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
+    // A pending accuracy challenge raises the goal to its floor, so the race
+    // can still count for the challenge.
+    const floor = accuracyChallengeFloorNow();
+    return accuracyGoalWithFloor(goal - (long ? 1 : 0), floor, CONFIG.accuracy.min, CONFIG.accuracy.max);
   }
 
   function pinRaceTarget(wpm, accuracy) {
@@ -10053,13 +10072,17 @@ function dayCurveAt(at = Date.now()) {
 
   // Header of the Daily Challenges card. A pending sticker challenge adds the
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
-  // out after the count looks stable.
-  function challengeHeaderText(done, total, boostLeft, nitroRest = false) {
+  // out after the count looks stable. A pending accuracy challenge adds the
+  // accuracy floor the races aim at, so `· acc 98%+` says why the goal moved.
+  function challengeHeaderText(done, total, boostLeft, nitroRest = false, accFloor = 0) {
     const finished = goalCount(done);
     const count = goalCount(total);
     const left = goalCount(boostLeft);
-    const base = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
-    return nitroRest ? `${base} · no nitro` : base;
+    const floor = Math.max(0, Math.min(100, Math.round(Number(accFloor) || 0)));
+    let text = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+    if (nitroRest) text += ' · no nitro';
+    if (floor > 0) text += ` · acc ${floor}%+`;
+    return text;
   }
 
   // Daily challenge nitro rest. Some daily challenges ask for wins or races
@@ -10084,6 +10107,79 @@ function dayCurveAt(at = Date.now()) {
       reason: String(noNitro.title || noNitro.short || 'no nitro challenge'),
       type: typeOf(noNitro) || 'withoutNitro',
     };
+  }
+
+  // Daily challenge accuracy assist. Some daily challenges ask for races with
+  // 96%+ or 98%+ accuracy. The normal accuracy band can aim lower, so those
+  // races would miss the challenge. While one of those challenges is pending,
+  // the race accuracy goal is raised to the challenge threshold.
+  function accuracyChallengeFloor(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { floor: 0, reason: '', type: '' };
+    let best = null;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      const type = String(item.type || '');
+      const text = `${item.short || ''} ${item.title || ''}`;
+      let floor = 0;
+      if (type === 'accurateRaces') floor = 98;
+      else if (type === 'semiAccurateRaces') floor = 96;
+      else {
+        const match = text.match(/(\d{2,3})\s*%\s*\+\s*accuracy/i);
+        if (match) floor = Math.max(0, Math.min(100, Number(match[1])));
+      }
+      if (floor > 0 && (!best || floor > best.floor)) {
+        best = {
+          floor,
+          reason: String(item.title || item.short || 'accuracy challenge'),
+          type: type || 'accuracy',
+        };
+      }
+    }
+    return best || { floor: 0, reason: '', type: '' };
+  }
+
+  // Applies the accuracy challenge floor to a race accuracy goal. The floor
+  // wins over the long-race penalty and can raise the goal above the normal
+  // band; the band still caps a goal that is already higher.
+  function accuracyGoalWithFloor(goal, floor, min, max) {
+    const base = Number(goal) || 0;
+    const need = Math.max(0, Math.min(100, Math.round(Number(floor) || 0)));
+    const low = need > 0 ? Math.min(Number(min) || 0, need) : (Number(min) || 0);
+    const high = Math.max(Number(max) || 0, need);
+    return Math.min(high, Math.max(low, Math.max(base, need)));
+  }
+
+  // Daily challenge session-races warning. A "N Session Races" challenge needs
+  // N races in one session. When the session race limit is lower than that,
+  // the session closes before the challenge can complete, so the card names
+  // the gap instead of letting the challenge sit at zero.
+  function sessionChallengeGap(list, raceLimit) {
+    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
+    if (!(limit > 0) || !Array.isArray(list)) return { needed: 0, limit, reason: '' };
+    let best = null;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      const type = String(item.type || '');
+      const text = `${item.short || ''} ${item.title || ''}`;
+      if (type !== 'sessionRaces' && !/session\s+races?/i.test(text)) continue;
+      const goal = Math.floor(Number(item.goal) || 0);
+      if (goal > limit && (!best || goal > best.needed)) {
+        best = { needed: goal, limit, reason: String(item.title || item.short || 'session challenge') };
+      }
+    }
+    return best || { needed: 0, limit, reason: '' };
+  }
+
+  // XP still waiting in the pending daily challenges. The site bootstrap gives
+  // each challenge its reward; a list without rewards adds nothing.
+  function challengeRewardLeft(list) {
+    if (!Array.isArray(list)) return 0;
+    let total = 0;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      total += Math.max(0, Math.round(Number(item.reward) || 0));
+    }
+    return total;
   }
 
   // How long the rest of the goal should take at the pace of the last hour.
@@ -16270,12 +16366,12 @@ function dayCurveAt(at = Date.now()) {
       return { label: 'blocked', title: 'Desktop alerts: blocked. Allow notifications for nitrotype.com in the browser site settings, then try again.' };
     }
     if (!CONFIG.notifications.enabled) {
-      return { label: 'off', title: 'Desktop alerts: off. Only DQ, site blocks and the AFK safety guard use them.' };
+      return { label: 'off', title: 'Desktop alerts: off. They are sent for DQ, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
     }
     if (permission !== 'granted') {
       return { label: 'ready', title: 'Desktop alerts: click the switch to ask the browser for permission.' };
     }
-    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks and the AFK safety guard.' };
+    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
   }
 
   function notifyUser(title, body, tag = 'event') {
@@ -18345,6 +18441,11 @@ function dayCurveAt(at = Date.now()) {
           todayBump({ chKey: item.key, at: Date.now() });
         }
         log(`Daily Challenge complete: ${item.title} (${item.goal}/${item.goal}).`);
+        if (typeof notifyUser === 'function') {
+          try {
+            notifyUser('Nitro Wraith: daily challenge complete', item.title, `challenge-${item.key}`);
+          } catch { /* alerts are optional */ }
+        }
         completed = true;
       }
     }
@@ -18372,6 +18473,7 @@ function dayCurveAt(at = Date.now()) {
         title,
         progress: Number(entry && entry.progress) || 0,
         goal: Number(challenge.goal) || 0,
+        reward: Math.max(0, Math.round(Number(challenge.reward) || 0)),
       };
     });
   }
@@ -18430,6 +18532,7 @@ function dayCurveAt(at = Date.now()) {
         title: `Challenge ${item.challengeID ?? '?'}`,
         progress: Number(item.progress) || 0,
         goal: Number(item.goal) || 0,
+        reward: Math.max(0, Math.round(Number(item.reward) || 0)),
       };
     });
     chCache = chAllCache.slice(0, 3);
@@ -18460,7 +18563,8 @@ function dayCurveAt(at = Date.now()) {
     if (!panel.refs || !panel.refs.chList) return;
 
     const list = readChallengeProgress();
-    const sig = JSON.stringify(list);
+    const raceLimit = Number(session && session.raceLimit) || 0;
+    const sig = JSON.stringify([list, raceLimit]);
     if (panel.chSig === sig) return;
     panel.chSig = sig;
 
@@ -18470,7 +18574,12 @@ function dayCurveAt(at = Date.now()) {
     // needs, so the header names them instead of leaving a stable number.
     const boostLeft = list.length ? stickerBoostRemaining() : 0;
     const nitroRest = list.length ? nitroChallengeRest(list, CONFIG.challenges.nitroRest !== false) : { rest: false, reason: '' };
-    setText(panel.refs.chCount, list.length ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest) : 'no data');
+    const accFloor = list.length ? accuracyChallengeFloor(list, CONFIG.challenges.accuracyAssist !== false) : { floor: 0, reason: '' };
+    const sessionGap = list.length ? sessionChallengeGap(list, raceLimit) : { needed: 0, limit: 0, reason: '' };
+    const rewardLeft = list.length ? challengeRewardLeft(list) : 0;
+    setText(panel.refs.chCount, list.length
+      ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest, accFloor.floor)
+      : 'no data');
     if (panel.refs.chCount) {
       const resetMin = chResetAt > Date.now() ? Math.ceil((chResetAt - Date.now()) / 60000) : 0;
       const resetLeft = resetMin >= 60 ? `${Math.round(resetMin / 60)} h` : (resetMin > 0 ? `${resetMin} min` : '');
@@ -18480,9 +18589,27 @@ function dayCurveAt(at = Date.now()) {
       const restText = nitroRest.rest
         ? ` Auto nitro rests until "${nitroRest.reason}" completes.`
         : '';
+      const accText = accFloor.floor
+        ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.`
+        : '';
+      const sessionText = sessionGap.needed
+        ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.`
+        : '';
+      const rewardText = rewardLeft
+        ? ` ${rewardLeft.toLocaleString('en-US')} XP still available from pending challenges.`
+        : '';
       setTitle(panel.refs.chCount, list.length
-        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
+        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${accText}${sessionText}${rewardText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
         : '');
+    }
+    if (panel.refs.chNote) {
+      const notes = [];
+      if (accFloor.floor) notes.push(`acc ${accFloor.floor}%+ until "${accFloor.reason}" completes`);
+      if (sessionGap.needed) notes.push(`session challenge needs ${sessionGap.needed} races; limit is ${sessionGap.limit}`);
+      const noteText = notes.length ? `assist · ${notes.join(' · ')}` : '';
+      panel.refs.chNote.hidden = !noteText;
+      setText(panel.refs.chNote, noteText);
+      setDisplay(panel.refs.chNote, Boolean(noteText));
     }
 
     if (!list.length) {
@@ -18496,13 +18623,14 @@ function dayCurveAt(at = Date.now()) {
 
     for (const item of list) {
       const row = document.createElement('div');
-      row.className = 'log-item';
+      row.className = 'log-item ch-item';
       const label = document.createElement('span');
       label.textContent = item.title;
       const value = document.createElement('b');
+      const reward = item.reward ? ` · ${item.reward.toLocaleString('en-US')} XP` : '';
       value.textContent = item.goal
-        ? `${Math.min(item.progress, item.goal)}/${item.goal}`
-        : String(item.progress);
+        ? `${Math.min(item.progress, item.goal)}/${item.goal}${reward}`
+        : `${item.progress}${reward}`;
       row.append(label, value);
       panel.refs.chList.appendChild(row);
     }
@@ -20654,6 +20782,8 @@ function dayCurveAt(at = Date.now()) {
         .log-item span { font: 500 10px/1.35 var(--font-ui); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .log-item b { font: 600 10.5px/1.35 var(--font-mono); color: var(--acc-2); }
         .log-item b[data-good="0"] { color: var(--warn); }
+        .log-item.ch-item { grid-template-columns: minmax(0, 1fr) auto; }
+        .log-item.ch-item b { text-align: right; white-space: nowrap; }
         .log-empty { font: italic 500 10px/1.4 var(--font-ui); color: var(--dim-2); }
         .notice-item { display: grid; grid-template-columns: 44px 1fr; gap: 7px; padding: 3px 0; font: 500 10px/1.4 var(--font-ui); color: var(--ink-2); border-bottom: 1px solid rgba(255, 255, 255, .03); }
         .notice-item:last-child { border-bottom: 0; }
@@ -21869,6 +21999,7 @@ function dayCurveAt(at = Date.now()) {
       liveSpread: pick('[data-field="liveSpread"]'),
       chCount: pick('[data-field="chCount"]'),
       chList: pick('[data-field="chList"]'),
+      chNote: pick('[data-field="chNote"]'),
       achCount: pick('[data-field="achCount"]'),
       achLeft: pick('[data-field="achLeft"]'),
       achClaimed: pick('[data-field="achClaimed"]'),
@@ -27818,7 +27949,7 @@ function dayCurveAt(at = Date.now()) {
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
-                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard and a session closed by a limit use them; the panel and sound settings are unchanged."></button></span>
+                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard, a session closed by a limit and a completed daily challenge use them; the panel and sound settings are unchanged."></button></span>
                   </div>
                 </div>
                 <div class="card dry-card">
@@ -27977,6 +28108,7 @@ function dayCurveAt(at = Date.now()) {
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
                 <div class="card-h"><span class="card-t">Daily Challenges</span><span class="card-s" data-field="chCount">no data</span></div>
                 <div class="log-list" data-field="chList"></div>
+                <div class="cfg-note ch-note" data-field="chNote" role="status" hidden></div>
               </div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 12v4M8 20h8"/></svg></span>
@@ -32772,10 +32904,16 @@ function garagePanelHtml(panelTheme) {
       setHidden(qpanel.challengeRow, challengeList.length === 0);
       if (challengeList.length) {
         const resetLeft = chResetAt > Date.now() ? chResetAt - Date.now() : 0;
+        const accFloor = accuracyChallengeFloor(challengeList, CONFIG.challenges.accuracyAssist !== false);
+        const sessionGap = sessionChallengeGap(challengeList, session.raceLimit);
+        const rewardLeft = challengeRewardLeft(challengeList);
         setText(qpanel.challenges, `${challengesDone}/${challengeList.length}`
           + (resetLeft > 0 ? ` · ${shortWait(resetLeft)} left` : ''));
         setTitle(qpanel.challengeRow, `${challengesDone} of ${challengeList.length} Daily Challenges complete.`
-          + challengeList.map((item) => ` ${item.title}: ${item.goal ? `${Math.min(item.progress, item.goal)}/${item.goal}` : item.progress}.`).join('')
+          + challengeList.map((item) => ` ${item.title}: ${item.goal ? `${Math.min(item.progress, item.goal)}/${item.goal}` : item.progress}${item.reward ? ` (+${item.reward.toLocaleString('en-US')} XP)` : ''}.`).join('')
+          + (accFloor.floor ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.` : '')
+          + (sessionGap.needed ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.` : '')
+          + (rewardLeft ? ` ${rewardLeft.toLocaleString('en-US')} XP still available.` : '')
           + (resetLeft > 0 ? ` Resets in ${shortWait(resetLeft)} (00:00 ET).` : ''));
       }
 

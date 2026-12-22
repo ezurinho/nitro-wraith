@@ -1001,6 +1001,8 @@
         .log-item span { font: 500 10px/1.35 var(--font-ui); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .log-item b { font: 600 10.5px/1.35 var(--font-mono); color: var(--acc-2); }
         .log-item b[data-good="0"] { color: var(--warn); }
+        .log-item.ch-item { grid-template-columns: minmax(0, 1fr) auto; }
+        .log-item.ch-item b { text-align: right; white-space: nowrap; }
         .log-empty { font: italic 500 10px/1.4 var(--font-ui); color: var(--dim-2); }
         .notice-item { display: grid; grid-template-columns: 44px 1fr; gap: 7px; padding: 3px 0; font: 500 10px/1.4 var(--font-ui); color: var(--ink-2); border-bottom: 1px solid rgba(255, 255, 255, .03); }
         .notice-item:last-child { border-bottom: 0; }

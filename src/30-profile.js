@@ -1223,6 +1223,19 @@
     return raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
   }
 
+  // Accuracy floor for a pending daily challenge (96%+ or 98%+ accuracy).
+  // The helper lives in 36-queue-policy.js; the guards keep unit tests that
+  // load this fragment alone working.
+  function accuracyChallengeFloorNow() {
+    if (CONFIG.challenges.accuracyAssist === false) return 0;
+    try {
+      if (typeof accuracyChallengeFloor !== 'function' || typeof challengeProgressAll !== 'function') return 0;
+      return accuracyChallengeFloor(challengeProgressAll(), true).floor;
+    } catch {
+      return 0;
+    }
+  }
+
   function raceAccuracyGoal() {
     if (pinnedRaceTarget) return pinnedRaceTarget.accuracy;
     const progress = session && session.total > 0 ? session.chars / session.total : 0;
@@ -1236,7 +1249,10 @@
     // Long and fast races cost a point: a human loses accuracy as the text and
     // the pace stretch, instead of printing the same number every race.
     const long = Number(session && session.total) > 450;
-    return clamp(goal - (long ? 1 : 0), CONFIG.accuracy.min, CONFIG.accuracy.max);
+    // A pending accuracy challenge raises the goal to its floor, so the race
+    // can still count for the challenge.
+    const floor = accuracyChallengeFloorNow();
+    return accuracyGoalWithFloor(goal - (long ? 1 : 0), floor, CONFIG.accuracy.min, CONFIG.accuracy.max);
   }
 
   function pinRaceTarget(wpm, accuracy) {

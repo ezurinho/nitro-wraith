@@ -2,16 +2,19 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.39.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.39.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.40.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.40.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.39.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.39.0)** · 2026-12-22
+**[8.40.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.40.0)** · 2026-12-22
 
-- Full cycle integration test: `tests/unit/cycle-integration.test.js` loads the real config, history, results, CSV and chart fragments in one scope and runs the whole race cycle. A race is recorded, the server result packet fills its row and the day summary once, a repeated or late packet never lands on another race, the server watcher feeds the same row, and the saved history, day summary, CSV, JSON, report and chart read the same races (5 checks).
-- Achievements claim button for link ids: `achievementIdFromNode` in `src/37-achievements.js` is now shared by the page scan and `achievementsScanButton` in `src/90-queue.js`, so a card whose id only lives in its claim link (`/claim/id/123`) is found and clicked like a card with a data attribute. `achWaitForClaim` returns false for an empty id instead of matching an unnamed row. Tests in `tests/unit/ach-full-auto.test.js` (2 new checks).
-- Repository size: old visual baseline PNGs and old theme montages were removed from the git history. The current files, every release tag's userscript, meta and checksum list, the release assets and the auto-update URLs are unchanged.
+- Daily-challenge accuracy assist: while a pending daily challenge asks for races with 96%+ or 98%+ accuracy, the race accuracy goal is raised to that floor (`accuracyChallengeFloor` and `accuracyGoalWithFloor` in `src/36-queue-policy.js`, `accuracyChallengeFloorNow` in `src/30-profile.js`). The long-race accuracy point never drops the goal below the floor, and the normal band still caps a goal that is already higher. The challenges header adds `· acc 98%+`, the card note and tooltip name the challenge, and `CONFIG.challenges.accuracyAssist` turns it off.
+- Daily Challenges card fix and rewards: the challenge rows now use a two-column grid (`.log-item.ch-item`), so the full title shows instead of being cut to 46 px, and each row shows its XP reward from the site bootstrap (`3,200 XP`). The tooltip names the XP still available from pending challenges (`challengeRewardLeft`).
+- Session-challenge warning: when a pending `sessionRaces` challenge needs more races than the session race limit, the card note and tooltip say so (`sessionChallengeGap`), so the challenge does not sit at zero while the session closes early.
+- Desktop alert on a completed daily challenge: when desktop alerts are on, a completed challenge sends one notification with its title (`notifyUser` in `src/77-panel-challenges.js`).
+- Docs: the 8.38.0 note about the nitro rest setting now names `CONFIG.challenges.nitroRest` instead of a TUNE switch that did not exist.
+- Tests: `tests/unit/challenge-assist.test.js` (8 checks: accuracy floor, goal clamp, session gap, reward sum, header chips, shipped wiring and version markers).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -54,8 +57,10 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Config export/import carries the daily caps, the daily goal and stop at goal; the diagnostic report has a `daily` block with the day's budget and goal.
 - Daily budget card shows a `goal streak` row: the consecutive days that met the daily race goal, the best run and the days met in the saved year (read from the stored day counts; today in progress never breaks it).
 - Weekly league card in LOG: shows your league, place, promotion or demotion zone, XP gap, races to the next rank and week end, with `refresh` and `open` buttons; a `league` row in the garage panel shows your place and zone at a glance.
-- Daily-challenge nitro rest: auto nitro rests while a pending daily challenge needs races or wins without nitro, and a pending `nitros` challenge is done first; the challenges header says `· no nitro`, and TUNE can turn the rest off.
-- Desktop alerts cover a session closed by a limit or the daily budget as well as DQ, site blocks and the AFK guard.
+- Daily-challenge nitro rest: auto nitro rests while a pending daily challenge needs races or wins without nitro, and a pending `nitros` challenge is done first; the challenges header says `· no nitro`, and `CONFIG.challenges.nitroRest` turns the rest off.
+- Daily-challenge accuracy assist: while a pending daily challenge asks for races with 96%+ or 98%+ accuracy, the race accuracy goal is raised to that floor; the challenges header says `· acc 98%+`, the card note names the challenge, and `CONFIG.challenges.accuracyAssist` turns it off.
+- Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit is called out.
+- Desktop alerts cover a session closed by a limit or the daily budget, a completed daily challenge, DQ, site blocks and the AFK guard.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 - Panel layout: the header keeps the status mark, the today stats stack label over value, the Live card shows a progress line, a live dot and a state color while racing, TUNE section heads stay on top, LOG groups its cards under short headings, and every copy button says `copied` for a moment. Narrow screens stack the race counts in two columns and keep the big numbers whole.
 

@@ -37,6 +37,11 @@
           todayBump({ chKey: item.key, at: Date.now() });
         }
         log(`Daily Challenge complete: ${item.title} (${item.goal}/${item.goal}).`);
+        if (typeof notifyUser === 'function') {
+          try {
+            notifyUser('Nitro Wraith: daily challenge complete', item.title, `challenge-${item.key}`);
+          } catch { /* alerts are optional */ }
+        }
         completed = true;
       }
     }
@@ -64,6 +69,7 @@
         title,
         progress: Number(entry && entry.progress) || 0,
         goal: Number(challenge.goal) || 0,
+        reward: Math.max(0, Math.round(Number(challenge.reward) || 0)),
       };
     });
   }
@@ -122,6 +128,7 @@
         title: `Challenge ${item.challengeID ?? '?'}`,
         progress: Number(item.progress) || 0,
         goal: Number(item.goal) || 0,
+        reward: Math.max(0, Math.round(Number(item.reward) || 0)),
       };
     });
     chCache = chAllCache.slice(0, 3);
@@ -152,7 +159,8 @@
     if (!panel.refs || !panel.refs.chList) return;
 
     const list = readChallengeProgress();
-    const sig = JSON.stringify(list);
+    const raceLimit = Number(session && session.raceLimit) || 0;
+    const sig = JSON.stringify([list, raceLimit]);
     if (panel.chSig === sig) return;
     panel.chSig = sig;
 
@@ -162,7 +170,12 @@
     // needs, so the header names them instead of leaving a stable number.
     const boostLeft = list.length ? stickerBoostRemaining() : 0;
     const nitroRest = list.length ? nitroChallengeRest(list, CONFIG.challenges.nitroRest !== false) : { rest: false, reason: '' };
-    setText(panel.refs.chCount, list.length ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest) : 'no data');
+    const accFloor = list.length ? accuracyChallengeFloor(list, CONFIG.challenges.accuracyAssist !== false) : { floor: 0, reason: '' };
+    const sessionGap = list.length ? sessionChallengeGap(list, raceLimit) : { needed: 0, limit: 0, reason: '' };
+    const rewardLeft = list.length ? challengeRewardLeft(list) : 0;
+    setText(panel.refs.chCount, list.length
+      ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest, accFloor.floor)
+      : 'no data');
     if (panel.refs.chCount) {
       const resetMin = chResetAt > Date.now() ? Math.ceil((chResetAt - Date.now()) / 60000) : 0;
       const resetLeft = resetMin >= 60 ? `${Math.round(resetMin / 60)} h` : (resetMin > 0 ? `${resetMin} min` : '');
@@ -172,9 +185,27 @@
       const restText = nitroRest.rest
         ? ` Auto nitro rests until "${nitroRest.reason}" completes.`
         : '';
+      const accText = accFloor.floor
+        ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.`
+        : '';
+      const sessionText = sessionGap.needed
+        ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.`
+        : '';
+      const rewardText = rewardLeft
+        ? ` ${rewardLeft.toLocaleString('en-US')} XP still available from pending challenges.`
+        : '';
       setTitle(panel.refs.chCount, list.length
-        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
+        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${accText}${sessionText}${rewardText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
         : '');
+    }
+    if (panel.refs.chNote) {
+      const notes = [];
+      if (accFloor.floor) notes.push(`acc ${accFloor.floor}%+ until "${accFloor.reason}" completes`);
+      if (sessionGap.needed) notes.push(`session challenge needs ${sessionGap.needed} races; limit is ${sessionGap.limit}`);
+      const noteText = notes.length ? `assist · ${notes.join(' · ')}` : '';
+      panel.refs.chNote.hidden = !noteText;
+      setText(panel.refs.chNote, noteText);
+      setDisplay(panel.refs.chNote, Boolean(noteText));
     }
 
     if (!list.length) {
@@ -188,13 +219,14 @@
 
     for (const item of list) {
       const row = document.createElement('div');
-      row.className = 'log-item';
+      row.className = 'log-item ch-item';
       const label = document.createElement('span');
       label.textContent = item.title;
       const value = document.createElement('b');
+      const reward = item.reward ? ` · ${item.reward.toLocaleString('en-US')} XP` : '';
       value.textContent = item.goal
-        ? `${Math.min(item.progress, item.goal)}/${item.goal}`
-        : String(item.progress);
+        ? `${Math.min(item.progress, item.goal)}/${item.goal}${reward}`
+        : `${item.progress}${reward}`;
       row.append(label, value);
       panel.refs.chList.appendChild(row);
     }

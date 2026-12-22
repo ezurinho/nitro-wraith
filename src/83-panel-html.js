@@ -533,7 +533,7 @@
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
-                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard and a session closed by a limit use them; the panel and sound settings are unchanged."></button></span>
+                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard, a session closed by a limit and a completed daily challenge use them; the panel and sound settings are unchanged."></button></span>
                   </div>
                 </div>
                 <div class="card dry-card">
@@ -692,6 +692,7 @@
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
                 <div class="card-h"><span class="card-t">Daily Challenges</span><span class="card-s" data-field="chCount">no data</span></div>
                 <div class="log-list" data-field="chList"></div>
+                <div class="cfg-note ch-note" data-field="chNote" role="status" hidden></div>
               </div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 12v4M8 20h8"/></svg></span>

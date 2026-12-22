@@ -360,13 +360,17 @@
 
   // Header of the Daily Challenges card. A pending sticker challenge adds the
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
-  // out after the count looks stable.
-  function challengeHeaderText(done, total, boostLeft, nitroRest = false) {
+  // out after the count looks stable. A pending accuracy challenge adds the
+  // accuracy floor the races aim at, so `· acc 98%+` says why the goal moved.
+  function challengeHeaderText(done, total, boostLeft, nitroRest = false, accFloor = 0) {
     const finished = goalCount(done);
     const count = goalCount(total);
     const left = goalCount(boostLeft);
-    const base = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
-    return nitroRest ? `${base} · no nitro` : base;
+    const floor = Math.max(0, Math.min(100, Math.round(Number(accFloor) || 0)));
+    let text = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+    if (nitroRest) text += ' · no nitro';
+    if (floor > 0) text += ` · acc ${floor}%+`;
+    return text;
   }
 
   // Daily challenge nitro rest. Some daily challenges ask for wins or races
@@ -391,6 +395,79 @@
       reason: String(noNitro.title || noNitro.short || 'no nitro challenge'),
       type: typeOf(noNitro) || 'withoutNitro',
     };
+  }
+
+  // Daily challenge accuracy assist. Some daily challenges ask for races with
+  // 96%+ or 98%+ accuracy. The normal accuracy band can aim lower, so those
+  // races would miss the challenge. While one of those challenges is pending,
+  // the race accuracy goal is raised to the challenge threshold.
+  function accuracyChallengeFloor(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { floor: 0, reason: '', type: '' };
+    let best = null;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      const type = String(item.type || '');
+      const text = `${item.short || ''} ${item.title || ''}`;
+      let floor = 0;
+      if (type === 'accurateRaces') floor = 98;
+      else if (type === 'semiAccurateRaces') floor = 96;
+      else {
+        const match = text.match(/(\d{2,3})\s*%\s*\+\s*accuracy/i);
+        if (match) floor = Math.max(0, Math.min(100, Number(match[1])));
+      }
+      if (floor > 0 && (!best || floor > best.floor)) {
+        best = {
+          floor,
+          reason: String(item.title || item.short || 'accuracy challenge'),
+          type: type || 'accuracy',
+        };
+      }
+    }
+    return best || { floor: 0, reason: '', type: '' };
+  }
+
+  // Applies the accuracy challenge floor to a race accuracy goal. The floor
+  // wins over the long-race penalty and can raise the goal above the normal
+  // band; the band still caps a goal that is already higher.
+  function accuracyGoalWithFloor(goal, floor, min, max) {
+    const base = Number(goal) || 0;
+    const need = Math.max(0, Math.min(100, Math.round(Number(floor) || 0)));
+    const low = need > 0 ? Math.min(Number(min) || 0, need) : (Number(min) || 0);
+    const high = Math.max(Number(max) || 0, need);
+    return Math.min(high, Math.max(low, Math.max(base, need)));
+  }
+
+  // Daily challenge session-races warning. A "N Session Races" challenge needs
+  // N races in one session. When the session race limit is lower than that,
+  // the session closes before the challenge can complete, so the card names
+  // the gap instead of letting the challenge sit at zero.
+  function sessionChallengeGap(list, raceLimit) {
+    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
+    if (!(limit > 0) || !Array.isArray(list)) return { needed: 0, limit, reason: '' };
+    let best = null;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      const type = String(item.type || '');
+      const text = `${item.short || ''} ${item.title || ''}`;
+      if (type !== 'sessionRaces' && !/session\s+races?/i.test(text)) continue;
+      const goal = Math.floor(Number(item.goal) || 0);
+      if (goal > limit && (!best || goal > best.needed)) {
+        best = { needed: goal, limit, reason: String(item.title || item.short || 'session challenge') };
+      }
+    }
+    return best || { needed: 0, limit, reason: '' };
+  }
+
+  // XP still waiting in the pending daily challenges. The site bootstrap gives
+  // each challenge its reward; a list without rewards adds nothing.
+  function challengeRewardLeft(list) {
+    if (!Array.isArray(list)) return 0;
+    let total = 0;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      total += Math.max(0, Math.round(Number(item.reward) || 0));
+    }
+    return total;
   }
 
   // How long the rest of the goal should take at the pace of the last hour.
