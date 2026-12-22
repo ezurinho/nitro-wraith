@@ -6250,16 +6250,27 @@ All of this only aims at believable statistics. It is your call and your risk.
       // Trouble-key heat for this race: presses and misses per expected key.
       keyCounts: Object.keys(session.keyCounts || {}).length ? { ...session.keyCounts } : null,
       missKeys: Object.keys(session.missKeys || {}).length ? { ...session.missKeys } : null,
+      // Race key: the start clock of this race. Result packets carry the same key so a
+      // late packet fills its own row and a pending one never lands on the next race.
+      startedAt: Number(session.startedAt) || 0,
+      siteStartStamp: Number(session.siteStartStamp) || 0,
       at: Date.now(),
     });
 
     // The race result and the official WPM can arrive before the race itself:
     // they are attached here, once the row that receives them exists. Both come
-    // from the module that stores them, in one step.
-    const pending = takePendingResult();
+    // from the module that stores them, in one step, and only when they belong to
+    // this race.
+    const pending = takePendingResult(Number(session.startedAt) || 0);
     if (pending.result) {
+      const row = raceHistory[raceHistory.length - 1];
       const result = pending.result;
-      Object.assign(raceHistory[raceHistory.length - 1], result);
+      // Field by field, just the gap: a zero in a later packet cannot erase what
+      // the first one already wrote.
+      if (result.place && !row.place) row.place = result.place;
+      if (result.cash && !row.cash) row.cash = result.cash;
+      if (result.xp && !row.xp) row.xp = result.xp;
+      if (result.source && !row.source) row.source = result.source;
       if (result.cash) todayBump({ cash: result.cash });
       if (result.xp) {
         noteSessionXp(result.xp);
@@ -12267,6 +12278,7 @@ function dayCurveAt(at = Date.now()) {
   // One line a minute while the account has not answered; the race loop keeps
   // polling but never starts a race without a target.
   let startBlockLoggedAt = 0;
+  let finishedScreenLoggedAt = 0;
 
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
@@ -13570,6 +13582,9 @@ function dayCurveAt(at = Date.now()) {
     let lastIndex = -1;
     let lastProgressAt = Date.now();
     let lockWaitAt = 0;
+    let finishedContent = null;
+    let finishedAt = 0;
+    let closedContent = null;
 
     while (!session.stopped && Date.now() < deadline) {
       await waitWhilePaused();
@@ -13600,7 +13615,6 @@ function dayCurveAt(at = Date.now()) {
         await preciseSleep(CONFIG.pollMs);
         continue;
       }
-      if (index >= content.length) return true;
 
       if (index > lastIndex) {
         lastIndex = index;
@@ -13642,6 +13656,39 @@ function dayCurveAt(at = Date.now()) {
         continue;
       }
       lockWaitAt = 0;
+
+      // An app already at the end of its lesson is a finished race (the results
+      // screen still mounted or another copy typed it), not a race waiting for
+      // keys. Returning true here skipped the session init and entered the loop
+      // with stale state. Wait briefly for a remount; if the screen stays
+      // finished, close it through finishRace (which presses Race Again) and
+      // keep waiting for the new race to initialize the session.
+      if (index >= content.length) {
+        if (closedContent === content) return false;
+        if (finishedContent !== content) {
+          finishedContent = content;
+          finishedAt = Date.now();
+          if (Date.now() - finishedScreenLoggedAt > 30000) {
+            finishedScreenLoggedAt = Date.now();
+            log('The race screen is already finished; waiting for a new race.');
+          }
+        }
+        if (Date.now() - finishedAt < CONFIG.remountGraceMs) {
+          await preciseSleep(CONFIG.pollMs);
+          continue;
+        }
+        closedContent = content;
+        finishedContent = null;
+        finishedAt = 0;
+        if (!(await finishRace(app))) return false;
+        resetRaceState();
+        lastIndex = -1;
+        previousAttemptAt = 0;
+        continue;
+      }
+      finishedContent = null;
+      finishedAt = 0;
+      closedContent = null;
 
       const attemptAt = Date.now();
 
@@ -14003,12 +14050,14 @@ function dayCurveAt(at = Date.now()) {
   let resultServerObj = null;      // the `server` the listener is subscribed to
   let resultServerHandler = null;
   let pendingResult = null;
+  let pendingResultKey = 0;
   // The name of the event that publishes the game. If a version renames it, it is changed here
   // and the registration and deletion of the listener are covered.
   const RESULT_EVENT = 'update';
   // WPM from the finish packet waiting for a row (arrives before `recordRace`) and race key already sampled,
   // so that repeated updates do not rewrite it.
   let pendingServerWpm = null;
+  let pendingServerWpmKey = 0;
   let serverWpmKey = '';
 
   const ordinal = (value) => {
@@ -14050,6 +14099,87 @@ function dayCurveAt(at = Date.now()) {
     return { cash, xp };
   }
 
+  // A result packet belongs to one race: the start clock of the race that produced it.
+  // The row stores that same key, so a late packet fills its own row instead of sticking to
+  // the next one, and a pending packet is only delivered to the row with its key.
+  function raceKeyNow() {
+    return Number(session.startedAt) || 0;
+  }
+
+  function findRaceRow(key) {
+    const wanted = Number(key) || 0;
+    if (!wanted) return null;
+    for (let i = raceHistory.length - 1; i >= 0; i--) {
+      const row = raceHistory[i];
+      if (!row) continue;
+      if (Number(row.startedAt) === wanted || Number(row.siteStartStamp) === wanted) return row;
+    }
+    return null;
+  }
+
+  // A row recorded through the estimate fallback has no site clock: its `startedAt`
+  // is the engine estimate, close to the site's start clock. Match a packet's clock
+  // against that estimate so a late packet still finds its own row.
+  const PACKET_CLOCK_TOLERANCE_MS = 2000;
+  function findRaceRowNear(key, tolerance = PACKET_CLOCK_TOLERANCE_MS) {
+    const wanted = Number(key) || 0;
+    if (!wanted) return null;
+    let best = null;
+    let bestDelta = Infinity;
+    for (let i = raceHistory.length - 1; i >= 0; i--) {
+      const row = raceHistory[i];
+      const started = Number(row && row.startedAt) || 0;
+      if (!started) continue;
+      const delta = Math.abs(started - wanted);
+      if (delta <= tolerance && delta < bestDelta) {
+        best = row;
+        bestDelta = delta;
+      }
+    }
+    return best;
+  }
+
+  // The packet carries the site start clock of its race. Resolve it against the
+  // current race and the rows already in history so a late packet from an earlier
+  // race fills its own row instead of the race in progress, even when the current
+  // race started through the estimate fallback (no sampled site clock).
+  function resolvePacketRaceKey(packetStart, completeStamp = 0) {
+    const start = Number(packetStart) || 0;
+    const current = raceKeyNow();
+    if (!(start > 0)) return current;
+    const currentSite = Number(session.siteStartStamp) || 0;
+    if (currentSite > 0) return start === currentSite ? current : start;
+    if (findRaceRow(start)) return start;
+    const near = findRaceRowNear(start);
+    if (near) return Number(near.startedAt) || start;
+    // A real finish clock older than the current race start belongs to an earlier
+    // race whose row is gone: keep its own key so it cannot land on the current one.
+    const finishedAt = Number(completeStamp) || 0;
+    if (finishedAt > 1e12 && finishedAt < current) return start;
+    return current;
+  }
+
+  // Field by field, just the gap: a zero in a later packet cannot erase what the first one
+  // already wrote.
+  function mergeResultFields(target, result) {
+    if (!target || !result) return target;
+    if (result.place && !target.place) target.place = result.place;
+    if (result.cash && !target.cash) target.cash = result.cash;
+    if (result.xp && !target.xp) target.xp = result.xp;
+    if (result.source && !target.source) target.source = result.source;
+    return target;
+  }
+
+  function queuePendingResult(result, key) {
+    const wanted = Number(key) || 0;
+    if (pendingResult && pendingResultKey === wanted) {
+      mergeResultFields(pendingResult, result);
+      return;
+    }
+    pendingResult = { ...result };
+    pendingResultKey = wanted;
+  }
+
   // It is saved in the last race in the history (and from there to the daily summary). If
   // the notice arrives before recordRace notes it, it is pending. The packet that arrived
   // before its row and the server's WPM key point to a specific race. Whoever deletes that
@@ -14061,15 +14191,24 @@ function dayCurveAt(at = Date.now()) {
   }
 
   // The opposite: deliver to the row that already exists what arrived before it. The history
-  // receives the two pieces together and does not touch the state of the module.
-  function takePendingResult() {
-    const packet = { result: pendingResult, wpm: pendingServerWpm };
+  // receives the two pieces together and does not touch the state of the module. With a key,
+  // only the packet of that race is delivered; anything else is stale and dropped.
+  function takePendingResult(key = null) {
+    const wanted = key === null ? null : Number(key) || 0;
+    const resultMatch = wanted === null || pendingResultKey === wanted;
+    const wpmMatch = wanted === null || pendingServerWpmKey === wanted;
+    const packet = {
+      result: resultMatch ? pendingResult : null,
+      wpm: wpmMatch ? pendingServerWpm : null,
+    };
     pendingResult = null;
+    pendingResultKey = 0;
     pendingServerWpm = null;
+    pendingServerWpmKey = 0;
     return packet;
   }
 
-  function applyRaceResult(result, source) {
+  function applyRaceResult(result, source, raceKey = raceKeyNow()) {
     if (!result || (!result.place && !result.cash && !result.xp)) return;
 
     // The server publishes the result with the user already updated: forcing the next read
@@ -14077,10 +14216,16 @@ function dayCurveAt(at = Date.now()) {
     invalidateChallengeProgress();
 
     result.source = source;
-    const last = raceHistory[raceHistory.length - 1];
-
-    if (!last || Date.now() - (last.at || 0) > 20000) {
-      pendingResult = result;
+    const key = Number(raceKey) || 0;
+    let row = findRaceRow(key);
+    // Rows saved before the race key existed (or a debug call without a clock) still match
+    // the last row while it is fresh.
+    if (!row && !key) {
+      const last = raceHistory[raceHistory.length - 1];
+      if (last && Date.now() - (last.at || 0) <= 20000) row = last;
+    }
+    if (!row) {
+      queuePendingResult(result, key);
       return;
     }
     // A subsequent packet from the server may bring the missing reward (the position usually
@@ -14088,20 +14233,20 @@ function dayCurveAt(at = Date.now()) {
     // remained at $0 forever; Now the gap is completed, without adding back what was already
     // there.
     const fillsGap = Boolean(
-      (result.place && !last.place) || (result.cash && !last.cash) || (result.xp && !last.xp),
+      (result.place && !row.place) || (result.cash && !row.cash) || (result.xp && !row.xp),
     );
-    if ((last.place || last.cash || last.xp) && !fillsGap) return;
+    if ((row.place || row.cash || row.xp) && !fillsGap) return;
 
-    const addedCash = result.cash && !last.cash ? result.cash : 0;
-    const addedXp = result.xp && !last.xp ? result.xp : 0;
+    const addedCash = result.cash && !row.cash ? result.cash : 0;
+    const addedXp = result.xp && !row.xp ? result.xp : 0;
 
-    // Field by field, just the gap: `Object.assign(last, result)` also copied the zeros and the
+    // Field by field, just the gap: `Object.assign(row, result)` also copied the zeros and the
     // `source` of the new packet, and a second notice without a reward deleted the money that
     // the first had already written.
-    if (result.place && !last.place) last.place = result.place;
-    if (result.cash && !last.cash) last.cash = result.cash;
-    if (result.xp && !last.xp) last.xp = result.xp;
-    if (source && !last.source) last.source = source;
+    if (result.place && !row.place) row.place = result.place;
+    if (result.cash && !row.cash) row.cash = result.cash;
+    if (result.xp && !row.xp) row.xp = result.xp;
+    if (source && !row.source) row.source = source;
     const storedHistory = saveJsonList(KEYS.history, raceHistory);
     if (storedHistory) raceHistory = storedHistory;
 
@@ -14464,34 +14609,40 @@ function dayCurveAt(at = Date.now()) {
     return false;
   }
 
-  function applyServerWpm(value, key = '', accuracy = null, progress = null) {
+  function applyServerWpm(value, key = '', accuracy = null, progress = null, raceKey = raceKeyNow()) {
     if (!Number.isFinite(value) || value <= 0) return false;
     if (key && key === serverWpmKey) return false;
     if (key) serverWpmKey = key;
 
-    const last = raceHistory[raceHistory.length - 1];
-    // Without a recent row the packet goes ahead of the race and waits for `recordRace` to
-    // create its own. But if the row is already led by the official, the packet is a repeat
-    // or a remainder of the previous one: saving it as pending would apply it to the next race,
-    // which is not yours.
-    if (!last || Date.now() - (last.at || 0) > 20000) {
+    const wanted = Number(raceKey) || 0;
+    let row = findRaceRow(wanted);
+    if (!row && !wanted) {
+      const last = raceHistory[raceHistory.length - 1];
+      if (last && Date.now() - (last.at || 0) <= 20000) row = last;
+    }
+    // Without a row the packet goes ahead of the race and waits for `recordRace` to
+    // create its own. It is keyed to its race so a late or repeated packet cannot be
+    // stamped on the next race. If the row is already led by the official, the packet is
+    // a repeat or a remainder of the previous one: it is dropped.
+    if (!row) {
       pendingServerWpm = value;
+      pendingServerWpmKey = wanted;
       return false;
     }
-    if (last.serverWpm) return false;
+    if (row.serverWpm) return false;
 
-    stampServerWpm(last, value, accuracy, progress);
+    stampServerWpm(row, value, accuracy, progress);
 
     // The pace calibration closed with the model's WPM, which can go several points above the
     // set. If the official arrives for that same race and the trim is still the one that left
     // the correction, it is recalculated from its base: it replaces the model correction, it
     // does not stack it.
-    if (session.trimAt && session.trimAt === last.at
+    if (session.trimAt && session.trimAt === row.at
       && Number.isFinite(Number(session.trimBase))
       && Math.abs(session.trim - Number(session.trimApplied)) < 1e-6) {
       const savedTarget = Number(session.trimTarget);
       const next = trimFor(
-        last.serverWpm,
+        row.serverWpm,
         Number(session.trimBase),
         Number.isFinite(savedTarget) && savedTarget > 0 ? savedTarget : raceWpm(),
       );
@@ -14499,7 +14650,7 @@ function dayCurveAt(at = Date.now()) {
       if (Math.abs(next - session.trim) >= 0.002) {
         session.trim = next;
         disk.set(KEYS.trim, String(next));
-        log(`Pace trim x${Math.round(next * 100)}% from the official WPM (${last.serverWpm}).`);
+        log(`Pace trim x${Math.round(next * 100)}% from the official WPM (${row.serverWpm}).`);
         updatePanel();
       }
       saveCounters();
@@ -14562,17 +14713,23 @@ function dayCurveAt(at = Date.now()) {
       || null;
     if (!userId) return;
 
+    const server = found.server;
     const handler = (event) => {
       const currentUserId = (found.props && found.props.user && found.props.user.userID)
         || (siteUser() && siteUser().userID)
         || null;
       if (currentUserId && String(currentUserId) !== String(userId)) {
+        // Unsubscribe from the server this handler was attached to, not from the global
+        // reference: the game may have replaced it, and removing from the new server was a
+        // no-op that left this handler alive and cleared the state of the new one.
         try {
-          if (typeof resultServerObj.off === 'function') resultServerObj.off(RESULT_EVENT, handler);
-          else if (typeof resultServerObj.removeListener === 'function') resultServerObj.removeListener(RESULT_EVENT, handler);
+          if (typeof server.off === 'function') server.off(RESULT_EVENT, handler);
+          else if (typeof server.removeListener === 'function') server.removeListener(RESULT_EVENT, handler);
         } catch { /* server already closed by the game */ }
-        resultServerObj = null;
-        resultServerHandler = null;
+        if (resultServerObj === server) {
+          resultServerObj = null;
+          resultServerHandler = null;
+        }
         return;
       }
       const racers = event && event.racers;
@@ -14595,6 +14752,11 @@ function dayCurveAt(at = Date.now()) {
       // accuracy of the game with its exact formula, based on the fields that `progress`
       // brings. It is compared with ours to measure the deviation.
       const progress = me.progress || {};
+      // The packet carries the site start clock of its race. Resolve it against the
+      // current race and the history rows so a late packet from an earlier race fills
+      // its own row instead of the race in progress.
+      const packetStart = Number(progress.startStamp ?? progress.startedAt ?? progress.startTime ?? progress.start) || 0;
+      const raceKey = resolvePacketRaceKey(packetStart, stamp);
       const gameTyped = Number(progress.typed);
       const gameSkipped = Number(progress.skipped) || 0;
       const gameErrors = Number(progress.errors) || 0;
@@ -14624,19 +14786,19 @@ function dayCurveAt(at = Date.now()) {
         ? clamp((1 - gameErrors / gameBasis) * 100, 0, 100)
         : null;
       if (officialWpm !== null) {
-        applyServerWpm(officialWpm, sampleKey, gameAccuracy, progress);
+        applyServerWpm(officialWpm, sampleKey, gameAccuracy, progress, raceKey);
       } else if (!serverWpmWarned) {
         serverWpmWarned = true;
         log(`Server WPM: progress has no start clock (${Object.keys(progress).join(', ') || 'empty'}).`);
       }
 
       const reward = raceReward(me);
-      applyRaceResult({ place, cash: reward.cash, xp: reward.xp }, 'server');
+      applyRaceResult({ place, cash: reward.cash, xp: reward.xp }, 'server', raceKey);
     };
 
     try {
-      found.server.on(RESULT_EVENT, handler);
-      resultServerObj = found.server;
+      server.on(RESULT_EVENT, handler);
+      resultServerObj = server;
       resultServerHandler = handler;
     } catch {
       /* another game version: retried on the next race */
