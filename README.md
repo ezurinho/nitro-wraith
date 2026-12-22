@@ -51,13 +51,15 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 
 ## Run from source
 
+Node.js 22 or newer is required (`engines` in `package.json`).
+
 ```bash
 npm ci
 npm run build
 npm run check
 ```
 
-`npm run build` writes `nitro-wraith.user.js`. `npm run check` runs the English and release checks, the unit suite and the live harness; it needs a local Chrome or Chromium. `npm run test:unit` runs only the unit suite.
+`npm run build` writes `nitro-wraith.user.js`. `npm run check` runs the English and release checks, the unit suite and the live harness; it needs a local Chrome or Chromium. `npm run test:unit` runs only the unit suite, and `npm run test:coverage` enforces the c8 thresholds in `package.json`.
 
 ## What it does not do
 
