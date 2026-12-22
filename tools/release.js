@@ -314,4 +314,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { tidy, keepSubject, requestedVersion };
+module.exports = { tidy, keepSubject, requestedVersion, bumpPatch, compareVersions };
