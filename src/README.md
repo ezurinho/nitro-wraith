@@ -39,6 +39,7 @@ listed in `tools/build.js`:
 | `80a2-panel-state.js` | Collapse, foot mode and public wraith state |
 | `80b1-panel-season.js` | Season page parser and tracker |
 | `80b2-panel-live.js` | Race focus, live numbers, rhythm and clock |
+| `80b3-panel-league.js` | Weekly league tracker, snapshot and page fallback |
 | `80c0-panel-limits.js` | Session limits and previous session row |
 | `80c1-panel-update.js` | `updatePanelImpl` refresh path |
 | `80c2-panel-xp.js` | XP tables, accuracy tiers and history chart |

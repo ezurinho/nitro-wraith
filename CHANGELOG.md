@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.38.0 — 2026-12-22
+
+- Weekly league tracker: the LOG view has a new League card that shows your league name and tier, your place, the promotion or demotion zone, the XP gap to the next rank, your XP per race, a race estimate and when the week ends. It reads the Nitro Type league activity feed when the tab is on nitrotype.com, keeps the last snapshot in `autoTyperLeague`, and falls back to the `/leagues` page rows when the feed is not ready. A `refresh` button reads it again, an `open` button goes to the league page, and the garage panel adds a `league` row with your place and zone (`src/80b3-panel-league.js`). The card stays hidden until there is a snapshot, so a fresh panel looks the same.
+- Daily-challenge nitro rest: auto nitro now rests while a pending daily challenge needs races or wins without nitro, and it turns back on when that challenge is done. A pending `nitros` challenge is served first, so the two goals do not fight. The challenges card header adds `· no nitro` and the tooltip names the challenge that holds nitro back (`nitroChallengeRest` in `src/36-queue-policy.js`, `nitroRestNow` in `src/60-pacing.js`). The TUNE switch `nitro rest` in `CONFIG.challenges.nitroRest` turns this off.
+- Tests: `tests/unit/league.test.js` (8 checks: tier rules, gap and race math, zones, ties and self match, empty and junk input, end and alert text, `/leagues` parser, shipped wiring and version markers) and `tests/unit/nitro-rest.test.js` (5 checks: pending no-nitro challenge, finished and disabled states, `nitros` first, header text, shipped wiring and version markers).
+
 ## 8.37.3 — 2026-12-22
 
 - Verify update SHA-256 and fix release assets and test version pins.

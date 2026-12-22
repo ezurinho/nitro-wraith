@@ -50,6 +50,7 @@ const MODULES = [
   '80a2-panel-state.js',
   '80b1-panel-season.js',
   '80b2-panel-live.js',
+  '80b3-panel-league.js',
   '80c0-panel-limits.js',
   '80c1-panel-update.js',
   '80c2-panel-xp.js',

@@ -457,6 +457,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="nextRow" hidden><span>next</span><b data-f="next">—</b></div>
             <div class="r" data-f="boxRow"><span>mystery box</span><b data-f="box">—</b></div>
             <div class="r" data-f="challengeRow" hidden><span>challenges</span><b data-f="challenges">—</b></div>
+            <div class="r" data-f="leagueRow" hidden><span>league</span><b data-f="league" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="dayRow" hidden><span>races</span><b data-f="dayRaces">—</b></div>
             <div class="r" data-f="goalRow" hidden><span>today</span><button class="theme" type="button" data-f="goal" aria-live="polite" aria-label="Daily race goal. Activate to cycle: off, 5, 10, 15, 20, 25.">—</button></div>

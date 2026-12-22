@@ -361,11 +361,36 @@
   // Header of the Daily Challenges card. A pending sticker challenge adds the
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable.
-  function challengeHeaderText(done, total, boostLeft) {
+  function challengeHeaderText(done, total, boostLeft, nitroRest = false) {
     const finished = goalCount(done);
     const count = goalCount(total);
     const left = goalCount(boostLeft);
-    return left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+    const base = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+    return nitroRest ? `${base} · no nitro` : base;
+  }
+
+  // Daily challenge nitro rest. Some daily challenges ask for wins or races
+  // without nitro; using nitro in every race keeps those at zero. When one of
+  // those challenges is pending, auto nitro rests until it completes. A
+  // pending "use nitro" challenge goes first: only nitro moves it forward.
+  function nitroChallengeRest(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { rest: false, reason: '', type: '' };
+    const pending = list.filter((item) => item
+      && Number(item.goal) > 0 && Number(item.progress) < Number(item.goal));
+    if (!pending.length) return { rest: false, reason: '', type: '' };
+    const typeOf = (item) => String(item.type || '');
+    const textOf = (item) => `${item.short || ''} ${item.title || ''}`;
+    if (pending.some((item) => typeOf(item) === 'nitros')) {
+      return { rest: false, reason: '', type: 'nitros' };
+    }
+    const noNitro = pending.find((item) => /WithoutNitro/i.test(typeOf(item))
+      || /without\s+nitro/i.test(textOf(item)));
+    if (!noNitro) return { rest: false, reason: '', type: '' };
+    return {
+      rest: true,
+      reason: String(noNitro.title || noNitro.short || 'no nitro challenge'),
+      type: typeOf(noNitro) || 'withoutNitro',
+    };
   }
 
   // How long the rest of the goal should take at the pace of the last hour.

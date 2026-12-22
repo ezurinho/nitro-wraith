@@ -572,14 +572,29 @@
     return best;
   }
 
+  // Daily challenge switch: while a pending challenge needs races without
+  // nitro, auto nitro rests. The preview also hides, because Enter would not
+  // jump there.
+  function nitroRestNow() {
+    if (CONFIG.challenges.nitroRest === false) return { rest: false, reason: '', type: '' };
+    try {
+      if (typeof challengeProgressAll !== 'function') return { rest: false, reason: '', type: '' };
+      return nitroChallengeRest(challengeProgressAll(), true);
+    } catch {
+      return { rest: false, reason: '', type: '' };
+    }
+  }
+
   function shouldUseNitro(content, index) {
     const target = nitroTarget(content, index);
     const canTry = !session.nitroDone && session.nitroTries < 3;
+    const rest = canTry && CONFIG.useNitro ? nitroRestNow() : { rest: false };
+    const allowed = CONFIG.useNitro && !rest.rest;
 
     // The preview is calculated even if the switch is off: so TUNE can tell what it would skip
     // if it is turned on. It turns off when the nitro is already spent or when the attempts are
     // exhausted, so as not to announce a jump that is not going to happen.
-    if (canTry && target >= 0) {
+    if (canTry && !rest.rest && target >= 0) {
       const length = wordContext(content, target).length;
       const word = content.slice(target, target + length);
       nitroPreview = word ? { index: target, word, chars: length } : null;
@@ -587,7 +602,7 @@
       nitroPreview = null;
     }
 
-    if (!CONFIG.useNitro || !canTry) return false;
+    if (!allowed || !canTry) return false;
     if (index <= 0) return false;
     return target >= 0 && index === target;
   }

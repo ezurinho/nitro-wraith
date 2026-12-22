@@ -665,6 +665,28 @@
                 </div>
                 <div class="log-list" data-field="weekList"></div>
               </div>
+              <div class="league-wrap" data-field="leagueWrap" hidden>
+                <div class="log-sec-h">League</div>
+                <div class="card league-card">
+                  <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 12v5M8 21h8"/></svg></span>
+                  <div class="card-h"><span class="card-t">Weekly league</span><span class="card-s" data-field="leagueTag">—</span></div>
+                  <div class="league-name" data-field="leagueName">League</div>
+                  <div class="rows" data-field="leagueRows">
+                    <div class="row" data-field="leaguePlaceRow" title="Place in the weekly league"><span>place</span><b data-field="leaguePlace">—</b></div>
+                    <div class="row" data-field="leagueZoneRow" title="Promotion, safe or demotion zone"><span>zone</span><b data-field="leagueZone">—</b></div>
+                    <div class="row" data-field="leagueGapRow" title="XP left to the promotion line, or the lead over the first chaser"><span>gap</span><b data-field="leagueGap">—</b></div>
+                    <div class="row" title="XP earned this league week"><span>xp</span><b data-field="leagueXp">—</b></div>
+                    <div class="row" title="Races played this league week"><span>races</span><b data-field="leagueRaces">—</b></div>
+                    <div class="row" data-field="leagueEndsRow" title="Time left before the league week closes"><span>ends</span><b data-field="leagueEnds">—</b></div>
+                  </div>
+                  <div class="league-alert" data-field="leagueAlert" role="status" style="display:none"></div>
+                  <div class="league-actions">
+                    <button class="act" type="button" data-field="leagueRefresh" title="Read the weekly league now">refresh</button>
+                    <button class="act" type="button" data-field="leagueOpen" title="Open Nitro Type's Leagues page">open leagues</button>
+                  </div>
+                  <div class="cfg-note" data-field="leagueNote">—</div>
+                </div>
+              </div>
               <div class="log-sec-h">Rewards</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
