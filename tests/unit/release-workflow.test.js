@@ -14,7 +14,7 @@ const verifyWorkflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', '
 const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
-const { latestEntry } = require(path.join(ROOT, 'tools', 'readme.js'));
+const { latestEntry, render } = require(path.join(ROOT, 'tools', 'readme.js'));
 const { tidy, keepSubject, requestedVersion, bumpPatch, compareVersions } = require(path.join(ROOT, 'tools', 'release.js'));
 
 test('CI audits the shipped dependencies', () => {
@@ -340,6 +340,22 @@ test('compareVersions orders numeric components, not strings', () => {
   assert.equal(compareVersions('8.9.0', '8.10.0'), -1);
   assert.equal(compareVersions('9.0.0', '8.99.99'), 1);
   assert.equal(compareVersions('8.36.10', '8.36.9'), 1);
+});
+
+test('latestEntry fails loudly on a changelog with no dated heading or no bullets', () => {
+  assert.throws(() => latestEntry('# Changelog\n\n## Unreleased\n- draft\n'), /no dated release heading/);
+  assert.throws(() => latestEntry('## 8.36.0 — 2026-12-21\n\nprose only\n'), /has no bullets/);
+});
+
+test('render keeps the requested EOL between every line of the release block', () => {
+  const entry = { version: '8.36.0', date: '2026-12-21', bullets: ['- first', '  wrapped', '- second'] };
+  const lf = render(entry, '\n');
+  const crlf = render(entry, '\r\n');
+  assert.ok(lf.startsWith('<!-- release:start -->\n## Current release\n'));
+  assert.ok(lf.includes('**[8.36.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.36.0)**'));
+  assert.ok(lf.endsWith('\n[Full changelog](CHANGELOG.md)\n<!-- release:end -->'));
+  assert.equal(crlf.replace(/\r\n/g, '').includes('\r'), false);
+  assert.equal(crlf.replace(/\r\n/g, '\n'), lf);
 });
 
 summary('release workflow safety');
