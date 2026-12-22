@@ -36,8 +36,8 @@
       const histCard = shadow.querySelector('.v-stats .hist');
       const card = histCard && histCard.closest ? histCard.closest('.card') : null;
       if (logView && card && card.parentElement !== logView) {
-        const firstCard = logView.querySelector('.card');
-        logView.insertBefore(card, firstCard || null);
+        const anchor = logView.querySelector('[data-log-sec="sessions"]') || logView.querySelector('.card');
+        logView.insertBefore(card, anchor || null);
       }
       panel.logSig = '';
       panel.chSig = '';

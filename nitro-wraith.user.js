@@ -7275,6 +7275,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     const noted = () => {
       setConfigNote(`Copied: ${line}`);
       log(`Copied: ${line}`);
+      flashCopied(panel.refs && panel.refs.weekCopy);
     };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -18532,7 +18533,7 @@ function dayCurveAt(at = Date.now()) {
   // Export: to the clipboard and the text box at the same time. If the clipboard
   // is blocked (permission, unfocused document), the text stays selected so you
   // can copy it by hand.
-  function exportConfig() {
+  function exportConfig(button) {
     const text = JSON.stringify(configSnapshot(), null, 1);
     const box = panel.refs && panel.refs.cfgText;
 
@@ -18543,11 +18544,17 @@ function dayCurveAt(at = Date.now()) {
       } catch { /* selection unavailable */ }
     }
 
-    const manual = () => setConfigNote('Clipboard blocked: the config is in the box, copy it by hand.');
+    const manual = () => {
+      setConfigNote('Clipboard blocked: the config is in the box, copy it by hand.');
+      flashCopied(button, false);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text)
-          .then(() => setConfigNote('Config copied to the clipboard.'))
+          .then(() => {
+            setConfigNote('Config copied to the clipboard.');
+            flashCopied(button);
+          })
           .catch(manual);
       } else {
         manual();
@@ -19049,7 +19056,7 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  function exportDiagnostics() {
+  function exportDiagnostics(button) {
     const text = JSON.stringify(diagnosticReport(), null, 1);
     const box = panel.refs && panel.refs.cfgText;
 
@@ -19060,11 +19067,17 @@ function dayCurveAt(at = Date.now()) {
       } catch { /* selection unavailable */ }
     }
 
-    const manual = () => setConfigNote(`Diagnostics are in the box (${text.length} chars): copy it by hand.`);
+    const manual = () => {
+      setConfigNote(`Diagnostics are in the box (${text.length} chars): copy it by hand.`);
+      flashCopied(button, false);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text)
-          .then(() => setConfigNote(`Diagnostics copied (${text.length} chars).`))
+          .then(() => {
+            setConfigNote(`Diagnostics copied (${text.length} chars).`);
+            flashCopied(button);
+          })
           .catch(manual);
       } else {
         manual();
@@ -19653,6 +19666,7 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-motion="standard"] .race-line::after,
         .panel[data-motion="standard"] .theme[aria-pressed="true"] i,
         .panel[data-motion="standard"][data-update="new"] .update-card,
+        .panel[data-motion="standard"] .v-stats .hg-live span::before,
         .panel[data-motion="calm"] .head::before,
         .panel[data-motion="calm"] .head .dot::after,
         .panel[data-motion="calm"] .mark svg,
@@ -19660,6 +19674,7 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-motion="calm"] .race-line::after,
         .panel[data-motion="calm"] .theme[aria-pressed="true"] i,
         .panel[data-motion="calm"][data-update="new"] .update-card,
+        .panel[data-motion="calm"] .v-stats .hg-live span::before,
         .panel[data-motion="calm"] .views .card,
         .panel[data-motion="calm"] .views .view { animation: none; }
 
@@ -19861,7 +19876,8 @@ function dayCurveAt(at = Date.now()) {
          */
         .tune-filter { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }
         .tune-search { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .22); transition: border-color .18s ease; }
-        .tune-search:focus-within { border-color: var(--line-strong);  }
+        .tune-search:focus-within { border-color: var(--acc); outline: 2px solid var(--acc); outline-offset: 1px; }
+        .tune-search input:focus-visible { outline: none; }
         .tune-search > svg { flex: none; width: 12px; height: 12px; margin-left: 8px; color: var(--dim-2); }
         .tune-search input { all: unset; flex: 1 1 auto; min-width: 0; padding: 0 5px; font: 600 10px/1 var(--font-ui); color: var(--ink); }
         .tune-search input::placeholder { color: var(--dim-2); }
@@ -19874,15 +19890,19 @@ function dayCurveAt(at = Date.now()) {
         .tune-empty { margin: -2px 1px 10px; padding: 11px 8px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim); }
         .tune-sec-h {
           appearance: none;
+          position: sticky;
+          top: 0;
+          z-index: 2;
           display: flex;
           align-items: baseline;
           flex-wrap: wrap;
           gap: 2px 8px;
           width: 100%;
-          margin: 1px 1px 7px;
-          padding: 3px 0;
+          margin: 0 0 7px;
+          padding: 7px 1px 6px;
           border: 0;
-          background: none;
+          border-bottom: 1px solid var(--line);
+          background: var(--bg-hi);
           color: inherit;
           text-align: left;
           cursor: pointer;
@@ -20185,7 +20205,8 @@ function dayCurveAt(at = Date.now()) {
         .whatif-controls { display: flex; gap: 6px; margin-bottom: 5px; }
         .whatif-field { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; font: 600 9px/1.3 var(--font-ui); color: var(--dim-2); }
         .whatif-field .num { width: 100%; min-width: 0; height: 24px; padding: 0 5px; border: 1px solid var(--line); border-radius: 6px; background: rgba(0, 0, 0, .20); color: var(--ink); font: 600 10px/1 var(--font-mono); }
-        .whatif-field .num:focus { outline: none; border-color: var(--acc); }
+        .whatif-field .num:focus { border-color: var(--acc); }
+        .whatif-field .num:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
         .whatif-out { display: grid; gap: 2px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 7px; background: rgba(0, 0, 0, .16); transition: border-color .16s ease, background-color .16s ease; }
         .whatif-main { display: flex; align-items: baseline; gap: 6px; }
         .whatif-main b { font: 800 15px/1 var(--font-mono); color: var(--acc-2); font-variant-numeric: tabular-nums; }
@@ -20211,7 +20232,8 @@ function dayCurveAt(at = Date.now()) {
         .log-toolbar { display: flex; align-items: center; gap: 7px; margin: 0 1px 9px; }
         .log-search { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; height: 28px;
                       border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .22); }
-        .log-search:focus-within { border-color: var(--line-strong);  }
+        .log-search:focus-within { border-color: var(--acc); outline: 2px solid var(--acc); outline-offset: 1px; }
+        .log-search input:focus-visible { outline: none; }
         .log-search > svg { flex: none; width: 12px; height: 12px; margin-left: 8px; color: var(--dim-2); }
         .log-search input { all: unset; flex: 1 1 auto; min-width: 0; padding: 0 5px;
                            font: 600 10px/1 var(--font-ui); color: var(--ink); }
@@ -20226,6 +20248,9 @@ function dayCurveAt(at = Date.now()) {
                             text-transform: lowercase; color: var(--dim-2); white-space: nowrap; }
         .log-empty { margin: 0 1px 9px; padding: 10px 8px; border: 1px dashed var(--line); border-radius: 8px;
                      text-align: center; font: 500 9.5px/1.4 var(--font-ui); color: var(--dim); }
+        .log-sec-h { display: flex; align-items: center; gap: 7px; margin: 11px 1px 7px; font: 800 9px/1 var(--font-ui); letter-spacing: .16em; text-transform: lowercase; color: var(--acc); }
+        .log-sec-h::before { content: ''; width: 12px; height: 1px; border-radius: 99px; background: var(--acc); }
+        .log-sec-h[data-first="1"] { margin-top: 1px; }
         .log-list { display: grid; gap: 4px; }
         .log-item { display: grid; grid-template-columns: 46px 1fr auto; gap: 7px; align-items: baseline; padding: 4px 6px; border-radius: 7px; background: rgba(255, 255, 255, .022); border: 1px solid rgba(255, 255, 255, .045); font-variant-numeric: tabular-nums; transition: border-color .2s ease, transform .18s ease; }
         .log-item:hover { border-color: var(--line-strong); transform: translateX(1px); }
@@ -20322,10 +20347,11 @@ function dayCurveAt(at = Date.now()) {
         .act:hover { color: var(--acc); background: var(--acc-dim); border-color: var(--line-strong); }
         .act:active { transform: translateY(1px); }
         .act:disabled { opacity: .38; cursor: not-allowed; color: var(--dim-2); background: transparent; border-color: var(--line); }
+        .act[data-copied="1"], .act[data-copied="1"]:hover { color: var(--acc); border-color: var(--acc); background: var(--acc-dim); }
         .act[data-act="report"] { color: var(--ink-warn); border-color: color-mix(in srgb, var(--warn) 26%, transparent); }
         .act[data-act="report"]:hover { color: var(--ink-warn-hi); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
         .cfg-text { display: block; width: 100%; height: 46px; margin-top: 7px; padding: 6px 7px; resize: vertical; color: var(--ink); background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 8px; font: 500 9.5px/1.35 var(--font-mono); }
-        .cfg-text:focus-visible { outline: none; border-color: var(--line-strong);  }
+        .cfg-text:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; border-color: var(--line-strong); }
         .cfg-note { margin-top: 6px; font: 500 9px/1.35 var(--font-ui); color: var(--dim); }
 
         .keys { display: grid; gap: 3px; }
@@ -20493,20 +20519,20 @@ function dayCurveAt(at = Date.now()) {
         .theme:hover { border-color: var(--line-strong); transform: translateY(-1px); }
         .theme:active { transform: translateY(0) scale(.97); }
         .theme:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-        .theme i { display: block; height: 16px; border-radius: 5px;  }
+        .theme i { position: relative; display: block; height: 18px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .08); overflow: hidden; }
+        .theme i::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--sw, #35ea86); }
         .theme span { text-align: center; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: lowercase; color: var(--dim-2); }
         .theme[aria-pressed="true"] { border-color: var(--line-strong); background: var(--acc-dim);  }
         .theme[aria-pressed="true"] span { color: var(--acc); }
         .theme[aria-pressed="true"] i {  }
         /* Samples do not inherit the active theme: each tile shows its own. */
-        .theme i.sw-carbon { background: #0c110e; }
-        .theme i.sw-aurora { background: #071314; }
-        .theme i.sw-sunset { background: #180c0b; }
-        .theme i.sw-ice { background: #080f18; }
-        .theme i.sw-violet { background: #120b1b; }
-        .theme i.sw-rgb {
-          background: #ff5f6d;
-        }
+        .theme i.sw-paper { background: #f7f5ef; --sw: #2f6b4f; }
+        .theme i.sw-carbon { background: #0c110e; --sw: #35ea86; }
+        .theme i.sw-aurora { background: #071314; --sw: #3fe0c5; }
+        .theme i.sw-sunset { background: #180c0b; --sw: #ff9a5c; }
+        .theme i.sw-ice { background: #080f18; --sw: #66e3ff; }
+        .theme i.sw-violet { background: #120b1b; --sw: #c08bff; }
+        .theme i.sw-rgb { background: #ff5f6d; --sw: #b06bff; }
 
         .rgb-lab { display: grid; gap: 7px; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0, 0, 0, .2); }
         .rgb-lab-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -20669,7 +20695,8 @@ function dayCurveAt(at = Date.now()) {
           .views { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px; }
           .foot { display: none; }
           .actions { flex: none; gap: 5px; padding: 0 8px 8px; }
-          .actions .gear { display: none; }
+          .actions .gear,
+          .actions .sess-copy { display: none; }
           .actions .stop { padding-left: 10px; padding-right: 10px; }
         }
 
@@ -20720,6 +20747,12 @@ function dayCurveAt(at = Date.now()) {
           background: color-mix(in srgb, var(--bad) 14%, transparent);
         }
         .v-stats .live-card { border-color: var(--line); }
+        .panel[data-state="running"] .v-stats .live-card { border-color: color-mix(in srgb, var(--acc) 30%, transparent); }
+        .panel[data-state="running"] .v-stats .hg-live span::before {
+          content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 5px;
+          border-radius: 50%; background: var(--acc); vertical-align: 1px;
+          animation: nt-pulse 1.7s ease-in-out infinite;
+        }
         .v-stats .hero { padding: 4px 2px 12px; grid-template-columns: 1fr 1px 1fr; }
         .live-facts {
           display: grid;
@@ -20750,7 +20783,6 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .view-head { display: none; }
         .v-stats .live-card { margin: 0; }
         .v-stats .main { align-items: stretch; }
-        .head .mark { display: none; }
         .head::before, .head .dot::after { display: none; }
         .card > .ghost { display: none; }
 
@@ -20765,6 +20797,7 @@ function dayCurveAt(at = Date.now()) {
           .panel .head::before, .panel .head .dot::after, .panel .mark svg, .panel .livedots i,
           .panel .race-line::after, .panel .theme[aria-pressed="true"] i, .panel .update-card,
           .panel .row.streak-row b, .panel .result-row,
+          .panel .v-stats .hg-live span::before,
           .panel[data-theme="rgb"], .panel[data-theme="rgb"]::after { animation: none !important; }
         }
 
@@ -20909,14 +20942,14 @@ function dayCurveAt(at = Date.now()) {
         .goal-strip[data-done="1"] .goal-note { color: var(--acc-2); }
         /* Best race of the local day: one flat row, direct labels, no colour
          * as the only signal. It is hidden until the day has a race. */
-        .form-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: -3px 2px 9px; }
+        .form-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin: -3px 2px 9px; }
         .form-lines > div:only-child { grid-column: 1 / -1; }
-        .best-line, .target-line, .target-run { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+        .best-line, .target-line, .target-run { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; padding-top: 7px; border-top: 1px solid var(--line); }
         .best-line[hidden], .target-line[hidden], .target-run[hidden] { display: none !important; }
         /* The run is the third line: when the row count is odd it takes the
          * whole width instead of leaving an empty cell beside it. */
         .target-run[data-span="1"] { grid-column: 1 / -1; }
-        .best-k { font: 700 9px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+        .best-k { flex: 0 0 100%; font: 700 9px/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
         .best-line b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
         .target-line b, .target-run b { font: 700 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
         .best-n { font: 500 9.5px/1.2 var(--font-ui); color: var(--dim); }
@@ -20949,6 +20982,10 @@ function dayCurveAt(at = Date.now()) {
         .v-stats .live-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
         .v-stats .live-facts .fact b { font-size: 18px; }
         .v-stats .live-facts .fact span { font-size: 13px; }
+        .v-stats .live-facts .fact b[data-state="racing"] { color: var(--acc); }
+        .v-stats .live-facts .fact b[data-state="paused"],
+        .v-stats .live-facts .fact b[data-state="stopped"] { color: var(--warn); }
+        .v-stats .live-facts .fact b[data-state="break"] { color: var(--info); }
         .v-stats .race-note {
           margin: 6px 2px 2px;
           font: 500 12px/1.4 var(--font-ui);
@@ -20993,8 +21030,7 @@ function dayCurveAt(at = Date.now()) {
 
         /* Copy stats: a small chip on the right of the Live header. It never
          * wraps under the title and stays out of the compact large layout. */
-        .card-h .sess-copy { flex: 0 0 auto; margin-left: auto; padding: 4px 8px; font-size: 9px; }
-        .v-stats .live-card .sess-copy { display: none; }
+        .actions .sess-copy { flex: none; padding: 9px 10px; font-size: 9px; }
 
         /* Dry run row in TUNE: the button and the result line share one row. */
         .dry-row { display: flex; align-items: center; gap: 8px; }
@@ -21048,6 +21084,25 @@ function dayCurveAt(at = Date.now()) {
         .week-recap.consistency-line[data-label="erratic"] { color: var(--warn, var(--amber, var(--muted))); }
         /* 8.26.0: trouble keys line (expected characters missed most). */
         .week-recap.trouble-line { display: block; margin-top: 2px; font-size: 11px; color: var(--amber, var(--muted)); }
+
+        /* Narrow screens: keep the big numbers whole and stack the small stats. */
+        @media (max-width: 330px) {
+          .head .mark { display: none; }
+          .title { font-size: 12.5px; letter-spacing: .05em; }
+          .sub { font-size: 9px; letter-spacing: .02em; }
+          .race-badge { min-width: 36px; padding: 4px 5px; font-size: 11px; }
+          .v-stats .hero-grid { gap: 6px; }
+          .v-stats .hg { padding: 8px 9px 9px; }
+          .v-stats .hg-live b { font-size: 34px; }
+          .v-stats .hg-acc b { font-size: 26px; }
+          .races-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .race-cell { padding: 7px 8px; }
+          .hist-swing { white-space: normal; overflow: visible; }
+          .form-lines { grid-template-columns: 1fr; }
+          .v-stats .live-facts { gap: 6px; }
+          .v-stats .live-facts .fact b { font-size: 16px; }
+          .v-stats .live-facts .fact span { font-size: 11px; }
+        }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -21861,7 +21916,7 @@ function dayCurveAt(at = Date.now()) {
             }).catch(() => { /* the next look recounts */ });
           }
         } else if (chip.dataset.act === 'export') {
-          exportConfig();
+          exportConfig(chip);
         } else if (chip.dataset.act === 'import') {
           importConfig();
         } else if (chip.dataset.act === 'setup-check') {
@@ -21869,7 +21924,7 @@ function dayCurveAt(at = Date.now()) {
         } else if (chip.dataset.act === 'dryRun') {
           runDryRace();
         } else if (chip.dataset.act === 'report') {
-          exportDiagnostics();
+          exportDiagnostics(chip);
         } else if (chip.dataset.act === 'csv') {
           exportSessionsCsv();
         } else if (chip.dataset.act === 'json') {
@@ -23605,6 +23660,24 @@ function dayCurveAt(at = Date.now()) {
     }
   }
 
+  // Short button feedback after a copy: the label says "copied" for a moment
+  // and the accent border marks the button. The old label comes back by itself.
+  const copiedTimers = new WeakMap();
+  function flashCopied(button, ok = true) {
+    if (!button) return;
+    if (!button.dataset.label) button.dataset.label = button.textContent;
+    const timer = copiedTimers.get(button);
+    if (timer) clearTimeout(timer);
+    button.textContent = ok ? 'copied' : 'failed';
+    button.dataset.copied = ok ? '1' : '0';
+    const restore = setTimeout(() => {
+      copiedTimers.delete(button);
+      button.textContent = button.dataset.label || '';
+      delete button.dataset.copied;
+    }, 1400);
+    copiedTimers.set(button, restore);
+  }
+
   function copyLastRecap() {
     const recap = lastRecapInfo();
     const line = recapCopyLine(recap);
@@ -23612,7 +23685,10 @@ function dayCurveAt(at = Date.now()) {
       log('No session recap yet.');
       return false;
     }
-    const noted = () => log(`Copied: ${line}`);
+    const noted = () => {
+      log(`Copied: ${line}`);
+      flashCopied(panel.refs && panel.refs.recapCopy);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
@@ -23651,7 +23727,10 @@ function dayCurveAt(at = Date.now()) {
       log('No measured races in this session yet.');
       return false;
     }
-    const noted = () => log(`Copied: ${line}`);
+    const noted = () => {
+      log(`Copied: ${line}`);
+      flashCopied(panel.refs && panel.refs.sessCopy);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
@@ -24332,6 +24411,9 @@ function dayCurveAt(at = Date.now()) {
       setDisplay(panel.refs.headRaces, true);
     }
     setText(panel.refs.factState, runState);
+    if (panel.refs.factState && panel.refs.factState.dataset.state !== runState) {
+      panel.refs.factState.dataset.state = runState;
+    }
     // The two big numbers pulse when they really change (integer part), which is
     // what you look at during the race. The same painting runs at 4 Hz between full
     // repaints (updateLiveReadout).
@@ -26012,8 +26094,8 @@ function dayCurveAt(at = Date.now()) {
       const histCard = shadow.querySelector('.v-stats .hist');
       const card = histCard && histCard.closest ? histCard.closest('.card') : null;
       if (logView && card && card.parentElement !== logView) {
-        const firstCard = logView.querySelector('.card');
-        logView.insertBefore(card, firstCard || null);
+        const anchor = logView.querySelector('[data-log-sec="sessions"]') || logView.querySelector('.card');
+        logView.insertBefore(card, anchor || null);
       }
       panel.logSig = '';
       panel.chSig = '';
@@ -26234,7 +26316,7 @@ function dayCurveAt(at = Date.now()) {
               <div class="view-head"><span>Live</span><b>race telemetry</b></div>
               <div class="card live-card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17a9 9 0 1 1 18 0"/><path d="M12 13l4-3"/></svg></span>
-                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-s sess-age" data-field="sessAge" hidden title="Session age: time since this run started.">—</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span><button class="act sess-copy" type="button" data-field="sessCopy" title="Copy this session's stats to the clipboard: races, average WPM, accuracy, peak, target, XP and cash">copy stats</button></div>
+                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-s sess-age" data-field="sessAge" hidden title="Session age: time since this run started.">—</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span></div>
                 <div class="focus-strip" data-field="focusStrip" role="group" aria-label="Race focus: pace, accuracy, progress and next action">
                   <span class="focus-state" data-field="focusState">LIVE</span>
                   <b data-field="focusNext">Waiting for the next key.</b>
@@ -26790,6 +26872,8 @@ function dayCurveAt(at = Date.now()) {
                 <span class="log-filter-count" data-field="logCountFiltered" aria-live="polite">all entries</span>
               </div>
               <div class="log-empty" data-field="logEmpty" role="status" hidden></div>
+              <div class="log-sec-h" data-first="1">History</div>
+              <div class="log-sec-h" data-log-sec="sessions">Sessions</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg></span>
                 <div class="card-h"><span class="card-t" data-field="prevLabel">prev</span><span class="card-s">click for the table</span></div>
@@ -26802,6 +26886,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="card-h"><span class="card-t">Closed sessions</span><span class="card-s" data-field="logCount">0</span></div>
                 <div class="log-list" data-field="closedList"></div>
               </div>
+              <div class="log-sec-h">Week</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M10 20V4M16 20v-6M22 20H2"/></svg></span>
                 <div class="card-h"><span class="card-t">Last 7 days</span><span class="card-s" data-field="weekTotal">empty</span></div>
@@ -26824,6 +26909,7 @@ function dayCurveAt(at = Date.now()) {
                 </div>
                 <div class="log-list" data-field="weekList"></div>
               </div>
+              <div class="log-sec-h">Rewards</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
                 <div class="card-h"><span class="card-t">Daily Challenges</span><span class="card-s" data-field="chCount">no data</span></div>
@@ -26852,6 +26938,7 @@ function dayCurveAt(at = Date.now()) {
                   <button class="act" type="button" data-act="achScan" title="Scan the achievements page now and claim the next unclaimed reward">claim now</button>
                 </div>
               </div>
+              <div class="log-sec-h">Calibration</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg></span>
                 <div class="card-h"><span class="card-t">Calibration</span><span class="card-s">account average</span></div>
@@ -26882,6 +26969,7 @@ function dayCurveAt(at = Date.now()) {
                 <div class="today-row row" data-field="liveSpreadRow" style="display:none" title="Latest block of 10+ races: model Δ spread (sd); above 0.10 pts means the block is too scattered"><span>spread</span><b data-field="liveSpread">—</b></div>
                 <div class="log-list" data-field="liveList"></div>
               </div>
+              <div class="log-sec-h">Today</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8h12M6 12h12M6 16h8"/></svg></span>
                 <div class="card-h"><span class="card-t">Today</span><span class="card-s">resets at midnight</span></div>
@@ -26968,6 +27056,7 @@ function dayCurveAt(at = Date.now()) {
         </div>
         <div class="actions">
           <button class="toggle" type="button">Pause</button>
+          <button class="act sess-copy" type="button" data-field="sessCopy" title="Copy this session's stats to the clipboard: races, average WPM, accuracy, peak, target, XP and cash" aria-label="Copy session stats">copy</button>
           <button class="gear" type="button" data-open="0" title="Settings: pace profile, switches, session limit and export/import of the config">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
           </button>
@@ -27848,9 +27937,12 @@ function garagePanelHtml(panelTheme) {
           .p[data-armed="1"] .dot { background: var(--acc); }
           .p[data-armed="0"] .dot { background: var(--warn); }
 
-          .t { display: block; font-weight: 800; font-size: 15px; line-height: 1.15;
+          .h > span:nth-child(2) { min-width: 0; flex: 1 1 auto; }
+          .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+               font-weight: 800; font-size: 15px; line-height: 1.15;
                letter-spacing: .13em; text-transform: uppercase; color: var(--ink); }
-          .s { display: block; margin-top: 4px; font-weight: 600; font-size: 11px;
+          .s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+               margin-top: 4px; font-weight: 600; font-size: 11px;
                line-height: 1; letter-spacing: .13em; text-transform: uppercase;
                color: var(--dim-2); }
 
@@ -27967,6 +28059,14 @@ function garagePanelHtml(panelTheme) {
           .r[hidden] { display: none; }
           .r b[data-warn="1"] { color: var(--warn); }
           .r b[data-warn="2"] { color: var(--bad); }
+          /* Group starts: a stronger rule separates queue, rewards, today and panel. */
+          .r[data-f="boxRow"], .r[data-f="dayRow"], .r[data-f="themeRow"] {
+            margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong);
+          }
+          .r[data-f="dayRow"][hidden] + .r[data-f="goalRow"]:not([hidden]),
+          .r[data-f="goalRow"][hidden] + .r[data-f="budgetRow"]:not([hidden]) {
+            margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong);
+          }
           /* Setup health is a status row, not a command: the score names the
              first failed fact in the title and uses text as well as color. */
           .setup-row { border-top: 1px solid var(--line-strong); }
@@ -28054,7 +28154,7 @@ function garagePanelHtml(panelTheme) {
           .why[hidden] { display: none; }
 
           .acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 11px 14px 12px; }
-          .act { flex: 1 1 auto; min-width: 0; padding: 11px 0; text-align: center;
+          .act { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 11px 0; text-align: center;
                  border-radius: 9px; cursor: pointer;
                  font: 800 11.5px/1 var(--font-ui);
                  letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
@@ -28062,7 +28162,8 @@ function garagePanelHtml(panelTheme) {
                  border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent);
                  transition: filter .15s ease, transform .1s ease; }
           .act:hover:not(:disabled) { filter: brightness(1.16); }
-          .act.primary { flex-basis: 100%; border-color: color-mix(in srgb, var(--acc) 58%, transparent);
+          .act.primary, .act.ghost.primary { flex-basis: 100%; color: var(--ink);
+                         border-color: color-mix(in srgb, var(--acc) 58%, transparent);
                          background: color-mix(in srgb, var(--acc) 22%, transparent); }
           .act:active:not(:disabled) { transform: translateY(1px); }
           /* Disabled still reads: the button keeps its own color, drops weight
@@ -28084,7 +28185,8 @@ function garagePanelHtml(panelTheme) {
                  border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
           /* "Copy" is a tool, not a race action: it stays compact so it does not
              crowd the two buttons that are actually used. */
-          .act.tool { flex: 0 0 auto; padding: 11px 12px; color: var(--dim); }
+          .act.tool { flex: 0 1 calc(50% - 4px); padding: 11px 12px; color: var(--dim); }
+          .act[data-copied="1"] { color: var(--acc); border-color: var(--acc); background: var(--acc-dim); }
           .made { padding: 6px 14px 11px; text-align: right;
                   font: 600 11px/1.2 var(--font-ui); letter-spacing: .04em; color: var(--dim-2); }
           .p[data-fold="1"] .made,
@@ -28103,9 +28205,18 @@ function garagePanelHtml(panelTheme) {
           }
 
           /* At 300 px the status line no longer fits: it wraps to two lines
-             rather than truncating the sentence. */
+             rather than truncating the sentence. The header drops the mark so
+             the title stays on one line. */
           @media (max-width: 360px) {
+            .h { gap: 8px; padding: 11px 12px 10px; }
+            .h .mark { display: none; }
+            .t { font-size: 13px; letter-spacing: .08em; }
+            .s { font-size: 10px; letter-spacing: .08em; }
+            .gc-copy b { white-space: normal; }
             .gc-copy > span { white-space: normal; }
+            .qhero .qh { padding: 10px 10px 9px; }
+            .qhero b { font-size: 32px; }
+            .qhero span { font-size: 11px; letter-spacing: .06em; }
           }
         </style>
         <div class="p" data-mode="auto" data-theme="${panelTheme}">
@@ -28148,32 +28259,32 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="paceRow" hidden><span>pace</span><b data-f="pace">—</b></div>
             <div class="r" data-f="retryRow" hidden><span>login retry</span><b data-f="loginRetry">—</b></div>
             <div class="r"><span>login</span><b data-f="login">—</b></div>
-            <div class="r"><span>mystery box</span><b data-f="box">—</b></div>
             <div class="r"><span>session</span><b data-f="session">—</b></div>
-            <div class="r" data-f="challengeRow" hidden><span>challenges</span><b data-f="challenges">—</b></div>
-            <div class="r" data-f="nextRow" hidden><span>next</span><b data-f="next">—</b></div>
-            <div class="r"><span>theme</span><button class="theme" type="button" data-f="theme" aria-live="polite" aria-label="Panel theme: ${THEME_LABELS[panelTheme] || panelTheme}. Activate to cycle." title="Click to cycle the panel theme: carbon, aurora, sunset, ice, violet, rgb. The race panel follows it.">${THEME_LABELS[panelTheme] || panelTheme}</button></div>
             <div class="r" data-f="renewedRow" hidden><span>renewed</span><b data-f="renewed">—</b></div>
+            <div class="r" data-f="raceRow"><span>next race</span><b class="race" data-f="race" title="Automatic start: click the value to cancel it (the bot stays armed and offers it again a little later)">—</b></div>
             <div class="r" data-f="waitRow" hidden><span>waiting on</span><b data-f="wait">—</b></div>
             <div class="r" data-f="stopRow" hidden><span data-f="stopLabel">last stop</span><b data-f="lastStop">—</b></div>
             <div class="r" data-f="stopHistoryRow" hidden><span>recent stops</span><b data-f="stopHistory">—</b></div>
-            <div class="r" data-f="raceRow"><span>next race</span><b class="race" data-f="race" title="Automatic start: click the value to cancel it (the bot stays armed and offers it again a little later)">—</b></div>
+            <div class="r" data-f="nextRow" hidden><span>next</span><b data-f="next">—</b></div>
+            <div class="r" data-f="boxRow"><span>mystery box</span><b data-f="box">—</b></div>
+            <div class="r" data-f="challengeRow" hidden><span>challenges</span><b data-f="challenges">—</b></div>
+            <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="dayRow" hidden><span>races</span><b data-f="dayRaces">—</b></div>
             <div class="r" data-f="goalRow" hidden><span>today</span><button class="theme" type="button" data-f="goal" aria-live="polite" aria-label="Daily race goal. Activate to cycle: off, 5, 10, 15, 20, 25.">—</button></div>
             <div class="r" data-f="budgetRow" hidden><span>day left</span><b data-f="dayBudget">—</b></div>
-            <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="alertsRow" hidden><span>alerts</span><b data-f="dayAlerts">—</b></div>
+            <div class="r" data-f="themeRow"><span>theme</span><button class="theme" type="button" data-f="theme" aria-live="polite" aria-label="Panel theme: ${THEME_LABELS[panelTheme] || panelTheme}. Activate to cycle." title="Click to cycle the panel theme: carbon, aurora, sunset, ice, violet, rgb. The race panel follows it.">${THEME_LABELS[panelTheme] || panelTheme}</button></div>
           </div>
           <div class="season" data-f="seasonRow" hidden><b data-f="seasonAlert">—</b></div>
           <div class="why" data-f="whyRow" hidden><b data-f="why">—</b></div>
           <div class="acts">
-            <button class="act ghost" type="button" data-act="afk" data-f="afkBtn" title="AFK farming is off: races only start while this tab is visible. Turn it on to keep the queue running hidden; a frozen tab can still end a race in a DQ.">AFK off</button>
-            <button class="act" type="button" data-act="box">Claim box</button>
             <button class="act ghost" type="button" data-act="race">Race now</button>
-            <button class="act danger" type="button" data-act="stop" title="Stop the bot; mid-race it waits for the current race to end (same as Alt+S)">Stop</button>
             <button class="act ghost" type="button" data-act="resume" title="Clear a stop and start now; with a live race this sends the same Alt+A">Resume</button>
-            <button class="act ghost" type="button" data-act="retry" hidden title="Advance the next sign-in retry without waiting for the countdown">Retry login</button>
+            <button class="act" type="button" data-act="box">Claim box</button>
+            <button class="act ghost" type="button" data-act="afk" data-f="afkBtn" title="AFK farming is off: races only start while this tab is visible. Turn it on to keep the queue running hidden; a frozen tab can still end a race in a DQ.">AFK off</button>
+            <button class="act danger" type="button" data-act="stop" title="Stop the bot; mid-race it waits for the current race to end (same as Alt+S)">Stop</button>
             <button class="act ghost tool" type="button" data-act="diag" title="Copy a diagnostic of the queue: mode, state, active waits, last decision, last failure, today and budgets">Copy</button>
+            <button class="act ghost" type="button" data-act="retry" hidden title="Advance the next sign-in retry without waiting for the countdown">Retry login</button>
             <button class="act update" type="button" data-act="update" data-f="update" hidden title="A newer NITRO WRAITH is available; click to download the userscript">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
@@ -30807,6 +30918,7 @@ function garagePanelHtml(panelTheme) {
         head: root.querySelector('.h'),
         grip: root.querySelector('[data-f="grip"]'),
         panel: root.querySelector('.p'),
+        acts: root.querySelector('.acts'),
         heroWpm: root.querySelector('[data-f="heroWpm"]'),
         heroWpmNote: root.querySelector('[data-f="heroWpmNote"]'),
         heroRaces: root.querySelector('[data-f="heroRaces"]'),
@@ -30928,7 +31040,11 @@ function garagePanelHtml(panelTheme) {
         refs.diagBtn.textContent = 'Copying…';
         const copied = await copyText(report);
         refs.diagBtn.textContent = copied ? 'Copied' : 'In console';
-        setTimeout(() => { refs.diagBtn.textContent = label; }, 1600);
+        refs.diagBtn.dataset.copied = copied ? '1' : '0';
+        setTimeout(() => {
+          refs.diagBtn.textContent = label;
+          delete refs.diagBtn.dataset.copied;
+        }, 1600);
       });
 
       // The box is requested by hand and collected the same way as when the queue
@@ -31876,6 +31992,11 @@ function garagePanelHtml(panelTheme) {
       }
       if (primaryButton && !primaryButton.classList.contains('primary')) {
         primaryButton.classList.add('primary');
+      }
+      // The main action always sits first and takes the full row. Moving it
+      // only when the primary changes keeps the other buttons still.
+      if (primaryButton && qpanel.acts && qpanel.acts.firstElementChild !== primaryButton) {
+        qpanel.acts.insertBefore(primaryButton, qpanel.acts.firstElementChild);
       }
 
       setText(qpanel.race, raceNowText());

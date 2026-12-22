@@ -126,9 +126,12 @@ function garagePanelHtml(panelTheme) {
           .p[data-armed="1"] .dot { background: var(--acc); }
           .p[data-armed="0"] .dot { background: var(--warn); }
 
-          .t { display: block; font-weight: 800; font-size: 15px; line-height: 1.15;
+          .h > span:nth-child(2) { min-width: 0; flex: 1 1 auto; }
+          .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+               font-weight: 800; font-size: 15px; line-height: 1.15;
                letter-spacing: .13em; text-transform: uppercase; color: var(--ink); }
-          .s { display: block; margin-top: 4px; font-weight: 600; font-size: 11px;
+          .s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+               margin-top: 4px; font-weight: 600; font-size: 11px;
                line-height: 1; letter-spacing: .13em; text-transform: uppercase;
                color: var(--dim-2); }
 
@@ -245,6 +248,14 @@ function garagePanelHtml(panelTheme) {
           .r[hidden] { display: none; }
           .r b[data-warn="1"] { color: var(--warn); }
           .r b[data-warn="2"] { color: var(--bad); }
+          /* Group starts: a stronger rule separates queue, rewards, today and panel. */
+          .r[data-f="boxRow"], .r[data-f="dayRow"], .r[data-f="themeRow"] {
+            margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong);
+          }
+          .r[data-f="dayRow"][hidden] + .r[data-f="goalRow"]:not([hidden]),
+          .r[data-f="goalRow"][hidden] + .r[data-f="budgetRow"]:not([hidden]) {
+            margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong);
+          }
           /* Setup health is a status row, not a command: the score names the
              first failed fact in the title and uses text as well as color. */
           .setup-row { border-top: 1px solid var(--line-strong); }
@@ -332,7 +343,7 @@ function garagePanelHtml(panelTheme) {
           .why[hidden] { display: none; }
 
           .acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 11px 14px 12px; }
-          .act { flex: 1 1 auto; min-width: 0; padding: 11px 0; text-align: center;
+          .act { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 11px 0; text-align: center;
                  border-radius: 9px; cursor: pointer;
                  font: 800 11.5px/1 var(--font-ui);
                  letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
@@ -340,7 +351,8 @@ function garagePanelHtml(panelTheme) {
                  border: 1px solid color-mix(in srgb, var(--acc) 34%, transparent);
                  transition: filter .15s ease, transform .1s ease; }
           .act:hover:not(:disabled) { filter: brightness(1.16); }
-          .act.primary { flex-basis: 100%; border-color: color-mix(in srgb, var(--acc) 58%, transparent);
+          .act.primary, .act.ghost.primary { flex-basis: 100%; color: var(--ink);
+                         border-color: color-mix(in srgb, var(--acc) 58%, transparent);
                          background: color-mix(in srgb, var(--acc) 22%, transparent); }
           .act:active:not(:disabled) { transform: translateY(1px); }
           /* Disabled still reads: the button keeps its own color, drops weight
@@ -362,7 +374,8 @@ function garagePanelHtml(panelTheme) {
                  border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
           /* "Copy" is a tool, not a race action: it stays compact so it does not
              crowd the two buttons that are actually used. */
-          .act.tool { flex: 0 0 auto; padding: 11px 12px; color: var(--dim); }
+          .act.tool { flex: 0 1 calc(50% - 4px); padding: 11px 12px; color: var(--dim); }
+          .act[data-copied="1"] { color: var(--acc); border-color: var(--acc); background: var(--acc-dim); }
           .made { padding: 6px 14px 11px; text-align: right;
                   font: 600 11px/1.2 var(--font-ui); letter-spacing: .04em; color: var(--dim-2); }
           .p[data-fold="1"] .made,
@@ -381,9 +394,18 @@ function garagePanelHtml(panelTheme) {
           }
 
           /* At 300 px the status line no longer fits: it wraps to two lines
-             rather than truncating the sentence. */
+             rather than truncating the sentence. The header drops the mark so
+             the title stays on one line. */
           @media (max-width: 360px) {
+            .h { gap: 8px; padding: 11px 12px 10px; }
+            .h .mark { display: none; }
+            .t { font-size: 13px; letter-spacing: .08em; }
+            .s { font-size: 10px; letter-spacing: .08em; }
+            .gc-copy b { white-space: normal; }
             .gc-copy > span { white-space: normal; }
+            .qhero .qh { padding: 10px 10px 9px; }
+            .qhero b { font-size: 32px; }
+            .qhero span { font-size: 11px; letter-spacing: .06em; }
           }
         </style>
         <div class="p" data-mode="auto" data-theme="${panelTheme}">
@@ -426,32 +448,32 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="paceRow" hidden><span>pace</span><b data-f="pace">—</b></div>
             <div class="r" data-f="retryRow" hidden><span>login retry</span><b data-f="loginRetry">—</b></div>
             <div class="r"><span>login</span><b data-f="login">—</b></div>
-            <div class="r"><span>mystery box</span><b data-f="box">—</b></div>
             <div class="r"><span>session</span><b data-f="session">—</b></div>
-            <div class="r" data-f="challengeRow" hidden><span>challenges</span><b data-f="challenges">—</b></div>
-            <div class="r" data-f="nextRow" hidden><span>next</span><b data-f="next">—</b></div>
-            <div class="r"><span>theme</span><button class="theme" type="button" data-f="theme" aria-live="polite" aria-label="Panel theme: ${THEME_LABELS[panelTheme] || panelTheme}. Activate to cycle." title="Click to cycle the panel theme: carbon, aurora, sunset, ice, violet, rgb. The race panel follows it.">${THEME_LABELS[panelTheme] || panelTheme}</button></div>
             <div class="r" data-f="renewedRow" hidden><span>renewed</span><b data-f="renewed">—</b></div>
+            <div class="r" data-f="raceRow"><span>next race</span><b class="race" data-f="race" title="Automatic start: click the value to cancel it (the bot stays armed and offers it again a little later)">—</b></div>
             <div class="r" data-f="waitRow" hidden><span>waiting on</span><b data-f="wait">—</b></div>
             <div class="r" data-f="stopRow" hidden><span data-f="stopLabel">last stop</span><b data-f="lastStop">—</b></div>
             <div class="r" data-f="stopHistoryRow" hidden><span>recent stops</span><b data-f="stopHistory">—</b></div>
-            <div class="r" data-f="raceRow"><span>next race</span><b class="race" data-f="race" title="Automatic start: click the value to cancel it (the bot stays armed and offers it again a little later)">—</b></div>
+            <div class="r" data-f="nextRow" hidden><span>next</span><b data-f="next">—</b></div>
+            <div class="r" data-f="boxRow"><span>mystery box</span><b data-f="box">—</b></div>
+            <div class="r" data-f="challengeRow" hidden><span>challenges</span><b data-f="challenges">—</b></div>
+            <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="dayRow" hidden><span>races</span><b data-f="dayRaces">—</b></div>
             <div class="r" data-f="goalRow" hidden><span>today</span><button class="theme" type="button" data-f="goal" aria-live="polite" aria-label="Daily race goal. Activate to cycle: off, 5, 10, 15, 20, 25.">—</button></div>
             <div class="r" data-f="budgetRow" hidden><span>day left</span><b data-f="dayBudget">—</b></div>
-            <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="alertsRow" hidden><span>alerts</span><b data-f="dayAlerts">—</b></div>
+            <div class="r" data-f="themeRow"><span>theme</span><button class="theme" type="button" data-f="theme" aria-live="polite" aria-label="Panel theme: ${THEME_LABELS[panelTheme] || panelTheme}. Activate to cycle." title="Click to cycle the panel theme: carbon, aurora, sunset, ice, violet, rgb. The race panel follows it.">${THEME_LABELS[panelTheme] || panelTheme}</button></div>
           </div>
           <div class="season" data-f="seasonRow" hidden><b data-f="seasonAlert">—</b></div>
           <div class="why" data-f="whyRow" hidden><b data-f="why">—</b></div>
           <div class="acts">
-            <button class="act ghost" type="button" data-act="afk" data-f="afkBtn" title="AFK farming is off: races only start while this tab is visible. Turn it on to keep the queue running hidden; a frozen tab can still end a race in a DQ.">AFK off</button>
-            <button class="act" type="button" data-act="box">Claim box</button>
             <button class="act ghost" type="button" data-act="race">Race now</button>
-            <button class="act danger" type="button" data-act="stop" title="Stop the bot; mid-race it waits for the current race to end (same as Alt+S)">Stop</button>
             <button class="act ghost" type="button" data-act="resume" title="Clear a stop and start now; with a live race this sends the same Alt+A">Resume</button>
-            <button class="act ghost" type="button" data-act="retry" hidden title="Advance the next sign-in retry without waiting for the countdown">Retry login</button>
+            <button class="act" type="button" data-act="box">Claim box</button>
+            <button class="act ghost" type="button" data-act="afk" data-f="afkBtn" title="AFK farming is off: races only start while this tab is visible. Turn it on to keep the queue running hidden; a frozen tab can still end a race in a DQ.">AFK off</button>
+            <button class="act danger" type="button" data-act="stop" title="Stop the bot; mid-race it waits for the current race to end (same as Alt+S)">Stop</button>
             <button class="act ghost tool" type="button" data-act="diag" title="Copy a diagnostic of the queue: mode, state, active waits, last decision, last failure, today and budgets">Copy</button>
+            <button class="act ghost" type="button" data-act="retry" hidden title="Advance the next sign-in retry without waiting for the countdown">Retry login</button>
             <button class="act update" type="button" data-act="update" data-f="update" hidden title="A newer NITRO WRAITH is available; click to download the userscript">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
