@@ -416,7 +416,7 @@ function garagePanelHtml(panelTheme) {
             </span>
             <span><b class="t">NITRO WRAITH</b><span class="s" data-f="sub">garage · queue</span></span>
             <span class="mode" role="status" aria-live="polite" title="Always AUTO: it starts and re-arms by itself. To stop it, use Stop / Esc in the race.">AUTO</span>
-            <button class="hupd" type="button" data-f="updateCompact" hidden title="A newer NITRO WRAITH is available; click to download the userscript" aria-label="Update available. Download the new userscript.">
+            <button class="hupd" type="button" data-f="updateCompact" hidden title="A newer NITRO WRAITH is available; click to check the SHA-256 and download the userscript" aria-label="Update available. Check the SHA-256 and download the new userscript.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg>
             </button>
             <button class="fold" type="button" data-f="fold" aria-expanded="true" aria-label="Fold the garage panel" title="Fold the garage panel (Alt+G)">−</button>

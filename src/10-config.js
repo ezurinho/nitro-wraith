@@ -439,6 +439,10 @@
   const UPDATE_RECHECK_MS = 5 * 60000;
   const UPDATE_RETRY_MS = 5 * 60000;
   const UPDATE_FETCH_TIMEOUT_MS = 8000;
+  const UPDATE_VERIFY_TIMEOUT_MS = 20000;
+  const UPDATE_MAX_BYTES = 5 * 1024 * 1024;
+  const UPDATE_RAW_TAG_BASE = 'https://raw.githubusercontent.com/ezurinho/nitro-wraith';
+  const UPDATE_RELEASE_TAG_BASE = 'https://github.com/ezurinho/nitro-wraith/releases/download';
   let updateChecking = false;
   // The garage panel lives in another lexical block; the button is saved here
   // so a check started from the race also updates it.
@@ -453,6 +457,198 @@
       if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
     }
     return false;
+  }
+
+  // A SHA-256 digest from the GitHub release API looks like "sha256:<hex>".
+  // A plain 64 hex string is accepted too. Anything else is not a digest.
+  function parseAssetDigest(value) {
+    const text = String(value || '').trim().toLowerCase();
+    const match = text.match(/^(?:sha256:)?([0-9a-f]{64})$/);
+    return match ? match[1] : '';
+  }
+
+  // One SHA256SUMS line for a file name: "<64 hex>  name" or "<64 hex> *name".
+  function parseShaSums(text, name) {
+    const wanted = String(name || '').trim();
+    if (!wanted) return '';
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const match = raw.trim().match(/^([0-9a-fA-F]{64})\s+\*?(.+)$/);
+      if (!match) continue;
+      const file = match[2].trim().replace(/^\*/, '');
+      if (file === wanted) return match[1].toLowerCase();
+    }
+    return '';
+  }
+
+  // The version in a userscript file. The header and the constant must agree.
+  function userscriptVersion(text) {
+    const source = String(text || '');
+    const header = (source.match(/^\/\/ @version\s+(\S+)/m) || [])[1] || '';
+    const constant = (source.match(/const VERSION = '([^']+)';/) || [])[1] || '';
+    if (!header) return '';
+    if (constant && constant !== header) return '';
+    return header;
+  }
+
+  // Read the release JSON: tag, body, asset digest, size and asset URLs.
+  function releaseAssetMeta(release) {
+    if (!release || typeof release !== 'object') return null;
+    const version = String(release.tag_name || '').replace(/^v/, '');
+    if (!/^\d+(?:\.\d+)+$/.test(version)) return null;
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const find = (name) => assets.find((asset) => asset && asset.name === name) || null;
+    const userAsset = find('nitro-wraith.user.js');
+    const sumsAsset = find('SHA256SUMS.txt');
+    return {
+      version,
+      body: typeof release.body === 'string' ? release.body : '',
+      digest: parseAssetDigest(userAsset && userAsset.digest),
+      size: Number(userAsset && userAsset.size) > 0 ? Number(userAsset.size) : 0,
+      assetUrl: userAsset && typeof userAsset.browser_download_url === 'string' ? userAsset.browser_download_url : '',
+      sumsDigest: parseAssetDigest(sumsAsset && sumsAsset.digest),
+      sumsUrl: sumsAsset && typeof sumsAsset.browser_download_url === 'string' ? sumsAsset.browser_download_url : '',
+    };
+  }
+
+  // The files to read for one update. The tag pins the bytes to the release.
+  function updateVerifyPlan(info) {
+    if (!info || !info.latest) return null;
+    const target = String(info.latest);
+    if (!versionNewer(target, VERSION)) return null;
+    if (!/^\d+\.\d+\.\d+$/.test(target)) return null;
+    return {
+      target,
+      rawUrl: `${UPDATE_RAW_TAG_BASE}/v${target}/nitro-wraith.user.js`,
+      sumsUrl: `${UPDATE_RAW_TAG_BASE}/v${target}/SHA256SUMS.txt`,
+      installUrl: `${UPDATE_RELEASE_TAG_BASE}/v${target}/nitro-wraith.user.js`,
+      digest: parseAssetDigest(info.digest),
+    };
+  }
+
+  function updateVerifyErrorText(reason) {
+    switch (String(reason || '')) {
+      case 'downgrade': return 'not newer';
+      case 'unsupported': return 'not supported';
+      case 'download-failed': return 'download failed';
+      case 'checksum-missing': return 'checksum missing';
+      case 'checksum-mismatch': return 'checksum mismatch';
+      case 'version-mismatch': return 'version mismatch';
+      case 'not-userscript': return 'bad file';
+      case 'hash-failed': return 'sha256 unavailable';
+      case 'no-update': return 'no update';
+      default: return 'check failed';
+    }
+  }
+
+  async function sha256Hex(text) {
+    try {
+      const subtle = typeof crypto !== 'undefined' && crypto ? crypto.subtle : null;
+      if (!subtle || typeof subtle.digest !== 'function') return '';
+      const bytes = new TextEncoder().encode(String(text || ''));
+      const digest = await subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest))
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('');
+    } catch {
+      return '';
+    }
+  }
+
+  // Small text GET with a timeout and a size cap. It never throws.
+  async function fetchTextWithTimeout(url, timeoutMs, maxBytes) {
+    if (typeof fetch !== 'function') return { ok: false, error: 'no fetch' };
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer = 0;
+    if (controller) timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, {
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!response || !response.ok) {
+        return { ok: false, error: `HTTP ${Number(response && response.status) || 0}` };
+      }
+      const header = response.headers && typeof response.headers.get === 'function'
+        ? Number(response.headers.get('content-length')) : 0;
+      if (Number.isFinite(header) && header > maxBytes) return { ok: false, error: 'too large' };
+      const text = await response.text();
+      if (typeof text !== 'string') return { ok: false, error: 'bad body' };
+      if (text.length > maxBytes) return { ok: false, error: 'too large' };
+      return { ok: true, text };
+    } catch (error) {
+      const aborted = error && error.name === 'AbortError';
+      return {
+        ok: false,
+        error: aborted ? 'timeout' : String(error && error.message ? error.message : error || 'network error').slice(0, 80),
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  // Pure check of one downloaded userscript. It fails closed on every bad case.
+  function verifyUpdateText(input) {
+    const target = String(input && input.target || '');
+    const current = String(input && input.current || '');
+    if (!versionNewer(target, current)) return { ok: false, reason: 'downgrade' };
+    const text = String(input && input.userText || '');
+    if (!text.startsWith('// ==UserScript==')) return { ok: false, reason: 'not-userscript' };
+    const version = userscriptVersion(text);
+    if (!version) return { ok: false, reason: 'version-mismatch' };
+    if (version !== target) return { ok: false, reason: 'version-mismatch' };
+    const expected = parseAssetDigest(input && input.expectedDigest);
+    if (!expected) return { ok: false, reason: 'checksum-missing' };
+    const actual = parseAssetDigest(input && input.actualDigest);
+    if (!actual) return { ok: false, reason: 'hash-failed' };
+    if (actual !== expected) return { ok: false, reason: 'checksum-mismatch' };
+    return { ok: true, sha256: actual };
+  }
+
+  // Download the tag-pinned userscript, check its SHA-256 and its version, and
+  // return the exact release asset URL to hand to the installer. Any missing
+  // file, missing checksum or mismatch stops the update.
+  async function verifyUpdateDownload(info, options = {}) {
+    if (!info || !info.latest) return { ok: false, reason: 'no-update' };
+    const target = String(info.latest);
+    if (!versionNewer(target, VERSION)) return { ok: false, reason: 'downgrade' };
+    const plan = updateVerifyPlan(info);
+    if (!plan) return { ok: false, reason: 'unsupported' };
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : UPDATE_VERIFY_TIMEOUT_MS;
+    const maxBytes = Number(options.maxBytes) > 0 ? Number(options.maxBytes) : UPDATE_MAX_BYTES;
+    const user = await fetchTextWithTimeout(plan.rawUrl, timeoutMs, maxBytes);
+    if (!user.ok) return { ok: false, reason: 'download-failed', detail: user.error };
+    let expected = plan.digest;
+    if (!expected) {
+      const sums = await fetchTextWithTimeout(plan.sumsUrl, timeoutMs, maxBytes);
+      if (!sums.ok) return { ok: false, reason: 'checksum-missing', detail: sums.error };
+      expected = parseShaSums(sums.text, 'nitro-wraith.user.js');
+    }
+    if (!expected) return { ok: false, reason: 'checksum-missing' };
+    const actual = await sha256Hex(user.text);
+    const checked = verifyUpdateText({
+      target,
+      current: VERSION,
+      expectedDigest: expected,
+      actualDigest: actual,
+      userText: user.text,
+    });
+    if (!checked.ok) return checked;
+    return { ok: true, sha256: checked.sha256, url: plan.installUrl, version: target };
+  }
+
+  // What the next boot says about an install that was handed to the installer.
+  function updateBootNote(saved, current, now) {
+    const install = saved && saved.install;
+    if (!install || !install.version) return { state: 'none' };
+    const version = String(install.version);
+    const at = Number(install.at) || 0;
+    if (version === String(current)) return { state: 'installed', version };
+    if (versionNewer(version, current) && at > 0 && Number(now) - at < 24 * 3600000) {
+      return { state: 'pending', version };
+    }
+    return { state: 'stale', version };
   }
 
   // A successful check is the truth about the published version. The old code
@@ -542,6 +738,12 @@
         ageMs: future ? UPDATE_RECHECK_MS : Math.max(0, now - at),
         future,
         retryMs: saved.error ? UPDATE_RETRY_MS : UPDATE_RECHECK_MS,
+        digest: parseAssetDigest(saved.digest),
+        size: Number(saved.size) > 0 ? Number(saved.size) : 0,
+        assetUrl: typeof saved.assetUrl === 'string' ? saved.assetUrl : '',
+        sumsDigest: parseAssetDigest(saved.sumsDigest),
+        sumsUrl: typeof saved.sumsUrl === 'string' ? saved.sumsUrl : '',
+        verifyError: saved.verifyError ? String(saved.verifyError) : null,
       };
     } catch {
       return null;
@@ -550,6 +752,21 @@
 
   function saveUpdateState(next) {
     try { localStorage.setItem(UPDATE_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+  }
+
+  function rawUpdateState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || 'null');
+      return saved && typeof saved === 'object' ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function patchUpdateState(patch) {
+    const next = { ...rawUpdateState(), ...(patch || {}) };
+    saveUpdateState(next);
+    return next;
   }
 
   // The panel asks for the new version on every tick. The value only changes
@@ -580,7 +797,7 @@
       if (!notes || !release || String(release.tag_name || '').replace(/^v/, '') !== version) return;
       const saved = updateState();
       if (!saved || saved.latest !== version) return;
-      saveUpdateState({ ...saved, notes, notesVersion: version });
+      patchUpdateState({ notes, notesVersion: version });
       paintUpdateHealth(true);
     } catch { /* notes are optional; the check already succeeded */ }
   }
@@ -636,6 +853,8 @@
       : hasGood
         ? 'this copy is current.'
         : 'there is no good result yet.';
+    const verifyNote = state.verifyError
+      ? ` Last install check failed: ${state.verifyError}.` : '';
 
     if (state.error) {
       const retry = Math.max(0, Math.round((state.retryMs - state.ageMs) / 60000));
@@ -645,7 +864,7 @@
         text: `failed · ${state.error} · ${nextCheckText(state.ageMs, state.retryMs)}`,
         good: false,
         title: `Update check failed ${age}: ${state.error}. ${summary}`
-          + `${kept} Next try in ${next}.${clock}`,
+          + `${kept} Next try in ${next}.${clock}${verifyNote}`,
       };
     }
 
@@ -655,7 +874,7 @@
         : `ok · ${age} · ${nextCheckText(state.ageMs, UPDATE_RECHECK_MS)}`,
       good: true,
       title: `Update check ok ${age}; the latest meta says ${summary}`
-        + ` Last good result from ${source}. It runs again in 5 minutes.${clock}`,
+        + ` Last good result from ${source}. It runs again in 5 minutes.${clock}${verifyNote}`,
     };
   }
 
@@ -691,10 +910,9 @@
     const badgeText = withVersion ? `update v${info.latest}` : 'update';
     if (textNode && textNode.textContent !== badgeText) textNode.textContent = badgeText;
     const seen = updateInfoCache.at ? ` Checked ${updateSeenText(Date.now() - updateInfoCache.at)}.` : '';
-    const source = updateViaName(info.via);
-    const title = `v${info.latest} is available; this copy is v${VERSION}.${seen} Click to download the new userscript from ${source}.`;
+    const title = `v${info.latest} is available; this copy is v${VERSION}.${seen} Click to check the SHA-256 and download the new userscript.`;
     if (node.title !== title) node.title = title;
-    const label = `Update available: v${info.latest}. Download the new userscript.`;
+    const label = `Update available: v${info.latest}. Check the SHA-256 and download the new userscript.`;
     if (node.getAttribute('aria-label') !== label) node.setAttribute('aria-label', label);
   }
 
@@ -711,7 +929,7 @@
     const fail = (status, error) => {
       const keep = previous && previous.latest ? previous.latest : '';
       const via = previous && previous.via === 'github' ? 'github' : previous && previous.via === 'raw' ? 'raw' : 'gist';
-      saveUpdateState({ at: Date.now(), latest: keep, status, error, via });
+      saveUpdateState({ ...(previous || {}), at: Date.now(), latest: keep, status, error, via });
       paintUpdateHealth(true);
       paintUpdateBadge(panel.refs && panel.refs.update);
       paintUpdateBadge(garageUpdateNode, true);
@@ -771,16 +989,13 @@
         const text = await response.text();
         let release;
         try { release = JSON.parse(String(text || '')); } catch { release = null; }
-        const version = String((release && release.tag_name) || '').replace(/^v/, '');
-        if (!release || !/^[\d.]+$/.test(version)) {
+        const meta = releaseAssetMeta(release);
+        if (!meta) {
           const error = new Error('release API has no tag');
           error.updateStatus = response.status || 200;
           throw error;
         }
-        return {
-          version, status: response.status || 200, via,
-          body: typeof release.body === 'string' ? release.body : '',
-        };
+        return { ...meta, status: response.status || 200, via };
       };
       const sources = [
         () => readRelease(UPDATE_API_URL, 'github'),
@@ -811,10 +1026,29 @@
       // kept version. A higher notice kept from the primary release stays on
       // the primary source, because the mirror may not have that version yet.
       const via = mergedUpdateVia(previous, keep, result.via);
+      const sameVersion = Boolean(previous && previous.latest === keep);
+      const digest = parseAssetDigest(result.digest)
+        || (sameVersion ? parseAssetDigest(previous.digest) : '');
+      const size = Number(result.size) > 0
+        ? Number(result.size) : (sameVersion ? Number(previous.size) || 0 : 0);
+      const assetUrl = result.assetUrl || (sameVersion && previous.assetUrl ? previous.assetUrl : '');
+      const sumsDigest = parseAssetDigest(result.sumsDigest)
+        || (sameVersion ? parseAssetDigest(previous.sumsDigest) : '');
+      const sumsUrl = result.sumsUrl || (sameVersion && previous.sumsUrl ? previous.sumsUrl : '');
       const nextState = {
         at: Date.now(), latest: keep, status: result.status, error: null, via,
         readVia: result.via,
       };
+      if (digest) nextState.digest = digest;
+      if (size > 0) nextState.size = size;
+      if (assetUrl) nextState.assetUrl = assetUrl;
+      if (sumsDigest) nextState.sumsDigest = sumsDigest;
+      if (sumsUrl) nextState.sumsUrl = sumsUrl;
+      if (previous && previous.install) nextState.install = previous.install;
+      if (sameVersion && previous.notes && previous.notesVersion === keep) {
+        nextState.notes = previous.notes;
+        nextState.notesVersion = keep;
+      }
       // The release API body already carries the short changelog: keep it and
       // skip the second API call (which could hit the rate limit on its own).
       const bodyNote = result.via === 'github' ? releaseNoteLine(result.body) : '';
@@ -834,7 +1068,7 @@
         notifyUser(
           'Nitro Wraith: update available',
           autoUpdateEnabled()
-            ? `v${keep} is available; it installs after a 12 s countdown that only runs while no race is typing. Cancel from the Updates card.`
+            ? `v${keep} is available; it checks the SHA-256 and installs after a 12 s countdown that only runs while no race is typing. Cancel from the Updates card.`
             : `v${keep} is available; this copy is v${VERSION}. Open the update badge to download it.`,
           'update',
         );
@@ -861,12 +1095,47 @@
     }
   }
 
-  function openUpdateDownload() {
+  let updateVerifying = null;
+
+  async function verifyUpdateForInstall(info) {
+    if (updateVerifying) return updateVerifying;
+    updateVerifying = (async () => {
+      await Promise.resolve();
+      paintAutoUpdate(true);
+      const result = await verifyUpdateDownload(info);
+      if (result && result.ok) {
+        patchUpdateState({
+          verifyError: null,
+          verified: { version: result.version, sha256: result.sha256, at: Date.now() },
+        });
+      } else {
+        const reason = updateVerifyErrorText(result && result.reason);
+        patchUpdateState({ verifyError: reason, verifyAt: Date.now() });
+        if (typeof log === 'function') log(`Update stopped: ${reason}. The current copy stays.`);
+        if (typeof noteFlight === 'function') noteFlight('update-verify', reason);
+      }
+      paintUpdateHealth(true);
+      paintAutoUpdate(true);
+      return result;
+    })();
+    try {
+      return await updateVerifying;
+    } finally {
+      updateVerifying = null;
+      paintAutoUpdate(true);
+    }
+  }
+
+  async function openUpdateDownload() {
     const info = updateInfo();
-    // If the release CDN failed and the notice came from the mirror, the
-    // download uses the Gist: the user is not sent to a dead endpoint.
-    const url = updateDownloadFor(info);
-    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
+    if (!info) return null;
+    const result = await verifyUpdateForInstall(info);
+    if (!result || !result.ok) {
+      try { window.open(UPDATE_PAGE_URL, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
+      return null;
+    }
+    try { window.open(result.url, '_blank', 'noopener,noreferrer'); } catch { /* blocked */ }
+    return result.url;
   }
 
   /* --------------------------------------------------------------------------
@@ -875,10 +1144,10 @@
   // Detecting a new version does not change the installed copy: Tampermonkey
   // decides that. What the panel can do is chain the notice to the installer:
   // it counts 12 s, and only when no race is typing and the tab is not hidden
-  // does it open the release download. The installer still asks for
-  // confirmation; if the user cancels or the race starts during the count,
-  // nothing navigates. It only runs in the top window (the real panel does not
-  // live in an iframe) and is off with the Updates switch.
+  // does it check the SHA-256 and open the release asset. The installer still
+  // asks for confirmation; if the user cancels or the race starts during the
+  // count, nothing navigates. It only runs in the top window (the real panel
+  // does not live in an iframe) and is off with the Updates switch.
   const UPDATE_AUTO_KEY = 'nta:autoUpdate';
   const UPDATE_AUTO_DELAY_MS = 12000;
   const UPDATE_AUTO_RETRY_MS = 20000;
@@ -901,12 +1170,27 @@
   function autoUpdateState() {
     const info = updateInfo();
     const enabled = autoUpdateEnabled();
-    if (!info) return { phase: 'idle', enabled, version: null, leftMs: 0, safe: autoUpdateSafe() };
+    const verifyError = info && info.verifyError ? String(info.verifyError) : '';
+    if (!info) {
+      return { phase: 'idle', enabled, version: null, leftMs: 0, safe: autoUpdateSafe(), verifyError: '' };
+    }
     const version = info.latest;
-    if (!enabled) return { phase: 'off', enabled, version, leftMs: 0, safe: autoUpdateSafe() };
+    if (updateVerifying) {
+      return { phase: 'verifying', enabled, version, leftMs: 0, safe: autoUpdateSafe(), verifyError };
+    }
+    if (!enabled) {
+      return { phase: 'off', enabled, version, leftMs: 0, safe: autoUpdateSafe(), verifyError };
+    }
     if (!autoUpdateArm) {
       const waiting = autoUpdateBlockedUntil > Date.now();
-      return { phase: waiting ? 'waiting' : 'ready', enabled, version, leftMs: 0, safe: autoUpdateSafe() };
+      return {
+        phase: waiting ? 'waiting' : 'ready',
+        enabled,
+        version,
+        leftMs: 0,
+        safe: autoUpdateSafe(),
+        verifyError,
+      };
     }
     return {
       phase: 'armed',
@@ -915,6 +1199,7 @@
       leftMs: Math.max(0, autoUpdateArm.at - Date.now()),
       target: autoUpdateArm.url,
       safe: autoUpdateSafe(),
+      verifyError,
     };
   }
 
@@ -935,15 +1220,29 @@
 
   // The browser does not really navigate in the bench or the dry-run: the
   // destination is saved so the test can check it without leaving the page.
-  function installUpdate() {
+  async function installUpdate() {
     const info = updateInfo();
     if (!info) return null;
-    const url = updateDownloadFor(info);
+    const result = await verifyUpdateForInstall(info);
+    if (!result || !result.ok) {
+      autoUpdateBlockedUntil = Date.now() + UPDATE_RETRY_MS;
+      paintAutoUpdate(true);
+      return null;
+    }
+    if (Date.now() < autoUpdateBlockedUntil) {
+      paintAutoUpdate(true);
+      return null;
+    }
+    if (!autoUpdateSafe()) return cancelAutoUpdate('race');
+    const url = result.url;
     try {
-      window.__ntaAutoUpdateLast = { url, version: info.latest, at: Date.now() };
+      window.__ntaAutoUpdateLast = { url, version: info.latest, at: Date.now(), sha256: result.sha256 };
     } catch { /* no access */ }
-    if (typeof noteFlight === 'function') noteFlight('update-install', `v${info.latest}`);
+    if (typeof noteFlight === 'function') {
+      noteFlight('update-install', `v${info.latest} sha256 ${result.sha256.slice(0, 12)}`);
+    }
     autoUpdateBlockedUntil = Date.now() + UPDATE_AUTO_COOLDOWN_MS;
+    patchUpdateState({ install: { version: info.latest, sha256: result.sha256, at: Date.now() } });
     try {
       if (window.__ntaAutoUpdateDryRun) return url;
       // The update is the only navigation. Inside a frame it is refused: the
@@ -959,7 +1258,7 @@
     }
   }
 
-  function autoUpdateTick(advanceMs = 0) {
+  async function autoUpdateTick(advanceMs = 0) {
     if (!autoUpdateArm) return autoUpdateState();
     if (advanceMs > 0) autoUpdateArm.at -= advanceMs;
     if (!autoUpdateSafe()) return cancelAutoUpdate('race');
@@ -967,7 +1266,7 @@
       if (autoUpdateTickTimer) clearInterval(autoUpdateTickTimer);
       autoUpdateTickTimer = null;
       autoUpdateArm = null;
-      const url = installUpdate();
+      const url = await installUpdate();
       paintAutoUpdate(true);
       const state = autoUpdateState();
       state.installed = url;
@@ -980,14 +1279,14 @@
   // The notice shortcut: the player does not wait the 12 s. It cancels the
   // count and hands the release to the installer now, with the same guards as
   // always.
-  function installAutoUpdateNow() {
+  async function installAutoUpdateNow() {
     if (!updateInfo()) return null;
     if (!autoUpdateSafe()) return cancelAutoUpdate('race');
     if (autoUpdateTickTimer) clearInterval(autoUpdateTickTimer);
     autoUpdateTickTimer = null;
     autoUpdateArm = null;
-    const url = installUpdate();
-    if (typeof log === 'function') {
+    const url = await installUpdate();
+    if (url && typeof log === 'function') {
       log(`Auto-update: installing v${updateInfo().latest} now.`);
     }
     paintAutoUpdate(true);
@@ -996,7 +1295,7 @@
 
   function armAutoUpdate() {
     const info = updateInfo();
-    if (!info || !autoUpdateEnabled() || autoUpdateArm) return autoUpdateState();
+    if (!info || !autoUpdateEnabled() || autoUpdateArm || updateVerifying) return autoUpdateState();
     if (Date.now() < autoUpdateBlockedUntil) return autoUpdateState();
     if (!autoUpdateSafe()) {
       autoUpdateBlockedUntil = Date.now() + UPDATE_AUTO_RETRY_MS;
@@ -1006,7 +1305,7 @@
     const url = updateDownloadFor(info);
     autoUpdateArm = { at: Date.now() + UPDATE_AUTO_DELAY_MS, url };
     if (!autoUpdateTickTimer) {
-      autoUpdateTickTimer = setInterval(() => autoUpdateTick(), 1000);
+      autoUpdateTickTimer = setInterval(() => { void autoUpdateTick(); }, 1000);
     }
     if (typeof log === 'function') {
       log(`Auto-update: v${info.latest} installs in 12 s unless a race starts. Click the countdown row to install now; Escape cancels.`);
@@ -1020,7 +1319,7 @@
   function maybeArmAutoUpdate() {
     if (typeof panel === 'undefined' || !panel || !panel.root) return null;
     try { if (window.top !== window) return null; } catch { return null; }
-    if (!updateInfo() || !autoUpdateEnabled() || autoUpdateArm) return null;
+    if (!updateInfo() || !autoUpdateEnabled() || autoUpdateArm || updateVerifying) return null;
     if (Date.now() < autoUpdateBlockedUntil) return null;
     return armAutoUpdate();
   }
@@ -1030,8 +1329,9 @@
     const refs = typeof panel !== 'undefined' && panel ? panel.refs : null;
     if (typeof panel !== 'undefined' && panel && panel.root) {
       const flag = state.phase === 'armed' ? 'armed'
-        : state.phase === 'waiting' ? 'waiting'
-          : state.version ? 'new' : '';
+        : state.phase === 'verifying' ? 'armed'
+          : state.phase === 'waiting' ? 'waiting'
+            : state.version ? 'new' : '';
       if (panel.root.dataset.update !== flag) panel.root.dataset.update = flag;
     }
     if (!refs) return;
@@ -1047,14 +1347,17 @@
       const seconds = Math.max(0, Math.ceil(state.leftMs / 1000));
       const text = state.phase === 'armed'
         ? `v${state.version} · install in ${seconds}s`
-        : state.phase === 'waiting'
-          ? `v${state.version} · paused`
-          : state.phase === 'off'
-            ? ''
-            : '';
+        : state.phase === 'verifying'
+          ? `v${state.version} · checking sha256…`
+          : state.verifyError
+            ? `v${state.version} · ${state.verifyError}`
+            : state.phase === 'waiting'
+              ? `v${state.version} · paused`
+              : '';
       if (refs.upAuto.textContent !== text) refs.upAuto.textContent = text;
       const now = Date.now();
-      if (!force && panel.autoUpdateAt && now - panel.autoUpdateAt < 5000 && state.phase !== 'armed') return;
+      if (!force && panel.autoUpdateAt && now - panel.autoUpdateAt < 5000
+        && state.phase !== 'armed' && state.phase !== 'verifying') return;
       panel.autoUpdateAt = now;
     }
   }
@@ -1066,6 +1369,23 @@
     paintAutoUpdate(true);
     if (typeof log === 'function') log(`Auto-update: ${on ? 'on' : 'off'}.`);
     return autoUpdateEnabled();
+  }
+
+  // Called at boot: say what happened to the last install handoff and keep the
+  // old copy if the installer did not finish.
+  function noteUpdateBoot() {
+    const saved = rawUpdateState();
+    const note = updateBootNote(saved, VERSION, Date.now());
+    if (note.state === 'installed') {
+      patchUpdateState({ install: null, verifyError: null });
+      if (typeof log === 'function') log(`Update installed: v${note.version}.`);
+    } else if (note.state === 'pending') {
+      autoUpdateBlockedUntil = Date.now() + UPDATE_AUTO_COOLDOWN_MS;
+      if (typeof log === 'function') log(`Update to v${note.version} did not finish; keeping v${VERSION}.`);
+    } else if (note.state === 'stale') {
+      patchUpdateState({ install: null });
+    }
+    return note;
   }
 
 

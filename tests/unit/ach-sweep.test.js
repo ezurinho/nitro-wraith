@@ -33,10 +33,11 @@ function fakeDoc(hrefs) {
   return { querySelectorAll: (selector) => (selector === 'a[href]' ? links : []) };
 }
 
-test('the userscript carries 8.37.1 and the category sweep code', () => {
-  assert.equal(pkg.version, '8.37.1');
-  assert.match(source, /\/\/ @version\s+8.37.1/);
-  assert.match(source, /const VERSION = '8.37.1';/);
+test('the userscript carries the package version and the category sweep code', () => {
+  const version = pkg.version.replace(/\./g, '\\.');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.match(source, new RegExp('// @version\\s+' + version));
+  assert.match(source, new RegExp("const VERSION = '" + version + "';"));
   assert.match(source, /function achievementsCategoryLinks\(/);
   assert.match(source, /function achSweepNext\(/);
   assert.match(source, /function achSweepLine\(/);

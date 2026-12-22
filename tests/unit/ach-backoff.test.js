@@ -21,10 +21,11 @@ const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 
 const NOW = 5000000;
 
-test('the shipped script carries 8.37.1 and wires the backoff helper', () => {
-  assert.equal(PKG.version, '8.37.1');
-  assert.match(SCRIPT, /\/\/ @version\s+8\.37\.1/);
-  assert.match(SCRIPT, /const VERSION = '8\.37\.1';/);
+test('the shipped script carries the package version and wires the backoff helper', () => {
+  const version = PKG.version.replace(/\./g, '\\.');
+  assert.match(PKG.version, /^\d+\.\d+\.\d+$/);
+  assert.match(SCRIPT, new RegExp('// @version\\s+' + version));
+  assert.match(SCRIPT, new RegExp("const VERSION = '" + version + "';"));
   assert.match(SCRIPT, /function achAutoNextLook\(/);
   assert.match(SCRIPT, /achAutoNextLook\(Date\.now\(\), wait, every, savedBackoff\)/);
   assert.match(QUEUE, /const held = view\.state === 'limited' \|\| view\.state === 'error';/);

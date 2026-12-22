@@ -22,8 +22,11 @@ gh api user --jq .login        # must print ezurinho
 ```bash
 node tools/build.js
 node tools/verify-release.js vX.Y.Z .
-sha256sum nitro-wraith.user.js nitro-wraith.meta.js > SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt
 ```
+
+`node tools/build.js` writes `nitro-wraith.user.js`, `nitro-wraith.meta.js` and
+`SHA256SUMS.txt`. Commit the checksum list with the release.
 
 3. Create the release and its tag as `ezurinho`.
 
@@ -46,11 +49,20 @@ cd /tmp/nitro-check && sha256sum -c SHA256SUMS.txt
 
 The API must return `ezurinho` as the release author.
 
+## Auto-update
+
+The script reads the latest release from the GitHub API. It downloads the
+tag-pinned raw userscript, checks its SHA-256 against the release asset digest
+(or `SHA256SUMS.txt` at the tag) and checks its `@version`. Only a matching
+file is handed to the installer. A missing checksum, a mismatch or a wrong
+version stops the update and keeps the current copy.
+
 ## CI role
 
 `release.yml` runs after `check` and waits for the Windows job. It uploads
-assets only to an existing release. If the release is missing, it prints a
-notice and stops. It never calls `gh release create`.
+assets only to an existing release. If the release is missing, it creates the
+tag, prints a notice and exits green; it never calls `gh release create` and
+does not fail the asset check. Create the release locally as `ezurinho`.
 
 It also takes an optional `version` input, so the documented manual run picks
 the version explicitly:

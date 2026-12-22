@@ -38,7 +38,8 @@ test('the shipped panel wires the peak into the session row', () => {
   assert.ok(upd.includes("const peakText = tandaAvg ? sessionPeakText(tandaAvg.wpm, session.peakSiteWpm) : '';"));
   assert.ok(upd.includes('`${wpmInt(tandaAvg.wpm)} · ${accInt(tandaAvg.acc)}%${peakText}`'));
   assert.ok(html.includes('pk N is the peak WPM the game printed on its HUD this session'));
-  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8.37.1/);
+  const version = JSON.parse(source('package.json')).version.replace(/\./g, '\\.');
+  assert.match(source('nitro-wraith.user.js'), new RegExp('// @version\\s+' + version));
   assert.match(source('nitro-wraith.user.js'), /function sessionPeakText\(avgWpm, peakWpm\)/);
 });
 

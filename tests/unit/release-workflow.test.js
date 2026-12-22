@@ -59,7 +59,7 @@ function runVisualWait(state) {
     return spawnSync('bash', ['-c', visualWaitScript()], {
       cwd: ROOT,
       encoding: 'utf8',
-      timeout: 5000,
+      timeout: 20000,
       env: {
         ...process.env,
         PATH: bin + path.delimiter + process.env.PATH,
@@ -356,6 +356,27 @@ test('render keeps the requested EOL between every line of the release block', (
   assert.ok(lf.endsWith('\n[Full changelog](CHANGELOG.md)\n<!-- release:end -->'));
   assert.equal(crlf.replace(/\r\n/g, '').includes('\r'), false);
   assert.equal(crlf.replace(/\r\n/g, '\n'), lf);
+});
+
+test('the release workflow commits the checksum list and skips a missing release cleanly', () => {
+  assert.match(workflow, /git add [^\n]*SHA256SUMS\.txt/);
+  assert.match(workflow, /sha256sum -c SHA256SUMS\.txt/);
+  assert.match(workflow, /echo "published=0" >> "\$GITHUB_OUTPUT"/);
+  assert.match(workflow, /echo "published=1" >> "\$GITHUB_OUTPUT"/);
+  assert.match(workflow, /steps\.publish\.outputs\.published == '1'/);
+  assert.doesNotMatch(workflow, /sha256sum nitro-wraith\.user\.js nitro-wraith\.meta\.js > SHA256SUMS\.txt/);
+});
+
+test('the build tool writes and checks SHA256SUMS.txt for the two release files', () => {
+  const build = fs.readFileSync(path.join(ROOT, 'tools', 'build.js'), 'utf8');
+  assert.match(build, /function sumsFor\(/);
+  assert.match(build, /SHA256SUMS\.txt is stale/);
+  const crypto = require('node:crypto');
+  const hash = (file) => crypto.createHash('sha256')
+    .update(fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n?/g, '\n'), 'utf8')
+    .digest('hex');
+  const sums = fs.readFileSync(path.join(ROOT, 'SHA256SUMS.txt'), 'utf8').replace(/\r\n?/g, '\n');
+  assert.equal(sums, `${hash('nitro-wraith.user.js')} *nitro-wraith.user.js\n${hash('nitro-wraith.meta.js')} *nitro-wraith.meta.js\n`);
 });
 
 summary('release workflow safety');

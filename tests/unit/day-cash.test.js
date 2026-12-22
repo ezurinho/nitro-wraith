@@ -38,7 +38,8 @@ test('the shipped panel wires dayTodayText into the today row', () => {
   assert.ok(upd.includes('const row = panel.refs.dayXp.parentElement || panel.refs.dayXp;'));
   assert.ok(html.includes('XP and cash the game paid today'));
   assert.ok(html.includes('data-field="dayXp"'));
-  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8.37.1/);
+  const version = JSON.parse(source('package.json')).version.replace(/\./g, '\\.');
+  assert.match(source('nitro-wraith.user.js'), new RegExp('// @version\\s+' + version));
   assert.match(source('nitro-wraith.user.js'), /function dayTodayText\(day\)/);
 });
 

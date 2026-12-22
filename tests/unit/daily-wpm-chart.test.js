@@ -11,13 +11,16 @@ const { dailyWpmSummary } = loadFragment('34-history-chart.js', ['dailyWpmSummar
   CONFIG: { historySize: 50 },
 });
 const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8').replace(/\r\n/g, '\n');
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 const at = new Date(2026, 11, 19, 12, 0, 0).getTime();
 const day = (offset, hour = 12) => new Date(2026, 11, 19 - offset, hour, 0, 0).getTime();
 
-test('the userscript carries 8.37.1 and exposes dailyWpmSummary', () => {
-  assert.match(source, /\/\/ @version\s+8.37.1/);
-  assert.match(source, /const VERSION = '8.37.1';/);
+test('the userscript carries the package version and exposes dailyWpmSummary', () => {
+  const version = pkg.version.replace(/\./g, '\\.');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.match(source, new RegExp('// @version\\s+' + version));
+  assert.match(source, new RegExp("const VERSION = '" + version + "';"));
   assert.match(source, /function dailyWpmSummary\(/);
   assert.match(source, /data-field="dailySummary"/);
 });
