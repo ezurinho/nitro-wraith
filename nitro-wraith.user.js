@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.38.0
+// @version      8.39.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -908,7 +908,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.38.0';
+  const VERSION = '8.39.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -10186,6 +10186,23 @@ function dayCurveAt(at = Date.now()) {
     return null;
   }
 
+  // The id of one achievement card: a data attribute first, then the id in the
+  // claim link. The scan and the button lookup share this rule, so a card whose
+  // id only lives in its link is found the same way in both places.
+  function achievementIdFromNode(node) {
+    if (!node) return '';
+    const dataId = node.dataset && (node.dataset.achievementId || node.dataset.achievement || node.dataset.id);
+    if (dataId) return String(dataId).trim();
+    const link = node.querySelector ? node.querySelector('a[href*="/claim"], a[href*="achievement"]') : null;
+    if (link) {
+      const href = String(link.getAttribute('href') || '');
+      const idMatch = href.match(/claim\/id\/(\d+)/) || href.match(/achievements?\/(\d+)/) || href.match(/[?&]id=(\d+)/);
+      if (idMatch) return idMatch[1];
+    }
+    const attr = node.getAttribute ? (node.getAttribute('data-id') || node.getAttribute('data-achievement-id') || '') : '';
+    return String(attr || '').trim();
+  }
+
   // Reads the current /achievements markup into plain rows. Every row needs an
   // id (data-id / data-achievement-id / data-achievement / the id in the claim
   // button's href) so the same achievement is never counted twice. Rows that
@@ -10195,20 +10212,6 @@ function dayCurveAt(at = Date.now()) {
     const doc = root || document;
     const rows = [];
     const seen = new Set();
-
-    const idFrom = (node) => {
-      if (!node) return '';
-      const dataId = node.dataset && (node.dataset.achievementId || node.dataset.achievement || node.dataset.id);
-      if (dataId) return String(dataId).trim();
-      const link = node.querySelector ? node.querySelector('a[href*="/claim"], a[href*="achievement"]') : null;
-      if (link) {
-        const href = String(link.getAttribute('href') || '');
-        const idMatch = href.match(/claim\/id\/(\d+)/) || href.match(/achievements?\/(\d+)/) || href.match(/[?&]id=(\d+)/);
-        if (idMatch) return idMatch[1];
-      }
-      const attr = node.getAttribute ? (node.getAttribute('data-id') || node.getAttribute('data-achievement-id') || '') : '';
-      return String(attr || '').trim();
-    };
 
     const cardSelectors = [
       '[data-achievement-id]', '[data-achievement]', '[data-id].achievement',
@@ -10227,7 +10230,7 @@ function dayCurveAt(at = Date.now()) {
     for (const node of candidates) {
       const text = normalize((node.textContent || '')).trim();
       if (!text && !(node.querySelector && node.querySelector('button, a, [role="button"]'))) continue;
-      const id = idFrom(node);
+      const id = achievementIdFromNode(node);
       const key = id || `t:${text.slice(0, 80)}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -30012,14 +30015,15 @@ function garagePanelHtml(panelTheme) {
       }
     }
 
-    // The button for one row, found inside the card that carries this id.
+    // The button for one row, found inside the card that carries this id. The
+    // id can live in a data attribute or only in the claim link, so the lookup
+    // uses the same rule as the scan.
     function achievementsScanButton(id) {
       if (!id) return null;
       try {
-        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id]');
+        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id], .achievement, .achievement-card, .achievement-row, .achv, .achv-row, .achievement-item');
         for (const card of cards) {
-          const key = card.getAttribute('data-achievement-id')
-            || card.getAttribute('data-achievement') || card.getAttribute('data-id');
+          const key = achievementIdFromNode(card);
           if (String(key || '').trim() !== String(id).trim()) continue;
           for (const el of card.querySelectorAll('button, a, [role="button"]')) {
             if (!usable(el)) continue;
@@ -30034,6 +30038,7 @@ function garagePanelHtml(panelTheme) {
     // After a click the site updates the card by itself: wait until the same
     // row no longer offers a claim, or until the timeout runs out.
     function achWaitForClaim(id, timeoutMs) {
+      if (!id) return Promise.resolve(false);
       return new Promise((resolve) => {
         const started = Date.now();
         const check = () => {

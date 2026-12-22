@@ -656,14 +656,15 @@
       }
     }
 
-    // The button for one row, found inside the card that carries this id.
+    // The button for one row, found inside the card that carries this id. The
+    // id can live in a data attribute or only in the claim link, so the lookup
+    // uses the same rule as the scan.
     function achievementsScanButton(id) {
       if (!id) return null;
       try {
-        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id]');
+        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id], .achievement, .achievement-card, .achievement-row, .achv, .achv-row, .achievement-item');
         for (const card of cards) {
-          const key = card.getAttribute('data-achievement-id')
-            || card.getAttribute('data-achievement') || card.getAttribute('data-id');
+          const key = achievementIdFromNode(card);
           if (String(key || '').trim() !== String(id).trim()) continue;
           for (const el of card.querySelectorAll('button, a, [role="button"]')) {
             if (!usable(el)) continue;
@@ -678,6 +679,7 @@
     // After a click the site updates the card by itself: wait until the same
     // row no longer offers a claim, or until the timeout runs out.
     function achWaitForClaim(id, timeoutMs) {
+      if (!id) return Promise.resolve(false);
       return new Promise((resolve) => {
         const started = Date.now();
         const check = () => {
