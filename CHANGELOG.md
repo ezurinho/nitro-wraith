@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.37.2 — 2026-12-22
+
+- Nitro-wraith: panel layout polish, clearer states and copy feedback (#39).
+
 ## 8.37.1 — 2026-12-22
 
 - Nitro-wraith: key result packets to their race, detach handler from its own server, wait on finished race screen (#38).

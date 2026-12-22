@@ -2,16 +2,14 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.37.1-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.37.1) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.37.2-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.37.2) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.37.1](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.37.1)** · 2026-12-22
+**[8.37.2](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.37.2)** · 2026-12-22
 
-- Nitro-wraith: key result packets to their race, detach handler from its own server, wait on finished race screen (#38).
-- Nitro-wraith: session-age test expects the 8.37.0 header version.
-- Nitro-wraith: unit tests for latestEntry errors and render EOL handling.
+- Nitro-wraith: panel layout polish, clearer states and copy feedback (#39).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
