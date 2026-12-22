@@ -158,6 +158,24 @@
       });
     }
 
+    if (panel.refs.leagueRefresh) {
+      panel.refs.leagueRefresh.addEventListener('click', (event) => {
+        event.stopPropagation();
+        leagueRefresh(true);
+      });
+    }
+    if (panel.refs.leagueOpen) {
+      panel.refs.leagueOpen.addEventListener('click', (event) => {
+        event.stopPropagation();
+        try {
+          window.open('https://www.nitrotype.com/leagues', '_blank', 'noopener');
+          setText(panel.refs.leagueNote, 'Leagues opened. This card refreshes when that tab finishes loading.');
+        } catch {
+          location.href = '/leagues';
+        }
+      });
+    }
+
     // The row for the last closed session opens the same table as Alt+H: the
     // detail of each session without having to remember the shortcut.
     if (panel.refs.prevRow) {

@@ -94,6 +94,7 @@
     paintPace();
     seasonRefreshFromUser();
     paintSeason();
+    paintLeague();
     // The objective that is painted is THIS race (curve of the day and drift
     // included); the center of the session remains on the count card.
     const paintedTarget = sessionTargetWpm();

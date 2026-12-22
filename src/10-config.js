@@ -77,6 +77,19 @@
       selector: '',          // popup CSS; empty = text detection
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
+      // A pending challenge that asks for races or wins without nitro turns
+      // auto nitro off until it completes. A pending "use nitro" challenge
+      // goes first, because only nitro moves it forward.
+      nitroRest: true,
+    },
+
+    // Weekly league tracker: reads the league activity from the site API and
+    // keeps a small snapshot for the panel and the garage. The read is
+    // throttled; a failed read keeps the last snapshot and retries later.
+    league: {
+      refreshMs: 300000,
+      retryMs: 120000,
+      timeoutMs: 8000,
     },
     historySize: 50,           // races kept; panel shows last 10, CSV/JSON export all
     historyDayGoal: 20,        // races per day shown as a progress bar in the Last 7 days card (1-200)
@@ -407,7 +420,7 @@
 
   };
 
-  const VERSION = '8.37.3';
+  const VERSION = '8.38.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1417,6 +1430,7 @@
     panelTheme: 'autoTyperPanelTheme',
     visuals: 'autoTyperVisuals',
     season: 'autoTyperSeason',
+    league: 'autoTyperLeague',
     ntUser: 'persist:nt',
     footMode: 'autoTyperFootMode',
     garageFolded: 'autoTyperGarageFolded',

@@ -154,6 +154,7 @@
     panel.seasonSig = '';
     panel.seasonBaseSig = '';
     seasonPaintAt = 0;
+    panel.leagueSig = '';
 
     // On the real site the race panel starts folded under 1500 px, so the
     // header sits below the race and leaves the track and the typing box clear.

@@ -340,6 +340,7 @@
   window.__ntaDebug.nitroTarget = (content, from, strategy) =>
     nitroTarget(String(content || ''), Number(from), strategy);
   window.__ntaDebug.shouldUseNitro = (content, index) => shouldUseNitro(String(content || ''), Number(index));
+  window.__ntaDebug.nitroRest = () => nitroRestNow();
   window.__ntaDebug.autoNitro = () => CONFIG.useNitro !== false;
   window.__ntaDebug.setAutoNitro = (on) => setUseNitro(Boolean(on));
   window.__ntaDebug.backgroundFarm = () => backgroundFarm();
