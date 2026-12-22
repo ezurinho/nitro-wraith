@@ -200,16 +200,27 @@
       // Trouble-key heat for this race: presses and misses per expected key.
       keyCounts: Object.keys(session.keyCounts || {}).length ? { ...session.keyCounts } : null,
       missKeys: Object.keys(session.missKeys || {}).length ? { ...session.missKeys } : null,
+      // Race key: the start clock of this race. Result packets carry the same key so a
+      // late packet fills its own row and a pending one never lands on the next race.
+      startedAt: Number(session.startedAt) || 0,
+      siteStartStamp: Number(session.siteStartStamp) || 0,
       at: Date.now(),
     });
 
     // The race result and the official WPM can arrive before the race itself:
     // they are attached here, once the row that receives them exists. Both come
-    // from the module that stores them, in one step.
-    const pending = takePendingResult();
+    // from the module that stores them, in one step, and only when they belong to
+    // this race.
+    const pending = takePendingResult(Number(session.startedAt) || 0);
     if (pending.result) {
+      const row = raceHistory[raceHistory.length - 1];
       const result = pending.result;
-      Object.assign(raceHistory[raceHistory.length - 1], result);
+      // Field by field, just the gap: a zero in a later packet cannot erase what
+      // the first one already wrote.
+      if (result.place && !row.place) row.place = result.place;
+      if (result.cash && !row.cash) row.cash = result.cash;
+      if (result.xp && !row.xp) row.xp = result.xp;
+      if (result.source && !row.source) row.source = result.source;
       if (result.cash) todayBump({ cash: result.cash });
       if (result.xp) {
         noteSessionXp(result.xp);
