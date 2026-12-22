@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.37.3
+// @version      8.38.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -565,6 +565,19 @@ All of this only aims at believable statistics. It is your call and your risk.
       selector: '',          // popup CSS; empty = text detection
       cooldownMs: 6000,
       clickDelayMs: [250, 900],
+      // A pending challenge that asks for races or wins without nitro turns
+      // auto nitro off until it completes. A pending "use nitro" challenge
+      // goes first, because only nitro moves it forward.
+      nitroRest: true,
+    },
+
+    // Weekly league tracker: reads the league activity from the site API and
+    // keeps a small snapshot for the panel and the garage. The read is
+    // throttled; a failed read keeps the last snapshot and retries later.
+    league: {
+      refreshMs: 300000,
+      retryMs: 120000,
+      timeoutMs: 8000,
     },
     historySize: 50,           // races kept; panel shows last 10, CSV/JSON export all
     historyDayGoal: 20,        // races per day shown as a progress bar in the Last 7 days card (1-200)
@@ -895,7 +908,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.37.3';
+  const VERSION = '8.38.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1905,6 +1918,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     panelTheme: 'autoTyperPanelTheme',
     visuals: 'autoTyperVisuals',
     season: 'autoTyperSeason',
+    league: 'autoTyperLeague',
     ntUser: 'persist:nt',
     footMode: 'autoTyperFootMode',
     garageFolded: 'autoTyperGarageFolded',
@@ -10040,11 +10054,36 @@ function dayCurveAt(at = Date.now()) {
   // Header of the Daily Challenges card. A pending sticker challenge adds the
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable.
-  function challengeHeaderText(done, total, boostLeft) {
+  function challengeHeaderText(done, total, boostLeft, nitroRest = false) {
     const finished = goalCount(done);
     const count = goalCount(total);
     const left = goalCount(boostLeft);
-    return left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+    const base = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
+    return nitroRest ? `${base} · no nitro` : base;
+  }
+
+  // Daily challenge nitro rest. Some daily challenges ask for wins or races
+  // without nitro; using nitro in every race keeps those at zero. When one of
+  // those challenges is pending, auto nitro rests until it completes. A
+  // pending "use nitro" challenge goes first: only nitro moves it forward.
+  function nitroChallengeRest(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { rest: false, reason: '', type: '' };
+    const pending = list.filter((item) => item
+      && Number(item.goal) > 0 && Number(item.progress) < Number(item.goal));
+    if (!pending.length) return { rest: false, reason: '', type: '' };
+    const typeOf = (item) => String(item.type || '');
+    const textOf = (item) => `${item.short || ''} ${item.title || ''}`;
+    if (pending.some((item) => typeOf(item) === 'nitros')) {
+      return { rest: false, reason: '', type: 'nitros' };
+    }
+    const noNitro = pending.find((item) => /WithoutNitro/i.test(typeOf(item))
+      || /without\s+nitro/i.test(textOf(item)));
+    if (!noNitro) return { rest: false, reason: '', type: '' };
+    return {
+      rest: true,
+      reason: String(noNitro.title || noNitro.short || 'no nitro challenge'),
+      type: typeOf(noNitro) || 'withoutNitro',
+    };
   }
 
   // How long the rest of the goal should take at the pace of the last hour.
@@ -12533,14 +12572,29 @@ function dayCurveAt(at = Date.now()) {
     return best;
   }
 
+  // Daily challenge switch: while a pending challenge needs races without
+  // nitro, auto nitro rests. The preview also hides, because Enter would not
+  // jump there.
+  function nitroRestNow() {
+    if (CONFIG.challenges.nitroRest === false) return { rest: false, reason: '', type: '' };
+    try {
+      if (typeof challengeProgressAll !== 'function') return { rest: false, reason: '', type: '' };
+      return nitroChallengeRest(challengeProgressAll(), true);
+    } catch {
+      return { rest: false, reason: '', type: '' };
+    }
+  }
+
   function shouldUseNitro(content, index) {
     const target = nitroTarget(content, index);
     const canTry = !session.nitroDone && session.nitroTries < 3;
+    const rest = canTry && CONFIG.useNitro ? nitroRestNow() : { rest: false };
+    const allowed = CONFIG.useNitro && !rest.rest;
 
     // The preview is calculated even if the switch is off: so TUNE can tell what it would skip
     // if it is turned on. It turns off when the nitro is already spent or when the attempts are
     // exhausted, so as not to announce a jump that is not going to happen.
-    if (canTry && target >= 0) {
+    if (canTry && !rest.rest && target >= 0) {
       const length = wordContext(content, target).length;
       const word = content.slice(target, target + length);
       nitroPreview = word ? { index: target, word, chars: length } : null;
@@ -12548,7 +12602,7 @@ function dayCurveAt(at = Date.now()) {
       nitroPreview = null;
     }
 
-    if (!CONFIG.useNitro || !canTry) return false;
+    if (!allowed || !canTry) return false;
     if (index <= 0) return false;
     return target >= 0 && index === target;
   }
@@ -17493,6 +17547,7 @@ function dayCurveAt(at = Date.now()) {
   window.__ntaDebug.nitroTarget = (content, from, strategy) =>
     nitroTarget(String(content || ''), Number(from), strategy);
   window.__ntaDebug.shouldUseNitro = (content, index) => shouldUseNitro(String(content || ''), Number(index));
+  window.__ntaDebug.nitroRest = () => nitroRestNow();
   window.__ntaDebug.autoNitro = () => CONFIG.useNitro !== false;
   window.__ntaDebug.setAutoNitro = (on) => setUseNitro(Boolean(on));
   window.__ntaDebug.backgroundFarm = () => backgroundFarm();
@@ -18309,6 +18364,7 @@ function dayCurveAt(at = Date.now()) {
       }
       return {
         key: String(challenge.challengeID ?? `${challenge.type}:${challenge.goal}`),
+        type: String(challenge.type || ''),
         short,
         title,
         progress: Number(entry && entry.progress) || 0,
@@ -18366,6 +18422,7 @@ function dayCurveAt(at = Date.now()) {
       if (at > 0 && (!chResetAt || at < chResetAt)) chResetAt = at;
       return {
         key: String(item.challengeID ?? `c${index}`),
+        type: String(item.type || ''),
         short: String(item.type || 'challenge'),
         title: `Challenge ${item.challengeID ?? '?'}`,
         progress: Number(item.progress) || 0,
@@ -18409,15 +18466,19 @@ function dayCurveAt(at = Date.now()) {
     // Sticker boost left today: the count already includes the races it still
     // needs, so the header names them instead of leaving a stable number.
     const boostLeft = list.length ? stickerBoostRemaining() : 0;
-    setText(panel.refs.chCount, list.length ? challengeHeaderText(done, list.length, boostLeft) : 'no data');
+    const nitroRest = list.length ? nitroChallengeRest(list, CONFIG.challenges.nitroRest !== false) : { rest: false, reason: '' };
+    setText(panel.refs.chCount, list.length ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest) : 'no data');
     if (panel.refs.chCount) {
       const resetMin = chResetAt > Date.now() ? Math.ceil((chResetAt - Date.now()) / 60000) : 0;
       const resetLeft = resetMin >= 60 ? `${Math.round(resetMin / 60)} h` : (resetMin > 0 ? `${resetMin} min` : '');
       const boostText = boostLeft
         ? ` ${boostLeft} boosted sticker send${boostLeft === 1 ? '' : 's'} left.`
         : '';
+      const restText = nitroRest.rest
+        ? ` Auto nitro rests until "${nitroRest.reason}" completes.`
+        : '';
       setTitle(panel.refs.chCount, list.length
-        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
+        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
         : '');
     }
 
@@ -20315,6 +20376,13 @@ function dayCurveAt(at = Date.now()) {
         .season-card .season-alert { margin: 8px 2px 0; padding: 6px 8px; border-radius: 7px; font: 600 11px/1.35 var(--font-ui); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
         .season-card .season-actions { display: flex; gap: 6px; margin-top: 8px; }
         .season-card .season-actions .act { flex: 0 1 auto; padding: 5px 10px; }
+        .league-wrap[hidden] { display: none !important; }
+        .league-card .league-name { margin: 1px 0 8px; font: 700 13px/1.25 var(--font-ui); color: var(--ink-2); }
+        .league-card .league-alert { margin: 8px 2px 0; padding: 6px 8px; border-radius: 7px; font: 600 11px/1.35 var(--font-ui); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
+        .league-card b[data-zone="promote"] { color: var(--acc-2); }
+        .league-card b[data-zone="demote"] { color: var(--warn); }
+        .league-card .league-actions { display: flex; gap: 6px; margin-top: 8px; }
+        .league-card .league-actions .act { flex: 0 1 auto; padding: 5px 10px; font-size: 9px; }
         /* Reflection that sweeps the bar while typing: life without noise. */
         .prog::after { content: ''; position: absolute; inset: 0; background: transparent; transform: translateX(-100%); opacity: 0; }
         .panel[data-state="running"] .prog::after { opacity: 1; animation: nt-sheen 2.1s ease-in-out infinite; }
@@ -21873,6 +21941,25 @@ function dayCurveAt(at = Date.now()) {
       seasonAlert: pick('[data-field="seasonAlert"]'),
       seasonNote: pick('[data-field="seasonNote"]'),
       seasonOpen: pick('[data-field="seasonOpen"]'),
+      leagueWrap: pick('[data-field="leagueWrap"]'),
+      leagueCard: pick('.league-card'),
+      leagueTag: pick('[data-field="leagueTag"]'),
+      leagueName: pick('[data-field="leagueName"]'),
+      leagueRows: pick('[data-field="leagueRows"]'),
+      leaguePlaceRow: pick('[data-field="leaguePlaceRow"]'),
+      leaguePlace: pick('[data-field="leaguePlace"]'),
+      leagueZoneRow: pick('[data-field="leagueZoneRow"]'),
+      leagueZone: pick('[data-field="leagueZone"]'),
+      leagueGapRow: pick('[data-field="leagueGapRow"]'),
+      leagueGap: pick('[data-field="leagueGap"]'),
+      leagueXp: pick('[data-field="leagueXp"]'),
+      leagueRaces: pick('[data-field="leagueRaces"]'),
+      leagueEndsRow: pick('[data-field="leagueEndsRow"]'),
+      leagueEnds: pick('[data-field="leagueEnds"]'),
+      leagueAlert: pick('[data-field="leagueAlert"]'),
+      leagueRefresh: pick('[data-field="leagueRefresh"]'),
+      leagueOpen: pick('[data-field="leagueOpen"]'),
+      leagueNote: pick('[data-field="leagueNote"]'),
     };
   }
   function setupPanelActions(shadow) {
@@ -22031,6 +22118,7 @@ function dayCurveAt(at = Date.now()) {
     panel.seasonSig = '';
     panel.seasonBaseSig = '';
     seasonPaintAt = 0;
+    panel.leagueSig = '';
 
     // On the real site the race panel starts folded under 1500 px, so the
     // header sits below the race and leaves the track and the typing box clear.
@@ -22618,6 +22706,24 @@ function dayCurveAt(at = Date.now()) {
           setText(panel.refs.seasonNote, 'Season opened. This card refreshes when that tab finishes loading.');
         } catch {
           location.href = '/season';
+        }
+      });
+    }
+
+    if (panel.refs.leagueRefresh) {
+      panel.refs.leagueRefresh.addEventListener('click', (event) => {
+        event.stopPropagation();
+        leagueRefresh(true);
+      });
+    }
+    if (panel.refs.leagueOpen) {
+      panel.refs.leagueOpen.addEventListener('click', (event) => {
+        event.stopPropagation();
+        try {
+          window.open('https://www.nitrotype.com/leagues', '_blank', 'noopener');
+          setText(panel.refs.leagueNote, 'Leagues opened. This card refreshes when that tab finishes loading.');
+        } catch {
+          location.href = '/leagues';
         }
       });
     }
@@ -24510,6 +24616,612 @@ function dayCurveAt(at = Date.now()) {
     paintDryRun();
   }
 
+
+  /* ==========================================================================
+   * 80b3. WEEKLY LEAGUE TRACKER
+   * ========================================================================== */
+  // Nitro Type runs weekly leagues: 30 racers in a tier, ranked by the XP they
+  // earn that week. The top places move up and the bottom places drop. The
+  // rules come from the site bootstrap (LEAGUES); the table below is the
+  // fallback for a page without it and matches the live bootstrap.
+  const LEAGUE_TIERS_DEFAULT = [
+    { tier: 1, name: 'Learner', promotionPlace: 20, demotionPlace: 31 },
+    { tier: 2, name: 'Novice', promotionPlace: 15, demotionPlace: 24 },
+    { tier: 3, name: 'Rookie', promotionPlace: 10, demotionPlace: 24 },
+    { tier: 4, name: 'Pro', promotionPlace: 7, demotionPlace: 24 },
+    { tier: 5, name: 'Ace', promotionPlace: 7, demotionPlace: 24 },
+    { tier: 6, name: 'Expert', promotionPlace: 7, demotionPlace: 24 },
+    { tier: 7, name: 'Champion', promotionPlace: 7, demotionPlace: 24 },
+    { tier: 8, name: 'Master', promotionPlace: 7, demotionPlace: 24 },
+    { tier: 9, name: 'Epic', promotionPlace: 5, demotionPlace: 24 },
+    { tier: 10, name: 'Legend', promotionPlace: 10, demotionPlace: 24 },
+    { tier: 11, name: 'Legend', tournamentName: 'Tournament', promotionPlace: 10, demotionPlace: 11 },
+    { tier: 12, name: 'Legend', tournamentName: 'Semifinals', promotionPlace: 10, demotionPlace: 11 },
+    { tier: 13, name: 'Legend', tournamentName: 'Finals', promotionPlace: 15, demotionPlace: 16, final: true },
+  ];
+
+  let leagueTiersCache = null;
+  let leagueTiersCacheAt = 0;
+
+  function leagueTierList() {
+    if (leagueTiersCache && Date.now() - leagueTiersCacheAt < 60000) return leagueTiersCache;
+    try {
+      if (typeof window !== 'undefined' && typeof window.NTBOOTSTRAP === 'function') {
+        const data = window.NTBOOTSTRAP();
+        const list = data && Array.isArray(data.LEAGUES) ? data.LEAGUES : null;
+        if (list && list.length) {
+          leagueTiersCache = list;
+          leagueTiersCacheAt = Date.now();
+          return list;
+        }
+      }
+    } catch { /* bootstrap is not on this page */ }
+    return leagueTiersCache || LEAGUE_TIERS_DEFAULT;
+  }
+
+  function leagueRules(tier, tiers = LEAGUE_TIERS_DEFAULT) {
+    const value = Math.floor(Number(tier) || 0);
+    const list = Array.isArray(tiers) && tiers.length ? tiers : LEAGUE_TIERS_DEFAULT;
+    const row = list.find((item) => item && Math.floor(Number(item.tier) || 0) === value);
+    if (!row) return null;
+    const name = String(row.name || 'League');
+    const tournament = row.tournamentName ? String(row.tournamentName) : '';
+    const promotionPlace = Math.max(1, Math.floor(Number(row.promotionPlace) || 2));
+    const demotionPlace = Math.max(1, Math.floor(Number(row.demotionPlace) || 999));
+    return {
+      tier: value,
+      name,
+      tournament,
+      label: tournament ? `${name} ${tournament}` : name,
+      leagueName: tournament ? `${name} League · ${tournament}` : `${name} League`,
+      promotionPlace,
+      demotionPlace,
+      final: row.final === true,
+    };
+  }
+
+  function leagueXpText(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return Math.max(0, Math.round(n)).toLocaleString('en-US');
+  }
+
+  function leagueRacesText(count) {
+    const n = Math.floor(Number(count) || 0);
+    if (n <= 0) return '';
+    return `≈${n} race${n === 1 ? '' : 's'}`;
+  }
+
+  function leagueRacesFor(gapXp, perRace) {
+    const gap = Number(gapXp);
+    const pace = Number(perRace);
+    if (!Number.isFinite(gap) || gap < 0) return null;
+    if (!Number.isFinite(pace) || pace <= 0) return null;
+    return Math.max(1, Math.ceil(Math.max(gap, 1) / pace));
+  }
+
+  // Turns the league activity payload into the small snapshot the panel and
+  // the garage read. The site sorts by XP and then by speed (score / seconds);
+  // this does the same, so the place matches the page.
+  function leagueSnapshotFromActivity(activity, options = {}) {
+    if (!activity || typeof activity !== 'object') return null;
+    const at = Number(options.at) > 0 ? Math.round(Number(options.at)) : Date.now();
+    const tierValue = Math.max(0, Math.floor(Number(activity.tier) || 0));
+    const rawEnd = Number(activity.endStamp);
+    let endsAt = null;
+    if (Number.isFinite(rawEnd) && rawEnd > 0) {
+      endsAt = rawEnd > 1e12 ? Math.round(rawEnd) : Math.round(rawEnd * 1000);
+    } else if (Number(options.endsAt) > 0) {
+      endsAt = Math.round(Number(options.endsAt));
+    }
+    const list = Array.isArray(activity.standings) ? activity.standings : [];
+    if (!tierValue || !list.length) {
+      return { v: 1, at, joined: false, tier: tierValue, endsAt };
+    }
+    const tiers = Array.isArray(options.tiers) && options.tiers.length ? options.tiers : leagueTierList();
+    const rules = leagueRules(tierValue, tiers) || {
+      tier: tierValue,
+      name: `League ${tierValue}`,
+      tournament: '',
+      label: `League ${tierValue}`,
+      leagueName: `League ${tierValue}`,
+      promotionPlace: 10,
+      demotionPlace: 24,
+      final: false,
+    };
+    const selfId = options.selfId == null ? '' : String(options.selfId);
+    const selfName = options.username ? String(options.username).toLowerCase() : '';
+    const rows = list.map((row, index) => {
+      const item = row && typeof row === 'object' ? row : {};
+      const xp = Math.max(0, Math.round(Number(item.experience) || 0));
+      const played = Math.max(0, Math.floor(Number(item.played) || 0));
+      const score = Number(item.score) || 0;
+      const seconds = Number(item.seconds) || 0;
+      const speedGiven = Number(item.speed);
+      const speed = Number.isFinite(speedGiven) && speedGiven > 0
+        ? speedGiven
+        : (seconds > 0 ? score / seconds : 0);
+      const userId = item.userID != null ? item.userID : item.userId;
+      const isSelf = item.self === true || item.isSelf === true
+        || (selfId && userId != null && String(userId) === selfId)
+        || (selfName && String(item.username || '').toLowerCase() === selfName);
+      return { index, self: Boolean(isSelf), xp, played, speed };
+    }).sort((a, b) => (b.xp - a.xp) || (b.speed - a.speed) || (a.index - b.index));
+    const selfIndex = rows.findIndex((row) => row.self);
+    if (selfIndex < 0) {
+      return {
+        v: 1, at, joined: false, tier: tierValue,
+        name: rules.label, leagueName: rules.leagueName, endsAt,
+      };
+    }
+    const self = rows[selfIndex];
+    const place = selfIndex + 1;
+    const total = rows.length;
+    const zone = place <= rules.promotionPlace ? 'promote'
+      : (place >= rules.demotionPlace ? 'demote' : 'safe');
+    const fallback = Number(options.fallbackXpPerRace);
+    const perRaceRaw = self.played > 0 && self.xp > 0 ? self.xp / self.played : fallback;
+    const xpPerRace = Number.isFinite(perRaceRaw) && perRaceRaw > 0 ? Math.round(perRaceRaw) : null;
+    let gap = null;
+    let racesToPromote = null;
+    let cushion = null;
+    let cushionPlace = null;
+    let stayXp = null;
+    let racesToStay = null;
+    let stayPlace = null;
+    if (zone === 'promote') {
+      const chaser = rows[rules.promotionPlace];
+      if (chaser) {
+        cushion = Math.max(0, self.xp - chaser.xp);
+        cushionPlace = rules.promotionPlace + 1;
+      }
+    } else if (zone === 'safe') {
+      const cut = rows[rules.promotionPlace - 1];
+      if (cut) {
+        gap = Math.max(0, cut.xp - self.xp);
+        racesToPromote = leagueRacesFor(gap, xpPerRace);
+      }
+    } else {
+      const safeRow = rules.demotionPlace >= 2 ? rows[rules.demotionPlace - 2] : null;
+      if (safeRow) {
+        stayXp = Math.max(0, safeRow.xp - self.xp + 1);
+        racesToStay = leagueRacesFor(stayXp, xpPerRace);
+        stayPlace = rules.demotionPlace - 1;
+      }
+    }
+    return {
+      v: 1,
+      at,
+      joined: true,
+      tier: tierValue,
+      name: rules.label,
+      leagueName: rules.leagueName,
+      tournament: rules.tournament || '',
+      endsAt,
+      place,
+      total,
+      xp: self.xp,
+      played: self.played,
+      xpPerRace,
+      promoPlace: rules.promotionPlace,
+      demotePlace: rules.demotionPlace,
+      zone,
+      gap,
+      racesToPromote,
+      cushion,
+      cushionPlace,
+      stayXp,
+      racesToStay,
+      stayPlace,
+    };
+  }
+
+  function leaguePlaceText(snap) {
+    if (!snap || snap.joined === false) return '';
+    const place = Math.floor(Number(snap.place) || 0);
+    const total = Math.floor(Number(snap.total) || 0);
+    if (place <= 0) return '—';
+    return total > 0 ? `#${place} of ${total}` : `#${place}`;
+  }
+
+  function leagueZoneText(snap) {
+    if (!snap || snap.joined === false) return '';
+    if (snap.zone === 'promote') return 'promote';
+    if (snap.zone === 'demote') return 'demote';
+    return 'safe';
+  }
+
+  function leagueGapText(snap) {
+    if (!snap || snap.joined === false) return '—';
+    if (snap.zone === 'promote') {
+      if (snap.cushion === null || snap.cushion === undefined) return 'in the zone';
+      const cushion = Math.max(0, Math.round(Number(snap.cushion) || 0));
+      return cushion > 0 ? `+${leagueXpText(cushion)} xp cushion` : 'tied at the cut';
+    }
+    if (snap.zone === 'demote') {
+      if (!(Number(snap.stayXp) > 0)) return '—';
+      const races = leagueRacesText(snap.racesToStay);
+      return `${leagueXpText(snap.stayXp)} xp to stay${races ? ` · ${races}` : ''}`;
+    }
+    if (snap.gap === null || snap.gap === undefined) return '—';
+    const gap = Math.max(0, Math.round(Number(snap.gap) || 0));
+    if (!gap) return 'even on xp';
+    const races = leagueRacesText(snap.racesToPromote);
+    return `${leagueXpText(gap)} xp${races ? ` · ${races}` : ''}`;
+  }
+
+  function leagueEndsText(endsAt, now = Date.now()) {
+    const end = Number(endsAt);
+    const at = Number(now);
+    if (!Number.isFinite(end) || end <= 0 || !Number.isFinite(at)) return '—';
+    const left = end - at;
+    if (left <= 0) return 'ended';
+    const minutes = Math.floor(left / 60000);
+    if (minutes < 1) return 'ends now';
+    if (minutes < 60) return `in ${minutes}m`;
+    const hours = Math.floor(minutes / 60);
+    const restMin = minutes % 60;
+    if (hours < 48) return restMin ? `in ${hours}h ${restMin}m` : `in ${hours}h`;
+    const days = Math.floor(hours / 24);
+    const restHours = hours % 24;
+    return restHours ? `in ${days}d ${restHours}h` : `in ${days}d`;
+  }
+
+  function leagueAlertText(snap, now = Date.now()) {
+    if (!snap || typeof snap !== 'object') return [];
+    if (snap.joined === false) return ['Race once this week to join a league.'];
+    const alerts = [];
+    const end = Number(snap.endsAt);
+    const current = Number(now);
+    if (Number.isFinite(end) && end > 0 && Number.isFinite(current)) {
+      if (end <= current) return ['This league week ended. The next read shows the new league.'];
+      if (end - current <= 24 * 3600000) {
+        const left = leagueEndsText(end, current).replace(/^in /, '');
+        if (snap.zone === 'promote') alerts.push(`League ends in ${left}: you are in the promotion zone.`);
+        else if (Number(snap.gap) > 0) alerts.push(`League ends in ${left}: ${leagueXpText(snap.gap)} XP to the promotion line.`);
+        else alerts.push(`League ends in ${left}.`);
+      }
+    }
+    if (snap.zone === 'demote' && Number(snap.stayXp) > 0) {
+      const races = leagueRacesText(snap.racesToStay);
+      alerts.push(`Demotion zone: ${leagueXpText(snap.stayXp)} XP to pass #${snap.stayPlace}${races ? ` (${races})` : ''}.`);
+    }
+    return alerts;
+  }
+
+  // Reads the standings table on /leagues as a fallback when the API call
+  // fails. The page splits rows into promote, keep and drop tables; the XP
+  // and speed cells are enough to rebuild the same order.
+  function leagueParsePage(root, tier = 0) {
+    const scope = root && typeof root.querySelectorAll === 'function' ? root : null;
+    if (!scope) return null;
+    let rows = [];
+    try { rows = Array.from(scope.querySelectorAll('tr.table-row')); } catch { rows = []; }
+    const standings = [];
+    for (const row of rows) {
+      if (!row || typeof row.querySelector !== 'function') continue;
+      const xpCell = row.querySelector('.leagues--standings--experience');
+      if (!xpCell) continue;
+      const xp = Number(String(xpCell.textContent || '').replace(/,/g, '').trim());
+      if (!Number.isFinite(xp)) continue;
+      const playedCell = row.querySelector('.leagues--standings--played');
+      const speedCell = row.querySelector('.leagues--standings--speed');
+      const played = playedCell ? Number(String(playedCell.textContent || '').replace(/,/g, '').trim()) : 0;
+      const speed = speedCell ? Number(String(speedCell.textContent || '').replace(/,/g, '').trim()) : 0;
+      let self = false;
+      try {
+        self = Boolean(row.classList && row.classList.contains && row.classList.contains('is-self'));
+      } catch { self = false; }
+      standings.push({
+        experience: Math.max(0, Math.round(xp)),
+        played: Number.isFinite(played) ? Math.max(0, Math.floor(played)) : 0,
+        speed: Number.isFinite(speed) ? Math.max(0, speed) : 0,
+        self,
+      });
+    }
+    if (!standings.length) return null;
+    return {
+      tier: Math.max(0, Math.floor(Number(tier) || 0)),
+      endStamp: 0,
+      standings,
+    };
+  }
+
+  let leagueCacheRaw = null;
+  let leagueCacheSnap = null;
+
+  function leagueRead() {
+    try {
+      const raw = disk.get(KEYS.league, '');
+      if (raw === leagueCacheRaw) return leagueCacheSnap;
+      leagueCacheRaw = raw;
+      if (!raw) {
+        leagueCacheSnap = null;
+        return null;
+      }
+      const snap = JSON.parse(raw);
+      if (!snap || typeof snap !== 'object' || !Number.isFinite(Number(snap.at))) {
+        leagueCacheSnap = null;
+        return null;
+      }
+      leagueCacheSnap = snap;
+      return snap;
+    } catch {
+      leagueCacheRaw = null;
+      leagueCacheSnap = null;
+      return null;
+    }
+  }
+
+  function leagueSaveSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return null;
+    const previous = leagueRead();
+    if (snap.joined !== false && !snap.endsAt && previous && previous.joined !== false
+      && Number(previous.tier) === Number(snap.tier) && Number(previous.endsAt) > Date.now()) {
+      snap.endsAt = Number(previous.endsAt);
+    }
+    const text = JSON.stringify(snap);
+    if (!disk.set(KEYS.league, text)) return snap;
+    leagueCacheRaw = text;
+    leagueCacheSnap = snap;
+    return snap;
+  }
+
+  function leagueSiteHost() {
+    try {
+      return /(^|\.)nitrotype\.com$/i.test(location.hostname);
+    } catch {
+      return false;
+    }
+  }
+
+  function leagueSelfId() {
+    try {
+      const user = typeof siteUser === 'function' ? siteUser() : null;
+      if (user && user.userID != null) return String(user.userID);
+      const claims = typeof jwtClaims === 'function' ? jwtClaims() : null;
+      if (claims && claims.sub != null) return String(claims.sub);
+    } catch { /* no account read */ }
+    return '';
+  }
+
+  function leagueSelfName() {
+    try {
+      const user = typeof siteUser === 'function' ? siteUser() : null;
+      return user && user.username ? String(user.username) : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function leagueTierFromUser() {
+    try {
+      const user = typeof siteUser === 'function' ? siteUser() : null;
+      return Math.max(0, Math.floor(Number(user && user.leagueTier) || 0));
+    } catch {
+      return 0;
+    }
+  }
+
+  function leagueHistoryXpPerRace() {
+    try {
+      if (typeof raceHistory === 'undefined' || !Array.isArray(raceHistory)) return null;
+      const rows = raceHistory.filter((row) => row && Number(row.xp) > 0).slice(-10);
+      if (!rows.length) return null;
+      const total = rows.reduce((sum, row) => sum + Number(row.xp), 0);
+      return total / rows.length;
+    } catch {
+      return null;
+    }
+  }
+
+  let leagueLogSig = '';
+
+  function leagueApplyActivity(activity, options = {}) {
+    const previous = leagueRead();
+    const at = Number(options.at) > 0 ? Math.round(Number(options.at)) : Date.now();
+    const snap = leagueSnapshotFromActivity(activity, {
+      at,
+      selfId: options.selfId !== undefined ? options.selfId : leagueSelfId(),
+      username: options.username !== undefined ? options.username : leagueSelfName(),
+      tiers: options.tiers || leagueTierList(),
+      fallbackXpPerRace: options.fallbackXpPerRace !== undefined
+        ? options.fallbackXpPerRace : leagueHistoryXpPerRace(),
+      endsAt: previous && Number(previous.endsAt) > Date.now() ? previous.endsAt : null,
+    });
+    if (!snap) return null;
+    leagueSaveSnapshot(snap);
+    const sig = snap.joined
+      ? `${snap.tier}:${snap.place}:${snap.zone}`
+      : `none:${snap.tier}`;
+    if (sig !== leagueLogSig) {
+      leagueLogSig = sig;
+      if (typeof log === 'function') {
+        log(snap.joined
+          ? `League: ${snap.leagueName} · #${snap.place} of ${snap.total} · ${leagueZoneText(snap)}.`
+          : 'League: not in a league this week yet.');
+      }
+    }
+    if (typeof schedulePanelRefresh === 'function') schedulePanelRefresh();
+    return snap;
+  }
+
+  let leagueFetchPending = false;
+  let leagueLastAttemptAt = 0;
+  let leagueLastError = '';
+
+  async function leagueRefresh(force = false) {
+    if (!leagueSiteHost() || leagueFetchPending) return null;
+    const now = Date.now();
+    if (!force && now - leagueLastAttemptAt < 15000) return null;
+    leagueFetchPending = true;
+    leagueLastAttemptAt = now;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutMs = Math.max(1000, Number(CONFIG.league && CONFIG.league.timeoutMs) || 8000);
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch('/api/v2/leagues/user/activity', {
+        method: 'GET',
+        credentials: 'include',
+        headers: accountHeaders(),
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!response || !response.ok) {
+        const status = response ? response.status : 0;
+        if (leagueLastError !== `HTTP ${status}`) {
+          leagueLastError = `HTTP ${status}`;
+          if (typeof log === 'function') log(`League read failed: HTTP ${status}; keeping the last snapshot.`);
+        }
+        return null;
+      }
+      const body = await response.json();
+      const data = (body && (body.results || body.data)) || body;
+      if (!data || typeof data !== 'object' || !Array.isArray(data.standings)) return null;
+      leagueLastError = '';
+      return leagueApplyActivity(data, { at: Date.now() });
+    } catch (error) {
+      const reason = String((error && error.message) || error || 'network');
+      if (leagueLastError !== reason) {
+        leagueLastError = reason;
+        if (typeof log === 'function') log(`League read failed: ${reason}; keeping the last snapshot.`);
+      }
+      return null;
+    } finally {
+      leagueFetchPending = false;
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function leagueMaybeRefresh() {
+    if (!leagueSiteHost() || leagueFetchPending) return;
+    const now = Date.now();
+    const snap = leagueRead();
+    const refreshMs = Math.max(60000, Number(CONFIG.league && CONFIG.league.refreshMs) || 300000);
+    if (snap && now - Number(snap.at || 0) < refreshMs) return;
+    const retryMs = Math.max(30000, Number(CONFIG.league && CONFIG.league.retryMs) || 120000);
+    if (leagueLastAttemptAt && now - leagueLastAttemptAt < retryMs) return;
+    leagueRefresh(false);
+  }
+
+  let leagueCaptureRunning = false;
+
+  function leagueCapturePage() {
+    if (leagueCaptureRunning) return;
+    leagueCaptureRunning = true;
+    let tries = 0;
+    const take = () => {
+      const activity = leagueParsePage(document, leagueTierFromUser());
+      if (!activity || !activity.tier) return false;
+      return Boolean(leagueApplyActivity(activity, { at: Date.now() }));
+    };
+    if (take()) {
+      leagueCaptureRunning = false;
+      return;
+    }
+    const timer = setInterval(() => {
+      tries += 1;
+      if (take() || tries >= 20) {
+        clearInterval(timer);
+        leagueCaptureRunning = false;
+      }
+    }, 500);
+    setTimeout(() => {
+      clearInterval(timer);
+      leagueCaptureRunning = false;
+    }, 12000);
+  }
+
+  function leagueBoot() {
+    if (!leagueSiteHost()) return;
+    leagueRefresh(true);
+    try {
+      if (/^\/leagues(\/|$)/.test(location.pathname)) leagueCapturePage();
+    } catch { /* no path on this page */ }
+  }
+
+  function paintLeague() {
+    if (typeof leagueMaybeRefresh === 'function') leagueMaybeRefresh();
+    if (typeof panel === 'undefined' || !panel || !panel.refs || !panel.refs.leagueWrap) return;
+    const refs = panel.refs;
+    const snap = leagueRead();
+    setHidden(refs.leagueWrap, !snap);
+    if (!snap) return;
+    if (snap.joined === false) {
+      setText(refs.leagueTag, 'not joined');
+      setText(refs.leagueName, 'Weekly league');
+      if (refs.leagueRows) refs.leagueRows.style.display = 'none';
+      if (refs.leagueAlert) {
+        refs.leagueAlert.style.display = 'none';
+        refs.leagueAlert.textContent = '';
+      }
+      setText(refs.leagueNote, 'Race once this week to join a league. The card refreshes by itself.');
+      if (refs.leagueName) setTitle(refs.leagueName, 'Weekly leagues group 30 racers in a tier. The first race of the week joins one.');
+      return;
+    }
+    const now = Date.now();
+    setText(refs.leagueTag, leaguePlaceText(snap) || '—');
+    setText(refs.leagueName, snap.leagueName || snap.name || 'League');
+    if (refs.leagueRows) refs.leagueRows.style.display = '';
+    setText(refs.leaguePlace, leaguePlaceText(snap) || '—');
+    const zoneText = leagueZoneText(snap);
+    setText(refs.leagueZone, zoneText);
+    if (refs.leagueZone) refs.leagueZone.dataset.zone = String(snap.zone || '');
+    setText(refs.leagueGap, leagueGapText(snap));
+    setText(refs.leagueXp, leagueXpText(snap.xp));
+    setText(refs.leagueRaces, Number(snap.played) > 0 ? String(Math.floor(Number(snap.played))) : '—');
+    setText(refs.leagueEnds, leagueEndsText(snap.endsAt, now));
+    const total = Math.floor(Number(snap.total) || 0);
+    const promoPlace = Math.floor(Number(snap.promoPlace) || 0);
+    const demotePlace = Math.floor(Number(snap.demotePlace) || 0);
+    const demotes = demotePlace > 0 && demotePlace <= total;
+    if (refs.leaguePlaceRow) {
+      setTitle(refs.leaguePlaceRow, `Place ${snap.place} of ${snap.total} in ${snap.leagueName}. Top ${promoPlace} promote${demotes ? `; rank ${demotePlace} and below drop` : ''}.`);
+    }
+    if (refs.leagueZoneRow) {
+      setTitle(refs.leagueZoneRow, `Zone: ${zoneText}. Top ${promoPlace} promote.${demotes ? ` Rank ${demotePlace} and below drop.` : ' This league does not demote.'}`);
+    }
+    let gapTip = 'Gap to the promotion line.';
+    if (snap.zone === 'promote') {
+      gapTip = snap.cushion !== null && snap.cushion !== undefined
+        ? `You are ${leagueXpText(snap.cushion)} XP ahead of #${snap.cushionPlace}, the first place outside the promotion zone.`
+        : 'You are inside the promotion zone.';
+    } else if (snap.zone === 'demote') {
+      gapTip = Number(snap.stayXp) > 0
+        ? `${leagueXpText(snap.stayXp)} XP to pass #${snap.stayPlace} and leave the demotion zone${snap.xpPerRace ? ` (about ${snap.xpPerRace} XP per race)` : ''}.`
+        : 'You are in the demotion zone.';
+    } else if (snap.gap !== null && snap.gap !== undefined) {
+      gapTip = `${leagueXpText(snap.gap)} XP behind #${promoPlace}, the last promotion place${snap.xpPerRace ? ` (about ${snap.xpPerRace} XP per race)` : ''}.`;
+    }
+    if (refs.leagueGapRow) setTitle(refs.leagueGapRow, gapTip);
+    if (refs.leagueEndsRow) {
+      let endsTip = 'League end time is not known yet.';
+      if (Number(snap.endsAt) > 0) {
+        try {
+          endsTip = `League week ends ${new Date(Number(snap.endsAt)).toLocaleString('en-US')}.`;
+        } catch { /* bad date */ }
+      }
+      setTitle(refs.leagueEndsRow, endsTip);
+    }
+    if (refs.leagueName) {
+      setTitle(refs.leagueName, `${snap.leagueName}: weekly XP counts toward your league place. Top ${promoPlace} promote.`);
+    }
+    const alerts = leagueAlertText(snap, now);
+    if (refs.leagueAlert) {
+      refs.leagueAlert.textContent = alerts.join(' ');
+      refs.leagueAlert.style.display = alerts.length ? '' : 'none';
+    }
+    setText(refs.leagueNote, `auto · updated ${elapsedText(snap.at, true)}`);
+  }
+
+  try {
+    window.__ntaDebug = window.__ntaDebug || {};
+    window.__ntaDebug.leagueSnapshot = (activity, options) => leagueSnapshotFromActivity(activity, options || {});
+    window.__ntaDebug.leagueApply = (activity, options) => leagueApplyActivity(activity, options || {});
+    window.__ntaDebug.leagueRead = () => leagueRead();
+    window.__ntaDebug.leaguePaint = () => paintLeague();
+    window.__ntaDebug.leagueParse = (root, tier) => leagueParsePage(root, tier);
+    window.__ntaDebug.leagueRefresh = (force) => leagueRefresh(force);
+  } catch { /* no window in unit tests */ }
   function paintPanelLimits() {
     if (panel.refs.prevRow) {
       const previous = tandaLog.length ? tandaLog[tandaLog.length - 1] : null;
@@ -24716,6 +25428,7 @@ function dayCurveAt(at = Date.now()) {
     paintPace();
     seasonRefreshFromUser();
     paintSeason();
+    paintLeague();
     // The objective that is painted is THIS race (curve of the day and drift
     // included); the center of the session remains on the count card.
     const paintedTarget = sessionTargetWpm();
@@ -27234,6 +27947,28 @@ function dayCurveAt(at = Date.now()) {
                 </div>
                 <div class="log-list" data-field="weekList"></div>
               </div>
+              <div class="league-wrap" data-field="leagueWrap" hidden>
+                <div class="log-sec-h">League</div>
+                <div class="card league-card">
+                  <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 12v5M8 21h8"/></svg></span>
+                  <div class="card-h"><span class="card-t">Weekly league</span><span class="card-s" data-field="leagueTag">—</span></div>
+                  <div class="league-name" data-field="leagueName">League</div>
+                  <div class="rows" data-field="leagueRows">
+                    <div class="row" data-field="leaguePlaceRow" title="Place in the weekly league"><span>place</span><b data-field="leaguePlace">—</b></div>
+                    <div class="row" data-field="leagueZoneRow" title="Promotion, safe or demotion zone"><span>zone</span><b data-field="leagueZone">—</b></div>
+                    <div class="row" data-field="leagueGapRow" title="XP left to the promotion line, or the lead over the first chaser"><span>gap</span><b data-field="leagueGap">—</b></div>
+                    <div class="row" title="XP earned this league week"><span>xp</span><b data-field="leagueXp">—</b></div>
+                    <div class="row" title="Races played this league week"><span>races</span><b data-field="leagueRaces">—</b></div>
+                    <div class="row" data-field="leagueEndsRow" title="Time left before the league week closes"><span>ends</span><b data-field="leagueEnds">—</b></div>
+                  </div>
+                  <div class="league-alert" data-field="leagueAlert" role="status" style="display:none"></div>
+                  <div class="league-actions">
+                    <button class="act" type="button" data-field="leagueRefresh" title="Read the weekly league now">refresh</button>
+                    <button class="act" type="button" data-field="leagueOpen" title="Open Nitro Type's Leagues page">open leagues</button>
+                  </div>
+                  <div class="cfg-note" data-field="leagueNote">—</div>
+                </div>
+              </div>
               <div class="log-sec-h">Rewards</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
@@ -28593,6 +29328,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="nextRow" hidden><span>next</span><b data-f="next">—</b></div>
             <div class="r" data-f="boxRow"><span>mystery box</span><b data-f="box">—</b></div>
             <div class="r" data-f="challengeRow" hidden><span>challenges</span><b data-f="challenges">—</b></div>
+            <div class="r" data-f="leagueRow" hidden><span>league</span><b data-f="league" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r" data-f="boxesRow" hidden><span>boxes</span><b data-f="dayBoxes">—</b></div>
             <div class="r" data-f="dayRow" hidden><span>races</span><b data-f="dayRaces">—</b></div>
             <div class="r" data-f="goalRow" hidden><span>today</span><button class="theme" type="button" data-f="goal" aria-live="polite" aria-label="Daily race goal. Activate to cycle: off, 5, 10, 15, 20, 25.">—</button></div>
@@ -31307,6 +32043,8 @@ function garagePanelHtml(panelTheme) {
         dayAlerts: root.querySelector('[data-f="dayAlerts"]'),
         seasonRow: root.querySelector('[data-f="seasonRow"]'),
         seasonAlert: root.querySelector('[data-f="seasonAlert"]'),
+        leagueRow: root.querySelector('[data-f="leagueRow"]'),
+        league: root.querySelector('[data-f="league"]'),
         whyRow: root.querySelector('[data-f="whyRow"]'),
         why: root.querySelector('[data-f="why"]'),
         boxBtn: root.querySelector('[data-act="box"]'),
@@ -32184,6 +32922,18 @@ function garagePanelHtml(panelTheme) {
       if (seasonAlerts.length) {
         setText(qpanel.seasonAlert, seasonAlerts.join(' · '));
         setTitle(qpanel.seasonRow, `Season ${season.seasonName || ''} · T${season.tier} · ${Number(season.xp || 0).toLocaleString()} XP. ${seasonAlerts.join('. ')}.`);
+      }
+
+      // Weekly league row: read from the same snapshot as the League card.
+      const league = leagueRead();
+      setHidden(qpanel.leagueRow, !league);
+      if (league) {
+        setText(qpanel.league, league.joined === false
+          ? 'not joined'
+          : `${leaguePlaceText(league)} · ${leagueZoneText(league)}`);
+        setTitle(qpanel.leagueRow, league.joined === false
+          ? 'Weekly league: race once this week to join a league.'
+          : `${league.leagueName} · ${leaguePlaceText(league)} · ${leagueXpText(league.xp)} XP · ${leagueGapText(league)} · ${leagueEndsText(league.endsAt, Date.now())}.`);
       }
 
       // Which door keeps you quiet and how long it has left. It is the short answer to
@@ -35201,6 +35951,9 @@ function garagePanelHtml(panelTheme) {
       // card ready before the race iframe reads it.
       seasonRefreshFromUser(true);
       setTimeout(() => seasonRefreshFromUser(true), 2000);
+      // The weekly league read runs once at boot and again from the race
+      // panel on its own timer. On /leagues the standings table is read too.
+      leagueBoot();
 
       // /season has no queue or panel: take the season snapshot and save it
       // for the race panel to read.

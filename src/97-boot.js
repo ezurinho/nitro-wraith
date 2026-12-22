@@ -42,6 +42,9 @@
       // card ready before the race iframe reads it.
       seasonRefreshFromUser(true);
       setTimeout(() => seasonRefreshFromUser(true), 2000);
+      // The weekly league read runs once at boot and again from the race
+      // panel on its own timer. On /leagues the standings table is read too.
+      leagueBoot();
 
       // /season has no queue or panel: take the season snapshot and save it
       // for the race panel to read.

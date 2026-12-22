@@ -2687,6 +2687,8 @@
         dayAlerts: root.querySelector('[data-f="dayAlerts"]'),
         seasonRow: root.querySelector('[data-f="seasonRow"]'),
         seasonAlert: root.querySelector('[data-f="seasonAlert"]'),
+        leagueRow: root.querySelector('[data-f="leagueRow"]'),
+        league: root.querySelector('[data-f="league"]'),
         whyRow: root.querySelector('[data-f="whyRow"]'),
         why: root.querySelector('[data-f="why"]'),
         boxBtn: root.querySelector('[data-act="box"]'),
@@ -3564,6 +3566,18 @@
       if (seasonAlerts.length) {
         setText(qpanel.seasonAlert, seasonAlerts.join(' · '));
         setTitle(qpanel.seasonRow, `Season ${season.seasonName || ''} · T${season.tier} · ${Number(season.xp || 0).toLocaleString()} XP. ${seasonAlerts.join('. ')}.`);
+      }
+
+      // Weekly league row: read from the same snapshot as the League card.
+      const league = leagueRead();
+      setHidden(qpanel.leagueRow, !league);
+      if (league) {
+        setText(qpanel.league, league.joined === false
+          ? 'not joined'
+          : `${leaguePlaceText(league)} · ${leagueZoneText(league)}`);
+        setTitle(qpanel.leagueRow, league.joined === false
+          ? 'Weekly league: race once this week to join a league.'
+          : `${league.leagueName} · ${leaguePlaceText(league)} · ${leagueXpText(league.xp)} XP · ${leagueGapText(league)} · ${leagueEndsText(league.endsAt, Date.now())}.`);
       }
 
       // Which door keeps you quiet and how long it has left. It is the short answer to

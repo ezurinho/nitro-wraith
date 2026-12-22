@@ -726,6 +726,13 @@
         .season-card .season-alert { margin: 8px 2px 0; padding: 6px 8px; border-radius: 7px; font: 600 11px/1.35 var(--font-ui); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
         .season-card .season-actions { display: flex; gap: 6px; margin-top: 8px; }
         .season-card .season-actions .act { flex: 0 1 auto; padding: 5px 10px; }
+        .league-wrap[hidden] { display: none !important; }
+        .league-card .league-name { margin: 1px 0 8px; font: 700 13px/1.25 var(--font-ui); color: var(--ink-2); }
+        .league-card .league-alert { margin: 8px 2px 0; padding: 6px 8px; border-radius: 7px; font: 600 11px/1.35 var(--font-ui); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent); }
+        .league-card b[data-zone="promote"] { color: var(--acc-2); }
+        .league-card b[data-zone="demote"] { color: var(--warn); }
+        .league-card .league-actions { display: flex; gap: 6px; margin-top: 8px; }
+        .league-card .league-actions .act { flex: 0 1 auto; padding: 5px 10px; font-size: 9px; }
         /* Reflection that sweeps the bar while typing: life without noise. */
         .prog::after { content: ''; position: absolute; inset: 0; background: transparent; transform: translateX(-100%); opacity: 0; }
         .panel[data-state="running"] .prog::after { opacity: 1; animation: nt-sheen 2.1s ease-in-out infinite; }
