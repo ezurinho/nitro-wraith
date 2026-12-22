@@ -24,6 +24,7 @@
   // One line a minute while the account has not answered; the race loop keeps
   // polling but never starts a race without a target.
   let startBlockLoggedAt = 0;
+  let finishedScreenLoggedAt = 0;
 
   function setRaceLimit(value) {
     const next = clamp(value | 0, 0, 500);
@@ -1327,6 +1328,9 @@
     let lastIndex = -1;
     let lastProgressAt = Date.now();
     let lockWaitAt = 0;
+    let finishedContent = null;
+    let finishedAt = 0;
+    let closedContent = null;
 
     while (!session.stopped && Date.now() < deadline) {
       await waitWhilePaused();
@@ -1357,7 +1361,6 @@
         await preciseSleep(CONFIG.pollMs);
         continue;
       }
-      if (index >= content.length) return true;
 
       if (index > lastIndex) {
         lastIndex = index;
@@ -1399,6 +1402,39 @@
         continue;
       }
       lockWaitAt = 0;
+
+      // An app already at the end of its lesson is a finished race (the results
+      // screen still mounted or another copy typed it), not a race waiting for
+      // keys. Returning true here skipped the session init and entered the loop
+      // with stale state. Wait briefly for a remount; if the screen stays
+      // finished, close it through finishRace (which presses Race Again) and
+      // keep waiting for the new race to initialize the session.
+      if (index >= content.length) {
+        if (closedContent === content) return false;
+        if (finishedContent !== content) {
+          finishedContent = content;
+          finishedAt = Date.now();
+          if (Date.now() - finishedScreenLoggedAt > 30000) {
+            finishedScreenLoggedAt = Date.now();
+            log('The race screen is already finished; waiting for a new race.');
+          }
+        }
+        if (Date.now() - finishedAt < CONFIG.remountGraceMs) {
+          await preciseSleep(CONFIG.pollMs);
+          continue;
+        }
+        closedContent = content;
+        finishedContent = null;
+        finishedAt = 0;
+        if (!(await finishRace(app))) return false;
+        resetRaceState();
+        lastIndex = -1;
+        previousAttemptAt = 0;
+        continue;
+      }
+      finishedContent = null;
+      finishedAt = 0;
+      closedContent = null;
 
       const attemptAt = Date.now();
 
