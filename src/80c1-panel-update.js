@@ -114,6 +114,9 @@
       setDisplay(panel.refs.headRaces, true);
     }
     setText(panel.refs.factState, runState);
+    if (panel.refs.factState && panel.refs.factState.dataset.state !== runState) {
+      panel.refs.factState.dataset.state = runState;
+    }
     // The two big numbers pulse when they really change (integer part), which is
     // what you look at during the race. The same painting runs at 4 Hz between full
     // repaints (updateLiveReadout).

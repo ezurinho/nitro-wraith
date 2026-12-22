@@ -15,9 +15,9 @@ const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8').
 const at = new Date(2026, 11, 19, 12, 0, 0).getTime();
 const day = (offset, hour = 12) => new Date(2026, 11, 19 - offset, hour, 0, 0).getTime();
 
-test('the userscript carries 8.37.0 and exposes dailyWpmSummary', () => {
-  assert.match(source, /\/\/ @version\s+8.37.0/);
-  assert.match(source, /const VERSION = '8.37.0';/);
+test('the userscript carries 8.37.1 and exposes dailyWpmSummary', () => {
+  assert.match(source, /\/\/ @version\s+8.37.1/);
+  assert.match(source, /const VERSION = '8.37.1';/);
   assert.match(source, /function dailyWpmSummary\(/);
   assert.match(source, /data-field="dailySummary"/);
 });

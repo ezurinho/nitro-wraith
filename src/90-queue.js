@@ -2623,6 +2623,7 @@
         head: root.querySelector('.h'),
         grip: root.querySelector('[data-f="grip"]'),
         panel: root.querySelector('.p'),
+        acts: root.querySelector('.acts'),
         heroWpm: root.querySelector('[data-f="heroWpm"]'),
         heroWpmNote: root.querySelector('[data-f="heroWpmNote"]'),
         heroRaces: root.querySelector('[data-f="heroRaces"]'),
@@ -2744,7 +2745,11 @@
         refs.diagBtn.textContent = 'Copying…';
         const copied = await copyText(report);
         refs.diagBtn.textContent = copied ? 'Copied' : 'In console';
-        setTimeout(() => { refs.diagBtn.textContent = label; }, 1600);
+        refs.diagBtn.dataset.copied = copied ? '1' : '0';
+        setTimeout(() => {
+          refs.diagBtn.textContent = label;
+          delete refs.diagBtn.dataset.copied;
+        }, 1600);
       });
 
       // The box is requested by hand and collected the same way as when the queue
@@ -3692,6 +3697,11 @@
       }
       if (primaryButton && !primaryButton.classList.contains('primary')) {
         primaryButton.classList.add('primary');
+      }
+      // The main action always sits first and takes the full row. Moving it
+      // only when the primary changes keeps the other buttons still.
+      if (primaryButton && qpanel.acts && qpanel.acts.firstElementChild !== primaryButton) {
+        qpanel.acts.insertBefore(primaryButton, qpanel.acts.firstElementChild);
       }
 
       setText(qpanel.race, raceNowText());
