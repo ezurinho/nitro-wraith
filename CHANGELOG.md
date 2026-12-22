@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.37.1 — 2026-12-22
+
+- Nitro-wraith: key result packets to their race, detach handler from its own server, wait on finished race screen (#38).
+- Nitro-wraith: session-age test expects the 8.37.0 header version.
+- Nitro-wraith: unit tests for latestEntry errors and render EOL handling.
+
 ## 8.37.0 — 2026-12-22
 
 - Achievements full auto now respects the pauses the claim loop stores. The return step used to write its own 10 minute timer over a saved HTTP 429 pause (15 min) or refused-claim pause (30 min), so full auto went back to `/achievements` too early and the full-auto row named the wrong next check; the category sweep also cleared the timer and the retry time when a claim was rate-limited, which let the next category tab send another claim during the pause. New `achAutoNextLook` in `src/37-achievements.js` keeps a saved backoff that is later than the routine look (`now + return delay + autoEveryMs`) and ignores stale or absurd values; the return branch in `src/90-queue.js` passes `max(ACH_NEXT, retryAt)` to it, and the sweep keeps the saved pause and the `limited`/`error` status in those two states while it reads the remaining category tabs. An ordinary empty page still clears the timer.
