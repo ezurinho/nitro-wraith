@@ -15,7 +15,7 @@ const release = fs.readFileSync(path.join(ROOT, 'tools', 'release.js'), 'utf8');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
 const { latestEntry } = require(path.join(ROOT, 'tools', 'readme.js'));
-const { tidy, keepSubject, requestedVersion } = require(path.join(ROOT, 'tools', 'release.js'));
+const { tidy, keepSubject, requestedVersion, bumpPatch, compareVersions } = require(path.join(ROOT, 'tools', 'release.js'));
 
 test('CI audits the shipped dependencies', () => {
   assert.match(checkWorkflow, /npm audit --omit=dev --audit-level=high/);
@@ -323,6 +323,23 @@ test('a requested version equal to the source keeps the normal publish decision'
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }
+});
+
+test('bumpPatch increments only the patch component', () => {
+  assert.equal(bumpPatch('8.36.0'), '8.36.1');
+  assert.equal(bumpPatch('8.36.9'), '8.36.10');
+  assert.equal(bumpPatch('0.0.0'), '0.0.1');
+  assert.throws(() => bumpPatch('8.36'), /Cannot bump non-semver version/);
+  assert.throws(() => bumpPatch('v8.36.0'), /Cannot bump non-semver version/);
+});
+
+test('compareVersions orders numeric components, not strings', () => {
+  assert.equal(compareVersions('8.36.0', '8.36.0'), 0);
+  assert.equal(compareVersions('8.36.0', '8.36.1'), -1);
+  assert.equal(compareVersions('8.36.1', '8.36.0'), 1);
+  assert.equal(compareVersions('8.9.0', '8.10.0'), -1);
+  assert.equal(compareVersions('9.0.0', '8.99.99'), 1);
+  assert.equal(compareVersions('8.36.10', '8.36.9'), 1);
 });
 
 summary('release workflow safety');
