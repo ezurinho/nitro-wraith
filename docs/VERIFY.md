@@ -337,3 +337,9 @@ the doctor text.
 2. With `Claim earned rewards` on, the script presses the first Claim button one time, waits 2.5-6.5 s, then the next; the card's `last` row shows the time and `#id`. `claim now` runs one look without waiting for the next scheduled look; it still respects the pause after a claim.
 3. Turn the switch off: the status reads `off`, nothing is claimed and the choice survives a reload (`autoTyperPrefs`).
 4. `node tests/unit/achievements.test.js` covers the summary, state text, accepted bodies, URL order, gap floor, headers and status text.
+
+## Round 112 (8.37.0)
+
+1. Turn `Full auto collect` on, arm the queue and let a claim draw an HTTP 429: the panel row reads `rate-limited, retry in 15m` and the full-auto row names the same next check; the bot leaves `/achievements` and does not come back before that pause ends.
+2. Let a claim be refused (non-429 error): the card reads `last claim failed`, the pause is 30 minutes, and a category sweep still walks the remaining tabs without sending another claim during the pause.
+3. `node tests/unit/ach-backoff.test.js` covers the next-look helper, stale and absurd saved values and the shipped wiring.

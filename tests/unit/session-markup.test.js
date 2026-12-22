@@ -1,6 +1,6 @@
 'use strict';
 
-// 8.36.0: the "Logout Warning" modal, checked against the live site bundle
+// 8.37.0: the "Logout Warning" modal, checked against the live site bundle
 // (2026-12-20): .modal-overlay > .modal-container > .modal-body with
 // button.btn.btn--light.btn--thin "Yes, I'm here!".
 const assert = require('node:assert/strict');
@@ -13,10 +13,10 @@ const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8');
 const dom = fs.readFileSync(path.join(ROOT, 'src', '40-dom.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-test('the userscript carries 8.36.0', () => {
-  assert.match(source, /\/\/ @version\s+8.36.0/);
-  assert.match(source, /const VERSION = '8.36.0';/);
-  assert.equal(pkg.version, '8.36.0');
+test('the userscript carries 8.37.0', () => {
+  assert.match(source, /\/\/ @version\s+8.37.0/);
+  assert.match(source, /const VERSION = '8.37.0';/);
+  assert.equal(pkg.version, '8.37.0');
 });
 
 test('the watcher looks inside the real modal classes', () => {
