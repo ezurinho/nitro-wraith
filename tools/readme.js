@@ -153,4 +153,4 @@ if (require.main === module) {
 
 // The fold is the part that broke: it is exported so a unit test can drive it
 // with a wrapped bullet instead of trusting the README to contain one.
-module.exports = { latestEntry };
+module.exports = { latestEntry, render };
