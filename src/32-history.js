@@ -1225,6 +1225,7 @@
     const noted = () => {
       setConfigNote(`Copied: ${line}`);
       log(`Copied: ${line}`);
+      flashCopied(panel.refs && panel.refs.weekCopy);
     };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {

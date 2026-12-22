@@ -608,7 +608,7 @@
   // Export: to the clipboard and the text box at the same time. If the clipboard
   // is blocked (permission, unfocused document), the text stays selected so you
   // can copy it by hand.
-  function exportConfig() {
+  function exportConfig(button) {
     const text = JSON.stringify(configSnapshot(), null, 1);
     const box = panel.refs && panel.refs.cfgText;
 
@@ -619,11 +619,17 @@
       } catch { /* selection unavailable */ }
     }
 
-    const manual = () => setConfigNote('Clipboard blocked: the config is in the box, copy it by hand.');
+    const manual = () => {
+      setConfigNote('Clipboard blocked: the config is in the box, copy it by hand.');
+      flashCopied(button, false);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text)
-          .then(() => setConfigNote('Config copied to the clipboard.'))
+          .then(() => {
+            setConfigNote('Config copied to the clipboard.');
+            flashCopied(button);
+          })
           .catch(manual);
       } else {
         manual();
@@ -1125,7 +1131,7 @@
     };
   }
 
-  function exportDiagnostics() {
+  function exportDiagnostics(button) {
     const text = JSON.stringify(diagnosticReport(), null, 1);
     const box = panel.refs && panel.refs.cfgText;
 
@@ -1136,11 +1142,17 @@
       } catch { /* selection unavailable */ }
     }
 
-    const manual = () => setConfigNote(`Diagnostics are in the box (${text.length} chars): copy it by hand.`);
+    const manual = () => {
+      setConfigNote(`Diagnostics are in the box (${text.length} chars): copy it by hand.`);
+      flashCopied(button, false);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text)
-          .then(() => setConfigNote(`Diagnostics copied (${text.length} chars).`))
+          .then(() => {
+            setConfigNote(`Diagnostics copied (${text.length} chars).`);
+            flashCopied(button);
+          })
           .catch(manual);
       } else {
         manual();

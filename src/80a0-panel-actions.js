@@ -364,7 +364,7 @@
             }).catch(() => { /* the next look recounts */ });
           }
         } else if (chip.dataset.act === 'export') {
-          exportConfig();
+          exportConfig(chip);
         } else if (chip.dataset.act === 'import') {
           importConfig();
         } else if (chip.dataset.act === 'setup-check') {
@@ -372,7 +372,7 @@
         } else if (chip.dataset.act === 'dryRun') {
           runDryRace();
         } else if (chip.dataset.act === 'report') {
-          exportDiagnostics();
+          exportDiagnostics(chip);
         } else if (chip.dataset.act === 'csv') {
           exportSessionsCsv();
         } else if (chip.dataset.act === 'json') {
