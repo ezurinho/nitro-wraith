@@ -66,6 +66,23 @@
     return null;
   }
 
+  // The id of one achievement card: a data attribute first, then the id in the
+  // claim link. The scan and the button lookup share this rule, so a card whose
+  // id only lives in its link is found the same way in both places.
+  function achievementIdFromNode(node) {
+    if (!node) return '';
+    const dataId = node.dataset && (node.dataset.achievementId || node.dataset.achievement || node.dataset.id);
+    if (dataId) return String(dataId).trim();
+    const link = node.querySelector ? node.querySelector('a[href*="/claim"], a[href*="achievement"]') : null;
+    if (link) {
+      const href = String(link.getAttribute('href') || '');
+      const idMatch = href.match(/claim\/id\/(\d+)/) || href.match(/achievements?\/(\d+)/) || href.match(/[?&]id=(\d+)/);
+      if (idMatch) return idMatch[1];
+    }
+    const attr = node.getAttribute ? (node.getAttribute('data-id') || node.getAttribute('data-achievement-id') || '') : '';
+    return String(attr || '').trim();
+  }
+
   // Reads the current /achievements markup into plain rows. Every row needs an
   // id (data-id / data-achievement-id / data-achievement / the id in the claim
   // button's href) so the same achievement is never counted twice. Rows that
@@ -75,20 +92,6 @@
     const doc = root || document;
     const rows = [];
     const seen = new Set();
-
-    const idFrom = (node) => {
-      if (!node) return '';
-      const dataId = node.dataset && (node.dataset.achievementId || node.dataset.achievement || node.dataset.id);
-      if (dataId) return String(dataId).trim();
-      const link = node.querySelector ? node.querySelector('a[href*="/claim"], a[href*="achievement"]') : null;
-      if (link) {
-        const href = String(link.getAttribute('href') || '');
-        const idMatch = href.match(/claim\/id\/(\d+)/) || href.match(/achievements?\/(\d+)/) || href.match(/[?&]id=(\d+)/);
-        if (idMatch) return idMatch[1];
-      }
-      const attr = node.getAttribute ? (node.getAttribute('data-id') || node.getAttribute('data-achievement-id') || '') : '';
-      return String(attr || '').trim();
-    };
 
     const cardSelectors = [
       '[data-achievement-id]', '[data-achievement]', '[data-id].achievement',
@@ -107,7 +110,7 @@
     for (const node of candidates) {
       const text = normalize((node.textContent || '')).trim();
       if (!text && !(node.querySelector && node.querySelector('button, a, [role="button"]'))) continue;
-      const id = idFrom(node);
+      const id = achievementIdFromNode(node);
       const key = id || `t:${text.slice(0, 80)}`;
       if (seen.has(key)) continue;
       seen.add(key);
