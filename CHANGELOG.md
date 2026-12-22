@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.37.3 — 2026-12-22
+
+- Verify update SHA-256 and fix release assets and test version pins.
+
 ## 8.37.2 — 2026-12-22
 
 - Nitro-wraith: panel layout polish, clearer states and copy feedback (#39).
