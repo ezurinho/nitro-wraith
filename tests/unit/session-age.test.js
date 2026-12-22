@@ -1,6 +1,6 @@
 'use strict';
 
-// Round 101 / 8.36.0: the Live card header shows the age of the run that is
+// Round 101 / 8.37.0: the Live card header shows the age of the run that is
 // open right now (session.tandaStartedAt) in a small chip: `45s`, `12m`,
 // `2h 05m`. A missing start or a clock before the start hides the chip
 // (`sessionAgeText` in src/20-utils.js).

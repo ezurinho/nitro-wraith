@@ -322,6 +322,22 @@
     return path;
   }
 
+  // Next look after full auto leaves /achievements (round 112): the routine
+  // wait plus the full-auto interval, but never earlier than a backoff that is
+  // already saved (HTTP 429 rate limit 15 min, refused claim 30 min). The
+  // return step used to write its own 10 minute timer over those pauses, so
+  // full auto went back to the page too early. Stale or absurd saved values
+  // (in the past, more than a day out) are ignored.
+  function achAutoNextLook(now, delayMs, everyMs, savedNextAt) {
+    const stamp = Number(now) || 0;
+    const base = Math.max(600, Number(delayMs) || 1800);
+    const every = Math.max(0, Number(everyMs) || 600000);
+    const routine = stamp + base + every;
+    const saved = Number(savedNextAt) || 0;
+    if (saved > routine && saved <= stamp + 86400000) return saved;
+    return routine;
+  }
+
   // One line for the panel: what full auto is doing and when it looks again.
   // `sweep` is the text of the last finished sweep (`achSweepSummary`); it is
   // appended only while waiting for the next check or while returning, so the

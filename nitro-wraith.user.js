@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.36.0
+// @version      8.37.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -895,7 +895,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.36.0';
+  const VERSION = '8.37.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -10069,6 +10069,22 @@ function dayCurveAt(at = Date.now()) {
     if (path === '/achievements' || path.startsWith('/achievements/') || path.startsWith('/achievements?')) return back;
     if (path === '/login' || path.startsWith('/login/') || path.startsWith('/login?')) return back;
     return path;
+  }
+
+  // Next look after full auto leaves /achievements (round 112): the routine
+  // wait plus the full-auto interval, but never earlier than a backoff that is
+  // already saved (HTTP 429 rate limit 15 min, refused claim 30 min). The
+  // return step used to write its own 10 minute timer over those pauses, so
+  // full auto went back to the page too early. Stale or absurd saved values
+  // (in the past, more than a day out) are ignored.
+  function achAutoNextLook(now, delayMs, everyMs, savedNextAt) {
+    const stamp = Number(now) || 0;
+    const base = Math.max(600, Number(delayMs) || 1800);
+    const every = Math.max(0, Number(everyMs) || 600000);
+    const routine = stamp + base + every;
+    const saved = Number(savedNextAt) || 0;
+    if (saved > routine && saved <= stamp + 86400000) return saved;
+    return routine;
   }
 
   // One line for the panel: what full auto is doing and when it looks again.
@@ -29011,11 +29027,20 @@ function garagePanelHtml(panelTheme) {
             visited.push(nextPath);
             store.set(ACH_SWEEP, visited);
             store.remove(ACH_VISIT_AT);
-            boxStore.set(ACH_NEXT, 0);
             const view = achRead();
-            achSet('waiting', {
-              total: view.total, claimed: view.claimed, locked: view.locked, left: 0, retryAt: 0,
-            });
+            // Round 112: a 429 rate-limit backoff or a failed-claim pause
+            // survives the sweep. The next category is read, but the saved
+            // pause is kept so no claim goes out before it passes; an ordinary
+            // empty page clears the timer as before.
+            const held = view.state === 'limited' || view.state === 'error';
+            if (held) {
+              boxStore.set(ACH_NEXT, Math.max(Number(boxStore.get(ACH_NEXT, 0)) || 0, view.retryAt || 0));
+            } else {
+              boxStore.set(ACH_NEXT, 0);
+              achSet('waiting', {
+                total: view.total, claimed: view.claimed, locked: view.locked, left: 0, retryAt: 0,
+              });
+            }
             const totalPages = Math.min(maxPages, Math.max(visited.length, tabs.length + 1));
             achAutoSave('sweep', achSweepLine(visited.length - 1, totalPages), 0);
             queueWhy(`Achievements full auto: ${plan.reason} here; checking ${nextPath}.`);
@@ -29032,7 +29057,12 @@ function garagePanelHtml(panelTheme) {
         store.remove(ACH_RETURN);
         store.remove(ACH_VISIT_AT);
         const wait = Math.max(600, Number(cfg.autoReturnDelayMs) || 1800);
-        const laterAt = Date.now() + wait + (Number(cfg.autoEveryMs) || cfg.lookAgainMs || 600000);
+        // Round 112: never shorten a saved backoff (429 or refused claim).
+        const savedBackoff = Math.max(Number(boxStore.get(ACH_NEXT, 0)) || 0, Number(achRead().retryAt) || 0);
+        const every = Number(cfg.autoEveryMs) || cfg.lookAgainMs || 600000;
+        const laterAt = typeof achAutoNextLook === 'function'
+          ? achAutoNextLook(Date.now(), wait, every, savedBackoff)
+          : Date.now() + wait + every;
         boxStore.set(ACH_NEXT, laterAt);
         const sweepDone = achSweepSummary(sweptDone, achClaimsThisVisit);
         boxStore.set(ACH_SWEEP_LAST, sweepDone.text ? sweepDone : null);

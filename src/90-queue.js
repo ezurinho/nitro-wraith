@@ -1005,11 +1005,20 @@
             visited.push(nextPath);
             store.set(ACH_SWEEP, visited);
             store.remove(ACH_VISIT_AT);
-            boxStore.set(ACH_NEXT, 0);
             const view = achRead();
-            achSet('waiting', {
-              total: view.total, claimed: view.claimed, locked: view.locked, left: 0, retryAt: 0,
-            });
+            // Round 112: a 429 rate-limit backoff or a failed-claim pause
+            // survives the sweep. The next category is read, but the saved
+            // pause is kept so no claim goes out before it passes; an ordinary
+            // empty page clears the timer as before.
+            const held = view.state === 'limited' || view.state === 'error';
+            if (held) {
+              boxStore.set(ACH_NEXT, Math.max(Number(boxStore.get(ACH_NEXT, 0)) || 0, view.retryAt || 0));
+            } else {
+              boxStore.set(ACH_NEXT, 0);
+              achSet('waiting', {
+                total: view.total, claimed: view.claimed, locked: view.locked, left: 0, retryAt: 0,
+              });
+            }
             const totalPages = Math.min(maxPages, Math.max(visited.length, tabs.length + 1));
             achAutoSave('sweep', achSweepLine(visited.length - 1, totalPages), 0);
             queueWhy(`Achievements full auto: ${plan.reason} here; checking ${nextPath}.`);
@@ -1026,7 +1035,12 @@
         store.remove(ACH_RETURN);
         store.remove(ACH_VISIT_AT);
         const wait = Math.max(600, Number(cfg.autoReturnDelayMs) || 1800);
-        const laterAt = Date.now() + wait + (Number(cfg.autoEveryMs) || cfg.lookAgainMs || 600000);
+        // Round 112: never shorten a saved backoff (429 or refused claim).
+        const savedBackoff = Math.max(Number(boxStore.get(ACH_NEXT, 0)) || 0, Number(achRead().retryAt) || 0);
+        const every = Number(cfg.autoEveryMs) || cfg.lookAgainMs || 600000;
+        const laterAt = typeof achAutoNextLook === 'function'
+          ? achAutoNextLook(Date.now(), wait, every, savedBackoff)
+          : Date.now() + wait + every;
         boxStore.set(ACH_NEXT, laterAt);
         const sweepDone = achSweepSummary(sweptDone, achClaimsThisVisit);
         boxStore.set(ACH_SWEEP_LAST, sweepDone.text ? sweepDone : null);

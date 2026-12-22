@@ -2,15 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.36.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.36.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.37.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.37.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.36.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.36.0)** · 2026-12-21
+**[8.37.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.37.0)** · 2026-12-22
 
-- The Live card header now names the age of the run that is open: a small chip next to the live tag reads `45s`, `12m` or `2h 05m` (`sessionAgeText` in `src/20-utils.js`, painted in `src/80b2-panel-live.js` from `session.tandaStartedAt`). It stays hidden until a run has started, so a fresh panel looks the same. Racer-stat userscripts in the niche show the current session time; this brings that to the Nitro Wraith panel without a new view.
-- Tests: `tests/unit/session-age.test.js` (3 checks: formatting, junk and missing start, shipped wiring and version markers).
+- Achievements full auto now respects the pauses the claim loop stores. The return step used to write its own 10 minute timer over a saved HTTP 429 pause (15 min) or refused-claim pause (30 min), so full auto went back to `/achievements` too early and the full-auto row named the wrong next check; the category sweep also cleared the timer and the retry time when a claim was rate-limited, which let the next category tab send another claim during the pause. New `achAutoNextLook` in `src/37-achievements.js` keeps a saved backoff that is later than the routine look (`now + return delay + autoEveryMs`) and ignores stale or absurd values; the return branch in `src/90-queue.js` passes `max(ACH_NEXT, retryAt)` to it, and the sweep keeps the saved pause and the `limited`/`error` status in those two states while it reads the remaining category tabs. An ordinary empty page still clears the timer.
+- Research note `docs/research/round-8.37.0.md` compares NitroTyper, AutoTyper, NitroType Hacker, Nitro Type Toolkit, Race Options and Mod Suite; none of them claims achievement rewards automatically.
+- Tests: `tests/unit/ach-backoff.test.js` (5 checks: routine look, saved backoff kept, stale/absurd ignored, sweep keeps limited/error, shipped wiring); suite pins move to 8.37.0.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
