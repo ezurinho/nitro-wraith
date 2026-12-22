@@ -40,7 +40,7 @@ test('the shipped panel wires the session age into the Live header', () => {
   assert.ok(html.includes('data-field="sessAge"'), 'Live header has the session age chip');
   assert.ok(refs.includes("sessAge: pick('[data-field=\"sessAge\"]')"), 'refs map sessAge');
   assert.ok(live.includes('sessionAgeText(session.tandaStartedAt, Date.now())'), 'chip uses the pure helper and the run start');
-  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8\.36\.0/);
+  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8\.37\.0/);
   assert.match(source('nitro-wraith.user.js'), /function sessionAgeText\(startedAt, now\)/);
 });
 
