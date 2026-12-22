@@ -58,7 +58,7 @@ test('the shipped panel wires copy stats into the Live header', () => {
   assert.match(actions, /panel\.refs\.sessCopy\.addEventListener\('click'/, 'copy stats has a click handler');
   assert.match(live, /function copySessionStats\(\)/, 'copy handler exists');
   assert.ok(live.includes('sessionStatsLine(sessionStatsInfo())'), 'handler uses the pure line helper');
-  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8.37.0/);
+  assert.match(source('nitro-wraith.user.js'), /\/\/ @version\s+8.37.1/);
   assert.match(source('nitro-wraith.user.js'), /function sessionStatsLine\(v\)/);
 });
 
