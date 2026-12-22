@@ -48,6 +48,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Daily budget card shows a `goal streak` row: the consecutive days that met the daily race goal, the best run and the days met in the saved year (read from the stored day counts; today in progress never breaks it).
 - Desktop alerts cover a session closed by a limit or the daily budget as well as DQ, site blocks and the AFK guard.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
+- Panel layout: the header keeps the status mark, the today stats stack label over value, the Live card shows a progress line, a live dot and a state color while racing, TUNE section heads stay on top, LOG groups its cards under short headings, and every copy button says `copied` for a moment. Narrow screens stack the race counts in two columns and keep the big numbers whole.
 
 ## Run from source
 

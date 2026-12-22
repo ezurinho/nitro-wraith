@@ -48,7 +48,7 @@ test('the shipped watcher uses the helper and retries the press once', () => {
   assert.ok(dom.includes("if (!sessionWarningHit(raw, (scope && scope.textContent) || '')) continue;"), 'context path in the watcher');
   assert.ok(dom.includes('if (attempt === 0 && button.isConnected) {'), 'retry guard after the first press');
   assert.ok(dom.includes('Session warning still on screen after the first press; pressing again.'), 'retry log line');
-  assert.match(bundle, /\/\/ @version\s+8.37.0/);
+  assert.match(bundle, /\/\/ @version\s+8.37.1/);
   assert.ok(bundle.includes('function sessionWarningHit(rawLabel, contextText)'));
   assert.ok(bundle.includes('function findSessionWarningButton(doc)'));
 });

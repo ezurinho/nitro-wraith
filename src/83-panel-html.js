@@ -72,7 +72,7 @@
               <div class="view-head"><span>Live</span><b>race telemetry</b></div>
               <div class="card live-card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17a9 9 0 1 1 18 0"/><path d="M12 13l4-3"/></svg></span>
-                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-s sess-age" data-field="sessAge" hidden title="Session age: time since this run started.">—</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span><button class="act sess-copy" type="button" data-field="sessCopy" title="Copy this session's stats to the clipboard: races, average WPM, accuracy, peak, target, XP and cash">copy stats</button></div>
+                <div class="card-h"><span class="card-t">Live</span><span class="card-s" data-field="liveTag">waiting</span><span class="card-s sess-age" data-field="sessAge" hidden title="Session age: time since this run started.">—</span><span class="card-age" data-field="liveAge" title="Data age: seconds since the game accepted the last key. Refreshed four times per second; amber means the race has gone quiet.">—</span></div>
                 <div class="focus-strip" data-field="focusStrip" role="group" aria-label="Race focus: pace, accuracy, progress and next action">
                   <span class="focus-state" data-field="focusState">LIVE</span>
                   <b data-field="focusNext">Waiting for the next key.</b>
@@ -628,6 +628,8 @@
                 <span class="log-filter-count" data-field="logCountFiltered" aria-live="polite">all entries</span>
               </div>
               <div class="log-empty" data-field="logEmpty" role="status" hidden></div>
+              <div class="log-sec-h" data-first="1">History</div>
+              <div class="log-sec-h" data-log-sec="sessions">Sessions</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg></span>
                 <div class="card-h"><span class="card-t" data-field="prevLabel">prev</span><span class="card-s">click for the table</span></div>
@@ -640,6 +642,7 @@
                 <div class="card-h"><span class="card-t">Closed sessions</span><span class="card-s" data-field="logCount">0</span></div>
                 <div class="log-list" data-field="closedList"></div>
               </div>
+              <div class="log-sec-h">Week</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M10 20V4M16 20v-6M22 20H2"/></svg></span>
                 <div class="card-h"><span class="card-t">Last 7 days</span><span class="card-s" data-field="weekTotal">empty</span></div>
@@ -662,6 +665,7 @@
                 </div>
                 <div class="log-list" data-field="weekList"></div>
               </div>
+              <div class="log-sec-h">Rewards</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
                 <div class="card-h"><span class="card-t">Daily Challenges</span><span class="card-s" data-field="chCount">no data</span></div>
@@ -690,6 +694,7 @@
                   <button class="act" type="button" data-act="achScan" title="Scan the achievements page now and claim the next unclaimed reward">claim now</button>
                 </div>
               </div>
+              <div class="log-sec-h">Calibration</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg></span>
                 <div class="card-h"><span class="card-t">Calibration</span><span class="card-s">account average</span></div>
@@ -720,6 +725,7 @@
                 <div class="today-row row" data-field="liveSpreadRow" style="display:none" title="Latest block of 10+ races: model Δ spread (sd); above 0.10 pts means the block is too scattered"><span>spread</span><b data-field="liveSpread">—</b></div>
                 <div class="log-list" data-field="liveList"></div>
               </div>
+              <div class="log-sec-h">Today</div>
               <div class="card">
                 <span class="ghost" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8h12M6 12h12M6 16h8"/></svg></span>
                 <div class="card-h"><span class="card-t">Today</span><span class="card-s">resets at midnight</span></div>
@@ -806,6 +812,7 @@
         </div>
         <div class="actions">
           <button class="toggle" type="button">Pause</button>
+          <button class="act sess-copy" type="button" data-field="sessCopy" title="Copy this session's stats to the clipboard: races, average WPM, accuracy, peak, target, XP and cash" aria-label="Copy session stats">copy</button>
           <button class="gear" type="button" data-open="0" title="Settings: pace profile, switches, session limit and export/import of the config">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
           </button>

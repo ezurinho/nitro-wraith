@@ -309,6 +309,24 @@
     }
   }
 
+  // Short button feedback after a copy: the label says "copied" for a moment
+  // and the accent border marks the button. The old label comes back by itself.
+  const copiedTimers = new WeakMap();
+  function flashCopied(button, ok = true) {
+    if (!button) return;
+    if (!button.dataset.label) button.dataset.label = button.textContent;
+    const timer = copiedTimers.get(button);
+    if (timer) clearTimeout(timer);
+    button.textContent = ok ? 'copied' : 'failed';
+    button.dataset.copied = ok ? '1' : '0';
+    const restore = setTimeout(() => {
+      copiedTimers.delete(button);
+      button.textContent = button.dataset.label || '';
+      delete button.dataset.copied;
+    }, 1400);
+    copiedTimers.set(button, restore);
+  }
+
   function copyLastRecap() {
     const recap = lastRecapInfo();
     const line = recapCopyLine(recap);
@@ -316,7 +334,10 @@
       log('No session recap yet.');
       return false;
     }
-    const noted = () => log(`Copied: ${line}`);
+    const noted = () => {
+      log(`Copied: ${line}`);
+      flashCopied(panel.refs && panel.refs.recapCopy);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
@@ -355,7 +376,10 @@
       log('No measured races in this session yet.');
       return false;
     }
-    const noted = () => log(`Copied: ${line}`);
+    const noted = () => {
+      log(`Copied: ${line}`);
+      flashCopied(panel.refs && panel.refs.sessCopy);
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(line).then(noted).catch(() => { if (fallbackCopy(line)) noted(); });
