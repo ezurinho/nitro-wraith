@@ -238,12 +238,12 @@
       return { label: 'blocked', title: 'Desktop alerts: blocked. Allow notifications for nitrotype.com in the browser site settings, then try again.' };
     }
     if (!CONFIG.notifications.enabled) {
-      return { label: 'off', title: 'Desktop alerts: off. Only DQ, site blocks and the AFK safety guard use them.' };
+      return { label: 'off', title: 'Desktop alerts: off. They are sent for DQ, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
     }
     if (permission !== 'granted') {
       return { label: 'ready', title: 'Desktop alerts: click the switch to ask the browser for permission.' };
     }
-    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks and the AFK safety guard.' };
+    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
   }
 
   function notifyUser(title, body, tag = 'event') {

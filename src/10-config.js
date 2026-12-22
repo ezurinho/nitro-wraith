@@ -81,6 +81,9 @@
       // auto nitro off until it completes. A pending "use nitro" challenge
       // goes first, because only nitro moves it forward.
       nitroRest: true,
+      // A pending challenge that asks for races with 96%+ or 98%+ accuracy
+      // raises the race accuracy goal to that floor until it completes.
+      accuracyAssist: true,
     },
 
     // Weekly league tracker: reads the league activity from the site API and
@@ -420,7 +423,7 @@
 
   };
 
-  const VERSION = '8.39.0';
+  const VERSION = '8.40.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

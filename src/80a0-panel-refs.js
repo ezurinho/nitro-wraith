@@ -269,6 +269,7 @@
       liveSpread: pick('[data-field="liveSpread"]'),
       chCount: pick('[data-field="chCount"]'),
       chList: pick('[data-field="chList"]'),
+      chNote: pick('[data-field="chNote"]'),
       achCount: pick('[data-field="achCount"]'),
       achLeft: pick('[data-field="achLeft"]'),
       achClaimed: pick('[data-field="achClaimed"]'),
