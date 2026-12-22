@@ -744,17 +744,17 @@
                 <div class="rows">
                   <div class="row" title="Last public update check: the last result, its error and the next retry"><span>check</span><b data-field="upInfo">—</b></div>
                   <div class="row" title="The first line of the latest release notes"><span>new</span><b class="up-notes" data-field="upNotes">—</b></div>
-                  <button class="row up-auto-row" type="button" data-act="updateCancel" title="Auto-update is counting down. Click the row to hand the release to the installer now, or press Escape to cancel; the badge stays so you can install later"><span>install</span><b data-field="upAuto">—</b></button>
+                  <button class="row up-auto-row" type="button" data-act="updateCancel" title="Auto-update is counting down. Click the row to check the SHA-256 and hand the release to the installer now, or press Escape to cancel; the badge stays so you can install later"><span>install</span><b data-field="upAuto">—</b></button>
                 </div>
                 <div class="set-row">
-                  <span class="set-lbl">Auto-update<i>install a newer build when no race is running</i></span>
-                  <span class="set-val"><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Auto-update" data-update-toggle="auto" data-on="1" title="Auto-update: when a newer release is found, the panel shows a 12 s countdown and then opens the installer. It never fires while you are typing; click the countdown row to install now, Escape or this switch to cancel"></button></span>
+                  <span class="set-lbl">Auto-update<i>check and install a newer build when no race is running</i></span>
+                  <span class="set-val"><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Auto-update" data-update-toggle="auto" data-on="1" title="Auto-update: when a newer release is found, the panel shows a 12 s countdown, checks the SHA-256 and then opens the installer. It never fires while you are typing; click the countdown row to install now, Escape or this switch to cancel"></button></span>
                 </div>
                 <div class="season-actions">
                   <a class="act" href="${UPDATE_PAGE_URL}" target="_blank" rel="noopener noreferrer" title="Open the latest release on GitHub">open GitHub</a>
                   <button class="act" type="button" data-act="updateCheck" title="Check the latest GitHub release for a newer version now">check now</button>
                 </div>
-                <div class="cfg-note">The latest release meta is checked every 5 minutes, when you return to the tab and when the connection comes back; if the release CDN is down, the Gist mirror is used. With auto-update on, a newer build is handed to the installer after a 12 s countdown that only runs while no race is typing; Tampermonkey still asks before replacing the script.</div>
+                <div class="cfg-note">The latest GitHub release is checked every 5 minutes, when you return to the tab and when the connection comes back. A newer build must match its SHA-256 checksum before the installer opens; a bad or missing checksum stops the update and keeps this copy. With auto-update on, it installs after a 12 s countdown that only runs while no race is typing; Tampermonkey still asks before replacing the script.</div>
               </div>
               <div class="card">
                 <div class="card-h"><span class="card-t">About</span><span class="card-s" data-field="aboutVer">v${VERSION}</span></div>

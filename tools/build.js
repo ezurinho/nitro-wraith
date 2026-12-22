@@ -13,10 +13,12 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'nitro-wraith.user.js');
 const META = path.join(ROOT, 'nitro-wraith.meta.js');
+const SUMS = path.join(ROOT, 'SHA256SUMS.txt');
 
 const MODULES = [
   '00-header.js',
@@ -93,13 +95,23 @@ function metaHeader(text) {
   return text.slice(0, lineEnd + 1);
 }
 
+// LF checksum list for the two release files. The update check reads this
+// file at the release tag when the release API has no asset digest.
+function sumsFor(userText, metaText) {
+  const hash = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+  return `${hash(userText)} *nitro-wraith.user.js\n${hash(metaText)} *nitro-wraith.meta.js\n`;
+}
+
 function write() {
   const next = bundle();
   const meta = metaHeader(next);
   const raw = fs.existsSync(SCRIPT) ? fs.readFileSync(SCRIPT, 'utf8') : '';
   const rawMeta = fs.existsSync(META) ? fs.readFileSync(META, 'utf8') : '';
+  const rawSums = fs.existsSync(SUMS) ? fs.readFileSync(SUMS, 'utf8') : '';
   const old = normalize(raw);
   const oldMeta = normalize(rawMeta);
+  const oldSums = normalize(rawSums);
+  const sums = sumsFor(next, meta);
 
   // Solo se reescribe cuando cambia el CONTENIDO. Los finales de linea son
   // cosa de .gitattributes (`*.js text eol=lf`), que ya deja el checkout en LF
@@ -108,6 +120,7 @@ function write() {
   // fallar la comprobacion de artefactos estables del harness.
   if (next !== old) fs.writeFileSync(SCRIPT, next);
   if (meta !== oldMeta) fs.writeFileSync(META, meta);
+  if (sums !== oldSums) fs.writeFileSync(SUMS, sums);
   console.log(`built ${MODULES.length} modules -> ${path.basename(SCRIPT)} (${byteLength(next)} bytes)`);
 }
 
@@ -116,12 +129,17 @@ function check() {
   const meta = metaHeader(next);
   const old = fs.existsSync(SCRIPT) ? normalize(fs.readFileSync(SCRIPT, 'utf8')) : '';
   const oldMeta = fs.existsSync(META) ? normalize(fs.readFileSync(META, 'utf8')) : '';
+  const oldSums = fs.existsSync(SUMS) ? normalize(fs.readFileSync(SUMS, 'utf8')) : '';
+  const sums = sumsFor(next, meta);
 
   if (next !== old) {
     throw new Error('nitro-wraith.user.js is stale; run npm run build.');
   }
   if (meta !== oldMeta) {
     throw new Error('nitro-wraith.meta.js is stale; run npm run build.');
+  }
+  if (sums !== oldSums) {
+    throw new Error('SHA256SUMS.txt is stale; run npm run build.');
   }
   console.log(`build is in sync (${MODULES.length} modules, ${byteLength(next)} bytes)`);
 }

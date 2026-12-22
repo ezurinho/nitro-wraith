@@ -31,10 +31,11 @@ const helpers = loadFragment('37-achievements.js', [
 const README = fs.readFileSync(path.join(__dirname, '..', '..', 'nitro-wraith.user.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
 
-test('the userscript carries 8.37.1 and the full auto code', () => {
-  assert.equal(PKG.version, '8.37.1');
-  assert.match(README, /\/\/ @version\s+8.37.1/);
-  assert.match(README, /const VERSION = '8.37.1';/);
+test('the userscript carries the package version and the full auto code', () => {
+  const version = PKG.version.replace(/\./g, '\\.');
+  assert.match(PKG.version, /^\d+\.\d+\.\d+$/);
+  assert.match(README, new RegExp('// @version\\s+' + version));
+  assert.match(README, new RegExp("const VERSION = '" + version + "';"));
   assert.match(README, /function achAutoPlan\(/);
   assert.match(README, /function achAutoTick\(/);
   assert.match(README, /data-field="achAuto"/);

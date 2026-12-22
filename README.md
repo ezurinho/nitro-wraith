@@ -22,12 +22,19 @@ A Tampermonkey userscript that opens Nitro Type races and types at a pace taken 
 
 The release carries `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe`. Check the files against `SHA256SUMS.txt` before you install them.
 
+## Auto-update
+
+The script checks the latest GitHub release every 5 minutes, when the tab comes back and when the connection returns. A newer build is downloaded from the release tag, its SHA-256 is checked against the release digest (or `SHA256SUMS.txt`), and only a matching file is handed to the installer. A missing checksum, a mismatch or a wrong version stops the update and keeps the current copy.
+
+The header also has `@updateURL` and `@downloadURL`, so Tampermonkey can update the script by itself. In Tampermonkey settings, set the check interval and turn on simple script updates to keep it silent.
+
 ## Use
 
-Press Start and leave the tab open. The panel shows live WPM and accuracy, today and the last seven days. With auto-install on, a newer build shows a 12 second countdown that only runs when no race is typing. The Mystery Box and daily challenges are claimed for you. The footer says `made by ezur`, and the panel fits at 360 px.
+Press Start and leave the tab open. The panel shows live WPM and accuracy, today and the last seven days. With auto-install on, a newer build shows a 12 second countdown that only runs when no race is typing; the file is checked against its SHA-256 first. The Mystery Box and daily challenges are claimed for you. The footer says `made by ezur`, and the panel fits at 360 px.
 
 ## Features
 
+- Verified auto-update: the latest GitHub release is checked every 5 minutes; the tag-pinned userscript must match its SHA-256 and version before the installer opens, and a bad file is refused.
 - Pace taken from the account average and top, with a hard cap.
 - Human accuracy band, pauses and a typing rhythm with spread; a TUNE switch turns the natural pauses off for a flat cadence at the same target.
 - Active days beside the active hours window: a seven-day picker limits racing to the chosen weekdays; the hours gate names the next opening.
@@ -58,7 +65,7 @@ npm run build
 npm run check
 ```
 
-`npm run build` writes `nitro-wraith.user.js`. `npm run check` runs the English and release checks, the unit suite and the live harness; it needs a local Chrome or Chromium. `npm run test:unit` runs only the unit suite, and `npm run test:coverage` enforces the c8 thresholds in `package.json`.
+`npm run build` writes `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. `npm run check` runs the English and release checks, the unit suite and the live harness; it needs a local Chrome or Chromium. `npm run test:unit` runs only the unit suite, and `npm run test:coverage` enforces the c8 thresholds in `package.json`.
 
 ## What it does not do
 

@@ -18,6 +18,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('node:crypto');
 
 // The visual capture lives apart; It is assembled only once with its dependencies.
 const createCapture = require('./visual-capture');
@@ -1033,7 +1034,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // test checks the entire route without leaving the page, including the
   // Click "install now" and Escape cancels it.
   const newerVersion = scriptVersion.replace(/(\d+)$/, (digits) => String(Number(digits) + 1));
-  const autoUpdateLab = await cdp.evaluate(`(() => {
+  const fakeUpdateScript = `// ==UserScript==\n// @version      ${newerVersion}\n// ==/UserScript==\nconst VERSION = '${newerVersion}';\n`;
+  const fakeUpdateDigest = crypto.createHash('sha256').update(fakeUpdateScript).digest('hex');
+  const expectedInstallUrl = `https://github.com/ezurinho/nitro-wraith/releases/download/v${newerVersion}/nitro-wraith.user.js`;
+  const autoUpdateLab = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
     const d = w.__ntaDebug;
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
@@ -1045,9 +1049,19 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     if (!row || !badge || !toggle) return { has: true, missing: true };
     const key = 'nta:update';
     const saved = w.localStorage.getItem(key);
+    const oldFetch = w.fetch;
+    const fakeScript = ${JSON.stringify(fakeUpdateScript)};
+    const fakeDigest = ${JSON.stringify(fakeUpdateDigest)};
+    w.fetch = async (url) => {
+      if (String(url).includes('/v${newerVersion}/nitro-wraith.user.js')) {
+        return { ok: true, status: 200, text: async () => fakeScript };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
     w.__ntaAutoUpdateDryRun = true;
     w.localStorage.setItem(key, JSON.stringify({
       at: Date.now(), latest: '${newerVersion}', status: 200, error: null, via: 'github',
+      digest: 'sha256:' + fakeDigest,
     }));
     try {
       d.patchSession({ typing: false });
@@ -1063,10 +1077,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const armedShown = w.getComputedStyle(row).display !== 'none';
       const toggleOn = toggle.dataset.on;
       const checked = toggle.getAttribute('aria-checked');
-      const half = d.tickAutoUpdate(6000);
+      const half = await d.tickAutoUpdate(6000);
       const halfText = badge.textContent;
       // "Install now": a click on the row delivers the release now, without waiting.
       row.click();
+      for (let i = 0; i < 100 && (!d.lastAutoUpdate() || d.updateVerifying()); i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
       const clicked = d.lastAutoUpdate();
       const clickPhase = d.autoUpdate().phase;
       const clickText = badge.textContent;
@@ -1085,10 +1103,23 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const escRow = badge.textContent;
       // Si nadie toca nada, la cuenta termina e instala sola.
       d.armAutoUpdate();
-      const fired = d.tickAutoUpdate(20000);
+      const fired = await d.tickAutoUpdate(20000);
       const last = d.lastAutoUpdate();
       const cancelled = d.cancelAutoUpdate();
       const afterCancel = d.autoUpdate();
+      // A bad checksum stops the install and keeps the current copy.
+      w.__ntaAutoUpdateLast = null;
+      w.localStorage.setItem(key, JSON.stringify({
+        at: Date.now(), latest: '${newerVersion}', status: 200, error: null, via: 'github',
+        digest: 'sha256:' + '0'.repeat(64),
+      }));
+      d.setAutoUpdate(true);
+      d.armAutoUpdate();
+      const bad = await d.tickAutoUpdate(20000);
+      const badState = d.updateState();
+      const badPhase = d.autoUpdate().phase;
+      const badText = badge.textContent;
+      const badLast = d.lastAutoUpdate();
       return {
         has: true,
         offPhase: off.phase, offEnabled: off.enabled, offArmPhase: offArm.phase, offToggle,
@@ -1098,20 +1129,24 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         halfLeft: half.leftMs, halfText, halfPhase: half.phase,
         clickPhase, clickText,
         clickUrl: clicked && clicked.url, clickVersion: clicked && clicked.version,
+        clickSha: clicked && clicked.sha256,
         typingPhase: typingArm.phase, typingText,
         escPhase, escRow,
         firedPhase: fired.phase, installed: fired.installed,
         lastUrl: last && last.url, lastVersion: last && last.version, lastAt: last && last.at,
         cancelledPhase: cancelled.phase, afterCancelPhase: afterCancel.phase,
+        badInstalled: bad.installed, badPhase, badText, badLast,
+        badVerifyError: badState && badState.verifyError,
       };
     } finally {
       w.__ntaAutoUpdateDryRun = false;
+      w.fetch = oldFetch;
       if (saved === null) w.localStorage.removeItem(key); else w.localStorage.setItem(key, saved);
       d.patchSession({ typing: false });
       d.setAutoUpdate(true);
     }
   })()`, true);
-  check('auto-update counts down, installs now on click, fires on time and respects typing and Escape',
+  check('auto-update counts down, checks the SHA-256, installs now on click, fires on time and respects typing and Escape',
     autoUpdateLab.has === true && !autoUpdateLab.missing
       && autoUpdateLab.offPhase === 'off' && autoUpdateLab.offEnabled === false
       && autoUpdateLab.offArmPhase === 'off' && autoUpdateLab.offToggle === '0'
@@ -1126,20 +1161,26 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && autoUpdateLab.halfLeft > 4500 && autoUpdateLab.halfLeft <= 6000
       && /· install in \d+s$/.test(autoUpdateLab.halfText)
       && autoUpdateLab.clickPhase === 'waiting'
-      && autoUpdateLab.clickUrl === updateDownload
+      && autoUpdateLab.clickUrl === expectedInstallUrl
       && autoUpdateLab.clickVersion === newerVersion
+      && autoUpdateLab.clickSha === fakeUpdateDigest
       && /· paused$/.test(autoUpdateLab.clickText)
       && autoUpdateLab.typingPhase === 'waiting'
       && /· paused$/.test(autoUpdateLab.typingText)
       && autoUpdateLab.escPhase === 'waiting'
       && /· paused$/.test(autoUpdateLab.escRow)
       && autoUpdateLab.firedPhase === 'waiting'
-      && autoUpdateLab.installed === updateDownload
-      && autoUpdateLab.lastUrl === updateDownload
+      && autoUpdateLab.installed === expectedInstallUrl
+      && autoUpdateLab.lastUrl === expectedInstallUrl
       && autoUpdateLab.lastVersion === newerVersion
       && typeof autoUpdateLab.lastAt === 'number'
       && autoUpdateLab.cancelledPhase === 'waiting'
-      && autoUpdateLab.afterCancelPhase === 'waiting', autoUpdateLab);
+      && autoUpdateLab.afterCancelPhase === 'waiting'
+      && autoUpdateLab.badInstalled === null
+      && autoUpdateLab.badLast === null
+      && autoUpdateLab.badVerifyError === 'checksum mismatch'
+      && autoUpdateLab.badPhase === 'waiting'
+      && /checksum mismatch$/.test(autoUpdateLab.badText), autoUpdateLab);
 
   // Theme: applied to the actual DOM, marks the sample, and is saved for the
   // next load. It is turned to charcoal so as not to leave the rest of the bench stained.
@@ -8347,6 +8388,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // The garage also warns of a new version: it is where the
     // user when the stroke panel is not mounted. Share the same
     // state `nta:update` and the same discharge as the header.
+    const garageFakeScript = `// ==UserScript==\n// @version      99.0.0\n// ==/UserScript==\nconst VERSION = '99.0.0';\n`;
+    const garageFakeDigest = crypto.createHash('sha256').update(garageFakeScript).digest('hex');
     const garageUpdate = await cdp.evaluate(`(async () => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const btn = root.querySelector('[data-act="update"]');
@@ -8357,10 +8400,25 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const paint = () => window.__ntaDebug.garagePaint();
       if (!compact) return { has: false, noCompact: true };
       const realOpen = window.open;
+      const realFetch = window.fetch;
+      const fakeScript = ${JSON.stringify(garageFakeScript)};
+      const fakeDigest = ${JSON.stringify(garageFakeDigest)};
+      window.fetch = async (url) => {
+        if (String(url).includes('/v99.0.0/nitro-wraith.user.js')) {
+          return { ok: true, status: 200, text: async () => fakeScript };
+        }
+        return { ok: false, status: 404, text: async () => '' };
+      };
       let opened = null;
       window.open = (url, target, features) => {
         opened = { url, target, features };
         return null;
+      };
+      const waitOpen = async () => {
+        for (let i = 0; i < 100 && !opened; i += 1) {
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        await new Promise((r) => setTimeout(r, 30));
       };
       if (panel.dataset.fold === '1') {
         fold.click();
@@ -8374,7 +8432,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         compactHidden: compact.hidden,
         compactDisplay: getComputedStyle(compact).display,
       };
-      localStorage.setItem('nta:update', JSON.stringify({ at: Date.now(), latest: '99.0.0' }));
+      localStorage.setItem('nta:update', JSON.stringify({
+        at: Date.now(), latest: '99.0.0', digest: 'sha256:' + fakeDigest,
+      }));
       paint();
       const rect = btn.getBoundingClientRect();
       const icon = btn.querySelector('svg');
@@ -8390,8 +8450,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         compactHidden: compact.hidden,
         compactDisplay: getComputedStyle(compact).display,
       };
+      opened = null;
       btn.click();
+      await waitOpen();
       const click = opened;
+      opened = null;
       fold.click();
       await new Promise((r) => setTimeout(r, 100));
       const folded = {
@@ -8403,11 +8466,13 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         compactAria: compact.getAttribute('aria-label'),
       };
       compact.click();
+      await waitOpen();
       const compactClick = opened;
       fold.click();
       localStorage.removeItem('nta:update');
       paint();
       window.open = realOpen;
+      window.fetch = realFetch;
       return { has: true, hidden, shown, click, folded, compactClick, afterHidden: btn.hidden, afterCompactHidden: compact.hidden };
     })()`, true);
     check('the garage panel shows an update button only when a newer version is available',

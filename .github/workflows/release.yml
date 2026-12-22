@@ -164,7 +164,7 @@ jobs:
           node --check tools/readme.js
           node tools/readme.js check
           node tools/release.js check
-          git add src nitro-wraith.user.js nitro-wraith.meta.js package.json package-lock.json README.md CHANGELOG.md
+          git add src nitro-wraith.user.js nitro-wraith.meta.js SHA256SUMS.txt package.json package-lock.json README.md CHANGELOG.md
           git commit -m "release: ${{ steps.prepare.outputs.VERSION }} [skip ci]"
           node tests/unit/attribution.test.js
           git push origin HEAD:main
@@ -208,6 +208,7 @@ jobs:
         run: node tools/verify-release.js "${{ steps.prepare.outputs.TAG }}" .
 
       - name: Publish release
+        id: publish
         if: >
           steps.current.outputs.skip != '1' &&
           (steps.decision.outputs.MODE == 'publish' ||
@@ -219,7 +220,7 @@ jobs:
           tag="${{ steps.prepare.outputs.TAG }}"
           version="${{ steps.prepare.outputs.VERSION }}"
 
-          sha256sum nitro-wraith.user.js nitro-wraith.meta.js > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
 
           if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             git tag -a "$tag" -m "NITRO WRAITH $version"
@@ -230,6 +231,7 @@ jobs:
           # workflow never creates one. The owner creates the release locally
           # with the ezurinho token; this step only fills an existing release.
           if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "published=0" >> "$GITHUB_OUTPUT"
             echo "::notice::Release $tag does not exist. Create it locally as ezurinho; see docs/releasing.md."
             exit 0
           fi
@@ -238,11 +240,13 @@ jobs:
           gh release edit "$tag" \
             --title "NITRO WRAITH — $version" \
             --notes-file .release-notes.md
+          echo "published=1" >> "$GITHUB_OUTPUT"
 
       - name: Check the published assets
         if: >
           steps.current.outputs.skip != '1' &&
-          steps.decision.outputs.MODE != 'none'
+          steps.decision.outputs.MODE != 'none' &&
+          steps.publish.outputs.published == '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

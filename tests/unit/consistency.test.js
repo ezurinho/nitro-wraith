@@ -11,10 +11,13 @@ const { wpmConsistency } = loadFragment('34-history-chart.js', ['wpmConsistency'
   CONFIG: { historySize: 50 },
 });
 const source = fs.readFileSync(path.join(ROOT, 'nitro-wraith.user.js'), 'utf8').replace(/\r\n/g, '\n');
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
-test('the userscript carries 8.37.1 and exposes wpmConsistency', () => {
-  assert.match(source, /\/\/ @version\s+8.37.1/);
-  assert.match(source, /const VERSION = '8.37.1';/);
+test('the userscript carries the package version and exposes wpmConsistency', () => {
+  const version = pkg.version.replace(/\./g, '\\.');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.match(source, new RegExp('// @version\\s+' + version));
+  assert.match(source, new RegExp("const VERSION = '" + version + "';"));
   assert.match(source, /function wpmConsistency\(/);
   assert.match(source, /data-field="consistency"/);
 });

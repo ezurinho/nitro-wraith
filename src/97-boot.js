@@ -16,6 +16,7 @@
     // Auto-update: one check at boot, one when the network returns and one
     // when the tab regains focus. The periodic check still lives in the panel.
     if (!window.__ntaDryProbe && window.top === window) {
+      noteUpdateBoot();
       checkForUpdate();
       addEventListener('online', () => checkForUpdate(true));
       addEventListener('focus', () => checkForUpdate());

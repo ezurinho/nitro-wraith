@@ -383,6 +383,11 @@
   window.__ntaDebug.installAutoUpdateNow = () => installAutoUpdateNow();
   window.__ntaDebug.cancelAutoUpdate = () => cancelAutoUpdate('user');
   window.__ntaDebug.lastAutoUpdate = () => window.__ntaAutoUpdateLast || null;
+  window.__ntaDebug.verifyUpdate = (info) => verifyUpdateDownload(info || updateInfo());
+  window.__ntaDebug.updateVerifyPlan = (info) => updateVerifyPlan(info || updateInfo());
+  window.__ntaDebug.openUpdateDownload = () => openUpdateDownload();
+  window.__ntaDebug.updateVerifying = () => Boolean(updateVerifying);
+  window.__ntaDebug.noteUpdateBoot = () => noteUpdateBoot();
   window.__ntaDebug.live = () => liveSituation();
   window.__ntaDebug.calibrationAuto = () => CONFIG.calibration.auto === true;
   window.__ntaDebug.calibrationHealth = () => ({
