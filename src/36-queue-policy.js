@@ -661,10 +661,11 @@
 
   // Site notice cards: the league update card, the season and event
   // announcements, the season ending card, the "feature unlocked" cards, the
-  // Nitro Math announcement card and the sale cards. They cover the garage and
-  // some have a button that goes to the shop, the event, the leagues page or
-  // nitromath.com. `siteNoticeKind` names the card from the live classes or
-  // from its text; cards handled by another path return null.
+  // Nitro Math announcement card, the sale cards and the Friends Race card.
+  // They cover the garage and some have a button that goes to the shop, the
+  // event, the leagues page, nitromath.com or a friends race.
+  // `siteNoticeKind` names the card from the live classes or from its text;
+  // cards handled by another path return null.
   function siteNoticeKind(root) {
     if (!root) return null;
     const className = String(root.className || '');
@@ -679,6 +680,8 @@
     if (/modal--season-announcement/.test(classes)) return 'season';
     if (/modal--event-announcement/.test(classes)) return 'event';
     if (/modal--ftue-season-content/.test(classes)) return 'season-ftue';
+    if (/modal--ftue-daily-challenges/.test(classes)) return 'daily-ftue';
+    if (/modal--friends-race/.test(classes)) return 'friends-race';
     if (/modal--nitro-math-announcement/.test(classes)) return 'nitro-math';
     if (/modal--(gold-sale|limited-time-sale|bundle-offer|gift-subscription)/.test(classes)) return 'sale';
     if (/icon-classroom-message/.test(classes)) return 'class-message';

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.48.0
+// @version      8.49.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -274,11 +274,23 @@ close button. The script presses "Race Without Event Car" so the race opens;
 "Go to the Shop" is never pressed.
 
 Site notice cards: the league update card, the season and event announcements,
-the season ending card, the "feature unlocked" cards, the Nitro Math
-announcement card and the sale cards cover the garage. The script presses the
-card's own X close control (or a safe "Close" or "OK" button) with a human
-pause, and never a button that goes to the shop, the event, the leagues page or
-nitromath.com. Turn it off with CONFIG.sitePopups.close = false.
+the season ending card, the "feature unlocked" cards (season content and Daily
+Challenges), the Nitro Math announcement card and the sale cards cover the
+garage. The script presses the card's own X close control (or a safe "Close"
+or "OK" button) with a human pause, and never a button that goes to the shop,
+the event, the leagues page or nitromath.com. Turn it off with
+CONFIG.sitePopups.close = false.
+
+Friends Race card: the garage "Friends Race" button opens a card with host and
+join tabs. It covers the garage and its buttons start or join a friends race.
+While the queue is armed, the script closes the card with its own X and never
+presses "Start a Friends Race", "Invite & Race" or "Join". A stopped bot leaves
+the card open for you.
+
+Qualifying race: a new account first sees "Let's get a feel for your typing
+speed" with a "Start the Race!" button, and after the race a summary card with
+"Keep Racing". The script presses those two buttons so a new account can start
+racing without a manual step.
 
 Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too
 Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies
@@ -1011,7 +1023,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.48.0';
+  const VERSION = '8.49.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -3266,6 +3278,17 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (t.includes('invalid session') || t.includes('you are not logged in')) return 'session';
     if (t.includes('cookies required')) return 'cookies';
     if (t.includes('unable to join race')) return 'join';
+    return '';
+  }
+
+  // Qualifying race cards for a new account: the race screen first asks to
+  // start the test race, and after it the summary card offers "Keep Racing".
+  // `qualifyingScreenKind` names the card from its text.
+  function qualifyingScreenKind(text) {
+    const t = normalize(text);
+    if (!t) return '';
+    if (t.includes("let's get a feel for your typing speed") || t.includes('let’s get a feel for your typing speed') || t.includes('start the race!')) return 'start';
+    if (t.includes('start racing other players')) return 'result';
     return '';
   }
 
@@ -6530,10 +6553,27 @@ All of this only aims at believable statistics. It is your call and your risk.
   let siteNoticeScanAt = 0;
   let siteNoticeClosedAt = 0;
 
+  // The queue writes `ntQueue:armedAt` while it is armed. The Friends Race
+  // card is opened by hand from the garage, so it is closed only while the
+  // queue is armed; a stopped bot leaves it for the user.
+  function queueArmedNow() {
+    try {
+      const raw = sessionStorage.getItem('ntQueue:armedAt');
+      const at = raw === null ? 0 : JSON.parse(raw);
+      return Number(at) > 0 && Date.now() - Number(at) < CONFIG.queue.armedTtlMs;
+    } catch {
+      return false;
+    }
+  }
+
+  window.__ntaDebug = window.__ntaDebug || {};
+  window.__ntaDebug.siteNotice = () => closeSiteNotice();
+
   // Site notice cards: league update, season and event announcements, season
-  // ending, feature unlocked and sale cards. They cover the page; the script
-  // presses their own close control and never a button that goes to the shop,
-  // the event or the leagues page.
+  // ending, feature unlocked, Daily Challenges, Friends Race and sale cards.
+  // They cover the page; the script presses their own close control and never
+  // a button that goes to the shop, the event, the leagues page or a friends
+  // race.
   function closeSiteNotice() {
     const cfg = CONFIG.sitePopups || {};
     if (cfg.close === false) return false;
@@ -6549,6 +6589,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
       const pick = siteNoticePick(root);
       if (!pick) continue;
+      if (pick.kind === 'friends-race' && !queueArmedNow()) continue;
       const delayRange = Array.isArray(cfg.delayMs) ? cfg.delayMs : [350, 900];
       const delay = randInt(Number(delayRange[0]) || 350, Number(delayRange[1]) || 900);
       siteNoticeClosedAt = now;
@@ -10648,10 +10689,11 @@ function dayCurveAt(at = Date.now()) {
 
   // Site notice cards: the league update card, the season and event
   // announcements, the season ending card, the "feature unlocked" cards, the
-  // Nitro Math announcement card and the sale cards. They cover the garage and
-  // some have a button that goes to the shop, the event, the leagues page or
-  // nitromath.com. `siteNoticeKind` names the card from the live classes or
-  // from its text; cards handled by another path return null.
+  // Nitro Math announcement card, the sale cards and the Friends Race card.
+  // They cover the garage and some have a button that goes to the shop, the
+  // event, the leagues page, nitromath.com or a friends race.
+  // `siteNoticeKind` names the card from the live classes or from its text;
+  // cards handled by another path return null.
   function siteNoticeKind(root) {
     if (!root) return null;
     const className = String(root.className || '');
@@ -10666,6 +10708,8 @@ function dayCurveAt(at = Date.now()) {
     if (/modal--season-announcement/.test(classes)) return 'season';
     if (/modal--event-announcement/.test(classes)) return 'event';
     if (/modal--ftue-season-content/.test(classes)) return 'season-ftue';
+    if (/modal--ftue-daily-challenges/.test(classes)) return 'daily-ftue';
+    if (/modal--friends-race/.test(classes)) return 'friends-race';
     if (/modal--nitro-math-announcement/.test(classes)) return 'nitro-math';
     if (/modal--(gold-sale|limited-time-sale|bundle-offer|gift-subscription)/.test(classes)) return 'sale';
     if (/icon-classroom-message/.test(classes)) return 'class-message';
@@ -14116,6 +14160,7 @@ function dayCurveAt(at = Date.now()) {
    * 11. MAIN LOOP
    * ========================================================================== */
   let lastAssetClickAt = 0;
+  let lastQualifyingClickAt = 0;
 
   function handleBlockingModal() {
     if (!document.body || hiddenBlocked()) return;
@@ -14125,6 +14170,21 @@ function dayCurveAt(at = Date.now()) {
     // the text in the frame is looked at. This function is only called while waiting for the
     // app (non-race frame), so the body sweep falls right where it is needed.
     const frameText = text || (document.body ? document.body.innerText : '');
+
+    // Qualifying race for a new account: the race screen first asks to start
+    // the test race, and after it the summary card offers "Keep Racing".
+    const qualifying = qualifyingScreenKind(frameText);
+    if (qualifying) {
+      const now = Date.now();
+      if (now - lastQualifyingClickAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastQualifyingClickAt = now;
+      if (qualifying === 'start') {
+        if (clickByText(['start the race!'])) log('Qualifying race: pressing "Start the Race!".');
+      } else {
+        if (clickByText(['keep racing'])) log('Qualifying race result: pressing "Keep Racing".');
+      }
+      return;
+    }
 
     // The race server closed the connection. The notice brings its own output ("Go To Your
     // Garage"); that is taken and not "Try Again", because the game bundle connects that button
@@ -14206,6 +14266,9 @@ function dayCurveAt(at = Date.now()) {
       log('Modal "Currently in a Race": retrying...');
     }
   }
+
+  window.__ntaDebug = window.__ntaDebug || {};
+  window.__ntaDebug.qualifyingScreen = () => handleBlockingModal();
 
   // It keeps the loop alive without sending keys while it is paused.
   async function waitWhilePaused() {
@@ -14876,7 +14939,7 @@ function dayCurveAt(at = Date.now()) {
 
   function clickNextRace() {
     if (siteBlockedUntil() > Date.now()) return false;
-    if (clickByText(['race again', 'play again', 'next race'])) return true;
+    if (clickByText(['race again', 'play again', 'next race', 'keep racing'])) return true;
 
     // Without a button to press, there is the other path.
     pressNextRaceKey();

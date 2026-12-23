@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.49.0 — 2026-12-23
+
+- Friends Race card: the garage "Friends Race" button opens a card with host and join tabs. It covers the garage and its buttons start or join a friends race. `siteNoticeKind` in `src/36-queue-policy.js` now names it `friends-race`; `closeSiteNotice` in `src/30-profile.js` closes it with its own X only while the queue is armed (`queueArmedNow` reads `ntQueue:armedAt`) and never presses "Start a Friends Race", "Invite & Race" or "Join". A stopped bot leaves the card open for the user.
+- Daily Challenges feature unlocked card: the live card carries `modal--ftue-daily-challenges`; `siteNoticeKind` now names it `daily-ftue` from the class, so it closes with its own X or Close button even if the text changes.
+- Qualifying race support: a new account first sees "Let's get a feel for your typing speed" with a "Start the Race!" button, and after the race a summary card with "Keep Racing". New `qualifyingScreenKind` in `src/20-utils.js` names both cards; `handleBlockingModal` in `src/70-session.js` presses "Start the Race!" and `clickNextRace` presses "Keep Racing". New `window.__ntaDebug.qualifyingScreen` hook.
+- Tests: `tests/unit/site-notice.test.js` adds the Friends Race and Daily Challenges FTUE checks; `tests/unit/live-edge.test.js` adds the qualifying card helper and shipped wiring checks; the live harness checks the Friends Race card (closed only when armed), the Daily Challenges card and the qualifying start button.
+
 ## 8.48.0 — 2026-12-23
 
 - Daily Challenges window fix: the live bootstrap can carry today's three challenges plus tomorrow's three, and the site paints only the first three active ones (`expiration >= now`). The old read used every active definition, so tomorrow's accuracy, nitro, sticker, win and session goals could change today's assists. New `dailyChallengeActive` in `src/36-queue-policy.js` filters and slices the same window; `readChallengeProgress` in `src/77-panel-challenges.js` uses it for the panel and the assists.

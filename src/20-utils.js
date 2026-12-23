@@ -689,6 +689,17 @@
     return '';
   }
 
+  // Qualifying race cards for a new account: the race screen first asks to
+  // start the test race, and after it the summary card offers "Keep Racing".
+  // `qualifyingScreenKind` names the card from its text.
+  function qualifyingScreenKind(text) {
+    const t = normalize(text);
+    if (!t) return '';
+    if (t.includes("let's get a feel for your typing speed") || t.includes('let’s get a feel for your typing speed') || t.includes('start the race!')) return 'start';
+    if (t.includes('start racing other players')) return 'result';
+    return '';
+  }
+
   // Race progress as a percentage, already bounded: the React index can advance
   // a tick at the end and would paint a 101% bar.
   function progressPct(pos, total) {

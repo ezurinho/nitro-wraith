@@ -187,6 +187,43 @@ test('the feature unlocked season card chooses Close, not View Season Content', 
   assert.equal(policy.siteNoticePick(fakeModal({ inner: '<div class="modal--ftue-season-content"></div>', text: modal.textContent, buttons: [view] })), null);
 });
 
+test('the Daily Challenges feature unlocked card uses its class and Close', () => {
+  const close = fakeEl('Close', 'btn btn--primary');
+  const modal = fakeModal({
+    inner: '<div class="modal--ftue-daily-challenges"><div class="modal--ftue-daily-challenges--actions">'
+      + '<button class="btn btn--primary">Close</button></div></div>',
+    text: 'Feature Unlocked Daily Challenges Each race you finish earns you some experience that gets you a little closer to your next season reward! Keep racing and try and finish each Daily Challenge! Close',
+    buttons: [close],
+  });
+  assert.equal(policy.siteNoticeKind(modal), 'daily-ftue');
+  assert.equal(policy.siteNoticePick(modal).button, close);
+  assert.equal(policy.siteNoticeKind(fakeModal({
+    inner: '<div class="modal--ftue-daily-challenges"></div>',
+    text: 'Daily Challenges Close',
+    buttons: [close],
+  })), 'daily-ftue');
+});
+
+test('the Friends Race card closes with its own X, never Start or Join', () => {
+  const x = fakeEl('', 'modal-close');
+  const start = fakeEl('Start a Friends Race', 'btn btn--fw btn--primary');
+  const join = fakeEl('Join', 'btn btn--primary');
+  const modal = fakeModal({
+    inner: '<div class="modal--friends-race"><div class="modal-body pts pbxs modal--friends-race">'
+      + 'Friends Race Host Join Start a Friends Race</div></div>',
+    text: 'Friends Race Host Join Start a Friends Race',
+    x: [x],
+    buttons: [start, join],
+  });
+  assert.equal(policy.siteNoticeKind(modal), 'friends-race');
+  assert.equal(policy.siteNoticePick(modal).button, x);
+  assert.equal(policy.siteNoticePick(fakeModal({
+    inner: '<div class="modal--friends-race"></div>',
+    text: modal.textContent,
+    buttons: [start, join],
+  })), null);
+});
+
 test('cards handled elsewhere and unknown modals are not touched', () => {
   const close = fakeEl('Close', 'modal-close');
   const cases = [
@@ -219,8 +256,12 @@ test('the shipped code wires the site notice closer in the queue and the frame',
   assert.ok(policySource.includes('function siteNoticePick(root)'));
   assert.ok(config.includes('sitePopups: {'));
   assert.ok(profile.includes('function closeSiteNotice()'));
-  assert.ok(profile.includes('const pick = siteNoticePick(root);'));
+  assert.ok(profile.includes('function queueArmedNow()'));
+  assert.ok(profile.includes("const pick = siteNoticePick(root);"));
+  assert.ok(profile.includes("if (pick.kind === 'friends-race' && !queueArmedNow()) continue;"));
   assert.ok(profile.includes('CONFIG.sitePopups'));
+  assert.ok(policySource.includes("if (/modal--ftue-daily-challenges/.test(classes)) return 'daily-ftue';"));
+  assert.ok(policySource.includes("if (/modal--friends-race/.test(classes)) return 'friends-race';"));
   assert.ok(queue.includes('if (closeSiteNotice()) return;'));
   assert.ok(queue.indexOf('if (closeSiteNotice()) return;') > queue.indexOf('if (await handleMysteryBox()) return;'));
   assert.ok(queue.includes('window.__ntaDebug.siteNotice = () => closeSiteNotice();'));
@@ -229,6 +270,8 @@ test('the shipped code wires the site notice closer in the queue and the frame',
   assert.ok(live.includes('the league update card closes with its own X, never Go to Leagues'));
   assert.ok(live.includes('the gold sale card closes with its own X, never Unlock Nitro Gold'));
   assert.ok(live.includes('the Nitro Math announcement card closes with its own X, never Play Now!'));
+  assert.ok(live.includes('the Friends Race card closes with its own X, never Start or Join'));
+  assert.ok(live.includes('the Daily Challenges feature unlocked card closes with Close'));
   const pkg = JSON.parse(source('package.json'));
   assert.ok(String(pkg.scripts.test).includes('tests/unit/site-notice.test.js'));
   assert.ok(String(pkg.scripts['test:unit']).includes('tests/unit/site-notice.test.js'));
