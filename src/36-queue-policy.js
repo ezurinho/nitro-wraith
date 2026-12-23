@@ -358,6 +358,19 @@
     return 0;
   }
 
+  // The site paints only the first three active Daily Challenges: its
+  // getDailyChallenges() filters by expiration and slices 0..3. The bootstrap
+  // carries tomorrow's set too, so using every active entry would let
+  // tomorrow's accuracy, sticker, nitro or session challenge drive today's
+  // assists. This keeps the same window as the site.
+  function dailyChallengeActive(defs, nowSec = Math.floor(Date.now() / 1000)) {
+    if (!Array.isArray(defs)) return [];
+    const now = Number(nowSec);
+    return defs
+      .filter((challenge) => challenge && Number(challenge.expiration) >= now)
+      .slice(0, 3);
+  }
+
   // Header of the Daily Challenges card. A pending sticker challenge adds the
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable. A pending accuracy challenge adds the

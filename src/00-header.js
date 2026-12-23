@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.47.0
+// @version      8.48.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -230,9 +230,13 @@ localStorage too, so the panel's "box" row can say what fell and when (hover it)
 The live reward card says "You Earned $ 1,500!", "You Earned 1,500 XP!",
 "You Earned 2,500 Nitros!" or "You Earned <car name>"; the script reads that
 text for the panel's last-claim line, and the API path reads the same cash, XP,
-nitro and car rewards. The card opens in a loading state ("Your reward is
-being delivered"); the script waits for the reward before closing it, so a slow
-answer is not counted as a claim or left open.
+nitro and car rewards. The API returns a car id for a car reward; the script
+reads the garage bootstrap (`NTGLOBALS.CARS`) and shows the car name instead
+of `car #123`. The "problem claiming" and "already checked" cards are not
+counted as claims. The box row tooltip names the last claim, when it fell and
+how many claims are recorded. The card opens in a loading state ("Your reward
+is being delivered"); the script waits for the reward before closing it, so a
+slow answer is not counted as a claim or left open.
 Turn it off with CONFIG.mysteryBox.enabled = false.
 
 Reward popup: when a race earns a season, event, achievement or perk reward,
@@ -258,7 +262,11 @@ Daily Challenge Progress card: when a race finishes a daily challenge, the
 site opens a "Daily Challenge Progress" card whose action is a `div.btn`
 ("Claim Bonus XP" or "Continue"), not a `<button>`. The script presses that
 button with a human pause, so the card closes and the bonus is claimed.
-Turn it off with CONFIG.challenges.enabled = false.
+The site bootstrap can hold today's three challenges plus tomorrow's three.
+The script uses the same window as the site: only the first three active
+challenges (expiration not passed) drive the panel and the accuracy, nitro,
+sticker, win and session assists, so tomorrow's goals never change today's
+race. Turn it off with CONFIG.challenges.enabled = false.
 
 Event car modal: while an event is on and the account is not driving an event
 car, "Race Now" opens a card that asks you to buy the event car. It has no
@@ -271,6 +279,13 @@ announcement card and the sale cards cover the garage. The script presses the
 card's own X close control (or a safe "Close" or "OK" button) with a human
 pause, and never a button that goes to the shop, the event, the leagues page or
 nitromath.com. Turn it off with CONFIG.sitePopups.close = false.
+
+Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too
+Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies
+Required" and "Unable to Join Race". The script takes the game's own way out:
+the garage for accuracy, full and join errors, the login page for a dead
+session, and a stop with a notice when cookies are blocked. It never presses
+"Try Again" on a dead race.
 
 Desktop alerts: with the TUNE switch on and browser permission granted, the
 script sends a desktop notice when it needs a person: a CAPTCHA, a sign-in

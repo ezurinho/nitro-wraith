@@ -4547,8 +4547,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       CHALLENGES: [
         { challengeID: 9901, type: 'race', goal: 5, expiration: expires },
         { challengeID: 9902, type: 'accuracy', goal: 100, expiration: expires },
-        { challengeID: 9903, type: 'nitro', goal: 3, expiration: expires },
         { challengeID: 9911, type: 'racesWithSticker', goal: 10, expiration: expires },
+        { challengeID: 9903, type: 'nitro', goal: 3, expiration: expires },
       ],
       CHALLENGE_TYPES: {
         race: ['Races', 'race'],
@@ -6017,6 +6017,59 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     challengeResultRefresh.has && challengeResultRefresh.before === 40
       && challengeResultRefresh.cached === 40 && challengeResultRefresh.after === 41
       && /41\/100/.test(challengeResultRefresh.text), challengeResultRefresh);
+
+  // The live bootstrap can carry today's three challenges plus tomorrow's
+  // three. The site paints only the first three active ones, so tomorrow's
+  // accuracy, nitro and sticker goals must not drive today's assists.
+  const challengeWindow = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    if (!d || !d.challengeProgress || !d.challengeProgressAll) return { has: false };
+    const now = Math.floor(Date.now() / 1000);
+    w.NTGLOBALS = {
+      CHALLENGES: [
+        { challengeID: 41, type: 1, goal: 9, expiration: now + 3600 },
+        { challengeID: 42, type: 2, goal: 6, expiration: now + 3600 },
+        { challengeID: 43, type: 3, goal: 13, expiration: now + 3600 },
+        { challengeID: 44, type: 4, goal: 3, expiration: now + 90000 },
+        { challengeID: 45, type: 5, goal: 13, expiration: now + 90000 },
+        { challengeID: 46, type: 6, goal: 10, expiration: now + 90000 },
+      ],
+      CHALLENGE_TYPES: {
+        1: ['Complete \${goal} \${field}', 'race'],
+        2: ['Place in \${goal} \${field}', 'race'],
+        3: ['Finish \${goal} \${field}', 'race'],
+        4: ['Reach \${goal}% accuracy', 'accuracy'],
+        5: ['Use \${goal} \${field}', 'nitro'],
+        6: ['Race with a sticker \${goal} times', 'race'],
+      },
+    };
+    w.localStorage.setItem('persist:nt', JSON.stringify({
+      user: JSON.stringify({ challenges: [
+        { challengeID: 41, progress: 1 },
+        { challengeID: 42, progress: 2 },
+        { challengeID: 43, progress: 3 },
+        { challengeID: 44, progress: 0 },
+        { challengeID: 45, progress: 0 },
+        { challengeID: 46, progress: 0 },
+      ] }),
+    }));
+    d.refreshChallenges();
+    if (d.paint) d.paint(true);
+    const active = d.challengeProgress();
+    const all = d.challengeProgressAll();
+    const shadow = w.document.getElementById('nt-autotyper-panel').shadowRoot;
+    return {
+      has: true,
+      ids: active.map((item) => item.key).join(','),
+      allIds: all.map((item) => item.key).join(','),
+      count: shadow.querySelector('[data-field="chCount"]').textContent,
+    };
+  })()`, true);
+  check('only the first three active daily challenges drive the panel',
+    challengeWindow.has && challengeWindow.ids === '41,42,43'
+      && challengeWindow.allIds === '41,42,43'
+      && challengeWindow.count === '0/3', challengeWindow);
 
 
   // Mid-session calibration notice: a batch of 14 is restored
@@ -8613,16 +8666,22 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const garageBox = await cdp.evaluate(`(() => {
       const root = document.getElementById('nt-queue-panel').shadowRoot;
       const row = root.querySelector('[data-f="box"]');
+      const boxRow = root.querySelector('[data-f="boxRow"]');
       const save = (key) => localStorage.getItem(key);
       const oldNext = save('ntQueue:boxNextAt');
       const oldTry = save('ntQueue:boxTriedAt');
       const oldLast = save('ntQueue:boxLastAt');
       const oldFail = save('ntQueue:boxFailAt');
       const oldReady = save('ntQueue:boxReadyAt');
+      const oldLog = save('ntQueue:boxLog');
       localStorage.setItem('ntQueue:boxNextAt', String(Date.now() + 56 * 60000));
       localStorage.setItem('ntQueue:boxTriedAt', String(Date.now()));
       localStorage.setItem('ntQueue:boxLastAt', '0');
       localStorage.setItem('ntQueue:boxFailAt', '0');
+      localStorage.setItem('ntQueue:boxLog', JSON.stringify([
+        { at: Date.now() - 120000, text: '$1,500' },
+        { at: Date.now() - 86400000, text: '1,500 XP' },
+      ]));
       // Class changed on purpose: text backup should find the
       // card even though it is no longer .mysteryBox.is-here.
       const card = document.createElement('div');
@@ -8632,6 +8691,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       document.body.appendChild(card);
       window.__ntaDebug.garagePaint();
       const ready = row.textContent;
+      const boxTitle = boxRow ? boxRow.title : '';
       card.remove();
 
       // Exact production markup (ga.js): the actual card uses
@@ -8657,11 +8717,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       restore('ntQueue:boxLastAt', oldLast);
       restore('ntQueue:boxFailAt', oldFail);
       restore('ntQueue:boxReadyAt', oldReady);
+      restore('ntQueue:boxLog', oldLog);
       window.__ntaDebug.garagePaint();
-      return { ready, realReady, readySignal, formatter };
+      return { ready, realReady, readySignal, formatter, boxTitle };
     })()`);
     check('the garage box row says ready when the claim card is visible',
       /ready now/.test(garageBox.ready), garageBox);
+    check('the garage box row tooltip shows the last claim and count',
+      /Last claim: \$1,500/.test(garageBox.boxTitle)
+        && /2 recorded/.test(garageBox.boxTitle), garageBox);
     check('the garage box row finds the real production mysteryBox markup',
       /ready now/.test(garageBox.realReady), garageBox);
     check('the garage announces the claim card to the race panel',
@@ -9708,6 +9772,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   const boxReward = await cdp.evaluate(`(() => {
     const d = window.__ntaDebug;
     if (!d || !d.boxRewardFromText) return { hasHook: false };
+    const cars = [{ id: 1, carID: 7, name: 'Xmaxx Cruiser' }];
     return {
       hasHook: true,
       money: d.boxRewardFromText('Daily Reward You Earned $ 1,500! Check back tomorrow for your next Mystery Reward! Close'),
@@ -9715,12 +9780,20 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       nitros: d.boxRewardFromText('Daily Reward You Earned 2,500 Nitros! Check back tomorrow for your next Mystery Reward! Close'),
       car: d.boxRewardFromText('Daily Reward You Earned Xmaxx Cruiser Check back tomorrow for your next Mystery Reward! Close'),
       ad: d.boxRewardFromText('Your daily reward will be ready in a moment! Remove all ads with Nitro Gold!'),
+      carName: d.boxCarName ? d.boxCarName(7, cars) : null,
+      carMissing: d.boxCarName ? d.boxCarName(99, cars) : null,
+      problem: d.boxRewardFromText('There was a problem claiming your mystery box! Please try logging out and back in.'),
+      duplicate: d.boxRewardFromText('You already checked your Mystery Box!'),
     };
   })()`);
   check('the mystery box reward text reads the live modal money, XP, nitros and car',
     boxReward.hasHook && boxReward.money === '$1,500' && boxReward.xp === '1,500 XP'
       && boxReward.nitros === '2,500 nitros' && boxReward.car === 'Xmaxx Cruiser'
       && boxReward.ad === '',
+    boxReward);
+  check('the mystery box car id reads the bootstrap name and error cards stay empty',
+    boxReward.carName === 'Xmaxx Cruiser' && boxReward.carMissing === ''
+      && boxReward.problem === '' && boxReward.duplicate === '',
     boxReward);
 
   // The "Communications Error / Connection Closed" warning hides the app and leaves the
@@ -9779,6 +9852,78 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && connection.asks >= 1, connection);
   check('a lost race-server connection is not recorded as a race',
     connection.exit === false && connection.ended === 0, connection);
+
+  // The live race bundle has more error cards than the connection notice:
+  // "Accuracy Too Low", "Race Is Full", "Invalid Session", "You Are Not
+  // Logged In", "Cookies Required" and "Unable to Join Race". Each one has
+  // its own safe exit; the frame reports the exit to the top window.
+  const raceErrors = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    if (!d || !d.raceErrorKind) return { hasHook: false };
+    const kinds = {
+      connection: d.raceErrorKind('Connection Lost'),
+      accuracy: d.raceErrorKind('Accuracy Too Low Oops, your accuracy is only 61%, which is too low to qualify in a race!'),
+      full: d.raceErrorKind('Race Is Full The race you are attempting to join is already full.'),
+      session: d.raceErrorKind('Invalid Session Something appears to be wrong with your session.'),
+      login: d.raceErrorKind('You Are Not Logged In To race with friends you must first log in.'),
+      cookies: d.raceErrorKind('Cookies Required It appears that your browser has cookies disabled.'),
+      join: d.raceErrorKind('Unable to Join Race Friends races can only contain a single guest-racer.'),
+      other: d.raceErrorKind('Problem Loading Game Files'),
+    };
+    const top = w.top;
+    const originalPost = top.postMessage;
+    const asks = [];
+    top.postMessage = function (data, origin) {
+      if (data && (data.__ntaNeedGarage === true || data.__ntaNeedLogin === true)) {
+        asks.push(data.__ntaNeedGarage === true ? 'garage:' + String(data.reason || '') : 'login');
+        return;
+      }
+      return originalPost.call(this, data, origin);
+    };
+    const run = async (title, body) => {
+      if (d.resetRaceErrorCooldown) d.resetRaceErrorCooldown();
+      const modal = w.document.createElement('div');
+      modal.className = 'modal';
+      modal.style.cssText = 'position:fixed;left:20px;top:20px;width:420px;height:180px;background:#300;color:#fff;z-index:999999';
+      modal.innerHTML = '<h2>' + title + '</h2><p>' + body + '</p>'
+        + '<button id="race-garage">Go To Your Garage</button>'
+        + '<button id="race-retry">Try Again</button>';
+      w.__raceClicks = [];
+      modal.querySelector('#race-garage').addEventListener('click', () => { w.__raceClicks.push('garage'); });
+      modal.querySelector('#race-retry').addEventListener('click', () => { w.__raceClicks.push('retry'); });
+      w.document.body.appendChild(modal);
+      const deadline = Date.now() + 4500;
+      while (Date.now() < deadline && asks.length === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+      const clicks = w.__raceClicks.slice();
+      const seen = asks.slice();
+      modal.remove();
+      asks.length = 0;
+      return { clicks, asks: seen };
+    };
+    const accuracy = await run('Accuracy Too Low', 'Oops, your accuracy is only 61%, which is too low to qualify in a race!');
+    const session = await run('Invalid Session', 'Something appears to be wrong with your session. Please log in again.');
+    const cookies = await run('Cookies Required', 'It appears that your browser has cookies disabled.');
+    top.postMessage = originalPost;
+    return { hasHook: true, kinds, accuracy, session, cookies };
+  })()`, true);
+  check('the race error helper names every live card',
+    raceErrors.hasHook && raceErrors.kinds.connection === 'connection'
+      && raceErrors.kinds.accuracy === 'accuracy' && raceErrors.kinds.full === 'full'
+      && raceErrors.kinds.session === 'session' && raceErrors.kinds.login === 'session'
+      && raceErrors.kinds.cookies === 'cookies' && raceErrors.kinds.join === 'join'
+      && raceErrors.kinds.other === '', raceErrors);
+  check('the accuracy card leaves through the garage and tells the top window why',
+    raceErrors.accuracy.clicks.includes('garage') && !raceErrors.accuracy.clicks.includes('retry')
+      && raceErrors.accuracy.asks.includes('garage:accuracy'), raceErrors.accuracy);
+  check('the invalid session card leaves through the garage and asks for login',
+    raceErrors.session.clicks.includes('garage') && !raceErrors.session.clicks.includes('retry')
+      && raceErrors.session.asks.includes('login'), raceErrors.session);
+  check('the cookies card asks the top window for the garage and does not click',
+    raceErrors.cookies.clicks.length === 0
+      && raceErrors.cookies.asks.includes('garage:cookies required'), raceErrors.cookies);
 
   // The “Too Many Disqualifications” notice is not closed or retried. Before
   // The modal let you continue pressing buttons and the garage opened another race.

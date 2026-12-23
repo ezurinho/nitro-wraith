@@ -106,19 +106,19 @@
     const now = Math.floor(Date.now() / 1000);
 
     if (defs.length) {
-      const active = defs.filter((challenge) => challenge && Number(challenge.expiration) > now);
+      const active = dailyChallengeActive(defs, now);
       chResetAt = active.reduce((min, challenge) => {
         const at = Number(challenge.expiration) * 1000;
         return at > 0 && (!min || at < min) ? at : min;
       }, 0);
       chAllCache = challengeEntries(active, progress, types);
-      chCache = chAllCache.slice(0, 3);
+      chCache = chAllCache;
       if (noteChallengeState(chCache)) schedulePanelRefresh();
       return chCache;
     }
 
     chResetAt = 0;
-    chAllCache = progress.map((item, index) => {
+    chAllCache = progress.slice(0, 3).map((item, index) => {
       const at = Number(item.expiration) * 1000;
       if (at > 0 && (!chResetAt || at < chResetAt)) chResetAt = at;
       return {
