@@ -548,6 +548,9 @@
     panic('account permanently banned; automation stopped', STOP_HOLD_MAX);
     storeNotice('Account permanently banned: the bot stays stopped until you clear the ban manually.');
     beep('block');
+    if (typeof notifyUser === 'function') {
+      notifyUser('Nitro Wraith: account banned', 'Nitro Type closed the account. The bot stopped and will not retry.', 'banned');
+    }
     return true;
   }
 
@@ -1764,6 +1767,9 @@
     if (session.dqStreak >= CONFIG.dqStopStreak) {
       storeNotice(`Stopped after ${session.dqStreak} disqualifications in a row, before the site blocks the account. Press Alt+A to restart.`);
       beep('block');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: queue stopped', `Stopped after ${session.dqStreak} disqualifications in a row. Press Alt+A to restart.`, 'dq-stop');
+      }
       // Six hours of retention: if the stop was 10 minutes, the garage would reopen the race on
       // its own and the fifth DQ would arrive the same. Only one action from you (MODE / Alt A)
       // undoes it.

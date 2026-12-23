@@ -647,11 +647,11 @@
   }
 
   // Site notice cards: the league update card, the season and event
-  // announcements, the season ending card, the "feature unlocked" cards and
-  // the sale cards. They cover the garage and some have a button that goes to
-  // the shop, the event or the leagues page. `siteNoticeKind` names the card
-  // from the live classes or from its text; cards handled by another path
-  // return null.
+  // announcements, the season ending card, the "feature unlocked" cards, the
+  // Nitro Math announcement card and the sale cards. They cover the garage and
+  // some have a button that goes to the shop, the event, the leagues page or
+  // nitromath.com. `siteNoticeKind` names the card from the live classes or
+  // from its text; cards handled by another path return null.
   function siteNoticeKind(root) {
     if (!root) return null;
     const className = String(root.className || '');
@@ -666,11 +666,13 @@
     if (/modal--season-announcement/.test(classes)) return 'season';
     if (/modal--event-announcement/.test(classes)) return 'event';
     if (/modal--ftue-season-content/.test(classes)) return 'season-ftue';
+    if (/modal--nitro-math-announcement/.test(classes)) return 'nitro-math';
     if (/modal--(gold-sale|limited-time-sale|bundle-offer|gift-subscription)/.test(classes)) return 'sale';
     if (/icon-classroom-message/.test(classes)) return 'class-message';
     if (/league update|been promoted|been demoted|maintained your position|welcome to the .* league/i.test(t)) return 'league';
     if (/don't lose your gold rewards|upgrade to keep/i.test(t)) return 'season-ending';
     if (/is going on now!|join the .* event!/i.test(t)) return 'event';
+    if (/nitro math beta is here|open world nitro math/i.test(t)) return 'nitro-math';
     if (/feature unlocked/i.test(t) && /season content|season reward|next season/i.test(t)) return 'season-ftue';
     if (/nitro gold holiday sale|get nitro gold up to|sale ends|unlock nitro gold|upgrade to gold!|renew your membership|get gold for a friend|start enjoying nitro gold/i.test(t)) return 'sale';
     if (/message from .*teacher|classroom message/i.test(t)) return 'class-message';

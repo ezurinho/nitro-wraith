@@ -11155,9 +11155,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return result;
     })()`, true);
 
-    // Site notice cards: the league update card and the gold sale card cover
-    // the garage; the script presses their own X close control and never the
-    // button that goes to the leagues page or the shop.
+    // Site notice cards: the league update card, the gold sale card and the
+    // Nitro Math announcement card cover the garage; the script presses their
+    // own X close control and never the button that goes to the leagues page,
+    // the shop or nitromath.com.
     siteNotice = await afkTab.evaluate(`(async () => {
       const d = window.__ntaDebug;
       if (!d || !d.siteNotice) return { hasHook: false };
@@ -11197,8 +11198,20 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       await new Promise((resolve) => setTimeout(resolve, 2200));
       const saleResult = { x: saleX, buy: saleBuy, removed: !sale.isConnected };
       sale.remove();
+
+      const math = makeModal('<div class="modal--nitro-math-announcement"><div class="modal--nitro-math-announcement--content"><h2>Nitro Math Beta is Here!</h2>'
+        + '<p>Try open world Nitro Math gameplay using all your Nitro Type cars and loot!</p>'
+        + '<div class="btn btn--primary btn--fw" id="math-play" style="display:inline-block;padding:8px 12px">Play Now!</div></div></div>', 'site-math');
+      let mathX = 0;
+      let mathPlay = 0;
+      math.querySelector('#site-math-x').addEventListener('click', () => { mathX += 1; math.remove(); });
+      math.querySelector('#math-play').addEventListener('click', () => { mathPlay += 1; });
+      d.siteNotice();
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+      const mathResult = { x: mathX, play: mathPlay, removed: !math.isConnected };
+      math.remove();
       if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(false);
-      return { hasHook: true, league: leagueResult, sale: saleResult };
+      return { hasHook: true, league: leagueResult, sale: saleResult, math: mathResult };
     })()`, true);
 
     garageActive = await afkTab.evaluate(`(() => {
@@ -11278,6 +11291,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the gold sale card closes with its own X, never Unlock Nitro Gold',
     siteNotice.hasHook && siteNotice.sale && siteNotice.sale.x >= 1
       && siteNotice.sale.buy === 0 && siteNotice.sale.removed === true,
+    siteNotice);
+  check('the Nitro Math announcement card closes with its own X, never Play Now!',
+    siteNotice.hasHook && siteNotice.math && siteNotice.math.x >= 1
+      && siteNotice.math.play === 0 && siteNotice.math.removed === true,
     siteNotice);
 
   // Read-only social panel. A new tab is opened and the

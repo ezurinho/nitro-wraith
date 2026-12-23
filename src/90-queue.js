@@ -467,6 +467,9 @@
       noteFailure('session', 'signed out while the queue was armed');
       queueWhy('Signed out: there is no session to race with. Press «Log In» and the queue starts again by itself.');
       storeNotice('Signed out: log in and the bot resumes on its own.');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: sign in needed', 'The Nitro Type session ended. Log in and the bot resumes by itself.', 'signin');
+      }
     }
 
 
@@ -1187,6 +1190,9 @@
           queueLog('Nothing has moved and the reload budget is spent: press F5 or check the page.');
           storeNotice('The bot is stuck (reloads spent): press F5.');
           beep('block');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: queue stuck', 'The bot could not unstick the page after the reloads. Press F5.', 'stuck');
+          }
         }
         return;
       }
@@ -1434,6 +1440,9 @@
           captchaHandled = true;
           queueLog('CAPTCHA reported by the race frame: solve it by hand. The queue is paused.');
           storeNotice('CAPTCHA on the race screen: solve it by hand.');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: CAPTCHA', 'Solve the CAPTCHA on the race screen to keep racing.', 'captcha');
+          }
           noteProgress();
         }
         return true;
@@ -1458,6 +1467,9 @@
         queueLog('Account permanently banned: the queue stopped and will not retry.');
         storeNotice('Account permanently banned: the bot stopped and will not retry.');
         beep('block');
+        if (typeof notifyUser === 'function') {
+          notifyUser('Nitro Wraith: account banned', 'Nitro Type closed the account. The queue stopped and will not retry.', 'banned');
+        }
         paintGaragePanel();
       }
       return true;
@@ -1525,6 +1537,9 @@
         if (!captchaHandled) {
           captchaHandled = true;
           queueLog('CAPTCHA on /race: solve it by hand. The queue is paused.');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: CAPTCHA', 'Solve the CAPTCHA on the race screen to keep racing.', 'captcha');
+          }
         }
         return true;
       }
@@ -1554,6 +1569,9 @@
 
       if (attempts >= CONFIG.queue.captchaMaxRedirects) {
         queueLog(`CAPTCHA: ${attempts} failed attempts. Leaving this to you.`);
+        if (typeof notifyUser === 'function') {
+          notifyUser('Nitro Wraith: CAPTCHA', 'The CAPTCHA is still there. Solve it on the race screen to keep racing.', 'captcha');
+        }
         return true;
       }
 
@@ -1672,6 +1690,9 @@
           queueLog(`«Race Now» came back to the garage without a race ${bounces} times: stopping. Check the session, then press Alt+A.`);
           storeNotice('Race Now is not sticking (session?): the queue stopped.');
           beep('block');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: queue stopped', 'Race Now came back to the garage without a race. Check the session, then press Alt+A.', 'queue-stopped');
+          }
         }
         return;
       }
@@ -4327,6 +4348,9 @@
       reloginManualNoted = true;
       queueLog('Session dropped: the last sign-in used the username and password form; the bot will not press an SSO by itself.');
       storeNotice('Session closed: sign in yourself (last time you used the login form); the bot resumes after.');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: sign in needed', 'The last sign-in used the password form, so the bot will not press an SSO by itself. Sign in and the bot resumes.', 'signin');
+      }
     }
 
     const isSignUpLabel = (text) => /sign ?up|register/.test(text);
@@ -4715,6 +4739,9 @@
             'budget',
             9000,
           );
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: sign in needed', 'The login screen is stuck and the reloads are spent. Sign in yourself and the bot resumes.', 'signin');
+          }
         }
         scheduleLoginRetry();
         return;
@@ -4923,6 +4950,9 @@
           reloginGaveUp = true;
           queueLog(`${label} did not return a session after ${attempts} attempts and the login reloads are spent; sign in yourself and the bot carries on.`);
           storeNotice(`${label} did not return a session: sign in yourself and the bot resumes on its own.`);
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: sign in needed', `${label} did not return a session. Sign in yourself and the bot resumes on its own.`, 'signin');
+          }
         }
         // After the short margin, another unattended attempt. It does not change SSO: if
         // the remembered one is not there or does not return a session, this invents no access.
@@ -5056,6 +5086,9 @@
       queueLog(`The site blocked the account for too many disqualifications: no race for ${minutes} min.`);
       storeNotice(`Site block after too many disqualifications: the queue waits ${minutes} min on its own.`);
       beep('block');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: site block', `Too many disqualifications; waiting ${minutes} min before racing again.`, 'site-block');
+      }
       paintGaragePanel();
       return Date.now() + ms;
     }
