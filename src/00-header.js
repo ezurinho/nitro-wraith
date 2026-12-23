@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.43.0
+// @version      8.44.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -246,6 +246,13 @@ Event car modal: while an event is on and the account is not driving an event
 car, "Race Now" opens a card that asks you to buy the event car. It has no
 close button. The script presses "Race Without Event Car" so the race opens;
 "Go to the Shop" is never pressed.
+
+Site notice cards: the league update card, the season and event announcements,
+the season ending card, the "feature unlocked" cards and the sale cards cover
+the garage. The script presses the card's own X close control (or a safe
+"Close" or "OK" button) with a human pause, and never a button that goes to the
+shop, the event or the leagues page. Turn it off with
+CONFIG.sitePopups.close = false.
 
 Safety guard, and a bot that never parks itself. Two failures can never be
 ignored, because they are exactly what an anti-cheat looks at: a race with an

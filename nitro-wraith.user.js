@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.43.0
+// @version      8.44.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -246,6 +246,13 @@ Event car modal: while an event is on and the account is not driving an event
 car, "Race Now" opens a card that asks you to buy the event car. It has no
 close button. The script presses "Race Without Event Car" so the race opens;
 "Go to the Shop" is never pressed.
+
+Site notice cards: the league update card, the season and event announcements,
+the season ending card, the "feature unlocked" cards and the sale cards cover
+the garage. The script presses the card's own X close control (or a safe
+"Close" or "OK" button) with a human pause, and never a button that goes to the
+shop, the event or the leagues page. Turn it off with
+CONFIG.sitePopups.close = false.
 
 Safety guard, and a bot that never parks itself. Two failures can never be
 ignored, because they are exactly what an anti-cheat looks at: a race with an
@@ -613,6 +620,18 @@ All of this only aims at believable statistics. It is your call and your risk.
       popupScanMs: 1000,           // scan throttle
     },
 
+    // Site notice cards: league update, season and event announcements,
+    // season ending, feature unlocked and sale cards. They cover the garage
+    // and some have a button that goes to the shop, the event or the leagues
+    // page. The script presses the card's own close control and never one of
+    // those buttons. Turn it off with close: false.
+    sitePopups: {
+      close: true,
+      cooldownMs: 1200,
+      scanMs: 700,
+      delayMs: [350, 900],
+    },
+
     // Weekly league tracker: reads the league activity from the site API and
     // keeps a small snapshot for the panel and the garage. The read is
     // throttled; a failed read keeps the last snapshot and retries later.
@@ -950,7 +969,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.43.0';
+  const VERSION = '8.44.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6448,6 +6467,40 @@ All of this only aims at believable statistics. It is your call and your risk.
     return false;
   }
 
+  let siteNoticeScanAt = 0;
+  let siteNoticeClosedAt = 0;
+
+  // Site notice cards: league update, season and event announcements, season
+  // ending, feature unlocked and sale cards. They cover the page; the script
+  // presses their own close control and never a button that goes to the shop,
+  // the event or the leagues page.
+  function closeSiteNotice() {
+    const cfg = CONFIG.sitePopups || {};
+    if (cfg.close === false) return false;
+    if (!document.body) return false;
+    if (typerIsTyping()) return false;
+    const now = Date.now();
+    if (now - siteNoticeClosedAt < (Number(cfg.cooldownMs) || 1200)) return false;
+    if (now - siteNoticeScanAt < (Number(cfg.scanMs) || 700)) return false;
+    siteNoticeScanAt = now;
+    for (const root of Array.from(document.querySelectorAll('.modal.is-active'))) {
+      if (!root || !isVisible(root)) continue;
+      if (root.classList && root.classList.contains('is-preload')) continue;
+      if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
+      const pick = siteNoticePick(root);
+      if (!pick) continue;
+      const delayRange = Array.isArray(cfg.delayMs) ? cfg.delayMs : [350, 900];
+      const delay = randInt(Number(delayRange[0]) || 350, Number(delayRange[1]) || 900);
+      siteNoticeClosedAt = now;
+      log(`Site card: closing it (${pick.label}).`);
+      preciseSleep(delay).then(() => {
+        try { pick.button.click(); } catch { /* card repaints */ }
+      });
+      return true;
+    }
+    return false;
+  }
+
   let rewardScanAt = 0;
   let rewardClosedAt = 0;
 
@@ -10484,6 +10537,72 @@ function dayCurveAt(at = Date.now()) {
   function isEventCarModal(text) {
     const t = String(text || '').toLowerCase();
     return t.includes('event car') || t.includes('race without event car');
+  }
+
+  // Site notice cards: the league update card, the season and event
+  // announcements, the season ending card, the "feature unlocked" cards and
+  // the sale cards. They cover the garage and some have a button that goes to
+  // the shop, the event or the leagues page. `siteNoticeKind` names the card
+  // from the live classes or from its text; cards handled by another path
+  // return null.
+  function siteNoticeKind(root) {
+    if (!root) return null;
+    const className = String(root.className || '');
+    const html = typeof root.innerHTML === 'string' ? root.innerHTML : '';
+    const text = String(root.textContent || '').replace(/\s+/g, ' ').trim();
+    const t = text.toLowerCase();
+    if (/events--rewards|takeoverTemp/.test(className)) return null;
+    if (/(event car|race without event car|disqualif|logout warning|session will expire|currently in a race|validated!\s*play on|mystery box|lootbox|problem claiming)/i.test(t)) return null;
+    const classes = `${className} ${html}`;
+    if (/modal--(league-update|tournament-status)/.test(classes)) return 'league';
+    if (/modal--season-ending-announcement/.test(classes)) return 'season-ending';
+    if (/modal--season-announcement/.test(classes)) return 'season';
+    if (/modal--event-announcement/.test(classes)) return 'event';
+    if (/modal--ftue-season-content/.test(classes)) return 'season-ftue';
+    if (/modal--(gold-sale|limited-time-sale|bundle-offer|gift-subscription)/.test(classes)) return 'sale';
+    if (/icon-classroom-message/.test(classes)) return 'class-message';
+    if (/league update|been promoted|been demoted|maintained your position|welcome to the .* league/i.test(t)) return 'league';
+    if (/don't lose your gold rewards|upgrade to keep/i.test(t)) return 'season-ending';
+    if (/is going on now!|join the .* event!/i.test(t)) return 'event';
+    if (/feature unlocked/i.test(t) && /season content|season reward|next season/i.test(t)) return 'season-ftue';
+    if (/nitro gold holiday sale|get nitro gold up to|sale ends|unlock nitro gold|upgrade to gold!|renew your membership|get gold for a friend|start enjoying nitro gold/i.test(t)) return 'sale';
+    if (/message from .*teacher|classroom message/i.test(t)) return 'class-message';
+    return null;
+  }
+
+  // Safe close control of a site notice card: the X the site paints on its
+  // modals first, then a button whose whole label is a dismiss word. A link
+  // to another page, a purchase button or a navigation button is never used.
+  function siteNoticeCloseButton(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return null;
+    const attr = (item, name) => (item && typeof item.getAttribute === 'function' ? item.getAttribute(name) : null);
+    const usable = (item) => {
+      if (!item) return false;
+      if (item.disabled === true || attr(item, 'aria-disabled') === 'true') return false;
+      const rect = typeof item.getBoundingClientRect === 'function'
+        ? item.getBoundingClientRect()
+        : { width: 0, height: 0 };
+      if (!rect || rect.width < 8 || rect.height < 8) return false;
+      const href = attr(item, 'href');
+      if (href && !/^(#|javascript:)/i.test(String(href).trim())) return false;
+      return true;
+    };
+    const xSelectors = 'button.modal-close, button[aria-label="Close"], [data-testid="close"]';
+    const closeX = Array.from(root.querySelectorAll(xSelectors)).find(usable);
+    if (closeX) return { button: closeX, label: 'Close', kind: 'x' };
+    const safe = /^(close|ok|okay|got it|dismiss|great!?|incredible!?|amazing!?|let['’]s go!?|start enjoying nitro gold!?)$/i;
+    const buttons = Array.from(root.querySelectorAll('button, .btn, [role="button"], a')).filter(usable);
+    const pick = buttons.find((item) => safe.test(String(item.textContent || attr(item, 'aria-label') || '').trim()));
+    if (!pick) return null;
+    return { button: pick, label: String(pick.textContent || attr(pick, 'aria-label') || '').trim(), kind: 'text' };
+  }
+
+  function siteNoticePick(root) {
+    const kind = siteNoticeKind(root);
+    if (!kind) return null;
+    const pick = siteNoticeCloseButton(root);
+    if (!pick) return null;
+    return { ...pick, kind };
   }
   /* --------------------------------------------------------------------------
    * Achievements rewards (round 76)
@@ -31625,6 +31744,7 @@ function garagePanelHtml(panelTheme) {
     window.__ntaDebug.rewardPopup = () => closeRewardPopup();
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
+    window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
@@ -35090,6 +35210,11 @@ function garagePanelHtml(panelTheme) {
       // Now" never land in the same tick.
       if (await handleMysteryBox()) return;
 
+      // Site notice cards (league update, season and event announcements,
+      // season ending, feature unlocked and sale cards): close them with
+      // their own close control so they do not cover the garage.
+      if (closeSiteNotice()) return;
+
       // Achievements rewards: only where the list lives (or the site put a
       // list on the page). One look per heartbeat; the pauses live in storage.
       if (!achLooping && ((typeof achievementsPageHere === 'function' && achievementsPageHere())
@@ -36553,6 +36678,7 @@ function garagePanelHtml(panelTheme) {
       heart('captcha', () => clickCaptchaContinue(document));
       heart('reward', closeRewardPopup);
       heart('challenge', closeChallengePopup);
+      heart('siteModal', closeSiteNotice);
       heart('calibration', () => maybeCalibrate());
 
     }, 500);

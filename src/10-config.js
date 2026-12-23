@@ -104,6 +104,18 @@
       popupScanMs: 1000,           // scan throttle
     },
 
+    // Site notice cards: league update, season and event announcements,
+    // season ending, feature unlocked and sale cards. They cover the garage
+    // and some have a button that goes to the shop, the event or the leagues
+    // page. The script presses the card's own close control and never one of
+    // those buttons. Turn it off with close: false.
+    sitePopups: {
+      close: true,
+      cooldownMs: 1200,
+      scanMs: 700,
+      delayMs: [350, 900],
+    },
+
     // Weekly league tracker: reads the league activity from the site API and
     // keeps a small snapshot for the panel and the garage. The read is
     // throttled; a failed read keeps the last snapshot and retries later.
@@ -441,7 +453,7 @@
 
   };
 
-  const VERSION = '8.43.0';
+  const VERSION = '8.44.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
