@@ -700,6 +700,16 @@
     return '';
   }
 
+  // Cash gift card: a friend sends cash and the garage or profile shows a
+  // "You've Got Cash" card with a "Claim Your Gift" button. The card is not a
+  // Mystery Box and must not be read as one.
+  function cashGiftModal(text) {
+    const t = normalize(text);
+    if (!t) return false;
+    if (t.includes('claim your gift')) return true;
+    return (t.includes("you've got cash") || t.includes('you’ve got cash')) && t.includes('a gift of:');
+  }
+
   // Race progress as a percentage, already bounded: the React index can advance
   // a tick at the end and would paint a 101% bar.
   function progressPct(pos, total) {

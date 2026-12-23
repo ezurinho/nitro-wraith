@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.49.0
+// @version      8.50.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -291,6 +291,11 @@ Qualifying race: a new account first sees "Let's get a feel for your typing
 speed" with a "Start the Race!" button, and after the race a summary card with
 "Keep Racing". The script presses those two buttons so a new account can start
 racing without a manual step.
+
+Cash gift card: when a friend sends cash, the garage or profile shows a
+"You've Got Cash" card with a "Claim Your Gift" button. The script presses that
+button with a human pause so the card does not cover the garage, and the
+Mystery Box reader ignores the card. Turn it off with CONFIG.gifts.claim = false.
 
 Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too
 Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies
@@ -672,6 +677,13 @@ All of this only aims at believable statistics. It is your call and your risk.
       popupScanMs: 1000,           // scan throttle
     },
 
+    // Cash gifts from friends: the garage or profile shows a "You've Got Cash"
+    // card with a "Claim Your Gift" button. The script presses that button so
+    // the card does not cover the garage. Turn it off with claim: false.
+    gifts: {
+      claim: true,
+    },
+
     // Site notice cards: league update, season and event announcements,
     // season ending, feature unlocked and sale cards. They cover the garage
     // and some have a button that goes to the shop, the event or the leagues
@@ -1023,7 +1035,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.49.0';
+  const VERSION = '8.50.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -3290,6 +3302,16 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (t.includes("let's get a feel for your typing speed") || t.includes('let’s get a feel for your typing speed') || t.includes('start the race!')) return 'start';
     if (t.includes('start racing other players')) return 'result';
     return '';
+  }
+
+  // Cash gift card: a friend sends cash and the garage or profile shows a
+  // "You've Got Cash" card with a "Claim Your Gift" button. The card is not a
+  // Mystery Box and must not be read as one.
+  function cashGiftModal(text) {
+    const t = normalize(text);
+    if (!t) return false;
+    if (t.includes('claim your gift')) return true;
+    return (t.includes("you've got cash") || t.includes('you’ve got cash')) && t.includes('a gift of:');
   }
 
   // Race progress as a percentage, already bounded: the React index can advance
@@ -29263,6 +29285,7 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return '';
     if (/problem claiming|already checked|there was an error/i.test(t)) return '';
+    if (/claim your gift|a gift of:/i.test(t)) return '';
     const money = t.match(/\$\s*([\d,]+)/);
     if (money) return `$${money[1]}`;
     const xp = t.match(/([\d,]+)\s*XP\b/i);
@@ -31828,6 +31851,18 @@ function garagePanelHtml(panelTheme) {
         return true;
       }
 
+      // Cash gift card: a friend sent cash and the site shows a "You've Got
+      // Cash" card with a "Claim Your Gift" button. Pressing it claims the gift
+      // and closes the card; the Mystery Box reader ignores this card.
+      if (cashGiftModal(modalBody)) {
+        if (!CONFIG.gifts || CONFIG.gifts.claim !== false) {
+          const target = findButton((label) => label === 'claim your gift');
+          if (target) queuePress('cashGift', target);
+          queueWhy('Cash gift: claiming it.');
+        }
+        return true;
+      }
+
       if (modalBody.includes('currently in a race')) {
         const target = findButton((label) => label.includes('try again'))
           || findButton((label) => label.includes('your garage'));
@@ -32153,6 +32188,7 @@ function garagePanelHtml(panelTheme) {
         // An error, DQ or session modal is not the box: it used to be enough that
         // said "error" or "reward" and the wrong one was read (and closed).
         if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
+        if (cashGiftModal(text)) continue;
         list.push({ modal, text });
       }
       // The live garage modal carries the `modal--mysterybox` theme, including
@@ -32160,7 +32196,7 @@ function garagePanelHtml(panelTheme) {
       const themed = list.find((item) => /modal--mysterybox/.test(String(item.modal.className || '')));
       if (themed) return themed.modal;
       for (const item of list) {
-        if (/mystery|claim/i.test(item.text)) return item.modal;
+        if (/mystery|daily reward/i.test(item.text)) return item.modal;
         if (/reward/i.test(item.text) && /box|collect|checked/i.test(item.text)) return item.modal;
       }
       return null;
@@ -32173,6 +32209,7 @@ function garagePanelHtml(panelTheme) {
     window.__ntaDebug.achievementReward = () => closeAchievementReward();
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
+    window.__ntaDebug.cashGift = () => handleModal(modalText());
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);

@@ -55,6 +55,7 @@ test('boxRewardFromText reads the car name and ignores ad and loading text', () 
   assert.equal(helpers.boxRewardFromText('Your daily reward will be ready in a moment! Remove all ads with Nitro Gold!'), '');
   assert.equal(helpers.boxRewardFromText('Your reward is being delivered'), '');
   assert.equal(helpers.boxRewardFromText('Mystery Box opened! You earned 750 cash. Claim'), '');
+  assert.equal(helpers.boxRewardFromText("You've Got Cash From: Travis A gift of: $15,000 Claim Your Gift"), '');
   assert.equal(helpers.boxRewardFromText(''), '');
   assert.equal(helpers.boxRewardFromText(null), '');
 });

@@ -2,17 +2,15 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.49.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.49.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.50.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.50.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.49.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.49.0)** · 2026-12-23
+**[8.50.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.50.0)** · 2026-12-23
 
-- Friends Race card: the garage "Friends Race" button opens a card with host and join tabs. It covers the garage and its buttons start or join a friends race. `siteNoticeKind` in `src/36-queue-policy.js` now names it `friends-race`; `closeSiteNotice` in `src/30-profile.js` closes it with its own X only while the queue is armed (`queueArmedNow` reads `ntQueue:armedAt`) and never presses "Start a Friends Race", "Invite & Race" or "Join". A stopped bot leaves the card open for the user.
-- Daily Challenges feature unlocked card: the live card carries `modal--ftue-daily-challenges`; `siteNoticeKind` now names it `daily-ftue` from the class, so it closes with its own X or Close button even if the text changes.
-- Qualifying race support: a new account first sees "Let's get a feel for your typing speed" with a "Start the Race!" button, and after the race a summary card with "Keep Racing". New `qualifyingScreenKind` in `src/20-utils.js` names both cards; `handleBlockingModal` in `src/70-session.js` presses "Start the Race!" and `clickNextRace` presses "Keep Racing". New `window.__ntaDebug.qualifyingScreen` hook.
-- Tests: `tests/unit/site-notice.test.js` adds the Friends Race and Daily Challenges FTUE checks; `tests/unit/live-edge.test.js` adds the qualifying card helper and shipped wiring checks; the live harness checks the Friends Race card (closed only when armed), the Daily Challenges card and the qualifying start button.
+- Cash gift card: when a friend sends cash, the garage or profile shows a "You've Got Cash" card with a "Claim Your Gift" button. New pure `cashGiftModal` in `src/20-utils.js` names the card; `handleModal` in `src/90-queue.js` presses "Claim Your Gift" with the queue cooldown, and `CONFIG.gifts.claim` turns it off. The Mystery Box reader (`boxModal`) and `boxRewardFromText` now ignore the gift card, so a gift is never counted as a box claim or read as a box reward.
+- Tests: `tests/unit/live-edge.test.js` adds the cash gift helper and shipped wiring checks; `tests/unit/box-reward.test.js` checks the gift text is not a box reward; the live harness checks the gift card is claimed and is not picked as a Mystery Box.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -69,6 +67,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Site notice cards auto-close: the league update, season and event announcements, season ending, feature unlocked (season content and Daily Challenges), Nitro Math announcement and sale cards are closed with their own X (or a safe "Close" / "OK" button); a button that goes to the shop, the event, the leagues page or nitromath.com is never pressed, and `CONFIG.sitePopups.close` turns it off.
 - Friends Race card: the garage "Friends Race" card is closed with its own X only while the queue is armed; "Start a Friends Race", "Invite & Race" and "Join" are never pressed, and a stopped bot leaves the card open for you.
 - Qualifying race: a new account's "Start the Race!" card and the "Keep Racing" summary card are pressed for you, so the first race does not need a manual step.
+- Cash gift card: when a friend sends cash, the "You've Got Cash" card is claimed with its own "Claim Your Gift" button, and the Mystery Box reader ignores it; `CONFIG.gifts.claim` turns the claim off.
 - Facebook login retired: the auto re-login list only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google.
 - In-game DQ card: the "Disqualified! You are already in a game." card is recognized as a DQ modal and leaves through the garage instead of waiting for the watchdog.
 - Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.

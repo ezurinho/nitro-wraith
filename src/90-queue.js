@@ -1562,6 +1562,18 @@
         return true;
       }
 
+      // Cash gift card: a friend sent cash and the site shows a "You've Got
+      // Cash" card with a "Claim Your Gift" button. Pressing it claims the gift
+      // and closes the card; the Mystery Box reader ignores this card.
+      if (cashGiftModal(modalBody)) {
+        if (!CONFIG.gifts || CONFIG.gifts.claim !== false) {
+          const target = findButton((label) => label === 'claim your gift');
+          if (target) queuePress('cashGift', target);
+          queueWhy('Cash gift: claiming it.');
+        }
+        return true;
+      }
+
       if (modalBody.includes('currently in a race')) {
         const target = findButton((label) => label.includes('try again'))
           || findButton((label) => label.includes('your garage'));
@@ -1887,6 +1899,7 @@
         // An error, DQ or session modal is not the box: it used to be enough that
         // said "error" or "reward" and the wrong one was read (and closed).
         if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
+        if (cashGiftModal(text)) continue;
         list.push({ modal, text });
       }
       // The live garage modal carries the `modal--mysterybox` theme, including
@@ -1894,7 +1907,7 @@
       const themed = list.find((item) => /modal--mysterybox/.test(String(item.modal.className || '')));
       if (themed) return themed.modal;
       for (const item of list) {
-        if (/mystery|claim/i.test(item.text)) return item.modal;
+        if (/mystery|daily reward/i.test(item.text)) return item.modal;
         if (/reward/i.test(item.text) && /box|collect|checked/i.test(item.text)) return item.modal;
       }
       return null;
@@ -1907,6 +1920,7 @@
     window.__ntaDebug.achievementReward = () => closeAchievementReward();
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
+    window.__ntaDebug.cashGift = () => handleModal(modalText());
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);
