@@ -2,15 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.44.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.44.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.45.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.45.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.44.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.44.0)** · 2026-12-23
+**[8.45.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.45.0)** · 2026-12-23
 
-- Site notice cards auto-close: the site shows notice cards that cover the garage: the weekly league update ("OK" / "Go to Leagues"), the season announcement ("Let's Go!"), the event announcement ("Join the ... Event!"), the season ending card ("Upgrade to Keep ... Items!" link to the store), the "Feature Unlocked: Season Content" card ("View Season Content" / "Close"), the holiday gold sale ("Unlock Nitro Gold"), the limited-time sale ("Upgrade to Gold!"), bundle offers and gift subscription cards. Some of those buttons go to `/store/gold`, `/event`, `/leagues` or `/season`, so pressing them would pull the queue off the garage. New pure helpers `siteNoticeKind`, `siteNoticeCloseButton` and `siteNoticePick` in `src/36-queue-policy.js` name the card from the live classes or its text and choose the site's own `.modal-close` X first, then a safe dismiss label ("Close", "OK", "Let's Go!", "Start Enjoying Nitro Gold!"); a link to another page, a purchase button or a navigation button is never used. `closeSiteNotice` in `src/30-profile.js` presses that control with a human pause, runs in the queue tick after the Mystery Box and in the race frame heartbeat, and has a debug hook `window.__ntaDebug.siteNotice`; `CONFIG.sitePopups.close` turns it off.
-- Tests: `tests/unit/site-notice.test.js` (8 checks: league update with X and without X, season and event announcements, season ending store link, sale cards, feature unlocked season card, handled cards and junk, shipped wiring and version markers); the live harness checks that the league update card closes with its own X (never "Go to Leagues") and that the gold sale card closes with its own X (never "Unlock Nitro Gold").
+- Nitro Math announcement notice: the live bundle still renders the "Nitro Math Beta is Here!" card (`.modal--nitro-math-announcement`; its "Play Now!" button goes to nitromath.com). It was the last notice card the script did not know. `siteNoticeKind` in `src/36-queue-policy.js` now names it `'nitro-math'` from the class or the text, so `closeSiteNotice` closes it with its own X and never presses "Play Now!".
+- Desktop alerts when the bot needs you: with the TUNE Desktop alerts switch on and browser permission granted, `notifyUser` now also fires for a CAPTCHA (race frame and `/race`), a sign-in that needs you (signed out, password form, reloads spent, SSO gave up), a permanently banned account, a queue stopped by Race Now bounces or a DQ streak, a stuck page that spent its reloads and a site block. The same 20 s per-tag limit applies, so a notice seen from the frame and the top window sends one alert. The TUNE tooltip and the header docs name the new alerts.
+- Tests: `tests/unit/site-notice.test.js` (9 checks) and `tests/unit/human-alerts.test.js` (5 checks); the live harness checks that the Nitro Math card closes with its own X and never Play Now!.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -60,11 +61,11 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Reward popup auto-close: when a race earns a season, event, achievement or perk reward, the script presses the card's primary "Next Reward" button until the "Close" button shows, with a human pause between presses; the "Equip ..." button is never pressed, and `CONFIG.rewards.popup` turns it off.
 - Daily Challenge Progress card: the real card's "Claim Bonus XP" or "Continue" button is a `div.btn`, not a `<button>`; the script now presses it so the card closes and the bonus is claimed, and `CONFIG.challenges.enabled` turns it off.
 - Event car modal: when an event is on and the account is not driving an event car, "Race Now" opens a card with no close button; the script presses "Race Without Event Car" and never "Go to the Shop".
-- Site notice cards auto-close: the league update, season and event announcements, season ending, feature unlocked and sale cards are closed with their own X (or a safe "Close" / "OK" button); a button that goes to the shop, the event or the leagues page is never pressed, and `CONFIG.sitePopups.close` turns it off.
+- Site notice cards auto-close: the league update, season and event announcements, season ending, feature unlocked, Nitro Math announcement and sale cards are closed with their own X (or a safe "Close" / "OK" button); a button that goes to the shop, the event, the leagues page or nitromath.com is never pressed, and `CONFIG.sitePopups.close` turns it off.
 - Facebook login retired: the auto re-login list only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google.
 - In-game DQ card: the "Disqualified! You are already in a game." card is recognized as a DQ modal and leaves through the garage instead of waiting for the watchdog.
 - Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.
-- Desktop alerts cover a session closed by a limit or the daily budget, a completed daily challenge, DQ, site blocks and the AFK guard.
+- Desktop alerts cover a session closed by a limit or the daily budget, a completed daily challenge, DQ, site blocks, the AFK guard, a CAPTCHA, a sign-in that needs you, a banned account, a stalled queue and a stuck page.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 - Panel layout: the header keeps the status mark, the today stats stack label over value, the Live card shows a progress line, a live dot and a state color while racing, TUNE section heads stay on top, LOG groups its cards under short headings, and every copy button says `copied` for a moment. Narrow screens stack the race counts in two columns and keep the big numbers whole.
 

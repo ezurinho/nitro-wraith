@@ -238,12 +238,12 @@
       return { label: 'blocked', title: 'Desktop alerts: blocked. Allow notifications for nitrotype.com in the browser site settings, then try again.' };
     }
     if (!CONFIG.notifications.enabled) {
-      return { label: 'off', title: 'Desktop alerts: off. They are sent for DQ, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
+      return { label: 'off', title: 'Desktop alerts: off. They are sent for DQ, site blocks, the AFK safety guard, limit stops, daily challenge completions, CAPTCHAs, sign-in prompts and a stalled queue.' };
     }
     if (permission !== 'granted') {
       return { label: 'ready', title: 'Desktop alerts: click the switch to ask the browser for permission.' };
     }
-    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
+    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks, the AFK safety guard, limit stops, daily challenge completions, CAPTCHAs, sign-in prompts and a stalled queue.' };
   }
 
   function notifyUser(title, body, tag = 'event') {
@@ -279,7 +279,7 @@
         () => savePrefFlag('notifications', next), paintConfig)) return false;
       paintConfig();
       log(next
-        ? 'Desktop alerts: on. Permission granted; DQ, site blocks, the AFK guard and limit stops will notify.'
+        ? 'Desktop alerts: on. Permission granted; DQ, site blocks, the AFK guard, limit stops, CAPTCHAs and sign-in prompts will notify.'
         : 'Desktop alerts: off.');
       noteFlight('settings', `notifications ${next ? 'on' : 'off'}`);
       return true;

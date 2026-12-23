@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.44.0
+// @version      8.45.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -248,11 +248,18 @@ close button. The script presses "Race Without Event Car" so the race opens;
 "Go to the Shop" is never pressed.
 
 Site notice cards: the league update card, the season and event announcements,
-the season ending card, the "feature unlocked" cards and the sale cards cover
-the garage. The script presses the card's own X close control (or a safe
-"Close" or "OK" button) with a human pause, and never a button that goes to the
-shop, the event or the leagues page. Turn it off with
-CONFIG.sitePopups.close = false.
+the season ending card, the "feature unlocked" cards, the Nitro Math
+announcement card and the sale cards cover the garage. The script presses the
+card's own X close control (or a safe "Close" or "OK" button) with a human
+pause, and never a button that goes to the shop, the event, the leagues page or
+nitromath.com. Turn it off with CONFIG.sitePopups.close = false.
+
+Desktop alerts: with the TUNE switch on and browser permission granted, the
+script sends a desktop notice when it needs a person: a CAPTCHA, a sign-in
+that did not come back on its own, a permanently banned account, a queue
+stopped by a stuck page or a run of disqualifications. The same switch already
+covers DQ, site blocks, the AFK safety guard, limit stops and completed daily
+challenges. Each tag sends at most one notice every 20 s.
 
 Safety guard, and a bot that never parks itself. Two failures can never be
 ignored, because they are exactly what an anti-cheat looks at: a race with an
@@ -668,7 +675,9 @@ All of this only aims at believable statistics. It is your call and your risk.
     nitroStrategy: 'longest',   // longest | first | last; changed in TUNE
 
     // System notifications (Notification API). Off by default: permission is
-    // requested from TUNE and only used for DQ, blocks and the AFK interlock.
+    // requested from TUNE and used for DQ, blocks, the AFK interlock, limit
+    // stops, completed challenges and the moments that need a person (CAPTCHA,
+    // sign-in, banned account, stalled queue).
     notifications: { enabled: false },
 
     // Breaks: nobody chains two hundred races without leaving the keyboard. Every
@@ -969,7 +978,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.44.0';
+  const VERSION = '8.45.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -10540,11 +10549,11 @@ function dayCurveAt(at = Date.now()) {
   }
 
   // Site notice cards: the league update card, the season and event
-  // announcements, the season ending card, the "feature unlocked" cards and
-  // the sale cards. They cover the garage and some have a button that goes to
-  // the shop, the event or the leagues page. `siteNoticeKind` names the card
-  // from the live classes or from its text; cards handled by another path
-  // return null.
+  // announcements, the season ending card, the "feature unlocked" cards, the
+  // Nitro Math announcement card and the sale cards. They cover the garage and
+  // some have a button that goes to the shop, the event, the leagues page or
+  // nitromath.com. `siteNoticeKind` names the card from the live classes or
+  // from its text; cards handled by another path return null.
   function siteNoticeKind(root) {
     if (!root) return null;
     const className = String(root.className || '');
@@ -10559,11 +10568,13 @@ function dayCurveAt(at = Date.now()) {
     if (/modal--season-announcement/.test(classes)) return 'season';
     if (/modal--event-announcement/.test(classes)) return 'event';
     if (/modal--ftue-season-content/.test(classes)) return 'season-ftue';
+    if (/modal--nitro-math-announcement/.test(classes)) return 'nitro-math';
     if (/modal--(gold-sale|limited-time-sale|bundle-offer|gift-subscription)/.test(classes)) return 'sale';
     if (/icon-classroom-message/.test(classes)) return 'class-message';
     if (/league update|been promoted|been demoted|maintained your position|welcome to the .* league/i.test(t)) return 'league';
     if (/don't lose your gold rewards|upgrade to keep/i.test(t)) return 'season-ending';
     if (/is going on now!|join the .* event!/i.test(t)) return 'event';
+    if (/nitro math beta is here|open world nitro math/i.test(t)) return 'nitro-math';
     if (/feature unlocked/i.test(t) && /season content|season reward|next season/i.test(t)) return 'season-ftue';
     if (/nitro gold holiday sale|get nitro gold up to|sale ends|unlock nitro gold|upgrade to gold!|renew your membership|get gold for a friend|start enjoying nitro gold/i.test(t)) return 'sale';
     if (/message from .*teacher|classroom message/i.test(t)) return 'class-message';
@@ -13685,6 +13696,9 @@ function dayCurveAt(at = Date.now()) {
     panic('account permanently banned; automation stopped', STOP_HOLD_MAX);
     storeNotice('Account permanently banned: the bot stays stopped until you clear the ban manually.');
     beep('block');
+    if (typeof notifyUser === 'function') {
+      notifyUser('Nitro Wraith: account banned', 'Nitro Type closed the account. The bot stopped and will not retry.', 'banned');
+    }
     return true;
   }
 
@@ -14901,6 +14915,9 @@ function dayCurveAt(at = Date.now()) {
     if (session.dqStreak >= CONFIG.dqStopStreak) {
       storeNotice(`Stopped after ${session.dqStreak} disqualifications in a row, before the site blocks the account. Press Alt+A to restart.`);
       beep('block');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: queue stopped', `Stopped after ${session.dqStreak} disqualifications in a row. Press Alt+A to restart.`, 'dq-stop');
+      }
       // Six hours of retention: if the stop was 10 minutes, the garage would reopen the race on
       // its own and the fifth DQ would arrive the same. Only one action from you (MODE / Alt A)
       // undoes it.
@@ -16778,12 +16795,12 @@ function dayCurveAt(at = Date.now()) {
       return { label: 'blocked', title: 'Desktop alerts: blocked. Allow notifications for nitrotype.com in the browser site settings, then try again.' };
     }
     if (!CONFIG.notifications.enabled) {
-      return { label: 'off', title: 'Desktop alerts: off. They are sent for DQ, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
+      return { label: 'off', title: 'Desktop alerts: off. They are sent for DQ, site blocks, the AFK safety guard, limit stops, daily challenge completions, CAPTCHAs, sign-in prompts and a stalled queue.' };
     }
     if (permission !== 'granted') {
       return { label: 'ready', title: 'Desktop alerts: click the switch to ask the browser for permission.' };
     }
-    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks, the AFK safety guard, limit stops and daily challenge completions.' };
+    return { label: 'on', title: 'Desktop alerts: on. They are sent for disqualifications, site blocks, the AFK safety guard, limit stops, daily challenge completions, CAPTCHAs, sign-in prompts and a stalled queue.' };
   }
 
   function notifyUser(title, body, tag = 'event') {
@@ -16819,7 +16836,7 @@ function dayCurveAt(at = Date.now()) {
         () => savePrefFlag('notifications', next), paintConfig)) return false;
       paintConfig();
       log(next
-        ? 'Desktop alerts: on. Permission granted; DQ, site blocks, the AFK guard and limit stops will notify.'
+        ? 'Desktop alerts: on. Permission granted; DQ, site blocks, the AFK guard, limit stops, CAPTCHAs and sign-in prompts will notify.'
         : 'Desktop alerts: off.');
       noteFlight('settings', `notifications ${next ? 'on' : 'off'}`);
       return true;
@@ -28390,7 +28407,7 @@ function dayCurveAt(at = Date.now()) {
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Desktop alerts<i>DQ and site blocks, with permission</i></span>
-                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard, a session closed by a limit and a completed daily challenge use them; the panel and sound settings are unchanged."></button></span>
+                    <span class="set-val"><b data-sw-txt="notifications" data-on="0">off</b><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Desktop alerts" data-toggle="notifications" data-on="0" title="Desktop alerts: permission is requested on the first click. Disqualifications, site blocks, the AFK safety guard, a session closed by a limit, a completed daily challenge, a CAPTCHA, a sign-in that needs you and a stalled queue use them; the panel and sound settings are unchanged."></button></span>
                   </div>
                 </div>
                 <div class="card dry-card">
@@ -30399,6 +30416,9 @@ function garagePanelHtml(panelTheme) {
       noteFailure('session', 'signed out while the queue was armed');
       queueWhy('Signed out: there is no session to race with. Press «Log In» and the queue starts again by itself.');
       storeNotice('Signed out: log in and the bot resumes on its own.');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: sign in needed', 'The Nitro Type session ended. Log in and the bot resumes by itself.', 'signin');
+      }
     }
 
 
@@ -31119,6 +31139,9 @@ function garagePanelHtml(panelTheme) {
           queueLog('Nothing has moved and the reload budget is spent: press F5 or check the page.');
           storeNotice('The bot is stuck (reloads spent): press F5.');
           beep('block');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: queue stuck', 'The bot could not unstick the page after the reloads. Press F5.', 'stuck');
+          }
         }
         return;
       }
@@ -31366,6 +31389,9 @@ function garagePanelHtml(panelTheme) {
           captchaHandled = true;
           queueLog('CAPTCHA reported by the race frame: solve it by hand. The queue is paused.');
           storeNotice('CAPTCHA on the race screen: solve it by hand.');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: CAPTCHA', 'Solve the CAPTCHA on the race screen to keep racing.', 'captcha');
+          }
           noteProgress();
         }
         return true;
@@ -31390,6 +31416,9 @@ function garagePanelHtml(panelTheme) {
         queueLog('Account permanently banned: the queue stopped and will not retry.');
         storeNotice('Account permanently banned: the bot stopped and will not retry.');
         beep('block');
+        if (typeof notifyUser === 'function') {
+          notifyUser('Nitro Wraith: account banned', 'Nitro Type closed the account. The queue stopped and will not retry.', 'banned');
+        }
         paintGaragePanel();
       }
       return true;
@@ -31457,6 +31486,9 @@ function garagePanelHtml(panelTheme) {
         if (!captchaHandled) {
           captchaHandled = true;
           queueLog('CAPTCHA on /race: solve it by hand. The queue is paused.');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: CAPTCHA', 'Solve the CAPTCHA on the race screen to keep racing.', 'captcha');
+          }
         }
         return true;
       }
@@ -31486,6 +31518,9 @@ function garagePanelHtml(panelTheme) {
 
       if (attempts >= CONFIG.queue.captchaMaxRedirects) {
         queueLog(`CAPTCHA: ${attempts} failed attempts. Leaving this to you.`);
+        if (typeof notifyUser === 'function') {
+          notifyUser('Nitro Wraith: CAPTCHA', 'The CAPTCHA is still there. Solve it on the race screen to keep racing.', 'captcha');
+        }
         return true;
       }
 
@@ -31604,6 +31639,9 @@ function garagePanelHtml(panelTheme) {
           queueLog(`«Race Now» came back to the garage without a race ${bounces} times: stopping. Check the session, then press Alt+A.`);
           storeNotice('Race Now is not sticking (session?): the queue stopped.');
           beep('block');
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: queue stopped', 'Race Now came back to the garage without a race. Check the session, then press Alt+A.', 'queue-stopped');
+          }
         }
         return;
       }
@@ -34259,6 +34297,9 @@ function garagePanelHtml(panelTheme) {
       reloginManualNoted = true;
       queueLog('Session dropped: the last sign-in used the username and password form; the bot will not press an SSO by itself.');
       storeNotice('Session closed: sign in yourself (last time you used the login form); the bot resumes after.');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: sign in needed', 'The last sign-in used the password form, so the bot will not press an SSO by itself. Sign in and the bot resumes.', 'signin');
+      }
     }
 
     const isSignUpLabel = (text) => /sign ?up|register/.test(text);
@@ -34647,6 +34688,9 @@ function garagePanelHtml(panelTheme) {
             'budget',
             9000,
           );
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: sign in needed', 'The login screen is stuck and the reloads are spent. Sign in yourself and the bot resumes.', 'signin');
+          }
         }
         scheduleLoginRetry();
         return;
@@ -34855,6 +34899,9 @@ function garagePanelHtml(panelTheme) {
           reloginGaveUp = true;
           queueLog(`${label} did not return a session after ${attempts} attempts and the login reloads are spent; sign in yourself and the bot carries on.`);
           storeNotice(`${label} did not return a session: sign in yourself and the bot resumes on its own.`);
+          if (typeof notifyUser === 'function') {
+            notifyUser('Nitro Wraith: sign in needed', `${label} did not return a session. Sign in yourself and the bot resumes on its own.`, 'signin');
+          }
         }
         // After the short margin, another unattended attempt. It does not change SSO: if
         // the remembered one is not there or does not return a session, this invents no access.
@@ -34988,6 +35035,9 @@ function garagePanelHtml(panelTheme) {
       queueLog(`The site blocked the account for too many disqualifications: no race for ${minutes} min.`);
       storeNotice(`Site block after too many disqualifications: the queue waits ${minutes} min on its own.`);
       beep('block');
+      if (typeof notifyUser === 'function') {
+        notifyUser('Nitro Wraith: site block', `Too many disqualifications; waiting ${minutes} min before racing again.`, 'site-block');
+      }
       paintGaragePanel();
       return Date.now() + ms;
     }

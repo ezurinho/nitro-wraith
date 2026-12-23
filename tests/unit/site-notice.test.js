@@ -102,6 +102,23 @@ test('the season announcement lets Go and the event announcement never joins', (
   })).button, eventX);
 });
 
+test('the Nitro Math announcement card closes with its own X, never Play Now!', () => {
+  const x = fakeEl('', 'modal-close');
+  const play = fakeEl('Play Now!', 'btn btn--primary btn--fw');
+  const modal = fakeModal({
+    inner: '<div class="modal--nitro-math-announcement"><div class="modal--nitro-math-announcement--content"><h2>Nitro Math Beta is Here!</h2>'
+      + '<p>Try open world Nitro Math gameplay using all your Nitro Type cars and loot!</p>'
+      + '<div class="btn btn--primary btn--fw">Play Now!</div></div></div>',
+    text: 'Nitro Math Beta is Here! Try open world Nitro Math gameplay using all your Nitro Type cars and loot! Play Now!',
+    x: [x],
+    buttons: [play],
+  });
+  assert.equal(policy.siteNoticeKind(modal), 'nitro-math');
+  assert.equal(policy.siteNoticePick(modal).button, x);
+  assert.equal(policy.siteNoticePick(fakeModal({ inner: '<div class="modal--nitro-math-announcement"></div>', text: modal.textContent, buttons: [play] })), null);
+  assert.equal(policy.siteNoticeKind(fakeModal({ text: 'Nitro Math Beta is Here! Play Now!', buttons: [play] })), 'nitro-math');
+});
+
 test('the season ending card never presses the store link', () => {
   const store = fakeEl('Upgrade to Keep 3 Items!', 'btn btn--gold twb', { attrs: { href: '/store/gold' } });
   const close = fakeEl('Close', 'btn btn--primary');
@@ -211,6 +228,7 @@ test('the shipped code wires the site notice closer in the queue and the frame',
   const live = source('tests/live/run.js');
   assert.ok(live.includes('the league update card closes with its own X, never Go to Leagues'));
   assert.ok(live.includes('the gold sale card closes with its own X, never Unlock Nitro Gold'));
+  assert.ok(live.includes('the Nitro Math announcement card closes with its own X, never Play Now!'));
   const pkg = JSON.parse(source('package.json'));
   assert.ok(String(pkg.scripts.test).includes('tests/unit/site-notice.test.js'));
   assert.ok(String(pkg.scripts['test:unit']).includes('tests/unit/site-notice.test.js'));

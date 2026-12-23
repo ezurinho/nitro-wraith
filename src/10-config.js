@@ -152,7 +152,9 @@
     nitroStrategy: 'longest',   // longest | first | last; changed in TUNE
 
     // System notifications (Notification API). Off by default: permission is
-    // requested from TUNE and only used for DQ, blocks and the AFK interlock.
+    // requested from TUNE and used for DQ, blocks, the AFK interlock, limit
+    // stops, completed challenges and the moments that need a person (CAPTCHA,
+    // sign-in, banned account, stalled queue).
     notifications: { enabled: false },
 
     // Breaks: nobody chains two hundred races without leaving the keyboard. Every
@@ -453,7 +455,7 @@
 
   };
 
-  const VERSION = '8.44.0';
+  const VERSION = '8.45.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
