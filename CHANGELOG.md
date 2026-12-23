@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.47.0 — 2026-12-23
+
+- Mystery Box reward log fix: the live garage reward card says "You Earned $ 1,500!" (with a space after the dollar sign), "You Earned 1,500 XP!", "You Earned 2,500 Nitros!" or "You Earned <car name>". The old click parser missed the space and the XP and car forms, so the panel's last-claim line said "claimed" instead of the reward; the API path printed "experience" for XP. New `boxRewardFromText` in `src/85-queue-helpers.js` reads all four live forms, `boxRewardText` now formats `experience` as `1,500 XP`, and `boxRewardFromModal` uses the new parser.
+- Mystery Box modal detection and loading wait: `boxModal` now prefers the live `modal--mysterybox` theme class over a text match on another open card, and the click flow waits for the loading card ("Your reward is being delivered") to paint the reward before closing it, so a slow answer is not counted as a claim or left open. New `boxModalLoading` helper and `window.__ntaDebug.boxRewardFromText` hook.
+- Tests: `tests/unit/box-reward.test.js` (7 checks: live money, XP, nitros and car text, ad and loading text ignored, `boxRewardText` XP, loading text helper, shipped wiring and version 8.47.0, click flow wait); the live harness checks the live reward text and the loading modal class.
+
 ## 8.46.0 — 2026-12-23
 
 - Achievements live page fix: the live `/achievements` cards have no data ids and draw the claim control as a `button.btn` "Claim Prize Now!", a "Completed ..." note on a claimed card, a progress line on a card still in progress and an "Upgrade Now To Claim" link on a Gold card. The old scan keyed those cards by an empty id, so the queue never clicked the button and ready rewards stayed unclaimed. `achievementsFromDocument` now gives every row a `key` (the real id or a text key), counts `is-complete` and "Completed" as claimed, reads `is-claimable-noGold` as Gold locked, and `achievementsGoldLocked` no longer marks a Gold member card ("Nitro Gold Member") as locked. `achievementsScanButtonByKey` and `achWaitForClaimKey` in `src/90-queue.js` find the live card by the same key and click its own button; the claim API still only uses real ids.

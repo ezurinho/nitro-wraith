@@ -323,11 +323,11 @@ test('other modals and cards never match the achievement reward picker', () => {
   assert.equal(helpers.achievementRewardPick('junk'), null);
 });
 
-test('the shipped code wires the live achievements fix, the reward closer and version 8.46.0', () => {
+test('the shipped code wires the live achievements fix, the reward closer and the version markers', () => {
   const built = source('nitro-wraith.user.js');
   const pkg = JSON.parse(source('package.json'));
   const version = pkg.version.replace(/\./g, '\\.');
-  assert.match(pkg.version, /^8\.46\.0$/);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.match(built, new RegExp('// @version\\s+' + version));
   assert.match(built, new RegExp("const VERSION = '" + version + "';"));
   assert.match(built, /function achievementKeyFromNode\(/);

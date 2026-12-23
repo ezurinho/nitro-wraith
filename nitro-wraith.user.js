@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.46.0
+// @version      8.47.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -227,6 +227,12 @@ seconds), so reloads can never spam it; the panel reads the site's own
 `rewardCountdown` (inside localStorage `persist:nt`) so the countdown it shows is
 the garage's, not an estimate. The last eight claims are kept in
 localStorage too, so the panel's "box" row can say what fell and when (hover it).
+The live reward card says "You Earned $ 1,500!", "You Earned 1,500 XP!",
+"You Earned 2,500 Nitros!" or "You Earned <car name>"; the script reads that
+text for the panel's last-claim line, and the API path reads the same cash, XP,
+nitro and car rewards. The card opens in a loading state ("Your reward is
+being delivered"); the script waits for the reward before closing it, so a slow
+answer is not counted as a claim or left open.
 Turn it off with CONFIG.mysteryBox.enabled = false.
 
 Reward popup: when a race earns a season, event, achievement or perk reward,
@@ -990,7 +996,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.46.0';
+  const VERSION = '8.47.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -29083,9 +29089,43 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     if (!reward) return 'reward received';
     const value = readableNumber(reward.value);
     if (reward.type === 'money') return value === null ? 'money reward' : `$${value.toLocaleString()}`;
+    if (reward.type === 'experience') return value === null ? 'XP reward' : `${value.toLocaleString()} XP`;
     if (reward.type === 'nitros') return value === null ? 'nitros reward' : `${value.toLocaleString()} nitros`;
     if (reward.type === 'car') return value === null ? 'car reward' : `car #${reward.value}`;
     return String(reward.type || 'reward received');
+  }
+
+  // Reads the reward from the live Mystery Box modal text. The live modal says
+  // "You Earned $ 1,500!" (with a space after the dollar sign), "You Earned
+  // 1,500 XP!", "You Earned 2,500 Nitros!" or "You Earned <car name>". The old
+  // parser missed the space and the XP and car forms, so the panel log said
+  // "claimed" instead of the reward.
+  function boxRewardFromText(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    const money = t.match(/\$\s*([\d,]+)/);
+    if (money) return `$${money[1]}`;
+    const xp = t.match(/([\d,]+)\s*XP\b/i);
+    if (xp) return `${xp[1]} XP`;
+    const nitros = t.match(/([\d,]+)\s*Nitros?\b/i);
+    if (nitros) return `${nitros[1]} nitros`;
+    if (/check back tomorrow|mystery reward/i.test(t)) {
+      const earned = t.match(/You Earned\s+(.+?)(?:!|Check back|$)/i);
+      if (earned) {
+        const name = earned[1].trim();
+        if (name && !/^(a\s+)?reward$/i.test(name)) return name;
+      }
+    }
+    if (/\bnitros\b/i.test(t)) return 'nitros';
+    if (/\bcar\b|\bvehicle\b/i.test(t)) return 'car';
+    return '';
+  }
+
+  // The live Mystery Box modal opens in a loading state ("Your reward is being
+  // delivered") before the reward paints. The click flow waits for the reward
+  // instead of counting the loading card as a claim.
+  function boxModalLoading(text) {
+    return /being delivered|ready in a moment/i.test(String(text || ''));
   }
 
   function shortWait(ms) {
@@ -31911,6 +31951,7 @@ function garagePanelHtml(panelTheme) {
       // Same selectors as modalText: if the site migrates the modals to ARIA,
       // the session notice and the box cannot see different things.
       const seen = new Set();
+      const list = [];
       for (const modal of document.querySelectorAll('.modal, [role="dialog"], [role="alertdialog"]')) {
         if (seen.has(modal)) continue;
         seen.add(modal);
@@ -31918,12 +31959,19 @@ function garagePanelHtml(panelTheme) {
         // A closed modal can stay in the DOM (the garage reward
         // is born with display:none): it is not read or closed until it is visible.
         if (!isVisible(modal)) continue;
-        const text = normalize(modal.innerText);
+        const text = normalize(modal.innerText || modal.textContent);
         // An error, DQ or session modal is not the box: it used to be enough that
         // said "error" or "reward" and the wrong one was read (and closed).
         if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
-        if (/mystery|claim/i.test(text)) return modal;
-        if (/reward/i.test(text) && /box|collect|checked/i.test(text)) return modal;
+        list.push({ modal, text });
+      }
+      // The live garage modal carries the `modal--mysterybox` theme, including
+      // its loading card. Prefer it over a text match on another open card.
+      const themed = list.find((item) => /modal--mysterybox/.test(String(item.modal.className || '')));
+      if (themed) return themed.modal;
+      for (const item of list) {
+        if (/mystery|claim/i.test(item.text)) return item.modal;
+        if (/reward/i.test(item.text) && /box|collect|checked/i.test(item.text)) return item.modal;
       }
       return null;
     }
@@ -31937,6 +31985,7 @@ function garagePanelHtml(panelTheme) {
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
+    window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
     // Two calls in the same task: the test for one claim, not two presses.
@@ -31981,14 +32030,8 @@ function garagePanelHtml(panelTheme) {
 
     function boxRewardFromModal() {
       const modal = boxModal();
-      const text = modal ? normalize(modal.innerText) : '';
-      if (!text) return '';
-
-      const money = text.match(/\$[\d,]+/);
-      if (money) return money[0];
-      if (text.includes('nitro')) return 'nitros';
-      if (/car|vehicle/.test(text)) return 'car';
-      return '';
+      const text = modal ? normalize(modal.innerText || modal.textContent) : '';
+      return boxRewardFromText(text);
     }
 
     // localStorage on purpose, not the sessionStorage `store` above: the panel
@@ -32131,10 +32174,10 @@ function garagePanelHtml(panelTheme) {
         // The site answers with a reward modal: it is read and closed the way a
         // player would, a moment later, so the queue can go back to racing.
         const closeDelay = humanDelay(CONFIG.mysteryBox.closeDelayMs);
-        boxTimer = later(() => {
+        const finish = (triesLeft) => {
           boxTimer = null;
           const modal = boxModal();
-          const text = modal ? normalize(modal.textContent) : '';
+          const text = modal ? normalize(modal.innerText || modal.textContent) : '';
 
           if (!modal) {
             const wait = CONFIG.mysteryBox.retryAfterErrorMs;
@@ -32147,6 +32190,26 @@ function garagePanelHtml(panelTheme) {
               reason: 'modal: none after clicking Claim Now!',
             });
             storeNotice('Mystery Box: no answer from the site; trying later.');
+            return;
+          }
+
+          // The live modal opens in a loading state before the reward paints.
+          // Wait for the reward instead of counting the loading card as a claim.
+          if (boxModalLoading(text)) {
+            if (triesLeft > 0) {
+              boxTimer = later(() => finish(triesLeft - 1), 900);
+              return;
+            }
+            const wait = CONFIG.mysteryBox.retryAfterErrorMs;
+            boxSchedule(wait);
+            boxStore.set(BOX_FAIL, Date.now());
+            setBoxForce(false);
+            boxAttempt({
+              via: 'click', status: null, reward: null, next: null,
+              scheduledAt: Date.now() + wait,
+              reason: 'modal: reward still loading',
+            });
+            storeNotice('Mystery Box: the reward is still loading; trying later.');
             return;
           }
 
@@ -32198,7 +32261,8 @@ function garagePanelHtml(panelTheme) {
             detail: entry.text,
           });
           storeNotice(`Mystery Box: ${entry.text}.`);
-        }, closeDelay);
+        };
+        boxTimer = later(() => finish(8), closeDelay);
       }, delay);
     }
 

@@ -9684,6 +9684,45 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('boxModal picks a Mystery Box in an ARIA dialog and skips hidden ones',
     boxPick.hasHook && boxPick.picked, boxPick);
 
+  // The live garage modal carries the `modal--mysterybox` theme, including its
+  // loading card ("Your reward is being delivered"). The theme class wins over
+  // a text match on another open card.
+  const boxLoading = await cdp.evaluate(`(() => {
+    const el = document.createElement('div');
+    el.className = 'modal is-active modal--mysterybox modal--m';
+    el.style.cssText = 'position:fixed;left:10px;top:10px;width:320px;height:100px;background:#111;z-index:99999';
+    el.textContent = 'Daily Reward Your reward is being delivered';
+    document.body.appendChild(el);
+    const d = window.__ntaDebug;
+    const pick = d && d.boxModal ? d.boxModal() : null;
+    const out = { picked: pick === el };
+    el.remove();
+    return out;
+  })()`);
+  check('boxModal picks the live mystery box modal by its theme class while it loads',
+    boxLoading.picked, boxLoading);
+
+  // The live reward card says "You Earned $ 1,500!" (with a space), "1,500 XP!",
+  // "2,500 Nitros!" or "You Earned <car name>". The panel's last-claim line
+  // reads that text instead of "claimed".
+  const boxReward = await cdp.evaluate(`(() => {
+    const d = window.__ntaDebug;
+    if (!d || !d.boxRewardFromText) return { hasHook: false };
+    return {
+      hasHook: true,
+      money: d.boxRewardFromText('Daily Reward You Earned $ 1,500! Check back tomorrow for your next Mystery Reward! Close'),
+      xp: d.boxRewardFromText('Daily Reward You Earned 1,500 XP! Check back tomorrow for your next Mystery Reward! Close'),
+      nitros: d.boxRewardFromText('Daily Reward You Earned 2,500 Nitros! Check back tomorrow for your next Mystery Reward! Close'),
+      car: d.boxRewardFromText('Daily Reward You Earned Xmaxx Cruiser Check back tomorrow for your next Mystery Reward! Close'),
+      ad: d.boxRewardFromText('Your daily reward will be ready in a moment! Remove all ads with Nitro Gold!'),
+    };
+  })()`);
+  check('the mystery box reward text reads the live modal money, XP, nitros and car',
+    boxReward.hasHook && boxReward.money === '$1,500' && boxReward.xp === '1,500 XP'
+      && boxReward.nitros === '2,500 nitros' && boxReward.car === 'Xmaxx Cruiser'
+      && boxReward.ad === '',
+    boxReward);
+
   // The "Communications Error / Connection Closed" warning hides the app and leaves the
   // keys without effect. You have to recognize yourself and exit the game
   // (garage), without counting that race as a measure.
