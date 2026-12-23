@@ -1,0 +1,107 @@
+'use strict';
+
+// Live edge cases: the site paints only the first three active Daily
+// Challenges, and the race page has error cards beyond the connection and
+// asset notices. The pure helpers live in 36-queue-policy.js and 20-utils.js.
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadFragment, test, summary } = require('./harness');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const source = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+
+const policy = loadFragment('36-queue-policy.js', [
+  'dailyChallengeActive',
+  'accuracyChallengeFloor',
+  'nitroChallengeRest',
+  'winChallengeBoost',
+  'sessionChallengeFloor',
+]);
+const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError']);
+
+test('dailyChallengeActive keeps the first three live challenges and drops expired ones', () => {
+  const now = 1798080000;
+  const defs = [
+    { challengeID: 1, type: 'semiAccurateRaces', expiration: now + 3600 },
+    { challengeID: 2, type: 'placedRaces', expiration: now + 3600 },
+    { challengeID: 3, type: 'races', expiration: now + 3600 },
+    { challengeID: 4, type: 'accurateRaces', expiration: now + 90000 },
+    { challengeID: 5, type: 'nitros', expiration: now + 90000 },
+    { challengeID: 6, type: 'racesWithSticker', expiration: now + 90000 },
+  ];
+  const active = policy.dailyChallengeActive(defs, now);
+  assert.equal(active.length, 3);
+  assert.deepEqual(active.map((item) => item.challengeID), [1, 2, 3]);
+  assert.equal(policy.dailyChallengeActive(defs, now + 4000).length, 3);
+  assert.equal(policy.dailyChallengeActive([
+    { challengeID: 7, type: 'races', expiration: now - 1 },
+    { challengeID: 8, type: 'races', expiration: now },
+  ], now).map((item) => item.challengeID).join(','), '8');
+  assert.equal(policy.dailyChallengeActive(null, now).length, 0);
+  assert.equal(policy.dailyChallengeActive('junk', now).length, 0);
+});
+
+test('tomorrow challenges do not drive today assists', () => {
+  const now = 1798080000;
+  const defs = [
+    { challengeID: 1, type: 'semiAccurateRaces', goal: 9, expiration: now + 3600 },
+    { challengeID: 2, type: 'placedRaces', goal: 6, expiration: now + 3600 },
+    { challengeID: 3, type: 'races', goal: 13, expiration: now + 3600 },
+    { challengeID: 4, type: 'accurateRaces', goal: 3, expiration: now + 90000 },
+    { challengeID: 5, type: 'nitros', goal: 13, expiration: now + 90000 },
+    { challengeID: 6, type: 'racesWithSticker', goal: 10, expiration: now + 90000 },
+  ];
+  const active = policy.dailyChallengeActive(defs, now).map((item) => ({
+    type: item.type, title: item.type, progress: 0, goal: item.goal,
+  }));
+  assert.equal(policy.accuracyChallengeFloor(active).floor, 96);
+  assert.equal(policy.winChallengeBoost(active).kind, 'top3');
+  assert.equal(policy.sessionChallengeFloor(active).floor, 0);
+  const noNitro = active.concat([{ type: 'winsWithoutNitro', title: 'Win without nitro', progress: 0, goal: 2 }]);
+  assert.equal(policy.nitroChallengeRest(noNitro).rest, true);
+});
+
+test('raceErrorKind names the live race error cards', () => {
+  assert.equal(utils.raceErrorKind('Connection Lost'), 'connection');
+  assert.equal(utils.raceErrorKind('Accuracy Too Low Oops, your accuracy is only 61%, which is too low to qualify in a race!'), 'accuracy');
+  assert.equal(utils.raceErrorKind('Race Is Full The race you are attempting to join is already full.'), 'full');
+  assert.equal(utils.raceErrorKind('Invalid Session Something appears to be wrong with your session.'), 'session');
+  assert.equal(utils.raceErrorKind('You Are Not Logged In To race with friends you must first log in.'), 'session');
+  assert.equal(utils.raceErrorKind('Cookies Required It appears that your browser has cookies disabled.'), 'cookies');
+  assert.equal(utils.raceErrorKind('Unable to Join Race Friends races can only contain a single guest-racer.'), 'join');
+  assert.equal(utils.raceErrorKind('Problem Loading Game Files A required game file failed to load.'), '');
+  assert.equal(utils.raceErrorKind(''), '');
+  assert.equal(utils.raceErrorKind(null), '');
+  assert.equal(utils.looksLikeConnectionError('Connection Lost'), true);
+  assert.equal(utils.looksLikeConnectionError('Connection Closed'), true);
+});
+
+test('the shipped code uses the active challenge window and the race error exits', () => {
+  const built = source('nitro-wraith.user.js');
+  const pkg = JSON.parse(source('package.json'));
+  const version = pkg.version.replace(/\./g, '\\.');
+  const challenges = source('src/77-panel-challenges.js');
+  const session = source('src/70-session.js');
+  const queue = source('src/90-queue.js');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.match(built, new RegExp('// @version\\s+' + version));
+  assert.match(built, new RegExp("const VERSION = '" + version + "';"));
+  assert.match(built, /function dailyChallengeActive\(/);
+  assert.match(built, /function raceErrorKind\(/);
+  assert.match(challenges, /const active = dailyChallengeActive\(defs, now\);/);
+  assert.match(challenges, /chAllCache = challengeEntries\(active, progress, types\);/);
+  assert.match(challenges, /chCache = chAllCache;/);
+  assert.match(session, /const raceError = raceErrorKind\(frameText\);/);
+  assert.match(session, /notifyTopNeedLogin\(\);/);
+  assert.match(session, /notifyTopNeedGarage\(raceError\);/);
+  assert.match(queue, /const raceError = raceErrorKind\(modalBody\);/);
+  assert.match(queue, /markStopped\('cookies required; queue stopped', STOP_HOLD_MAX\);/);
+  for (const key of ['test', 'test:unit']) {
+    assert.ok(String(pkg.scripts[key]).includes('tests/unit/live-edge.test.js'), key);
+  }
+  assert.ok(String(pkg.scripts.check).includes('npm test'));
+});
+
+summary('live edge cases');

@@ -851,6 +851,38 @@
       return;
     }
 
+    // Other race error cards from the live bundle. The session errors need
+    // the login page; accuracy, full and join errors leave through the garage
+    // like the connection error. Cookies need a person, so the frame asks the
+    // top window to leave the dead race instead of waiting for the watchdog.
+    const raceError = raceErrorKind(frameText);
+    if (raceError === 'session') {
+      const now = Date.now();
+      if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastConnExitAt = now;
+      log('Race error: the session is not valid; opening the login page.');
+      clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage']);
+      notifyTopNeedLogin();
+      return;
+    }
+    if (raceError === 'accuracy' || raceError === 'full' || raceError === 'join') {
+      const now = Date.now();
+      if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastConnExitAt = now;
+      log(`Race error (${raceError}): taking the game's way out (garage).`);
+      clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage']);
+      notifyTopNeedGarage(raceError);
+      return;
+    }
+    if (raceError === 'cookies') {
+      const now = Date.now();
+      if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastConnExitAt = now;
+      log('Race error: cookies are required; the browser blocks them.');
+      notifyTopNeedGarage('cookies required');
+      return;
+    }
+
     if (!text.includes('currently in a race')) return;
 
     if (clickByText(['try again', 'go to your garage'])) {

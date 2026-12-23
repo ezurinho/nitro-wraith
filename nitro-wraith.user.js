@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.47.0
+// @version      8.48.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -230,9 +230,13 @@ localStorage too, so the panel's "box" row can say what fell and when (hover it)
 The live reward card says "You Earned $ 1,500!", "You Earned 1,500 XP!",
 "You Earned 2,500 Nitros!" or "You Earned <car name>"; the script reads that
 text for the panel's last-claim line, and the API path reads the same cash, XP,
-nitro and car rewards. The card opens in a loading state ("Your reward is
-being delivered"); the script waits for the reward before closing it, so a slow
-answer is not counted as a claim or left open.
+nitro and car rewards. The API returns a car id for a car reward; the script
+reads the garage bootstrap (`NTGLOBALS.CARS`) and shows the car name instead
+of `car #123`. The "problem claiming" and "already checked" cards are not
+counted as claims. The box row tooltip names the last claim, when it fell and
+how many claims are recorded. The card opens in a loading state ("Your reward
+is being delivered"); the script waits for the reward before closing it, so a
+slow answer is not counted as a claim or left open.
 Turn it off with CONFIG.mysteryBox.enabled = false.
 
 Reward popup: when a race earns a season, event, achievement or perk reward,
@@ -258,7 +262,11 @@ Daily Challenge Progress card: when a race finishes a daily challenge, the
 site opens a "Daily Challenge Progress" card whose action is a `div.btn`
 ("Claim Bonus XP" or "Continue"), not a `<button>`. The script presses that
 button with a human pause, so the card closes and the bonus is claimed.
-Turn it off with CONFIG.challenges.enabled = false.
+The site bootstrap can hold today's three challenges plus tomorrow's three.
+The script uses the same window as the site: only the first three active
+challenges (expiration not passed) drive the panel and the accuracy, nitro,
+sticker, win and session assists, so tomorrow's goals never change today's
+race. Turn it off with CONFIG.challenges.enabled = false.
 
 Event car modal: while an event is on and the account is not driving an event
 car, "Race Now" opens a card that asks you to buy the event car. It has no
@@ -271,6 +279,13 @@ announcement card and the sale cards cover the garage. The script presses the
 card's own X close control (or a safe "Close" or "OK" button) with a human
 pause, and never a button that goes to the shop, the event, the leagues page or
 nitromath.com. Turn it off with CONFIG.sitePopups.close = false.
+
+Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too
+Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies
+Required" and "Unable to Join Race". The script takes the game's own way out:
+the garage for accuracy, full and join errors, the login page for a dead
+session, and a stop with a notice when cookies are blocked. It never presses
+"Try Again" on a dead race.
 
 Desktop alerts: with the TUNE switch on and browser permission granted, the
 script sends a desktop notice when it needs a person: a CAPTCHA, a sign-in
@@ -996,7 +1011,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.47.0';
+  const VERSION = '8.48.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -3233,7 +3248,25 @@ All of this only aims at believable statistics. It is your call and your risk.
     const t = normalize(text);
     return t.includes('communications error')
       || t.includes('error communicating with the race server')
-      || t.includes('connection closed');
+      || t.includes('connection closed')
+      || t.includes('connection lost');
+  }
+
+  // Race error cards from the live race bundle: "Connection Lost" is handled
+  // by looksLikeConnectionError; the rest name a safe exit. "Accuracy Too Low",
+  // "Race Is Full" and "Unable to Join Race" leave through the garage;
+  // "Invalid Session" and "You Are Not Logged In" need the login page;
+  // "Cookies Required" needs a person.
+  function raceErrorKind(text) {
+    const t = normalize(text);
+    if (!t) return '';
+    if (t.includes('connection lost')) return 'connection';
+    if (t.includes('accuracy too low') || t.includes('accuracy is only')) return 'accuracy';
+    if (t.includes('race is full')) return 'full';
+    if (t.includes('invalid session') || t.includes('you are not logged in')) return 'session';
+    if (t.includes('cookies required')) return 'cookies';
+    if (t.includes('unable to join race')) return 'join';
+    return '';
   }
 
   // Race progress as a percentage, already bounded: the React index can advance
@@ -10312,6 +10345,19 @@ function dayCurveAt(at = Date.now()) {
     return 0;
   }
 
+  // The site paints only the first three active Daily Challenges: its
+  // getDailyChallenges() filters by expiration and slices 0..3. The bootstrap
+  // carries tomorrow's set too, so using every active entry would let
+  // tomorrow's accuracy, sticker, nitro or session challenge drive today's
+  // assists. This keeps the same window as the site.
+  function dailyChallengeActive(defs, nowSec = Math.floor(Date.now() / 1000)) {
+    if (!Array.isArray(defs)) return [];
+    const now = Number(nowSec);
+    return defs
+      .filter((challenge) => challenge && Number(challenge.expiration) >= now)
+      .slice(0, 3);
+  }
+
   // Header of the Daily Challenges card. A pending sticker challenge adds the
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable. A pending accuracy challenge adds the
@@ -14119,6 +14165,38 @@ function dayCurveAt(at = Date.now()) {
       } catch {
         /* cross-origin frame */
       }
+      return;
+    }
+
+    // Other race error cards from the live bundle. The session errors need
+    // the login page; accuracy, full and join errors leave through the garage
+    // like the connection error. Cookies need a person, so the frame asks the
+    // top window to leave the dead race instead of waiting for the watchdog.
+    const raceError = raceErrorKind(frameText);
+    if (raceError === 'session') {
+      const now = Date.now();
+      if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastConnExitAt = now;
+      log('Race error: the session is not valid; opening the login page.');
+      clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage']);
+      notifyTopNeedLogin();
+      return;
+    }
+    if (raceError === 'accuracy' || raceError === 'full' || raceError === 'join') {
+      const now = Date.now();
+      if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastConnExitAt = now;
+      log(`Race error (${raceError}): taking the game's way out (garage).`);
+      clickByText(['go to your garage', 'go to garage', 'view garage', 'your garage', 'garage']);
+      notifyTopNeedGarage(raceError);
+      return;
+    }
+    if (raceError === 'cookies') {
+      const now = Date.now();
+      if (now - lastConnExitAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastConnExitAt = now;
+      log('Race error: cookies are required; the browser blocks them.');
+      notifyTopNeedGarage('cookies required');
       return;
     }
 
@@ -18520,6 +18598,12 @@ function dayCurveAt(at = Date.now()) {
   // Race server connection notice: the harness checks the
   // detector and the exit (garage) without waiting for a connection to drop.
   window.__ntaDebug.connectionText = (text) => looksLikeConnectionError(String(text || ''));
+  window.__ntaDebug.raceErrorKind = (text) => raceErrorKind(String(text || ''));
+  window.__ntaDebug.resetRaceErrorCooldown = () => {
+    lastConnExitAt = 0;
+    lastNeedGarageAt = 0;
+    lastNeedLoginAt = 0;
+  };
   window.__ntaDebug.disqualifiedText = (text) => looksDisqualified(String(text || ''));
   window.__ntaDebug.connectionError = () => ({ seen: connErrorSeenAt, exit: lastConnExitAt });
   window.__ntaDebug.connectionExit = () => {
@@ -19071,19 +19155,19 @@ function dayCurveAt(at = Date.now()) {
     const now = Math.floor(Date.now() / 1000);
 
     if (defs.length) {
-      const active = defs.filter((challenge) => challenge && Number(challenge.expiration) > now);
+      const active = dailyChallengeActive(defs, now);
       chResetAt = active.reduce((min, challenge) => {
         const at = Number(challenge.expiration) * 1000;
         return at > 0 && (!min || at < min) ? at : min;
       }, 0);
       chAllCache = challengeEntries(active, progress, types);
-      chCache = chAllCache.slice(0, 3);
+      chCache = chAllCache;
       if (noteChallengeState(chCache)) schedulePanelRefresh();
       return chCache;
     }
 
     chResetAt = 0;
-    chAllCache = progress.map((item, index) => {
+    chAllCache = progress.slice(0, 3).map((item, index) => {
       const at = Number(item.expiration) * 1000;
       if (at > 0 && (!chResetAt || at < chResetAt)) chResetAt = at;
       return {
@@ -29085,14 +29169,26 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     return Number.isFinite(number) ? number : null;
   }
 
-  function boxRewardText(reward) {
+  function boxRewardText(reward, carName = '') {
     if (!reward) return 'reward received';
     const value = readableNumber(reward.value);
     if (reward.type === 'money') return value === null ? 'money reward' : `$${value.toLocaleString()}`;
     if (reward.type === 'experience') return value === null ? 'XP reward' : `${value.toLocaleString()} XP`;
     if (reward.type === 'nitros') return value === null ? 'nitros reward' : `${value.toLocaleString()} nitros`;
-    if (reward.type === 'car') return value === null ? 'car reward' : `car #${reward.value}`;
+    if (reward.type === 'car') {
+      if (carName) return String(carName);
+      return value === null ? 'car reward' : `car #${reward.value}`;
+    }
     return String(reward.type || 'reward received');
+  }
+
+  // The API returns a car id for a car reward. The garage bootstrap carries
+  // the names; the panel shows the name instead of "car #123" when it can.
+  function boxCarName(id, cars) {
+    const list = Array.isArray(cars) ? cars : [];
+    const car = list.find((item) => item
+      && (Number(item.carID) === Number(id) || Number(item.id) === Number(id)));
+    return car && car.name ? String(car.name) : '';
   }
 
   // Reads the reward from the live Mystery Box modal text. The live modal says
@@ -29103,6 +29199,7 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
   function boxRewardFromText(text) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return '';
+    if (/problem claiming|already checked|there was an error/i.test(t)) return '';
     const money = t.match(/\$\s*([\d,]+)/);
     if (money) return `$${money[1]}`;
     const xp = t.match(/([\d,]+)\s*XP\b/i);
@@ -31638,6 +31735,36 @@ function garagePanelHtml(panelTheme) {
         return true;
       }
 
+      // Other race error cards from the live bundle. Session errors open the
+      // login page; accuracy, full and join errors leave through the garage;
+      // cookies need a person, so the queue stops instead of looping.
+      const raceError = raceErrorKind(modalBody);
+      if (raceError === 'session') {
+        const target = findButton((label) => label.includes('garage'));
+        if (target) queuePress('raceError', target);
+        queueWhy('Race error: the session is not valid; opening the login page.');
+        clearRelogin();
+        navigate('/login#expired');
+        return true;
+      }
+      if (raceError === 'accuracy' || raceError === 'full' || raceError === 'join') {
+        const target = findButton((label) => label.includes('garage'))
+          || findButton((label) => label.includes('try again'));
+        if (target) queuePress('raceError', target);
+        queueWhy(`Race error (${raceError}); going back to the garage.`);
+        return true;
+      }
+      if (raceError === 'cookies') {
+        markStopped('cookies required; queue stopped', STOP_HOLD_MAX);
+        queueLog('Race error: cookies are required; the queue stopped.');
+        storeNotice('Cookies are required: enable cookies and reload Nitro Type.');
+        beep('block');
+        if (typeof notifyUser === 'function') {
+          notifyUser('Nitro Wraith: cookies required', 'Enable cookies in the browser and reload Nitro Type.', 'cookies');
+        }
+        return true;
+      }
+
       if (modalBody.includes('currently in a race')) {
         const target = findButton((label) => label.includes('try again'))
           || findButton((label) => label.includes('your garage'));
@@ -31986,6 +32113,7 @@ function garagePanelHtml(panelTheme) {
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);
+    window.__ntaDebug.boxCarName = (id, cars) => boxCarName(id, cars);
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
     // Two calls in the same task: the test for one claim, not two presses.
@@ -32217,7 +32345,7 @@ function garagePanelHtml(panelTheme) {
 
           // The site answers with an error modal if the box was no longer there:
           // then it is neither counted nor blocked for 21 h.
-          if (/already checked|there was an error|try again/i.test(text)) {
+          if (/already checked|there was an error|problem claiming|try again/i.test(text)) {
             if (close) dispatchClick(close);
             boxStore.set(BOX_FAIL, Date.now());
             setBoxVisit(false);
@@ -32333,7 +32461,7 @@ function garagePanelHtml(panelTheme) {
           const next = boxWaitFromNext(rawNext, CONFIG.mysteryBox.retryAfterMs);
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
-          const entry = boxRecord(boxRewardText(data));
+          const entry = boxRecord(boxRewardText(data, boxCarName(data && data.value, (window.NTGLOBALS && window.NTGLOBALS.CARS) || [])));
           claimTrace('api claimed', entry.text);
           boxAttempt({
             via: 'api', status, reward: true, next: rawNext,
@@ -32861,6 +32989,7 @@ function garagePanelHtml(panelTheme) {
         loginRetry: root.querySelector('[data-f="loginRetry"]'),
         login: root.querySelector('[data-f="login"]'),
         box: root.querySelector('[data-f="box"]'),
+        boxRow: root.querySelector('[data-f="boxRow"]'),
         session: root.querySelector('[data-f="session"]'),
         challengeRow: root.querySelector('[data-f="challengeRow"]'),
         challenges: root.querySelector('[data-f="challenges"]'),
@@ -33555,6 +33684,13 @@ function garagePanelHtml(panelTheme) {
 
       const boxText = boxStateText();
       setText(qpanel.box, boxText);
+      if (qpanel.boxRow) {
+        const boxLog = boxStore.get(BOX_STATE_LOG, []);
+        const lastBox = Array.isArray(boxLog) && boxLog[0] ? boxLog[0] : null;
+        setTitle(qpanel.boxRow, lastBox
+          ? `Mystery Box: ${boxText}. Last claim: ${lastBox.text} · ${elapsedText(lastBox.at)}${boxLog.length > 1 ? ` · ${boxLog.length} recorded` : ''}`
+          : `Mystery Box: ${boxText}.`);
+      }
       // Bridge to the race panel: while the garage sees Claim Now!, the
       // other window must not paint an old wait. It is removed on collection or
       // when the garage stops seeing it; the TTL covers the page change.

@@ -1532,6 +1532,36 @@
         return true;
       }
 
+      // Other race error cards from the live bundle. Session errors open the
+      // login page; accuracy, full and join errors leave through the garage;
+      // cookies need a person, so the queue stops instead of looping.
+      const raceError = raceErrorKind(modalBody);
+      if (raceError === 'session') {
+        const target = findButton((label) => label.includes('garage'));
+        if (target) queuePress('raceError', target);
+        queueWhy('Race error: the session is not valid; opening the login page.');
+        clearRelogin();
+        navigate('/login#expired');
+        return true;
+      }
+      if (raceError === 'accuracy' || raceError === 'full' || raceError === 'join') {
+        const target = findButton((label) => label.includes('garage'))
+          || findButton((label) => label.includes('try again'));
+        if (target) queuePress('raceError', target);
+        queueWhy(`Race error (${raceError}); going back to the garage.`);
+        return true;
+      }
+      if (raceError === 'cookies') {
+        markStopped('cookies required; queue stopped', STOP_HOLD_MAX);
+        queueLog('Race error: cookies are required; the queue stopped.');
+        storeNotice('Cookies are required: enable cookies and reload Nitro Type.');
+        beep('block');
+        if (typeof notifyUser === 'function') {
+          notifyUser('Nitro Wraith: cookies required', 'Enable cookies in the browser and reload Nitro Type.', 'cookies');
+        }
+        return true;
+      }
+
       if (modalBody.includes('currently in a race')) {
         const target = findButton((label) => label.includes('try again'))
           || findButton((label) => label.includes('your garage'));
@@ -1880,6 +1910,7 @@
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);
+    window.__ntaDebug.boxCarName = (id, cars) => boxCarName(id, cars);
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
     // Two calls in the same task: the test for one claim, not two presses.
@@ -2111,7 +2142,7 @@
 
           // The site answers with an error modal if the box was no longer there:
           // then it is neither counted nor blocked for 21 h.
-          if (/already checked|there was an error|try again/i.test(text)) {
+          if (/already checked|there was an error|problem claiming|try again/i.test(text)) {
             if (close) dispatchClick(close);
             boxStore.set(BOX_FAIL, Date.now());
             setBoxVisit(false);
@@ -2227,7 +2258,7 @@
           const next = boxWaitFromNext(rawNext, CONFIG.mysteryBox.retryAfterMs);
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
-          const entry = boxRecord(boxRewardText(data));
+          const entry = boxRecord(boxRewardText(data, boxCarName(data && data.value, (window.NTGLOBALS && window.NTGLOBALS.CARS) || [])));
           claimTrace('api claimed', entry.text);
           boxAttempt({
             via: 'api', status, reward: true, next: rawNext,
@@ -2755,6 +2786,7 @@
         loginRetry: root.querySelector('[data-f="loginRetry"]'),
         login: root.querySelector('[data-f="login"]'),
         box: root.querySelector('[data-f="box"]'),
+        boxRow: root.querySelector('[data-f="boxRow"]'),
         session: root.querySelector('[data-f="session"]'),
         challengeRow: root.querySelector('[data-f="challengeRow"]'),
         challenges: root.querySelector('[data-f="challenges"]'),
@@ -3449,6 +3481,13 @@
 
       const boxText = boxStateText();
       setText(qpanel.box, boxText);
+      if (qpanel.boxRow) {
+        const boxLog = boxStore.get(BOX_STATE_LOG, []);
+        const lastBox = Array.isArray(boxLog) && boxLog[0] ? boxLog[0] : null;
+        setTitle(qpanel.boxRow, lastBox
+          ? `Mystery Box: ${boxText}. Last claim: ${lastBox.text} · ${elapsedText(lastBox.at)}${boxLog.length > 1 ? ` · ${boxLog.length} recorded` : ''}`
+          : `Mystery Box: ${boxText}.`);
+      }
       // Bridge to the race panel: while the garage sees Claim Now!, the
       // other window must not paint an old wait. It is removed on collection or
       // when the garage stops seeing it; the TTL covers the page change.

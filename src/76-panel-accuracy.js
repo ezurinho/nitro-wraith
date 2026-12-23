@@ -662,6 +662,12 @@
   // Race server connection notice: the harness checks the
   // detector and the exit (garage) without waiting for a connection to drop.
   window.__ntaDebug.connectionText = (text) => looksLikeConnectionError(String(text || ''));
+  window.__ntaDebug.raceErrorKind = (text) => raceErrorKind(String(text || ''));
+  window.__ntaDebug.resetRaceErrorCooldown = () => {
+    lastConnExitAt = 0;
+    lastNeedGarageAt = 0;
+    lastNeedLoginAt = 0;
+  };
   window.__ntaDebug.disqualifiedText = (text) => looksDisqualified(String(text || ''));
   window.__ntaDebug.connectionError = () => ({ seen: connErrorSeenAt, exit: lastConnExitAt });
   window.__ntaDebug.connectionExit = () => {

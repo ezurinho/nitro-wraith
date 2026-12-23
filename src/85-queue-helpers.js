@@ -239,14 +239,26 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     return Number.isFinite(number) ? number : null;
   }
 
-  function boxRewardText(reward) {
+  function boxRewardText(reward, carName = '') {
     if (!reward) return 'reward received';
     const value = readableNumber(reward.value);
     if (reward.type === 'money') return value === null ? 'money reward' : `$${value.toLocaleString()}`;
     if (reward.type === 'experience') return value === null ? 'XP reward' : `${value.toLocaleString()} XP`;
     if (reward.type === 'nitros') return value === null ? 'nitros reward' : `${value.toLocaleString()} nitros`;
-    if (reward.type === 'car') return value === null ? 'car reward' : `car #${reward.value}`;
+    if (reward.type === 'car') {
+      if (carName) return String(carName);
+      return value === null ? 'car reward' : `car #${reward.value}`;
+    }
     return String(reward.type || 'reward received');
+  }
+
+  // The API returns a car id for a car reward. The garage bootstrap carries
+  // the names; the panel shows the name instead of "car #123" when it can.
+  function boxCarName(id, cars) {
+    const list = Array.isArray(cars) ? cars : [];
+    const car = list.find((item) => item
+      && (Number(item.carID) === Number(id) || Number(item.id) === Number(id)));
+    return car && car.name ? String(car.name) : '';
   }
 
   // Reads the reward from the live Mystery Box modal text. The live modal says
@@ -257,6 +269,7 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
   function boxRewardFromText(text) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return '';
+    if (/problem claiming|already checked|there was an error/i.test(t)) return '';
     const money = t.match(/\$\s*([\d,]+)/);
     if (money) return `$${money[1]}`;
     const xp = t.match(/([\d,]+)\s*XP\b/i);

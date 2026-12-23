@@ -17,6 +17,7 @@ const utils = loadFragment('20-utils.js', ['absentValue']);
 const helpers = loadFragment('85-queue-helpers.js', [
   'boxRewardText',
   'boxRewardFromText',
+  'boxCarName',
   'boxModalLoading',
 ], { absentValue: utils.absentValue });
 
@@ -68,6 +69,27 @@ test('boxRewardText formats the live experience reward and keeps the other shape
   assert.equal(helpers.boxRewardText({}), 'reward received');
 });
 
+test('boxRewardText uses the car name from the bootstrap and ignores the problem card', () => {
+  const cars = [
+    { id: 1, carID: 1, name: 'Corsa Mephisto SS' },
+    { id: 7, carID: 7, name: 'Xmaxx Cruiser' },
+  ];
+  assert.equal(helpers.boxCarName(7, cars), 'Xmaxx Cruiser');
+  assert.equal(helpers.boxCarName('1', cars), 'Corsa Mephisto SS');
+  assert.equal(helpers.boxCarName(99, cars), '');
+  assert.equal(helpers.boxCarName(7, null), '');
+  assert.equal(helpers.boxRewardText({ type: 'car', value: 7 }, 'Xmaxx Cruiser'), 'Xmaxx Cruiser');
+  assert.equal(helpers.boxRewardText({ type: 'car', value: 7 }, ''), 'car #7');
+  assert.equal(
+    helpers.boxRewardFromText('There was a problem claiming your mystery box! Please try logging out and back in.'),
+    '',
+  );
+  assert.equal(
+    helpers.boxRewardFromText('Your next Mystery Box will be ready in 2 hours. You already checked your Mystery Box!'),
+    '',
+  );
+});
+
 test('boxModalLoading spots the live loading card and not the reward', () => {
   assert.equal(helpers.boxModalLoading('Daily Reward Your reward is being delivered'), true);
   assert.equal(helpers.boxModalLoading('Your daily reward will be ready in a moment!'), true);
@@ -80,15 +102,18 @@ test('the shipped code wires the box reward parser, the theme class and the load
   const built = source('nitro-wraith.user.js');
   const pkg = JSON.parse(source('package.json'));
   const version = pkg.version.replace(/\./g, '\\.');
-  assert.match(pkg.version, /^8\.47\.0$/);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.match(built, new RegExp('// @version\\s+' + version));
   assert.match(built, new RegExp("const VERSION = '" + version + "';"));
   assert.match(built, /function boxRewardFromText\(/);
+  assert.match(built, /function boxCarName\(/);
   assert.match(built, /function boxModalLoading\(/);
   assert.match(built, /return boxRewardFromText\(text\);/);
   assert.match(built, /if \(reward\.type === 'experience'\)/);
   assert.match(built, /modal--mysterybox/);
   assert.match(built, /window\.__ntaDebug\.boxRewardFromText = \(text\) => boxRewardFromText\(text\);/);
+  assert.match(built, /boxRewardText\(data, boxCarName\(/);
+  assert.match(built, /problem claiming/);
   for (const key of ['test', 'test:unit', 'check']) {
     assert.ok(String(pkg.scripts[key]).includes('tests/unit/box-reward.test.js'), key);
   }

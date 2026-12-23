@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.48.0 — 2026-12-23
+
+- Daily Challenges window fix: the live bootstrap can carry today's three challenges plus tomorrow's three, and the site paints only the first three active ones (`expiration >= now`). The old read used every active definition, so tomorrow's accuracy, nitro, sticker, win and session goals could change today's assists. New `dailyChallengeActive` in `src/36-queue-policy.js` filters and slices the same window; `readChallengeProgress` in `src/77-panel-challenges.js` uses it for the panel and the assists.
+- Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies Required" and "Unable to Join Race". New `raceErrorKind` in `src/20-utils.js` names them; `handleBlockingModal` in `src/70-session.js` and `handleModal` in `src/90-queue.js` take the game's own exit: the garage for accuracy, full and join errors, the login page for a dead session, and a stop with a notice when cookies are blocked. `looksLikeConnectionError` also reads "Connection Lost".
+- Mystery Box car name and error cards: the API returns a car id for a car reward; `boxCarName` in `src/85-queue-helpers.js` reads the garage bootstrap (`NTGLOBALS.CARS`) and `boxRewardText` shows the car name instead of `car #123`. `boxRewardFromText` returns an empty string for the "problem claiming" and "already checked" cards, so they are not counted as claims. The garage box row tooltip names the last claim, when it fell and how many claims are recorded.
+- Tests: `tests/unit/live-edge.test.js` (4 checks: active challenge window, tomorrow goals do not drive assists, race error kinds, shipped wiring and version 8.48.0); `tests/unit/box-reward.test.js` adds the car name and error card checks; the live harness checks the three-challenge window, the race error cards, the car name and the box row tooltip.
+
 ## 8.47.0 — 2026-12-23
 
 - Mystery Box reward log fix: the live garage reward card says "You Earned $ 1,500!" (with a space after the dollar sign), "You Earned 1,500 XP!", "You Earned 2,500 Nitros!" or "You Earned <car name>". The old click parser missed the space and the XP and car forms, so the panel's last-claim line said "claimed" instead of the reward; the API path printed "experience" for XP. New `boxRewardFromText` in `src/85-queue-helpers.js` reads all four live forms, `boxRewardText` now formats `experience` as `1,500 XP`, and `boxRewardFromModal` uses the new parser.

@@ -668,7 +668,25 @@
     const t = normalize(text);
     return t.includes('communications error')
       || t.includes('error communicating with the race server')
-      || t.includes('connection closed');
+      || t.includes('connection closed')
+      || t.includes('connection lost');
+  }
+
+  // Race error cards from the live race bundle: "Connection Lost" is handled
+  // by looksLikeConnectionError; the rest name a safe exit. "Accuracy Too Low",
+  // "Race Is Full" and "Unable to Join Race" leave through the garage;
+  // "Invalid Session" and "You Are Not Logged In" need the login page;
+  // "Cookies Required" needs a person.
+  function raceErrorKind(text) {
+    const t = normalize(text);
+    if (!t) return '';
+    if (t.includes('connection lost')) return 'connection';
+    if (t.includes('accuracy too low') || t.includes('accuracy is only')) return 'accuracy';
+    if (t.includes('race is full')) return 'full';
+    if (t.includes('invalid session') || t.includes('you are not logged in')) return 'session';
+    if (t.includes('cookies required')) return 'cookies';
+    if (t.includes('unable to join race')) return 'join';
+    return '';
   }
 
   // Race progress as a percentage, already bounded: the React index can advance
