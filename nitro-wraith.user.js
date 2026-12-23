@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.45.0
+// @version      8.46.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -235,6 +235,18 @@ and a "Close" button on the last one. The script presses that primary button
 with a human pause until the card closes, so the popup does not block the next
 race; the "Equip ..." button is never pressed. A legacy takeover card is closed
 with its own close control. Turn it off with CONFIG.rewards.popup = false.
+
+Achievements page: the live /achievements list draws its cards without data
+ids and with a "Claim Prize Now!" button, a "Completed ..." note on a claimed
+card, a progress line on a card still in progress, and an "Upgrade Now To
+Claim" link on a Gold card. The script reads those cards by their text and
+presses the card's own claim button with a human pause between claims. A Gold
+row that only offers "Upgrade Now To Claim" is never pressed, and a Gold member
+card with "Nitro Gold Member" is claimed like any other. After a claim the site
+opens a transparent reward card (money, car, title, sticker or trail) with a
+"Close" button, an "Equip ..." button or link and no X. The script presses
+"Close" with a human pause and never Equip or Learn More. Turn it off with
+CONFIG.achievements.enabled = false.
 
 Daily Challenge Progress card: when a race finishes a daily challenge, the
 site opens a "Daily Challenge Progress" card whose action is a `div.btn`
@@ -978,7 +990,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.45.0';
+  const VERSION = '8.46.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6559,6 +6571,40 @@ All of this only aims at believable statistics. It is your call and your risk.
     return false;
   }
 
+  let achRewardScanAt = 0;
+  let achRewardClosedAt = 0;
+
+  // Achievement claim reward card: after a Claim Prize Now! the site opens a
+  // transparent modal with a Close button and, for a car, title, sticker or
+  // trail reward, an Equip button or link. The modal has no X, so the script
+  // presses Close with a human pause and never Equip; the card returns to the
+  // achievements list so the next reward can be claimed or the bot can go back
+  // to racing.
+  function closeAchievementReward() {
+    if (CONFIG.achievements && CONFIG.achievements.enabled === false) return false;
+    if (!document.body) return false;
+    if (typerIsTyping()) return false;
+    const now = Date.now();
+    if (now - achRewardClosedAt < 1200) return false;
+    if (now - achRewardScanAt < 700) return false;
+    achRewardScanAt = now;
+    for (const root of Array.from(document.querySelectorAll('.modal.is-active'))) {
+      if (!root || !isVisible(root)) continue;
+      if (root.classList && root.classList.contains('is-preload')) continue;
+      if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
+      const pick = achievementRewardPick(root);
+      if (!pick) continue;
+      const delay = randInt(350, 900);
+      achRewardClosedAt = now;
+      log(`Achievement reward: closing it (${pick.label}).`);
+      preciseSleep(delay).then(() => {
+        try { pick.button.click(); } catch { /* modal repaints */ }
+      });
+      return true;
+    }
+    return false;
+  }
+
   function paintChallenges() {
     if (!panel.refs || !panel.refs.ch) return;
 
@@ -10649,21 +10695,23 @@ function dayCurveAt(at = Date.now()) {
     return headers;
   }
 
-  // A reward is a claim when the site marks the row "Claimed"/"Collected" or a
-  // disabled button; an achievement still in progress ("Locked", a progress
-  // bar below 100%, no button) is never claimed.
+  // A reward is a claim when the site marks the row "Claimed"/"Collected"/"Completed"
+  // or a disabled button; an achievement still in progress ("Locked", a
+  // progress bar below 100%, no button) is never claimed.
   function achievementStateFromText(text) {
     const t = String(text || '').toLowerCase();
-    if (/claimed|collected|already claimed/.test(t)) return 'claimed';
+    if (/claimed|collected|already claimed|completed\b/.test(t)) return 'claimed';
     if (/locked|not earned|in progress|progress|still/i.test(t)) return 'locked';
     return 'ready';
   }
 
   // Nitro Gold rows never carry a real claim: the site prints "Requires Nitro
   // Gold Membership To Claim!" with an "Upgrade Now To Claim" link. Those rows
-  // stay locked for this script, whatever button text they show.
+  // stay locked for this script, whatever button text they show. A Gold member
+  // sees "Nitro Gold Member" on the same card and can claim it, so that text
+  // alone is not a lock.
   function achievementsGoldLocked(text) {
-    return /nitro\s*gold|gold\s+membership|upgrade\s+now\s+to\s+claim|requires?\s+(a\s+)?nitro/i.test(String(text || ''));
+    return /requires?\s+(?:a\s+)?nitro\s*gold|nitro\s*gold\s+(?:membership\s+)?(?:is\s+)?required|gold\s+membership\s+to\s+claim|upgrade\s+(?:now\s+)?to\s+claim/i.test(String(text || ''));
   }
 
   // The claim control of one row: a real Claim/Collect button, never the
@@ -10700,11 +10748,23 @@ function dayCurveAt(at = Date.now()) {
     return String(attr || '').trim();
   }
 
-  // Reads the current /achievements markup into plain rows. Every row needs an
-  // id (data-id / data-achievement-id / data-achievement / the id in the claim
-  // button's href) so the same achievement is never counted twice. Rows that
-  // carry no id fall back to the heading text as their key, which is enough for
-  // counting but never for a claim.
+  // The key of one achievement card: the real id when the card has one, else a
+  // text key. The live /achievements page renders cards with no data
+  // attributes, so the scan and the button lookup both use this rule to find
+  // the same card again. A text key is never sent to the claim API.
+  function achievementKeyFromNode(node) {
+    if (!node) return '';
+    const id = achievementIdFromNode(node);
+    if (id) return id;
+    const text = normalize((node.textContent || '')).trim();
+    return `t:${text.slice(0, 80)}`;
+  }
+
+  // Reads the current /achievements markup into plain rows. Every row needs a
+  // key: the real id (data-id / data-achievement-id / data-achievement / the id
+  // in the claim button's href) or, when the card has none, the heading text.
+  // Rows that carry no id fall back to the key, which is enough for counting
+  // and for pressing the card's own button, but never for an API claim.
   function achievementsFromDocument(root) {
     const doc = root || document;
     const rows = [];
@@ -10733,9 +10793,13 @@ function dayCurveAt(at = Date.now()) {
       seen.add(key);
       const button = achievementsClaimButton(node);
       const label = normalize((button && button.textContent || '')).trim();
-      const gold = achievementsGoldLocked(text);
-      const disabled = Boolean(node.className && /locked|disabled|is-complete|claimed/i.test(String(node.className)));
-      let state = gold ? 'locked' : achievementStateFromText(`${text} ${label} ${node.className || ''}`);
+      const cls = String(node.className || '');
+      // The live page marks a Gold row with the `is-claimable-noGold` class and
+      // a claimed card with `is-complete`; neither has a data attribute.
+      const gold = achievementsGoldLocked(text) || /(?:^|\s)is-claimable-no-?gold(?:\s|$)/i.test(cls);
+      const disabled = Boolean(cls && /locked|disabled|is-complete|is-claimed|claimed/i.test(cls));
+      let state = gold ? 'locked' : achievementStateFromText(`${text} ${label} ${cls}`);
+      if (!gold && /(?:^|\s)(?:is-complete|is-claimed)(?:\s|$)/i.test(cls)) state = 'claimed';
       if (disabled && state === 'ready') state = /claim/i.test(label) ? 'claimed' : 'locked';
       if (!gold && !/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
       // A row that shows an unfinished counter ("3 / 20 Total Races") and has no
@@ -10743,9 +10807,62 @@ function dayCurveAt(at = Date.now()) {
       const frac = text.match(/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/);
       const unfinished = Boolean(frac) && Number(frac[1].replace(/,/g, '')) < Number(frac[2].replace(/,/g, ''));
       if (!gold && state === 'ready' && !button && unfinished) state = 'locked';
-      rows.push({ id, text, label, state, gold });
+      rows.push({ id, key, text, label, state, gold });
     }
     return rows;
+  }
+
+  // Achievement reward modal: after a claim the site opens a transparent modal
+  // (`modal--achmoney`, `modal--achloot`, `modal--achcar`; inside it
+  // `.modal-achInterior`, `.modal-achBG`, `.modal-achBox`) with a Close button
+  // and, for a car, title, sticker or trail reward, an Equip button or link.
+  // The modal has no X (`hideClose: true`), so the script presses Close and
+  // never Equip. Other cards that mention earned or unlocked rewards return
+  // null here and keep their own handlers.
+  function achievementRewardKind(root) {
+    if (!root) return null;
+    const className = String(root.className || '');
+    const html = typeof root.innerHTML === 'string' ? root.innerHTML : '';
+    const text = String(root.textContent || '').replace(/\s+/g, ' ').trim();
+    if (/events--rewards|takeoverTemp/.test(className)) return null;
+    if (/(event car|race without event car|disqualif|logout warning|session will expire|currently in a race|mystery box|lootbox)/i.test(text)) return null;
+    const classes = `${className} ${html}`;
+    if (/modal--ach[a-z]/i.test(classes) || /modal-ach(?:Box|Interior|NewTitle|BG|Name|Crit|Title|MoneyEarned|Car|Sticker|BGInterior)/.test(classes)) return 'achievement';
+    if (/daily[- ]challenge|problem claiming/i.test(text)) return null;
+    if (/nice!\s*you have earned|whoa!\s*you have unlocked|awesome!\s*you have unlocked the title|cool!\s*you have earned a new (?:sticker|trail)|equip (?:car|title now|trail now|your sticker)/i.test(text)) return 'achievement';
+    return null;
+  }
+
+  // Safe close control of the achievement reward modal: the X first (the live
+  // modal hides it), then a button whose whole label is "Close". A disabled or
+  // tiny control is skipped, and a link to another page is never used. The
+  // Equip and Learn More controls never match the exact Close label.
+  function achievementRewardCloseButton(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return null;
+    const attr = (item, name) => (item && typeof item.getAttribute === 'function' ? item.getAttribute(name) : null);
+    const usable = (item) => {
+      if (!item) return false;
+      if (item.disabled === true || attr(item, 'aria-disabled') === 'true') return false;
+      const rect = typeof item.getBoundingClientRect === 'function'
+        ? item.getBoundingClientRect()
+        : { width: 0, height: 0 };
+      if (!rect || rect.width < 8 || rect.height < 8) return false;
+      const href = attr(item, 'href');
+      if (href && !/^(#|javascript:)/i.test(String(href).trim())) return false;
+      return true;
+    };
+    const xSelectors = 'button.modal-close, button[aria-label="Close"], [data-testid="close"]';
+    const closeX = Array.from(root.querySelectorAll(xSelectors)).find(usable);
+    if (closeX) return { button: closeX, label: 'Close', x: true };
+    const buttons = Array.from(root.querySelectorAll('button, .btn, [role="button"], a')).filter(usable);
+    const close = buttons.find((item) => /^close$/i.test(String(item.textContent || attr(item, 'aria-label') || '').trim()));
+    if (!close) return null;
+    return { button: close, label: 'Close', x: false };
+  }
+
+  function achievementRewardPick(root) {
+    if (!achievementRewardKind(root)) return null;
+    return achievementRewardCloseButton(root);
   }
 
   // Claims made today (local date): the saved view keeps the date and the
@@ -30472,13 +30589,16 @@ function garagePanelHtml(panelTheme) {
 
     /* ---- achievements rewards (round 76) ------------------------------------
      * On the achievements page the site lists every achievement; an earned one
-     * with an unclaimed reward has its own "Claim" button. The worker reads the
-     * list, claims one reward at a time, and the pause between two claims is
-     * human (CONFIG.achievements.gapMs): the claim leaves `armAt` in storage and
-     * the next look does not press anything before it. When the page shows rows
-     * with ids but no usable button, the same claim call the API exposes is
-     * used (GET /api/achievements/claim/id/<id>, the v2 path first). It never
-     * solves a CAPTCHA: the scan above already left the page when one appeared.
+     * with an unclaimed reward has its own "Claim Prize Now!" button. The live
+     * page draws every card without data ids, so the scan keys a card by its id
+     * when it has one and by its text when it does not, and the button lookup
+     * follows the same rule. The worker reads the list, claims one reward at a
+     * time, and the pause between two claims is human (CONFIG.achievements.gapMs):
+     * the claim leaves `armAt` in storage and the next look does not press
+     * anything before it. When the page shows rows with real ids but no usable
+     * button, the same claim call the API exposes is used
+     * (GET /api/achievements/claim/id/<id>, the v2 path first). It never solves
+     * a CAPTCHA: the scan above already left the page when one appeared.
      * Everything is stored in localStorage so a reload cannot count twice.
      */
     const ACH_STATE = 'ntQueue:achState';
@@ -30628,21 +30748,50 @@ function garagePanelHtml(panelTheme) {
       return null;
     }
 
+    // The claim button for a live card that has no data attributes: the scan
+    // keys that card by its text, so the lookup uses the same rule. A card
+    // with a real id is found through achievementsScanButton first.
+    function achievementsScanButtonByKey(key) {
+      if (!key) return null;
+      try {
+        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id], .achievement, .achievement-card, .achievement-row, .achv, .achv-row, .achievement-item');
+        for (const card of cards) {
+          if (achievementKeyFromNode(card) !== String(key)) continue;
+          for (const el of card.querySelectorAll('button, a, [role="button"]')) {
+            if (!usable(el)) continue;
+            if (/claim|collect|open|reward/i.test(normalize(el.textContent))) return el;
+          }
+          return null;
+        }
+      } catch { /* markup without matches */ }
+      return null;
+    }
+
     // After a click the site updates the card by itself: wait until the same
     // row no longer offers a claim, or until the timeout runs out.
-    function achWaitForClaim(id, timeoutMs) {
-      if (!id) return Promise.resolve(false);
+    function achWaitForRow(match, timeoutMs) {
       return new Promise((resolve) => {
         const started = Date.now();
         const check = () => {
           const rows = achievementsScanNow();
-          const row = rows.find((item) => item.id === id);
+          const row = rows.find(match);
           if (!row || row.state !== 'ready') return resolve(true);
           if (Date.now() - started >= timeoutMs) return resolve(false);
           setTimeout(check, 250);
         };
         setTimeout(check, 250);
       });
+    }
+
+    function achWaitForClaim(id, timeoutMs) {
+      if (!id) return Promise.resolve(false);
+      return achWaitForRow((item) => item.id === id, timeoutMs);
+    }
+
+    // Same wait for a live card keyed by its text instead of an id.
+    function achWaitForClaimKey(key, timeoutMs) {
+      if (!key) return Promise.resolve(false);
+      return achWaitForRow((item) => item.key === key, timeoutMs);
     }
 
     // One look at the page: counts, then at most one claim. `force` is the
@@ -30723,7 +30872,7 @@ function garagePanelHtml(panelTheme) {
         }
 
         const button = target.label && /claim|collect|open|reward/i.test(target.label)
-          ? achievementsScanButton(target.id) : null;
+          ? (achievementsScanButton(target.id) || achievementsScanButtonByKey(target.key)) : null;
         if (button) {
           achLooping = false;
           dispatchClick(button);
@@ -30732,7 +30881,10 @@ function garagePanelHtml(panelTheme) {
           achClaimsThisVisit += 1;
           achSet('running', { ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: target.id || null });
           const maxRunClick = Math.max(1, Math.round(Number(cfg.maxPerRun) || 5));
-          achWaitForClaim(target.id, 8000).then((settled) => {
+          const waitClaim = target.id
+            ? achWaitForClaim(target.id, 8000)
+            : achWaitForClaimKey(target.key, 8000);
+          waitClaim.then((settled) => {
             if (!settled) return;
             const after = achievementsSummary(achievementsScanNow());
             const now = achRead();
@@ -31780,6 +31932,7 @@ function garagePanelHtml(panelTheme) {
     // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.rewardPopup = () => closeRewardPopup();
+    window.__ntaDebug.achievementReward = () => closeAchievementReward();
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
@@ -35144,6 +35297,7 @@ function garagePanelHtml(panelTheme) {
       // popup both fall in this window: the garage is what sees them when
       // returning from the race.
       if (closeRewardPopup()) return;
+      if (closeAchievementReward()) return;
       if (closeChallengePopup()) return;
 
       if (redirecting || !document.body) return;
@@ -36727,6 +36881,7 @@ function garagePanelHtml(panelTheme) {
       });
       heart('captcha', () => clickCaptchaContinue(document));
       heart('reward', closeRewardPopup);
+      heart('achievementReward', closeAchievementReward);
       heart('challenge', closeChallengePopup);
       heart('siteModal', closeSiteNotice);
       heart('calibration', () => maybeCalibrate());

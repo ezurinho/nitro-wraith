@@ -523,13 +523,16 @@
 
     /* ---- achievements rewards (round 76) ------------------------------------
      * On the achievements page the site lists every achievement; an earned one
-     * with an unclaimed reward has its own "Claim" button. The worker reads the
-     * list, claims one reward at a time, and the pause between two claims is
-     * human (CONFIG.achievements.gapMs): the claim leaves `armAt` in storage and
-     * the next look does not press anything before it. When the page shows rows
-     * with ids but no usable button, the same claim call the API exposes is
-     * used (GET /api/achievements/claim/id/<id>, the v2 path first). It never
-     * solves a CAPTCHA: the scan above already left the page when one appeared.
+     * with an unclaimed reward has its own "Claim Prize Now!" button. The live
+     * page draws every card without data ids, so the scan keys a card by its id
+     * when it has one and by its text when it does not, and the button lookup
+     * follows the same rule. The worker reads the list, claims one reward at a
+     * time, and the pause between two claims is human (CONFIG.achievements.gapMs):
+     * the claim leaves `armAt` in storage and the next look does not press
+     * anything before it. When the page shows rows with real ids but no usable
+     * button, the same claim call the API exposes is used
+     * (GET /api/achievements/claim/id/<id>, the v2 path first). It never solves
+     * a CAPTCHA: the scan above already left the page when one appeared.
      * Everything is stored in localStorage so a reload cannot count twice.
      */
     const ACH_STATE = 'ntQueue:achState';
@@ -679,21 +682,50 @@
       return null;
     }
 
+    // The claim button for a live card that has no data attributes: the scan
+    // keys that card by its text, so the lookup uses the same rule. A card
+    // with a real id is found through achievementsScanButton first.
+    function achievementsScanButtonByKey(key) {
+      if (!key) return null;
+      try {
+        const cards = document.querySelectorAll('[data-achievement-id], [data-achievement], [data-id], .achievement, .achievement-card, .achievement-row, .achv, .achv-row, .achievement-item');
+        for (const card of cards) {
+          if (achievementKeyFromNode(card) !== String(key)) continue;
+          for (const el of card.querySelectorAll('button, a, [role="button"]')) {
+            if (!usable(el)) continue;
+            if (/claim|collect|open|reward/i.test(normalize(el.textContent))) return el;
+          }
+          return null;
+        }
+      } catch { /* markup without matches */ }
+      return null;
+    }
+
     // After a click the site updates the card by itself: wait until the same
     // row no longer offers a claim, or until the timeout runs out.
-    function achWaitForClaim(id, timeoutMs) {
-      if (!id) return Promise.resolve(false);
+    function achWaitForRow(match, timeoutMs) {
       return new Promise((resolve) => {
         const started = Date.now();
         const check = () => {
           const rows = achievementsScanNow();
-          const row = rows.find((item) => item.id === id);
+          const row = rows.find(match);
           if (!row || row.state !== 'ready') return resolve(true);
           if (Date.now() - started >= timeoutMs) return resolve(false);
           setTimeout(check, 250);
         };
         setTimeout(check, 250);
       });
+    }
+
+    function achWaitForClaim(id, timeoutMs) {
+      if (!id) return Promise.resolve(false);
+      return achWaitForRow((item) => item.id === id, timeoutMs);
+    }
+
+    // Same wait for a live card keyed by its text instead of an id.
+    function achWaitForClaimKey(key, timeoutMs) {
+      if (!key) return Promise.resolve(false);
+      return achWaitForRow((item) => item.key === key, timeoutMs);
     }
 
     // One look at the page: counts, then at most one claim. `force` is the
@@ -774,7 +806,7 @@
         }
 
         const button = target.label && /claim|collect|open|reward/i.test(target.label)
-          ? achievementsScanButton(target.id) : null;
+          ? (achievementsScanButton(target.id) || achievementsScanButtonByKey(target.key)) : null;
         if (button) {
           achLooping = false;
           dispatchClick(button);
@@ -783,7 +815,10 @@
           achClaimsThisVisit += 1;
           achSet('running', { ...freshBase, left: freshSummary.left, lastAt: Date.now(), lastId: target.id || null });
           const maxRunClick = Math.max(1, Math.round(Number(cfg.maxPerRun) || 5));
-          achWaitForClaim(target.id, 8000).then((settled) => {
+          const waitClaim = target.id
+            ? achWaitForClaim(target.id, 8000)
+            : achWaitForClaimKey(target.key, 8000);
+          waitClaim.then((settled) => {
             if (!settled) return;
             const after = achievementsSummary(achievementsScanNow());
             const now = achRead();
@@ -1831,6 +1866,7 @@
     // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.rewardPopup = () => closeRewardPopup();
+    window.__ntaDebug.achievementReward = () => closeAchievementReward();
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
@@ -5195,6 +5231,7 @@
       // popup both fall in this window: the garage is what sees them when
       // returning from the race.
       if (closeRewardPopup()) return;
+      if (closeAchievementReward()) return;
       if (closeChallengePopup()) return;
 
       if (redirecting || !document.body) return;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.46.0 — 2026-12-23
+
+- Achievements live page fix: the live `/achievements` cards have no data ids and draw the claim control as a `button.btn` "Claim Prize Now!", a "Completed ..." note on a claimed card, a progress line on a card still in progress and an "Upgrade Now To Claim" link on a Gold card. The old scan keyed those cards by an empty id, so the queue never clicked the button and ready rewards stayed unclaimed. `achievementsFromDocument` now gives every row a `key` (the real id or a text key), counts `is-complete` and "Completed" as claimed, reads `is-claimable-noGold` as Gold locked, and `achievementsGoldLocked` no longer marks a Gold member card ("Nitro Gold Member") as locked. `achievementsScanButtonByKey` and `achWaitForClaimKey` in `src/90-queue.js` find the live card by the same key and click its own button; the claim API still only uses real ids.
+- Achievement reward modal: after a claim the site opens a transparent modal (`modal--achmoney` / `modal--achloot` / `modal--achcar`, `.modal-achInterior`, `.modal-achBG`) with a Close button, an Equip button or link and no X. New helpers `achievementRewardKind`, `achievementRewardCloseButton` and `achievementRewardPick` in `src/37-achievements.js` and `closeAchievementReward` in `src/30-profile.js` press Close with a human pause and never Equip or Learn More. The closer runs in the queue tick after the reward popup, in the frame heartbeat and through `window.__ntaDebug.achievementReward`; `CONFIG.achievements.enabled = false` turns it off.
+- Tests: `tests/unit/achievements-live.test.js` (9 checks: live card scan and keys, claimed and Gold states, Gold member claim, button lookup by key, reward modal pick for cash, car, title, sticker and trail, other modals ignored, shipped wiring and version markers); the live harness checks the live achievement card markup and the reward modal.
+
 ## 8.45.0 — 2026-12-23
 
 - Nitro Math announcement notice: the live bundle still renders the "Nitro Math Beta is Here!" card (`.modal--nitro-math-announcement`; its "Play Now!" button goes to nitromath.com). It was the last notice card the script did not know. `siteNoticeKind` in `src/36-queue-policy.js` now names it `'nitro-math'` from the class or the text, so `closeSiteNotice` closes it with its own X and never presses "Play Now!".

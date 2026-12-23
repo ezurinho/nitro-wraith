@@ -11076,6 +11076,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   let rewardPopup = { hasHook: false };
   let eventCarModal = { hasHook: false };
   let siteNotice = { hasHook: false };
+  let achievementsLive = { hasHook: false };
   try {
     afkTab = await openTab(devtoolsPort, new URL('/garage/', appUrl).href);
     await waitFor(async () => {
@@ -11214,6 +11215,103 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return { hasHook: true, league: leagueResult, sale: saleResult, math: mathResult };
     })()`, true);
 
+    // Achievements live page: the real cards have no data ids and the claim
+    // button reads "Claim Prize Now!". The scan keys the cards by text, the
+    // claim clicks that button once and never the Gold upgrade link, and the
+    // transparent reward modal closes with Close and never Equip.
+    achievementsLive = await afkTab.evaluate(`(async () => {
+      const d = window.__ntaDebug;
+      const a = window.__ntaAchievements;
+      if (!d || !d.achievementReward || !a || !a.scan || !a.once) return { hasHook: false };
+      const storageKeys = ['player_token', 'ntQueue:achArmAt', 'ntQueue:achNextAt', 'ntQueue:achState', 'ntQueue:achFailAt', 'ntQueue:achForceAt', 'ntQueue:achLog'];
+      const saved = {};
+      for (const key of storageKeys) saved[key] = localStorage.getItem(key);
+      function makeCard(id, className, inner) {
+        const card = document.createElement('div');
+        card.id = id;
+        card.className = className;
+        card.style.cssText = 'position:fixed;left:20px;top:20px;width:360px;height:170px;background:#fff;color:#111;z-index:99999;padding:12px';
+        card.innerHTML = inner;
+        document.body.appendChild(card);
+        return card;
+      }
+      const ready = makeCard('live-ach-ready', 'achievement achievement--winning is-claimable',
+        '<div class="achievement-name">First Racer</div>'
+        + '<div class="achievement-description as-nitro-cash">Finish your first race</div>'
+        + '<div class="achievement-criteria">1 / 1 Total Races</div>'
+        + '<button type="button" class="btn btn--positive btn--thin mtm" id="live-ach-claim" style="display:inline-block;padding:8px 12px"><span class="mrxs">★</span>Claim Prize Now!</button>');
+      const claimed = makeCard('live-ach-claimed', 'achievement achievement--winning is-complete',
+        '<div class="achievement-name">First Racer</div>'
+        + '<div class="bucket bucket--c bucket--xs well well--t tc-emerald"><div class="bucket-content"><div class="tsxs tsi">Completed 2 days ago</div></div></div>');
+      const progress = makeCard('live-ach-progress', 'achievement achievement--winning',
+        '<div class="achievement-name">Ten Races</div>'
+        + '<div class="achievement-criteria">3 / 10 Total Races</div>');
+      const gold = makeCard('live-ach-gold', 'achievement achievement--winning achievement--gold is-claimable-noGold',
+        '<div class="achievement-name">Gold Racer</div>'
+        + '<div class="achievement-criteria">Requires Nitro Gold Membership To Claim!</div>'
+        + '<a href="/store/gold" class="btn btn--gold btn--thin mtxs" id="live-ach-upgrade" style="display:inline-block;padding:8px 12px">Upgrade Now To Claim</a>');
+      let clicked = 0;
+      let upgraded = 0;
+      ready.querySelector('#live-ach-claim').addEventListener('click', () => {
+        clicked += 1;
+        ready.className = 'achievement achievement--winning is-complete';
+        ready.textContent = 'First Racer Finish your first race Completed just now + $ 2,500';
+      });
+      gold.querySelector('#live-ach-upgrade').addEventListener('click', () => { upgraded += 1; });
+      const rows = a.scan();
+      const scan = {
+        count: rows.length,
+        states: rows.map((row) => row.state),
+        labels: rows.map((row) => row.label),
+        noIds: rows.every((row) => row.id === ''),
+        textKeys: rows.every((row) => /^t:/.test(row.key)),
+      };
+      localStorage.setItem('player_token', 'live-ach-token');
+      for (const key of ['ntQueue:achArmAt', 'ntQueue:achNextAt', 'ntQueue:achState', 'ntQueue:achFailAt', 'ntQueue:achForceAt', 'ntQueue:achLog']) localStorage.removeItem(key);
+      const once = await a.once();
+      await new Promise((resolve) => setTimeout(resolve, 1400));
+      const after = a.scan().map((row) => row.state);
+      const state = JSON.parse(localStorage.getItem('ntQueue:achState') || 'null');
+      const log = JSON.parse(localStorage.getItem('ntQueue:achLog') || '[]');
+      ready.remove(); claimed.remove(); progress.remove(); gold.remove();
+
+      const modal = document.createElement('div');
+      modal.id = 'live-ach-modal';
+      modal.className = 'modal is-active modal--achcar modal--undefined';
+      modal.style.cssText = 'position:fixed;left:20px;top:20px;width:420px;height:240px;background:#111;color:#fff;z-index:99999;padding:16px';
+      modal.innerHTML = '<div class="modal-achInterior"><p class="tc-ts mbxxs tsi">Whoa! You have unlocked</p>'
+        + '<div class="modal-achCar"></div><div class="h3 tc-i tbs">Car Name</div>'
+        + '<div class="has-btn has-btn--c well well--t well--m">'
+        + '<button type="button" class="btn btn--negative btn--thin" id="live-ach-modal-close" style="display:inline-block;padding:8px 12px">Close</button>'
+        + '<button type="button" class="btn btn--positive" id="live-ach-modal-equip" style="display:inline-block;padding:8px 12px">Equip Car</button>'
+        + '</div></div>';
+      document.body.appendChild(modal);
+      let equipped = 0;
+      modal.querySelector('#live-ach-modal-close').addEventListener('click', () => { modal.remove(); });
+      modal.querySelector('#live-ach-modal-equip').addEventListener('click', () => { equipped += 1; });
+      if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(true);
+      d.achievementReward();
+      await new Promise((resolve) => setTimeout(resolve, 1800));
+      if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(false);
+      const modalResult = { equipped, removed: !modal.isConnected };
+      modal.remove();
+      for (const key of storageKeys) {
+        if (saved[key] === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, saved[key]);
+      }
+      return {
+        hasHook: true,
+        scan,
+        clicked,
+        upgraded,
+        once: once === true,
+        after,
+        state: state ? { state: state.state, claimed: state.claimed, left: state.left } : null,
+        log: log.length,
+        modal: modalResult,
+      };
+    })()`, true);
+
     garageActive = await afkTab.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host && host.shadowRoot;
@@ -11296,6 +11394,21 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     siteNotice.hasHook && siteNotice.math && siteNotice.math.x >= 1
       && siteNotice.math.play === 0 && siteNotice.math.removed === true,
     siteNotice);
+  check('the live achievement cards scan by text key and the ready card clicks Claim Prize Now!',
+    achievementsLive.hasHook && achievementsLive.scan.count === 4
+      && achievementsLive.scan.states.join(',') === 'ready,claimed,locked,locked'
+      && achievementsLive.scan.labels[0] === '★claim prize now!'
+      && achievementsLive.scan.noIds === true && achievementsLive.scan.textKeys === true
+      && achievementsLive.clicked === 1 && achievementsLive.upgraded === 0
+      && achievementsLive.once === true && achievementsLive.after[0] === 'claimed'
+      && achievementsLive.after.filter((value) => value === 'ready').length === 0
+      && achievementsLive.state && achievementsLive.state.claimed === 2
+      && achievementsLive.state.left === 0 && achievementsLive.log >= 1,
+    achievementsLive);
+  check('the achievement reward modal closes with Close and never Equip',
+    achievementsLive.hasHook && achievementsLive.modal
+      && achievementsLive.modal.equipped === 0 && achievementsLive.modal.removed === true,
+    achievementsLive);
 
   // Read-only social panel. A new tab is opened and the
   // userscript there: mount the panel on /friends and /team should not arm the queue.
