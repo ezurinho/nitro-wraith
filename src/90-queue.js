@@ -132,7 +132,7 @@
     // What was just pressed on /login: a one-click SSO or the form. It is
     // saved with its time so the same path can be repeated if the session drops by itself.
     // Pressing the logo, any link or a "Sign up" button does not count.
-    const LOGIN_PROVIDERS = ['google', 'classlink', 'clever', 'facebook'];
+    const LOGIN_PROVIDERS = ['google', 'classlink', 'clever'];
 
     function loginMethodFromNode(node) {
       if (!node || typeof node.closest !== 'function') return null;
@@ -1798,6 +1798,7 @@
     // Test hook (inert): lets you check that an error modal does not
     // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
+    window.__ntaDebug.rewardPopup = () => closeRewardPopup();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
@@ -4265,7 +4266,6 @@
       google: 'Google',
       classlink: 'ClassLink',
       clever: 'Clever',
-      facebook: 'Facebook',
     };
 
     // How long the last login is remembered. After that time it returns to
@@ -5144,8 +5144,10 @@
       if (handleTerminalBan(modal)) return;
       if (clearDqModal(modal)) return;
 
-      // The Daily Challenge popup also falls in this window: the garage
-      // is what sees it when returning from the race.
+      // The reward popup (season, event, achievement) and the Daily Challenge
+      // popup both fall in this window: the garage is what sees them when
+      // returning from the race.
+      if (closeRewardPopup()) return;
       if (closeChallengePopup()) return;
 
       if (redirecting || !document.body) return;

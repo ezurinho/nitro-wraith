@@ -155,6 +155,7 @@
         updatePanel();
       });
       heart('captcha', () => clickCaptchaContinue(document));
+      heart('reward', closeRewardPopup);
       heart('challenge', closeChallengePopup);
       heart('calibration', () => maybeCalibrate());
 

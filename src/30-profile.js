@@ -2432,6 +2432,7 @@
 
     for (const root of roots) {
       if (!root || !root.getBoundingClientRect) continue;
+      if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
       const box = root.getBoundingClientRect();
       if (box.width < 40 || box.height < 20) continue;
 
@@ -2471,6 +2472,55 @@
       // the real human delay.
       preciseSleep(delay).then(() => {
         try { pick.candidate.click(); } catch { /* popup repaints */ }
+      });
+      return true;
+    }
+    return false;
+  }
+
+  let rewardScanAt = 0;
+  let rewardClosedAt = 0;
+
+  // Season, event, achievement and perk reward popup: the site opens a
+  // fullscreen card after a race with a "Next Reward" button for each reward
+  // and a "Close" button on the last one. The script presses that primary
+  // button so the popup does not block the next race. A legacy takeover popup
+  // is closed with its own close control.
+  function closeRewardPopup() {
+    const cfg = CONFIG.rewards || {};
+    if (cfg.popup === false) return false;
+    if (!document.body) return false;
+    if (typerIsTyping()) return false;
+    const now = Date.now();
+    if (now - rewardClosedAt < (Number(cfg.popupCooldownMs) || 1200)) return false;
+    if (now - rewardScanAt < (Number(cfg.popupScanMs) || 1000)) return false;
+    rewardScanAt = now;
+    perfCounters.rewardScans += 1;
+    const delayRange = Array.isArray(cfg.popupDelayMs) ? cfg.popupDelayMs : [500, 1300];
+    const delay = randInt(Number(delayRange[0]) || 500, Number(delayRange[1]) || 1300);
+
+    for (const node of Array.from(document.querySelectorAll('.events--rewards.is-visible'))) {
+      if (!isVisible(node)) continue;
+      const pick = rewardPopupButton(node);
+      if (!pick) continue;
+      rewardClosedAt = now;
+      log(pick.kind === 'close'
+        ? `Reward popup: closing it (${pick.label}).`
+        : `Reward popup: pressing "${pick.label}".`);
+      preciseSleep(delay).then(() => {
+        try { pick.button.click(); } catch { /* popup repaints */ }
+      });
+      return true;
+    }
+
+    for (const node of Array.from(document.querySelectorAll('.takeoverTemp'))) {
+      if (!isVisible(node)) continue;
+      const button = takeoverCloseButton(node);
+      if (!button) continue;
+      rewardClosedAt = now;
+      log('Reward popup: closing the takeover card.');
+      preciseSleep(delay).then(() => {
+        try { button.click(); } catch { /* popup repaints */ }
       });
       return true;
     }

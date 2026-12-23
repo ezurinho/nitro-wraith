@@ -92,6 +92,18 @@
       sessionAssist: true,
     },
 
+    // Season, event and achievement reward popup: after a race the site can
+    // open a fullscreen card with a "Next Reward" button for each reward and a
+    // "Close" button on the last one. The script presses that primary button
+    // so the popup does not block the next race. A legacy takeover popup is
+    // closed with its own close control.
+    rewards: {
+      popup: true,
+      popupDelayMs: [500, 1300],   // human pause before pressing the button
+      popupCooldownMs: 1200,       // gap between two presses (Next Reward -> Close)
+      popupScanMs: 1000,           // scan throttle
+    },
+
     // Weekly league tracker: reads the league activity from the site API and
     // keeps a small snapshot for the panel and the garage. The read is
     // throttled; a failed read keeps the last snapshot and retries later.
@@ -190,7 +202,7 @@
       sessionKickDelayMs: [700, 2200],// session notice: breather before pressing it
       sessionKickCooldownMs: 15000,   // shared cooldown for the notice click
       autoRelogin: true,              // session down: sign in alone with the remembered SSO
-      sso: 'classlink',               // one-click provider: google, classlink, clever or facebook
+      sso: 'classlink',               // one-click provider: google, classlink or clever
       reloginDelayMs: [3500, 11000],  // human breather before pressing the SSO
       loginHumanHoldMs: 90000,        // after touching login, you get time to finish without rush
       loginNoButtonMs: 15000,         // no SSO button: reload to unstick it
@@ -429,7 +441,7 @@
 
   };
 
-  const VERSION = '8.41.0';
+  const VERSION = '8.42.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -1681,7 +1693,7 @@
   // repeat DOM or storage work on every tick.
   const perfCounters = {
     hudReads: 0, dayScans: 0, panelPaints: 0, userParses: 0,
-    warningScans: 0, challengeScans: 0, captchaScans: 0, captchaUiScans: 0,
+    warningScans: 0, challengeScans: 0, rewardScans: 0, captchaScans: 0, captchaUiScans: 0,
     resultsWatches: 0, storageReads: 0, storageKeys: 0, panelNodes: 0,
     panelCssBuilds: 0, panelHtmlBuilds: 0,
   };

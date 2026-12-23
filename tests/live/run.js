@@ -9802,6 +9802,36 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('a stopped bot leaves the DQ modal alone instead of pressing Race Again',
     dqStopped.hasHook && dqStopped.result === true && dqStopped.clicks.length === 0, dqStopped);
 
+  // The site's "Disqualified! You are already in a game." card (the account is
+  // in a race somewhere else) is a DQ too: it leaves through the garage, not
+  // through Race Again.
+  const dqInGame = await cdp.evaluate(`(() => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    if (!d.recoverDq) return { hasHook: false };
+    const modal = w.document.createElement('div');
+    modal.className = 'modal';
+    modal.style.cssText = 'position:fixed;left:20px;top:20px;width:420px;height:180px;background:#300;color:#fff;z-index:999999';
+    modal.innerHTML = '<h2>Disqualified!</h2>'
+      + '<p>You are already in a game.</p>'
+      + '<button id="dq-ingame-garage">Go To Your Garage</button>'
+      + '<button id="dq-ingame-again">Race Again</button>';
+    w.__dqInGameClicks = [];
+    modal.querySelector('#dq-ingame-garage').addEventListener('click', () => { w.__dqInGameClicks.push('garage'); });
+    modal.querySelector('#dq-ingame-again').addEventListener('click', () => { w.__dqInGameClicks.push('again'); });
+    w.document.body.appendChild(modal);
+    let result = false;
+    try {
+      result = d.recoverDq();
+    } finally {
+      modal.remove();
+    }
+    return { hasHook: true, result, clicks: w.__dqInGameClicks.slice() };
+  })()`);
+  check('the in-game DQ card leaves through the garage, not Race Again',
+    dqInGame.hasHook && dqInGame.result === true
+      && dqInGame.clicks.includes('garage') && !dqInGame.clicks.includes('again'), dqInGame);
+
   // A permanent ban is not a DQ either: there is no "Race Again" that is worth it. The
   // bot has to stop, not expire on its own and not resume with Alt+A.
   const terminalBan = await cdp.evaluate(`(() => {
@@ -10585,9 +10615,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const box = w.document.createElement('div');
     box.style.cssText = 'position:fixed;left:0;top:0;width:420px;height:320px;background:#111;z-index:99999';
     box.innerHTML = '<button class="btn--google">Log In with Google</button>'
-      + '<button class="btn--clever">Log In with Clever</button>'
+      + '<input class="btn--clever" type="button" value="Log In with Clever">'
       + '<a class="btn--classlink" href="#">Log In with ClassLink</a>'
-      + '<input class="btn--facebook" type="button" value="Log In with Facebook">'
       + '<button class="btn--google" id="lm-signup">Sign up with Google</button>'
       + '<form><input type="text"><input type="password"><button type="submit" id="lm-submit">Log In</button>'
       + '<input type="submit" id="lm-input-submit" value="Log In"></form>';
@@ -10605,7 +10634,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const now = Date.now();
     const google = seeded('google', now);
     const clever = seeded('clever', now);
-    const facebook = seeded('facebook', now);
+    const retired = seeded('facebook', now);
     const manual = seeded('manual', now);
     const stale = seeded('google', now - 31 * 24 * 60 * 60 * 1000);
     const broken = seeded('myspace', now);
@@ -10627,7 +10656,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       google: d.loginMethodFor(byText('Log In with Google')),
       clever: d.loginMethodFor(byText('Log In with Clever')),
       classlink: d.loginMethodFor(byText('Log In with ClassLink')),
-      facebook: d.loginMethodFor(byText('Log In with Facebook')),
       signup: d.loginMethodFor(w.document.getElementById('lm-signup')),
       manual: d.loginMethodFor(w.document.getElementById('lm-submit')),
       inputManual: d.loginMethodFor(w.document.getElementById('lm-input-submit')),
@@ -10636,7 +10664,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
     box.remove();
     w.localStorage.removeItem('ntQueue:lastLogin');
-    return { hasHook: true, google, clever, facebook, manual, stale, broken, fallback, classify, reason };
+    return { hasHook: true, google, clever, retired, manual, stale, broken, fallback, classify, reason };
   })()`);
     loginAlways = await loginTab.evaluate(`(async () => {
       const w = window;
@@ -10808,8 +10836,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   }
   check('login memory: a recent SSO provider is the one the bot would press',
     loginMemory.hasHook && loginMemory.google.provider === 'google'
-      && loginMemory.clever.provider === 'clever'
-      && loginMemory.facebook.provider === 'facebook', loginMemory);
+      && loginMemory.clever.provider === 'clever', loginMemory);
+  check('login memory: a retired Facebook sign-in falls back to CONFIG',
+    loginMemory.hasHook && loginMemory.retired.provider === 'classlink'
+      && loginMemory.retired.manual === false, loginMemory.retired);
   check('login memory: a manual sign-in never triggers an SSO by itself',
     loginMemory.hasHook && loginMemory.manual.manual === true && loginMemory.manual.button === null,
     loginMemory.manual);
@@ -10829,14 +10859,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('login buttons are classified by provider and the form by its password field',
     loginMemory.hasHook
       && loginMemory.classify.google === 'google' && loginMemory.classify.clever === 'clever'
-      && loginMemory.classify.classlink === 'classlink' && loginMemory.classify.facebook === 'facebook'
+      && loginMemory.classify.classlink === 'classlink'
       && loginMemory.classify.signup === null && loginMemory.classify.manual === 'manual'
       && loginMemory.classify.other === null,
     loginMemory.classify);
   check('login memory: an SSO drawn as an input is found and classified',
-    loginMemory.hasHook && /facebook/.test(loginMemory.facebook.button || '')
-      && loginMemory.classify.facebook === 'facebook',
-    { target: loginMemory.facebook, classified: loginMemory.classify.facebook });
+    loginMemory.hasHook && /clever/.test(loginMemory.clever.button || '')
+      && loginMemory.classify.clever === 'clever',
+    { target: loginMemory.clever, classified: loginMemory.classify.clever });
   check('login form: an input submit is still classified as manual',
     loginMemory.hasHook && loginMemory.classify.inputManual === 'manual',
     loginMemory.classify.inputManual);
@@ -11015,6 +11045,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // so as not to depend on the path of the main tab or contaminate the above.
   let afkTab = null;
   let garageActive = { hasRow: false };
+  let rewardPopup = { hasHook: false };
   try {
     afkTab = await openTab(devtoolsPort, new URL('/garage/', appUrl).href);
     await waitFor(async () => {
@@ -11032,6 +11063,39 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         return false;
       }
     }, 8000, 'the fresh garage panel');
+
+    // Reward popup: the season/event/achievement card opens with a primary
+    // "Next Reward" button and an "Equip ..." button; the script presses the
+    // primary one and never Equip.
+    rewardPopup = await afkTab.evaluate(`(async () => {
+      const d = window.__ntaDebug;
+      if (!d || !d.rewardPopup) return { hasHook: false };
+      const card = document.createElement('div');
+      card.className = 'events--rewards is-visible';
+      card.style.cssText = 'position:fixed;left:20px;top:20px;width:360px;height:220px;background:#111;z-index:99999';
+      card.innerHTML = '<div class="events--rewards--actions">'
+        + '<div class="btn btn--tertiary" id="rp-equip">Equip Sticker</div>'
+        + '<div class="btn btn--primary" id="rp-next">Next Reward</div></div>';
+      document.body.appendChild(card);
+      let equip = 0;
+      let next = 0;
+      const clicks = [];
+      card.querySelector('#rp-equip').addEventListener('click', () => { equip += 1; });
+      card.querySelector('#rp-next').addEventListener('click', () => {
+        next += 1;
+        clicks.push(card.querySelector('#rp-next').textContent);
+      });
+      d.rewardPopup();
+      await new Promise((resolve) => setTimeout(resolve, 3200));
+      const afterNext = { equip, next, clicks: clicks.slice() };
+      const primary = card.querySelector('#rp-next');
+      primary.textContent = 'Close';
+      d.rewardPopup();
+      await new Promise((resolve) => setTimeout(resolve, 3200));
+      const result = { hasHook: true, afterNext, equip, next, clicks: clicks.slice() };
+      card.remove();
+      return result;
+    })()`, true);
 
     garageActive = await afkTab.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
@@ -11093,6 +11157,11 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the garage announces an offline hold instead of pressing Race Now',
     garageActive.hasRow && garageActive.offline === 'waiting · offline',
     garageActive);
+  check('the reward popup presses Next Reward and Close, never Equip',
+    rewardPopup.hasHook && rewardPopup.afterNext && rewardPopup.afterNext.next >= 1
+      && rewardPopup.afterNext.equip === 0 && rewardPopup.next >= 2 && rewardPopup.equip === 0
+      && rewardPopup.clicks[0] === 'Next Reward' && rewardPopup.clicks.includes('Close'),
+    rewardPopup);
 
   // Read-only social panel. A new tab is opened and the
   // userscript there: mount the panel on /friends and /team should not arm the queue.

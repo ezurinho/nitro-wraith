@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.41.0
+// @version      8.42.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -188,8 +188,9 @@ closed PC, a broken redirect...), the queue in the top window presses the same
 one-click provider you used last time (remembered for 30 days; e.g. "Log In
 with Google" or "Log In with ClassLink"), whether or not the bot was armed,
 with a human 3.5-11 s pause and up to 3 attempts. With no recent memory it
-falls back to CONFIG.queue.sso (ClassLink by default; also google, clever and
-facebook). If your last sign-in was the username/password form it never presses
+falls back to CONFIG.queue.sso (ClassLink by default; also google and clever).
+Facebook login was retired by the site on December 10, 2026, so a saved
+facebook choice falls back to Google. If your last sign-in was the username/password form it never presses
 an SSO by itself: a different account could open. If the login screen renders
 without its button, or it comes back after those attempts, the page is reloaded
 to unstick it (at most 3 times per 30 min) and the sign-in is tried again. Once
@@ -227,6 +228,13 @@ seconds), so reloads can never spam it; the panel reads the site's own
 the garage's, not an estimate. The last eight claims are kept in
 localStorage too, so the panel's "box" row can say what fell and when (hover it).
 Turn it off with CONFIG.mysteryBox.enabled = false.
+
+Reward popup: when a race earns a season, event, achievement or perk reward,
+the site opens a fullscreen card with a "Next Reward" button for each reward
+and a "Close" button on the last one. The script presses that primary button
+with a human pause until the card closes, so the popup does not block the next
+race; the "Equip ..." button is never pressed. A legacy takeover card is closed
+with its own close control. Turn it off with CONFIG.rewards.popup = false.
 
 Safety guard, and a bot that never parks itself. Two failures can never be
 ignored, because they are exactly what an anti-cheat looks at: a race with an
@@ -354,7 +362,9 @@ from the history. It can be avoided and never made worse:
   - pausing mid-race for more than ~12 s kicks you out, so a pause inside a race
     cuts itself at CONFIG.dqGuardMs (6 s);
   - on seeing the "Disqualified" modal the script stops typing into the void and
-    closes the race, which counts neither for the history nor for breaks;
+    closes the race, which counts neither for the history nor for breaks; the
+    "Disqualified! You are already in a game." card (the account is in a race
+    somewhere else) is recognized too and leaves through the garage;
   - the pause grows with the streak (3-6 min from the second, 10-15 min from the
     third) and the fourth stops the bot: five in a row make Nitro Type block the
     account ("Too Many Disqualifications"). A pending break is read from the
@@ -580,6 +590,18 @@ All of this only aims at believable statistics. It is your call and your risk.
       sessionAssist: true,
     },
 
+    // Season, event and achievement reward popup: after a race the site can
+    // open a fullscreen card with a "Next Reward" button for each reward and a
+    // "Close" button on the last one. The script presses that primary button
+    // so the popup does not block the next race. A legacy takeover popup is
+    // closed with its own close control.
+    rewards: {
+      popup: true,
+      popupDelayMs: [500, 1300],   // human pause before pressing the button
+      popupCooldownMs: 1200,       // gap between two presses (Next Reward -> Close)
+      popupScanMs: 1000,           // scan throttle
+    },
+
     // Weekly league tracker: reads the league activity from the site API and
     // keeps a small snapshot for the panel and the garage. The read is
     // throttled; a failed read keeps the last snapshot and retries later.
@@ -678,7 +700,7 @@ All of this only aims at believable statistics. It is your call and your risk.
       sessionKickDelayMs: [700, 2200],// session notice: breather before pressing it
       sessionKickCooldownMs: 15000,   // shared cooldown for the notice click
       autoRelogin: true,              // session down: sign in alone with the remembered SSO
-      sso: 'classlink',               // one-click provider: google, classlink, clever or facebook
+      sso: 'classlink',               // one-click provider: google, classlink or clever
       reloginDelayMs: [3500, 11000],  // human breather before pressing the SSO
       loginHumanHoldMs: 90000,        // after touching login, you get time to finish without rush
       loginNoButtonMs: 15000,         // no SSO button: reload to unstick it
@@ -917,7 +939,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.41.0';
+  const VERSION = '8.42.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2169,7 +2191,7 @@ All of this only aims at believable statistics. It is your call and your risk.
   // repeat DOM or storage work on every tick.
   const perfCounters = {
     hudReads: 0, dayScans: 0, panelPaints: 0, userParses: 0,
-    warningScans: 0, challengeScans: 0, captchaScans: 0, captchaUiScans: 0,
+    warningScans: 0, challengeScans: 0, rewardScans: 0, captchaScans: 0, captchaUiScans: 0,
     resultsWatches: 0, storageReads: 0, storageKeys: 0, panelNodes: 0,
     panelCssBuilds: 0, panelHtmlBuilds: 0,
   };
@@ -3138,7 +3160,12 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   function looksDisqualified(text) {
     const t = normalize(text);
-    return t.includes('you have been disqualified') || t.includes('too many disqualifications');
+    return t.includes('you have been disqualified')
+      || t.includes('too many disqualifications')
+      || t.includes('disqualified!')
+      || t.includes('already in a game')
+      || t.includes('you joined a game on')
+      || t.includes('playing simultaneously on the same account');
   }
 
   // The race server closed the connection ("Communications Error / Connection
@@ -6377,6 +6404,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     for (const root of roots) {
       if (!root || !root.getBoundingClientRect) continue;
+      if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
       const box = root.getBoundingClientRect();
       if (box.width < 40 || box.height < 20) continue;
 
@@ -6416,6 +6444,55 @@ All of this only aims at believable statistics. It is your call and your risk.
       // the real human delay.
       preciseSleep(delay).then(() => {
         try { pick.candidate.click(); } catch { /* popup repaints */ }
+      });
+      return true;
+    }
+    return false;
+  }
+
+  let rewardScanAt = 0;
+  let rewardClosedAt = 0;
+
+  // Season, event, achievement and perk reward popup: the site opens a
+  // fullscreen card after a race with a "Next Reward" button for each reward
+  // and a "Close" button on the last one. The script presses that primary
+  // button so the popup does not block the next race. A legacy takeover popup
+  // is closed with its own close control.
+  function closeRewardPopup() {
+    const cfg = CONFIG.rewards || {};
+    if (cfg.popup === false) return false;
+    if (!document.body) return false;
+    if (typerIsTyping()) return false;
+    const now = Date.now();
+    if (now - rewardClosedAt < (Number(cfg.popupCooldownMs) || 1200)) return false;
+    if (now - rewardScanAt < (Number(cfg.popupScanMs) || 1000)) return false;
+    rewardScanAt = now;
+    perfCounters.rewardScans += 1;
+    const delayRange = Array.isArray(cfg.popupDelayMs) ? cfg.popupDelayMs : [500, 1300];
+    const delay = randInt(Number(delayRange[0]) || 500, Number(delayRange[1]) || 1300);
+
+    for (const node of Array.from(document.querySelectorAll('.events--rewards.is-visible'))) {
+      if (!isVisible(node)) continue;
+      const pick = rewardPopupButton(node);
+      if (!pick) continue;
+      rewardClosedAt = now;
+      log(pick.kind === 'close'
+        ? `Reward popup: closing it (${pick.label}).`
+        : `Reward popup: pressing "${pick.label}".`);
+      preciseSleep(delay).then(() => {
+        try { pick.button.click(); } catch { /* popup repaints */ }
+      });
+      return true;
+    }
+
+    for (const node of Array.from(document.querySelectorAll('.takeoverTemp'))) {
+      if (!isVisible(node)) continue;
+      const button = takeoverCloseButton(node);
+      if (!button) continue;
+      rewardClosedAt = now;
+      log('Reward popup: closing the takeover card.');
+      preciseSleep(delay).then(() => {
+        try { button.click(); } catch { /* popup repaints */ }
       });
       return true;
     }
@@ -10323,6 +10400,54 @@ function dayCurveAt(at = Date.now()) {
     const sameDay = at.getFullYear() === start.getFullYear()
       && at.getMonth() === start.getMonth() && at.getDate() === start.getDate();
     return sameDay ? `by ${clock}` : `by ${clock} on ${at.getMonth() + 1}/${at.getDate()}`;
+  }
+
+  // Reward popup (season, event, achievement or perk reward): the site opens a
+  // fullscreen card with a primary button that reads "Next Reward" while more
+  // rewards wait and "Close" on the last one. The helper returns the button to
+  // press and whether it closes the popup, or null when the card has no usable
+  // action. The "Equip ..." button is never chosen.
+  function rewardPopupButton(node) {
+    if (!node || typeof node.querySelector !== 'function') return null;
+    const actions = node.querySelector('.events--rewards--actions');
+    if (!actions || typeof actions.querySelectorAll !== 'function') return null;
+    const attr = (item, name) => (item && typeof item.getAttribute === 'function' ? item.getAttribute(name) : null);
+    const labelOf = (item) => String(
+      item.textContent || attr(item, 'aria-label') || ''
+    ).replace(/\s+/g, ' ').trim();
+    const kindOf = (label) => (/^(close|continue|ok|okay|got it|dismiss)\b/i.test(label) ? 'close' : 'next');
+    const usable = Array.from(actions.querySelectorAll('.btn, button, [role="button"]'))
+      .filter((item) => item && item.disabled !== true && attr(item, 'aria-disabled') !== 'true');
+    const primary = usable.find((item) => /(^|\s)btn--primary(\s|$)/.test(String(item.className || '')));
+    if (primary) {
+      const label = labelOf(primary);
+      return { button: primary, label, kind: kindOf(label) };
+    }
+    const byText = usable.find((item) => /^(next reward|close|continue|ok|okay|got it|dismiss)\b/i.test(labelOf(item)));
+    if (!byText) return null;
+    const label = labelOf(byText);
+    return { button: byText, label, kind: kindOf(label) };
+  }
+
+  // Legacy takeover popup: a fullscreen card with its own close control.
+  function takeoverCloseButton(node) {
+    if (!node || typeof node.querySelector !== 'function') return null;
+    const selectors = [
+      '[data-testid="close"]',
+      'button[aria-label="Close"]',
+      '[aria-label="Close"]',
+      'button[title="Close"]',
+      'button[class*="close"]',
+      '[role="button"][aria-label="Close"]',
+    ];
+    for (const selector of selectors) {
+      const button = node.querySelector(selector);
+      if (!button) continue;
+      const disabled = button.disabled === true
+        || (typeof button.getAttribute === 'function' && button.getAttribute('aria-disabled') === 'true');
+      if (!disabled) return button;
+    }
+    return null;
   }
   /* --------------------------------------------------------------------------
    * Achievements rewards (round 76)
@@ -18100,6 +18225,7 @@ function dayCurveAt(at = Date.now()) {
   // Race server connection notice: the harness checks the
   // detector and the exit (garage) without waiting for a connection to drop.
   window.__ntaDebug.connectionText = (text) => looksLikeConnectionError(String(text || ''));
+  window.__ntaDebug.disqualifiedText = (text) => looksDisqualified(String(text || ''));
   window.__ntaDebug.connectionError = () => ({ seen: connErrorSeenAt, exit: lastConnExitAt });
   window.__ntaDebug.connectionExit = () => {
     lastConnExitAt = 0;
@@ -29783,7 +29909,7 @@ function garagePanelHtml(panelTheme) {
     // What was just pressed on /login: a one-click SSO or the form. It is
     // saved with its time so the same path can be repeated if the session drops by itself.
     // Pressing the logo, any link or a "Sign up" button does not count.
-    const LOGIN_PROVIDERS = ['google', 'classlink', 'clever', 'facebook'];
+    const LOGIN_PROVIDERS = ['google', 'classlink', 'clever'];
 
     function loginMethodFromNode(node) {
       if (!node || typeof node.closest !== 'function') return null;
@@ -31449,6 +31575,7 @@ function garagePanelHtml(panelTheme) {
     // Test hook (inert): lets you check that an error modal does not
     // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
+    window.__ntaDebug.rewardPopup = () => closeRewardPopup();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
@@ -33916,7 +34043,6 @@ function garagePanelHtml(panelTheme) {
       google: 'Google',
       classlink: 'ClassLink',
       clever: 'Clever',
-      facebook: 'Facebook',
     };
 
     // How long the last login is remembered. After that time it returns to
@@ -34795,8 +34921,10 @@ function garagePanelHtml(panelTheme) {
       if (handleTerminalBan(modal)) return;
       if (clearDqModal(modal)) return;
 
-      // The Daily Challenge popup also falls in this window: the garage
-      // is what sees it when returning from the race.
+      // The reward popup (season, event, achievement) and the Daily Challenge
+      // popup both fall in this window: the garage is what sees them when
+      // returning from the race.
+      if (closeRewardPopup()) return;
       if (closeChallengePopup()) return;
 
       if (redirecting || !document.body) return;
@@ -36374,6 +36502,7 @@ function garagePanelHtml(panelTheme) {
         updatePanel();
       });
       heart('captcha', () => clickCaptchaContinue(document));
+      heart('reward', closeRewardPopup);
       heart('challenge', closeChallengePopup);
       heart('calibration', () => maybeCalibrate());
 

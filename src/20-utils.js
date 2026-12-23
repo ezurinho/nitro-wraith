@@ -652,7 +652,12 @@
 
   function looksDisqualified(text) {
     const t = normalize(text);
-    return t.includes('you have been disqualified') || t.includes('too many disqualifications');
+    return t.includes('you have been disqualified')
+      || t.includes('too many disqualifications')
+      || t.includes('disqualified!')
+      || t.includes('already in a game')
+      || t.includes('you joined a game on')
+      || t.includes('playing simultaneously on the same account');
   }
 
   // The race server closed the connection ("Communications Error / Connection

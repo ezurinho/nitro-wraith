@@ -2,16 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.41.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.41.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.42.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.42.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.41.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.41.0)** · 2026-12-23
+**[8.42.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.42.0)** · 2026-12-23
 
-- Daily-challenge win assist: while a pending daily challenge asks for wins (`wins`) or top-3 finishes (`placedRaces`), the race target moves to the account ceiling (hard cap minus two) so the race can place higher. The normal plan stays the floor, a no-nitro win challenge does not turn the boost on, and a tab without an account read stays at 0. The challenges header adds `· win boost` or `· top 3 boost`, the card note and tooltip name the challenge and the target, and `CONFIG.challenges.winAssist` turns it off (`winChallengeBoost` and `winBoostWpm` in `src/36-queue-policy.js`; `winChallengeBoostNow`, `winBoostTargetNow` and `racePlanBase` in `src/30-profile.js`; `paceCap` and the trim floor follow the boosted target).
-- Daily-challenge session assist: while a pending `sessionRaces` challenge needs more races than the session race limit, the effective race limit is raised to the challenge goal so the session does not close before the challenge completes. The saved limit stays the same, a free limit stays free, and the limit returns to the saved value when the challenge completes. The card note, tooltip, limit row and garage row say so, and `CONFIG.challenges.sessionAssist` turns it off (`sessionChallengeFloor` and `sessionLimitWithFloor` in `src/36-queue-policy.js`, `sessionChallengeFloorNow` in `src/30-profile.js`, `effectiveRaceLimit` in `src/50-state.js`).
-- Tests: `tests/unit/challenge-boost.test.js` (8 checks: win and top-3 detection, no-nitro and junk input, boost target, session floor, effective limit, header chips, shipped wiring and version markers).
+- Reward popup auto-close: when a race earns a season, event, achievement or perk reward, the site opens a fullscreen card with a "Next Reward" button for each reward and a "Close" button on the last one. The script presses that primary button with a human pause until the card closes, so the popup does not block the next race; the "Equip ..." button is never pressed. A legacy takeover card is closed with its own close control (`rewardPopupButton` and `takeoverCloseButton` in `src/36-queue-policy.js`, `closeRewardPopup` in `src/30-profile.js`, wired in the queue tick and the frame heartbeat; `CONFIG.rewards.popup` turns it off).
+- Facebook login retired: Nitro Type retired Facebook sign-in on December 10, 2026. The auto re-login list now only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google (`LOGIN_PROVIDERS` and `SSO_LABEL` in `src/90-queue.js`).
+- In-game DQ card: the site's "Disqualified! You are already in a game." card (the account is in a race somewhere else) is now recognized as a DQ modal, so the bot leaves through the garage instead of waiting for the watchdog (`looksDisqualified` in `src/20-utils.js`).
+- Tests: `tests/unit/reward-popup.test.js` (5 checks), `tests/unit/sso-retired.test.js` (6 checks), `tests/unit/dq-in-game.test.js` (4 checks); the live login test now uses a current provider and checks the retired Facebook fallback, and the live harness checks the reward popup and the in-game DQ card.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -58,6 +59,9 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Daily-challenge accuracy assist: while a pending daily challenge asks for races with 96%+ or 98%+ accuracy, the race accuracy goal is raised to that floor; the challenges header says `· acc 98%+`, the card note names the challenge, and `CONFIG.challenges.accuracyAssist` turns it off.
 - Daily-challenge win assist: while a pending daily challenge asks for wins or top-3 finishes, the race target moves to the account ceiling; the challenges header says `· win boost` or `· top 3 boost`, the card note names the challenge and the target, and `CONFIG.challenges.winAssist` turns it off.
 - Daily-challenge session assist: while a pending session-races challenge needs more races than the session race limit, the effective limit is raised to the challenge goal; the card note, tooltip and limit row say so, and `CONFIG.challenges.sessionAssist` turns it off.
+- Reward popup auto-close: when a race earns a season, event, achievement or perk reward, the script presses the card's primary "Next Reward" button until the "Close" button shows, with a human pause between presses; the "Equip ..." button is never pressed, and `CONFIG.rewards.popup` turns it off.
+- Facebook login retired: the auto re-login list only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google.
+- In-game DQ card: the "Disqualified! You are already in a game." card is recognized as a DQ modal and leaves through the garage instead of waiting for the watchdog.
 - Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.
 - Desktop alerts cover a session closed by a limit or the daily budget, a completed daily challenge, DQ, site blocks and the AFK guard.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.

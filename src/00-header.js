@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.41.0
+// @version      8.42.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -188,8 +188,9 @@ closed PC, a broken redirect...), the queue in the top window presses the same
 one-click provider you used last time (remembered for 30 days; e.g. "Log In
 with Google" or "Log In with ClassLink"), whether or not the bot was armed,
 with a human 3.5-11 s pause and up to 3 attempts. With no recent memory it
-falls back to CONFIG.queue.sso (ClassLink by default; also google, clever and
-facebook). If your last sign-in was the username/password form it never presses
+falls back to CONFIG.queue.sso (ClassLink by default; also google and clever).
+Facebook login was retired by the site on December 10, 2026, so a saved
+facebook choice falls back to Google. If your last sign-in was the username/password form it never presses
 an SSO by itself: a different account could open. If the login screen renders
 without its button, or it comes back after those attempts, the page is reloaded
 to unstick it (at most 3 times per 30 min) and the sign-in is tried again. Once
@@ -227,6 +228,13 @@ seconds), so reloads can never spam it; the panel reads the site's own
 the garage's, not an estimate. The last eight claims are kept in
 localStorage too, so the panel's "box" row can say what fell and when (hover it).
 Turn it off with CONFIG.mysteryBox.enabled = false.
+
+Reward popup: when a race earns a season, event, achievement or perk reward,
+the site opens a fullscreen card with a "Next Reward" button for each reward
+and a "Close" button on the last one. The script presses that primary button
+with a human pause until the card closes, so the popup does not block the next
+race; the "Equip ..." button is never pressed. A legacy takeover card is closed
+with its own close control. Turn it off with CONFIG.rewards.popup = false.
 
 Safety guard, and a bot that never parks itself. Two failures can never be
 ignored, because they are exactly what an anti-cheat looks at: a race with an
@@ -354,7 +362,9 @@ from the history. It can be avoided and never made worse:
   - pausing mid-race for more than ~12 s kicks you out, so a pause inside a race
     cuts itself at CONFIG.dqGuardMs (6 s);
   - on seeing the "Disqualified" modal the script stops typing into the void and
-    closes the race, which counts neither for the history nor for breaks;
+    closes the race, which counts neither for the history nor for breaks; the
+    "Disqualified! You are already in a game." card (the account is in a race
+    somewhere else) is recognized too and leaves through the garage;
   - the pause grows with the streak (3-6 min from the second, 10-15 min from the
     third) and the fourth stops the bot: five in a row make Nitro Type block the
     account ("Too Many Disqualifications"). A pending break is read from the

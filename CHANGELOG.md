@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.42.0 — 2026-12-23
+
+- Reward popup auto-close: when a race earns a season, event, achievement or perk reward, the site opens a fullscreen card with a "Next Reward" button for each reward and a "Close" button on the last one. The script presses that primary button with a human pause until the card closes, so the popup does not block the next race; the "Equip ..." button is never pressed. A legacy takeover card is closed with its own close control (`rewardPopupButton` and `takeoverCloseButton` in `src/36-queue-policy.js`, `closeRewardPopup` in `src/30-profile.js`, wired in the queue tick and the frame heartbeat; `CONFIG.rewards.popup` turns it off).
+- Facebook login retired: Nitro Type retired Facebook sign-in on December 10, 2026. The auto re-login list now only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google (`LOGIN_PROVIDERS` and `SSO_LABEL` in `src/90-queue.js`).
+- In-game DQ card: the site's "Disqualified! You are already in a game." card (the account is in a race somewhere else) is now recognized as a DQ modal, so the bot leaves through the garage instead of waiting for the watchdog (`looksDisqualified` in `src/20-utils.js`).
+- Tests: `tests/unit/reward-popup.test.js` (5 checks), `tests/unit/sso-retired.test.js` (6 checks), `tests/unit/dq-in-game.test.js` (4 checks); the live login test now uses a current provider and checks the retired Facebook fallback, and the live harness checks the reward popup and the in-game DQ card.
+
 ## 8.41.0 — 2026-12-23
 
 - Daily-challenge win assist: while a pending daily challenge asks for wins (`wins`) or top-3 finishes (`placedRaces`), the race target moves to the account ceiling (hard cap minus two) so the race can place higher. The normal plan stays the floor, a no-nitro win challenge does not turn the boost on, and a tab without an account read stays at 0. The challenges header adds `· win boost` or `· top 3 boost`, the card note and tooltip name the challenge and the target, and `CONFIG.challenges.winAssist` turns it off (`winChallengeBoost` and `winBoostWpm` in `src/36-queue-policy.js`; `winChallengeBoostNow`, `winBoostTargetNow` and `racePlanBase` in `src/30-profile.js`; `paceCap` and the trim floor follow the boosted target).
