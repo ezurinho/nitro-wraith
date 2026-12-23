@@ -799,6 +799,7 @@
    * 11. MAIN LOOP
    * ========================================================================== */
   let lastAssetClickAt = 0;
+  let lastQualifyingClickAt = 0;
 
   function handleBlockingModal() {
     if (!document.body || hiddenBlocked()) return;
@@ -808,6 +809,21 @@
     // the text in the frame is looked at. This function is only called while waiting for the
     // app (non-race frame), so the body sweep falls right where it is needed.
     const frameText = text || (document.body ? document.body.innerText : '');
+
+    // Qualifying race for a new account: the race screen first asks to start
+    // the test race, and after it the summary card offers "Keep Racing".
+    const qualifying = qualifyingScreenKind(frameText);
+    if (qualifying) {
+      const now = Date.now();
+      if (now - lastQualifyingClickAt < CONFIG.queue.actionCooldownMs * 2) return;
+      lastQualifyingClickAt = now;
+      if (qualifying === 'start') {
+        if (clickByText(['start the race!'])) log('Qualifying race: pressing "Start the Race!".');
+      } else {
+        if (clickByText(['keep racing'])) log('Qualifying race result: pressing "Keep Racing".');
+      }
+      return;
+    }
 
     // The race server closed the connection. The notice brings its own output ("Go To Your
     // Garage"); that is taken and not "Try Again", because the game bundle connects that button
@@ -889,6 +905,9 @@
       log('Modal "Currently in a Race": retrying...');
     }
   }
+
+  window.__ntaDebug = window.__ntaDebug || {};
+  window.__ntaDebug.qualifyingScreen = () => handleBlockingModal();
 
   // It keeps the loop alive without sending keys while it is paused.
   async function waitWhilePaused() {
@@ -1559,7 +1578,7 @@
 
   function clickNextRace() {
     if (siteBlockedUntil() > Date.now()) return false;
-    if (clickByText(['race again', 'play again', 'next race'])) return true;
+    if (clickByText(['race again', 'play again', 'next race', 'keep racing'])) return true;
 
     // Without a button to press, there is the other path.
     pressNextRaceKey();

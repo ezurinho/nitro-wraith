@@ -10305,6 +10305,30 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && tabActionAtomic.calls === 1,
     tabActionAtomic);
 
+  // Qualifying race for a new account: the race screen asks to start the test
+  // race, and the script presses "Start the Race!" so the race can begin.
+  const qualifyingStart = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const d = w.__ntaDebug;
+    if (!d || !d.qualifyingScreen) return { has: false };
+    const panel = w.document.createElement('div');
+    panel.className = 'racePanel racePanel--qualifying';
+    panel.style.cssText = 'position:fixed;left:20px;top:20px;width:360px;height:180px;background:#111;z-index:99999;padding:12px';
+    panel.innerHTML = '<p>Let\\'s get a feel for your typing speed</p>'
+      + '<button class="btn btn--primary" id="qual-start" type="button" style="display:inline-block;padding:8px 12px">Start the Race!</button>';
+    w.document.body.appendChild(panel);
+    let clicks = 0;
+    panel.querySelector('#qual-start').addEventListener('click', () => { clicks += 1; panel.remove(); });
+    d.qualifyingScreen();
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+    const result = { has: true, clicks, removed: !panel.isConnected };
+    panel.remove();
+    return result;
+  })()`, true);
+  check('the qualifying race card presses Start the Race!',
+    qualifyingStart.has && qualifyingStart.clicks >= 1 && qualifyingStart.removed === true,
+    qualifyingStart);
+
   // Two REAL tabs from the same profile. The home guard chooses one copy per
   // window; localStorage lease chooses a tab. Only the one who has it
   // you can write, send stickers or open/claim; the other waits and relieves.
@@ -11395,8 +11419,45 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       await new Promise((resolve) => setTimeout(resolve, 2200));
       const mathResult = { x: mathX, play: mathPlay, removed: !math.isConnected };
       math.remove();
+
+      const friends = makeModal('<div class="modal--friends-race"><div class="modal-body pts pbxs modal--friends-race">'
+        + '<div class="modal--friends-race--settings">Friends Race</div>'
+        + '<div class="btn btn--fw btn--primary" id="friends-start" style="display:inline-block;padding:8px 12px">Start a Friends Race</div>'
+        + '<div class="btn btn--primary" id="friends-join" style="display:inline-block;padding:8px 12px">Join</div></div></div>', 'site-friends');
+      let friendsX = 0;
+      let friendsStart = 0;
+      let friendsJoin = 0;
+      friends.querySelector('#site-friends-x').addEventListener('click', () => { friendsX += 1; friends.remove(); });
+      friends.querySelector('#friends-start').addEventListener('click', () => { friendsStart += 1; });
+      friends.querySelector('#friends-join').addEventListener('click', () => { friendsJoin += 1; });
+      const savedArmed = sessionStorage.getItem('ntQueue:armedAt');
+      sessionStorage.removeItem('ntQueue:armedAt');
+      d.siteNotice();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const friendsStopped = !friends.isConnected;
+      sessionStorage.setItem('ntQueue:armedAt', JSON.stringify(Date.now()));
+      d.siteNotice();
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+      const friendsResult = {
+        x: friendsX, start: friendsStart, join: friendsJoin,
+        removed: !friends.isConnected, stopped: friendsStopped,
+      };
+      if (savedArmed === null) sessionStorage.removeItem('ntQueue:armedAt');
+      else sessionStorage.setItem('ntQueue:armedAt', savedArmed);
+      friends.remove();
+
+      const daily = makeModal('<div class="modal--ftue-daily-challenges"><div class="modal--ftue-daily-challenges--actions">'
+        + '<button class="btn btn--primary" id="daily-close" type="button" style="display:inline-block;padding:8px 12px">Close</button></div></div>', 'site-daily');
+      daily.querySelector('#site-daily-x').remove();
+      let dailyClose = 0;
+      daily.querySelector('#daily-close').addEventListener('click', () => { dailyClose += 1; daily.remove(); });
+      d.siteNotice();
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+      const dailyResult = { close: dailyClose, removed: !daily.isConnected };
+      daily.remove();
+
       if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(false);
-      return { hasHook: true, league: leagueResult, sale: saleResult, math: mathResult };
+      return { hasHook: true, league: leagueResult, sale: saleResult, math: mathResult, friends: friendsResult, daily: dailyResult };
     })()`, true);
 
     // Achievements live page: the real cards have no data ids and the claim
@@ -11577,6 +11638,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('the Nitro Math announcement card closes with its own X, never Play Now!',
     siteNotice.hasHook && siteNotice.math && siteNotice.math.x >= 1
       && siteNotice.math.play === 0 && siteNotice.math.removed === true,
+    siteNotice);
+  check('the Friends Race card closes with its own X, never Start or Join',
+    siteNotice.hasHook && siteNotice.friends && siteNotice.friends.stopped === false
+      && siteNotice.friends.x >= 1 && siteNotice.friends.start === 0
+      && siteNotice.friends.join === 0 && siteNotice.friends.removed === true,
+    siteNotice);
+  check('the Daily Challenges feature unlocked card closes with Close',
+    siteNotice.hasHook && siteNotice.daily && siteNotice.daily.close >= 1
+      && siteNotice.daily.removed === true,
     siteNotice);
   check('the live achievement cards scan by text key and the ready card clicks Claim Prize Now!',
     achievementsLive.hasHook && achievementsLive.scan.count === 4

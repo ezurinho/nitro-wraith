@@ -1,8 +1,9 @@
 'use strict';
 
 // Live edge cases: the site paints only the first three active Daily
-// Challenges, and the race page has error cards beyond the connection and
-// asset notices. The pure helpers live in 36-queue-policy.js and 20-utils.js.
+// Challenges, the race page has error cards beyond the connection and asset
+// notices, and a new account sees the qualifying race cards. The pure helpers
+// live in 36-queue-policy.js and 20-utils.js.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,7 +20,7 @@ const policy = loadFragment('36-queue-policy.js', [
   'winChallengeBoost',
   'sessionChallengeFloor',
 ]);
-const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError']);
+const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError', 'qualifyingScreenKind']);
 
 test('dailyChallengeActive keeps the first three live challenges and drops expired ones', () => {
   const now = 1798080000;
@@ -78,6 +79,18 @@ test('raceErrorKind names the live race error cards', () => {
   assert.equal(utils.looksLikeConnectionError('Connection Closed'), true);
 });
 
+test('qualifyingScreenKind names the new-account start and result cards', () => {
+  assert.equal(utils.qualifyingScreenKind("Let's get a feel for your typing speed Start the Race!"), 'start');
+  assert.equal(utils.qualifyingScreenKind('Let’s get a feel for your typing speed Start the Race!'), 'start');
+  assert.equal(utils.qualifyingScreenKind('Start the Race!'), 'start');
+  assert.equal(utils.qualifyingScreenKind('Start racing other players to earn: Keep Racing Go to Garage'), 'result');
+  assert.equal(utils.qualifyingScreenKind('Keep Racing'), '');
+  assert.equal(utils.qualifyingScreenKind('Keep racing and try and finish each daily challenge! Close'), '');
+  assert.equal(utils.qualifyingScreenKind('Race Again'), '');
+  assert.equal(utils.qualifyingScreenKind(''), '');
+  assert.equal(utils.qualifyingScreenKind(null), '');
+});
+
 test('the shipped code uses the active challenge window and the race error exits', () => {
   const built = source('nitro-wraith.user.js');
   const pkg = JSON.parse(source('package.json'));
@@ -90,10 +103,16 @@ test('the shipped code uses the active challenge window and the race error exits
   assert.match(built, new RegExp("const VERSION = '" + version + "';"));
   assert.match(built, /function dailyChallengeActive\(/);
   assert.match(built, /function raceErrorKind\(/);
+  assert.match(built, /function qualifyingScreenKind\(/);
   assert.match(challenges, /const active = dailyChallengeActive\(defs, now\);/);
   assert.match(challenges, /chAllCache = challengeEntries\(active, progress, types\);/);
   assert.match(challenges, /chCache = chAllCache;/);
   assert.match(session, /const raceError = raceErrorKind\(frameText\);/);
+  assert.match(session, /const qualifying = qualifyingScreenKind\(frameText\);/);
+  assert.match(session, /clickByText\(\['start the race!'\]\)/);
+  assert.match(session, /clickByText\(\['keep racing'\]\)/);
+  assert.match(session, /clickByText\(\['race again', 'play again', 'next race', 'keep racing'\]\)/);
+  assert.match(session, /window\.__ntaDebug\.qualifyingScreen = \(\) => handleBlockingModal\(\);/);
   assert.match(session, /notifyTopNeedLogin\(\);/);
   assert.match(session, /notifyTopNeedGarage\(raceError\);/);
   assert.match(queue, /const raceError = raceErrorKind\(modalBody\);/);

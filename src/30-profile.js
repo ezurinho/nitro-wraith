@@ -2468,10 +2468,27 @@
   let siteNoticeScanAt = 0;
   let siteNoticeClosedAt = 0;
 
+  // The queue writes `ntQueue:armedAt` while it is armed. The Friends Race
+  // card is opened by hand from the garage, so it is closed only while the
+  // queue is armed; a stopped bot leaves it for the user.
+  function queueArmedNow() {
+    try {
+      const raw = sessionStorage.getItem('ntQueue:armedAt');
+      const at = raw === null ? 0 : JSON.parse(raw);
+      return Number(at) > 0 && Date.now() - Number(at) < CONFIG.queue.armedTtlMs;
+    } catch {
+      return false;
+    }
+  }
+
+  window.__ntaDebug = window.__ntaDebug || {};
+  window.__ntaDebug.siteNotice = () => closeSiteNotice();
+
   // Site notice cards: league update, season and event announcements, season
-  // ending, feature unlocked and sale cards. They cover the page; the script
-  // presses their own close control and never a button that goes to the shop,
-  // the event or the leagues page.
+  // ending, feature unlocked, Daily Challenges, Friends Race and sale cards.
+  // They cover the page; the script presses their own close control and never
+  // a button that goes to the shop, the event, the leagues page or a friends
+  // race.
   function closeSiteNotice() {
     const cfg = CONFIG.sitePopups || {};
     if (cfg.close === false) return false;
@@ -2487,6 +2504,7 @@
       if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
       const pick = siteNoticePick(root);
       if (!pick) continue;
+      if (pick.kind === 'friends-race' && !queueArmedNow()) continue;
       const delayRange = Array.isArray(cfg.delayMs) ? cfg.delayMs : [350, 900];
       const delay = randInt(Number(delayRange[0]) || 350, Number(delayRange[1]) || 900);
       siteNoticeClosedAt = now;
