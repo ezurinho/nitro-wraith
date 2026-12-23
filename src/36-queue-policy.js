@@ -607,3 +607,41 @@
     }
     return null;
   }
+
+  // Daily Challenge Progress card: the site draws its action as a `div.btn`
+  // (`.daily-challenge-completed-notification--cta`) with "Claim Bonus XP" or
+  // "Continue", not a `<button>`. The helper returns the button to press, or
+  // null when the card has no usable action.
+  function challengePopupButton(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return null;
+    const attr = (item, name) => (item && typeof item.getAttribute === 'function' ? item.getAttribute(name) : null);
+    const candidates = Array.from(root.querySelectorAll('button, [role="button"], a, .btn, [class*="cta"]'))
+      .map((candidate) => {
+        if (!candidate) return null;
+        const rect = typeof candidate.getBoundingClientRect === 'function'
+          ? candidate.getBoundingClientRect()
+          : { width: 0, height: 0 };
+        if (!rect || rect.width < 8 || rect.height < 8) return null;
+        if (candidate.disabled === true || attr(candidate, 'aria-disabled') === 'true') return null;
+        const label = String(candidate.textContent || attr(candidate, 'aria-label') || '').trim();
+        // Collect wins: if the popup offers Collect and Continue, Collect is
+        // clicked. Closing with the generic button would leave the reward
+        // unclaimed.
+        const claim = /^(collect|claim)\b/i.test(label);
+        const close = /^(continue|ok|okay|close|next|nice|got it|awesome|great)\b/i.test(label);
+        if (!claim && !close) return null;
+        const cta = /daily-challenge-completed-notification--cta/.test(String(candidate.className || ''));
+        return { candidate, label, claim, score: (claim ? 2 : 1) + (cta ? 1 : 0) };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score);
+    return candidates[0] || null;
+  }
+
+  // Event car modal: while an event is on and the account is not driving an
+  // event car, "Race Now" opens this card instead of the race. It has no
+  // close button; "Race Without Event Car" closes it and opens the race.
+  function isEventCarModal(text) {
+    const t = String(text || '').toLowerCase();
+    return t.includes('event car') || t.includes('race without event car');
+  }

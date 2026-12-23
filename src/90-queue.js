@@ -1492,6 +1492,17 @@
         return true;
       }
 
+      // Event car modal: while an event is on and the account is not driving
+      // an event car, "Race Now" opens this card instead of the race. It has
+      // no close button; "Race Without Event Car" closes it and opens the
+      // race. "Go to the Shop" is never pressed.
+      if (isEventCarModal(modalBody)) {
+        const target = findButton((label) => label.includes('race without event car'));
+        if (target) queuePress('eventCar', target);
+        queueWhy('Event car modal: racing without an event car.');
+        return true;
+      }
+
       // Game notice when its files do not load. It used to go unrecognized:
       // the frame stayed dead and the only exit was for the watchdog to
       // reload the page after 4 minutes.
@@ -1799,6 +1810,8 @@
     // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.rewardPopup = () => closeRewardPopup();
+    window.__ntaDebug.challengePopup = () => closeChallengePopup();
+    window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);

@@ -2,17 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.42.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.42.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.43.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.43.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.42.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.42.0)** · 2026-12-23
+**[8.43.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.43.0)** · 2026-12-23
 
-- Reward popup auto-close: when a race earns a season, event, achievement or perk reward, the site opens a fullscreen card with a "Next Reward" button for each reward and a "Close" button on the last one. The script presses that primary button with a human pause until the card closes, so the popup does not block the next race; the "Equip ..." button is never pressed. A legacy takeover card is closed with its own close control (`rewardPopupButton` and `takeoverCloseButton` in `src/36-queue-policy.js`, `closeRewardPopup` in `src/30-profile.js`, wired in the queue tick and the frame heartbeat; `CONFIG.rewards.popup` turns it off).
-- Facebook login retired: Nitro Type retired Facebook sign-in on December 10, 2026. The auto re-login list now only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google (`LOGIN_PROVIDERS` and `SSO_LABEL` in `src/90-queue.js`).
-- In-game DQ card: the site's "Disqualified! You are already in a game." card (the account is in a race somewhere else) is now recognized as a DQ modal, so the bot leaves through the garage instead of waiting for the watchdog (`looksDisqualified` in `src/20-utils.js`).
-- Tests: `tests/unit/reward-popup.test.js` (5 checks), `tests/unit/sso-retired.test.js` (6 checks), `tests/unit/dq-in-game.test.js` (4 checks); the live login test now uses a current provider and checks the retired Facebook fallback, and the live harness checks the reward popup and the in-game DQ card.
+- Daily Challenge Progress card fix: the real site card draws its action as a `div.btn` (`.daily-challenge-completed-notification--cta`) with "Claim Bonus XP" or "Continue", not a `<button>`. The old scan only looked at buttons, so the card stayed open and blocked the next race. The new `challengePopupButton` helper in `src/36-queue-policy.js` also scans `.btn` and the CTA class, prefers a claim button over a close button, and skips disabled or tiny nodes; `closeChallengePopup` in `src/30-profile.js` uses it and now also matches the card's "finished" text.
+- Event car modal: while an event is on and the account is not driving an event car, "Race Now" opens a card that asks you to buy the event car. It has no close button, so the queue bounced and stopped. `isEventCarModal` in `src/36-queue-policy.js` recognizes the card and `handleModal` in `src/90-queue.js` presses "Race Without Event Car"; "Go to the Shop" is never pressed.
+- Tests: `tests/unit/challenge-popup.test.js` (5 checks) and `tests/unit/event-car-modal.test.js` (3 checks); the live harness checks the real Daily Challenge Progress card markup and the event car modal.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -60,6 +59,8 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Daily-challenge win assist: while a pending daily challenge asks for wins or top-3 finishes, the race target moves to the account ceiling; the challenges header says `· win boost` or `· top 3 boost`, the card note names the challenge and the target, and `CONFIG.challenges.winAssist` turns it off.
 - Daily-challenge session assist: while a pending session-races challenge needs more races than the session race limit, the effective limit is raised to the challenge goal; the card note, tooltip and limit row say so, and `CONFIG.challenges.sessionAssist` turns it off.
 - Reward popup auto-close: when a race earns a season, event, achievement or perk reward, the script presses the card's primary "Next Reward" button until the "Close" button shows, with a human pause between presses; the "Equip ..." button is never pressed, and `CONFIG.rewards.popup` turns it off.
+- Daily Challenge Progress card: the real card's "Claim Bonus XP" or "Continue" button is a `div.btn`, not a `<button>`; the script now presses it so the card closes and the bonus is claimed, and `CONFIG.challenges.enabled` turns it off.
+- Event car modal: when an event is on and the account is not driving an event car, "Race Now" opens a card with no close button; the script presses "Race Without Event Car" and never "Go to the Shop".
 - Facebook login retired: the auto re-login list only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google.
 - In-game DQ card: the "Disqualified! You are already in a game." card is recognized as a DQ modal and leaves through the garage instead of waiting for the watchdog.
 - Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.

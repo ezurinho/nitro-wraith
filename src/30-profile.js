@@ -2438,33 +2438,20 @@
 
       const text = (root.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 500);
       if (!/challenge/i.test(text)) continue;
-      if (!/(complete|completed|claim|collect|reward|earned)/i.test(text)) continue;
+      if (!/(complete|completed|claim|collect|reward|earned|finished)/i.test(text)) continue;
       // A DQ or session modal can contain "challenge" in secondary text;
       // closing it before clearDqModal sees it would be worse than leaving the
       // popup open one more beat.
       if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
 
-      const buttons = Array.from(root.querySelectorAll('button, [role="button"], a'))
-        .map((candidate) => {
-          const rect = candidate.getBoundingClientRect();
-          if (rect.width < 8 || rect.height < 8) return null;
-          if (candidate.disabled || candidate.getAttribute('aria-disabled') === 'true') return null;
-          const label = (candidate.textContent || candidate.getAttribute('aria-label') || '').trim();
-          // Collect wins: if the popup offers Collect and Continue, Collect is
-          // clicked. Closing with the generic button would leave the reward
-          // unclaimed.
-          const claim = /^(collect|claim)\b/i.test(label);
-          const close = /^(continue|ok|okay|close|next|nice|got it|awesome|great)\b/i.test(label);
-          if (!claim && !close) return null;
-          return { candidate, label, score: claim ? 2 : 1 };
-        })
-        .filter(Boolean)
-        .sort((a, b) => b.score - a.score);
-      const pick = buttons[0];
+      // The site's Daily Challenge Progress card draws its button as a
+      // `div.btn` (`.daily-challenge-completed-notification--cta`), not a
+      // `<button>`, so the shared helper scans `.btn` and the CTA class too.
+      const pick = challengePopupButton(root);
       if (!pick) continue;
 
       challengeClosedAt = Date.now();
-      log(pick.score === 2
+      log(pick.claim
         ? `Daily Challenge popup: claiming the reward (${pick.label}).`
         : `Daily Challenge popup: closing it (${pick.label}).`);
       const delay = randInt(CONFIG.challenges.clickDelayMs[0], CONFIG.challenges.clickDelayMs[1]);
