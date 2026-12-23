@@ -11095,7 +11095,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       const result = { hasHook: true, afterNext, equip, next, clicks: clicks.slice() };
       card.remove();
       return result;
-    })()`);
+    })()`, true);
 
     garageActive = await afkTab.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
