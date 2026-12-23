@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.46.0
+// @version      8.47.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -227,6 +227,12 @@ seconds), so reloads can never spam it; the panel reads the site's own
 `rewardCountdown` (inside localStorage `persist:nt`) so the countdown it shows is
 the garage's, not an estimate. The last eight claims are kept in
 localStorage too, so the panel's "box" row can say what fell and when (hover it).
+The live reward card says "You Earned $ 1,500!", "You Earned 1,500 XP!",
+"You Earned 2,500 Nitros!" or "You Earned <car name>"; the script reads that
+text for the panel's last-claim line, and the API path reads the same cash, XP,
+nitro and car rewards. The card opens in a loading state ("Your reward is
+being delivered"); the script waits for the reward before closing it, so a slow
+answer is not counted as a claim or left open.
 Turn it off with CONFIG.mysteryBox.enabled = false.
 
 Reward popup: when a race earns a season, event, achievement or perk reward,

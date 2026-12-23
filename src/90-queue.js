@@ -1845,6 +1845,7 @@
       // Same selectors as modalText: if the site migrates the modals to ARIA,
       // the session notice and the box cannot see different things.
       const seen = new Set();
+      const list = [];
       for (const modal of document.querySelectorAll('.modal, [role="dialog"], [role="alertdialog"]')) {
         if (seen.has(modal)) continue;
         seen.add(modal);
@@ -1852,12 +1853,19 @@
         // A closed modal can stay in the DOM (the garage reward
         // is born with display:none): it is not read or closed until it is visible.
         if (!isVisible(modal)) continue;
-        const text = normalize(modal.innerText);
+        const text = normalize(modal.innerText || modal.textContent);
         // An error, DQ or session modal is not the box: it used to be enough that
         // said "error" or "reward" and the wrong one was read (and closed).
         if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
-        if (/mystery|claim/i.test(text)) return modal;
-        if (/reward/i.test(text) && /box|collect|checked/i.test(text)) return modal;
+        list.push({ modal, text });
+      }
+      // The live garage modal carries the `modal--mysterybox` theme, including
+      // its loading card. Prefer it over a text match on another open card.
+      const themed = list.find((item) => /modal--mysterybox/.test(String(item.modal.className || '')));
+      if (themed) return themed.modal;
+      for (const item of list) {
+        if (/mystery|claim/i.test(item.text)) return item.modal;
+        if (/reward/i.test(item.text) && /box|collect|checked/i.test(item.text)) return item.modal;
       }
       return null;
     }
@@ -1871,6 +1879,7 @@
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
+    window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
     // Two calls in the same task: the test for one claim, not two presses.
@@ -1915,14 +1924,8 @@
 
     function boxRewardFromModal() {
       const modal = boxModal();
-      const text = modal ? normalize(modal.innerText) : '';
-      if (!text) return '';
-
-      const money = text.match(/\$[\d,]+/);
-      if (money) return money[0];
-      if (text.includes('nitro')) return 'nitros';
-      if (/car|vehicle/.test(text)) return 'car';
-      return '';
+      const text = modal ? normalize(modal.innerText || modal.textContent) : '';
+      return boxRewardFromText(text);
     }
 
     // localStorage on purpose, not the sessionStorage `store` above: the panel
@@ -2065,10 +2068,10 @@
         // The site answers with a reward modal: it is read and closed the way a
         // player would, a moment later, so the queue can go back to racing.
         const closeDelay = humanDelay(CONFIG.mysteryBox.closeDelayMs);
-        boxTimer = later(() => {
+        const finish = (triesLeft) => {
           boxTimer = null;
           const modal = boxModal();
-          const text = modal ? normalize(modal.textContent) : '';
+          const text = modal ? normalize(modal.innerText || modal.textContent) : '';
 
           if (!modal) {
             const wait = CONFIG.mysteryBox.retryAfterErrorMs;
@@ -2081,6 +2084,26 @@
               reason: 'modal: none after clicking Claim Now!',
             });
             storeNotice('Mystery Box: no answer from the site; trying later.');
+            return;
+          }
+
+          // The live modal opens in a loading state before the reward paints.
+          // Wait for the reward instead of counting the loading card as a claim.
+          if (boxModalLoading(text)) {
+            if (triesLeft > 0) {
+              boxTimer = later(() => finish(triesLeft - 1), 900);
+              return;
+            }
+            const wait = CONFIG.mysteryBox.retryAfterErrorMs;
+            boxSchedule(wait);
+            boxStore.set(BOX_FAIL, Date.now());
+            setBoxForce(false);
+            boxAttempt({
+              via: 'click', status: null, reward: null, next: null,
+              scheduledAt: Date.now() + wait,
+              reason: 'modal: reward still loading',
+            });
+            storeNotice('Mystery Box: the reward is still loading; trying later.');
             return;
           }
 
@@ -2132,7 +2155,8 @@
             detail: entry.text,
           });
           storeNotice(`Mystery Box: ${entry.text}.`);
-        }, closeDelay);
+        };
+        boxTimer = later(() => finish(8), closeDelay);
       }, delay);
     }
 

@@ -243,9 +243,43 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     if (!reward) return 'reward received';
     const value = readableNumber(reward.value);
     if (reward.type === 'money') return value === null ? 'money reward' : `$${value.toLocaleString()}`;
+    if (reward.type === 'experience') return value === null ? 'XP reward' : `${value.toLocaleString()} XP`;
     if (reward.type === 'nitros') return value === null ? 'nitros reward' : `${value.toLocaleString()} nitros`;
     if (reward.type === 'car') return value === null ? 'car reward' : `car #${reward.value}`;
     return String(reward.type || 'reward received');
+  }
+
+  // Reads the reward from the live Mystery Box modal text. The live modal says
+  // "You Earned $ 1,500!" (with a space after the dollar sign), "You Earned
+  // 1,500 XP!", "You Earned 2,500 Nitros!" or "You Earned <car name>". The old
+  // parser missed the space and the XP and car forms, so the panel log said
+  // "claimed" instead of the reward.
+  function boxRewardFromText(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    const money = t.match(/\$\s*([\d,]+)/);
+    if (money) return `$${money[1]}`;
+    const xp = t.match(/([\d,]+)\s*XP\b/i);
+    if (xp) return `${xp[1]} XP`;
+    const nitros = t.match(/([\d,]+)\s*Nitros?\b/i);
+    if (nitros) return `${nitros[1]} nitros`;
+    if (/check back tomorrow|mystery reward/i.test(t)) {
+      const earned = t.match(/You Earned\s+(.+?)(?:!|Check back|$)/i);
+      if (earned) {
+        const name = earned[1].trim();
+        if (name && !/^(a\s+)?reward$/i.test(name)) return name;
+      }
+    }
+    if (/\bnitros\b/i.test(t)) return 'nitros';
+    if (/\bcar\b|\bvehicle\b/i.test(t)) return 'car';
+    return '';
+  }
+
+  // The live Mystery Box modal opens in a loading state ("Your reward is being
+  // delivered") before the reward paints. The click flow waits for the reward
+  // instead of counting the loading card as a claim.
+  function boxModalLoading(text) {
+    return /being delivered|ready in a moment/i.test(String(text || ''));
   }
 
   function shortWait(ms) {
