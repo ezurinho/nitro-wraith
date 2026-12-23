@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.49.0
+// @version      8.50.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -291,6 +291,11 @@ Qualifying race: a new account first sees "Let's get a feel for your typing
 speed" with a "Start the Race!" button, and after the race a summary card with
 "Keep Racing". The script presses those two buttons so a new account can start
 racing without a manual step.
+
+Cash gift card: when a friend sends cash, the garage or profile shows a
+"You've Got Cash" card with a "Claim Your Gift" button. The script presses that
+button with a human pause so the card does not cover the garage, and the
+Mystery Box reader ignores the card. Turn it off with CONFIG.gifts.claim = false.
 
 Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too
 Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies

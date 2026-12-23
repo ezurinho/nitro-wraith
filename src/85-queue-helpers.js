@@ -270,6 +270,7 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return '';
     if (/problem claiming|already checked|there was an error/i.test(t)) return '';
+    if (/claim your gift|a gift of:/i.test(t)) return '';
     const money = t.match(/\$\s*([\d,]+)/);
     if (money) return `$${money[1]}`;
     const xp = t.match(/([\d,]+)\s*XP\b/i);

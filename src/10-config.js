@@ -104,6 +104,13 @@
       popupScanMs: 1000,           // scan throttle
     },
 
+    // Cash gifts from friends: the garage or profile shows a "You've Got Cash"
+    // card with a "Claim Your Gift" button. The script presses that button so
+    // the card does not cover the garage. Turn it off with claim: false.
+    gifts: {
+      claim: true,
+    },
+
     // Site notice cards: league update, season and event announcements,
     // season ending, feature unlocked and sale cards. They cover the garage
     // and some have a button that goes to the shop, the event or the leagues
@@ -455,7 +462,7 @@
 
   };
 
-  const VERSION = '8.49.0';
+  const VERSION = '8.50.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

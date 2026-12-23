@@ -9784,6 +9784,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       carMissing: d.boxCarName ? d.boxCarName(99, cars) : null,
       problem: d.boxRewardFromText('There was a problem claiming your mystery box! Please try logging out and back in.'),
       duplicate: d.boxRewardFromText('You already checked your Mystery Box!'),
+      gift: d.boxRewardFromText("You've Got Cash From: Travis A gift of: $15,000 Claim Your Gift"),
     };
   })()`);
   check('the mystery box reward text reads the live modal money, XP, nitros and car',
@@ -9793,8 +9794,31 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     boxReward);
   check('the mystery box car id reads the bootstrap name and error cards stay empty',
     boxReward.carName === 'Xmaxx Cruiser' && boxReward.carMissing === ''
-      && boxReward.problem === '' && boxReward.duplicate === '',
+      && boxReward.problem === '' && boxReward.duplicate === '' && boxReward.gift === '',
     boxReward);
+
+  // A friend can send cash: the garage or profile shows a "You've Got Cash"
+  // card with a "Claim Your Gift" button. The card is not a Mystery Box and
+  // the script claims it with its own button.
+  const cashGift = await cdp.evaluate(`(() => {
+    const el = document.createElement('div');
+    el.className = 'modal is-active';
+    el.style.cssText = 'position:fixed;left:10px;top:10px;width:360px;height:160px;background:#111;z-index:99999';
+    el.innerHTML = '<div class="modal-body" id="modal-sendcash"><div>You\\'ve Got Cash</div><div>From: Travis</div><div>A gift of: $15,000</div><button type="button" id="gift-claim">Claim Your Gift</button></div>';
+    document.body.appendChild(el);
+    let clicks = 0;
+    el.querySelector('#gift-claim').addEventListener('click', () => { clicks += 1; el.remove(); });
+    const d = window.__ntaDebug;
+    const box = d && d.boxModal ? d.boxModal() : 'no-hook';
+    const handled = d && d.cashGift ? d.cashGift() : false;
+    const out = { hasHook: Boolean(d && d.cashGift), box: box === null, handled, clicks, removed: !el.isConnected };
+    el.remove();
+    return out;
+  })()`);
+  check('the cash gift card is claimed and is not read as a Mystery Box',
+    cashGift.hasHook && cashGift.box && cashGift.handled === true
+      && cashGift.clicks === 1 && cashGift.removed === true,
+    cashGift);
 
   // The "Communications Error / Connection Closed" warning hides the app and leaves the
   // keys without effect. You have to recognize yourself and exit the game

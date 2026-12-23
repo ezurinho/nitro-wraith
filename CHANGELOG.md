@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.50.0 — 2026-12-23
+
+- Cash gift card: when a friend sends cash, the garage or profile shows a "You've Got Cash" card with a "Claim Your Gift" button. New pure `cashGiftModal` in `src/20-utils.js` names the card; `handleModal` in `src/90-queue.js` presses "Claim Your Gift" with the queue cooldown, and `CONFIG.gifts.claim` turns it off. The Mystery Box reader (`boxModal`) and `boxRewardFromText` now ignore the gift card, so a gift is never counted as a box claim or read as a box reward.
+- Tests: `tests/unit/live-edge.test.js` adds the cash gift helper and shipped wiring checks; `tests/unit/box-reward.test.js` checks the gift text is not a box reward; the live harness checks the gift card is claimed and is not picked as a Mystery Box.
+
 ## 8.49.0 — 2026-12-23
 
 - Friends Race card: the garage "Friends Race" button opens a card with host and join tabs. It covers the garage and its buttons start or join a friends race. `siteNoticeKind` in `src/36-queue-policy.js` now names it `friends-race`; `closeSiteNotice` in `src/30-profile.js` closes it with its own X only while the queue is armed (`queueArmedNow` reads `ntQueue:armedAt`) and never presses "Start a Friends Race", "Invite & Race" or "Join". A stopped bot leaves the card open for the user.

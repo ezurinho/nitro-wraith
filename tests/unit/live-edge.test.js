@@ -20,7 +20,7 @@ const policy = loadFragment('36-queue-policy.js', [
   'winChallengeBoost',
   'sessionChallengeFloor',
 ]);
-const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError', 'qualifyingScreenKind']);
+const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError', 'qualifyingScreenKind', 'cashGiftModal']);
 
 test('dailyChallengeActive keeps the first three live challenges and drops expired ones', () => {
   const now = 1798080000;
@@ -91,6 +91,16 @@ test('qualifyingScreenKind names the new-account start and result cards', () => 
   assert.equal(utils.qualifyingScreenKind(null), '');
 });
 
+test('cashGiftModal names the cash gift card and not the Mystery Box', () => {
+  assert.equal(utils.cashGiftModal("You've Got Cash From: Travis A gift of: $15,000 Claim Your Gift"), true);
+  assert.equal(utils.cashGiftModal('You’ve Got Cash From: Travis A gift of: $15,000 Claim Your Gift'), true);
+  assert.equal(utils.cashGiftModal('Claim Your Gift'), true);
+  assert.equal(utils.cashGiftModal('Daily Reward You Earned $ 1,500! Check back tomorrow for your next Mystery Reward! Close'), false);
+  assert.equal(utils.cashGiftModal('Mystery Box opened! You earned 750 cash. Claim'), false);
+  assert.equal(utils.cashGiftModal(''), false);
+  assert.equal(utils.cashGiftModal(null), false);
+});
+
 test('the shipped code uses the active challenge window and the race error exits', () => {
   const built = source('nitro-wraith.user.js');
   const pkg = JSON.parse(source('package.json'));
@@ -104,6 +114,7 @@ test('the shipped code uses the active challenge window and the race error exits
   assert.match(built, /function dailyChallengeActive\(/);
   assert.match(built, /function raceErrorKind\(/);
   assert.match(built, /function qualifyingScreenKind\(/);
+  assert.match(built, /function cashGiftModal\(/);
   assert.match(challenges, /const active = dailyChallengeActive\(defs, now\);/);
   assert.match(challenges, /chAllCache = challengeEntries\(active, progress, types\);/);
   assert.match(challenges, /chCache = chAllCache;/);
@@ -116,6 +127,10 @@ test('the shipped code uses the active challenge window and the race error exits
   assert.match(session, /notifyTopNeedLogin\(\);/);
   assert.match(session, /notifyTopNeedGarage\(raceError\);/);
   assert.match(queue, /const raceError = raceErrorKind\(modalBody\);/);
+  assert.match(queue, /if \(cashGiftModal\(modalBody\)\) \{/);
+  assert.match(queue, /findButton\(\(label\) => label === 'claim your gift'\)/);
+  assert.match(queue, /if \(cashGiftModal\(text\)\) continue;/);
+  assert.match(queue, /window\.__ntaDebug\.cashGift = \(\) => handleModal\(modalText\(\)\);/);
   assert.match(queue, /markStopped\('cookies required; queue stopped', STOP_HOLD_MAX\);/);
   for (const key of ['test', 'test:unit']) {
     assert.ok(String(pkg.scripts[key]).includes('tests/unit/live-edge.test.js'), key);
