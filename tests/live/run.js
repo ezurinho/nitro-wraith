@@ -11075,6 +11075,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   let garageActive = { hasRow: false };
   let rewardPopup = { hasHook: false };
   let eventCarModal = { hasHook: false };
+  let siteNotice = { hasHook: false };
   try {
     afkTab = await openTab(devtoolsPort, new URL('/garage/', appUrl).href);
     await waitFor(async () => {
@@ -11154,6 +11155,52 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       return result;
     })()`, true);
 
+    // Site notice cards: the league update card and the gold sale card cover
+    // the garage; the script presses their own X close control and never the
+    // button that goes to the leagues page or the shop.
+    siteNotice = await afkTab.evaluate(`(async () => {
+      const d = window.__ntaDebug;
+      if (!d || !d.siteNotice) return { hasHook: false };
+      function makeModal(inner, id) {
+        const modal = document.createElement('div');
+        modal.className = 'modal is-active modal--a modal--s';
+        modal.id = id;
+        modal.style.cssText = 'position:fixed;left:20px;top:20px;width:420px;height:240px;background:#111;z-index:99999;padding:16px';
+        modal.innerHTML = '<div class="modal-container">'
+          + '<button class="modal-close" id="' + id + '-x" type="button" style="display:inline-block;padding:6px 10px">X</button>'
+          + inner + '</div>';
+        document.body.appendChild(modal);
+        return modal;
+      }
+      const league = makeModal('<div class="modal--league-update"><div class="modal-body">League Update You have been promoted to Gold League</div>'
+        + '<div class="actions"><div class="btn btn--tertiary" id="league-ok" style="display:inline-block;padding:8px 12px">OK</div>'
+        + '<div class="btn btn--secondary" id="league-go" style="display:inline-block;padding:8px 12px">Go to Leagues</div></div></div>', 'site-league');
+      let leagueX = 0;
+      let leagueOk = 0;
+      let leagueGo = 0;
+      league.querySelector('#site-league-x').addEventListener('click', () => { leagueX += 1; league.remove(); });
+      league.querySelector('#league-ok').addEventListener('click', () => { leagueOk += 1; });
+      league.querySelector('#league-go').addEventListener('click', () => { leagueGo += 1; });
+      if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(true);
+      d.siteNotice();
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+      const leagueResult = { x: leagueX, ok: leagueOk, go: leagueGo, removed: !league.isConnected };
+      league.remove();
+
+      const sale = makeModal('<div class="modal--gold-sale"><div class="modal-body">NITRO GOLD HOLIDAY SALE Unlock Nitro Gold</div>'
+        + '<button class="btn btn--fw btn--gold btn--xl" id="sale-buy" type="button" style="display:inline-block;padding:8px 12px">Unlock Nitro Gold</button></div>', 'site-sale');
+      let saleX = 0;
+      let saleBuy = 0;
+      sale.querySelector('#site-sale-x').addEventListener('click', () => { saleX += 1; sale.remove(); });
+      sale.querySelector('#sale-buy').addEventListener('click', () => { saleBuy += 1; });
+      d.siteNotice();
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+      const saleResult = { x: saleX, buy: saleBuy, removed: !sale.isConnected };
+      sale.remove();
+      if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(false);
+      return { hasHook: true, league: leagueResult, sale: saleResult };
+    })()`, true);
+
     garageActive = await afkTab.evaluate(`(() => {
       const host = document.getElementById('nt-queue-panel');
       const root = host && host.shadowRoot;
@@ -11223,6 +11270,15 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     eventCarModal.hasHook && eventCarModal.race >= 1 && eventCarModal.shop === 0
       && eventCarModal.removed === true,
     eventCarModal);
+  check('the league update card closes with its own X, never Go to Leagues',
+    siteNotice.hasHook && siteNotice.league && siteNotice.league.x >= 1
+      && siteNotice.league.ok === 0 && siteNotice.league.go === 0
+      && siteNotice.league.removed === true,
+    siteNotice);
+  check('the gold sale card closes with its own X, never Unlock Nitro Gold',
+    siteNotice.hasHook && siteNotice.sale && siteNotice.sale.x >= 1
+      && siteNotice.sale.buy === 0 && siteNotice.sale.removed === true,
+    siteNotice);
 
   // Read-only social panel. A new tab is opened and the
   // userscript there: mount the panel on /friends and /team should not arm the queue.

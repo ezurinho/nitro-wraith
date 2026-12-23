@@ -645,3 +645,69 @@
     const t = String(text || '').toLowerCase();
     return t.includes('event car') || t.includes('race without event car');
   }
+
+  // Site notice cards: the league update card, the season and event
+  // announcements, the season ending card, the "feature unlocked" cards and
+  // the sale cards. They cover the garage and some have a button that goes to
+  // the shop, the event or the leagues page. `siteNoticeKind` names the card
+  // from the live classes or from its text; cards handled by another path
+  // return null.
+  function siteNoticeKind(root) {
+    if (!root) return null;
+    const className = String(root.className || '');
+    const html = typeof root.innerHTML === 'string' ? root.innerHTML : '';
+    const text = String(root.textContent || '').replace(/\s+/g, ' ').trim();
+    const t = text.toLowerCase();
+    if (/events--rewards|takeoverTemp/.test(className)) return null;
+    if (/(event car|race without event car|disqualif|logout warning|session will expire|currently in a race|validated!\s*play on|mystery box|lootbox|problem claiming)/i.test(t)) return null;
+    const classes = `${className} ${html}`;
+    if (/modal--(league-update|tournament-status)/.test(classes)) return 'league';
+    if (/modal--season-ending-announcement/.test(classes)) return 'season-ending';
+    if (/modal--season-announcement/.test(classes)) return 'season';
+    if (/modal--event-announcement/.test(classes)) return 'event';
+    if (/modal--ftue-season-content/.test(classes)) return 'season-ftue';
+    if (/modal--(gold-sale|limited-time-sale|bundle-offer|gift-subscription)/.test(classes)) return 'sale';
+    if (/icon-classroom-message/.test(classes)) return 'class-message';
+    if (/league update|been promoted|been demoted|maintained your position|welcome to the .* league/i.test(t)) return 'league';
+    if (/don't lose your gold rewards|upgrade to keep/i.test(t)) return 'season-ending';
+    if (/is going on now!|join the .* event!/i.test(t)) return 'event';
+    if (/feature unlocked/i.test(t) && /season content|season reward|next season/i.test(t)) return 'season-ftue';
+    if (/nitro gold holiday sale|get nitro gold up to|sale ends|unlock nitro gold|upgrade to gold!|renew your membership|get gold for a friend|start enjoying nitro gold/i.test(t)) return 'sale';
+    if (/message from .*teacher|classroom message/i.test(t)) return 'class-message';
+    return null;
+  }
+
+  // Safe close control of a site notice card: the X the site paints on its
+  // modals first, then a button whose whole label is a dismiss word. A link
+  // to another page, a purchase button or a navigation button is never used.
+  function siteNoticeCloseButton(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return null;
+    const attr = (item, name) => (item && typeof item.getAttribute === 'function' ? item.getAttribute(name) : null);
+    const usable = (item) => {
+      if (!item) return false;
+      if (item.disabled === true || attr(item, 'aria-disabled') === 'true') return false;
+      const rect = typeof item.getBoundingClientRect === 'function'
+        ? item.getBoundingClientRect()
+        : { width: 0, height: 0 };
+      if (!rect || rect.width < 8 || rect.height < 8) return false;
+      const href = attr(item, 'href');
+      if (href && !/^(#|javascript:)/i.test(String(href).trim())) return false;
+      return true;
+    };
+    const xSelectors = 'button.modal-close, button[aria-label="Close"], [data-testid="close"]';
+    const closeX = Array.from(root.querySelectorAll(xSelectors)).find(usable);
+    if (closeX) return { button: closeX, label: 'Close', kind: 'x' };
+    const safe = /^(close|ok|okay|got it|dismiss|great!?|incredible!?|amazing!?|let['’]s go!?|start enjoying nitro gold!?)$/i;
+    const buttons = Array.from(root.querySelectorAll('button, .btn, [role="button"], a')).filter(usable);
+    const pick = buttons.find((item) => safe.test(String(item.textContent || attr(item, 'aria-label') || '').trim()));
+    if (!pick) return null;
+    return { button: pick, label: String(pick.textContent || attr(pick, 'aria-label') || '').trim(), kind: 'text' };
+  }
+
+  function siteNoticePick(root) {
+    const kind = siteNoticeKind(root);
+    if (!kind) return null;
+    const pick = siteNoticeCloseButton(root);
+    if (!pick) return null;
+    return { ...pick, kind };
+  }

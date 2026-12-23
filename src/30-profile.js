@@ -2465,6 +2465,40 @@
     return false;
   }
 
+  let siteNoticeScanAt = 0;
+  let siteNoticeClosedAt = 0;
+
+  // Site notice cards: league update, season and event announcements, season
+  // ending, feature unlocked and sale cards. They cover the page; the script
+  // presses their own close control and never a button that goes to the shop,
+  // the event or the leagues page.
+  function closeSiteNotice() {
+    const cfg = CONFIG.sitePopups || {};
+    if (cfg.close === false) return false;
+    if (!document.body) return false;
+    if (typerIsTyping()) return false;
+    const now = Date.now();
+    if (now - siteNoticeClosedAt < (Number(cfg.cooldownMs) || 1200)) return false;
+    if (now - siteNoticeScanAt < (Number(cfg.scanMs) || 700)) return false;
+    siteNoticeScanAt = now;
+    for (const root of Array.from(document.querySelectorAll('.modal.is-active'))) {
+      if (!root || !isVisible(root)) continue;
+      if (root.classList && root.classList.contains('is-preload')) continue;
+      if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
+      const pick = siteNoticePick(root);
+      if (!pick) continue;
+      const delayRange = Array.isArray(cfg.delayMs) ? cfg.delayMs : [350, 900];
+      const delay = randInt(Number(delayRange[0]) || 350, Number(delayRange[1]) || 900);
+      siteNoticeClosedAt = now;
+      log(`Site card: closing it (${pick.label}).`);
+      preciseSleep(delay).then(() => {
+        try { pick.button.click(); } catch { /* card repaints */ }
+      });
+      return true;
+    }
+    return false;
+  }
+
   let rewardScanAt = 0;
   let rewardClosedAt = 0;
 

@@ -1812,6 +1812,7 @@
     window.__ntaDebug.rewardPopup = () => closeRewardPopup();
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
+    window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);
@@ -5276,6 +5277,11 @@
       // Daily Mystery Box: handled before anything else so a claim and a "Race
       // Now" never land in the same tick.
       if (await handleMysteryBox()) return;
+
+      // Site notice cards (league update, season and event announcements,
+      // season ending, feature unlocked and sale cards): close them with
+      // their own close control so they do not cover the garage.
+      if (closeSiteNotice()) return;
 
       // Achievements rewards: only where the list lives (or the site put a
       // list on the page). One look per heartbeat; the pauses live in storage.

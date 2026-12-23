@@ -157,6 +157,7 @@
       heart('captcha', () => clickCaptchaContinue(document));
       heart('reward', closeRewardPopup);
       heart('challenge', closeChallengePopup);
+      heart('siteModal', closeSiteNotice);
       heart('calibration', () => maybeCalibrate());
 
     }, 500);
