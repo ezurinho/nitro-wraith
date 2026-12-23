@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.51.0 — 2026-12-23
+
+- Cash gift card title: the live card can paint "You've Got Cash" before the amount and the "Claim Your Gift" button are there. `cashGiftModal` in `src/20-utils.js` now names the card from the title alone, and `boxRewardFromText` in `src/85-queue-helpers.js` ignores the title text so it is never read as a Mystery Box reward.
+- Cash gift API fallback: the site only asks for pending gifts when the profile mounts, so a long race session can leave a gift waiting. While a race is live and no gift card is on screen, the queue calls the same `POST /api/v2/players/receive-cash` endpoint the site calls on the profile, at most once per `CONFIG.gifts.apiCheckMs` (5 min). New `cashGiftSummary` names the amount and sender in the panel notice; `CONFIG.gifts.apiFallback` turns it off, and `window.__ntaDebug.cashGiftApi` is the test hook.
+- Tests: `tests/unit/live-edge.test.js` adds the title-only card, the summary helper and the shipped wiring checks; `tests/unit/box-reward.test.js` checks the title text is not a box reward; the live harness checks the title-only card and the API fallback.
+
 ## 8.50.0 — 2026-12-23
 
 - Cash gift card: when a friend sends cash, the garage or profile shows a "You've Got Cash" card with a "Claim Your Gift" button. New pure `cashGiftModal` in `src/20-utils.js` names the card; `handleModal` in `src/90-queue.js` presses "Claim Your Gift" with the queue cooldown, and `CONFIG.gifts.claim` turns it off. The Mystery Box reader (`boxModal`) and `boxRewardFromText` now ignore the gift card, so a gift is never counted as a box claim or read as a box reward.

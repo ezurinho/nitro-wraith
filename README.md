@@ -2,15 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.50.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.50.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.51.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.51.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.50.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.50.0)** · 2026-12-23
+**[8.51.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.51.0)** · 2026-12-23
 
-- Cash gift card: when a friend sends cash, the garage or profile shows a "You've Got Cash" card with a "Claim Your Gift" button. New pure `cashGiftModal` in `src/20-utils.js` names the card; `handleModal` in `src/90-queue.js` presses "Claim Your Gift" with the queue cooldown, and `CONFIG.gifts.claim` turns it off. The Mystery Box reader (`boxModal`) and `boxRewardFromText` now ignore the gift card, so a gift is never counted as a box claim or read as a box reward.
-- Tests: `tests/unit/live-edge.test.js` adds the cash gift helper and shipped wiring checks; `tests/unit/box-reward.test.js` checks the gift text is not a box reward; the live harness checks the gift card is claimed and is not picked as a Mystery Box.
+- Cash gift card title: the live card can paint "You've Got Cash" before the amount and the "Claim Your Gift" button are there. `cashGiftModal` in `src/20-utils.js` now names the card from the title alone, and `boxRewardFromText` in `src/85-queue-helpers.js` ignores the title text so it is never read as a Mystery Box reward.
+- Cash gift API fallback: the site only asks for pending gifts when the profile mounts, so a long race session can leave a gift waiting. While a race is live and no gift card is on screen, the queue calls the same `POST /api/v2/players/receive-cash` endpoint the site calls on the profile, at most once per `CONFIG.gifts.apiCheckMs` (5 min). New `cashGiftSummary` names the amount and sender in the panel notice; `CONFIG.gifts.apiFallback` turns it off, and `window.__ntaDebug.cashGiftApi` is the test hook.
+- Tests: `tests/unit/live-edge.test.js` adds the title-only card, the summary helper and the shipped wiring checks; `tests/unit/box-reward.test.js` checks the title text is not a box reward; the live harness checks the title-only card and the API fallback.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -68,6 +69,7 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Friends Race card: the garage "Friends Race" card is closed with its own X only while the queue is armed; "Start a Friends Race", "Invite & Race" and "Join" are never pressed, and a stopped bot leaves the card open for you.
 - Qualifying race: a new account's "Start the Race!" card and the "Keep Racing" summary card are pressed for you, so the first race does not need a manual step.
 - Cash gift card: when a friend sends cash, the "You've Got Cash" card is claimed with its own "Claim Your Gift" button, and the Mystery Box reader ignores it; `CONFIG.gifts.claim` turns the claim off.
+- Cash gift API fallback: while the bot is racing and no gift card is on screen, it calls the same `POST /api/v2/players/receive-cash` endpoint the site calls on the profile, so a gift from a friend is claimed during a long race session; the panel notice names the amount and sender, and `CONFIG.gifts.apiFallback` turns it off.
 - Facebook login retired: the auto re-login list only offers Google, ClassLink and Clever, and a saved `facebook` choice falls back to Google.
 - In-game DQ card: the "Disqualified! You are already in a game." card is recognized as a DQ modal and leaves through the garage instead of waiting for the watchdog.
 - Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.

@@ -110,6 +110,9 @@ ceiling) and custom
 - Mystery Box, daily challenges, stickers, and the season card are read from the
   game's own persisted state where possible. When stickers are enabled, one is
   sent in every race; if the chat is not mounted yet, the next tick retries.
+- Cash gifts from friends are claimed from the card when it is on screen. While
+  a race is live, the script asks the same `receive-cash` endpoint the profile
+  uses, at most once every 5 minutes, so a gift does not wait for the garage.
 
 ## Friends and Team
 

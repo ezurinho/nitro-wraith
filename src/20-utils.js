@@ -702,12 +702,32 @@
 
   // Cash gift card: a friend sends cash and the garage or profile shows a
   // "You've Got Cash" card with a "Claim Your Gift" button. The card is not a
-  // Mystery Box and must not be read as one.
+  // Mystery Box and must not be read as one. The title alone is enough: the
+  // card can paint before the amount and the button are there.
   function cashGiftModal(text) {
     const t = normalize(text);
     if (!t) return false;
     if (t.includes('claim your gift')) return true;
-    return (t.includes("you've got cash") || t.includes('you’ve got cash')) && t.includes('a gift of:');
+    return t.includes("you've got cash") || t.includes('you’ve got cash');
+  }
+
+  // Short line for the panel notice when the racing API claims one or more
+  // cash gifts. The site returns the gifts as an array with amount and name.
+  function cashGiftSummary(gifts) {
+    const list = Array.isArray(gifts) ? gifts.filter((gift) => gift && typeof gift === 'object') : [];
+    if (!list.length) return '';
+    const amountOf = (gift) => Math.max(0, Math.round(Number(gift.amount) || 0));
+    const first = list[0];
+    const firstAmount = amountOf(first);
+    const name = String(first.displayName || first.username || '').trim();
+    if (list.length === 1) {
+      const cash = firstAmount > 0 ? `$${firstAmount.toLocaleString('en-US')}` : 'cash';
+      return name ? `${cash} from ${name}` : cash;
+    }
+    const total = list.reduce((sum, gift) => sum + amountOf(gift), 0);
+    return total > 0
+      ? `${list.length} gifts ($${total.toLocaleString('en-US')})`
+      : `${list.length} gifts`;
   }
 
   // Race progress as a percentage, already bounded: the React index can advance

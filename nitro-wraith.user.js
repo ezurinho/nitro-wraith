@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.50.0
+// @version      8.51.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -679,9 +679,15 @@ All of this only aims at believable statistics. It is your call and your risk.
 
     // Cash gifts from friends: the garage or profile shows a "You've Got Cash"
     // card with a "Claim Your Gift" button. The script presses that button so
-    // the card does not cover the garage. Turn it off with claim: false.
+    // the card does not cover the garage. While racing there is no card, so the
+    // same endpoint the site calls on the profile is used instead. Turn the
+    // card claim off with claim: false, and the racing API with apiFallback: false.
     gifts: {
       claim: true,
+      apiFallback: true,
+      apiCheckMs: 300000,       // no gift: look again in 5 min
+      apiRetryMs: 120000,       // failed request: try again in 2 min
+      apiTimeoutMs: 10000,
     },
 
     // Site notice cards: league update, season and event announcements,
@@ -1035,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.50.0';
+  const VERSION = '8.51.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -3306,12 +3312,32 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   // Cash gift card: a friend sends cash and the garage or profile shows a
   // "You've Got Cash" card with a "Claim Your Gift" button. The card is not a
-  // Mystery Box and must not be read as one.
+  // Mystery Box and must not be read as one. The title alone is enough: the
+  // card can paint before the amount and the button are there.
   function cashGiftModal(text) {
     const t = normalize(text);
     if (!t) return false;
     if (t.includes('claim your gift')) return true;
-    return (t.includes("you've got cash") || t.includes('you’ve got cash')) && t.includes('a gift of:');
+    return t.includes("you've got cash") || t.includes('you’ve got cash');
+  }
+
+  // Short line for the panel notice when the racing API claims one or more
+  // cash gifts. The site returns the gifts as an array with amount and name.
+  function cashGiftSummary(gifts) {
+    const list = Array.isArray(gifts) ? gifts.filter((gift) => gift && typeof gift === 'object') : [];
+    if (!list.length) return '';
+    const amountOf = (gift) => Math.max(0, Math.round(Number(gift.amount) || 0));
+    const first = list[0];
+    const firstAmount = amountOf(first);
+    const name = String(first.displayName || first.username || '').trim();
+    if (list.length === 1) {
+      const cash = firstAmount > 0 ? `$${firstAmount.toLocaleString('en-US')}` : 'cash';
+      return name ? `${cash} from ${name}` : cash;
+    }
+    const total = list.reduce((sum, gift) => sum + amountOf(gift), 0);
+    return total > 0
+      ? `${list.length} gifts ($${total.toLocaleString('en-US')})`
+      : `${list.length} gifts`;
   }
 
   // Race progress as a percentage, already bounded: the React index can advance
@@ -29285,7 +29311,7 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return '';
     if (/problem claiming|already checked|there was an error/i.test(t)) return '';
-    if (/claim your gift|a gift of:/i.test(t)) return '';
+    if (/claim your gift|a gift of:|you've got cash|you’ve got cash/i.test(t)) return '';
     const money = t.match(/\$\s*([\d,]+)/);
     if (money) return `$${money[1]}`;
     const xp = t.match(/([\d,]+)\s*XP\b/i);
@@ -32150,11 +32176,17 @@ function garagePanelHtml(panelTheme) {
     // checked" loop every 45 s), but it is on the next visit.
     const BOX_FAIL = BOX_STATE_FAIL;
 
+    // Cash gifts while racing: the site only asks for pending gifts when the
+    // profile mounts, so a long race session can leave a gift waiting. The same
+    // endpoint is called here at most once per apiCheckMs.
+    const GIFT_API_AT = 'ntQueue:giftApiAt';
+
     let boxTimer = null;
     let boxHandling = false;         // one handleMysteryBox() owns the current tick
     let boxTestHold = false;         // a claim probe owns the box; ticks stay out
     let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
+    let giftApiInFlight = false;     // one cash gift API call at a time
 
     // One claim per line: date and reward, so the panel can say
     // how much dropped last time without opening the console.
@@ -32210,6 +32242,7 @@ function garagePanelHtml(panelTheme) {
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.cashGift = () => handleModal(modalText());
+    window.__ntaDebug.cashGiftApi = () => claimGiftByApi();
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);
@@ -32313,6 +32346,16 @@ function garagePanelHtml(panelTheme) {
 
     function boxSchedule(ms) {
       boxStore.set(BOX_NEXT, Date.now() + ms);
+    }
+
+    function giftApiDue() {
+      const next = Number(boxStore.get(GIFT_API_AT, 0)) || 0;
+      return !next || Date.now() >= next;
+    }
+
+    function giftApiSchedule(ms) {
+      const wait = Math.max(1000, Number(ms) || CONFIG.gifts.apiCheckMs);
+      boxStore.set(GIFT_API_AT, Date.now() + wait);
     }
 
     // One attempt = one console line + the object read by diagnosticReport
@@ -34585,6 +34628,80 @@ function garagePanelHtml(panelTheme) {
       paintGaragePanel();
     }
 
+    // The site's own call: POST /api/v2/players/receive-cash. It returns the
+    // pending gifts and marks them received, so the profile card does not show
+    // them again. The request uses the same headers as the Mystery Box API.
+    async function claimGiftByApi() {
+      if (giftApiInFlight) return false;
+      giftApiInFlight = true;
+      const token = readToken();
+      const headers = {
+        accept: 'application/json, text/plain, */*',
+        'content-type': 'application/json',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+        const claims = jwtClaims(token);
+        if (claims && claims.sub) headers['x-uid'] = String(claims.sub);
+      }
+
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), CONFIG.gifts.apiTimeoutMs) : null;
+      try {
+        const response = await fetch('/api/v2/players/receive-cash', {
+          method: 'POST', credentials: 'include', headers,
+          signal: controller ? controller.signal : undefined,
+        });
+        const status = response.status;
+        if (!response.ok) {
+          giftApiSchedule(CONFIG.gifts.apiRetryMs);
+          queueLog(`Cash gift: HTTP ${status}; trying later.`);
+          return false;
+        }
+        let body = null;
+        try { body = await response.json(); } catch { /* 200 without a body */ }
+        const list = Array.isArray(body)
+          ? body
+          : (body && Array.isArray(body.results) ? body.results : (body && Array.isArray(body.data) ? body.data : []));
+        if (!list.length) {
+          giftApiSchedule(CONFIG.gifts.apiCheckMs);
+          return false;
+        }
+        const summary = cashGiftSummary(list);
+        giftApiSchedule(CONFIG.gifts.apiCheckMs);
+        queueLog(`Cash gift claimed: ${summary}.`);
+        storeNotice(`Cash gift claimed: ${summary}.`);
+        return true;
+      } catch (error) {
+        giftApiSchedule(CONFIG.gifts.apiRetryMs);
+        queueLog(`Cash gift: network error (${error && error.message ? error.message : 'unknown'}); trying later.`);
+        return false;
+      } finally {
+        giftApiInFlight = false;
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    // While a race is live there is no profile card to click. Ask the site for
+    // pending gifts at most once per apiCheckMs; the queue tick keeps running.
+    async function handleCashGiftApi() {
+      if (!CONFIG.gifts || CONFIG.gifts.apiFallback === false) return false;
+      if (!onlineNow() || !signedIn()) return false;
+      if (location.pathname === '/login' || location.pathname.startsWith('/login/')) return false;
+      if (giftApiInFlight || !giftApiDue()) return false;
+      const state = typerState();
+      const fresh = Boolean(state) && Date.now() - (Number(state.at) || 0) < 2000;
+      const racing = Boolean(fresh && !state.stopped && state.typing);
+      if (!racing) return false;
+      if (cashGiftModal(modalText())) return false;
+      return runTabAction('cash gift', () => {
+        if (!giftApiDue()) return false;
+        giftApiSchedule(CONFIG.gifts.apiCheckMs);
+        claimGiftByApi().catch(() => { /* the next tick retries */ });
+        return true;
+      });
+    }
+
     function clearRelogin() {
       if (reloginTimer) {
         clearLater(reloginTimer);
@@ -35713,6 +35830,10 @@ function garagePanelHtml(panelTheme) {
       // Daily Mystery Box: handled before anything else so a claim and a "Race
       // Now" never land in the same tick.
       if (await handleMysteryBox()) return;
+
+      // Cash gifts while racing: the profile card is not mounted, so ask the
+      // site for pending gifts with the same endpoint it uses on the profile.
+      if (await handleCashGiftApi()) return;
 
       // Site notice cards (league update, season and event announcements,
       // season ending, feature unlocked and sale cards): close them with

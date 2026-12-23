@@ -20,7 +20,7 @@ const policy = loadFragment('36-queue-policy.js', [
   'winChallengeBoost',
   'sessionChallengeFloor',
 ]);
-const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError', 'qualifyingScreenKind', 'cashGiftModal']);
+const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError', 'qualifyingScreenKind', 'cashGiftModal', 'cashGiftSummary']);
 
 test('dailyChallengeActive keeps the first three live challenges and drops expired ones', () => {
   const now = 1798080000;
@@ -94,11 +94,25 @@ test('qualifyingScreenKind names the new-account start and result cards', () => 
 test('cashGiftModal names the cash gift card and not the Mystery Box', () => {
   assert.equal(utils.cashGiftModal("You've Got Cash From: Travis A gift of: $15,000 Claim Your Gift"), true);
   assert.equal(utils.cashGiftModal('You’ve Got Cash From: Travis A gift of: $15,000 Claim Your Gift'), true);
+  assert.equal(utils.cashGiftModal("You've Got Cash"), true);
+  assert.equal(utils.cashGiftModal('You’ve Got Cash'), true);
+  assert.equal(utils.cashGiftModal("You've Got Cash From: Travis"), true);
   assert.equal(utils.cashGiftModal('Claim Your Gift'), true);
   assert.equal(utils.cashGiftModal('Daily Reward You Earned $ 1,500! Check back tomorrow for your next Mystery Reward! Close'), false);
   assert.equal(utils.cashGiftModal('Mystery Box opened! You earned 750 cash. Claim'), false);
   assert.equal(utils.cashGiftModal(''), false);
   assert.equal(utils.cashGiftModal(null), false);
+});
+
+test('cashGiftSummary names the sender and amount for the panel notice', () => {
+  assert.equal(utils.cashGiftSummary([{ amount: 15000, displayName: 'Travis' }]), '$15,000 from Travis');
+  assert.equal(utils.cashGiftSummary([{ amount: 15000, username: 'travis' }]), '$15,000 from travis');
+  assert.equal(utils.cashGiftSummary([{ amount: 15000, displayName: 'Travis' }, { amount: 5000, displayName: 'Ana' }]), '2 gifts ($20,000)');
+  assert.equal(utils.cashGiftSummary([{ amount: 0, displayName: 'Travis' }]), 'cash from Travis');
+  assert.equal(utils.cashGiftSummary([{ amount: 0 }, { amount: 0 }]), '2 gifts');
+  assert.equal(utils.cashGiftSummary([]), '');
+  assert.equal(utils.cashGiftSummary(null), '');
+  assert.equal(utils.cashGiftSummary('junk'), '');
 });
 
 test('the shipped code uses the active challenge window and the race error exits', () => {
@@ -131,6 +145,13 @@ test('the shipped code uses the active challenge window and the race error exits
   assert.match(queue, /findButton\(\(label\) => label === 'claim your gift'\)/);
   assert.match(queue, /if \(cashGiftModal\(text\)\) continue;/);
   assert.match(queue, /window\.__ntaDebug\.cashGift = \(\) => handleModal\(modalText\(\)\);/);
+  assert.match(queue, /window\.__ntaDebug\.cashGiftApi = \(\) => claimGiftByApi\(\);/);
+  assert.match(queue, /function claimGiftByApi\(/);
+  assert.match(queue, /'\/api\/v2\/players\/receive-cash'/);
+  assert.match(queue, /function handleCashGiftApi\(/);
+  assert.match(queue, /if \(await handleCashGiftApi\(\)\) return;/);
+  assert.match(queue, /cashGiftSummary\(list\)/);
+  assert.match(source('src/10-config.js'), /apiFallback: true/);
   assert.match(queue, /markStopped\('cookies required; queue stopped', STOP_HOLD_MAX\);/);
   for (const key of ['test', 'test:unit']) {
     assert.ok(String(pkg.scripts[key]).includes('tests/unit/live-edge.test.js'), key);
