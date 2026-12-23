@@ -2548,6 +2548,40 @@
     return false;
   }
 
+  let achRewardScanAt = 0;
+  let achRewardClosedAt = 0;
+
+  // Achievement claim reward card: after a Claim Prize Now! the site opens a
+  // transparent modal with a Close button and, for a car, title, sticker or
+  // trail reward, an Equip button or link. The modal has no X, so the script
+  // presses Close with a human pause and never Equip; the card returns to the
+  // achievements list so the next reward can be claimed or the bot can go back
+  // to racing.
+  function closeAchievementReward() {
+    if (CONFIG.achievements && CONFIG.achievements.enabled === false) return false;
+    if (!document.body) return false;
+    if (typerIsTyping()) return false;
+    const now = Date.now();
+    if (now - achRewardClosedAt < 1200) return false;
+    if (now - achRewardScanAt < 700) return false;
+    achRewardScanAt = now;
+    for (const root of Array.from(document.querySelectorAll('.modal.is-active'))) {
+      if (!root || !isVisible(root)) continue;
+      if (root.classList && root.classList.contains('is-preload')) continue;
+      if (root.closest && root.closest('.events--rewards, .takeoverTemp')) continue;
+      const pick = achievementRewardPick(root);
+      if (!pick) continue;
+      const delay = randInt(350, 900);
+      achRewardClosedAt = now;
+      log(`Achievement reward: closing it (${pick.label}).`);
+      preciseSleep(delay).then(() => {
+        try { pick.button.click(); } catch { /* modal repaints */ }
+      });
+      return true;
+    }
+    return false;
+  }
+
   function paintChallenges() {
     if (!panel.refs || !panel.refs.ch) return;
 

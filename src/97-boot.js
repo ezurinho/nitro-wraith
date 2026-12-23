@@ -156,6 +156,7 @@
       });
       heart('captcha', () => clickCaptchaContinue(document));
       heart('reward', closeRewardPopup);
+      heart('achievementReward', closeAchievementReward);
       heart('challenge', closeChallengePopup);
       heart('siteModal', closeSiteNotice);
       heart('calibration', () => maybeCalibrate());

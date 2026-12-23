@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.45.0
+// @version      8.46.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -235,6 +235,18 @@ and a "Close" button on the last one. The script presses that primary button
 with a human pause until the card closes, so the popup does not block the next
 race; the "Equip ..." button is never pressed. A legacy takeover card is closed
 with its own close control. Turn it off with CONFIG.rewards.popup = false.
+
+Achievements page: the live /achievements list draws its cards without data
+ids and with a "Claim Prize Now!" button, a "Completed ..." note on a claimed
+card, a progress line on a card still in progress, and an "Upgrade Now To
+Claim" link on a Gold card. The script reads those cards by their text and
+presses the card's own claim button with a human pause between claims. A Gold
+row that only offers "Upgrade Now To Claim" is never pressed, and a Gold member
+card with "Nitro Gold Member" is claimed like any other. After a claim the site
+opens a transparent reward card (money, car, title, sticker or trail) with a
+"Close" button, an "Equip ..." button or link and no X. The script presses
+"Close" with a human pause and never Equip or Learn More. Turn it off with
+CONFIG.achievements.enabled = false.
 
 Daily Challenge Progress card: when a race finishes a daily challenge, the
 site opens a "Daily Challenge Progress" card whose action is a `div.btn`
