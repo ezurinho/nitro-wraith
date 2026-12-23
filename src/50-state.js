@@ -389,9 +389,18 @@
     return setDayOff(dayOffActive(session.dayOff) ? '' : dayKeyOf(), quiet);
   }
 
+  // The race limit the session actually uses: the saved limit, raised to a
+  // pending session challenge goal while the assist is on.
+  function effectiveRaceLimit() {
+    const limit = Number(session && session.raceLimit) || 0;
+    if (!(limit > 0)) return limit;
+    const floor = typeof sessionChallengeFloorNow === 'function' ? sessionChallengeFloorNow() : 0;
+    return typeof sessionLimitWithFloor === 'function' ? sessionLimitWithFloor(limit, floor) : limit;
+  }
+
   const limitReached = () => dailyGoalStopHit() || sessionLimitReached({
     races: session.races,
-    raceLimit: session.raceLimit,
+    raceLimit: effectiveRaceLimit(),
     xp: session.xp,
     xpLimit: session.xpLimit,
     timeLimit: session.timeLimit,
@@ -489,9 +498,10 @@
   // What is left of the run from what has been measured. Returns null when
   // there is no cap (no end means nothing to estimate) or nothing is left.
   function etaRemaining() {
-    if (!session.raceLimit) return null;
+    const limit = effectiveRaceLimit();
+    if (!limit) return null;
 
-    const remaining = Math.max(0, session.raceLimit - session.races);
+    const remaining = Math.max(0, limit - session.races);
     if (remaining <= 0) return null;
 
     const measured = session.cycleCount > 0 && session.sumCycleMs > 0;
@@ -542,8 +552,9 @@
   // so there are never two different closing formats.
   function capReason() {
     const reasons = [];
-    if (session.raceLimit > 0) {
-      reasons.push(`limit ${session.raceLimit} ${session.raceLimit === 1 ? 'race' : 'races'}`);
+    const limit = effectiveRaceLimit();
+    if (limit > 0) {
+      reasons.push(`limit ${limit} ${limit === 1 ? 'race' : 'races'}`);
     }
     if (session.timeLimit > 0) reasons.push(`time limit ${session.timeLimit} min`);
     if (session.xpLimit > 0) reasons.push(`xp limit ${session.xpLimit.toLocaleString()}`);
@@ -921,9 +932,13 @@
   function paceCap() {
     const cap = CONFIG.wpm.hardCap;
     const hard = Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
-    const target = typeof sessionTargetWpm === 'function' ? Number(sessionTargetWpm()) : 0;
+    const boost = typeof winChallengeBoostNow === 'function' ? winChallengeBoostNow() : { boost: false };
+    const target = boost.boost && typeof winBoostTargetNow === 'function'
+      ? Number(winBoostTargetNow())
+      : (typeof sessionTargetWpm === 'function' ? Number(sessionTargetWpm()) : 0);
     // The target band wins over the account ceiling. A 196 target cannot plan
-    // or type above 199 WPM, even when the account top is 230.
+    // or type above 199 WPM, even when the account top is 230. A pending win
+    // or top-3 challenge raises the band to the account ceiling.
     return target > 0 ? Math.min(hard, Math.floor(target * 1.02)) : hard;
   }
 

@@ -3414,14 +3414,21 @@
       if (challengeList.length) {
         const resetLeft = chResetAt > Date.now() ? chResetAt - Date.now() : 0;
         const accFloor = accuracyChallengeFloor(challengeList, CONFIG.challenges.accuracyAssist !== false);
+        const winBoost = winChallengeBoost(challengeList, CONFIG.challenges.winAssist !== false);
+        const sessionFloor = sessionChallengeFloor(challengeList, CONFIG.challenges.sessionAssist !== false);
+        const sessionLimit = sessionLimitWithFloor(session.raceLimit, sessionFloor.floor);
         const sessionGap = sessionChallengeGap(challengeList, session.raceLimit);
         const rewardLeft = challengeRewardLeft(challengeList);
+        const boostTarget = winBoost.boost && typeof winBoostTargetNow === 'function' ? winBoostTargetNow() : 0;
         setText(qpanel.challenges, `${challengesDone}/${challengeList.length}`
           + (resetLeft > 0 ? ` · ${shortWait(resetLeft)} left` : ''));
         setTitle(qpanel.challengeRow, `${challengesDone} of ${challengeList.length} Daily Challenges complete.`
           + challengeList.map((item) => ` ${item.title}: ${item.goal ? `${Math.min(item.progress, item.goal)}/${item.goal}` : item.progress}${item.reward ? ` (+${item.reward.toLocaleString('en-US')} XP)` : ''}.`).join('')
           + (accFloor.floor ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.` : '')
-          + (sessionGap.needed ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.` : '')
+          + (winBoost.boost ? ` ${winBoost.kind === 'top3' ? 'Top 3' : 'Win'} assist: races aim at ${boostTarget} WPM until "${winBoost.reason}" completes.` : '')
+          + (sessionFloor.floor && sessionLimit > session.raceLimit
+            ? ` Session assist: the session limit is raised from ${session.raceLimit} to ${sessionLimit} until "${sessionFloor.reason}" completes.`
+            : (sessionGap.needed ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.` : ''))
           + (rewardLeft ? ` ${rewardLeft.toLocaleString('en-US')} XP still available.` : '')
           + (resetLeft > 0 ? ` Resets in ${shortWait(resetLeft)} (00:00 ET).` : ''));
       }

@@ -2,19 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.40.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.40.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.41.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.41.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.40.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.40.0)** · 2026-12-22
+**[8.41.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.41.0)** · 2026-12-23
 
-- Daily-challenge accuracy assist: while a pending daily challenge asks for races with 96%+ or 98%+ accuracy, the race accuracy goal is raised to that floor (`accuracyChallengeFloor` and `accuracyGoalWithFloor` in `src/36-queue-policy.js`, `accuracyChallengeFloorNow` in `src/30-profile.js`). The long-race accuracy point never drops the goal below the floor, and the normal band still caps a goal that is already higher. The challenges header adds `· acc 98%+`, the card note and tooltip name the challenge, and `CONFIG.challenges.accuracyAssist` turns it off.
-- Daily Challenges card fix and rewards: the challenge rows now use a two-column grid (`.log-item.ch-item`), so the full title shows instead of being cut to 46 px, and each row shows its XP reward from the site bootstrap (`3,200 XP`). The tooltip names the XP still available from pending challenges (`challengeRewardLeft`).
-- Session-challenge warning: when a pending `sessionRaces` challenge needs more races than the session race limit, the card note and tooltip say so (`sessionChallengeGap`), so the challenge does not sit at zero while the session closes early.
-- Desktop alert on a completed daily challenge: when desktop alerts are on, a completed challenge sends one notification with its title (`notifyUser` in `src/77-panel-challenges.js`).
-- Docs: the 8.38.0 note about the nitro rest setting now names `CONFIG.challenges.nitroRest` instead of a TUNE switch that did not exist.
-- Tests: `tests/unit/challenge-assist.test.js` (8 checks: accuracy floor, goal clamp, session gap, reward sum, header chips, shipped wiring and version markers).
+- Daily-challenge win assist: while a pending daily challenge asks for wins (`wins`) or top-3 finishes (`placedRaces`), the race target moves to the account ceiling (hard cap minus two) so the race can place higher. The normal plan stays the floor, a no-nitro win challenge does not turn the boost on, and a tab without an account read stays at 0. The challenges header adds `· win boost` or `· top 3 boost`, the card note and tooltip name the challenge and the target, and `CONFIG.challenges.winAssist` turns it off (`winChallengeBoost` and `winBoostWpm` in `src/36-queue-policy.js`; `winChallengeBoostNow`, `winBoostTargetNow` and `racePlanBase` in `src/30-profile.js`; `paceCap` and the trim floor follow the boosted target).
+- Daily-challenge session assist: while a pending `sessionRaces` challenge needs more races than the session race limit, the effective race limit is raised to the challenge goal so the session does not close before the challenge completes. The saved limit stays the same, a free limit stays free, and the limit returns to the saved value when the challenge completes. The card note, tooltip, limit row and garage row say so, and `CONFIG.challenges.sessionAssist` turns it off (`sessionChallengeFloor` and `sessionLimitWithFloor` in `src/36-queue-policy.js`, `sessionChallengeFloorNow` in `src/30-profile.js`, `effectiveRaceLimit` in `src/50-state.js`).
+- Tests: `tests/unit/challenge-boost.test.js` (8 checks: win and top-3 detection, no-nitro and junk input, boost target, session floor, effective limit, header chips, shipped wiring and version markers).
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -59,7 +56,9 @@ Press Start and leave the tab open. The panel shows live WPM and accuracy, today
 - Weekly league card in LOG: shows your league, place, promotion or demotion zone, XP gap, races to the next rank and week end, with `refresh` and `open` buttons; a `league` row in the garage panel shows your place and zone at a glance.
 - Daily-challenge nitro rest: auto nitro rests while a pending daily challenge needs races or wins without nitro, and a pending `nitros` challenge is done first; the challenges header says `· no nitro`, and `CONFIG.challenges.nitroRest` turns the rest off.
 - Daily-challenge accuracy assist: while a pending daily challenge asks for races with 96%+ or 98%+ accuracy, the race accuracy goal is raised to that floor; the challenges header says `· acc 98%+`, the card note names the challenge, and `CONFIG.challenges.accuracyAssist` turns it off.
-- Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit is called out.
+- Daily-challenge win assist: while a pending daily challenge asks for wins or top-3 finishes, the race target moves to the account ceiling; the challenges header says `· win boost` or `· top 3 boost`, the card note names the challenge and the target, and `CONFIG.challenges.winAssist` turns it off.
+- Daily-challenge session assist: while a pending session-races challenge needs more races than the session race limit, the effective limit is raised to the challenge goal; the card note, tooltip and limit row say so, and `CONFIG.challenges.sessionAssist` turns it off.
+- Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.
 - Desktop alerts cover a session closed by a limit or the daily budget, a completed daily challenge, DQ, site blocks and the AFK guard.
 - Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 - Panel layout: the header keeps the status mark, the today stats stack label over value, the Live card shows a progress line, a live dot and a state color while racing, TUNE section heads stay on top, LOG groups its cards under short headings, and every copy button says `copied` for a moment. Narrow screens stack the race counts in two columns and keep the big numbers whole.

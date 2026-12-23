@@ -28,7 +28,11 @@
     // delay, so the value that can cross the ceiling is the LOW one (typing
     // faster), not the high one. An old, small trim is raised to the floor
     // instead of planning above the ceiling.
-    const trim = Math.max(session.trim, Math.max(0.9, sessionTargetWpm() / paceCap()));
+    // A pending win or top-3 challenge raises the race target to the account
+    // ceiling; the trim may not make that race faster than the ceiling.
+    const boost = typeof winChallengeBoostNow === 'function' ? winChallengeBoostNow() : { boost: false };
+    const trimFloor = boost.boost ? 1 : Math.max(0.9, sessionTargetWpm() / paceCap());
+    const trim = Math.max(session.trim, trimFloor);
     // The typing budget is the time per correct character. `nextDelay` adds the
     // word and punctuation pauses on top, so the base interval must leave their
     // average out or the race runs slower than the target. The old fixed 8.8 ms

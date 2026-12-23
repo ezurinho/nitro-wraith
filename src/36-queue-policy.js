@@ -362,7 +362,8 @@
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable. A pending accuracy challenge adds the
   // accuracy floor the races aim at, so `· acc 98%+` says why the goal moved.
-  function challengeHeaderText(done, total, boostLeft, nitroRest = false, accFloor = 0) {
+  // A pending win or top-3 challenge adds `· win boost` or `· top 3 boost`.
+  function challengeHeaderText(done, total, boostLeft, nitroRest = false, accFloor = 0, winBoost = '') {
     const finished = goalCount(done);
     const count = goalCount(total);
     const left = goalCount(boostLeft);
@@ -370,6 +371,8 @@
     let text = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
     if (nitroRest) text += ' · no nitro';
     if (floor > 0) text += ` · acc ${floor}%+`;
+    if (winBoost === 'win') text += ' · win boost';
+    else if (winBoost === 'top3') text += ' · top 3 boost';
     return text;
   }
 
@@ -437,13 +440,46 @@
     return Math.min(high, Math.max(low, Math.max(base, need)));
   }
 
-  // Daily challenge session-races warning. A "N Session Races" challenge needs
-  // N races in one session. When the session race limit is lower than that,
-  // the session closes before the challenge can complete, so the card names
-  // the gap instead of letting the challenge sit at zero.
-  function sessionChallengeGap(list, raceLimit) {
-    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
-    if (!(limit > 0) || !Array.isArray(list)) return { needed: 0, limit, reason: '' };
+  // Daily challenge win / podium boost. Some daily challenges ask for wins or
+  // for top-3 finishes. The normal race target stays at 85% of the account
+  // top, so those races can miss the podium. While one of those challenges is
+  // pending, the race target moves to the account ceiling. A no-nitro win
+  // challenge is not a speed challenge, so it does not turn the boost on.
+  function winChallengeBoost(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { boost: false, reason: '', type: '', kind: '' };
+    let win = null;
+    let place = null;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      const type = String(item.type || '');
+      const text = `${item.short || ''} ${item.title || ''}`;
+      if (/WithoutNitro/i.test(type) || /without\s+nitro/i.test(text)) continue;
+      const isWin = type === 'wins' || /\bwins?\b/i.test(text);
+      const isPlace = type === 'placedRaces' || /1st\s+through\s+3rd|top\s*3|podium/i.test(text);
+      if (isWin && !win) {
+        win = { boost: true, reason: String(item.title || item.short || 'win challenge'), type: type || 'wins', kind: 'win' };
+      } else if (isPlace && !place) {
+        place = { boost: true, reason: String(item.title || item.short || 'top 3 challenge'), type: type || 'placedRaces', kind: 'top3' };
+      }
+    }
+    return win || place || { boost: false, reason: '', type: '', kind: '' };
+  }
+
+  // Race target while the win boost is on: the account ceiling (hard cap minus
+  // two, the same margin raceWpmAt uses), never below the normal plan. A
+  // missing plan stays 0, so a tab without an account read does not race.
+  function winBoostWpm(planned, hardCap) {
+    const base = Number(planned) || 0;
+    if (!(base > 0)) return 0;
+    const cap = Math.max(16, Math.round(Number(hardCap) || 0) - 2);
+    return Math.max(base, cap);
+  }
+
+  // Daily challenge session-races floor. A "N Session Races" challenge needs N
+  // races in one session. The helper returns the largest pending goal, so the
+  // session limit can be raised to it while the challenge is open.
+  function sessionChallengeFloor(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { floor: 0, reason: '', type: '' };
     let best = null;
     for (const item of list) {
       if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
@@ -451,11 +487,32 @@
       const text = `${item.short || ''} ${item.title || ''}`;
       if (type !== 'sessionRaces' && !/session\s+races?/i.test(text)) continue;
       const goal = Math.floor(Number(item.goal) || 0);
-      if (goal > limit && (!best || goal > best.needed)) {
-        best = { needed: goal, limit, reason: String(item.title || item.short || 'session challenge') };
+      if (goal > 0 && (!best || goal > best.floor)) {
+        best = { floor: goal, reason: String(item.title || item.short || 'session challenge'), type: type || 'sessionRaces' };
       }
     }
-    return best || { needed: 0, limit, reason: '' };
+    return best || { floor: 0, reason: '', type: '' };
+  }
+
+  // The race limit the session actually uses. A positive limit is raised to
+  // the pending session challenge goal; 0 means free and stays 0.
+  function sessionLimitWithFloor(raceLimit, floor) {
+    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
+    const need = Math.max(0, Math.floor(Number(floor) || 0));
+    if (!(limit > 0) || !(need > limit)) return limit;
+    return need;
+  }
+
+  // Daily challenge session-races warning. A "N Session Races" challenge needs
+  // N races in one session. When the session race limit is lower than that,
+  // the session closes before the challenge can complete, so the card names
+  // the gap instead of letting the challenge sit at zero.
+  function sessionChallengeGap(list, raceLimit) {
+    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
+    if (!(limit > 0) || !Array.isArray(list)) return { needed: 0, limit, reason: '' };
+    const floor = sessionChallengeFloor(list, true);
+    if (floor.floor > limit) return { needed: floor.floor, limit, reason: floor.reason };
+    return { needed: 0, limit, reason: '' };
   }
 
   // XP still waiting in the pending daily challenges. The site bootstrap gives

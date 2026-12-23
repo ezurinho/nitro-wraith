@@ -1214,13 +1214,47 @@
   // the hourly curve or the race drift.
   let pinnedRaceTarget = null;
 
+  // Win / top-3 boost for a pending daily challenge. The helper lives in
+  // 36-queue-policy.js; the guards keep unit tests that load this fragment
+  // alone working.
+  function winChallengeBoostNow() {
+    if (CONFIG.challenges.winAssist === false) return { boost: false, reason: '', type: '', kind: '' };
+    try {
+      if (typeof winChallengeBoost !== 'function' || typeof challengeProgressAll !== 'function') {
+        return { boost: false, reason: '', type: '', kind: '' };
+      }
+      return winChallengeBoost(challengeProgressAll(), true);
+    } catch {
+      return { boost: false, reason: '', type: '', kind: '' };
+    }
+  }
+
+  // Race target while the win boost is on: the account ceiling, never below
+  // the normal plan. Without an account read the plan is 0 and stays 0.
+  function winBoostTargetNow() {
+    const planned = plannedRaceWpm();
+    if (!(planned > 0)) return 0;
+    if (typeof winBoostWpm !== 'function') return planned;
+    return winBoostWpm(planned, CONFIG.wpm.hardCap);
+  }
+
+  // Base pace for the next race. A pending win or top-3 challenge lifts the
+  // base to the account ceiling so the race can place higher.
+  function racePlanBase() {
+    const planned = plannedRaceWpm();
+    if (!(planned > 0)) return planned;
+    const boost = winChallengeBoostNow();
+    if (!boost.boost) return planned;
+    return winBoostTargetNow();
+  }
+
   function raceWpm() {
     if (pinnedRaceTarget) return pinnedRaceTarget.wpm;
     // The race plan is fixed at the green light and does not move while keys
     // are typed, even if a calibration read lands in the middle.
     const fixed = Number(session && session.racePlanWpm);
     if (fixed > 0) return Math.round(fixed);
-    return raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
+    return raceWpmAt(racePlanBase(), session.raceWpmDrift);
   }
 
   // Accuracy floor for a pending daily challenge (96%+ or 98%+ accuracy).
@@ -1231,6 +1265,19 @@
     try {
       if (typeof accuracyChallengeFloor !== 'function' || typeof challengeProgressAll !== 'function') return 0;
       return accuracyChallengeFloor(challengeProgressAll(), true).floor;
+    } catch {
+      return 0;
+    }
+  }
+
+  // Session race limit floor for a pending session challenge. The helper lives
+  // in 36-queue-policy.js; the guards keep unit tests that load this fragment
+  // alone working.
+  function sessionChallengeFloorNow() {
+    if (CONFIG.challenges.sessionAssist === false) return 0;
+    try {
+      if (typeof sessionChallengeFloor !== 'function' || typeof challengeProgressAll !== 'function') return 0;
+      return sessionChallengeFloor(challengeProgressAll(), true).floor;
     } catch {
       return 0;
     }
@@ -1278,7 +1325,7 @@
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
     session.raceAccDrift = accuracyOffsetFor(Math.random());
     session.raceAccPhase = Math.random();
-    session.racePlanWpm = raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
+    session.racePlanWpm = raceWpmAt(racePlanBase(), session.raceWpmDrift);
     return {
       wpm: session.racePlanWpm,
       accuracy: raceAccuracyGoal(),

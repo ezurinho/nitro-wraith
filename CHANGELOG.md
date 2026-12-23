@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.41.0 — 2026-12-23
+
+- Daily-challenge win assist: while a pending daily challenge asks for wins (`wins`) or top-3 finishes (`placedRaces`), the race target moves to the account ceiling (hard cap minus two) so the race can place higher. The normal plan stays the floor, a no-nitro win challenge does not turn the boost on, and a tab without an account read stays at 0. The challenges header adds `· win boost` or `· top 3 boost`, the card note and tooltip name the challenge and the target, and `CONFIG.challenges.winAssist` turns it off (`winChallengeBoost` and `winBoostWpm` in `src/36-queue-policy.js`; `winChallengeBoostNow`, `winBoostTargetNow` and `racePlanBase` in `src/30-profile.js`; `paceCap` and the trim floor follow the boosted target).
+- Daily-challenge session assist: while a pending `sessionRaces` challenge needs more races than the session race limit, the effective race limit is raised to the challenge goal so the session does not close before the challenge completes. The saved limit stays the same, a free limit stays free, and the limit returns to the saved value when the challenge completes. The card note, tooltip, limit row and garage row say so, and `CONFIG.challenges.sessionAssist` turns it off (`sessionChallengeFloor` and `sessionLimitWithFloor` in `src/36-queue-policy.js`, `sessionChallengeFloorNow` in `src/30-profile.js`, `effectiveRaceLimit` in `src/50-state.js`).
+- Tests: `tests/unit/challenge-boost.test.js` (8 checks: win and top-3 detection, no-nitro and junk input, boost target, session floor, effective limit, header chips, shipped wiring and version markers).
+
 ## 8.40.0 — 2026-12-22
 
 - Daily-challenge accuracy assist: while a pending daily challenge asks for races with 96%+ or 98%+ accuracy, the race accuracy goal is raised to that floor (`accuracyChallengeFloor` and `accuracyGoalWithFloor` in `src/36-queue-policy.js`, `accuracyChallengeFloorNow` in `src/30-profile.js`). The long-race accuracy point never drops the goal below the floor, and the normal band still caps a goal that is already higher. The challenges header adds `· acc 98%+`, the card note and tooltip name the challenge, and `CONFIG.challenges.accuracyAssist` turns it off.
