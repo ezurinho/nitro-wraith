@@ -126,8 +126,9 @@
     paintRhythm();
     paintFormStrip();
     setText(panel.refs.session, `${profile.wpmSession}/${profile.wpm.length}`);
-    setText(panel.refs.races, session.raceLimit
-      ? `${session.races} / ${session.raceLimit}`
+    const raceLimit = typeof effectiveRaceLimit === 'function' ? effectiveRaceLimit() : session.raceLimit;
+    setText(panel.refs.races, raceLimit
+      ? `${session.races} / ${raceLimit}`
       : String(session.races));
     // Clean streak: consecutive correct keys in the live race. Every 25 it
     // celebrates once with a short pulse; a wrong key returns it to zero and hides

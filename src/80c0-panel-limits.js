@@ -33,8 +33,9 @@
 
     if (panel.refs.limit) {
       const eta = etaRemaining();
-      setText(panel.refs.limit, session.raceLimit
-        ? `${session.raceLimit}${eta ? ` · ≈${eta.minutes}m` : ''}`
+      const raceLimit = typeof effectiveRaceLimit === 'function' ? effectiveRaceLimit() : session.raceLimit;
+      setText(panel.refs.limit, raceLimit
+        ? `${raceLimit}${eta ? ` · ≈${eta.minutes}m` : ''}`
         : 'free');
       paintLimitSlider();
 
@@ -83,17 +84,17 @@
       if (panel.refs.etaLeft) {
         setText(panel.refs.etaLeft, eta
           ? `≈ ${eta.minutes} min · ${eta.remaining} race${eta.remaining === 1 ? '' : 's'}${eta.breaks ? ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}` : ''}`
-          : (session.raceLimit ? 'done' : 'no limit'));
+          : (raceLimit ? 'done' : 'no limit'));
       }
 
       // The tooltip says where the estimate comes from: without that the number
       // seems magic. It is rewritten only when it changes, not on every tick.
       if (panel.refs.raceLimitRow) {
         let title;
-        if (!session.raceLimit) {
+        if (!raceLimit) {
           title = 'No session limit: the bot keeps going until you stop it. Click: 20, 50, 100 races.';
         } else if (!eta) {
-          title = `Session limit reached (${session.raceLimit} races): the next A opens a fresh session. Click to change it.`;
+          title = `Session limit reached (${raceLimit} races): the next A opens a fresh session. Click to change it.`;
         } else {
           const parts = [
             `${eta.remaining} race${eta.remaining === 1 ? '' : 's'} left`,
@@ -103,6 +104,9 @@
           if (eta.breaks) text += ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}`;
           else if (!CONFIG.breaks.enabled) text += ' · breaks off';
           title = `${text}. Click to change the limit (free, 20, 50, 100).`;
+        }
+        if (raceLimit > session.raceLimit) {
+          title += ` Session assist: raised from ${session.raceLimit} for a pending daily challenge.`;
         }
         if (panel.refs.raceLimitRow.title !== title) setTitle(panel.refs.raceLimitRow, title);
       }

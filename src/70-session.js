@@ -1664,7 +1664,10 @@
     // fixed 0.9 floor let plans run up to 11% above target: with a 115 target
     // and a 120 ceiling, almost 128 WPM, which is what the governor had to stop
     // in live race after race.
-    const minTrim = Math.max(0.9, target / paceCap());
+    // A win-boosted race can finish after its challenge completes, when
+    // paceCap() is back at the normal band. The race target is the cap that
+    // applied to that race, so the trim never jumps up to slow normal races.
+    const minTrim = Math.max(0.9, target / Math.max(paceCap(), target));
     return clamp(base * Math.pow(achieved / target, 0.35), minTrim, 1.1);
   }
 

@@ -160,7 +160,13 @@
 
     const list = readChallengeProgress();
     const raceLimit = Number(session && session.raceLimit) || 0;
-    const sig = JSON.stringify([list, raceLimit]);
+    const winBoost = list.length ? winChallengeBoost(list, CONFIG.challenges.winAssist !== false) : { boost: false, reason: '', kind: '' };
+    const boostTarget = winBoost.boost && typeof winBoostTargetNow === 'function' ? winBoostTargetNow() : 0;
+    const sessionFloor = list.length ? sessionChallengeFloor(list, CONFIG.challenges.sessionAssist !== false) : { floor: 0, reason: '' };
+    const sessionLimit = sessionLimitWithFloor(raceLimit, sessionFloor.floor);
+    // The boost target moves when the account read lands, so it is part of the
+    // signature: without it the note kept the 0 WPM from the first paint.
+    const sig = JSON.stringify([list, raceLimit, winBoost.boost, winBoost.kind, boostTarget, sessionLimit]);
     if (panel.chSig === sig) return;
     panel.chSig = sig;
 
@@ -171,10 +177,12 @@
     const boostLeft = list.length ? stickerBoostRemaining() : 0;
     const nitroRest = list.length ? nitroChallengeRest(list, CONFIG.challenges.nitroRest !== false) : { rest: false, reason: '' };
     const accFloor = list.length ? accuracyChallengeFloor(list, CONFIG.challenges.accuracyAssist !== false) : { floor: 0, reason: '' };
+    const sessionRaised = sessionFloor.floor > 0 && sessionLimit > raceLimit;
     const sessionGap = list.length ? sessionChallengeGap(list, raceLimit) : { needed: 0, limit: 0, reason: '' };
     const rewardLeft = list.length ? challengeRewardLeft(list) : 0;
+    const boostLabel = winBoost.kind === 'top3' ? 'Top 3' : 'Win';
     setText(panel.refs.chCount, list.length
-      ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest, accFloor.floor)
+      ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest, accFloor.floor, winBoost.boost ? winBoost.kind : '')
       : 'no data');
     if (panel.refs.chCount) {
       const resetMin = chResetAt > Date.now() ? Math.ceil((chResetAt - Date.now()) / 60000) : 0;
@@ -188,20 +196,27 @@
       const accText = accFloor.floor
         ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.`
         : '';
-      const sessionText = sessionGap.needed
-        ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.`
+      const winText = winBoost.boost
+        ? ` ${boostLabel} assist: races aim at ${boostTarget} WPM until "${winBoost.reason}" completes.`
         : '';
+      const sessionText = sessionRaised
+        ? ` Session assist: the session limit is raised from ${raceLimit} to ${sessionLimit} until "${sessionFloor.reason}" completes.`
+        : (sessionGap.needed
+          ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.`
+          : '');
       const rewardText = rewardLeft
         ? ` ${rewardLeft.toLocaleString('en-US')} XP still available from pending challenges.`
         : '';
       setTitle(panel.refs.chCount, list.length
-        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${accText}${sessionText}${rewardText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
+        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${accText}${winText}${sessionText}${rewardText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
         : '');
     }
     if (panel.refs.chNote) {
       const notes = [];
       if (accFloor.floor) notes.push(`acc ${accFloor.floor}%+ until "${accFloor.reason}" completes`);
-      if (sessionGap.needed) notes.push(`session challenge needs ${sessionGap.needed} races; limit is ${sessionGap.limit}`);
+      if (winBoost.boost) notes.push(`${winBoost.kind === 'top3' ? 'top 3' : 'win'} boost to ${boostTarget} WPM until "${winBoost.reason}" completes`);
+      if (sessionRaised) notes.push(`session limit raised to ${sessionLimit} for "${sessionFloor.reason}"`);
+      else if (sessionGap.needed) notes.push(`session challenge needs ${sessionGap.needed} races; limit is ${sessionGap.limit}`);
       const noteText = notes.length ? `assist · ${notes.join(' · ')}` : '';
       panel.refs.chNote.hidden = !noteText;
       setText(panel.refs.chNote, noteText);

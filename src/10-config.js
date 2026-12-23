@@ -84,6 +84,12 @@
       // A pending challenge that asks for races with 96%+ or 98%+ accuracy
       // raises the race accuracy goal to that floor until it completes.
       accuracyAssist: true,
+      // A pending challenge that asks for wins or top-3 finishes moves the
+      // race target to the account ceiling until it completes.
+      winAssist: true,
+      // A pending session-races challenge raises the session race limit to
+      // its goal so the session does not close before the challenge is done.
+      sessionAssist: true,
     },
 
     // Weekly league tracker: reads the league activity from the site API and
@@ -423,7 +429,7 @@
 
   };
 
-  const VERSION = '8.40.0';
+  const VERSION = '8.41.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

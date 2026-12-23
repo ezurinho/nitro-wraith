@@ -487,6 +487,7 @@
     activeNextAt: activeWindow().nextAt,
     tandaStartedAt: session.tandaStartedAt,
     raceLimit: session.raceLimit,
+    effectiveRaceLimit: effectiveRaceLimit(),
     timeLimit: session.timeLimit,
     xpLimit: session.xpLimit,
     reached: limitReached(),
@@ -704,24 +705,31 @@
   // there, so the harness measures the engine, not the label. It also exposes the
   // current race target and the drift band that can be avoided, so the harness
   // can check that two races are not the same screenshot.
-  window.__ntaDebug.raceTarget = () => ({
-    wpm: raceWpm(),
-    planned: plannedRaceWpm(),
-    band: wpmRangeFor(sessionTargetWpm()),
-    curve: dayCurveAt(),
-    accuracy: raceAccuracyGoal(),
-    accuracyBand: { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max },
-    sessionWpm: sessionTargetWpm(),
-    sessionAccuracy: sessionTargetAccuracy(),
-    race: Number(session.races) + 1,
-    ramp: sessionRampWpm(),
-    rampFrom: sessionPaceStart(),
-    rampRaces: CONFIG.calibration.rampRaces,
-    // The race row prints planned + drift; report the same integer the panel
-    // shows so the two values cannot disagree by one rounding step.
-    drift: raceWpm() - plannedRaceWpm(),
-    accDrift: Number(session.raceAccDrift) || 0,
-  });
+  window.__ntaDebug.raceTarget = () => {
+    const boost = winChallengeBoostNow();
+    return {
+      wpm: raceWpm(),
+      planned: plannedRaceWpm(),
+      boost: boost.boost,
+      boostKind: boost.kind,
+      boostReason: boost.reason,
+      boostTarget: winBoostTargetNow(),
+      band: wpmRangeFor(sessionTargetWpm()),
+      curve: dayCurveAt(),
+      accuracy: raceAccuracyGoal(),
+      accuracyBand: { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max },
+      sessionWpm: sessionTargetWpm(),
+      sessionAccuracy: sessionTargetAccuracy(),
+      race: Number(session.races) + 1,
+      ramp: sessionRampWpm(),
+      rampFrom: sessionPaceStart(),
+      rampRaces: CONFIG.calibration.rampRaces,
+      // The race row prints planned + drift; report the same integer the panel
+      // shows so the two values cannot disagree by one rounding step.
+      drift: raceWpm() - plannedRaceWpm(),
+      accDrift: Number(session.raceAccDrift) || 0,
+    };
+  };
   window.__ntaDebug.raceWpmFor = (base, drift) => raceWpmAt(base, drift);
   window.__ntaDebug.paceRampFor = (start, target, race, races) => paceRampTarget(start, target, race, races);
   window.__ntaDebug.accuracyBandFor = (value, history) => accuracyBandFor(value, history);

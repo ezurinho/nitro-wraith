@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.40.0
+// @version      8.41.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -572,6 +572,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       // A pending challenge that asks for races with 96%+ or 98%+ accuracy
       // raises the race accuracy goal to that floor until it completes.
       accuracyAssist: true,
+      // A pending challenge that asks for wins or top-3 finishes moves the
+      // race target to the account ceiling until it completes.
+      winAssist: true,
+      // A pending session-races challenge raises the session race limit to
+      // its goal so the session does not close before the challenge is done.
+      sessionAssist: true,
     },
 
     // Weekly league tracker: reads the league activity from the site API and
@@ -911,7 +917,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.40.0';
+  const VERSION = '8.41.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -5153,13 +5159,47 @@ All of this only aims at believable statistics. It is your call and your risk.
   // the hourly curve or the race drift.
   let pinnedRaceTarget = null;
 
+  // Win / top-3 boost for a pending daily challenge. The helper lives in
+  // 36-queue-policy.js; the guards keep unit tests that load this fragment
+  // alone working.
+  function winChallengeBoostNow() {
+    if (CONFIG.challenges.winAssist === false) return { boost: false, reason: '', type: '', kind: '' };
+    try {
+      if (typeof winChallengeBoost !== 'function' || typeof challengeProgressAll !== 'function') {
+        return { boost: false, reason: '', type: '', kind: '' };
+      }
+      return winChallengeBoost(challengeProgressAll(), true);
+    } catch {
+      return { boost: false, reason: '', type: '', kind: '' };
+    }
+  }
+
+  // Race target while the win boost is on: the account ceiling, never below
+  // the normal plan. Without an account read the plan is 0 and stays 0.
+  function winBoostTargetNow() {
+    const planned = plannedRaceWpm();
+    if (!(planned > 0)) return 0;
+    if (typeof winBoostWpm !== 'function') return planned;
+    return winBoostWpm(planned, CONFIG.wpm.hardCap);
+  }
+
+  // Base pace for the next race. A pending win or top-3 challenge lifts the
+  // base to the account ceiling so the race can place higher.
+  function racePlanBase() {
+    const planned = plannedRaceWpm();
+    if (!(planned > 0)) return planned;
+    const boost = winChallengeBoostNow();
+    if (!boost.boost) return planned;
+    return winBoostTargetNow();
+  }
+
   function raceWpm() {
     if (pinnedRaceTarget) return pinnedRaceTarget.wpm;
     // The race plan is fixed at the green light and does not move while keys
     // are typed, even if a calibration read lands in the middle.
     const fixed = Number(session && session.racePlanWpm);
     if (fixed > 0) return Math.round(fixed);
-    return raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
+    return raceWpmAt(racePlanBase(), session.raceWpmDrift);
   }
 
   // Accuracy floor for a pending daily challenge (96%+ or 98%+ accuracy).
@@ -5170,6 +5210,19 @@ All of this only aims at believable statistics. It is your call and your risk.
     try {
       if (typeof accuracyChallengeFloor !== 'function' || typeof challengeProgressAll !== 'function') return 0;
       return accuracyChallengeFloor(challengeProgressAll(), true).floor;
+    } catch {
+      return 0;
+    }
+  }
+
+  // Session race limit floor for a pending session challenge. The helper lives
+  // in 36-queue-policy.js; the guards keep unit tests that load this fragment
+  // alone working.
+  function sessionChallengeFloorNow() {
+    if (CONFIG.challenges.sessionAssist === false) return 0;
+    try {
+      if (typeof sessionChallengeFloor !== 'function' || typeof challengeProgressAll !== 'function') return 0;
+      return sessionChallengeFloor(challengeProgressAll(), true).floor;
     } catch {
       return 0;
     }
@@ -5217,7 +5270,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     session.raceWpmDrift = paceDriftFor(plannedRaceWpm());
     session.raceAccDrift = accuracyOffsetFor(Math.random());
     session.raceAccPhase = Math.random();
-    session.racePlanWpm = raceWpmAt(plannedRaceWpm(), session.raceWpmDrift);
+    session.racePlanWpm = raceWpmAt(racePlanBase(), session.raceWpmDrift);
     return {
       wpm: session.racePlanWpm,
       accuracy: raceAccuracyGoal(),
@@ -10074,7 +10127,8 @@ function dayCurveAt(at = Date.now()) {
   // boosted sends it still needs, so `2/3 · +4` says why stickers keep going
   // out after the count looks stable. A pending accuracy challenge adds the
   // accuracy floor the races aim at, so `· acc 98%+` says why the goal moved.
-  function challengeHeaderText(done, total, boostLeft, nitroRest = false, accFloor = 0) {
+  // A pending win or top-3 challenge adds `· win boost` or `· top 3 boost`.
+  function challengeHeaderText(done, total, boostLeft, nitroRest = false, accFloor = 0, winBoost = '') {
     const finished = goalCount(done);
     const count = goalCount(total);
     const left = goalCount(boostLeft);
@@ -10082,6 +10136,8 @@ function dayCurveAt(at = Date.now()) {
     let text = left ? `${finished}/${count} · +${left}` : `${finished}/${count}`;
     if (nitroRest) text += ' · no nitro';
     if (floor > 0) text += ` · acc ${floor}%+`;
+    if (winBoost === 'win') text += ' · win boost';
+    else if (winBoost === 'top3') text += ' · top 3 boost';
     return text;
   }
 
@@ -10149,13 +10205,46 @@ function dayCurveAt(at = Date.now()) {
     return Math.min(high, Math.max(low, Math.max(base, need)));
   }
 
-  // Daily challenge session-races warning. A "N Session Races" challenge needs
-  // N races in one session. When the session race limit is lower than that,
-  // the session closes before the challenge can complete, so the card names
-  // the gap instead of letting the challenge sit at zero.
-  function sessionChallengeGap(list, raceLimit) {
-    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
-    if (!(limit > 0) || !Array.isArray(list)) return { needed: 0, limit, reason: '' };
+  // Daily challenge win / podium boost. Some daily challenges ask for wins or
+  // for top-3 finishes. The normal race target stays at 85% of the account
+  // top, so those races can miss the podium. While one of those challenges is
+  // pending, the race target moves to the account ceiling. A no-nitro win
+  // challenge is not a speed challenge, so it does not turn the boost on.
+  function winChallengeBoost(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { boost: false, reason: '', type: '', kind: '' };
+    let win = null;
+    let place = null;
+    for (const item of list) {
+      if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
+      const type = String(item.type || '');
+      const text = `${item.short || ''} ${item.title || ''}`;
+      if (/WithoutNitro/i.test(type) || /without\s+nitro/i.test(text)) continue;
+      const isWin = type === 'wins' || /\bwins?\b/i.test(text);
+      const isPlace = type === 'placedRaces' || /1st\s+through\s+3rd|top\s*3|podium/i.test(text);
+      if (isWin && !win) {
+        win = { boost: true, reason: String(item.title || item.short || 'win challenge'), type: type || 'wins', kind: 'win' };
+      } else if (isPlace && !place) {
+        place = { boost: true, reason: String(item.title || item.short || 'top 3 challenge'), type: type || 'placedRaces', kind: 'top3' };
+      }
+    }
+    return win || place || { boost: false, reason: '', type: '', kind: '' };
+  }
+
+  // Race target while the win boost is on: the account ceiling (hard cap minus
+  // two, the same margin raceWpmAt uses), never below the normal plan. A
+  // missing plan stays 0, so a tab without an account read does not race.
+  function winBoostWpm(planned, hardCap) {
+    const base = Number(planned) || 0;
+    if (!(base > 0)) return 0;
+    const cap = Math.max(16, Math.round(Number(hardCap) || 0) - 2);
+    return Math.max(base, cap);
+  }
+
+  // Daily challenge session-races floor. A "N Session Races" challenge needs N
+  // races in one session. The helper returns the largest pending goal, so the
+  // session limit can be raised to it while the challenge is open.
+  function sessionChallengeFloor(list, enabled = true) {
+    if (enabled === false || !Array.isArray(list)) return { floor: 0, reason: '', type: '' };
     let best = null;
     for (const item of list) {
       if (!item || !(Number(item.goal) > 0) || Number(item.progress) >= Number(item.goal)) continue;
@@ -10163,11 +10252,32 @@ function dayCurveAt(at = Date.now()) {
       const text = `${item.short || ''} ${item.title || ''}`;
       if (type !== 'sessionRaces' && !/session\s+races?/i.test(text)) continue;
       const goal = Math.floor(Number(item.goal) || 0);
-      if (goal > limit && (!best || goal > best.needed)) {
-        best = { needed: goal, limit, reason: String(item.title || item.short || 'session challenge') };
+      if (goal > 0 && (!best || goal > best.floor)) {
+        best = { floor: goal, reason: String(item.title || item.short || 'session challenge'), type: type || 'sessionRaces' };
       }
     }
-    return best || { needed: 0, limit, reason: '' };
+    return best || { floor: 0, reason: '', type: '' };
+  }
+
+  // The race limit the session actually uses. A positive limit is raised to
+  // the pending session challenge goal; 0 means free and stays 0.
+  function sessionLimitWithFloor(raceLimit, floor) {
+    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
+    const need = Math.max(0, Math.floor(Number(floor) || 0));
+    if (!(limit > 0) || !(need > limit)) return limit;
+    return need;
+  }
+
+  // Daily challenge session-races warning. A "N Session Races" challenge needs
+  // N races in one session. When the session race limit is lower than that,
+  // the session closes before the challenge can complete, so the card names
+  // the gap instead of letting the challenge sit at zero.
+  function sessionChallengeGap(list, raceLimit) {
+    const limit = Math.max(0, Math.floor(Number(raceLimit) || 0));
+    if (!(limit > 0) || !Array.isArray(list)) return { needed: 0, limit, reason: '' };
+    const floor = sessionChallengeFloor(list, true);
+    if (floor.floor > limit) return { needed: floor.floor, limit, reason: floor.reason };
+    return { needed: 0, limit, reason: '' };
   }
 
   // XP still waiting in the pending daily challenges. The site bootstrap gives
@@ -11508,9 +11618,18 @@ function dayCurveAt(at = Date.now()) {
     return setDayOff(dayOffActive(session.dayOff) ? '' : dayKeyOf(), quiet);
   }
 
+  // The race limit the session actually uses: the saved limit, raised to a
+  // pending session challenge goal while the assist is on.
+  function effectiveRaceLimit() {
+    const limit = Number(session && session.raceLimit) || 0;
+    if (!(limit > 0)) return limit;
+    const floor = typeof sessionChallengeFloorNow === 'function' ? sessionChallengeFloorNow() : 0;
+    return typeof sessionLimitWithFloor === 'function' ? sessionLimitWithFloor(limit, floor) : limit;
+  }
+
   const limitReached = () => dailyGoalStopHit() || sessionLimitReached({
     races: session.races,
-    raceLimit: session.raceLimit,
+    raceLimit: effectiveRaceLimit(),
     xp: session.xp,
     xpLimit: session.xpLimit,
     timeLimit: session.timeLimit,
@@ -11608,9 +11727,10 @@ function dayCurveAt(at = Date.now()) {
   // What is left of the run from what has been measured. Returns null when
   // there is no cap (no end means nothing to estimate) or nothing is left.
   function etaRemaining() {
-    if (!session.raceLimit) return null;
+    const limit = effectiveRaceLimit();
+    if (!limit) return null;
 
-    const remaining = Math.max(0, session.raceLimit - session.races);
+    const remaining = Math.max(0, limit - session.races);
     if (remaining <= 0) return null;
 
     const measured = session.cycleCount > 0 && session.sumCycleMs > 0;
@@ -11661,8 +11781,9 @@ function dayCurveAt(at = Date.now()) {
   // so there are never two different closing formats.
   function capReason() {
     const reasons = [];
-    if (session.raceLimit > 0) {
-      reasons.push(`limit ${session.raceLimit} ${session.raceLimit === 1 ? 'race' : 'races'}`);
+    const limit = effectiveRaceLimit();
+    if (limit > 0) {
+      reasons.push(`limit ${limit} ${limit === 1 ? 'race' : 'races'}`);
     }
     if (session.timeLimit > 0) reasons.push(`time limit ${session.timeLimit} min`);
     if (session.xpLimit > 0) reasons.push(`xp limit ${session.xpLimit.toLocaleString()}`);
@@ -12040,9 +12161,13 @@ function dayCurveAt(at = Date.now()) {
   function paceCap() {
     const cap = CONFIG.wpm.hardCap;
     const hard = Number.isFinite(cap) && cap > 2 ? cap - 2 : Infinity;
-    const target = typeof sessionTargetWpm === 'function' ? Number(sessionTargetWpm()) : 0;
+    const boost = typeof winChallengeBoostNow === 'function' ? winChallengeBoostNow() : { boost: false };
+    const target = boost.boost && typeof winBoostTargetNow === 'function'
+      ? Number(winBoostTargetNow())
+      : (typeof sessionTargetWpm === 'function' ? Number(sessionTargetWpm()) : 0);
     // The target band wins over the account ceiling. A 196 target cannot plan
-    // or type above 199 WPM, even when the account top is 230.
+    // or type above 199 WPM, even when the account top is 230. A pending win
+    // or top-3 challenge raises the band to the account ceiling.
     return target > 0 ? Math.min(hard, Math.floor(target * 1.02)) : hard;
   }
 
@@ -12127,7 +12252,11 @@ function dayCurveAt(at = Date.now()) {
     // delay, so the value that can cross the ceiling is the LOW one (typing
     // faster), not the high one. An old, small trim is raised to the floor
     // instead of planning above the ceiling.
-    const trim = Math.max(session.trim, Math.max(0.9, sessionTargetWpm() / paceCap()));
+    // A pending win or top-3 challenge raises the race target to the account
+    // ceiling; the trim may not make that race faster than the ceiling.
+    const boost = typeof winChallengeBoostNow === 'function' ? winChallengeBoostNow() : { boost: false };
+    const trimFloor = boost.boost ? 1 : Math.max(0.9, sessionTargetWpm() / paceCap());
+    const trim = Math.max(session.trim, trimFloor);
     // The typing budget is the time per correct character. `nextDelay` adds the
     // word and punctuation pauses on top, so the base interval must leave their
     // average out or the race runs slower than the target. The old fixed 8.8 ms
@@ -14392,7 +14521,10 @@ function dayCurveAt(at = Date.now()) {
     // fixed 0.9 floor let plans run up to 11% above target: with a 115 target
     // and a 120 ceiling, almost 128 WPM, which is what the governor had to stop
     // in live race after race.
-    const minTrim = Math.max(0.9, target / paceCap());
+    // A win-boosted race can finish after its challenge completes, when
+    // paceCap() is back at the normal band. The race target is the cap that
+    // applied to that race, so the trim never jumps up to slow normal races.
+    const minTrim = Math.max(0.9, target / Math.max(paceCap(), target));
     return clamp(base * Math.pow(achieved / target, 0.35), minTrim, 1.1);
   }
 
@@ -17793,6 +17925,7 @@ function dayCurveAt(at = Date.now()) {
     activeNextAt: activeWindow().nextAt,
     tandaStartedAt: session.tandaStartedAt,
     raceLimit: session.raceLimit,
+    effectiveRaceLimit: effectiveRaceLimit(),
     timeLimit: session.timeLimit,
     xpLimit: session.xpLimit,
     reached: limitReached(),
@@ -18010,24 +18143,31 @@ function dayCurveAt(at = Date.now()) {
   // there, so the harness measures the engine, not the label. It also exposes the
   // current race target and the drift band that can be avoided, so the harness
   // can check that two races are not the same screenshot.
-  window.__ntaDebug.raceTarget = () => ({
-    wpm: raceWpm(),
-    planned: plannedRaceWpm(),
-    band: wpmRangeFor(sessionTargetWpm()),
-    curve: dayCurveAt(),
-    accuracy: raceAccuracyGoal(),
-    accuracyBand: { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max },
-    sessionWpm: sessionTargetWpm(),
-    sessionAccuracy: sessionTargetAccuracy(),
-    race: Number(session.races) + 1,
-    ramp: sessionRampWpm(),
-    rampFrom: sessionPaceStart(),
-    rampRaces: CONFIG.calibration.rampRaces,
-    // The race row prints planned + drift; report the same integer the panel
-    // shows so the two values cannot disagree by one rounding step.
-    drift: raceWpm() - plannedRaceWpm(),
-    accDrift: Number(session.raceAccDrift) || 0,
-  });
+  window.__ntaDebug.raceTarget = () => {
+    const boost = winChallengeBoostNow();
+    return {
+      wpm: raceWpm(),
+      planned: plannedRaceWpm(),
+      boost: boost.boost,
+      boostKind: boost.kind,
+      boostReason: boost.reason,
+      boostTarget: winBoostTargetNow(),
+      band: wpmRangeFor(sessionTargetWpm()),
+      curve: dayCurveAt(),
+      accuracy: raceAccuracyGoal(),
+      accuracyBand: { min: CONFIG.accuracy.min, max: CONFIG.accuracy.max },
+      sessionWpm: sessionTargetWpm(),
+      sessionAccuracy: sessionTargetAccuracy(),
+      race: Number(session.races) + 1,
+      ramp: sessionRampWpm(),
+      rampFrom: sessionPaceStart(),
+      rampRaces: CONFIG.calibration.rampRaces,
+      // The race row prints planned + drift; report the same integer the panel
+      // shows so the two values cannot disagree by one rounding step.
+      drift: raceWpm() - plannedRaceWpm(),
+      accDrift: Number(session.raceAccDrift) || 0,
+    };
+  };
   window.__ntaDebug.raceWpmFor = (base, drift) => raceWpmAt(base, drift);
   window.__ntaDebug.paceRampFor = (start, target, race, races) => paceRampTarget(start, target, race, races);
   window.__ntaDebug.accuracyBandFor = (value, history) => accuracyBandFor(value, history);
@@ -18564,7 +18704,13 @@ function dayCurveAt(at = Date.now()) {
 
     const list = readChallengeProgress();
     const raceLimit = Number(session && session.raceLimit) || 0;
-    const sig = JSON.stringify([list, raceLimit]);
+    const winBoost = list.length ? winChallengeBoost(list, CONFIG.challenges.winAssist !== false) : { boost: false, reason: '', kind: '' };
+    const boostTarget = winBoost.boost && typeof winBoostTargetNow === 'function' ? winBoostTargetNow() : 0;
+    const sessionFloor = list.length ? sessionChallengeFloor(list, CONFIG.challenges.sessionAssist !== false) : { floor: 0, reason: '' };
+    const sessionLimit = sessionLimitWithFloor(raceLimit, sessionFloor.floor);
+    // The boost target moves when the account read lands, so it is part of the
+    // signature: without it the note kept the 0 WPM from the first paint.
+    const sig = JSON.stringify([list, raceLimit, winBoost.boost, winBoost.kind, boostTarget, sessionLimit]);
     if (panel.chSig === sig) return;
     panel.chSig = sig;
 
@@ -18575,10 +18721,12 @@ function dayCurveAt(at = Date.now()) {
     const boostLeft = list.length ? stickerBoostRemaining() : 0;
     const nitroRest = list.length ? nitroChallengeRest(list, CONFIG.challenges.nitroRest !== false) : { rest: false, reason: '' };
     const accFloor = list.length ? accuracyChallengeFloor(list, CONFIG.challenges.accuracyAssist !== false) : { floor: 0, reason: '' };
+    const sessionRaised = sessionFloor.floor > 0 && sessionLimit > raceLimit;
     const sessionGap = list.length ? sessionChallengeGap(list, raceLimit) : { needed: 0, limit: 0, reason: '' };
     const rewardLeft = list.length ? challengeRewardLeft(list) : 0;
+    const boostLabel = winBoost.kind === 'top3' ? 'Top 3' : 'Win';
     setText(panel.refs.chCount, list.length
-      ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest, accFloor.floor)
+      ? challengeHeaderText(done, list.length, boostLeft, nitroRest.rest, accFloor.floor, winBoost.boost ? winBoost.kind : '')
       : 'no data');
     if (panel.refs.chCount) {
       const resetMin = chResetAt > Date.now() ? Math.ceil((chResetAt - Date.now()) / 60000) : 0;
@@ -18592,20 +18740,27 @@ function dayCurveAt(at = Date.now()) {
       const accText = accFloor.floor
         ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.`
         : '';
-      const sessionText = sessionGap.needed
-        ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.`
+      const winText = winBoost.boost
+        ? ` ${boostLabel} assist: races aim at ${boostTarget} WPM until "${winBoost.reason}" completes.`
         : '';
+      const sessionText = sessionRaised
+        ? ` Session assist: the session limit is raised from ${raceLimit} to ${sessionLimit} until "${sessionFloor.reason}" completes.`
+        : (sessionGap.needed
+          ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.`
+          : '');
       const rewardText = rewardLeft
         ? ` ${rewardLeft.toLocaleString('en-US')} XP still available from pending challenges.`
         : '';
       setTitle(panel.refs.chCount, list.length
-        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${accText}${sessionText}${rewardText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
+        ? `${done} of ${list.length} Daily Challenges complete.${boostText}${restText}${accText}${winText}${sessionText}${rewardText}${resetLeft ? ` Resets in ${resetLeft} (00:00 ET).` : ''}`
         : '');
     }
     if (panel.refs.chNote) {
       const notes = [];
       if (accFloor.floor) notes.push(`acc ${accFloor.floor}%+ until "${accFloor.reason}" completes`);
-      if (sessionGap.needed) notes.push(`session challenge needs ${sessionGap.needed} races; limit is ${sessionGap.limit}`);
+      if (winBoost.boost) notes.push(`${winBoost.kind === 'top3' ? 'top 3' : 'win'} boost to ${boostTarget} WPM until "${winBoost.reason}" completes`);
+      if (sessionRaised) notes.push(`session limit raised to ${sessionLimit} for "${sessionFloor.reason}"`);
+      else if (sessionGap.needed) notes.push(`session challenge needs ${sessionGap.needed} races; limit is ${sessionGap.limit}`);
       const noteText = notes.length ? `assist · ${notes.join(' · ')}` : '';
       panel.refs.chNote.hidden = !noteText;
       setText(panel.refs.chNote, noteText);
@@ -25391,8 +25546,9 @@ function dayCurveAt(at = Date.now()) {
 
     if (panel.refs.limit) {
       const eta = etaRemaining();
-      setText(panel.refs.limit, session.raceLimit
-        ? `${session.raceLimit}${eta ? ` · ≈${eta.minutes}m` : ''}`
+      const raceLimit = typeof effectiveRaceLimit === 'function' ? effectiveRaceLimit() : session.raceLimit;
+      setText(panel.refs.limit, raceLimit
+        ? `${raceLimit}${eta ? ` · ≈${eta.minutes}m` : ''}`
         : 'free');
       paintLimitSlider();
 
@@ -25441,17 +25597,17 @@ function dayCurveAt(at = Date.now()) {
       if (panel.refs.etaLeft) {
         setText(panel.refs.etaLeft, eta
           ? `≈ ${eta.minutes} min · ${eta.remaining} race${eta.remaining === 1 ? '' : 's'}${eta.breaks ? ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}` : ''}`
-          : (session.raceLimit ? 'done' : 'no limit'));
+          : (raceLimit ? 'done' : 'no limit'));
       }
 
       // The tooltip says where the estimate comes from: without that the number
       // seems magic. It is rewritten only when it changes, not on every tick.
       if (panel.refs.raceLimitRow) {
         let title;
-        if (!session.raceLimit) {
+        if (!raceLimit) {
           title = 'No session limit: the bot keeps going until you stop it. Click: 20, 50, 100 races.';
         } else if (!eta) {
-          title = `Session limit reached (${session.raceLimit} races): the next A opens a fresh session. Click to change it.`;
+          title = `Session limit reached (${raceLimit} races): the next A opens a fresh session. Click to change it.`;
         } else {
           const parts = [
             `${eta.remaining} race${eta.remaining === 1 ? '' : 's'} left`,
@@ -25461,6 +25617,9 @@ function dayCurveAt(at = Date.now()) {
           if (eta.breaks) text += ` + ${eta.breaks} break${eta.breaks === 1 ? '' : 's'}`;
           else if (!CONFIG.breaks.enabled) text += ' · breaks off';
           title = `${text}. Click to change the limit (free, 20, 50, 100).`;
+        }
+        if (raceLimit > session.raceLimit) {
+          title += ` Session assist: raised from ${session.raceLimit} for a pending daily challenge.`;
         }
         if (panel.refs.raceLimitRow.title !== title) setTitle(panel.refs.raceLimitRow, title);
       }
@@ -25594,8 +25753,9 @@ function dayCurveAt(at = Date.now()) {
     paintRhythm();
     paintFormStrip();
     setText(panel.refs.session, `${profile.wpmSession}/${profile.wpm.length}`);
-    setText(panel.refs.races, session.raceLimit
-      ? `${session.races} / ${session.raceLimit}`
+    const raceLimit = typeof effectiveRaceLimit === 'function' ? effectiveRaceLimit() : session.raceLimit;
+    setText(panel.refs.races, raceLimit
+      ? `${session.races} / ${raceLimit}`
       : String(session.races));
     // Clean streak: consecutive correct keys in the live race. Every 25 it
     // celebrates once with a short pulse; a wrong key returns it to zero and hides
@@ -32905,14 +33065,21 @@ function garagePanelHtml(panelTheme) {
       if (challengeList.length) {
         const resetLeft = chResetAt > Date.now() ? chResetAt - Date.now() : 0;
         const accFloor = accuracyChallengeFloor(challengeList, CONFIG.challenges.accuracyAssist !== false);
+        const winBoost = winChallengeBoost(challengeList, CONFIG.challenges.winAssist !== false);
+        const sessionFloor = sessionChallengeFloor(challengeList, CONFIG.challenges.sessionAssist !== false);
+        const sessionLimit = sessionLimitWithFloor(session.raceLimit, sessionFloor.floor);
         const sessionGap = sessionChallengeGap(challengeList, session.raceLimit);
         const rewardLeft = challengeRewardLeft(challengeList);
+        const boostTarget = winBoost.boost && typeof winBoostTargetNow === 'function' ? winBoostTargetNow() : 0;
         setText(qpanel.challenges, `${challengesDone}/${challengeList.length}`
           + (resetLeft > 0 ? ` · ${shortWait(resetLeft)} left` : ''));
         setTitle(qpanel.challengeRow, `${challengesDone} of ${challengeList.length} Daily Challenges complete.`
           + challengeList.map((item) => ` ${item.title}: ${item.goal ? `${Math.min(item.progress, item.goal)}/${item.goal}` : item.progress}${item.reward ? ` (+${item.reward.toLocaleString('en-US')} XP)` : ''}.`).join('')
           + (accFloor.floor ? ` Accuracy assist: races aim at ${accFloor.floor}%+ until "${accFloor.reason}" completes.` : '')
-          + (sessionGap.needed ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.` : '')
+          + (winBoost.boost ? ` ${winBoost.kind === 'top3' ? 'Top 3' : 'Win'} assist: races aim at ${boostTarget} WPM until "${winBoost.reason}" completes.` : '')
+          + (sessionFloor.floor && sessionLimit > session.raceLimit
+            ? ` Session assist: the session limit is raised from ${session.raceLimit} to ${sessionLimit} until "${sessionFloor.reason}" completes.`
+            : (sessionGap.needed ? ` Session challenge needs ${sessionGap.needed} races in one session; the session limit is ${sessionGap.limit}.` : ''))
           + (rewardLeft ? ` ${rewardLeft.toLocaleString('en-US')} XP still available.` : '')
           + (resetLeft > 0 ? ` Resets in ${shortWait(resetLeft)} (00:00 ET).` : ''));
       }
