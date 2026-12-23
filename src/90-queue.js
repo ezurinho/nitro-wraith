@@ -1861,11 +1861,17 @@
     // checked" loop every 45 s), but it is on the next visit.
     const BOX_FAIL = BOX_STATE_FAIL;
 
+    // Cash gifts while racing: the site only asks for pending gifts when the
+    // profile mounts, so a long race session can leave a gift waiting. The same
+    // endpoint is called here at most once per apiCheckMs.
+    const GIFT_API_AT = 'ntQueue:giftApiAt';
+
     let boxTimer = null;
     let boxHandling = false;         // one handleMysteryBox() owns the current tick
     let boxTestHold = false;         // a claim probe owns the box; ticks stay out
     let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
+    let giftApiInFlight = false;     // one cash gift API call at a time
 
     // One claim per line: date and reward, so the panel can say
     // how much dropped last time without opening the console.
@@ -1921,6 +1927,7 @@
     window.__ntaDebug.challengePopup = () => closeChallengePopup();
     window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.cashGift = () => handleModal(modalText());
+    window.__ntaDebug.cashGiftApi = () => claimGiftByApi();
     window.__ntaDebug.siteNotice = () => closeSiteNotice();
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxRewardFromText = (text) => boxRewardFromText(text);
@@ -2024,6 +2031,16 @@
 
     function boxSchedule(ms) {
       boxStore.set(BOX_NEXT, Date.now() + ms);
+    }
+
+    function giftApiDue() {
+      const next = Number(boxStore.get(GIFT_API_AT, 0)) || 0;
+      return !next || Date.now() >= next;
+    }
+
+    function giftApiSchedule(ms) {
+      const wait = Math.max(1000, Number(ms) || CONFIG.gifts.apiCheckMs);
+      boxStore.set(GIFT_API_AT, Date.now() + wait);
     }
 
     // One attempt = one console line + the object read by diagnosticReport
@@ -4296,6 +4313,80 @@
       paintGaragePanel();
     }
 
+    // The site's own call: POST /api/v2/players/receive-cash. It returns the
+    // pending gifts and marks them received, so the profile card does not show
+    // them again. The request uses the same headers as the Mystery Box API.
+    async function claimGiftByApi() {
+      if (giftApiInFlight) return false;
+      giftApiInFlight = true;
+      const token = readToken();
+      const headers = {
+        accept: 'application/json, text/plain, */*',
+        'content-type': 'application/json',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+        const claims = jwtClaims(token);
+        if (claims && claims.sub) headers['x-uid'] = String(claims.sub);
+      }
+
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), CONFIG.gifts.apiTimeoutMs) : null;
+      try {
+        const response = await fetch('/api/v2/players/receive-cash', {
+          method: 'POST', credentials: 'include', headers,
+          signal: controller ? controller.signal : undefined,
+        });
+        const status = response.status;
+        if (!response.ok) {
+          giftApiSchedule(CONFIG.gifts.apiRetryMs);
+          queueLog(`Cash gift: HTTP ${status}; trying later.`);
+          return false;
+        }
+        let body = null;
+        try { body = await response.json(); } catch { /* 200 without a body */ }
+        const list = Array.isArray(body)
+          ? body
+          : (body && Array.isArray(body.results) ? body.results : (body && Array.isArray(body.data) ? body.data : []));
+        if (!list.length) {
+          giftApiSchedule(CONFIG.gifts.apiCheckMs);
+          return false;
+        }
+        const summary = cashGiftSummary(list);
+        giftApiSchedule(CONFIG.gifts.apiCheckMs);
+        queueLog(`Cash gift claimed: ${summary}.`);
+        storeNotice(`Cash gift claimed: ${summary}.`);
+        return true;
+      } catch (error) {
+        giftApiSchedule(CONFIG.gifts.apiRetryMs);
+        queueLog(`Cash gift: network error (${error && error.message ? error.message : 'unknown'}); trying later.`);
+        return false;
+      } finally {
+        giftApiInFlight = false;
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    // While a race is live there is no profile card to click. Ask the site for
+    // pending gifts at most once per apiCheckMs; the queue tick keeps running.
+    async function handleCashGiftApi() {
+      if (!CONFIG.gifts || CONFIG.gifts.apiFallback === false) return false;
+      if (!onlineNow() || !signedIn()) return false;
+      if (location.pathname === '/login' || location.pathname.startsWith('/login/')) return false;
+      if (giftApiInFlight || !giftApiDue()) return false;
+      const state = typerState();
+      const fresh = Boolean(state) && Date.now() - (Number(state.at) || 0) < 2000;
+      const racing = Boolean(fresh && !state.stopped && state.typing);
+      if (!racing) return false;
+      if (cashGiftModal(modalText())) return false;
+      return runTabAction('cash gift', () => {
+        if (!giftApiDue()) return false;
+        giftApiSchedule(CONFIG.gifts.apiCheckMs);
+        claimGiftByApi().catch(() => { /* the next tick retries */ });
+        return true;
+      });
+    }
+
     function clearRelogin() {
       if (reloginTimer) {
         clearLater(reloginTimer);
@@ -5424,6 +5515,10 @@
       // Daily Mystery Box: handled before anything else so a claim and a "Race
       // Now" never land in the same tick.
       if (await handleMysteryBox()) return;
+
+      // Cash gifts while racing: the profile card is not mounted, so ask the
+      // site for pending gifts with the same endpoint it uses on the profile.
+      if (await handleCashGiftApi()) return;
 
       // Site notice cards (league update, season and event announcements,
       // season ending, feature unlocked and sale cards): close them with

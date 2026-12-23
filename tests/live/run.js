@@ -9820,6 +9820,58 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && cashGift.clicks === 1 && cashGift.removed === true,
     cashGift);
 
+  // The gift card can paint its title before the amount and the button. The
+  // title alone is still not a Mystery Box and not a box reward.
+  const cashGiftTitle = await cdp.evaluate(`(() => {
+    const el = document.createElement('div');
+    el.className = 'modal is-active';
+    el.style.cssText = 'position:fixed;left:10px;top:10px;width:360px;height:120px;background:#111;z-index:99999';
+    el.innerHTML = '<div class="modal-body" id="modal-sendcash"><div>You\\'ve Got Cash</div><button type="button" id="gift-title-claim">Claim Your Gift</button></div>';
+    document.body.appendChild(el);
+    const d = window.__ntaDebug;
+    const box = d && d.boxModal ? d.boxModal() : 'no-hook';
+    const reward = d && d.boxRewardFromText ? d.boxRewardFromText("You\\'ve Got Cash $15,000") : 'no-hook';
+    const out = { hasHook: Boolean(d && d.cashGift), box: box === null, reward };
+    el.remove();
+    return out;
+  })()`);
+  check('the cash gift title alone is not a Mystery Box and not a box reward',
+    cashGiftTitle.hasHook && cashGiftTitle.box && cashGiftTitle.reward === '',
+    cashGiftTitle);
+
+  // While racing there is no profile card. The API fallback calls the same
+  // endpoint the site calls on the profile and names the gift in the panel.
+  const cashGiftApi = await cdp.evaluate(`(async () => {
+    const d = window.__ntaDebug;
+    if (!d || !d.cashGiftApi) return { hasHook: false };
+    const originalFetch = window.fetch;
+    const oldNotice = localStorage.getItem('ntQueue:notice');
+    const oldAt = localStorage.getItem('ntQueue:giftApiAt');
+    const calls = [];
+    window.fetch = async (url, opts) => {
+      calls.push({ url: String(url), method: opts && opts.method });
+      return { ok: true, status: 200, json: async () => [{ amount: 15000, displayName: 'Travis', username: 'travis', userID: 1 }] };
+    };
+    let result = false;
+    let notice = null;
+    try {
+      result = await d.cashGiftApi();
+      notice = JSON.parse(localStorage.getItem('ntQueue:notice') || 'null');
+    } finally {
+      window.fetch = originalFetch;
+      if (oldNotice === null) localStorage.removeItem('ntQueue:notice'); else localStorage.setItem('ntQueue:notice', oldNotice);
+      if (oldAt === null) localStorage.removeItem('ntQueue:giftApiAt'); else localStorage.setItem('ntQueue:giftApiAt', oldAt);
+    }
+    return { hasHook: true, result, calls, notice: notice && notice.text };
+  })()`, true);
+  check('the cash gift API fallback claims pending gifts while racing',
+    cashGiftApi.hasHook && cashGiftApi.result === true
+      && cashGiftApi.calls.length === 1
+      && cashGiftApi.calls[0].url === '/api/v2/players/receive-cash'
+      && cashGiftApi.calls[0].method === 'POST'
+      && cashGiftApi.notice === 'Cash gift claimed: $15,000 from Travis.',
+    cashGiftApi);
+
   // The "Communications Error / Connection Closed" warning hides the app and leaves the
   // keys without effect. You have to recognize yourself and exit the game
   // (garage), without counting that race as a measure.

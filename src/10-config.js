@@ -106,9 +106,15 @@
 
     // Cash gifts from friends: the garage or profile shows a "You've Got Cash"
     // card with a "Claim Your Gift" button. The script presses that button so
-    // the card does not cover the garage. Turn it off with claim: false.
+    // the card does not cover the garage. While racing there is no card, so the
+    // same endpoint the site calls on the profile is used instead. Turn the
+    // card claim off with claim: false, and the racing API with apiFallback: false.
     gifts: {
       claim: true,
+      apiFallback: true,
+      apiCheckMs: 300000,       // no gift: look again in 5 min
+      apiRetryMs: 120000,       // failed request: try again in 2 min
+      apiTimeoutMs: 10000,
     },
 
     // Site notice cards: league update, season and event announcements,
@@ -462,7 +468,7 @@
 
   };
 
-  const VERSION = '8.50.0';
+  const VERSION = '8.51.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
