@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.42.0
+// @version      8.43.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -235,6 +235,17 @@ and a "Close" button on the last one. The script presses that primary button
 with a human pause until the card closes, so the popup does not block the next
 race; the "Equip ..." button is never pressed. A legacy takeover card is closed
 with its own close control. Turn it off with CONFIG.rewards.popup = false.
+
+Daily Challenge Progress card: when a race finishes a daily challenge, the
+site opens a "Daily Challenge Progress" card whose action is a `div.btn`
+("Claim Bonus XP" or "Continue"), not a `<button>`. The script presses that
+button with a human pause, so the card closes and the bonus is claimed.
+Turn it off with CONFIG.challenges.enabled = false.
+
+Event car modal: while an event is on and the account is not driving an event
+car, "Race Now" opens a card that asks you to buy the event car. It has no
+close button. The script presses "Race Without Event Car" so the race opens;
+"Go to the Shop" is never pressed.
 
 Safety guard, and a bot that never parks itself. Two failures can never be
 ignored, because they are exactly what an anti-cheat looks at: a race with an
@@ -939,7 +950,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.42.0';
+  const VERSION = '8.43.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -6410,33 +6421,20 @@ All of this only aims at believable statistics. It is your call and your risk.
 
       const text = (root.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 500);
       if (!/challenge/i.test(text)) continue;
-      if (!/(complete|completed|claim|collect|reward|earned)/i.test(text)) continue;
+      if (!/(complete|completed|claim|collect|reward|earned|finished)/i.test(text)) continue;
       // A DQ or session modal can contain "challenge" in secondary text;
       // closing it before clearDqModal sees it would be worse than leaving the
       // popup open one more beat.
       if (/(disqualif|logout warning|session will expire|currently in a race)/i.test(text)) continue;
 
-      const buttons = Array.from(root.querySelectorAll('button, [role="button"], a'))
-        .map((candidate) => {
-          const rect = candidate.getBoundingClientRect();
-          if (rect.width < 8 || rect.height < 8) return null;
-          if (candidate.disabled || candidate.getAttribute('aria-disabled') === 'true') return null;
-          const label = (candidate.textContent || candidate.getAttribute('aria-label') || '').trim();
-          // Collect wins: if the popup offers Collect and Continue, Collect is
-          // clicked. Closing with the generic button would leave the reward
-          // unclaimed.
-          const claim = /^(collect|claim)\b/i.test(label);
-          const close = /^(continue|ok|okay|close|next|nice|got it|awesome|great)\b/i.test(label);
-          if (!claim && !close) return null;
-          return { candidate, label, score: claim ? 2 : 1 };
-        })
-        .filter(Boolean)
-        .sort((a, b) => b.score - a.score);
-      const pick = buttons[0];
+      // The site's Daily Challenge Progress card draws its button as a
+      // `div.btn` (`.daily-challenge-completed-notification--cta`), not a
+      // `<button>`, so the shared helper scans `.btn` and the CTA class too.
+      const pick = challengePopupButton(root);
       if (!pick) continue;
 
       challengeClosedAt = Date.now();
-      log(pick.score === 2
+      log(pick.claim
         ? `Daily Challenge popup: claiming the reward (${pick.label}).`
         : `Daily Challenge popup: closing it (${pick.label}).`);
       const delay = randInt(CONFIG.challenges.clickDelayMs[0], CONFIG.challenges.clickDelayMs[1]);
@@ -10448,6 +10446,44 @@ function dayCurveAt(at = Date.now()) {
       if (!disabled) return button;
     }
     return null;
+  }
+
+  // Daily Challenge Progress card: the site draws its action as a `div.btn`
+  // (`.daily-challenge-completed-notification--cta`) with "Claim Bonus XP" or
+  // "Continue", not a `<button>`. The helper returns the button to press, or
+  // null when the card has no usable action.
+  function challengePopupButton(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return null;
+    const attr = (item, name) => (item && typeof item.getAttribute === 'function' ? item.getAttribute(name) : null);
+    const candidates = Array.from(root.querySelectorAll('button, [role="button"], a, .btn, [class*="cta"]'))
+      .map((candidate) => {
+        if (!candidate) return null;
+        const rect = typeof candidate.getBoundingClientRect === 'function'
+          ? candidate.getBoundingClientRect()
+          : { width: 0, height: 0 };
+        if (!rect || rect.width < 8 || rect.height < 8) return null;
+        if (candidate.disabled === true || attr(candidate, 'aria-disabled') === 'true') return null;
+        const label = String(candidate.textContent || attr(candidate, 'aria-label') || '').trim();
+        // Collect wins: if the popup offers Collect and Continue, Collect is
+        // clicked. Closing with the generic button would leave the reward
+        // unclaimed.
+        const claim = /^(collect|claim)\b/i.test(label);
+        const close = /^(continue|ok|okay|close|next|nice|got it|awesome|great)\b/i.test(label);
+        if (!claim && !close) return null;
+        const cta = /daily-challenge-completed-notification--cta/.test(String(candidate.className || ''));
+        return { candidate, label, claim, score: (claim ? 2 : 1) + (cta ? 1 : 0) };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score);
+    return candidates[0] || null;
+  }
+
+  // Event car modal: while an event is on and the account is not driving an
+  // event car, "Race Now" opens this card instead of the race. It has no
+  // close button; "Race Without Event Car" closes it and opens the race.
+  function isEventCarModal(text) {
+    const t = String(text || '').toLowerCase();
+    return t.includes('event car') || t.includes('race without event car');
   }
   /* --------------------------------------------------------------------------
    * Achievements rewards (round 76)
@@ -31269,6 +31305,17 @@ function garagePanelHtml(panelTheme) {
         return true;
       }
 
+      // Event car modal: while an event is on and the account is not driving
+      // an event car, "Race Now" opens this card instead of the race. It has
+      // no close button; "Race Without Event Car" closes it and opens the
+      // race. "Go to the Shop" is never pressed.
+      if (isEventCarModal(modalBody)) {
+        const target = findButton((label) => label.includes('race without event car'));
+        if (target) queuePress('eventCar', target);
+        queueWhy('Event car modal: racing without an event car.');
+        return true;
+      }
+
       // Game notice when its files do not load. It used to go unrecognized:
       // the frame stayed dead and the only exit was for the watchdog to
       // reload the page after 4 minutes.
@@ -31576,6 +31623,8 @@ function garagePanelHtml(panelTheme) {
     // confused with the box without opening a real box.
     window.__ntaDebug = window.__ntaDebug || {};
     window.__ntaDebug.rewardPopup = () => closeRewardPopup();
+    window.__ntaDebug.challengePopup = () => closeChallengePopup();
+    window.__ntaDebug.eventCarModal = () => handleModal(modalText());
     window.__ntaDebug.boxModal = () => boxModal();
     window.__ntaDebug.boxStateText = () => boxStateText();
     window.__ntaDebug.boxWaitText = (ms) => boxWaitText(ms);

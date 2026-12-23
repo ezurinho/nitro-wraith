@@ -4419,6 +4419,34 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   })()`, true);
   check('daily challenge popup closes by itself', challenge.clicked && challenge.removed, challenge);
 
+  // The real site card: the action is a `div.btn` CTA inside the card, not a
+  // `<button>`. The old scan only looked at buttons, so the card stayed open.
+  await sleep(6500);
+  const challengeReal = await cdp.evaluate(`(async () => {
+    const w = document.querySelector('iframe').contentWindow;
+    const doc = w.document;
+    w.__challengeReal = null;
+    const box = doc.createElement('div');
+    box.className = 'daily-challenge-completed-notification';
+    box.style.cssText = 'position:fixed;left:40px;top:40px;width:320px;height:160px;background:#111;z-index:99999';
+    box.innerHTML = '<div class="daily-challenge-completed-notification--content">'
+      + '<div class="daily-challenge-completed-notification--header">'
+      + '<div class="daily-challenge-completed-notification--heading">Daily Challenge Progress</div>'
+      + '<div class="daily-challenge-completed-notification--info">You\\'ve finished 1 out of 3 challenges! <strong>Keep it up!</strong></div></div>'
+      + '<div class="daily-challenge-completed-notification--list"><div>9 Races with 96%+ Accuracy</div></div>'
+      + '<div class="daily-challenge-completed-notification--actions">'
+      + '<div class="daily-challenge-completed-notification--cta btn btn--tertiary">Claim Bonus XP</div></div></div>';
+    box.querySelector('.daily-challenge-completed-notification--cta').addEventListener('click', () => {
+      w.__challengeReal = 'Claim Bonus XP';
+      box.remove();
+    });
+    doc.body.appendChild(box);
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    return { clicked: w.__challengeReal, removed: !box.isConnected };
+  })()`, true);
+  check('the real Daily Challenge Progress card closes through its div.btn CTA',
+    challengeReal.clicked === 'Claim Bonus XP' && challengeReal.removed, challengeReal);
+
   // If the popup offers Collect and Continue, it is charged. Close with the button
   // generic would leave the prize unclaimed.
   await sleep(6500);
@@ -11046,6 +11074,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   let afkTab = null;
   let garageActive = { hasRow: false };
   let rewardPopup = { hasHook: false };
+  let eventCarModal = { hasHook: false };
   try {
     afkTab = await openTab(devtoolsPort, new URL('/garage/', appUrl).href);
     await waitFor(async () => {
@@ -11094,6 +11123,34 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       await new Promise((resolve) => setTimeout(resolve, 3200));
       const result = { hasHook: true, afterNext, equip, next, clicks: clicks.slice() };
       card.remove();
+      return result;
+    })()`, true);
+
+    // Event car modal: while an event is on and the account is not driving an
+    // event car, "Race Now" opens this card instead of the race. It has no
+    // close button; the script presses "Race Without Event Car" and never
+    // "Go to the Shop".
+    eventCarModal = await afkTab.evaluate(`(async () => {
+      const d = window.__ntaDebug;
+      if (!d || !d.eventCarModal) return { hasHook: false };
+      const modal = document.createElement('div');
+      modal.className = 'modal is-active';
+      modal.style.cssText = 'position:fixed;left:20px;top:20px;width:420px;height:240px;background:#111;z-index:99999;padding:16px';
+      modal.innerHTML = '<h2 class="event-modal-title">Looks like you aren\\u2019t using an event car!</h2>'
+        + '<p class="event-modal-copy">Head to the shop and buy the B.U.S. to join the event!</p>'
+        + '<a class="btn btn--primary btn--fw" id="ev-shop" style="display:inline-block;padding:8px 12px">Go to the Shop</a>'
+        + '<a class="btn btn--light btn--outline btn--fw" id="ev-race" style="display:inline-block;padding:8px 12px">Race Without Event Car</a>';
+      document.body.appendChild(modal);
+      let shop = 0;
+      let race = 0;
+      modal.querySelector('#ev-shop').addEventListener('click', () => { shop += 1; });
+      modal.querySelector('#ev-race').addEventListener('click', () => { race += 1; modal.remove(); });
+      if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(true);
+      d.eventCarModal();
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      if (typeof d.setBackgroundFarm === 'function') d.setBackgroundFarm(false);
+      const result = { hasHook: true, shop, race, removed: !modal.isConnected };
+      modal.remove();
       return result;
     })()`, true);
 
@@ -11162,6 +11219,10 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && rewardPopup.afterNext.equip === 0 && rewardPopup.next >= 2 && rewardPopup.equip === 0
       && rewardPopup.clicks[0] === 'Next Reward' && rewardPopup.clicks.includes('Close'),
     rewardPopup);
+  check('the event car modal presses Race Without Event Car, never Go to the Shop',
+    eventCarModal.hasHook && eventCarModal.race >= 1 && eventCarModal.shop === 0
+      && eventCarModal.removed === true,
+    eventCarModal);
 
   // Read-only social panel. A new tab is opened and the
   // userscript there: mount the panel on /friends and /team should not arm the queue.

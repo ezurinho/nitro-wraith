@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.42.0
+// @version      8.43.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -235,6 +235,17 @@ and a "Close" button on the last one. The script presses that primary button
 with a human pause until the card closes, so the popup does not block the next
 race; the "Equip ..." button is never pressed. A legacy takeover card is closed
 with its own close control. Turn it off with CONFIG.rewards.popup = false.
+
+Daily Challenge Progress card: when a race finishes a daily challenge, the
+site opens a "Daily Challenge Progress" card whose action is a `div.btn`
+("Claim Bonus XP" or "Continue"), not a `<button>`. The script presses that
+button with a human pause, so the card closes and the bonus is claimed.
+Turn it off with CONFIG.challenges.enabled = false.
+
+Event car modal: while an event is on and the account is not driving an event
+car, "Race Now" opens a card that asks you to buy the event car. It has no
+close button. The script presses "Race Without Event Car" so the race opens;
+"Go to the Shop" is never pressed.
 
 Safety guard, and a bot that never parks itself. Two failures can never be
 ignored, because they are exactly what an anti-cheat looks at: a race with an

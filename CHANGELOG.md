@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.43.0 — 2026-12-23
+
+- Daily Challenge Progress card fix: the real site card draws its action as a `div.btn` (`.daily-challenge-completed-notification--cta`) with "Claim Bonus XP" or "Continue", not a `<button>`. The old scan only looked at buttons, so the card stayed open and blocked the next race. The new `challengePopupButton` helper in `src/36-queue-policy.js` also scans `.btn` and the CTA class, prefers a claim button over a close button, and skips disabled or tiny nodes; `closeChallengePopup` in `src/30-profile.js` uses it and now also matches the card's "finished" text.
+- Event car modal: while an event is on and the account is not driving an event car, "Race Now" opens a card that asks you to buy the event car. It has no close button, so the queue bounced and stopped. `isEventCarModal` in `src/36-queue-policy.js` recognizes the card and `handleModal` in `src/90-queue.js` presses "Race Without Event Car"; "Go to the Shop" is never pressed.
+- Tests: `tests/unit/challenge-popup.test.js` (5 checks) and `tests/unit/event-car-modal.test.js` (3 checks); the live harness checks the real Daily Challenge Progress card markup and the event car modal.
+
 ## 8.42.0 — 2026-12-23
 
 - Reward popup auto-close: when a race earns a season, event, achievement or perk reward, the site opens a fullscreen card with a "Next Reward" button for each reward and a "Close" button on the last one. The script presses that primary button with a human pause until the card closes, so the popup does not block the next race; the "Equip ..." button is never pressed. A legacy takeover card is closed with its own close control (`rewardPopupButton` and `takeoverCloseButton` in `src/36-queue-policy.js`, `closeRewardPopup` in `src/30-profile.js`, wired in the queue tick and the frame heartbeat; `CONFIG.rewards.popup` turns it off).
