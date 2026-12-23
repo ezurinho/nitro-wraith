@@ -559,3 +559,51 @@
       && at.getMonth() === start.getMonth() && at.getDate() === start.getDate();
     return sameDay ? `by ${clock}` : `by ${clock} on ${at.getMonth() + 1}/${at.getDate()}`;
   }
+
+  // Reward popup (season, event, achievement or perk reward): the site opens a
+  // fullscreen card with a primary button that reads "Next Reward" while more
+  // rewards wait and "Close" on the last one. The helper returns the button to
+  // press and whether it closes the popup, or null when the card has no usable
+  // action. The "Equip ..." button is never chosen.
+  function rewardPopupButton(node) {
+    if (!node || typeof node.querySelector !== 'function') return null;
+    const actions = node.querySelector('.events--rewards--actions');
+    if (!actions || typeof actions.querySelectorAll !== 'function') return null;
+    const attr = (item, name) => (item && typeof item.getAttribute === 'function' ? item.getAttribute(name) : null);
+    const labelOf = (item) => String(
+      item.textContent || attr(item, 'aria-label') || ''
+    ).replace(/\s+/g, ' ').trim();
+    const kindOf = (label) => (/^(close|continue|ok|okay|got it|dismiss)\b/i.test(label) ? 'close' : 'next');
+    const usable = Array.from(actions.querySelectorAll('.btn, button, [role="button"]'))
+      .filter((item) => item && item.disabled !== true && attr(item, 'aria-disabled') !== 'true');
+    const primary = usable.find((item) => /(^|\s)btn--primary(\s|$)/.test(String(item.className || '')));
+    if (primary) {
+      const label = labelOf(primary);
+      return { button: primary, label, kind: kindOf(label) };
+    }
+    const byText = usable.find((item) => /^(next reward|close|continue|ok|okay|got it|dismiss)\b/i.test(labelOf(item)));
+    if (!byText) return null;
+    const label = labelOf(byText);
+    return { button: byText, label, kind: kindOf(label) };
+  }
+
+  // Legacy takeover popup: a fullscreen card with its own close control.
+  function takeoverCloseButton(node) {
+    if (!node || typeof node.querySelector !== 'function') return null;
+    const selectors = [
+      '[data-testid="close"]',
+      'button[aria-label="Close"]',
+      '[aria-label="Close"]',
+      'button[title="Close"]',
+      'button[class*="close"]',
+      '[role="button"][aria-label="Close"]',
+    ];
+    for (const selector of selectors) {
+      const button = node.querySelector(selector);
+      if (!button) continue;
+      const disabled = button.disabled === true
+        || (typeof button.getAttribute === 'function' && button.getAttribute('aria-disabled') === 'true');
+      if (!disabled) return button;
+    }
+    return null;
+  }
