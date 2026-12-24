@@ -1979,7 +1979,7 @@
           .context-icon { width: 28px; height: 28px; }
           .context-copy b { font-size: 11px; }
           .context-copy > span { font-size: 10px; }
-          .context-pill { padding: 3px 6px; font-size: 8.5px; }
+          .context-pill { padding: 3px 6px; font-size: 9px; }
           .views { padding: 10px 10px 11px; }
           .card { padding: 10px 11px; }
           .row { font-size: 11.5px; }
@@ -2051,7 +2051,7 @@
           .context-icon svg { width: 13px; height: 13px; }
           .context-copy b { font-size: 10px; }
           .context-copy > span { font-size: 9px; }
-          .context-pill { padding: 3px 5px; font-size: 8px; }
+          .context-pill { padding: 3px 5px; font-size: 9px; }
           .set-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 0; }
           .set-row .set-val { justify-content: flex-end; margin-left: auto; }
           .set-lbl { font-size: 10.5px; }
