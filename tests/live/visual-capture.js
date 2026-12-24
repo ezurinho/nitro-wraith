@@ -869,6 +869,7 @@ async function captureGarageStates(cdp, appUrl) {
     }
     sessionStorage.removeItem('ntQueue:armedAt');
     localStorage.setItem('autoTyperPanelTheme', 'carbon');
+    localStorage.setItem('autoTyperUiMode', 'advanced');
     localStorage.setItem('autoTyperCalibrationAccount', '7');
     localStorage.setItem('autoTyperCalibratedRange', JSON.stringify({ min: 103, max: 117 }));
     // The capture fixes the photo of the demo, not a reading: the mark remains

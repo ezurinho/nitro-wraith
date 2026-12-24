@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.51.0
+// @version      8.52.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.51.0';
+  const VERSION = '8.52.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -17790,6 +17790,7 @@ function dayCurveAt(at = Date.now()) {
     if (!panel.refs) return result || setupScoreNow();
     const value = result || setupScoreNow();
     const state = value.failed.length ? 'warn' : 'ok';
+    if (panel.root && panel.root.dataset.setup !== state) panel.root.dataset.setup = state;
     if (panel.refs.setupScore) setText(panel.refs.setupScore, value.score);
     if (panel.refs.setupNote) {
       setText(panel.refs.setupNote, value.failed.length ? value.failed[0].key : 'all clear');
@@ -22400,6 +22401,239 @@ function dayCurveAt(at = Date.now()) {
           .v-stats .live-facts .fact b { font-size: 16px; }
           .v-stats .live-facts .fact span { font-size: 11px; }
         }
+
+        /* ---------- 8.52.0: calmer, clearer, easier to read ------------------ */
+        /* One step up in size and space: the panel is small, so every label
+           and number must read without zooming. Flat design stays flat. */
+        .panel { font-size: 13px; }
+        .head { gap: 9px; padding: 12px 13px 10px; }
+        .title { font-size: 16px; letter-spacing: .09em; }
+        .sub { font-size: 11px; letter-spacing: .06em; }
+        .race-badge { min-width: 42px; padding: 5px 7px; font-size: 12px; }
+        .uimode { padding: 6px 9px; font-size: 10px; letter-spacing: .06em; text-transform: capitalize; }
+        .iconbtn { width: 26px; height: 26px; font-size: 15px; }
+        .chips-row { gap: 6px; padding: 0 13px 9px; }
+        .chips-row .pace, .chips-row .mode, .chips-row .cap { padding: 5px 9px; font-size: 10px; }
+        .setup-strip { width: calc(100% - 26px); margin: 2px 13px 0; padding: 8px 10px; font-size: 10.5px; }
+        .context-banner { margin: 0 13px 9px; padding: 10px 11px; gap: 9px; grid-template-columns: 32px minmax(0, 1fr) auto; }
+        .context-icon { width: 32px; height: 32px; border-radius: 9px; }
+        .context-icon svg { width: 17px; height: 17px; }
+        .context-copy b { font-size: 12px; }
+        .context-copy > span { font-size: 11px; margin-top: 3px; }
+        .context-pill { align-self: center; padding: 4px 7px; border-radius: 999px; font: 800 9.5px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ctx); background: color-mix(in srgb, var(--ctx) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent); white-space: nowrap; }
+        .views { padding: 12px 13px 13px; }
+        .view-head { margin: 0 1px 9px; padding-bottom: 7px; }
+        .view-head span, .view-head b { font-size: 10px; }
+        .card { margin-bottom: 10px; padding: 12px 13px; border-radius: 11px; }
+        .card-t { font-size: 10px; }
+        .card-s { font-size: 10px; }
+        .card-age { font-size: 10px; }
+        .row { padding: 4px 0; font-size: 12px; }
+        .row b { font-size: 12.5px; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+        .row .num { width: 62px; padding: 3px 6px; font-size: 11px; }
+        .set-row { padding: 7px 0; }
+        .set-lbl { font-size: 12px; }
+        .set-lbl i { font-size: 10.5px; margin-top: 3px; }
+        .tune-sec-h { padding: 8px 1px 7px; }
+        .tune-sec-h span, .tune-sec-h b { font-size: 10px; }
+        .tune-search { height: 32px; }
+        .tune-search input { font-size: 11px; }
+        .tune-count { font-size: 10px; }
+        .log-sec-h { font-size: 10px; }
+        .log-item { padding: 7px 9px; }
+        .log-item span { font-size: 11px; }
+        .log-item b { font-size: 11.5px; }
+        .log-item i { font-size: 10px; }
+        .act { padding: 8px 10px; font-size: 10.5px; }
+        .cfg-actions .act { padding: 8px 0; }
+        .actions { gap: 7px; padding: 0 13px 12px; }
+        .toggle { padding: 11px 0; font-size: 11px; }
+        .stop { padding: 11px 16px; font-size: 11px; }
+        .gear { width: 36px; }
+        .foot { padding: 8px 13px 9px; }
+        .foot-bar { font-size: 10px; }
+        .rail { padding: 9px 6px; }
+        .rail-btn { width: 34px; height: 34px; border-radius: 10px; }
+        .rail-btn svg { width: 17px; height: 17px; }
+        .rail-glide { left: 6px; top: 9px; width: 34px; height: 34px; border-radius: 10px; }
+        .rail[data-index="1"] .rail-glide { transform: translateY(36px); }
+        .rail[data-index="2"] .rail-glide { transform: translateY(72px); }
+        .rail[data-index="3"] .rail-glide { transform: translateY(108px); }
+        .v-stats .hg { padding: 12px 14px 13px; }
+        .v-stats .hg span { font-size: 13px; }
+        .v-stats .hg-live b { font-size: 40px; }
+        .v-stats .hg-acc b { font-size: 34px; }
+        .v-stats .race-note { font-size: 12.5px; }
+        .race-cell { padding: 9px 10px; }
+        .race-cell b { font-size: 19px; }
+        .race-cell span { font-size: 11.5px; }
+        .v-stats .live-facts { gap: 9px; padding-top: 10px; }
+        .v-stats .live-facts .fact b { font-size: 19px; }
+        .v-stats .live-facts .fact span { font-size: 13px; }
+        .best-k { font-size: 10px; }
+        .best-line b, .target-line b, .target-run b { font-size: 16px; }
+        .best-n { font-size: 10.5px; }
+        .goal-head span { font-size: 10px; }
+        .goal-head b { font-size: 12px; }
+        .goal-note { font-size: 10.5px; }
+        .panel[data-density="compact"] .card { padding: 9px 10px; }
+        .panel[data-density="compact"] .row { padding: 2.5px 0; }
+        .panel[data-density="compact"] .set-row { padding: 4px 0; }
+
+        /* ---------- 8.52.0: Simple is truly simple --------------------------- */
+        /* Simple shows one calm card: what is happening, how fast, today's
+           numbers and the two buttons. Everything else waits in Advanced. */
+        .panel[data-ui="simple"][data-tab="stats"] .context-banner { display: grid; }
+        .panel[data-ui="simple"][data-tab="stats"] .chips-row { display: flex; }
+        .panel[data-ui="simple"] .context-copy > span { white-space: normal; overflow: visible; text-overflow: clip; }
+        .panel[data-ui="simple"] .chips-row .mode,
+        .panel[data-ui="simple"] .chips-row .cap { display: none; }
+        .panel[data-ui="simple"][data-setup="ok"] .setup-strip { display: none; }
+        .panel[data-ui="simple"] .actions .sess-copy { display: none; }
+        .panel[data-ui="simple"] .v-stats .live-card .prog { display: block; opacity: 1; margin: 9px 2px 0; }
+        .panel[data-ui="simple"] .v-stats .live-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .panel[data-ui="simple"] .v-stats .live-facts .fact:nth-child(3) { display: none; }
+        .panel[data-ui="simple"] .races-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .panel[data-ui="simple"] .races-line .race-cell:nth-child(2),
+        .panel[data-ui="simple"] .races-line .race-cell:nth-child(4) { display: none; }
+        .panel[data-ui="simple"] .form-lines .target-line,
+        .panel[data-ui="simple"] .form-lines .target-run { display: none; }
+        .panel[data-ui="simple"] .v-stats .live-card .form-lines { grid-template-columns: 1fr; }
+        .panel[data-ui="simple"] .v-stats .live-card .form-lines > div { grid-column: 1 / -1; }
+        .panel[data-ui="simple"] .v-stats .live-card .goal-strip { margin-top: 0; }
+        .panel[data-ui="simple"] .v-stats .live-card .hero-grid { gap: 9px; margin-bottom: 8px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg { padding: 12px 13px 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg-live b { font-size: 42px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg-acc b { font-size: 36px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg span { font-size: 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .race-cell b { font-size: 20px; }
+        .panel[data-ui="simple"] .v-stats .live-card .race-cell span { font-size: 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .best-line b { font-size: 16px; }
+        .panel[data-ui="simple"] .v-stats .live-card .best-n { font-size: 11px; }
+        .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact b { font-size: 20px; }
+        .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact span { font-size: 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .race-note { font-size: 13px; margin-top: 8px; }
+        .panel[data-ui="simple"] .v-stats .live-card .goal-head b { font-size: 12.5px; }
+        .panel[data-ui="simple"] .v-stats .live-card .goal-note { font-size: 11px; }
+        .panel[data-ui="simple"] .actions .toggle { flex: 1 1 auto; }
+        .panel[data-ui="simple"] .actions .stop { flex: 0 0 auto; }
+
+        /* ---------- 8.52.0: narrow screens keep every number whole ---------- */
+        @media (max-width: 330px) {
+          .head { gap: 6px; padding: 10px 10px 8px; }
+          .title { font-size: 13px; letter-spacing: .05em; }
+          .sub { font-size: 10px; letter-spacing: .02em; }
+          .race-badge { min-width: 36px; padding: 4px 5px; font-size: 11px; }
+          .uimode { padding: 5px 7px; font-size: 9px; }
+          .chips-row { gap: 5px; padding: 0 10px 8px; }
+          .chips-row .pace, .chips-row .mode, .chips-row .cap { padding: 4px 7px; font-size: 9.5px; }
+          .setup-strip { width: calc(100% - 20px); margin: 2px 10px 0; padding: 7px 8px; font-size: 9.5px; }
+          .context-banner { margin: 0 10px 8px; padding: 8px 9px; gap: 7px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+          .context-icon { width: 28px; height: 28px; }
+          .context-copy b { font-size: 11px; }
+          .context-copy > span { font-size: 10px; }
+          .context-pill { padding: 3px 6px; font-size: 8.5px; }
+          .views { padding: 10px 10px 11px; }
+          .card { padding: 10px 11px; }
+          .row { font-size: 11.5px; }
+          .row b { font-size: 12px; }
+          .set-lbl { font-size: 11.5px; }
+          .set-lbl i { font-size: 10px; }
+          .act { padding: 7px 8px; font-size: 10px; }
+          .actions { gap: 5px; padding: 0 10px 10px; }
+          .toggle { padding: 10px 0; font-size: 10.5px; }
+          .stop { padding: 10px 12px; font-size: 10.5px; }
+          .v-stats .hero-grid { gap: 6px; }
+          .v-stats .hg { padding: 8px 9px 9px; }
+          .v-stats .hg-live b { font-size: 34px; }
+          .v-stats .hg-acc b { font-size: 26px; }
+          .races-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .race-cell { padding: 7px 8px; }
+          .hist-swing { white-space: normal; overflow: visible; }
+          .form-lines { grid-template-columns: 1fr; }
+          .v-stats .live-facts { gap: 6px; }
+          .v-stats .live-facts .fact b { font-size: 16px; }
+          .v-stats .live-facts .fact span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg { padding: 9px 10px 10px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg-live b { font-size: 34px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg-acc b { font-size: 26px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .race-cell b { font-size: 17px; }
+          .panel[data-ui="simple"] .v-stats .live-card .race-cell span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact b { font-size: 16px; }
+          .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .race-note { font-size: 11.5px; }
+        }
+
+        /* ---------- 8.52.0: short windows keep the actions on screen --------- */
+        @media (max-height: 420px) {
+          .head { padding-top: 7px; padding-bottom: 6px; }
+          .chips-row { padding-bottom: 6px; }
+          .context-banner { padding-block: 6px; margin-bottom: 6px; }
+          .foot { padding-block: 5px; }
+          .actions { padding-bottom: 8px; }
+          .setup-strip { padding: 5px 8px; }
+          .views { padding-top: 8px; padding-bottom: 9px; }
+        }
+
+        /* ---------- 8.52.0: 160 CSS px stays one clean column ---------------- */
+        @media (max-width: 200px) {
+          :host { left: 8px !important; }
+          .panel {
+            display: flex;
+            flex-direction: column;
+            width: calc(100vw - 16px);
+            max-width: calc(100vw - 16px);
+            max-height: calc(100vh - 32px);
+          }
+          .panel[data-collapsed="true"] { min-width: 0; }
+          .head { flex: none; gap: 6px; padding: 8px 8px 6px; }
+          .head::after { left: 8px; right: 8px; }
+          .head .dot, .head .who, .head .sub { display: none; }
+          .head .ghlink { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; }
+          .head .uimode { display: none; }
+          .head .ghlink span { display: none; }
+          .title { font-size: 11px; letter-spacing: .08em; }
+          .race-badge { min-width: 32px; padding: 3px 4px; font-size: 10px; }
+          .chips-row { flex: none; flex-wrap: wrap; row-gap: 5px; padding: 0 8px 7px; }
+          .chips-row > * { flex: 0 1 auto; white-space: nowrap; }
+          .chips-row .pace, .chips-row .mode, .chips-row .cap { padding: 4px 7px; font-size: 9px; }
+          .setup-strip { width: calc(100% - 16px); margin: 2px 8px 0; padding: 5px 7px; font-size: 9px; }
+          .context-banner { margin: 0 8px 6px; padding: 6px 7px; gap: 6px; grid-template-columns: 24px minmax(0, 1fr) auto; }
+          .context-icon { width: 24px; height: 24px; border-radius: 7px; }
+          .context-icon svg { width: 13px; height: 13px; }
+          .context-copy b { font-size: 10px; }
+          .context-copy > span { font-size: 9px; }
+          .context-pill { padding: 3px 5px; font-size: 8px; }
+          .set-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 0; }
+          .set-row .set-val { justify-content: flex-end; margin-left: auto; }
+          .set-lbl { font-size: 10.5px; }
+          .set-lbl i { font-size: 9px; }
+          .main { flex: 1 1 auto; min-height: 0; flex-direction: column; }
+          .rail {
+            flex: none;
+            flex-direction: row;
+            justify-content: space-around;
+            padding: 4px;
+            border-right: 0;
+            border-bottom: 1px solid var(--line);
+          }
+          .rail-glide { display: none; }
+          .rail-btn { width: 24px; height: 24px; border-radius: 7px; }
+          .rail-btn svg { width: 13px; height: 13px; }
+          .rail-btn::after { display: none; }
+          .views { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px; }
+          .card { padding: 8px 9px; }
+          .row { padding: 2px 0; font-size: 10.5px; }
+          .row b { font-size: 11px; }
+          .act { padding: 6px 0; font-size: 9px; }
+          .foot { display: none; }
+          .actions { flex: none; gap: 5px; padding: 0 8px 8px; }
+          .actions .gear,
+          .actions .sess-copy { display: none; }
+          .toggle { padding: 9px 0; font-size: 9.5px; }
+          .actions .stop { padding: 9px 10px; font-size: 9.5px; }
+        }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -22507,6 +22741,7 @@ function dayCurveAt(at = Date.now()) {
       contextBanner: pick('.context-banner'),
       contextTitle: pick('[data-field="contextTitle"]'),
       contextDetail: pick('[data-field="contextDetail"]'),
+      contextPill: pick('[data-field="contextPill"]'),
       hudRow: pick('.hud-row'),
       hud: pick('[data-field="hud"]'),
       clockRow: pick('.clock-row'),
@@ -23790,6 +24025,12 @@ function dayCurveAt(at = Date.now()) {
     const savedTab = disk.get(KEYS.panelTab);
     showTab(TAB_ORDER.includes(savedTab) ? savedTab : 'stats');
     applyUiMode(disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple', { persist: false });
+    try {
+      addEventListener('storage', (event) => {
+        if (event.key !== KEYS.uiMode) return;
+        applyUiMode(event.newValue === 'advanced' ? 'advanced' : 'simple', { persist: false });
+      });
+    } catch { /* no storage events */ }
 
     // The panel exists from here on: the state owner may repaint it.
     panelReady = true;
@@ -23828,6 +24069,9 @@ function dayCurveAt(at = Date.now()) {
       setTitle(panel.refs.uiMode, next === 'advanced'
         ? 'Advanced: every tab, card and control. Click for Simple.'
         : "Simple: on/off, target, today's races and status. Click for Advanced.");
+      panel.refs.uiMode.setAttribute('aria-label', next === 'advanced'
+        ? 'Switch to Simple mode'
+        : 'Switch to Advanced mode');
     }
     if (next === 'simple' && panel.root.dataset.tab !== 'stats') showTab('stats');
     if (options.persist !== false) disk.set(KEYS.uiMode, next);
@@ -24748,6 +24992,7 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.contextBanner.dataset.context !== next.key) panel.refs.contextBanner.dataset.context = next.key;
     setText(panel.refs.contextTitle, next.title);
     setText(panel.refs.contextDetail, next.detail);
+    setText(panel.refs.contextPill, next.pill);
   }
 
   // The only thing visible with the panel folded. The rest of the panel stays as
@@ -28204,7 +28449,7 @@ function dayCurveAt(at = Date.now()) {
     if (panelHtmlCache) return panelHtmlCache;
     panelHtmlCache = `
       <style>${panelCss()}</style>
-      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon" data-ui="simple">
+      <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon" data-setup="warn" data-ui="simple">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
@@ -28240,6 +28485,7 @@ function dayCurveAt(at = Date.now()) {
             <b data-field="contextTitle">Ready when you are</b>
             <span data-field="contextDetail">The queue is waiting for the next race.</span>
           </span>
+          <i class="context-pill" data-field="contextPill">AUTO</i>
         </div>
         <div class="race-line" aria-hidden="true"><i></i></div>
         <div class="main">
@@ -29337,6 +29583,15 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     return /being delivered|ready in a moment/i.test(String(text || ''));
   }
 
+  // The cash gift API check keeps a deadline in localStorage so a reload does
+  // not ask again too soon. If storage is blocked the saved value is always 0,
+  // so the queue keeps one in-memory deadline too. The later of the two wins.
+  function giftApiNext(stored, memory) {
+    const saved = Number(stored) || 0;
+    const held = Number(memory) || 0;
+    return Math.max(saved, held);
+  }
+
   function shortWait(ms) {
     const value = readableNumber(ms);
     if (value === null) return 'a moment';
@@ -30219,6 +30474,22 @@ function garagePanelHtml(panelTheme) {
           .act.update[hidden] { display: none; }
           .act:focus-visible, .mode:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
+          /* Simple / Advanced: Simple keeps the context, today's numbers and the
+             main buttons; Advanced opens every row, the reason line and Copy. */
+          .uimode { flex: none; padding: 6px 9px; border-radius: 999px; cursor: pointer;
+                    font: 800 10px/1 var(--font-ui); letter-spacing: .06em; text-transform: capitalize;
+                    color: var(--dim); background: transparent; border: 1px solid var(--line);
+                    transition: color .15s ease, background .15s ease, border-color .15s ease; }
+          .uimode:hover { color: var(--ink); background: var(--acc-dim); border-color: var(--line-strong); }
+          .uimode:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+          .p[data-ui="advanced"] .uimode { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 40%, transparent); background: var(--acc-dim); }
+          .p[data-ui="simple"] .mode { display: none; }
+          .p .mode { display: none; }
+          .p[data-ui="simple"]:not([data-social="1"]) .rows,
+          .p[data-ui="simple"]:not([data-social="1"]) .why { display: none; }
+          .p[data-ui="simple"] .act.tool { display: none; }
+          .p[data-social="1"] .uimode { display: none; }
+
           @media (prefers-reduced-motion: reduce) {
             .p, .p *, .p::before, .p::after { animation: none !important; transition: none !important; }
           }
@@ -30229,6 +30500,7 @@ function garagePanelHtml(panelTheme) {
           @media (max-width: 360px) {
             .h { gap: 8px; padding: 11px 12px 10px; }
             .h .mark { display: none; }
+            .uimode { padding: 5px 7px; font-size: 9px; }
             .t { font-size: 13px; letter-spacing: .08em; }
             .s { font-size: 10px; letter-spacing: .08em; }
             .gc-copy b { white-space: normal; }
@@ -30238,13 +30510,14 @@ function garagePanelHtml(panelTheme) {
             .qhero span { font-size: 11px; letter-spacing: .06em; }
           }
         </style>
-        <div class="p" data-mode="auto" data-theme="${panelTheme}">
+        <div class="p" data-mode="auto" data-theme="${panelTheme}" data-ui="simple">
           <div class="h" tabindex="0" role="group" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home" aria-label="Garage panel header. Drag or use the arrow keys to move it; Home puts it back in the corner." title="Drag to move · arrow keys move · Home resets · double-click to put it back in the corner">
             <span class="mark" aria-hidden="true">
               <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
               <i class="dot"></i>
             </span>
             <span><b class="t">NITRO WRAITH</b><span class="s" data-f="sub">garage · queue</span></span>
+            <button class="uimode" type="button" data-f="uiMode" aria-pressed="false" title="Simple shows the queue status, today's numbers and the main buttons; Advanced shows every row and tool">simple</button>
             <span class="mode" role="status" aria-live="polite" title="Always AUTO: it starts and re-arms by itself. To stop it, use Stop / Esc in the race.">AUTO</span>
             <button class="hupd" type="button" data-f="updateCompact" hidden title="A newer NITRO WRAITH is available; click to check the SHA-256 and download the userscript" aria-label="Update available. Check the SHA-256 and download the new userscript.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg>
@@ -32187,6 +32460,7 @@ function garagePanelHtml(panelTheme) {
     let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
     let giftApiInFlight = false;     // one cash gift API call at a time
+    let giftApiNextMemory = 0;       // in-memory deadline when storage is blocked
 
     // One claim per line: date and reward, so the panel can say
     // how much dropped last time without opening the console.
@@ -32349,13 +32623,15 @@ function garagePanelHtml(panelTheme) {
     }
 
     function giftApiDue() {
-      const next = Number(boxStore.get(GIFT_API_AT, 0)) || 0;
+      const next = giftApiNext(boxStore.get(GIFT_API_AT, 0), giftApiNextMemory);
       return !next || Date.now() >= next;
     }
 
     function giftApiSchedule(ms) {
       const wait = Math.max(1000, Number(ms) || CONFIG.gifts.apiCheckMs);
-      boxStore.set(GIFT_API_AT, Date.now() + wait);
+      const next = Date.now() + wait;
+      giftApiNextMemory = next;
+      boxStore.set(GIFT_API_AT, next);
     }
 
     // One attempt = one console line + the object read by diagnosticReport
@@ -33081,6 +33357,35 @@ function garagePanelHtml(panelTheme) {
       return true;
     }
 
+    // Simple shows the context, today's numbers and the main buttons. Advanced
+    // opens every row, the reason line and the Copy tool. The choice is shared
+    // with the race panel through the same saved key.
+    function applyGarageUiMode(mode, options = {}) {
+      const next = mode === 'advanced' ? 'advanced' : 'simple';
+      if (options.persist !== false) disk.set(KEYS.uiMode, next);
+      if (!qpanel) return next;
+      if (qpanel.panel.dataset.ui !== next) qpanel.panel.dataset.ui = next;
+      if (qpanel.uiMode) {
+        qpanel.uiMode.textContent = next;
+        qpanel.uiMode.setAttribute('aria-pressed', next === 'advanced' ? 'true' : 'false');
+        const title = next === 'advanced'
+          ? 'Advanced: every row, the reason line and the Copy tool. Click for Simple.'
+          : "Simple: queue status, today's numbers and the main buttons. Click for Advanced.";
+        if (qpanel.uiMode.title !== title) qpanel.uiMode.title = title;
+        const label = next === 'advanced' ? 'Switch to Simple mode' : 'Switch to Advanced mode';
+        if (qpanel.uiMode.getAttribute('aria-label') !== label) {
+          qpanel.uiMode.setAttribute('aria-label', label);
+        }
+      }
+      return next;
+    }
+
+    function cycleGarageUiMode() {
+      const next = qpanel && qpanel.panel.dataset.ui === 'advanced' ? 'simple' : 'advanced';
+      applyGarageUiMode(next);
+      paintGaragePanel();
+    }
+
     function buildGaragePanel() {
       registerThemeProperties();
       installDock();
@@ -33107,6 +33412,7 @@ function garagePanelHtml(panelTheme) {
         contextTitle: root.querySelector('[data-f="contextTitle"]'),
         contextDetail: root.querySelector('[data-f="contextDetail"]'),
         contextPill: root.querySelector('[data-f="contextPill"]'),
+        uiMode: root.querySelector('[data-f="uiMode"]'),
         mode: root.querySelector('.mode'),
         sub: root.querySelector('[data-f="sub"]'),
         socialFriendsRow: root.querySelector('[data-f="socialFriendsRow"]'),
@@ -33185,6 +33491,13 @@ function garagePanelHtml(panelTheme) {
         event.stopPropagation();
         cycleTheme();
       });
+
+      if (refs.uiMode) {
+        refs.uiMode.addEventListener('click', (event) => {
+          event.stopPropagation();
+          cycleGarageUiMode();
+        });
+      }
 
       refs.update.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -33420,6 +33733,13 @@ function garagePanelHtml(panelTheme) {
       });
 
       qpanel = refs;
+      applyGarageUiMode(disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple', { persist: false });
+      try {
+        addEventListener('storage', (event) => {
+          if (event.key !== KEYS.uiMode) return;
+          applyGarageUiMode(event.newValue === 'advanced' ? 'advanced' : 'simple', { persist: false });
+        });
+      } catch { /* no storage events */ }
       // At phone widths start folded: the header is the whole overlay.
       // On the real site, 1366 px is not enough room for the open garage next to
       // the guest card. The folded header keeps the badge and the state visible
@@ -33692,6 +34012,8 @@ function garagePanelHtml(panelTheme) {
     function paintGaragePanel() {
       if (!qpanel) return;
 
+      const storedUi = disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple';
+      if (qpanel.panel.dataset.ui !== storedUi) applyGarageUiMode(storedUi, { persist: false });
       if (qpanel.panel.dataset.theme !== panelTheme) qpanel.panel.dataset.theme = panelTheme;
       applyVisualTheme(qpanel.panel);
       const rgbTyper = typerState();

@@ -296,6 +296,15 @@ function panelSizeClamp(width, height, innerWidth, innerHeight) {
     return /being delivered|ready in a moment/i.test(String(text || ''));
   }
 
+  // The cash gift API check keeps a deadline in localStorage so a reload does
+  // not ask again too soon. If storage is blocked the saved value is always 0,
+  // so the queue keeps one in-memory deadline too. The later of the two wins.
+  function giftApiNext(stored, memory) {
+    const saved = Number(stored) || 0;
+    const held = Number(memory) || 0;
+    return Math.max(saved, held);
+  }
+
   function shortWait(ms) {
     const value = readableNumber(ms);
     if (value === null) return 'a moment';

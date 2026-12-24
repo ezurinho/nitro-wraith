@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.52.0 — 2026-12-24
+
+- Simple mode is now truly simple: the race panel shows the context banner with its state pill, the pace chip, the setup strip only when something needs attention, the big WPM and accuracy numbers, today and streak, best race, target and race facts, the progress bar and the Pause / Stop buttons. Target lines, the 7-day and best cells, the state fact, the copy button and the advanced cards wait in Advanced.
+- Advanced mode reads better: one step up in type size and spacing across the header, cards, rows, settings, logs, buttons and rail. The rail buttons and glide are 34 px and the panel keeps its flat design and its 356 px width.
+- Garage Simple / Advanced: the garage panel has the same mode toggle as the race panel, and the choice is shared through `autoTyperUiMode`. Simple shows the context banner, today's WPM and races, season warnings and the main buttons; Advanced adds every row, the reason line, the mode chip and the Copy tool. The social view stays read-only and keeps its rows.
+- Race panel context pill: the context banner now shows the state pill (`AUTO`, `LIVE`, `PAUSED`, `STOPPED`, `OFFLINE`, and so on) next to the title and detail. The setup strip hides itself in Simple mode when every check passes (`data-setup="ok"`).
+- Cash gift API schedule fix: if localStorage is blocked, the saved deadline always read 0 and the queue could ask the cash gift endpoint again on every tick. New `giftApiNext` in `src/85-queue-helpers.js` keeps the later of the saved and in-memory deadlines, and `giftApiSchedule` writes both.
+- Tests: `tests/unit/live-edge.test.js` adds the `giftApiNext` helper and the in-memory schedule wiring; `tests/unit/panel-mode.test.js` adds the Simple mode layout, context pill, setup strip and garage mode wiring; the visual baselines are regenerated for the new layout.
+
 ## 8.51.0 — 2026-12-23
 
 - Cash gift card title: the live card can paint "You've Got Cash" before the amount and the "Claim Your Gift" button are there. `cashGiftModal` in `src/20-utils.js` now names the card from the title alone, and `boxRewardFromText` in `src/85-queue-helpers.js` ignores the title text so it is never read as a Mystery Box reward.

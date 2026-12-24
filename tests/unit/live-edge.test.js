@@ -21,6 +21,7 @@ const policy = loadFragment('36-queue-policy.js', [
   'sessionChallengeFloor',
 ]);
 const utils = loadFragment('20-utils.js', ['raceErrorKind', 'looksLikeConnectionError', 'qualifyingScreenKind', 'cashGiftModal', 'cashGiftSummary']);
+const queueHelpers = loadFragment('85-queue-helpers.js', ['giftApiNext']);
 
 test('dailyChallengeActive keeps the first three live challenges and drops expired ones', () => {
   const now = 1798080000;
@@ -115,6 +116,16 @@ test('cashGiftSummary names the sender and amount for the panel notice', () => {
   assert.equal(utils.cashGiftSummary('junk'), '');
 });
 
+test('giftApiNext keeps the later of the saved and in-memory deadlines', () => {
+  assert.equal(queueHelpers.giftApiNext(0, 0), 0);
+  assert.equal(queueHelpers.giftApiNext(5000, 0), 5000);
+  assert.equal(queueHelpers.giftApiNext(0, 7000), 7000);
+  assert.equal(queueHelpers.giftApiNext(5000, 7000), 7000);
+  assert.equal(queueHelpers.giftApiNext(9000, 7000), 9000);
+  assert.equal(queueHelpers.giftApiNext('junk', 7000), 7000);
+  assert.equal(queueHelpers.giftApiNext(null, undefined), 0);
+});
+
 test('the shipped code uses the active challenge window and the race error exits', () => {
   const built = source('nitro-wraith.user.js');
   const pkg = JSON.parse(source('package.json'));
@@ -151,6 +162,10 @@ test('the shipped code uses the active challenge window and the race error exits
   assert.match(queue, /function handleCashGiftApi\(/);
   assert.match(queue, /if \(await handleCashGiftApi\(\)\) return;/);
   assert.match(queue, /cashGiftSummary\(list\)/);
+  assert.match(queue, /let giftApiNextMemory = 0;/);
+  assert.match(queue, /giftApiNext\(boxStore\.get\(GIFT_API_AT, 0\), giftApiNextMemory\)/);
+  assert.match(queue, /giftApiNextMemory = next;/);
+  assert.match(source('src/85-queue-helpers.js'), /function giftApiNext\(stored, memory\)/);
   assert.match(source('src/10-config.js'), /apiFallback: true/);
   assert.match(queue, /markStopped\('cookies required; queue stopped', STOP_HOLD_MAX\);/);
   for (const key of ['test', 'test:unit']) {

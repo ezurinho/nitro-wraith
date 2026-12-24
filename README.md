@@ -2,16 +2,19 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.51.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.51.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.52.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.52.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.51.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.51.0)** · 2026-12-23
+**[8.52.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.52.0)** · 2026-12-24
 
-- Cash gift card title: the live card can paint "You've Got Cash" before the amount and the "Claim Your Gift" button are there. `cashGiftModal` in `src/20-utils.js` now names the card from the title alone, and `boxRewardFromText` in `src/85-queue-helpers.js` ignores the title text so it is never read as a Mystery Box reward.
-- Cash gift API fallback: the site only asks for pending gifts when the profile mounts, so a long race session can leave a gift waiting. While a race is live and no gift card is on screen, the queue calls the same `POST /api/v2/players/receive-cash` endpoint the site calls on the profile, at most once per `CONFIG.gifts.apiCheckMs` (5 min). New `cashGiftSummary` names the amount and sender in the panel notice; `CONFIG.gifts.apiFallback` turns it off, and `window.__ntaDebug.cashGiftApi` is the test hook.
-- Tests: `tests/unit/live-edge.test.js` adds the title-only card, the summary helper and the shipped wiring checks; `tests/unit/box-reward.test.js` checks the title text is not a box reward; the live harness checks the title-only card and the API fallback.
+- Simple mode is now truly simple: the race panel shows the context banner with its state pill, the pace chip, the setup strip only when something needs attention, the big WPM and accuracy numbers, today and streak, best race, target and race facts, the progress bar and the Pause / Stop buttons. Target lines, the 7-day and best cells, the state fact, the copy button and the advanced cards wait in Advanced.
+- Advanced mode reads better: one step up in type size and spacing across the header, cards, rows, settings, logs, buttons and rail. The rail buttons and glide are 34 px and the panel keeps its flat design and its 356 px width.
+- Garage Simple / Advanced: the garage panel has the same mode toggle as the race panel, and the choice is shared through `autoTyperUiMode`. Simple shows the context banner, today's WPM and races, season warnings and the main buttons; Advanced adds every row, the reason line, the mode chip and the Copy tool. The social view stays read-only and keeps its rows.
+- Race panel context pill: the context banner now shows the state pill (`AUTO`, `LIVE`, `PAUSED`, `STOPPED`, `OFFLINE`, and so on) next to the title and detail. The setup strip hides itself in Simple mode when every check passes (`data-setup="ok"`).
+- Cash gift API schedule fix: if localStorage is blocked, the saved deadline always read 0 and the queue could ask the cash gift endpoint again on every tick. New `giftApiNext` in `src/85-queue-helpers.js` keeps the later of the saved and in-memory deadlines, and `giftApiSchedule` writes both.
+- Tests: `tests/unit/live-edge.test.js` adds the `giftApiNext` helper and the in-memory schedule wiring; `tests/unit/panel-mode.test.js` adds the Simple mode layout, context pill, setup strip and garage mode wiring; the visual baselines are regenerated for the new layout.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -20,7 +23,7 @@ A Tampermonkey userscript that opens Nitro Type races and types at a pace taken 
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [nitro-wraith.user.js](https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js) and confirm the install.
-3. Open Nitro Type and sign in. The panel is a 356 px card on the right.
+3. Open Nitro Type and sign in. The panel is a 356 px card on the right. It starts in Simple mode; click Simple in the header to open Advanced.
 
 The release carries `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe`. Check the files against `SHA256SUMS.txt` before you install them.
 
@@ -32,10 +35,11 @@ The header also has `@updateURL` and `@downloadURL`, so Tampermonkey can update 
 
 ## Use
 
-Press Start and leave the tab open. The panel shows live WPM and accuracy, today and the last seven days. With auto-install on, a newer build shows a 12 second countdown that only runs when no race is typing; the file is checked against its SHA-256 first. The Mystery Box and daily challenges are claimed for you. The footer says `made by ezur`, and the panel fits at 360 px.
+Press Start and leave the tab open. Simple mode shows the context banner, the pace chip, the setup strip only when something needs attention, live WPM and accuracy, today and streak, best race, target, race number, the progress bar and Pause / Stop. Click Simple in the header for Advanced: the rail, every card, the Copy tool and the full settings. With auto-install on, a newer build shows a 12 second countdown that only runs when no race is typing; the file is checked against its SHA-256 first. The Mystery Box and daily challenges are claimed for you. The footer says `made by ezur`, and the panel fits at 360 px.
 
 ## Features
 
+- Simple and Advanced modes: Simple shows the context banner with its state pill, the pace chip, the setup strip only when a check fails, WPM, accuracy, today, streak, best, target, race, the progress bar and Pause / Stop. Advanced opens the rail, every card and the Copy tool. The garage panel has the same toggle and shares the saved choice, and the social view stays read-only.
 - Verified auto-update: the latest GitHub release is checked every 5 minutes; the tag-pinned userscript must match its SHA-256 and version before the installer opens, and a bad file is refused.
 - Pace taken from the account average and top, with a hard cap.
 - Human accuracy band, pauses and a typing rhythm with spread; a TUNE switch turns the natural pauses off for a flat cadence at the same target.

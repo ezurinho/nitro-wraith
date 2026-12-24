@@ -61,6 +61,7 @@
     if (panel.refs.contextBanner.dataset.context !== next.key) panel.refs.contextBanner.dataset.context = next.key;
     setText(panel.refs.contextTitle, next.title);
     setText(panel.refs.contextDetail, next.detail);
+    setText(panel.refs.contextPill, next.pill);
   }
 
   // The only thing visible with the panel folded. The rest of the panel stays as

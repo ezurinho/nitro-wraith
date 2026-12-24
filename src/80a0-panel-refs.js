@@ -6,6 +6,7 @@
       contextBanner: pick('.context-banner'),
       contextTitle: pick('[data-field="contextTitle"]'),
       contextDetail: pick('[data-field="contextDetail"]'),
+      contextPill: pick('[data-field="contextPill"]'),
       hudRow: pick('.hud-row'),
       hud: pick('[data-field="hud"]'),
       clockRow: pick('.clock-row'),
