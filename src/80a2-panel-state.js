@@ -29,6 +29,9 @@
       setTitle(panel.refs.uiMode, next === 'advanced'
         ? 'Advanced: every tab, card and control. Click for Simple.'
         : "Simple: on/off, target, today's races and status. Click for Advanced.");
+      panel.refs.uiMode.setAttribute('aria-label', next === 'advanced'
+        ? 'Switch to Simple mode'
+        : 'Switch to Advanced mode');
     }
     if (next === 'simple' && panel.root.dataset.tab !== 'stats') showTab('stats');
     if (options.persist !== false) disk.set(KEYS.uiMode, next);

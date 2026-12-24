@@ -1,2 +1,2 @@
-b227c26548164aa61e2e22147b95d2413ac44d8c0c9b8d2a295bdfcc2bb56390 *nitro-wraith.user.js
-6398c89e79e30ebd13ec46aba472a89b4633ae160762c3db64833a03935eeaee *nitro-wraith.meta.js
+0f98c589e6938b75bdcbabccee8e9c9cb0472e8f37848ba86a87603b403b901a *nitro-wraith.user.js
+bc422becd0831f49471e3d79df2abf59270cc6cbbd45667ee1f5c435785c782e *nitro-wraith.meta.js

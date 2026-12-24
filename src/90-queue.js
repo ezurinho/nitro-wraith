@@ -1872,6 +1872,7 @@
     let boxApiInFlight = false;      // one API claim at a time, even across ticks
     let boxCountdownLogged = null;   // last implausible rewardCountdown already warned
     let giftApiInFlight = false;     // one cash gift API call at a time
+    let giftApiNextMemory = 0;       // in-memory deadline when storage is blocked
 
     // One claim per line: date and reward, so the panel can say
     // how much dropped last time without opening the console.
@@ -2034,13 +2035,15 @@
     }
 
     function giftApiDue() {
-      const next = Number(boxStore.get(GIFT_API_AT, 0)) || 0;
+      const next = giftApiNext(boxStore.get(GIFT_API_AT, 0), giftApiNextMemory);
       return !next || Date.now() >= next;
     }
 
     function giftApiSchedule(ms) {
       const wait = Math.max(1000, Number(ms) || CONFIG.gifts.apiCheckMs);
-      boxStore.set(GIFT_API_AT, Date.now() + wait);
+      const next = Date.now() + wait;
+      giftApiNextMemory = next;
+      boxStore.set(GIFT_API_AT, next);
     }
 
     // One attempt = one console line + the object read by diagnosticReport
@@ -2766,6 +2769,35 @@
       return true;
     }
 
+    // Simple shows the context, today's numbers and the main buttons. Advanced
+    // opens every row, the reason line and the Copy tool. The choice is shared
+    // with the race panel through the same saved key.
+    function applyGarageUiMode(mode, options = {}) {
+      const next = mode === 'advanced' ? 'advanced' : 'simple';
+      if (options.persist !== false) disk.set(KEYS.uiMode, next);
+      if (!qpanel) return next;
+      if (qpanel.panel.dataset.ui !== next) qpanel.panel.dataset.ui = next;
+      if (qpanel.uiMode) {
+        qpanel.uiMode.textContent = next;
+        qpanel.uiMode.setAttribute('aria-pressed', next === 'advanced' ? 'true' : 'false');
+        const title = next === 'advanced'
+          ? 'Advanced: every row, the reason line and the Copy tool. Click for Simple.'
+          : "Simple: queue status, today's numbers and the main buttons. Click for Advanced.";
+        if (qpanel.uiMode.title !== title) qpanel.uiMode.title = title;
+        const label = next === 'advanced' ? 'Switch to Simple mode' : 'Switch to Advanced mode';
+        if (qpanel.uiMode.getAttribute('aria-label') !== label) {
+          qpanel.uiMode.setAttribute('aria-label', label);
+        }
+      }
+      return next;
+    }
+
+    function cycleGarageUiMode() {
+      const next = qpanel && qpanel.panel.dataset.ui === 'advanced' ? 'simple' : 'advanced';
+      applyGarageUiMode(next);
+      paintGaragePanel();
+    }
+
     function buildGaragePanel() {
       registerThemeProperties();
       installDock();
@@ -2792,6 +2824,7 @@
         contextTitle: root.querySelector('[data-f="contextTitle"]'),
         contextDetail: root.querySelector('[data-f="contextDetail"]'),
         contextPill: root.querySelector('[data-f="contextPill"]'),
+        uiMode: root.querySelector('[data-f="uiMode"]'),
         mode: root.querySelector('.mode'),
         sub: root.querySelector('[data-f="sub"]'),
         socialFriendsRow: root.querySelector('[data-f="socialFriendsRow"]'),
@@ -2870,6 +2903,13 @@
         event.stopPropagation();
         cycleTheme();
       });
+
+      if (refs.uiMode) {
+        refs.uiMode.addEventListener('click', (event) => {
+          event.stopPropagation();
+          cycleGarageUiMode();
+        });
+      }
 
       refs.update.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -3105,6 +3145,13 @@
       });
 
       qpanel = refs;
+      applyGarageUiMode(disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple', { persist: false });
+      try {
+        addEventListener('storage', (event) => {
+          if (event.key !== KEYS.uiMode) return;
+          applyGarageUiMode(event.newValue === 'advanced' ? 'advanced' : 'simple', { persist: false });
+        });
+      } catch { /* no storage events */ }
       // At phone widths start folded: the header is the whole overlay.
       // On the real site, 1366 px is not enough room for the open garage next to
       // the guest card. The folded header keeps the badge and the state visible
@@ -3377,6 +3424,8 @@
     function paintGaragePanel() {
       if (!qpanel) return;
 
+      const storedUi = disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple';
+      if (qpanel.panel.dataset.ui !== storedUi) applyGarageUiMode(storedUi, { persist: false });
       if (qpanel.panel.dataset.theme !== panelTheme) qpanel.panel.dataset.theme = panelTheme;
       applyVisualTheme(qpanel.panel);
       const rgbTyper = typerState();

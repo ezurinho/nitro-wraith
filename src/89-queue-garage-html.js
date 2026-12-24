@@ -389,6 +389,22 @@ function garagePanelHtml(panelTheme) {
           .act.update[hidden] { display: none; }
           .act:focus-visible, .mode:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
+          /* Simple / Advanced: Simple keeps the context, today's numbers and the
+             main buttons; Advanced opens every row, the reason line and Copy. */
+          .uimode { flex: none; padding: 6px 9px; border-radius: 999px; cursor: pointer;
+                    font: 800 10px/1 var(--font-ui); letter-spacing: .06em; text-transform: capitalize;
+                    color: var(--dim); background: transparent; border: 1px solid var(--line);
+                    transition: color .15s ease, background .15s ease, border-color .15s ease; }
+          .uimode:hover { color: var(--ink); background: var(--acc-dim); border-color: var(--line-strong); }
+          .uimode:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+          .p[data-ui="advanced"] .uimode { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 40%, transparent); background: var(--acc-dim); }
+          .p[data-ui="simple"] .mode { display: none; }
+          .p .mode { display: none; }
+          .p[data-ui="simple"]:not([data-social="1"]) .rows,
+          .p[data-ui="simple"]:not([data-social="1"]) .why { display: none; }
+          .p[data-ui="simple"] .act.tool { display: none; }
+          .p[data-social="1"] .uimode { display: none; }
+
           @media (prefers-reduced-motion: reduce) {
             .p, .p *, .p::before, .p::after { animation: none !important; transition: none !important; }
           }
@@ -399,6 +415,7 @@ function garagePanelHtml(panelTheme) {
           @media (max-width: 360px) {
             .h { gap: 8px; padding: 11px 12px 10px; }
             .h .mark { display: none; }
+            .uimode { padding: 5px 7px; font-size: 9px; }
             .t { font-size: 13px; letter-spacing: .08em; }
             .s { font-size: 10px; letter-spacing: .08em; }
             .gc-copy b { white-space: normal; }
@@ -408,13 +425,14 @@ function garagePanelHtml(panelTheme) {
             .qhero span { font-size: 11px; letter-spacing: .06em; }
           }
         </style>
-        <div class="p" data-mode="auto" data-theme="${panelTheme}">
+        <div class="p" data-mode="auto" data-theme="${panelTheme}" data-ui="simple">
           <div class="h" tabindex="0" role="group" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home" aria-label="Garage panel header. Drag or use the arrow keys to move it; Home puts it back in the corner." title="Drag to move · arrow keys move · Home resets · double-click to put it back in the corner">
             <span class="mark" aria-hidden="true">
               <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
               <i class="dot"></i>
             </span>
             <span><b class="t">NITRO WRAITH</b><span class="s" data-f="sub">garage · queue</span></span>
+            <button class="uimode" type="button" data-f="uiMode" aria-pressed="false" title="Simple shows the queue status, today's numbers and the main buttons; Advanced shows every row and tool">simple</button>
             <span class="mode" role="status" aria-live="polite" title="Always AUTO: it starts and re-arms by itself. To stop it, use Stop / Esc in the race.">AUTO</span>
             <button class="hupd" type="button" data-f="updateCompact" hidden title="A newer NITRO WRAITH is available; click to check the SHA-256 and download the userscript" aria-label="Update available. Check the SHA-256 and download the new userscript.">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg>

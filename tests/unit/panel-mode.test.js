@@ -27,8 +27,10 @@ test('shipped wiring: mode toggle, saved choice and simple-mode CSS', () => {
   const state = read('80a2-panel-state.js');
   const actions = read('80a0-panel-actions.js');
   const create = read('80a1-panel-create.js');
+  const live = read('80b2-panel-live.js');
   const css = read('79-panel-css.js');
   const config = read('10-config.js');
+  const panelConfig = read('75-panel-config.js');
   assert.match(html, /data-ui="simple"/);
   assert.match(html, /class="uimode" type="button" data-act="ui-mode" data-field="uiMode" aria-pressed="false"/);
   assert.match(refs, /uiMode: pick\('\[data-field="uiMode"\]'\)/);
@@ -44,6 +46,36 @@ test('shipped wiring: mode toggle, saved choice and simple-mode CSS', () => {
   assert.match(css, /\.panel\[data-ui="simple"\] \.v-stats \.recap-card,/);
   assert.match(css, /\.panel\.ui-swap \.views \{ animation: nt-ui-swap \.18s ease both; \}/);
   assert.match(css, /@keyframes nt-ui-swap \{ from \{ opacity: 0; transform: translateY\(4px\); \} to \{ opacity: 1; transform: none; \} \}/);
+  assert.match(html, /data-setup="warn"/);
+  assert.match(html, /class="context-pill" data-field="contextPill"/);
+  assert.match(refs, /contextPill: pick\('\[data-field="contextPill"\]'\)/);
+  assert.match(live, /setText\(panel\.refs\.contextPill, next\.pill\)/);
+  assert.match(panelConfig, /panel\.root\.dataset\.setup = state/);
+  assert.match(create, /addEventListener\('storage', \(event\) => \{/);
+  assert.match(css, /\.panel\[data-ui="simple"\]\[data-tab="stats"\] \.context-banner \{ display: grid; \}/);
+  assert.match(css, /\.panel\[data-ui="simple"\]\[data-setup="ok"\] \.setup-strip \{ display: none; \}/);
+  assert.match(css, /\.panel\[data-ui="simple"\] \.actions \.sess-copy \{ display: none; \}/);
+  assert.match(css, /\.panel\[data-ui="simple"\] \.v-stats \.live-card \.prog \{ display: block; opacity: 1;/);
+  assert.match(css, /\.panel\[data-ui="simple"\] \.v-stats \.live-facts \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.panel\[data-ui="simple"\] \.races-line \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+});
+
+test('shipped wiring: garage simple and advanced mode', () => {
+  const garage = read('89-queue-garage-html.js');
+  const queue = read('90-queue.js');
+  assert.match(garage, /<div class="p" data-mode="auto" data-theme="\$\{panelTheme\}" data-ui="simple">/);
+  assert.match(garage, /class="uimode" type="button" data-f="uiMode" aria-pressed="false"/);
+  assert.match(garage, /\.p\[data-ui="simple"\] \.mode \{ display: none; \}/);
+  assert.match(garage, /\.p \.mode \{ display: none; \}/);
+  assert.match(garage, /\.p\[data-ui="simple"\]:not\(\[data-social="1"\]\) \.rows,/);
+  assert.match(garage, /\.p\[data-ui="simple"\] \.act\.tool \{ display: none; \}/);
+  assert.match(garage, /\.p\[data-social="1"\] \.uimode \{ display: none; \}/);
+  assert.match(queue, /uiMode: root\.querySelector\('\[data-f="uiMode"\]'\)/);
+  assert.match(queue, /function applyGarageUiMode\(mode, options = \{\}\)/);
+  assert.match(queue, /function cycleGarageUiMode\(\)/);
+  assert.match(queue, /refs\.uiMode\.addEventListener\('click'/);
+  assert.match(queue, /applyGarageUiMode\(disk\.get\(KEYS\.uiMode\) === 'advanced' \? 'advanced' : 'simple', \{ persist: false \}\)/);
+  assert.match(queue, /if \(qpanel\.panel\.dataset\.ui !== storedUi\) applyGarageUiMode\(storedUi, \{ persist: false \}\);/);
 });
 
 test('shipped wiring: achievements today row and counter', () => {

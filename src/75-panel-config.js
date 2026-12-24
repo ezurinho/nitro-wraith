@@ -301,6 +301,7 @@
     if (!panel.refs) return result || setupScoreNow();
     const value = result || setupScoreNow();
     const state = value.failed.length ? 'warn' : 'ok';
+    if (panel.root && panel.root.dataset.setup !== state) panel.root.dataset.setup = state;
     if (panel.refs.setupScore) setText(panel.refs.setupScore, value.score);
     if (panel.refs.setupNote) {
       setText(panel.refs.setupNote, value.failed.length ? value.failed[0].key : 'all clear');

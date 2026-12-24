@@ -1848,6 +1848,239 @@
           .v-stats .live-facts .fact b { font-size: 16px; }
           .v-stats .live-facts .fact span { font-size: 11px; }
         }
+
+        /* ---------- 8.52.0: calmer, clearer, easier to read ------------------ */
+        /* One step up in size and space: the panel is small, so every label
+           and number must read without zooming. Flat design stays flat. */
+        .panel { font-size: 13px; }
+        .head { gap: 9px; padding: 12px 13px 10px; }
+        .title { font-size: 16px; letter-spacing: .09em; }
+        .sub { font-size: 11px; letter-spacing: .06em; }
+        .race-badge { min-width: 42px; padding: 5px 7px; font-size: 12px; }
+        .uimode { padding: 6px 9px; font-size: 10px; letter-spacing: .06em; text-transform: capitalize; }
+        .iconbtn { width: 26px; height: 26px; font-size: 15px; }
+        .chips-row { gap: 6px; padding: 0 13px 9px; }
+        .chips-row .pace, .chips-row .mode, .chips-row .cap { padding: 5px 9px; font-size: 10px; }
+        .setup-strip { width: calc(100% - 26px); margin: 2px 13px 0; padding: 8px 10px; font-size: 10.5px; }
+        .context-banner { margin: 0 13px 9px; padding: 10px 11px; gap: 9px; grid-template-columns: 32px minmax(0, 1fr) auto; }
+        .context-icon { width: 32px; height: 32px; border-radius: 9px; }
+        .context-icon svg { width: 17px; height: 17px; }
+        .context-copy b { font-size: 12px; }
+        .context-copy > span { font-size: 11px; margin-top: 3px; }
+        .context-pill { align-self: center; padding: 4px 7px; border-radius: 999px; font: 800 9.5px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ctx); background: color-mix(in srgb, var(--ctx) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ctx) 24%, transparent); white-space: nowrap; }
+        .views { padding: 12px 13px 13px; }
+        .view-head { margin: 0 1px 9px; padding-bottom: 7px; }
+        .view-head span, .view-head b { font-size: 10px; }
+        .card { margin-bottom: 10px; padding: 12px 13px; border-radius: 11px; }
+        .card-t { font-size: 10px; }
+        .card-s { font-size: 10px; }
+        .card-age { font-size: 10px; }
+        .row { padding: 4px 0; font-size: 12px; }
+        .row b { font-size: 12.5px; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+        .row .num { width: 62px; padding: 3px 6px; font-size: 11px; }
+        .set-row { padding: 7px 0; }
+        .set-lbl { font-size: 12px; }
+        .set-lbl i { font-size: 10.5px; margin-top: 3px; }
+        .tune-sec-h { padding: 8px 1px 7px; }
+        .tune-sec-h span, .tune-sec-h b { font-size: 10px; }
+        .tune-search { height: 32px; }
+        .tune-search input { font-size: 11px; }
+        .tune-count { font-size: 10px; }
+        .log-sec-h { font-size: 10px; }
+        .log-item { padding: 7px 9px; }
+        .log-item span { font-size: 11px; }
+        .log-item b { font-size: 11.5px; }
+        .log-item i { font-size: 10px; }
+        .act { padding: 8px 10px; font-size: 10.5px; }
+        .cfg-actions .act { padding: 8px 0; }
+        .actions { gap: 7px; padding: 0 13px 12px; }
+        .toggle { padding: 11px 0; font-size: 11px; }
+        .stop { padding: 11px 16px; font-size: 11px; }
+        .gear { width: 36px; }
+        .foot { padding: 8px 13px 9px; }
+        .foot-bar { font-size: 10px; }
+        .rail { padding: 9px 6px; }
+        .rail-btn { width: 34px; height: 34px; border-radius: 10px; }
+        .rail-btn svg { width: 17px; height: 17px; }
+        .rail-glide { left: 6px; top: 9px; width: 34px; height: 34px; border-radius: 10px; }
+        .rail[data-index="1"] .rail-glide { transform: translateY(36px); }
+        .rail[data-index="2"] .rail-glide { transform: translateY(72px); }
+        .rail[data-index="3"] .rail-glide { transform: translateY(108px); }
+        .v-stats .hg { padding: 12px 14px 13px; }
+        .v-stats .hg span { font-size: 13px; }
+        .v-stats .hg-live b { font-size: 40px; }
+        .v-stats .hg-acc b { font-size: 34px; }
+        .v-stats .race-note { font-size: 12.5px; }
+        .race-cell { padding: 9px 10px; }
+        .race-cell b { font-size: 19px; }
+        .race-cell span { font-size: 11.5px; }
+        .v-stats .live-facts { gap: 9px; padding-top: 10px; }
+        .v-stats .live-facts .fact b { font-size: 19px; }
+        .v-stats .live-facts .fact span { font-size: 13px; }
+        .best-k { font-size: 10px; }
+        .best-line b, .target-line b, .target-run b { font-size: 16px; }
+        .best-n { font-size: 10.5px; }
+        .goal-head span { font-size: 10px; }
+        .goal-head b { font-size: 12px; }
+        .goal-note { font-size: 10.5px; }
+        .panel[data-density="compact"] .card { padding: 9px 10px; }
+        .panel[data-density="compact"] .row { padding: 2.5px 0; }
+        .panel[data-density="compact"] .set-row { padding: 4px 0; }
+
+        /* ---------- 8.52.0: Simple is truly simple --------------------------- */
+        /* Simple shows one calm card: what is happening, how fast, today's
+           numbers and the two buttons. Everything else waits in Advanced. */
+        .panel[data-ui="simple"][data-tab="stats"] .context-banner { display: grid; }
+        .panel[data-ui="simple"][data-tab="stats"] .chips-row { display: flex; }
+        .panel[data-ui="simple"] .context-copy > span { white-space: normal; overflow: visible; text-overflow: clip; }
+        .panel[data-ui="simple"] .chips-row .mode,
+        .panel[data-ui="simple"] .chips-row .cap { display: none; }
+        .panel[data-ui="simple"][data-setup="ok"] .setup-strip { display: none; }
+        .panel[data-ui="simple"] .actions .sess-copy { display: none; }
+        .panel[data-ui="simple"] .v-stats .live-card .prog { display: block; opacity: 1; margin: 9px 2px 0; }
+        .panel[data-ui="simple"] .v-stats .live-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .panel[data-ui="simple"] .v-stats .live-facts .fact:nth-child(3) { display: none; }
+        .panel[data-ui="simple"] .races-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .panel[data-ui="simple"] .races-line .race-cell:nth-child(2),
+        .panel[data-ui="simple"] .races-line .race-cell:nth-child(4) { display: none; }
+        .panel[data-ui="simple"] .form-lines .target-line,
+        .panel[data-ui="simple"] .form-lines .target-run { display: none; }
+        .panel[data-ui="simple"] .v-stats .live-card .form-lines { grid-template-columns: 1fr; }
+        .panel[data-ui="simple"] .v-stats .live-card .form-lines > div { grid-column: 1 / -1; }
+        .panel[data-ui="simple"] .v-stats .live-card .goal-strip { margin-top: 0; }
+        .panel[data-ui="simple"] .v-stats .live-card .hero-grid { gap: 9px; margin-bottom: 8px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg { padding: 12px 13px 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg-live b { font-size: 42px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg-acc b { font-size: 36px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg span { font-size: 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .race-cell b { font-size: 20px; }
+        .panel[data-ui="simple"] .v-stats .live-card .race-cell span { font-size: 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .best-line b { font-size: 16px; }
+        .panel[data-ui="simple"] .v-stats .live-card .best-n { font-size: 11px; }
+        .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact b { font-size: 20px; }
+        .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact span { font-size: 12px; }
+        .panel[data-ui="simple"] .v-stats .live-card .race-note { font-size: 13px; margin-top: 8px; }
+        .panel[data-ui="simple"] .v-stats .live-card .goal-head b { font-size: 12.5px; }
+        .panel[data-ui="simple"] .v-stats .live-card .goal-note { font-size: 11px; }
+        .panel[data-ui="simple"] .actions .toggle { flex: 1 1 auto; }
+        .panel[data-ui="simple"] .actions .stop { flex: 0 0 auto; }
+
+        /* ---------- 8.52.0: narrow screens keep every number whole ---------- */
+        @media (max-width: 330px) {
+          .head { gap: 6px; padding: 10px 10px 8px; }
+          .title { font-size: 13px; letter-spacing: .05em; }
+          .sub { font-size: 10px; letter-spacing: .02em; }
+          .race-badge { min-width: 36px; padding: 4px 5px; font-size: 11px; }
+          .uimode { padding: 5px 7px; font-size: 9px; }
+          .chips-row { gap: 5px; padding: 0 10px 8px; }
+          .chips-row .pace, .chips-row .mode, .chips-row .cap { padding: 4px 7px; font-size: 9.5px; }
+          .setup-strip { width: calc(100% - 20px); margin: 2px 10px 0; padding: 7px 8px; font-size: 9.5px; }
+          .context-banner { margin: 0 10px 8px; padding: 8px 9px; gap: 7px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+          .context-icon { width: 28px; height: 28px; }
+          .context-copy b { font-size: 11px; }
+          .context-copy > span { font-size: 10px; }
+          .context-pill { padding: 3px 6px; font-size: 9px; }
+          .views { padding: 10px 10px 11px; }
+          .card { padding: 10px 11px; }
+          .row { font-size: 11.5px; }
+          .row b { font-size: 12px; }
+          .set-lbl { font-size: 11.5px; }
+          .set-lbl i { font-size: 10px; }
+          .act { padding: 7px 8px; font-size: 10px; }
+          .actions { gap: 5px; padding: 0 10px 10px; }
+          .toggle { padding: 10px 0; font-size: 10.5px; }
+          .stop { padding: 10px 12px; font-size: 10.5px; }
+          .v-stats .hero-grid { gap: 6px; }
+          .v-stats .hg { padding: 8px 9px 9px; }
+          .v-stats .hg-live b { font-size: 34px; }
+          .v-stats .hg-acc b { font-size: 26px; }
+          .races-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .race-cell { padding: 7px 8px; }
+          .hist-swing { white-space: normal; overflow: visible; }
+          .form-lines { grid-template-columns: 1fr; }
+          .v-stats .live-facts { gap: 6px; }
+          .v-stats .live-facts .fact b { font-size: 16px; }
+          .v-stats .live-facts .fact span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg { padding: 9px 10px 10px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg-live b { font-size: 34px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg-acc b { font-size: 26px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .race-cell b { font-size: 17px; }
+          .panel[data-ui="simple"] .v-stats .live-card .race-cell span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact b { font-size: 16px; }
+          .panel[data-ui="simple"] .v-stats .live-card .live-facts .fact span { font-size: 11px; }
+          .panel[data-ui="simple"] .v-stats .live-card .race-note { font-size: 11.5px; }
+        }
+
+        /* ---------- 8.52.0: short windows keep the actions on screen --------- */
+        @media (max-height: 420px) {
+          .head { padding-top: 7px; padding-bottom: 6px; }
+          .chips-row { padding-bottom: 6px; }
+          .context-banner { padding-block: 6px; margin-bottom: 6px; }
+          .foot { padding-block: 5px; }
+          .actions { padding-bottom: 8px; }
+          .setup-strip { padding: 5px 8px; }
+          .views { padding-top: 8px; padding-bottom: 9px; }
+        }
+
+        /* ---------- 8.52.0: 160 CSS px stays one clean column ---------------- */
+        @media (max-width: 200px) {
+          :host { left: 8px !important; }
+          .panel {
+            display: flex;
+            flex-direction: column;
+            width: calc(100vw - 16px);
+            max-width: calc(100vw - 16px);
+            max-height: calc(100vh - 32px);
+          }
+          .panel[data-collapsed="true"] { min-width: 0; }
+          .head { flex: none; gap: 6px; padding: 8px 8px 6px; }
+          .head::after { left: 8px; right: 8px; }
+          .head .dot, .head .who, .head .sub { display: none; }
+          .head .ghlink { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; }
+          .head .uimode { display: none; }
+          .head .ghlink span { display: none; }
+          .title { font-size: 11px; letter-spacing: .08em; }
+          .race-badge { min-width: 32px; padding: 3px 4px; font-size: 10px; }
+          .chips-row { flex: none; flex-wrap: wrap; row-gap: 5px; padding: 0 8px 7px; }
+          .chips-row > * { flex: 0 1 auto; white-space: nowrap; }
+          .chips-row .pace, .chips-row .mode, .chips-row .cap { padding: 4px 7px; font-size: 9px; }
+          .setup-strip { width: calc(100% - 16px); margin: 2px 8px 0; padding: 5px 7px; font-size: 9px; }
+          .context-banner { margin: 0 8px 6px; padding: 6px 7px; gap: 6px; grid-template-columns: 24px minmax(0, 1fr) auto; }
+          .context-icon { width: 24px; height: 24px; border-radius: 7px; }
+          .context-icon svg { width: 13px; height: 13px; }
+          .context-copy b { font-size: 10px; }
+          .context-copy > span { font-size: 9px; }
+          .context-pill { padding: 3px 5px; font-size: 9px; }
+          .set-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 0; }
+          .set-row .set-val { justify-content: flex-end; margin-left: auto; }
+          .set-lbl { font-size: 10.5px; }
+          .set-lbl i { font-size: 9px; }
+          .main { flex: 1 1 auto; min-height: 0; flex-direction: column; }
+          .rail {
+            flex: none;
+            flex-direction: row;
+            justify-content: space-around;
+            padding: 4px;
+            border-right: 0;
+            border-bottom: 1px solid var(--line);
+          }
+          .rail-glide { display: none; }
+          .rail-btn { width: 24px; height: 24px; border-radius: 7px; }
+          .rail-btn svg { width: 13px; height: 13px; }
+          .rail-btn::after { display: none; }
+          .views { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px; }
+          .card { padding: 8px 9px; }
+          .row { padding: 2px 0; font-size: 10.5px; }
+          .row b { font-size: 11px; }
+          .act { padding: 6px 0; font-size: 9px; }
+          .foot { display: none; }
+          .actions { flex: none; gap: 5px; padding: 0 8px 8px; }
+          .actions .gear,
+          .actions .sess-copy { display: none; }
+          .toggle { padding: 9px 0; font-size: 9.5px; }
+          .actions .stop { padding: 9px 10px; font-size: 9.5px; }
+        }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;

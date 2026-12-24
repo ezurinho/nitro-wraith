@@ -333,6 +333,12 @@
     const savedTab = disk.get(KEYS.panelTab);
     showTab(TAB_ORDER.includes(savedTab) ? savedTab : 'stats');
     applyUiMode(disk.get(KEYS.uiMode) === 'advanced' ? 'advanced' : 'simple', { persist: false });
+    try {
+      addEventListener('storage', (event) => {
+        if (event.key !== KEYS.uiMode) return;
+        applyUiMode(event.newValue === 'advanced' ? 'advanced' : 'simple', { persist: false });
+      });
+    } catch { /* no storage events */ }
 
     // The panel exists from here on: the state owner may repaint it.
     panelReady = true;
