@@ -16412,18 +16412,6 @@ function dayCurveAt(at = Date.now()) {
       calibrationNeedsAccountRead = false;
     }
 
-    // Without a usable account read there is no target to type: opening the
-    // race would only end in a disqualification. The garage waits for the read.
-    if (!hasAccountRead()) {
-      if (!accountWaitLoggedAt || Date.now() - accountWaitLoggedAt > 60000) {
-        accountWaitLoggedAt = Date.now();
-        log('No race opened: the account was not read, so there is no target. Waiting for the read.');
-      }
-      if (notifyTopNeedGarage('account not read')) return false;
-      await sleep(2000);
-      return false;
-    }
-
     // If the page is reloaded in the middle of a break, it ends before opening the race: that's
     // what the break was for.
     await waitWhileBreaking();
@@ -16443,6 +16431,19 @@ function dayCurveAt(at = Date.now()) {
     let app = await waitForApp();
     if (!app) {
       releaseTypingLock();
+      return false;
+    }
+
+    // Without a usable account read there is no target to type: the race
+    // would only end in a disqualification. The garage waits for the read.
+    if (!hasAccountRead()) {
+      if (!accountWaitLoggedAt || Date.now() - accountWaitLoggedAt > 60000) {
+        accountWaitLoggedAt = Date.now();
+        log('No race opened: the account was not read, so there is no target. Waiting for the read.');
+      }
+      releaseTypingLock();
+      if (notifyTopNeedGarage('account not read')) return false;
+      await sleep(2000);
       return false;
     }
 
