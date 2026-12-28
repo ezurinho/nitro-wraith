@@ -104,6 +104,7 @@
     let raceNowDelay = 0;       // randomized delay for the countdown bar
     let raceNowHoldUntil = 0;   // cancelled by hand: do not reschedule until this time passes
     let bounceNoted = false;    // "Race Now" without a race: notice given once
+    let accountWaitNoted = false; // waiting for the account read: notice given once
     let activeClosedNoted = false; // hours window closed: notice given once
     let assetWarned = false;    // game files that do not load: notice given once
     let loginHumanAt = 0;       // last real click/key on /login (0 = bot screen)
@@ -1749,6 +1750,23 @@
       if (activeClosedNoted) {
         activeClosedNoted = false;
         queueLog('Active hours open; the queue resumes.');
+      }
+
+      // No race without an account read: the race frame refuses to type
+      // without one, so the race would end in a disqualification. The read is
+      // retried here and the queue waits for it.
+      if (!hasAccountRead()) {
+        clearRaceNow();
+        maybeCalibrate();
+        if (!accountWaitNoted) {
+          accountWaitNoted = true;
+          queueLog('Garage: waiting for the account read before opening a race.');
+        }
+        return;
+      }
+      if (accountWaitNoted) {
+        accountWaitNoted = false;
+        queueLog('Garage: account read ready; the queue resumes.');
       }
 
       // "Race Now" that returns to the garage without a race (dropped session, account without

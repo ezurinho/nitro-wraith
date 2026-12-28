@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.52.0
+// @version      8.53.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.52.0';
+  const VERSION = '8.53.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -3624,6 +3624,12 @@ All of this only aims at believable statistics. It is your call and your risk.
         const stop = m + 1 < marks.length ? marks[m + 1].start : line.length;
         let match = line.slice(mark.end, stop).match(/\d+(?:\.\d+)?/);
         let context = line;
+        if (!match && mark.start > 0) {
+          // The live profile prints the value before the label on the same
+          // line: "135 WPM Avg Speed". Read that number, not the next line's.
+          const before = line.slice(0, mark.start).match(/(\d+(?:\.\d+)?)\s*(?:wpm)?\s*$/i);
+          if (before) match = before;
+        }
         if (!match && index + 1 < lines.length) {
           // A stacked block can put the unit line between the label and value.
           for (let ahead = index + 1; ahead <= index + 2 && ahead < lines.length; ahead += 1) {
@@ -3645,6 +3651,49 @@ All of this only aims at believable statistics. It is your call and your risk.
       }
     }
     return found;
+  }
+
+  // The live /api/v2/stats/summary response is not the guessed shape the old
+  // picker looked for. It carries racingStats rows ({ board, played, typed,
+  // errs, secs }) and lessonStats rows ({ avgScore, avgAcc, highestScore }).
+  // The all-time board gives the average and accuracy with the site's own
+  // formulas, and the best lesson score gives the top speed. Returns null when
+  // the payload has neither.
+  function summaryAccountStats(data) {
+    if (!data || typeof data !== 'object') return null;
+    const rows = Array.isArray(data.racingStats) ? data.racingStats : [];
+    const lessons = Array.isArray(data.lessonStats) ? data.lessonStats : [];
+    let board = null;
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const name = String(row.board || '').toLowerCase();
+      if (name === 'alltime') { board = row; break; }
+      if (!board || Number(row.played) > Number(board.played)) board = row;
+    }
+    let wpm = 0;
+    let accuracy = 0;
+    let races = 0;
+    if (board) {
+      const typed = Number(board.typed);
+      const secs = Number(board.secs);
+      const errs = Number(board.errs);
+      if (typed > 0 && secs > 0) wpm = (typed / 5) / (secs / 60);
+      if (typed > 0 && Number.isFinite(errs)) {
+        accuracy = Math.max(0, Math.min(100, 100 - (errs / typed) * 100));
+      }
+      if (Number(board.played) > 0) races = Number(board.played);
+    }
+    let top = 0;
+    for (const lesson of lessons) {
+      if (!lesson || typeof lesson !== 'object') continue;
+      const best = Number(lesson.highestScore);
+      if (Number.isFinite(best) && best > top) top = best;
+    }
+    if (!(wpm >= 15 && wpm <= 300)) wpm = 0;
+    if (!(accuracy >= 50 && accuracy <= 100)) accuracy = 0;
+    if (!(top >= 15 && top <= 400)) top = 0;
+    if (!wpm && !accuracy && !top) return null;
+    return { wpm: wpm || null, accuracy: accuracy || null, top: top || null, races: races || null };
   }
 
   // The session target must stay inside the account: above its average and
@@ -5715,6 +5764,9 @@ All of this only aims at believable statistics. It is your call and your risk.
       body,
       body && body.data,
       body && body.results,
+      body && body.logs,
+      body && body.data && body.data.logs,
+      body && body.results && body.results.logs,
       body && body.data && body.data.rows,
       body && body.results && body.results.rows,
     ];
@@ -5888,10 +5940,47 @@ All of this only aims at believable statistics. It is your call and your risk.
         return found;
       } catch { return []; }
     };
+    // The live profile sidebar and speedometer print the number before its
+    // label ("135 WPM Avg Speed", "230 TOP WPM"). The flat text parser cannot
+    // tell that order from a label above its value, so the live containers are
+    // read by their own class first.
+    const harvestLive = (doc, where) => {
+      try {
+        if (!doc || !doc.body || !allowed(doc.defaultView && doc.defaultView.location)) return [];
+        const found = [];
+        const add = (el, kind) => {
+          const text = String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+          const value = Number((text.match(/\d+(?:\.\d+)?/) || [])[0]);
+          if (!(value > 0)) return;
+          found.push({
+            kind,
+            label: kind === 'average' ? 'Avg Speed' : 'Top Speed',
+            value,
+            context: text,
+            source: where,
+          });
+        };
+        for (const el of doc.querySelectorAll('.pane-userStat')) {
+          const text = String(el.innerText || el.textContent || '');
+          if (/avg/i.test(text)) add(el, 'average');
+          else if (/top|best|highest/i.test(text)) add(el, 'top');
+        }
+        for (const el of doc.querySelectorAll('.speedometer-text')) {
+          const text = String(el.innerText || el.textContent || '');
+          if (/avg/i.test(text)) add(el, 'average');
+          else if (/top|best|highest/i.test(text)) add(el, 'top');
+        }
+        candidates.push(...found);
+        return found;
+      } catch { return []; }
+    };
     const pick = (kind) => candidates
       .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
       .sort((a, b) => a.context.length - b.context.length)[0] || null;
-    if (typeof document !== 'undefined') harvest(document, 'page:dom');
+    if (typeof document !== 'undefined') {
+      const live = harvestLive(document, 'page:dom');
+      if (!live.length) harvest(document, 'page:dom');
+    }
     const average = pick('average');
     const top = pick('top');
     pageStatCandidates = candidates;
@@ -5940,12 +6029,18 @@ All of this only aims at believable statistics. It is your call and your risk.
 
       // What the API calls an average is a guess at a key name. The page shows
       // the number next to the label the site prints, so that read comes first.
-      const apiWpm = pickAccountStat(data, ['avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'wpm'], 15, 300);
-      const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100);
-      const apiTop = pickAccountStat(data, ['highestSpeed', 'bestWpm', 'bestSpeed'], 15, 400);
+      // The live summary carries racingStats and lessonStats rows instead of
+      // the guessed keys; summaryAccountStats reads those rows.
+      const summary = summaryAccountStats(data);
+      const apiWpm = pickAccountStat(data, ['avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'wpm'], 15, 300)
+        || (summary && summary.wpm) || null;
+      const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100)
+        || (summary && summary.accuracy) || null;
+      const apiTop = pickAccountStat(data, ['highestSpeed', 'bestWpm', 'bestSpeed'], 15, 400)
+        || (summary && summary.top) || null;
       const persisted = readPersistedUser();
       const races = pickAccountStat(data, ['racesPlayed', 'totalRaces', 'races'], 0, 100000000)
-        || (persisted && persisted.races) || null;
+        || (summary && summary.races) || (persisted && persisted.races) || null;
       // A failed summary needs no month walk: it only delays the error state
       // and keeps the next read blocked. The page or the store can still pair.
       const lifetime = response.ok ? await fetchLifetimeWpm(races, accountId) : null;
@@ -16268,6 +16363,7 @@ function dayCurveAt(at = Date.now()) {
   }
 
   let lastTypingLockNoteAt = 0;
+  let accountWaitLoggedAt = 0;
 
   // Trouble-key heat: which EXPECTED characters were pressed and how many of
   // those presses were deliberate misses. The key is the letter the race asked
@@ -16335,6 +16431,19 @@ function dayCurveAt(at = Date.now()) {
     let app = await waitForApp();
     if (!app) {
       releaseTypingLock();
+      return false;
+    }
+
+    // Without a usable account read there is no target to type: the race
+    // would only end in a disqualification. The garage waits for the read.
+    if (!hasAccountRead()) {
+      if (!accountWaitLoggedAt || Date.now() - accountWaitLoggedAt > 60000) {
+        accountWaitLoggedAt = Date.now();
+        log('No race opened: the account was not read, so there is no target. Waiting for the read.');
+      }
+      releaseTypingLock();
+      if (notifyTopNeedGarage('account not read')) return false;
+      await sleep(2000);
       return false;
     }
 
@@ -30692,6 +30801,7 @@ function garagePanelHtml(panelTheme) {
     let raceNowDelay = 0;       // randomized delay for the countdown bar
     let raceNowHoldUntil = 0;   // cancelled by hand: do not reschedule until this time passes
     let bounceNoted = false;    // "Race Now" without a race: notice given once
+    let accountWaitNoted = false; // waiting for the account read: notice given once
     let activeClosedNoted = false; // hours window closed: notice given once
     let assetWarned = false;    // game files that do not load: notice given once
     let loginHumanAt = 0;       // last real click/key on /login (0 = bot screen)
@@ -32337,6 +32447,23 @@ function garagePanelHtml(panelTheme) {
       if (activeClosedNoted) {
         activeClosedNoted = false;
         queueLog('Active hours open; the queue resumes.');
+      }
+
+      // No race without an account read: the race frame refuses to type
+      // without one, so the race would end in a disqualification. The read is
+      // retried here and the queue waits for it.
+      if (!hasAccountRead()) {
+        clearRaceNow();
+        maybeCalibrate();
+        if (!accountWaitNoted) {
+          accountWaitNoted = true;
+          queueLog('Garage: waiting for the account read before opening a race.');
+        }
+        return;
+      }
+      if (accountWaitNoted) {
+        accountWaitNoted = false;
+        queueLog('Garage: account read ready; the queue resumes.');
       }
 
       // "Race Now" that returns to the garage without a race (dropped session, account without
@@ -37520,6 +37647,10 @@ function garagePanelHtml(panelTheme) {
         captureSeasonPage();
         return;
       }
+      // The garage panel shows the account read and the queue waits for it
+      // before opening a race: read the account here at boot, not only when
+      // the tab comes back.
+      maybeCalibrate();
       // Dry-run probe: check the version without arming the queue or pressing
       // Race Now. Only `npm run live -- --dry-run --inject` turns it on.
       if (!window.__ntaDryProbe) runQueue();

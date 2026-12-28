@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.53.0 — 2026-12-28
+
+- Account read fix for the live site: `/api/v2/stats/summary` returns `racingStats` rows (`board`, `played`, `typed`, `errs`, `secs`) and `lessonStats` rows (`avgScore`, `avgAcc`, `highestScore`), not the guessed `wpm` and `highestSpeed` keys. New `summaryAccountStats` in `src/24-pace.js` reads the all-time board with the site's own WPM and accuracy formulas and takes the top from the best lesson score; `fetchAccountStats` in `src/30-profile.js` uses it when the old picker finds nothing.
+- Monthly history fix: `/api/v2/stats/data/bymonth` answers `{ logs: [...] }`, so `accountRows` now also looks at `logs` and the lifetime average is read again.
+- Live page read: the profile sidebar (`.pane-userStat`) and the speedometer (`.speedometer-text`) print the number before its label ("135 WPM Avg Speed"). `readPageStats` reads those containers by class, and `statsFromText` reads a number that sits before the label on the same line.
+- Garage account read: the top window now reads the account at boot, so the garage panel and the Health center show the account without waiting for the tab to come back.
+- No race without an account read: the garage queue waits for the read instead of pressing "Race Now", and the race frame goes back to the garage instead of entering a race it cannot type. Before, a failed read opened a race with no keys and ended in a disqualification loop.
+- Tests: `tests/unit/calibration-pace.test.js` adds the live summary rows and the value-before-label page text; `tests/unit/live-edge.test.js` adds the shipped wiring checks.
+
 ## 8.52.0 — 2026-12-24
 
 - Simple mode is now truly simple: the race panel shows the context banner with its state pill, the pace chip, the setup strip only when something needs attention, the big WPM and accuracy numbers, today and streak, best race, target and race facts, the progress bar and the Pause / Stop buttons. Target lines, the 7-day and best cells, the state fact, the copy button and the advanced cards wait in Advanced.

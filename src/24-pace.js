@@ -120,6 +120,12 @@
         const stop = m + 1 < marks.length ? marks[m + 1].start : line.length;
         let match = line.slice(mark.end, stop).match(/\d+(?:\.\d+)?/);
         let context = line;
+        if (!match && mark.start > 0) {
+          // The live profile prints the value before the label on the same
+          // line: "135 WPM Avg Speed". Read that number, not the next line's.
+          const before = line.slice(0, mark.start).match(/(\d+(?:\.\d+)?)\s*(?:wpm)?\s*$/i);
+          if (before) match = before;
+        }
         if (!match && index + 1 < lines.length) {
           // A stacked block can put the unit line between the label and value.
           for (let ahead = index + 1; ahead <= index + 2 && ahead < lines.length; ahead += 1) {
@@ -141,6 +147,49 @@
       }
     }
     return found;
+  }
+
+  // The live /api/v2/stats/summary response is not the guessed shape the old
+  // picker looked for. It carries racingStats rows ({ board, played, typed,
+  // errs, secs }) and lessonStats rows ({ avgScore, avgAcc, highestScore }).
+  // The all-time board gives the average and accuracy with the site's own
+  // formulas, and the best lesson score gives the top speed. Returns null when
+  // the payload has neither.
+  function summaryAccountStats(data) {
+    if (!data || typeof data !== 'object') return null;
+    const rows = Array.isArray(data.racingStats) ? data.racingStats : [];
+    const lessons = Array.isArray(data.lessonStats) ? data.lessonStats : [];
+    let board = null;
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const name = String(row.board || '').toLowerCase();
+      if (name === 'alltime') { board = row; break; }
+      if (!board || Number(row.played) > Number(board.played)) board = row;
+    }
+    let wpm = 0;
+    let accuracy = 0;
+    let races = 0;
+    if (board) {
+      const typed = Number(board.typed);
+      const secs = Number(board.secs);
+      const errs = Number(board.errs);
+      if (typed > 0 && secs > 0) wpm = (typed / 5) / (secs / 60);
+      if (typed > 0 && Number.isFinite(errs)) {
+        accuracy = Math.max(0, Math.min(100, 100 - (errs / typed) * 100));
+      }
+      if (Number(board.played) > 0) races = Number(board.played);
+    }
+    let top = 0;
+    for (const lesson of lessons) {
+      if (!lesson || typeof lesson !== 'object') continue;
+      const best = Number(lesson.highestScore);
+      if (Number.isFinite(best) && best > top) top = best;
+    }
+    if (!(wpm >= 15 && wpm <= 300)) wpm = 0;
+    if (!(accuracy >= 50 && accuracy <= 100)) accuracy = 0;
+    if (!(top >= 15 && top <= 400)) top = 0;
+    if (!wpm && !accuracy && !top) return null;
+    return { wpm: wpm || null, accuracy: accuracy || null, top: top || null, races: races || null };
   }
 
   // The session target must stay inside the account: above its average and

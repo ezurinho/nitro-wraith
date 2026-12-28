@@ -1013,6 +1013,7 @@
   }
 
   let lastTypingLockNoteAt = 0;
+  let accountWaitLoggedAt = 0;
 
   // Trouble-key heat: which EXPECTED characters were pressed and how many of
   // those presses were deliberate misses. The key is the letter the race asked
@@ -1080,6 +1081,19 @@
     let app = await waitForApp();
     if (!app) {
       releaseTypingLock();
+      return false;
+    }
+
+    // Without a usable account read there is no target to type: the race
+    // would only end in a disqualification. The garage waits for the read.
+    if (!hasAccountRead()) {
+      if (!accountWaitLoggedAt || Date.now() - accountWaitLoggedAt > 60000) {
+        accountWaitLoggedAt = Date.now();
+        log('No race opened: the account was not read, so there is no target. Waiting for the read.');
+      }
+      releaseTypingLock();
+      if (notifyTopNeedGarage('account not read')) return false;
+      await sleep(2000);
       return false;
     }
 
