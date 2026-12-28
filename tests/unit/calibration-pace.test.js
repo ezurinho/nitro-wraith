@@ -29,6 +29,7 @@ function build(overrides = {}) {
     'accountTarget',
     'accountBand',
     'statsFromText',
+    'summaryAccountStats',
     'lockedSessionTarget',
     'repairedSessionTarget',
     'readCloseEnough',
@@ -131,6 +132,46 @@ test('the page labels are parsed, not guessed', () => {
   const unitLine = d.statsFromText('AVERAGE\nWPM\n135\nBEST\nWPM\n230');
   assert.equal(unitLine.find((item) => item.kind === 'average').value, 135);
   assert.equal(unitLine.find((item) => item.kind === 'top').value, 230);
+  // The live profile prints the value before the label on the same line.
+  const liveLine = d.statsFromText('135 WPM Avg Speed\n230 WPM Top Speed');
+  assert.equal(liveLine.find((item) => item.kind === 'average').value, 135);
+  assert.equal(liveLine.find((item) => item.kind === 'top').value, 230);
+});
+
+test('the live summary rows give the average, accuracy and top', () => {
+  const d = build();
+  const summary = d.summaryAccountStats({
+    racingStats: [
+      { board: 'daily', played: 12, typed: 6000, errs: 60, secs: 300 },
+      { board: 'alltime', played: 500, typed: 100000, errs: 2000, secs: 6000 },
+    ],
+    lessonStats: [
+      { lessonID: 1, total: 10, avgScore: 80, avgAcc: 97, highestScore: 150 },
+      { lessonID: 2, total: 5, avgScore: 60, avgAcc: 96, highestScore: 230 },
+    ],
+  });
+  assert.equal(Math.round(summary.wpm), 200);
+  assert.equal(Math.round(summary.accuracy), 98);
+  assert.equal(summary.top, 230);
+  assert.equal(summary.races, 500);
+  // Without an alltime board the largest board is used.
+  const fallback = d.summaryAccountStats({
+    racingStats: [
+      { board: 'daily', played: 2, typed: 1000, errs: 10, secs: 60 },
+      { board: 'weekly', played: 40, typed: 40000, errs: 400, secs: 2400 },
+    ],
+    lessonStats: [{ highestScore: 120 }],
+  });
+  assert.equal(Math.round(fallback.wpm), 200);
+  assert.equal(fallback.top, 120);
+  assert.equal(fallback.races, 40);
+  // The old guessed shape still works through the picker, not this helper.
+  assert.equal(d.summaryAccountStats({ stats: { wpm: 112, highestSpeed: 230 } }), null);
+  assert.equal(d.summaryAccountStats(null), null);
+  assert.equal(d.summaryAccountStats('junk'), null);
+  assert.equal(d.summaryAccountStats({ racingStats: [], lessonStats: [] }), null);
+  // A junk row is ignored instead of becoming a target.
+  assert.equal(d.summaryAccountStats({ racingStats: [{ board: 'alltime', typed: 0, secs: 0 }] }), null);
 });
 
 test('the session target stays fixed when a later read differs', () => {

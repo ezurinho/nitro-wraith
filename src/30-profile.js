@@ -1582,6 +1582,9 @@
       body,
       body && body.data,
       body && body.results,
+      body && body.logs,
+      body && body.data && body.data.logs,
+      body && body.results && body.results.logs,
       body && body.data && body.data.rows,
       body && body.results && body.results.rows,
     ];
@@ -1755,10 +1758,47 @@
         return found;
       } catch { return []; }
     };
+    // The live profile sidebar and speedometer print the number before its
+    // label ("135 WPM Avg Speed", "230 TOP WPM"). The flat text parser cannot
+    // tell that order from a label above its value, so the live containers are
+    // read by their own class first.
+    const harvestLive = (doc, where) => {
+      try {
+        if (!doc || !doc.body || !allowed(doc.defaultView && doc.defaultView.location)) return [];
+        const found = [];
+        const add = (el, kind) => {
+          const text = String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+          const value = Number((text.match(/\d+(?:\.\d+)?/) || [])[0]);
+          if (!(value > 0)) return;
+          found.push({
+            kind,
+            label: kind === 'average' ? 'Avg Speed' : 'Top Speed',
+            value,
+            context: text,
+            source: where,
+          });
+        };
+        for (const el of doc.querySelectorAll('.pane-userStat')) {
+          const text = String(el.innerText || el.textContent || '');
+          if (/avg/i.test(text)) add(el, 'average');
+          else if (/top|best|highest/i.test(text)) add(el, 'top');
+        }
+        for (const el of doc.querySelectorAll('.speedometer-text')) {
+          const text = String(el.innerText || el.textContent || '');
+          if (/avg/i.test(text)) add(el, 'average');
+          else if (/top|best|highest/i.test(text)) add(el, 'top');
+        }
+        candidates.push(...found);
+        return found;
+      } catch { return []; }
+    };
     const pick = (kind) => candidates
       .filter((item) => item.kind === kind && item.value >= 15 && item.value <= 400)
       .sort((a, b) => a.context.length - b.context.length)[0] || null;
-    if (typeof document !== 'undefined') harvest(document, 'page:dom');
+    if (typeof document !== 'undefined') {
+      const live = harvestLive(document, 'page:dom');
+      if (!live.length) harvest(document, 'page:dom');
+    }
     const average = pick('average');
     const top = pick('top');
     pageStatCandidates = candidates;
@@ -1807,12 +1847,18 @@
 
       // What the API calls an average is a guess at a key name. The page shows
       // the number next to the label the site prints, so that read comes first.
-      const apiWpm = pickAccountStat(data, ['avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'wpm'], 15, 300);
-      const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100);
-      const apiTop = pickAccountStat(data, ['highestSpeed', 'bestWpm', 'bestSpeed'], 15, 400);
+      // The live summary carries racingStats and lessonStats rows instead of
+      // the guessed keys; summaryAccountStats reads those rows.
+      const summary = summaryAccountStats(data);
+      const apiWpm = pickAccountStat(data, ['avgWpm', 'averageWpm', 'avg_wpm', 'average_wpm', 'wpm'], 15, 300)
+        || (summary && summary.wpm) || null;
+      const accuracy = pickAccountStat(data, ['accuracy', 'acc', 'avgAccuracy', 'averageAccuracy', 'avg_accuracy'], 50, 100)
+        || (summary && summary.accuracy) || null;
+      const apiTop = pickAccountStat(data, ['highestSpeed', 'bestWpm', 'bestSpeed'], 15, 400)
+        || (summary && summary.top) || null;
       const persisted = readPersistedUser();
       const races = pickAccountStat(data, ['racesPlayed', 'totalRaces', 'races'], 0, 100000000)
-        || (persisted && persisted.races) || null;
+        || (summary && summary.races) || (persisted && persisted.races) || null;
       // A failed summary needs no month walk: it only delays the error state
       // and keeps the next read blocked. The page or the store can still pair.
       const lifetime = response.ok ? await fetchLifetimeWpm(races, accountId) : null;

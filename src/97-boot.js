@@ -52,6 +52,10 @@
         captureSeasonPage();
         return;
       }
+      // The garage panel shows the account read and the queue waits for it
+      // before opening a race: read the account here at boot, not only when
+      // the tab comes back.
+      maybeCalibrate();
       // Dry-run probe: check the version without arming the queue or pressing
       // Race Now. Only `npm run live -- --dry-run --inject` turns it on.
       if (!window.__ntaDryProbe) runQueue();

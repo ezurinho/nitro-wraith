@@ -2,19 +2,19 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.52.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.52.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.53.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.53.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.52.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.52.0)** · 2026-12-24
+**[8.53.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.53.0)** · 2026-12-28
 
-- Simple mode is now truly simple: the race panel shows the context banner with its state pill, the pace chip, the setup strip only when something needs attention, the big WPM and accuracy numbers, today and streak, best race, target and race facts, the progress bar and the Pause / Stop buttons. Target lines, the 7-day and best cells, the state fact, the copy button and the advanced cards wait in Advanced.
-- Advanced mode reads better: one step up in type size and spacing across the header, cards, rows, settings, logs, buttons and rail. The rail buttons and glide are 34 px and the panel keeps its flat design and its 356 px width.
-- Garage Simple / Advanced: the garage panel has the same mode toggle as the race panel, and the choice is shared through `autoTyperUiMode`. Simple shows the context banner, today's WPM and races, season warnings and the main buttons; Advanced adds every row, the reason line, the mode chip and the Copy tool. The social view stays read-only and keeps its rows.
-- Race panel context pill: the context banner now shows the state pill (`AUTO`, `LIVE`, `PAUSED`, `STOPPED`, `OFFLINE`, and so on) next to the title and detail. The setup strip hides itself in Simple mode when every check passes (`data-setup="ok"`).
-- Cash gift API schedule fix: if localStorage is blocked, the saved deadline always read 0 and the queue could ask the cash gift endpoint again on every tick. New `giftApiNext` in `src/85-queue-helpers.js` keeps the later of the saved and in-memory deadlines, and `giftApiSchedule` writes both.
-- Tests: `tests/unit/live-edge.test.js` adds the `giftApiNext` helper and the in-memory schedule wiring; `tests/unit/panel-mode.test.js` adds the Simple mode layout, context pill, setup strip and garage mode wiring; the visual baselines are regenerated for the new layout.
+- Account read fix for the live site: `/api/v2/stats/summary` returns `racingStats` rows (`board`, `played`, `typed`, `errs`, `secs`) and `lessonStats` rows (`avgScore`, `avgAcc`, `highestScore`), not the guessed `wpm` and `highestSpeed` keys. New `summaryAccountStats` in `src/24-pace.js` reads the all-time board with the site's own WPM and accuracy formulas and takes the top from the best lesson score; `fetchAccountStats` in `src/30-profile.js` uses it when the old picker finds nothing.
+- Monthly history fix: `/api/v2/stats/data/bymonth` answers `{ logs: [...] }`, so `accountRows` now also looks at `logs` and the lifetime average is read again.
+- Live page read: the profile sidebar (`.pane-userStat`) and the speedometer (`.speedometer-text`) print the number before its label ("135 WPM Avg Speed"). `readPageStats` reads those containers by class, and `statsFromText` reads a number that sits before the label on the same line.
+- Garage account read: the top window now reads the account at boot, so the garage panel and the Health center show the account without waiting for the tab to come back.
+- No race without an account read: the garage queue waits for the read instead of pressing "Race Now", and the race frame goes back to the garage instead of entering a race it cannot type. Before, a failed read opened a race with no keys and ended in a disqualification loop.
+- Tests: `tests/unit/calibration-pace.test.js` adds the live summary rows and the value-before-label page text; `tests/unit/live-edge.test.js` adds the shipped wiring checks.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->

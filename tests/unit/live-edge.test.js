@@ -174,4 +174,30 @@ test('the shipped code uses the active challenge window and the race error exits
   assert.ok(String(pkg.scripts.check).includes('npm test'));
 });
 
+test('the account read understands the live summary and garage pages', () => {
+  const built = source('nitro-wraith.user.js');
+  const profile = source('src/30-profile.js');
+  const pace = source('src/24-pace.js');
+  const boot = source('src/97-boot.js');
+  const queue = source('src/90-queue.js');
+  const results = source('src/72-results.js');
+  assert.match(pace, /function summaryAccountStats\(data\)/);
+  assert.match(profile, /const summary = summaryAccountStats\(data\);/);
+  assert.match(profile, /\|\| \(summary && summary\.wpm\) \|\| null;/);
+  assert.match(profile, /\|\| \(summary && summary\.top\) \|\| null;/);
+  assert.match(profile, /\|\| \(summary && summary\.accuracy\) \|\| null;/);
+  assert.match(profile, /body && body\.data && body\.data\.logs,/);
+  assert.match(profile, /body && body\.logs,/);
+  assert.match(profile, /doc\.querySelectorAll\('\.pane-userStat'\)/);
+  assert.match(profile, /doc\.querySelectorAll\('\.speedometer-text'\)/);
+  assert.match(profile, /const live = harvestLive\(document, 'page:dom'\);/);
+  assert.match(boot, /maybeCalibrate\(\);\n      \/\/ Dry-run probe/);
+  assert.match(queue, /if \(!hasAccountRead\(\)\) \{\n        clearRaceNow\(\);\n        maybeCalibrate\(\);/);
+  assert.match(queue, /Garage: waiting for the account read before opening a race\./);
+  assert.match(results, /if \(!hasAccountRead\(\)\) \{\n      if \(!accountWaitLoggedAt/);
+  assert.match(results, /notifyTopNeedGarage\('account not read'\)/);
+  assert.match(built, /function summaryAccountStats\(data\)/);
+  assert.match(built, /Garage: waiting for the account read before opening a race\./);
+});
+
 summary('live edge cases');
