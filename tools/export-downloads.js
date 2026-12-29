@@ -1,23 +1,23 @@
 'use strict';
 
 /*
- * Copia el userscript como .txt en dos sitios: la carpeta de Downloads y la
- * carpeta del proyecto (la del chat).
+ * Copies the userscript as .txt to two places: the Downloads folder and the
+ * project folder (the chat one).
  *
  *   npm run export
  *   EXPORT_DIR=... EXPORT_LOCAL_DIR=... npm run export
  *
- * Downloads conserva el nombre de siempre:
+ * Downloads keeps the usual name:
  *   NITRO WRAITH.txt
  *
- * El chat usa el nombre corto con el que se reconoce el archivo:
+ * The chat uses the short name by which the file is recognized:
  *   Nitro Type userscript.txt
  *
- * El contenido es el userscript byte a byte, en UTF-8, y cada exportacion
- * sobrescribe el archivo en vez de dejar una copia por version. Las copias
- * antiguas con la version en el nombre (`...-7.41.0.txt`) se borran solas en
- * ambos destinos. En el chat tambien se retira la copia vieja con el nombre
- * largo de Downloads, para que no queden dos .txt del mismo script.
+ * The content is the userscript byte for byte, in UTF-8, and each export
+ * overwrites the file instead of leaving one copy per version. Old copies
+ * with the version in the name (`...-7.41.0.txt`) delete themselves in
+ * both destinations. In the chat, the old copy with the long Downloads
+ * name is also removed, so there are not two .txt files of the same script.
  */
 
 const fs = require('fs');
@@ -31,7 +31,7 @@ const SCRIPT = path.resolve(process.env.EXPORT_SCRIPT || path.join(ROOT, 'nitro-
 const DOWNLOAD_NAME = 'NITRO WRAITH';
 const CHAT_NAME = 'Nitro Type userscript';
 
-// Solo `...-<numeros>.txt`: una nota llamada `...-notas.txt` se queda.
+// Only `...-<numbers>.txt`: a note called `...-notes.txt` stays.
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const legacyFor = (name) => new RegExp(`^${escape(name)}-\\d+(?:\\.\\d+)*\\.txt$`);
 
@@ -39,7 +39,7 @@ const source = fs.readFileSync(SCRIPT, 'utf8');
 const version = (source.match(/@version\s+(\S+)/) || [])[1];
 
 if (!version) {
-  console.error('export: no pude leer @version del userscript.');
+  console.error('export: could not read @version from the userscript.');
   process.exit(1);
 }
 
@@ -90,7 +90,7 @@ for (const item of targets) {
       removed.push(name);
     }
     if (removed.length) {
-      console.log(`  copias antiguas borradas: ${removed.join(' · ')}`);
+      console.log(`  old copies removed: ${removed.join(' · ')}`);
     }
   } catch (error) {
     failures++;
@@ -99,6 +99,6 @@ for (const item of targets) {
 }
 
 if (failures) {
-  console.error(`export: ${failures} destino(s) fallaron.`);
+  console.error(`export: ${failures} destination(s) failed.`);
   process.exitCode = 1;
 }

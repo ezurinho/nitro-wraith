@@ -1,17 +1,17 @@
 'use strict';
 
 /*
- * Las dos pieles viven en fragmentos distintos: el panel grande declara sus
- * temas en `src/79-panel-css.js` y el garaje los repite en
+ * The two skins live in different fragments: the big panel declares its
+ * themes in `src/79-panel-css.js` and the garage repeats them in
  * `src/89-queue-garage-html.js`
- * porque cada uno tiene su propio shadow root. Copiar a mano invita a que un
- * tema quede a medias entre paneles, asi que esta prueba compara las dos
- * declaraciones token a token sin abrir Chrome.
+ * because each has its own shadow root. Copying by hand invites a
+ * theme to end up half-done between panels, so this test compares the two
+ * declarations token by token without opening Chrome.
  *
- * Caso carbon: el garaje no declara `[data-theme="carbon"]`; ese tema vive en
- * su bloque base `.p`, con dos diferencias deliberadas que esta prueba fija:
- * `--dim` sube para leerse sobre la pagina de carrera y los tokens que el
- * garaje no dibuja (medallas, tarjeta, tinta sobre acento) no se repiten.
+ * Carbon case: the garage does not declare `[data-theme="carbon"]`; that theme lives in
+ * its base `.p` block, with two deliberate differences this test pins:
+ * `--dim` goes up to be readable on the race page and the tokens that the
+ * garage does not draw (medals, card, ink over accent) are not repeated.
  *
  *   npm run test:unit
  */

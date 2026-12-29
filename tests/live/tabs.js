@@ -32,7 +32,7 @@ function getJson(url) {
 const SESSION_EXPRESSION = `(() => {
   try {
     const raw = localStorage.getItem('persist:nt');
-    if (!raw) return { ok: false, guest: false, username: '', reason: 'no hay persist:nt' };
+    if (!raw) return { ok: false, guest: false, username: '', reason: 'no persist:nt' };
     const store = JSON.parse(raw);
     const user = typeof store.user === 'string' ? JSON.parse(store.user) : store.user;
     const name = user && (user.username || user.userID);
@@ -41,7 +41,7 @@ const SESSION_EXPRESSION = `(() => {
       ok: Boolean(name && !guest),
       guest,
       username: name || '',
-      reason: guest ? 'invitado' : 'no user with a session',
+      reason: guest ? 'guest' : 'no user with a session',
     };
   } catch (error) {
     return { ok: false, guest: false, username: '', reason: String(error) };
@@ -55,7 +55,7 @@ function readSession(wsUrl) {
     const done = (fn, value) => {
       if (settled) return;
       settled = true;
-      try { ws.close(); } catch { /* ya cerrado */ }
+      try { ws.close(); } catch { /* already closed */ }
       fn(value);
     };
     const timer = setTimeout(() => done(reject, new Error('no CDP response')), TIMEOUT_MS);
@@ -99,15 +99,15 @@ function stateOf(who) {
 }
 
 function labelOf(who) {
-  if (!who) return '[none] sin datos';
-  if (who.guest) return `[guest] ${who.username || 'invitado'}`;
+  if (!who) return '[none] no data';
+  if (who.guest) return `[guest] ${who.username || 'guest'}`;
   if (who.ok) return `[session] ${who.username}`;
   return `[none] ${who.reason || 'no session'}`;
 }
 
 async function main() {
   if (typeof WebSocket !== 'function') {
-    console.error(`live:tabs: hace falta Node 22+ (WebSocket global). Actual: ${process.version}`);
+    console.error(`live:tabs: Node 22+ is required (global WebSocket). Current: ${process.version}`);
     return 1;
   }
 

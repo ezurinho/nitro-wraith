@@ -61,7 +61,7 @@ function buildArgs({ port = PORT, profile = PROFILE, loginUrl = LOGIN_URL } = {}
   ];
 }
 
-// null si el puerto no responde o no habla DevTools.
+// null if the port does not respond or does not speak DevTools.
 function portInfo(port = PORT, timeoutMs = 1500) {
   return new Promise((resolve) => {
     const req = http.get({ host: '127.0.0.1', port, path: '/json/version', timeout: timeoutMs }, (res) => {

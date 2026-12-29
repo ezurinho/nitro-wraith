@@ -1,16 +1,16 @@
 'use strict';
 
 /*
- * Banco de pruebas unitarias del userscript, sin navegador.
+ * Unit test bench for the userscript, with no browser.
  *
- * Los fragmentos de `src/` no son modulos: son trozos de un mismo IIFE que el
- * build concatena. Cargarlos en Node con `require` no funciona, asi que cada
- * prueba ejecuta el texto real del fragmento dentro de un contexto `vm` con
- * los globals que ese fragmento use (CONFIG, clamp...) y recibe de vuelta los
- * nombres pedidos. Lo que se prueba es el codigo que se publica, no una copia.
+ * The fragments in `src/` are not modules: they are pieces of one IIFE that the
+ * build concatenates. Loading them in Node with `require` does not work, so each
+ * test runs the real text of the fragment inside a `vm` context with
+ * the globals that fragment uses (CONFIG, clamp...) and gets back the
+ * requested names. What is tested is the code that ships, not a copy.
  *
- * Regla: solo entran aqui fragmentos sin estado de DOM en la evaluacion de
- * primer nivel. Si un fragmento toca `document` al cargarse, no es candidato.
+ * Rule: only fragments with no DOM state at top-level evaluation
+ * enter here. If a fragment touches `document` when loaded, it is not a candidate.
  */
 
 const fs = require('node:fs');
@@ -23,9 +23,9 @@ function read(name) {
   return fs.readFileSync(path.join(SRC, name), 'utf8').replace(/\r\n?/g, '\n');
 }
 
-// Ejecuta el fragmento y devuelve `{ nombre: valor }` para las funciones
-// pedidas. `sandbox` se comparte con el contexto tal cual: lo que el fragmento
-// declare de primer nivel no se filtra fuera.
+// Runs the fragment and returns `{ name: value }` for the requested
+// functions. `sandbox` is shared with the context as is: what the fragment
+// declares at top level does not leak out.
 function loadFragment(name, names, sandbox = {}) {
   const source = read(name);
   const epilogue = `\n;({${names.join(', ')}});`;

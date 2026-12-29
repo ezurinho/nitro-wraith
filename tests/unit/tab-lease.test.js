@@ -1,16 +1,16 @@
 'use strict';
 
 /*
- * Dos pestañas, un origen.
+ * Two tabs, one origin.
  *
- * El fallo que se prueba es el read-check-write del lease: si A y B leen la
- * clave vacia a la vez, las dos pueden escribir y creerse dueñas. El claim
- * atomico mete la lectura y la escritura dentro de un Web Lock y sella el
- * lease con un token; la pestaña que pierde ve un token distinto y se aparta.
+ * The bug being tested is the lease read-check-write: if A and B read the
+ * empty key at the same time, both can write and believe they own it. The atomic
+ * claim puts the read and write inside a Web Lock and seals the
+ * lease with a token; the losing tab sees a different token and steps aside.
  *
- * Se ejecuta el fragmento real de `src/96-guard.js` en dos contextos `vm` que
- * comparten localStorage y el gestor de Web Locks, como dos pestañas del mismo
- * perfil. No hace falta Chrome: la carrera se reproduce de forma determinista.
+ * The real fragment from `src/96-guard.js` runs in two `vm` contexts that
+ * share localStorage and the Web Locks manager, like two tabs of the same
+ * profile. Chrome is not needed: the race is reproduced deterministically.
  */
 
 const test = require('node:test');

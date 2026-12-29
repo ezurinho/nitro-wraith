@@ -1,11 +1,11 @@
 'use strict';
 
 /*
- * El watchdog de acreditacion se retiro: si el bot hace carreras, las hace.
+ * The crediting watchdog was removed: if the bot races, it races.
  *
- * Esta prueba vigila las dos mitades de esa decision: el codigo no puede
- * volver, y la parada de 24 h que dejo escrita no puede sobrevivir a la
- * actualizacion y retener la cola por un motivo que ya no existe.
+ * This test guards both halves of that decision: the code cannot come
+ * back, and the 24 h stop it left behind cannot survive an
+ * update and hold the queue for a reason that no longer exists.
  *
  *   npm run test:unit
  */
@@ -20,8 +20,8 @@ const STOP_MARK = 'ntQueue:stoppedAt';
 const LAST_STOP = 'ntQueue:lastStop';
 const NOTICE = 'ntQueue:notice';
 
-// El codigo, no la prosa: un comentario que explique por que se quito no es una
-// reintroduccion, y la prueba no puede convertirse en un veto a documentarlo.
+// The code, not the prose: a comment that explains why it was removed is not a
+// reintroduction, and the test cannot become a veto on documenting it.
 function code(file) {
   return fs.readFileSync(path.join(ROOT, 'src', file), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')

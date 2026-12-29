@@ -1,9 +1,9 @@
 'use strict';
 
 /*
- * El unico contribuidor del repositorio es su dueno. Esta prueba lo vigila en el
- * historial (autores y co-autores) y rechaza cualquier atribucion de una
- * herramienta o agente: la regla de AGENTS.md deja de depender de la memoria.
+ * The only contributor to the repository is its owner. This test guards that in the
+ * history (authors and co-authors) and rejects any attribution to a
+ * tool or agent: the AGENTS.md rule stops depending on memory.
  *
  *   npm run test:unit
  */

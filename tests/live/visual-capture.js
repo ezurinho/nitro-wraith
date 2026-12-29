@@ -157,7 +157,7 @@ async function shootViewState(cdp, label, file, width) {
     if (!panel) return null;
     if (typeof panel.getAnimations === 'function') {
       for (const anim of panel.getAnimations({ subtree: true })) {
-        try { anim.pause(); anim.currentTime = 0; } catch { /* ya cancelada */ }
+        try { anim.pause(); anim.currentTime = 0; } catch { /* already cancelled */ }
       }
     }
     const status = root.querySelector('[data-field="status"]');
@@ -1000,7 +1000,7 @@ async function captureGarageStates(cdp, appUrl) {
     panel.dataset.fold = '0';
     if (typeof panel.getAnimations === 'function') {
       for (const anim of panel.getAnimations({ subtree: true })) {
-        try { anim.pause(); anim.currentTime = 0; } catch { /* ya cancelada */ }
+        try { anim.pause(); anim.currentTime = 0; } catch { /* already cancelled */ }
       }
     }
     const r = panel.getBoundingClientRect();
@@ -1491,7 +1491,7 @@ async function capturePanelThemes(cdp, appUrl) {
         // time zero so two captures cannot show a different gradient.
         if (typeof panel.getAnimations === 'function') {
           for (const anim of panel.getAnimations({ subtree: true })) {
-            try { anim.pause(); anim.currentTime = 0; } catch { /* animacion ya cancelada */ }
+            try { anim.pause(); anim.currentTime = 0; } catch { /* animation already cancelled */ }
           }
         }
         const status = root.querySelector('[data-field="status"]');
@@ -1521,7 +1521,7 @@ async function capturePanelThemes(cdp, appUrl) {
     await captureFullPage(cdp);
     await captureGarageStates(cdp, appUrl);
   } finally {
-    try { await cdp.send('Emulation.clearDeviceMetricsOverride'); } catch { /* ya cerro */ }
+    try { await cdp.send('Emulation.clearDeviceMetricsOverride'); } catch { /* already closed */ }
 
     // The fingerprint says with which browser and platform the photos were taken:
     // sources are not the same everywhere and the report warns this before
@@ -1546,7 +1546,7 @@ async function capturePanelThemes(cdp, appUrl) {
             const el = root && root.querySelector('[data-field="target"]');
             return el ? el.textContent.trim() : null;
           })()`);
-        } catch { /* la vista ya no esta montada */ }
+        } catch { /* the view is no longer mounted */ }
         fs.mkdirSync(SHOT_DIR, { recursive: true });
         fs.writeFileSync(path.join(SHOT_DIR, 'fingerprint.json'), `${JSON.stringify({
           at: new Date().toISOString(),
@@ -1560,7 +1560,7 @@ async function capturePanelThemes(cdp, appUrl) {
           // Read the same version the panel shows; a wrong label must fail.
           state: { version: SCRIPT_VERSION, target: pinnedTargetLabel || target },
         }, null, 2)}\n`);
-      } catch { /* la captura ya esta hecha */ }
+      } catch { /* the capture is already done */ }
     }
 
     try {
@@ -1570,12 +1570,12 @@ async function capturePanelThemes(cdp, appUrl) {
         if (d && d.clearProfileGoal) d.clearProfileGoal();
         return true;
       })()`);
-    } catch { /* la vista ya no esta montada */ }
+    } catch { /* the view is no longer mounted */ }
 
     if (freezeId) {
       try {
         await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: freezeId });
-      } catch { /* el target ya cerro */ }
+      } catch { /* the target already closed */ }
     }
 
     // The rest of the bank checks real times (retries, waits). If
@@ -1584,14 +1584,14 @@ async function capturePanelThemes(cdp, appUrl) {
     if (VISUAL_CAPTURE) {
       try {
         await cdp.evaluate(`(() => {
-          try { if (window.__ntaVisualUnfreeze) window.__ntaVisualUnfreeze(); } catch { /* sin reloj congelado */ }
+          try { if (window.__ntaVisualUnfreeze) window.__ntaVisualUnfreeze(); } catch { /* no frozen clock */ }
           try {
             const frame = document.querySelector('iframe');
             if (frame && frame.contentWindow.__ntaVisualUnfreeze) frame.contentWindow.__ntaVisualUnfreeze();
-          } catch { /* sin reloj congelado */ }
+          } catch { /* no frozen clock */ }
           return true;
         })()`);
-      } catch { /* el banco sigue con lo que haya */ }
+      } catch { /* the bench continues with whatever it has */ }
     }
   }
 }

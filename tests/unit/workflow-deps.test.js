@@ -1,10 +1,10 @@
 'use strict';
 
 /*
- * Un workflow que llama a `npm` sin instalar antes el lockfile muere en el
- * runner aunque el arbol local este limpio: es lo que dejo 8.14.84 en rojo
- * (ESLint no existe en la imagen de GitHub). Esta prueba lee los YAML y
- * comprueba el orden dentro de cada job, sin agregar dependencias.
+ * A workflow that calls `npm` without installing the lockfile first dies in the
+ * runner even when the local tree is clean: that is what left 8.14.84 red
+ * (ESLint does not exist in the GitHub image). This test reads the YAML files and
+ * checks the order inside each job, without adding dependencies.
  */
 
 const assert = require('node:assert/strict');
@@ -14,9 +14,9 @@ const { test, summary } = require('./harness');
 
 const WORKFLOWS = path.join(__dirname, '..', '..', '.github', 'workflows');
 
-// Los workflows del repo usan dos espacios por nivel: una clave a dos espacios
-// dentro de `jobs:` es un id de job, y `run:` siempre cuelga de un step. No
-// hace falta un parser YAML para comprobar el orden.
+// The repo workflows use two spaces per level: a key at two spaces
+// inside `jobs:` is a job id, and `run:` always hangs from a step. No
+// YAML parser is needed to check the order.
 function jobsOf(file) {
   const source = fs.readFileSync(path.join(WORKFLOWS, file), 'utf8').replace(/\r\n?/g, '\n');
   const found = new Map();

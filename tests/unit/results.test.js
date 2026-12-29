@@ -1,14 +1,14 @@
 'use strict';
 
 /*
- * El premio de una carrera son las lineas que suma el marcador del juego, con
- * el mismo tope que `loadHistory` aplica al leer. Sin el, un paquete roto deja
- * en la fila y en el resumen del dia un numero que la proxima carga borraria
- * de la fila: los dos paneles dejarian de contar la misma carrera.
+ * A race reward is the lines the game scoreboard adds, with
+ * the same cap that `loadHistory` applies when reading. Without it, a broken packet leaves
+ * in the row and in the day summary a number that the next load would erase
+ * from the row: the two panels would stop counting the same race.
  *
- * Tambien prueba el paquete de resultado atado a su carrera (un paquete tardio
- * llena su propia fila y no la siguiente) y el handler que se desuscribe del
- * server al que se ato, no del global.
+ * It also tests the result packet tied to its race (a late packet
+ * fills its own row and not the next one) and the handler that unsubscribes from the
+ * server it was tied to, not from the global one.
  *
  *   npm test
  */

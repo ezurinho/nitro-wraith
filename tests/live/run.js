@@ -220,7 +220,7 @@ async function waitFor(check, timeoutMs, label) {
   while (Date.now() < deadline) {
     try {
       if (await check()) return true;
-    } catch { /* todavia no */ }
+    } catch { /* not yet */ }
     await sleep(150);
   }
   throw new Error(`timed out waiting for ${label}`);
@@ -1101,7 +1101,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       row.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       const escPhase = d.autoUpdate().phase;
       const escRow = badge.textContent;
-      // Si nadie toca nada, la cuenta termina e instala sola.
+      // If nobody touches anything, the account finishes and installs by itself.
       d.armAutoUpdate();
       const fired = await d.tickAutoUpdate(20000);
       const last = d.lastAutoUpdate();
@@ -2541,7 +2541,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const before = d.clock();
     d.patchSession({ clockDone: false, startedAt: Date.now() - 1000, endedAt: 0 });
     d.perfReset();
-    d.hudWpm(true);      // deja el memo caliente
+    d.hudWpm(true);      // keeps the memo warm
     d.hudForGuard(60); // Calibration pending: must return to the DOM
     const fresh = d.perf().hudReads;
     d.patchSession({ clockDone: true });
@@ -4601,7 +4601,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   // but the beat must be found and pressed without touching the session.
   const sessionWarning = await cdp.evaluate(`(async () => {
     const w = document.querySelector('iframe').contentWindow;
-    try { w.top.__ntaSessionKickAt = 0; } catch { /* otro origen */ }
+    try { w.top.__ntaSessionKickAt = 0; } catch { /* another origin */ }
     w.__sessionWarningClicked = false;
     const box = w.document.createElement('div');
     box.className = 'modal';
@@ -5969,7 +5969,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       try {
         const part = JSON.parse(w.localStorage.getItem(key));
         if (part && Array.isArray(part.chKeys) && part.chKeys.includes('21')) dayKeys += 1;
-      } catch { /* parte ilegible */ }
+      } catch { /* unreadable part */ }
     }
     return {
       text: shadow.querySelector('[data-field="noticeList"]').textContent,
@@ -6986,7 +6986,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         part.updatedAt = Date.now();
         w.localStorage.setItem(key, JSON.stringify(part));
       }
-    } catch { /* sin parte sembrada */ }
+    } catch { /* no seeded part */ }
 
     d.patchSession({ raceLimit: 0, timeLimit: 0, xpLimit: 5000, xp: 4800, races: 9 });
     d.seedRaceCounters({
@@ -7154,7 +7154,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const noticeText = () => {
       const el = shadow.querySelector('[data-field="noticeList"]');
       let ring = '';
-      try { ring = (d.notices() || []).join(' '); } catch { /* sin debug */ }
+      try { ring = (d.notices() || []).join(' '); } catch { /* no debug */ }
       return (el ? (el.textContent || '') : '') + ' ' + ring;
     };
     let notices = noticeText();
@@ -7227,8 +7227,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
   // Garage panel: the fixture does not load the userscript in the window
   // above, so it is injected here at the end (there are no more checks that
-  // may interfere) and the theme is changed from the iframe. Cubre el aviso de
-  // storage and that the palette is applied without a large panel on that page.
+  // may interfere) and the theme is changed from the iframe. Covers the storage
+  // notice and that the palette is applied without a large panel on that page.
   try {
     // The garage fixture is the same page with the race iframe, but in
     // `/garage/`: The small panel is only mounted on that path.
@@ -7717,7 +7717,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         panel.style.height = '';
         return { width: rect.width, height: rect.height, inline, stored };
       })()`);
-    } catch { /* la comprobacion siguiente lo reporta */ }
+    } catch { /* the next check reports it */ }
     const sameSize = (a, b) => Boolean(a && b) && Math.abs(a.width - b.width) <= 1
       && Math.abs(a.height - b.height) <= 1;
     check('the saved panel size survives a real reload',
@@ -10425,7 +10425,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         if (w && w.__ntaDebug) w.__ntaDebug.patchSession({ stopped: true });
         return true;
       })()`);
-    } catch { /* la pagina ya no responde */ }
+    } catch { /* the page no longer responds */ }
     await sleep(100);
     await cdp.send('Page.navigate', { url: 'about:blank' });
     await sleep(300);
@@ -10554,7 +10554,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // It is hidden, and the standby should not ask for it: it seems that there is no owner
     // although the distribution is correct. Bringing the starter to the front makes the
     // test measures the real distribution instead of a sleeping tab.
-    try { await leader.tab.send('Page.bringToFront'); } catch { /* target cerrado */ }
+    try { await leader.tab.send('Page.bringToFront'); } catch { /* target closed */ }
     await sleep(200);
     check('two tabs: each tab mounts its own panel and guard',
       a0.panel && b0.panel && a0.hook && b0.hook
@@ -10645,7 +10645,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     // incorrect; The condition remains the same, only margin is given.
     // As before, the new headline is brought to the fore: a hidden tab
     // It does not ask for the lock and the test would confuse role with acquisition.
-    try { await follower.send('Page.bringToFront'); } catch { /* target cerrado */ }
+    try { await follower.send('Page.bringToFront'); } catch { /* target closed */ }
     await sleep(200);
     await waitFor(async () => {
       const one = await follower.evaluate(roleRead);
@@ -10662,8 +10662,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
     // Closing the tab that already released the turn cannot leave the other one in
     // wait: the lease remains with the survivor.
-    try { await leader.tab.send('Page.close'); } catch { /* ya cerro */ }
-    try { leader.tab.close(); } catch { /* ws cerrado */ }
+    try { await leader.tab.send('Page.close'); } catch { /* already closed */ }
+    try { leader.tab.close(); } catch { /* ws closed */ }
     closedTab = leader.name;
     await sleep(700);
     const survivor = await follower.evaluate(roleRead);
@@ -11002,7 +11002,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
       const now = Date.now();
 
-      // Ultimo login manual: no se pulsa SSO.
+      // Last manual login: SSO is not pressed.
       localStorage.setItem('ntQueue:lastLogin', JSON.stringify({ method: 'manual', at: now }));
       d.loginTick();
       const manualScheduled = d.loginScheduled();
@@ -11326,7 +11326,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         }
       }, 10000, 'the real login reload');
       reloadReached = true;
-    } catch { /* se informa como check fallido, no como excepcion */ }
+    } catch { /* reported as a failed check, not as an exception */ }
     if (reloadReached) {
       reloadState = await reloadTab.evaluate(`(() => {
         const nav = performance.getEntriesByType('navigation')[0];
@@ -11350,7 +11350,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     reloadState.type === 'reload' && reloadState.marker === 'reload'
       && reloadState.trusted === 'true' && reloadState.path === '/login' && reloadState.hash === '',
     reloadState);
-  try { await cdp.evaluate("localStorage.removeItem('ntQueue:lastLogin'); true"); } catch { /* sin sesion que limpiar */ }
+  try { await cdp.evaluate("localStorage.removeItem('ntQueue:lastLogin'); true"); } catch { /* no session to clean */ }
 
   // Active status of the indicator: one session alive, the queue armed and none
   // door should give `on`. It is done in a new garage tab, at the end,
@@ -11660,8 +11660,8 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
         d.garagePaint();
         offline = (state.textContent || '').trim();
-      } catch { /* el navegador no deja simularlo */ }
-      try { delete navigator.onLine; } catch { /* sigue el getter normal */ }
+      } catch { /* the browser does not let it be simulated */ }
+      try { delete navigator.onLine; } catch { /* the normal getter still runs */ }
 
       d.setBackgroundFarm(true);
       d.garagePaint();
@@ -12646,7 +12646,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     d.applyRaceResult({ place: 2, cash: 0 });
     const filled = readLast();
 
-    try { w.localStorage.removeItem('ntQueue:todayPart:harness'); } catch { /* sin parte */ }
+    try { w.localStorage.removeItem('ntQueue:todayPart:harness'); } catch { /* no part */ }
     d.patchSession({ xp: 0, races: 0, raceLimit: 0, xpLimit: 0, timeLimit: 0, tandaStartedAt: 0 });
 
     return {
@@ -12686,7 +12686,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       tag.textContent = source;
       document.head.appendChild(tag);
       await new Promise((resolve) => setTimeout(resolve, 900));
-      try { window.__ntaSessionKickAt = 0; } catch { /* otro origen */ }
+      try { window.__ntaSessionKickAt = 0; } catch { /* another origin */ }
       window.__topWarningClicked = false;
       const box = document.createElement('div');
       box.className = 'modal';
@@ -12705,7 +12705,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       };
     })()`, true);
   } finally {
-    try { await cdp.send('Page.bringToFront'); } catch { /* la app ya cerro */ }
+    try { await cdp.send('Page.bringToFront'); } catch { /* the app already closed */ }
     if (hiddenTab) await hiddenTab.close();
   }
   check('session warning is answered in a hidden background tab with no queue and no race frame',
@@ -12786,7 +12786,7 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     }
     await sleep(300);
-    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome puede tener el perfil tomado */ }
+    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may have the profile in use */ }
     // A finished suite must end the process. An open tab socket or keep-alive
     // connection used to leave CI waiting after 469/469 had passed.
     process.exit(process.exitCode || 0);

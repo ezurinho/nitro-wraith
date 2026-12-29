@@ -50,14 +50,14 @@ jobs:
           CANARY_SOURCE_REF: ${{ inputs.ref || github.ref }}
         run: node tools/canary.js prepare "${GITHUB_RUN_NUMBER}"
 
-      # El build sale del ref pedido, pero GITHUB_SHA sigue siendo el del evento.
-      # Se reescribe el manifiesto con el HEAD real para que un rollback antiguo
-      # (cuyo tools/canary.js aun no lo hacia) tambien diga de donde salio.
+      # The build comes from the requested ref, but GITHUB_SHA is still the event one.
+      # The manifest is rewritten with the real HEAD so an old rollback
+      # (whose tools/canary.js did not do it yet) also says where it came from.
       - name: Stamp the canary manifest
         env:
           CANARY_SOURCE_REF: ${{ inputs.ref || github.ref }}
         run: |
-          # El JS usa ${...}: las comillas simples son a proposito.
+          # The JS uses ${...}: the single quotes are on purpose.
           # shellcheck disable=SC2016
           SOURCE_SHA="$(git rev-parse HEAD)" node -e '
             const fs = require("node:fs");
@@ -69,8 +69,8 @@ jobs:
             fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
           '
 
-      # Estado de la release estable antes de publicar: se vuelve a leer al
-      # final para demostrar que el canal canary no la modifico.
+      # Stable release state before publishing: it is read again at the
+      # end to show that the canary channel did not modify it.
       - name: Snapshot the stable release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -98,15 +98,15 @@ jobs:
           sha="$(git rev-parse HEAD)"
           notes="$(mktemp)"
 
-          # Un tag nuevo apunta al commit construido. GitHub rechaza con
-          # "without workflows permission" cualquier ref cuyo arbol cambie
-          # .github/workflows, y el GITHUB_TOKEN de Actions no puede recibir ese
-          # permiso. Un rollback a un tag viejo cae siempre en ese caso: se omite
-          # el tag (build.json identifica el build) en vez de romper el publish.
+          # A new tag points to the built commit. GitHub rejects with
+          # "without workflows permission" any ref whose tree changes
+          # .github/workflows, and the Actions GITHUB_TOKEN cannot receive that
+          # permission. A rollback to an old tag always falls in that case: the
+          # tag is skipped (build.json identifies the build) instead of breaking the publish.
           git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
-          # El checkout es el ref del rollback: su tools/canary.js puede ser
-          # anterior a tag-plan. Se ejecuta el helper de main, que es el que
-          # define este workflow, apuntando al checkout con --repo.
+          # The checkout is the rollback ref: its tools/canary.js may be
+          # older than tag-plan. The helper from main is run, which is the one that
+          # defines this workflow, pointing to the checkout with --repo.
           git show origin/main:tools/canary.js > "$RUNNER_TEMP/canary-tag-plan.js"
           plan="$RUNNER_TEMP/canary-tag-plan.json"
           node "$RUNNER_TEMP/canary-tag-plan.js" tag-plan --repo "$GITHUB_WORKSPACE" --tag "$tag" --sha "$sha" --base origin/main > "$plan"
@@ -123,7 +123,7 @@ jobs:
             echo "::notice::Immutable tag $tag not pushed ($reason); build.json keeps the exact commit."
           fi
 
-          # El resultado del plan se publica dentro del propio manifiesto.
+          # The plan result is published inside the manifest itself.
           # shellcheck disable=SC2016
           TAG_PUSHED="$push" TAG_REASON="$reason" node -e '
             const fs = require("node:fs");

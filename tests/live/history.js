@@ -67,7 +67,7 @@ function appendHistory(entry, file) {
     try {
       const trimmed = trimHistory(fs.readFileSync(target, 'utf8'));
       if (trimmed) fs.writeFileSync(target, trimmed);
-    } catch { /* se queda como estaba */ }
+    } catch { /* stays as it was */ }
 
     return target;
   } catch {

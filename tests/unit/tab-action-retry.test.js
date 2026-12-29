@@ -8,9 +8,9 @@ const vm = require('node:vm');
 const ROOT = path.join(__dirname, '..', '..');
 const guard = fs.readFileSync(path.join(ROOT, 'src', '96-guard.js'), 'utf8');
 
-// `runTabAction` vive dentro del IIFE concatenado, asi que se extrae la funcion
-// real y se ejecuta con los globals que usa. La prueba ejercita la espera del
-// lock de accion, no una copia de la logica.
+// `runTabAction` lives inside the concatenated IIFE, so the real function is extracted
+// and run with the globals it uses. The test exercises the action lock
+// wait, not a copy of the logic.
 function extractFunction(source, name) {
   const start = source.indexOf(`async function ${name}`);
   if (start < 0) throw new Error(`function not found: ${name}`);

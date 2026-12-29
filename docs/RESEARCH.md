@@ -1,116 +1,116 @@
-# Investigación: qué hace creíble al bot y qué le falta al panel
+# Research: what makes the bot credible and what the panel still lacks
 
-Documento de trabajo. Cada hallazgo lleva su fuente y el efecto que tuvo en el
-código (o el hueco que deja abierto). Lo que no se pudo medir se dice.
+Working document. Each finding carries its source and the effect it had on the
+code (or the gap it leaves open). What could not be measured is stated.
 
-> Actualización 2026-11-25: las tablas de las secciones 3 y 4 se contrastaron
-> contra HEAD. Los tres huecos de realismo que dejó la primera pasada están
-> cerrados; la accesibilidad que figuraba como pendiente también. Lo que sigue
-> abierto es la modularidad, no el modelo.
+> Update 2026-11-25: the tables in sections 3 and 4 were checked
+> against HEAD. The three realism gaps left by the first pass are
+> closed; the accessibility item listed as pending is closed too. What is still
+> open is modularity, not the model.
 
-## 1. La política del sitio, dicha por el sitio
+## 1. The site policy, in the site's own words
 
-- Nitro Type prohíbe el botting **explícitamente** y lo castiga con ban
-  permanente, sin aviso: «botting is not allowed and will result in an immediate
-  lifetime ban» (`nitrotype.com/news/read/265`, 24/05/2024). La página de soporte
-  añade que el sistema anti-cheat «detecta a todos los tramposos y banea sus
-  cuentas automáticamente» (`nitrotype.com/support`).
-- El patrón que delata, según las guías de la comunidad: **velocidad demasiado
-  consistente** y **precisión que nunca fluctúa**. «If your typing speed is too
+- Nitro Type **explicitly** bans botting and punishes it with a permanent
+  ban, with no warning: «botting is not allowed and will result in an immediate
+  lifetime ban» (`nitrotype.com/news/read/265`, 24/05/2024). The support page
+  adds that the anti-cheat system «detects all cheaters and bans their
+  accounts automatically» (`nitrotype.com/support`).
+- The pattern that gives it away, according to community guides: **speed that is too
+  consistent** and **accuracy that never fluctuates**. «If your typing speed is too
   consistent or your accuracy never fluctuates, the system flags the account for
   immediate review» (`mechanicaplay.blog/can-you-get-banned-from-nitro-type`).
-  El otro síntoma es el *ghosting*: sigues corriendo pero desapareces del ranking.
-- Conclusión para el diseño: el riesgo no es ir rápido — es ir **plano**. Un
-  objetivo fijo con 10 muestras de ±6 WPM y una precisión clavada en 97% es una
-  firma, no una persona.
+  The other symptom is *ghosting*: you keep racing but disappear from the ranking.
+- Conclusion for the design: the risk is not going fast — it is going **flat**. A
+  fixed target with 10 samples of ±6 WPM and accuracy stuck at 97% is a
+  signature, not a person.
 
-## 2. Qué es «realista» con números
+## 2. What is «realistic» with numbers
 
-| Dato | Valor | Fuente |
+| Fact | Value | Source |
 | --- | --- | --- |
-| Media de velocidad al teclear | 51,6 WPM (sd 20,2) | keydrills.com/typing-statistics |
-| Top 10% de mecanógrafos | por encima de 78 WPM | keydrills.com/typing-statistics |
-| Por encima de 100 WPM | ~1,3% de los usuarios | typelit.io/state-of-typing |
-| Por encima de 150 WPM | se trata como *outlier* en los agregados | typelit.io/state-of-typing |
-| Error no corregido | 1,17% de los caracteres | keydrills.com/typing-statistics |
-| Distribución | log-normal con cola derecha larga | typelit.io/state-of-typing |
+| Average typing speed | 51.6 WPM (sd 20.2) | keydrills.com/typing-statistics |
+| Top 10% of typists | above 78 WPM | keydrills.com/typing-statistics |
+| Above 100 WPM | ~1.3% of users | typelit.io/state-of-typing |
+| Above 150 WPM | treated as an *outlier* in aggregates | typelit.io/state-of-typing |
+| Uncorrected error | 1.17% of characters | keydrills.com/typing-statistics |
+| Distribution | log-normal with a long right tail | typelit.io/state-of-typing |
 
-Consecuencia: **230 WPM de media no es un número humano** para una cuenta, por
-más que su top lo sea (un top sí puede ser una carrera corta y afortunada). Por
-eso el script no apunta al top sino al 85% (`topShare`), y el techo al 97%
-(`ceilingTopShare`): ambos son datos **de la propia cuenta**, no del script, así
-que la misma regla sirve para una cuenta de 45 y para una de 230.
+Consequence: **230 WPM average is not a human number** for an account, no
+matter how much its top is (a top can be a short, lucky race). That is
+why the script aims not at the top but at 85% (`topShare`), and the ceiling at 97%
+(`ceilingTopShare`): both are data **from the account itself**, not from the script, so
+the same rule works for an account of 45 and for one of 230.
 
-## 3. Lo que ya cubre el código y lo que no
+## 3. What the code already covers and what it does not
 
-| Rasgo humano | Estado | Implementación |
+| Human trait | Status | Implementation |
 | --- | --- | --- |
-| Cadencia log-logística por tecla (cola derecha) | hecho | `logLogistic` (Gonzalez et al. 2021) |
-| Digramas, forma de palabra, pausas de puntuación | hecho | `digraphFactor`, `wordShapeFactor` |
-| Fatiga (+2%/h, tope 6%) | hecho | `fatigueFactor` |
-| Errores en tecla contigua, 1 error / N correctas | hecho | `KEY_NEIGHBORS` |
-| Descansos cortos y largos entre carreras | hecho | `CONFIG.breaks` |
-| Rampa de subida (25% por calibración) | hecho | `maxStepRatio` |
-| Deriva de precisión carrera a carrera | **hecho** | `rollRaceDrift()`: ±0,5 pts por carrera |
-| Variación de ritmo **dentro** de la sesión | **hecho** | `rollRaceDrift()`: ±2 WPM por carrera, recortado a la banda |
-| Hora del día / días sin correr | **hecho** | `dayCurveAt()` y `35-calendar.js` (`restDaysPerWeek = 1`) |
+| Log-logistic per-key cadence (right tail) | done | `logLogistic` (Gonzalez et al. 2021) |
+| Digraphs, word shape, punctuation pauses | done | `digraphFactor`, `wordShapeFactor` |
+| Fatigue (+2%/h, cap 6%) | done | `fatigueFactor` |
+| Errors on adjacent key, 1 error / N correct | done | `KEY_NEIGHBORS` |
+| Short and long breaks between races | done | `CONFIG.breaks` |
+| Ramp-up (25% per calibration) | done | `maxStepRatio` |
+| Race-to-race accuracy drift | **done** | `rollRaceDrift()`: ±0.5 pts per race |
+| Pace variation **within** the session | **done** | `rollRaceDrift()`: ±2 WPM per race, clipped to the band |
+| Time of day / days without racing | **done** | `dayCurveAt()` and `35-calendar.js` (`restDaysPerWeek = 1`) |
 
-Los tres huecos que dejó la primera pasada están cerrados. La carrera ya no es
-la misma foto: el objetivo de tanda se mantiene, pero cada carrera se mueve ±2
-WPM y ±0,5 puntos de precisión, y el calendario apaga el bot un día por semana
-por defecto. Eso rompe la firma plana sin mover la media calibrada.
+The three gaps left by the first pass are closed. The race is no longer
+the same picture: the batch target stays, but each race moves ±2
+WPM and ±0.5 points of accuracy, and the calendar turns the bot off one day per week
+by default. That breaks the flat signature without moving the calibrated average.
 
-## 4. El panel contra WCAG 2.2
+## 4. The panel against WCAG 2.2
 
-Aplicable a un overlay de juego con texto pequeño y controles densos:
+Applicable to a game overlay with small text and dense controls:
 
-- **2.5.8 Target Size (mínimo)**: 24×24 px CSS por objetivo, o espaciado
-  suficiente (`w3.org/WAI/WCAG22/Understanding/target-size-minimum`).
-- **2.4.11 Focus Not Obscured** y **2.4.13 Focus Appearance**: el foco no puede
-  quedar tapado por contenido propio ni desaparecer (`w3.org/TR/WCAG22`).
-- **2.3.3 / prefers-reduced-motion**: la animación no esencial debe poder
-  apagarse (`123designstudio.com/craft/wcag-accessibility-checklist`).
-- **aria-live**: los números que cambian solos (WPM, precisión) tienen que
-  anunciarse de forma educada, no en cada fotograma.
+- **2.5.8 Target Size (minimum)**: 24×24 CSS px per target, or enough
+  spacing (`w3.org/WAI/WCAG22/Understanding/target-size-minimum`).
+- **2.4.11 Focus Not Obscured** and **2.4.13 Focus Appearance**: focus cannot
+  be covered by its own content or disappear (`w3.org/TR/WCAG22`).
+- **2.3.3 / prefers-reduced-motion**: non-essential animation must be able to
+  be turned off (`123designstudio.com/craft/wcag-accessibility-checklist`).
+- **aria-live**: numbers that change by themselves (WPM, accuracy) have to
+  be announced politely, not on every frame.
 
-### Auditoría medida en este repo
+### Audit measured in this repo
 
-Contraste calculado sobre el fondo efectivo `#0c110e` (script de contraste, no
-una impresión):
+Contrast calculated over the effective background `#0c110e` (contrast script, not
+an impression):
 
-| Token | Color | Contraste | AA texto normal (4,5:1) |
+| Token | Color | Contrast | AA normal text (4.5:1) |
 | --- | --- | --- | --- |
-| `--ink` | `#e9f7ef` | 17,25:1 | pasa |
-| `--ink-2` | `#cfe9db` | 14,82:1 | pasa |
-| `--dim` | `#7d9188` | 5,70:1 | pasa |
-| `--dim-2` | `#7f9389` | 5,84:1 | pasa |
-| `--acc` | `#35ea86` | 12,04:1 | pasa |
-| `--warn` | `#ffb340` | 10,68:1 | pasa |
-| `--bad` | `#ff6f6f` | 7,04:1 | pasa |
-| `--info` | `#63c8ff` | 10,19:1 | pasa |
+| `--ink` | `#e9f7ef` | 17.25:1 | passes |
+| `--ink-2` | `#cfe9db` | 14.82:1 | passes |
+| `--dim` | `#7d9188` | 5.70:1 | passes |
+| `--dim-2` | `#7f9389` | 5.84:1 | passes |
+| `--acc` | `#35ea86` | 12.04:1 | passes |
+| `--warn` | `#ffb340` | 10.68:1 | passes |
+| `--bad` | `#ff6f6f` | 7.04:1 | passes |
+| `--info` | `#63c8ff` | 10.19:1 | passes |
 
-Cierre de esa lista contra HEAD (2026-11-25):
+Closing that list against HEAD (2026-11-25):
 
-| Medida | Estado actual |
+| Measure | Current status |
 | --- | --- |
-| Tamaño de fuente mínimo | 7,5 px es el suelo del sistema en `DESIGN.md`; no hay texto por debajo. No se sube a 9/10 px porque el panel vive en 322 px y el cambio ya se evaluó con las 24 capturas. |
-| `.gear` | 32 px de ancho; el objetivo de 24×24 de 2.5.8 se cumple. |
-| `.sw` (bolita del interruptor) | La fila entera es clicable; la bolita de 13 px no es el único objetivo. Queda documentado, no es un fallo. |
-| `prefers-reduced-motion` | Media query presente en `79-panel-css.js` y en el garaje; apaga las animaciones no esenciales. |
-| `aria-live` en WPM/precisión | Presente en la región LIVE y en el estado del panel; los números se anuncian por tramos. |
-| Focus visible | Reglas `:focus-visible` instantáneas en todos los controles; el banco conserva el foco tras una acción. |
+| Minimum font size | 7.5 px is the system floor in `DESIGN.md`; there is no text below that. It is not raised to 9/10 px because the panel lives in 322 px and the change was already evaluated with the 24 captures. |
+| `.gear` | 32 px wide; the 24×24 target of 2.5.8 is met. |
+| `.sw` (switch knob) | The whole row is clickable; the 13 px knob is not the only target. It is documented, not a bug. |
+| `prefers-reduced-motion` | Media query present in `79-panel-css.js` and in the garage; turns off non-essential animations. |
+| `aria-live` on WPM/accuracy | Present in the LIVE region and in the panel state; numbers are announced in batches. |
+| Visible focus | Instant `:focus-visible` rules on all controls; the bench keeps focus after an action. |
 
-## 5. Backlog derivado, en orden de retorno
+## 5. Derived backlog, in order of return
 
-1. **Partir `80-panel.js` y `90-queue.js`** (modularidad): es la deuda que
-   queda; `tools/panel-map.js --nested` ya marca las funciones sin cierres que
-   se pueden extraer sin tocar su cuerpo.
-2. **Manifiesto `ntcfg` de solo lectura** (integración): Mod Menu 570117 ya
-   publica `ntcfg:manifest:{id}` y propaga cambios por `ntcfg:change`. Wraith
-   tiene `window.NitroWraith`, pero no ese contrato declarativo. Es una ventaja
-   de ecosistema, no una mejora de tecleo.
-3. **Input nativo** (fuera de alcance): exigiría un binario cerrado o
-   `chrome.debugger`; no se persigue. Se documenta como límite, no como promesa.
-4. **Adopción y feedback** (producto): 1 estrella/0 forks frente a 5.143
-   instalaciones de 536103. No se arregla con código; pide capturas actuales,
-   ficha clara y un canal de issues visible.
+1. **Split `80-panel.js` and `90-queue.js`** (modularity): it is the debt that
+   remains; `tools/panel-map.js --nested` already marks the functions without closures that
+   can be extracted without touching their body.
+2. **Read-only `ntcfg` manifest** (integration): Mod Menu 570117 already
+   publishes `ntcfg:manifest:{id}` and propagates changes through `ntcfg:change`. Wraith
+   has `window.NitroWraith`, but not that declarative contract. It is an ecosystem
+   advantage, not a typing improvement.
+3. **Native input** (out of scope): it would require a closed binary or
+   `chrome.debugger`; it is not pursued. It is documented as a limit, not as a promise.
+4. **Adoption and feedback** (product): 1 star/0 forks against 5,143
+   installs of 536103. It is not fixed with code; it asks for current captures,
+   a clear listing and a visible issues channel.

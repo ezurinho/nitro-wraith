@@ -81,11 +81,11 @@ function decodeFrames(socket, onText) {
       buffer = buffer.subarray(offset + length);
 
       if (opcode === 0x8) {
-        try { socket.end(); } catch { /* ya cerrado */ }
+        try { socket.end(); } catch { /* already closed */ }
         return;
       }
       if (opcode === 0x9) {
-        try { socket.write(Buffer.concat([Buffer.from([0x8a, 0x00])])); } catch { /* cerrado */ }
+        try { socket.write(Buffer.concat([Buffer.from([0x8a, 0x00])])); } catch { /* closed */ }
         continue;
       }
       if (opcode === 0x1) onText(payload.toString('utf8'));
@@ -98,7 +98,7 @@ const DEFAULTS = {
   racing: false, // There is already an open race
   raceNow: true, // There is the Race Now button
   samples: 1, // "Accuracy model" lines of the race
-  missingProgress: false,               // el update no trae typed/skipped/errors
+  missingProgress: false,               // the update carries no typed/skipped/errors
   baseSamples: 1, // Samples that were already there before the race
   sampleDelayMs: 250,
   panel: null, // What live.js would "see" from the panel, if any
@@ -290,7 +290,7 @@ function startFakeCdp(options = {}) {
         state,
         close() {
           for (const socket of sockets) {
-            try { socket.destroy(); } catch { /* ya cerrado */ }
+            try { socket.destroy(); } catch { /* already closed */ }
           }
           return new Promise((done) => server.close(done));
         },

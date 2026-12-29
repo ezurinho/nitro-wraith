@@ -1,16 +1,16 @@
 # Frozen working records
 
 These files are archived working records, not current documentation. They are
-kept verbatim in their original language because they are the audit trail for
-the decisions and commit hashes they cite. Each hash below pins the exact bytes
+kept as the audit trail for the decisions and commit hashes they cite, now in
+English to follow the repo language rule. Each hash below pins the exact bytes
 of the archived file; changing the file invalidates the record.
 
 | File | SHA-256 | Why it is frozen |
 | --- | --- | --- |
-| [`docs/PLAN.md`](PLAN.md) | `a83af40c65f05bf95b44f54f1a458426b9d8150efcbed36348c15181bc9f31ae` | Night plan with per-phase commits and measured evidence. |
-| [`docs/RESEARCH.md`](RESEARCH.md) | `5c54f874f651b12bf06c5d5e72db59ad16b977925e6c955ae8640298941bdcbd` | Source-backed realism research used by the plan. |
-| [`docs/NIGHT-LOG.md`](NIGHT-LOG.md) | `a1cad9b7bcd3a25f2fe8e8bd3e423e0160733de23e739727009fa868aa75fcf6` | Chronological working log with commit hashes and verification runs. |
-| [`DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md`](../DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md) | `7b82868525397521497bb0eedd175007a88985df3c3249a5137bda4721aada15` | Historical deep-research report; its own header already marks it as an archive. |
+| [`docs/PLAN.md`](PLAN.md) | `5654ff816a8b29592a1335afffe469d23da15973c4f7bbdba3fcebdf9addb8f2` | Night plan with per-phase commits and measured evidence. |
+| [`docs/RESEARCH.md`](RESEARCH.md) | `73e1183c4159f124b308808cce20812df3a089aa520e579b5911fbdbd392b1bc` | Source-backed realism research used by the plan. |
+| [`docs/NIGHT-LOG.md`](NIGHT-LOG.md) | `562e3f92cbf098ef3cf43c385729b8905287e4b6594aac1675ba380828be6fed` | Chronological working log with commit hashes and verification runs. |
+| [`DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md`](../DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md) | `2a47fa50a8acb8ef099a0fb6dd3855cf70f0431e36a20e8cfd1f82ceca67ef81` | Historical deep-research report; its own header already marks it as an archive. |
 
 Commit identifiers cited inside these records are pre-rewrite identifiers. They
 may not resolve on the rewritten default branch; the same file trees are kept in

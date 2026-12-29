@@ -23,9 +23,9 @@
 </div>
 <div id="app"></div>
 <script>
-  // Datos sembrados: dos sesiones cerradas (una con comas y comillas en el
-  // motivo, para probar el escapado del CSV) y dos dias del historico.
-  // `at` y `updatedAt` son relativos a ahora para que el banco no caduque.
+  // Seeded data: two closed sessions (one with commas and quotes in the
+  // reason, to test CSV escaping) and two history days.
+  // `at` and `updatedAt` are relative to now so the bench does not expire.
   const now = Date.now();
   localStorage.setItem('autoTyperTandaLog', JSON.stringify([
     { at: now - 7200000, races: 12, wpm: 111.234, target: 110.5, acc: 97.12, dq: 0, xp: 1240, reason: 'limit 10 races' },

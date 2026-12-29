@@ -1,9 +1,9 @@
 'use strict';
 
 /*
- * Ritmo local del garaje: carreras por hora y minutos quietos en la ultima
- * hora, medidos con el arranque armado y el final de cada carrera medida.
- * La cuenta es pura (36-queue-policy.js) y esto prueba sus bordes.
+ * Garage local pace: races per hour and idle minutes in the last
+ * hour, measured with the queue armed at start and the end of each measured race.
+ * The count is pure (36-queue-policy.js) and this tests its edges.
  *
  *   npm run test:unit
  */

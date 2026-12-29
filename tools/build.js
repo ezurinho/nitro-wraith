@@ -69,8 +69,8 @@ const MODULES = [
 ];
 
 function normalize(text) {
-  // Windows puede guardar los fragmentos o el checkout en CRLF. El artefacto se
-  // publica con LF y la comprobacion compara contenido, no finales de linea.
+  // Windows can save the fragments or the checkout with CRLF. The artifact is
+  // published with LF and the check compares content, not line endings.
   return text.replace(/\r\n?/g, '\n');
 }
 
@@ -79,7 +79,7 @@ function readModule(name) {
 }
 
 // `next.length` is the number of UTF-16 code units, not bytes: the bundle has
-// accented Spanish in the comments, so the two differ by about a kilobyte.
+// non-ASCII symbols (·, —, ≈), so the two differ by about a kilobyte.
 function byteLength(text) {
   return Buffer.byteLength(text, 'utf8');
 }
@@ -114,11 +114,11 @@ function write() {
   const oldSums = normalize(rawSums);
   const sums = sumsFor(next, meta);
 
-  // Solo se reescribe cuando cambia el CONTENIDO. Los finales de linea son
-  // cosa de .gitattributes (`*.js text eol=lf`), que ya deja el checkout en LF
-  // en cualquier plataforma: reescribir por una diferencia de CRLF/LF movia el
-  // archivo bajo los pies de quien lo estuviera leyendo, que es lo que hacia
-  // fallar la comprobacion de artefactos estables del harness.
+  // It is only rewritten when the CONTENT changes. Line endings are
+  // handled by .gitattributes (`*.js text eol=lf`), which already leaves the checkout in LF
+  // on any platform: rewriting for a CRLF/LF difference moved the
+  // file under the feet of whoever was reading it, which is what made
+  // the harness stable-artifact check fail.
   if (next !== old) fs.writeFileSync(SCRIPT, next);
   if (meta !== oldMeta) fs.writeFileSync(META, meta);
   if (sums !== oldSums) fs.writeFileSync(SUMS, sums);

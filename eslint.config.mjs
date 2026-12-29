@@ -14,12 +14,12 @@ export default [
     },
     rules: {
       'no-undef': 'error',
-      // El bundle es un solo IIFE: una declaracion que ya nadie lee es deuda
-      // o el residuo de una extraccion. no-undef no la ve; esta regla si.
+      // The bundle is one IIFE: a declaration nobody reads anymore is debt
+      // or the residue of an extraction. no-undef does not see it; this rule does.
       'no-unused-vars': ['error', { args: 'after-used', caughtErrors: 'none' }],
-      // Un identificador suelto como `btn      });` parsea y no hace nada:
-      // asi se perdieron doce llamadas a .focus(). Las expresiones de
-      // cortocircuito y ternario siguen permitidas; el no-op no.
+      // A loose identifier like `btn      });` parses and does nothing:
+      // that is how twelve .focus() calls were lost. Short-circuit and ternary
+      // expressions are still allowed; the no-op is not.
       'no-unused-expressions': ['error', {
         allowShortCircuit: true,
         allowTernary: true,

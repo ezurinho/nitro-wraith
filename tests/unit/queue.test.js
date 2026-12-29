@@ -1,13 +1,13 @@
 'use strict';
 
 /*
- * Pruebas del motor de cola fuera del navegador.
+ * Queue engine tests outside the browser.
  *
- * Cubren la politica que decide cuando se puede correr y que ensena el garaje:
- * ventana de horas, topes diarios y de sesion, la curva del dia y la
- * maquina de estado del panel pequeno. Se ejecuta el texto real de los
- * fragmentos en un contexto `vm`, asi que un cambio en `src/` que rompa una
- * decision rompe estas pruebas sin abrir Chrome.
+ * They cover the policy that decides when racing is allowed and what the garage shows:
+ * hours window, daily and session caps, the day curve and the
+ * small panel state machine. The real text of the fragments
+ * runs in a `vm` context, so a change in `src/` that breaks a
+ * decision breaks these tests without opening Chrome.
  *
  *   npm run test:unit
  */
@@ -44,7 +44,7 @@ test('session limits read a saved zero and migrate a legacy race cap', () => {
     set: (key, value) => saved.set(key, value),
   };
   const limits = utils.sessionLimitsFrom(disk, config, keys);
-  assert.equal(limits.raceLimit, 25, 'sin datos cargan el default');
+  assert.equal(limits.raceLimit, 25, 'no data loads the default');
   assert.equal(limits.timeLimit, 30);
   assert.equal(limits.xpLimit, 5000);
   assert.equal(limits.dailyRaceLimit, 0);
@@ -52,16 +52,16 @@ test('session limits read a saved zero and migrate a legacy race cap', () => {
   saved.set('r', '0');
   saved.set('t', '0');
   saved.set('x', '0');
-  assert.equal(utils.sessionLimitsFrom(disk, config, keys).raceLimit, 0, 'un 0 guardado es sin tope');
+  assert.equal(utils.sessionLimitsFrom(disk, config, keys).raceLimit, 0, 'a saved 0 means no cap');
   assert.equal(utils.sessionLimitsFrom(disk, config, keys).timeLimit, 0);
   saved.set('r', '10');
   const migrated = utils.sessionLimitsFrom(disk, config, keys);
-  assert.equal(migrated.raceLimit, 25, 'la preferencia vieja 10 sube a 25');
-  assert.equal(saved.get('r'), '25', 'la migracion se guarda de una vez');
+  assert.equal(migrated.raceLimit, 25, 'the old preference 10 rises to 25');
+  assert.equal(saved.get('r'), '25', 'the migration is saved at once');
 });
 
 test('a saved zero limit survives a reload, an empty value does not', () => {
-  assert.equal(utils.numberOr('0', 25), 0, 'sin tope guardado no vuelve al default');
+  assert.equal(utils.numberOr('0', 25), 0, 'no saved cap does not return to the default');
   assert.equal(utils.numberOr(0, 25), 0);
   assert.equal(utils.numberOr('', 25), 25);
   assert.equal(utils.numberOr(null, 25), 25);
@@ -180,7 +180,7 @@ test('missing settings fall back to an open window', () => {
 });
 
 /* ------------------------------------------------------------------------- */
-/* Topes diarios y de sesion                                                  */
+/* Daily and session caps                                                     */
 /* ------------------------------------------------------------------------- */
 
 test('daily caps stay free when both limits are zero', () => {
@@ -250,7 +250,7 @@ test('time left mirrors the limit math', () => {
 });
 
 /* ------------------------------------------------------------------------- */
-/* Maquina de estado del garaje                                               */
+/* Garage state machine                                                       */
 /* ------------------------------------------------------------------------- */
 
 test('the garage context follows one priority order', () => {
@@ -291,7 +291,7 @@ test('only an action that can run is highlighted', () => {
 });
 
 /* ------------------------------------------------------------------------- */
-/* Calendario: curva diurna y clave del dia                                  */
+/* Calendar: day curve and day key                                           */
 /* ------------------------------------------------------------------------- */
 
 test('the daily key is stable for the whole date', () => {
@@ -310,7 +310,7 @@ test('the daytime curve peaks at 13:30 and bottoms at 01:30', () => {
 });
 
 /* ------------------------------------------------------------------------- */
-/* Helpers de la cola                                                        */
+/* Queue helpers                                                             */
 /* ------------------------------------------------------------------------- */
 
 test('wait text rounds to the unit that reads best', () => {
@@ -361,10 +361,10 @@ test('reward text formats the three reward shapes', () => {
 /* AFK interlock                                                             */
 /* ------------------------------------------------------------------------- */
 
-// Una pestana oculta sin audio confirmado es la forma mas facil de perder una
-// carrera por freeze. El interlock viene encendido de fabrica: la carrera oculta
-// espera. El keep-alive sigue apagado hasta el clic de AFK, que es el gesto que
-// el navegador exige para el AudioContext.
+// A hidden tab without confirmed audio is the easiest way to lose a
+// race to a freeze. The interlock is on from the factory: the hidden race
+// waits. Keep-alive stays off until the AFK click, which is the gesture
+// the browser requires for the AudioContext.
 test('AFK farming is armed with the keep-alive interlock on', () => {
   const out = loadFragment('10-config.js', ['CONFIG'], configSandbox(new Map()));
   assert.equal(out.CONFIG.queue.afkRequireKeepAlive, true);
@@ -372,8 +372,8 @@ test('AFK farming is armed with the keep-alive interlock on', () => {
   assert.equal(out.CONFIG.queue.backgroundFarm, false);
 });
 
-// Si hace carreras, las hace: mas carreras entre descansos cortos y raros. El
-// retardo entre carrera y carrera no se toca; es el ritmo humano.
+// If it races, it races: more races between short, rare breaks. The
+// delay between race and race is not touched; it is the human pace.
 test('breaks stay short and rare between long race runs', () => {
   const out = loadFragment('10-config.js', ['CONFIG'], configSandbox(new Map()));
   const { breaks, queue } = out.CONFIG;

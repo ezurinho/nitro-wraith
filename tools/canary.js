@@ -71,7 +71,7 @@ function prepare(build, outDir) {
     fail('build must be a positive integer (for example: prepare 42)');
   }
 
-  // El artefacto estable se regenera primero para no publicar una copia vieja.
+  // The stable artifact is rebuilt first so an old copy is not published.
   execFileSync(process.execPath, [BUILD], { cwd: ROOT, stdio: 'ignore' });
 
   const stable = (fs.readFileSync(SCRIPT, 'utf8').match(/^\/\/ @version\s+(\S+)/m) || [])[1] || '';
@@ -97,7 +97,7 @@ function prepare(build, outDir) {
   meta = replaceOnce(meta, /^\/\/ @updateURL\s+\S+/m, `// @updateURL    ${CANARY_META}`, 'meta @updateURL');
   meta = replaceOnce(meta, /^\/\/ @downloadURL\s+\S+/m, `// @downloadURL  ${CANARY_USER}`, 'meta @downloadURL');
 
-  // El meta tiene que ser exactamente la cabecera del userscript canary.
+  // The meta has to be exactly the canary userscript header.
   const headerEnd = user.indexOf('// ==/UserScript==');
   const header = headerEnd < 0 ? '' : user.slice(0, user.indexOf('\n', headerEnd) + 1);
   if (!header || header !== meta) fail('canary meta does not match the userscript header');
@@ -107,9 +107,9 @@ function prepare(build, outDir) {
     version,
     sourceVersion: stable,
     tag: versionTag,
-    // `GITHUB_SHA` es el SHA del evento, no el del checkout: en un rollback
-    // (workflow_dispatch con ref=<tag>) apuntaria a la rama, no al tag. El HEAD
-    // real del checkout es la unica fuente fiable.
+    // `GITHUB_SHA` is the event SHA, not the checkout SHA: in a rollback
+    // (workflow_dispatch with ref=<tag>) it would point to the branch, not the tag. The real
+    // checkout HEAD is the only reliable source.
     sourceRef: process.env.CANARY_SOURCE_REF || process.env.GITHUB_REF || '',
     commit: gitValue(['rev-parse', 'HEAD']) || process.env.GITHUB_SHA || '',
     eventSha: process.env.GITHUB_SHA || '',
@@ -130,10 +130,10 @@ function prepare(build, outDir) {
 }
 
 /*
- * Plan del tag inmutable. Se compara el arbol de .github/workflows del commit
- * construido con el de la rama por defecto: si difieren, GitHub rechazaria el
- * push del tag con "without workflows permission" (el GITHUB_TOKEN de Actions
- * no puede tener ese permiso). En ese caso el plan pide no empujarlo.
+ * Immutable tag plan. The .github/workflows tree of the built commit is compared
+ * with the default branch one: if they differ, GitHub would reject the
+ * tag push with "without workflows permission" (the Actions GITHUB_TOKEN
+ * cannot have that permission). In that case the plan asks not to push it.
  */
 function tagPlan(argv) {
   const option = (name) => {

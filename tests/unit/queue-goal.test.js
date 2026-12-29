@@ -1,10 +1,10 @@
 'use strict';
 
 /*
- * La meta diaria es una frase y un interruptor: las carreras medidas del dia
- * contra el objetivo, apagada cuando no hay meta. El recuento ya lo lleva el
- * resumen del dia (una DQ no llega a `races` y la fecha se reinicia a
- * medianoche); aqui se prueba esa union sin navegador.
+ * The daily goal is a phrase and a switch: the day's measured races
+ * against the target, off when there is no goal. The count is already kept by the
+ * day summary (a DQ does not reach `races` and the date resets at
+ * midnight); here that union is tested without a browser.
  *
  *   npm run test:unit
  */

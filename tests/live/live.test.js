@@ -99,7 +99,7 @@ function runLive(env, args = []) {
     child.stderr.on('data', (chunk) => { output += chunk; });
 
     const timer = setTimeout(() => {
-      try { child.kill(); } catch { /* ya salio */ }
+      try { child.kill(); } catch { /* already exited */ }
     }, SPAWN_TIMEOUT_MS);
 
     child.on('close', (code) => {
@@ -517,7 +517,7 @@ async function runCase(item) {
   unit('live history leaves a short file alone',
     trimHistory(`${HEADER}\r\nrow,1\r\n`) === null, 'trimmed a short file');
 
-  // Lectura del historico: comillas, CRLF y cabecera ajena.
+  // History read: quotes, CRLF and a foreign header.
   const quoted = parseHistory(`${HEADER}\r\n"2026-11-02T10:00:00.000Z",1,1,+0.20,0.00,0.2,0.2,0,2,"Racer, Jr",v7.39.0,+0.2\r\n`);
   unit('live history parses a quoted user cell',
     quoted.rows && quoted.rows.length === 1 && quoted.rows[0].user === 'Racer, Jr'

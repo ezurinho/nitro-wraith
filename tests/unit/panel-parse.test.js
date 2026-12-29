@@ -1,11 +1,11 @@
 'use strict';
 
 /*
- * La temporada lee el XP de la foto de `ntUser`, que es un arbol con la cuenta,
- * amigos y equipo dentro. El campo `experience` tiene que ser un numero (o una
- * cadena numerica): un booleano o una lista convierten a 0 con `Number` y
- * paraban la busqueda en el primer nodo que los tuviera, dejando la temporada
- * en 0 XP con el dato real mas abajo.
+ * The season reads XP from the `ntUser` snapshot, which is a tree with the account,
+ * friends and team inside. The `experience` field has to be a number (or a
+ * numeric string): a boolean or a list converts to 0 with `Number` and
+ * stopped the search at the first node that had one, leaving the season
+ * at 0 XP with the real data further down.
  *
  *   npm test
  */
@@ -13,8 +13,8 @@
 const assert = require('node:assert/strict');
 const { loadFragment, test, summary } = require('./harness');
 
-// El fragmento del panel toca el DOM al cargarse; el banco le pasa los globals
-// que necesita y prueba solo la funcion pura.
+// The panel fragment touches the DOM when loaded; the bench passes the globals
+// it needs and tests only the pure function.
 const sandbox = {
   VERSION: '0.0.0',
   CONFIG: {},

@@ -1,21 +1,21 @@
 <#
-  Lanza la sesion nocturna del userscript en el navegador de verdad.
+  Launches the nightly session of the userscript in the real browser.
 
-  Chrome congela los temporizadores de una pestana en segundo plano, la descarta
-  cuando anda bajo de memoria y pausa requestAnimationFrame cuando la ventana
-  queda tapada. Los tres matan una noche de carreras: el tipador se queda
-  esperando un frame que no llega y el juego lo da por inactivo a los 12 s. Las
-  banderas de abajo desarman los tres frenos.
+  Chrome freezes timers of a background tab, discards it
+  when memory is low and pauses requestAnimationFrame when the window
+  is covered. All three kill a night of racing: the typer stays
+  waiting for a frame that does not arrive and the game treats it as inactive after 12 s. The
+  flags below disarm the three brakes.
 
-  Uso:
-    pwsh -File tools/afk-night.ps1              # detecta el navegador y lanza
-    pwsh -File tools/afk-night.ps1 -DryRun      # solo muestra la linea de comando
+  Usage:
+    pwsh -File tools/afk-night.ps1              # detects the browser and launches
+    pwsh -File tools/afk-night.ps1 -DryRun      # only shows the command line
     pwsh -File tools/afk-night.ps1 -Browser brave
-    pwsh -File tools/afk-night.ps1 -Reuse       # ya hay uno abierto: solo abre la pestana
+    pwsh -File tools/afk-night.ps1 -Reuse       # one is already open: only opens the tab
 
-  Deja la ventana a la vista. Minimizarla no rompe nada con estas banderas, pero
-  taparla con otra ventana a pantalla completa es justo el caso que Chrome trata
-  como oculta, y para eso esta --disable-features=CalculateNativeWinOcclusion.
+  Leaves the window visible. Minimizing it breaks nothing with these flags, but
+  covering it with another fullscreen window is exactly the case Chrome treats
+  as hidden, and that is what --disable-features=CalculateNativeWinOcclusion is for.
 #>
 [CmdletBinding()]
 param(
@@ -52,10 +52,10 @@ foreach ($name in $candidates.Keys) {
   }
   if ($exe) { break }
 }
-if (-not $exe) { throw "no encontre el navegador ($Browser)" }
+if (-not $exe) { throw "could not find the browser ($Browser)" }
 
-# Los perfiles viven fuera del arbol de instalacion; si la carpeta no existe el
-# navegador arranca de cero y el userscript no esta instalado.
+# Profiles live outside the install tree; if the folder does not exist the
+# browser starts from zero and the userscript is not installed.
 $profileRoot = switch ($chosen) {
   'chrome' { Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data' }
   'brave' { Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data' }
@@ -63,9 +63,9 @@ $profileRoot = switch ($chosen) {
 }
 
 $flags = @(
-  '--disable-background-timer-throttling'   # temporizadores de pestana oculta
-  '--disable-backgrounding-occluded-windows' # ventanas tapadas
-  '--disable-renderer-backgrounding'         # prioridad del renderer
+  '--disable-background-timer-throttling'   # hidden tab timers
+  '--disable-backgrounding-occluded-windows' # covered windows
+  '--disable-renderer-backgrounding'         # renderer priority
   '--disable-features=CalculateNativeWinOcclusion,MemorySaverMode'
   '--no-first-run'
   '--no-default-browser-check'
@@ -73,25 +73,25 @@ $flags = @(
 
 $running = @(Get-Process -Name $chosen -ErrorAction SilentlyContinue)
 if ($running.Count -gt 0 -and -not $Reuse) {
-  Write-Warning "$chosen ya esta abierto ($($running.Count) procesos): una segunda instancia reusa la primera y descarta las banderas. Cierra $chosen y vuelve a lanzar, o usa -Reuse para abrir solo la pestana."
+  Write-Warning "$chosen is already open ($($running.Count) processes): a second instance reuses the first and drops the flags. Close $chosen and launch again, or use -Reuse to open only the tab."
 }
 
 if (-not (Test-Path -LiteralPath $profileRoot)) {
-  Write-Warning "no hay perfil de $chosen en $profileRoot"
-  Write-Host '  Antes de dejar la noche corriendo:' -ForegroundColor Yellow
-  Write-Host '   1. instala Tampermonkey (o Violentmonkey) en ese navegador' -ForegroundColor Yellow
-  Write-Host '   2. abre nitro-wraith.user.js y confirma la instalacion' -ForegroundColor Yellow
-  Write-Host '   3. inicia sesion en nitrotype.com con la cuenta del userscript' -ForegroundColor Yellow
+  Write-Warning "no profile for $chosen at $profileRoot"
+  Write-Host '  Before leaving the night running:' -ForegroundColor Yellow
+  Write-Host '   1. install Tampermonkey (or Violentmonkey) in that browser' -ForegroundColor Yellow
+  Write-Host '   2. open nitro-wraith.user.js and confirm the install' -ForegroundColor Yellow
+  Write-Host '   3. sign in to nitrotype.com with the userscript account' -ForegroundColor Yellow
 }
 
 if ($Reuse) {
-  Write-Host "abriendo $Url en la instancia ya abierta de $chosen"
+  Write-Host "opening $Url in the already open instance of $chosen"
   if (-not $DryRun) { Start-Process -FilePath $exe -ArgumentList @($Url) | Out-Null }
   return
 }
 
-# -Install abre la pagina de instalacion en la misma ventana con banderas, para
-# no tener que cerrar el navegador despues de instalar.
+# -Install opens the install page in the same window with flags, so
+# you do not have to close the browser after installing.
 $targets = @()
 if ($Install) {
   $targets += 'https://raw.githubusercontent.com/ezurinho/nitro-wraith/main/nitro-wraith.user.js'
@@ -100,9 +100,9 @@ $targets += $Url
 
 $args = $flags + $targets
 Write-Host ("{0} -> {1}" -f $chosen, $exe)
-Write-Host ("argumentos: {0}" -f ($args -join ' '))
+Write-Host ("arguments: {0}" -f ($args -join ' '))
 if ($DryRun) { return }
 
 $proc = Start-Process -FilePath $exe -ArgumentList $args -PassThru
-Write-Host "pid $($proc.Id)  -  la ventana queda a la vista; no la cierres hasta la manana" -ForegroundColor Green
-Write-Host 'Comprobacion en 30 s: el panel tiene que decir  state  waiting - starts by itself' -ForegroundColor DarkGray
+Write-Host "pid $($proc.Id)  -  the window stays visible; do not close it until morning" -ForegroundColor Green
+Write-Host 'Check in 30 s: the panel has to say  state  waiting - starts by itself' -ForegroundColor DarkGray

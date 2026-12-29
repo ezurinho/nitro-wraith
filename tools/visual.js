@@ -2,22 +2,22 @@
 'use strict';
 
 /*
- * Regresion visual del panel.
+ * Visual regression of the panel.
  *
- * Las capturas las produce el banco de pruebas con el estado sembrado: los seis
- * temas de Live y Tune/Log/garaje en espera, en carrera y detenido. Este CLI
- * las compara contra las baselines guardadas en `tests/visual/baselines/` y
- * falla cuando mas de un umbral de pixeles cambia. No hay dependencias: PNG se
- * decodifica con `zlib`, que viene con Node.
+ * The captures are produced by the test bench with the seeded state: the six
+ * Live themes and Tune/Log/garage waiting, racing and stopped. This CLI
+ * compares them against the baselines saved in `tests/visual/baselines/` and
+ * fails when more than a pixel threshold changes. There are no dependencies: PNG is
+ * decoded with `zlib`, which comes with Node.
  *
- *   npm run visual         # captura + compara
- *   npm run visual:accept  # captura + guarda las baselines nuevas
+ *   npm run visual         # capture + compare
+ *   npm run visual:accept  # capture + save the new baselines
  *
- * El umbral vive en tests/visual/config.json. La tolerancia por canal perdona
- * el antialiasing; el ratio de pixeles distintos detecta un layout movido, una
- * fila nueva o un tema roto. Cada captura lleva una huella del navegador: una
- * baseline de otra plataforma se avisa en el informe (las fuentes no son las
- * mismas), y se regenera con `visual:accept` en esa maquina.
+ * The threshold lives in tests/visual/config.json. Per-channel tolerance forgives
+ * antialiasing; the ratio of different pixels detects a moved layout, a
+ * new row or a broken theme. Each capture carries a browser fingerprint: a
+ * baseline from another platform is warned about in the report (fonts are not
+ * the same), and it is regenerated with `visual:accept` on that machine.
  */
 
 const fs = require('fs');
@@ -38,10 +38,10 @@ function fail(message) {
   process.exit(1);
 }
 
-// `--only <texto>` limita la orden a las capturas cuyo id, archivo o etiqueta
-// contenga ese texto. Sin el, `accept` sobrescribe todas las baselines de una
-// vez y un cambio de layout arrastra consigo las regresiones que vinieron con
-// el: aceptar `log` no tiene por que aceptar `garage`.
+// `--only <text>` limits the command to captures whose id, file or label
+// contains that text. Without it, `accept` overwrites all baselines at
+// once and a layout change drags along the regressions that came with
+// it: accepting `log` does not have to accept `garage`.
 function onlyFilter() {
   const at = process.argv.indexOf('--only');
   if (at < 0) return '';
@@ -78,8 +78,8 @@ function config() {
       ? Math.max(0, Math.min(255, Number(value.channelTolerance)))
       : 12,
     viewport: value.viewport || null,
-    // Segundo ancho para la misma matriz: el panel recorta su ancho a
-    // `100vw - 32px`, asi que solo un viewport estrecho ejercita el ajuste.
+    // Second width for the same matrix: the panel clips its width to
+    // `100vw - 32px`, so only a narrow viewport exercises the fit.
     narrow: value.narrow && Number(value.narrow.width) > 0 ? value.narrow : null,
     views: Array.isArray(value.views)
       ? value.views.filter((view) => typeof view === 'string' && view.trim())
@@ -90,9 +90,9 @@ function config() {
   };
 }
 
-// Una captura por tema de Live y una por vista/estado fuera de Live. El nombre
-// del archivo es la identidad de la baseline: `theme-carbon.png`,
-// `view-tune-idle.png` o, en el ancho estrecho, `narrow-view-tune-idle.png`.
+// One capture per Live theme and one per view/state outside Live. The
+// file name is the baseline identity: `theme-carbon.png`,
+// `view-tune-idle.png` or, in the narrow width, `narrow-view-tune-idle.png`.
 function shotList(cfg) {
   const shots = cfg.themes.map((theme) => ({
     id: `theme-${theme}`,
@@ -149,8 +149,8 @@ function capture() {
       // The capture opens its own page and seeds it. Running the 469 live
       // checks first added ten minutes and made the Windows job time out.
       VISUAL_ONLY: '1',
-      // El ancho estrecho viaja como JSON: el harness y el config no pueden
-      // separarse sin que se note.
+      // The narrow width travels as JSON: the harness and the config cannot
+      // drift apart without being noticed.
       ...(cfg.narrow ? { VISUAL_NARROW: JSON.stringify(cfg.narrow) } : {}),
     },
   });
@@ -217,10 +217,10 @@ function compare() {
           baselineSize: compared.baseline || null,
           currentSize: compared.current || null,
         });
-        // La version y el objetivo de ritmo se ven en la foto y cambian solos:
-        // una release sube el numero de version, y el objetivo. Cuando la
-        // baseline se acepto con otros valores, el aviso lo dice en la misma
-        // linea del fallo en vez de dejarlo a que alguien recorte el PNG.
+        // The version and the pace target are visible in the shot and change by themselves:
+        // a release raises the version number, and the target. When the
+        // baseline was accepted with other values, the notice says so on the same
+        // failure line instead of leaving it to someone to crop the PNG.
         if (!row.ok) {
           const was = (manifest.images && manifest.images[shot.file] && manifest.images[shot.file].state) || null;
           const now = fingerprint.state || null;
@@ -299,9 +299,9 @@ function accept() {
   const expected = new Set(shotList(cfg).map((shot) => shot.file));
 
   fs.mkdirSync(BASELINE_DIR, { recursive: true });
-  // Una baseline retirada del config se borra para que nadie la confunda con
-  // una captura viva; el resto del directorio no se toca. Con --only no se
-  // poda nada: lo que no se acepto sigue siendo baseline valida.
+  // A baseline removed from the config is deleted so nobody confuses it with
+  // a live capture; the rest of the directory is not touched. With --only nothing
+  // is pruned: what was not accepted is still a valid baseline.
   if (!only) {
     for (const file of fs.readdirSync(BASELINE_DIR)) {
       if (/^(theme|view|narrow-view)-.*\.png$/.test(file) && !expected.has(file)) {
@@ -324,8 +324,8 @@ function accept() {
     };
   }
 
-  // Con --only el manifiesto se fusiona: las baselines que no se aceptaron
-  // siguen siendo las mismas y no pueden desaparecer del indice.
+  // With --only the manifest is merged: baselines that were not accepted
+  // stay the same and cannot disappear from the index.
   const previous = readJson(MANIFEST_FILE, {});
   const manifest = {
     version: 2,
@@ -356,7 +356,7 @@ function main() {
     return;
   }
   if (command === 'accept') {
-    // Aceptar sin capturas frescas seria guardar lo que hubiera en current.
+    // Accepting without fresh captures would save whatever is in current.
     const first = selectShots(shotList(config()))[0];
     if (!first || !fs.existsSync(path.join(CURRENT_DIR, first.file))) {
       if (!capture()) return;

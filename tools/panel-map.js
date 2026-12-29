@@ -2,38 +2,38 @@
 'use strict';
 
 /*
- * Inventario de un modulo del userscript.
+ * Inventory of a userscript module.
  *
- * `src/80-panel.js` no se puede partir por sus titulos de seccion: los hay que
- * no describen lo que tienen debajo (el tema arrastraba filtros de TUNE, salud y
- * configuracion; la temporada arrastra el bucle de refresco del panel y el pace
- * vivo; "Daily Challenges" son 2100 lineas que no son solo retos). Partir por
- * ahi mueve codigo que no era del bloque y el commit dice otra cosa.
+ * `src/80-panel.js` cannot be split by its section titles: some of them do not
+ * describe what is below them (theme dragged TUNE filters, health and
+ * settings; season dragged the panel refresh loop and live
+ * pace; "Daily Challenges" are 2100 lines that are not only challenges). Splitting
+ * there moves code that was not part of the block and the commit says something else.
  *
- * Esto lista las declaraciones de primer nivel del archivo con su linea, su
- * tipo y el hueco que ocupan hasta la siguiente declaracion. Con eso se elige
- * un cluster por nombre y se mueve lo que de verdad es suyo.
+ * This lists the top-level declarations of the file with their line, their
+ * kind and the gap they occupy until the next declaration. With that you pick
+ * a cluster by name and move what is really its own.
  *
- *   node tools/panel-map.js                    # resumen de src/*.js
- *   node tools/panel-map.js 80-panel.js        # una tabla por archivo
- *   node tools/panel-map.js 80-panel.js --md   # la tabla en markdown
- *   node tools/panel-map.js 90-queue.js --nested --md   # lo que hay DENTRO
- *   node tools/panel-map.js --check                    # valida docs/PANEL-MAP.md
+ *   node tools/panel-map.js                    # summary of src/*.js
+ *   node tools/panel-map.js 80-panel.js        # one table per file
+ *   node tools/panel-map.js 80-panel.js --md   # the table in markdown
+ *   node tools/panel-map.js 90-queue.js --nested --md   # what is INSIDE
+ *   node tools/panel-map.js --check                    # validates docs/PANEL-MAP.md
  *
- * No cuenta llaves ni entiende template literals: marca donde empieza cada
- * declaracion y deja que ocupe hasta la siguiente. Es lo que se necesita para
- * decidir un corte, y no puede equivocarse contando llaves dentro de un string.
+ * It does not count braces or understand template literals: it marks where each
+ * declaration starts and lets it run until the next one. That is what is needed to
+ * decide a cut, and it cannot be wrong by counting braces inside a string.
  *
- * `--nested` es para el caso contrario: un archivo que ya es **una sola**
- * funcion de 5 k lineas (`90-queue.js`). Ahi no hay nada que partir por arriba;
- * lo que hay que saber es cuanto pesa cada trozo de dentro en "cierres": cada
- * nombre del cuerpo de `runQueue` que el trozo lee. Un trozo con cero cierres se
- * puede sacar del archivo tal cual, solo con sus parametros; uno con diez obliga
- * a decidir que estado viaja, y esa decision no la toma esta herramienta.
+ * `--nested` is for the opposite case: a file that is already **one single**
+ * 5k-line function (`90-queue.js`). There there is nothing to split at the top;
+ * what you need to know is how much each inner piece weighs in "closures": each
+ * name from the body of `runQueue` that the piece reads. A piece with zero closures
+ * can be taken out of the file as is, with only its parameters; one with ten forces
+ * you to decide what state travels, and that decision is not made by this tool.
  *
- * Los cierres se cuentan buscando el nombre en el texto del trozo, sin quitar
- * comentarios ni strings: se cuenta de mas, nunca de menos. Un falso positivo
- * solo hace que un trozo parezca mas atado de lo que esta.
+ * Closures are counted by looking for the name in the piece text, without removing
+ * comments or strings: it counts too much, never too little. A false positive
+ * only makes a piece look more tied than it is.
  */
 
 const fs = require('fs');
@@ -52,7 +52,7 @@ function scan(file) {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (!TOP.test(line)) continue;
-    // Cierres sueltos de funcion y comentarios de seccion no son declaraciones.
+    // Stray function closings and section comments are not declarations.
     if (/^  \}/.test(line) || /^  \/\*/.test(line) || /^  \*/.test(line) || /^  \/\//.test(line)) continue;
     const decl = DECL.exec(line);
     entries.push({
@@ -84,7 +84,7 @@ function table(result, markdown) {
   return out.join('\n');
 }
 
-/* Cualquier declaracion con nombre, a cualquier profundidad. */
+/* Any named declaration, at any depth. */
 const ANY_DECL = /^(\s*)(?:(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|(const|let|var)\s+([A-Za-z_$][\w$]*))/;
 
 function declarations(lines) {
@@ -102,8 +102,8 @@ function declarations(lines) {
   return out;
 }
 
-/* Hasta la siguiente declaracion que no este mas adentro. Misma heuristica que
- * la tabla de arriba: no cuenta llaves, asi que no se equivoca dentro de un
+/* Up to the next declaration that is not deeper. Same heuristic as
+ * the table above: it does not count braces, so it does not get it wrong inside a
  * string. */
 function spanEnd(decls, target, limit) {
   const next = decls.find((decl) => decl.line > target.line && decl.indent <= target.indent);
@@ -182,10 +182,10 @@ function nestedTable(result, markdown) {
   return out.join('\n');
 }
 
-/* `--check` compara el resumen publicado en docs/PANEL-MAP.md con el fuente.
- * Valida el total de lineas de 80-panel.js y cada fila de la tabla de
- * declaraciones (linea, tipo, nombre y tamano). Falla si el documento quedo
- * viejo: el mapa es una afirmacion sobre el codigo, no una nota historica. */
+/* `--check` compares the summary published in docs/PANEL-MAP.md with the source.
+ * It validates the total line count of 80-panel.js and each row of the
+ * declaration table (line, kind, name and size). It fails if the document is
+ * old: the map is a statement about the code, not a historical note. */
 function checkDoc() {
   const doc = path.join(ROOT, 'docs', 'PANEL-MAP.md');
   const panel = path.join(SRC, '80-panel.js');

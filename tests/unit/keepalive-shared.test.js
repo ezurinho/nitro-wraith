@@ -1,11 +1,11 @@
 'use strict';
 
 /*
- * Latido compartido del keep-alive entre ventanas. Una marca escrita con el
- * reloj adelantado se queda en el futuro y `now - at` es negativo, asi que
- * nunca caducaba: el garaje decia "on in another window" para siempre aunque
- * no hubiera ninguna ventana viva. La edad maxima y el margen de futuro ya
- * existian para el estado viejo; aqui se prueban los dos bordes.
+ * Keep-alive heartbeat shared between windows. A mark written with a
+ * clock ahead stays in the future and `now - at` is negative, so
+ * it never expired: the garage said "on in another window" forever even
+ * when no window was alive. The max age and the future margin already
+ * existed for the old state; here both edges are tested.
  *
  *   npm test
  */

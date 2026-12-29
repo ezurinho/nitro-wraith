@@ -1095,76 +1095,76 @@
 
 ## 8.14.157 — 2026-12-05
 
-- Sugiere recargar cuando el re-base queda bloqueado.
-- Espera el estado real del garaje al limpiar un ban.
-- Corrige la entrada 8.14.154 del changelog.
+- Suggests a reload when the rebase is blocked.
+- Waits for the real garage state when clearing a ban.
+- Fixes the 8.14.154 changelog entry.
 
 ## 8.14.156 — 2026-12-05
 
-- Deja que el override manual gane al re-basar.
+- Lets the manual override win when rebasing.
 
 ## 8.14.155 — 2026-12-05
 
-- Lee el objetivo alcanzable al re-basar el rango guardado.
-- Sincroniza el bloque de release del README en 8.14.154.
+- Reads the reachable target when rebasing the saved range.
+- Syncs the README release block in 8.14.154.
 
 ## 8.14.154 — 2026-12-05
 
-- Herramientas: el preparador de release intenta sincronizar el bloque del README (activo en 8.14.156).
-- Pruebas: comprobacion del re-base del rango guardado al recargar (el codigo llega en 8.14.155).
+- Tools: the release preparer tries to sync the README block (active in 8.14.156).
+- Tests: check of the saved-range rebase on reload (the code arrives in 8.14.155).
 
 ## 8.14.153 — 2026-12-05
 
-- Mide el objetivo del top contra la media y recorta el suelo de recuperacion.
+- Measures the top target against the average and trims the recovery floor.
 
 ## 8.14.152 — 2026-12-04
 
-- Mide el objetivo del top contra la media que la cuenta sostiene.
-- Un solo tirador para las dos comprobaciones de arrastre.
-- Prueba que el tamano del panel sobrevive una recarga real.
+- Measures the top target against the average the account sustains.
+- One slider for both drag checks.
+- Tests that the panel size survives a real reload.
 
 ## 8.14.151 — 2026-12-04
 
-- Un solo tirador para los dos paneles y recorte sin mover.
+- One slider for both panels and trimming without moving.
 
 ## 8.14.150 — 2026-12-04
 
-- Estira los paneles como una ventana y los ajusta a la pantalla.
-- Carga la meta guardada tras una recarga real.
+- Stretches the panels like a window and fits them to the screen.
+- Loads the saved goal after a real reload.
 
 ## 8.14.149 — 2026-12-04
 
-- La meta diaria se enciende desde su propia fila.
+- The daily goal is turned on from its own row.
 
 ## 8.14.148 — 2026-12-04
 
 - Show a daily race goal in the garage.
-- Deja explicito el alcance del guardia de autoria.
+- Makes the scope of the authorship guard explicit.
 
 ## 8.14.147 — 2026-12-04
 
-- Limpia el ritmo al cambiar de cuenta y revisa committers.
+- Clears pace when changing accounts and checks committers.
 
 ## 8.14.146 — 2026-12-04
 
-- Arma el nombre del vendedor por partes en la prueba de autoria.
-- Anade el guardia de autoria y el ritmo local del garaje.
+- Builds the vendor name in parts in the authorship test.
+- Adds the authorship guard and the garage local pace.
 
 ## 8.14.145 — 2026-12-03
 
-- Borra del historial la parada del watchdog retirado.
+- Removes the retired watchdog stop from history.
 
 ## 8.14.144 — 2026-12-03
 
-- Da un solo dueno a la parada vieja y arregla Race Now del garaje.
+- Gives the old stop a single owner and fixes garage Race Now.
 
 ## 8.14.143 — 2026-12-03
 
-- Limpia la parada vieja del watchdog y mueve los pines.
+- Cleans the old watchdog stop and moves the pins.
 
 ## 8.14.142 — 2026-12-03
 
-- Si hace carreras, las hace: fuera el paro por acreditacion.
+- If it races, it races: remove the crediting stop.
 
 ## 8.14.141 — 2026-12-03
 
@@ -1267,41 +1267,41 @@
 
 ## 8.14.118 — 2026-12-02
 
-- Sube a 9 px las etiquetas mas pequenas del panel y recorta el glow del titulo: el texto fino se veia borroso a escala 1x.
+- Raises the smallest panel labels to 9 px and trims the title glow: thin text looked blurry at 1x scale.
 
 ## 8.14.117 — 2026-12-02
 
-- Saca el keep-alive y el AFK del panel a su propio fragmento: 523 lineas fuera del archivo mas grande, sin cambiar el comportamiento.
-- Describe en el mapa de fragmentos que 85 tambien decide si una parada anterior sigue reteniendo la cola.
+- Moves keep-alive and AFK out of the panel into their own fragment: 523 lines out of the largest file, with no behavior change.
+- Describes in the fragment map that 85 also decides whether an earlier stop still holds the queue.
 
 ## 8.14.116 — 2026-12-02
 
-- Mueve stoppedRecently a los ayudantes de cola, donde encaja con la politica y no con los ayudantes de pagina.
+- Moves stoppedRecently to the queue helpers, where it fits the policy and not the page helpers.
 - Regenerate the Windows baselines after the rest day row was removed.
 
 ## 8.14.115 — 2026-12-02
 
-- Mueve stoppedRecently al fragmento de ayudantes de pagina, el ultimo que no leia nada de runQueue.
+- Moves stoppedRecently to the page helpers fragment, the last one that read nothing from runQueue.
 
 ## 8.14.114 — 2026-12-02
 
-- Saca de runQueue los once ayudantes que no leen nada de su scope; la funcion de 4.600 lineas deja de anidarlos.
+- Moves out of runQueue the eleven helpers that read nothing from its scope; the 4,600-line function stops nesting them.
 
 ## 8.14.113 — 2026-12-02
 
-- Deja cada comentario junto a su funcion: el de requestGaragePaint vuelve a su sitio y absentValue conserva el suyo.
+- Keeps each comment next to its function: the requestGaragePaint one returns to its place and absentValue keeps its own.
 
 ## 8.14.112 — 2026-12-02
 
-- Comparte la regla de dato ausente entre panel y CSV, y trata null o cadena vacia como espera desconocida en vez de cero.
+- Shares the missing-data rule between panel and CSV, and treats null or an empty string as an unknown wait instead of zero.
 
 ## 8.14.111 — 2026-12-02
 
-- Lee importes y esperas con una sola regla de dato legible, para que un valor ausente no dependa de que cada rama lo recuerde.
+- Reads amounts and waits with a single readable-data rule, so a missing value does not depend on every branch remembering it.
 
 ## 8.14.110 — 2026-12-02
 
-- Un premio de coche sin identificador deja de leerse como «car #undefined», con la misma regla de dato ausente que el resto del panel.
+- A car reward without an id no longer reads as «car #undefined», with the same missing-data rule as the rest of the panel.
 
 ## 8.14.109 — 2026-12-02
 

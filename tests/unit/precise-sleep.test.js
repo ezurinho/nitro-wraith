@@ -1,14 +1,14 @@
 'use strict';
 
 /*
- * Pruebas del reloj de tecleo fuera del navegador.
+ * Typing clock tests outside the browser.
  *
- * El clic de una tecla espera con un Worker para que la cadencia no dependa
- * de la cola de temporizadores de la pagina, que se clampa a ~1/s con la
- * pestana oculta. Si el Worker falla, las esperas ya encoladas tienen que
- * volver al reloj de la pagina con lo que les falta, no quedarse hasta su
- * tope de gracia: eso es 1,5 s de mas por tecla y peor aun para los
- * temporizadores de la cola.
+ * Each key click waits with a Worker so the cadence does not depend
+ * on the page timer queue, which is clamped to ~1/s with a
+ * hidden tab. If the Worker fails, the waits already queued have to
+ * fall back to the page clock with the time left, not stay until their
+ * grace cap: that is 1.5 s extra per key and even worse for the
+ * queue timers.
  *
  *   node tests/unit/precise-sleep.test.js
  */
@@ -45,7 +45,7 @@ test('a worker that cannot take the message falls back to the page clock at once
   await preciseSleep(40);
   const took = Date.now() - started;
 
-  // Sin la caida, esta espera se resolvia a los 40 + 1500 ms del tope.
+  // Without the failure, this wait resolved at 40 + 1500 ms of the cap.
   assert.ok(took < 500, `a failed postMessage waited ${took} ms`);
 });
 
@@ -65,12 +65,12 @@ test('a worker error settles the wait already in flight', async () => {
   const started = Date.now();
   const wait = preciseSleep(60).then(() => Date.now() - started);
 
-  // El Worker muere a los 20 ms, con la tecla todavia esperando.
+  // The Worker dies at 20 ms, with the key still waiting.
   await new Promise((resolve) => setTimeout(resolve, 20));
   fake.onerror();
 
   const took = await wait;
-  // Sin asentar la espera, el tope la resolvia a los 60 + 1500 ms.
+  // Without settling the wait, the cap resolved it at 60 + 1500 ms.
   assert.ok(took < 500, `an error settled the wait after ${took} ms`);
 });
 
@@ -97,14 +97,14 @@ test('a late worker reply after a degradation does not double-run the wait', asy
     preciseSleep(30).then(() => { runs += 1; }),
   ];
 
-  // El reloj muere con las dos esperas dentro y el tope no las resuelve.
+  // The clock dies with both waits inside and the cap does not resolve them.
   await new Promise((resolve) => setTimeout(resolve, 10));
   fake.onerror();
   await Promise.all(waits);
   const took = Date.now() - started;
   assert.ok(took < 500, `a dead clock kept two waits ${took} ms`);
 
-  // Respuestas tardias del Worker muerto: la espera no puede contar dos veces.
+  // Late replies from the dead Worker: the wait cannot count twice.
   for (const id of ids) fake.onmessage({ data: id });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(runs, 2);

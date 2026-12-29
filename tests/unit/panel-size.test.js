@@ -1,9 +1,9 @@
 'use strict';
 
 /*
- * El panel se estira como una ventana. El tamano se recorta al viewport, y el
- * clamp vive en 85-queue-helpers.js para que el panel de carrera y el garaje
- * compartan los mismos limites sin abrir Chrome.
+ * The panel stretches like a window. The size is clipped to the viewport, and the
+ * clamp lives in 85-queue-helpers.js so the race panel and the garage
+ * share the same limits without opening Chrome.
  *
  *   npm run test:unit
  */

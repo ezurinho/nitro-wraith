@@ -1,10 +1,10 @@
 'use strict';
 
 /*
- * La temporada imprime el rango sin año ("Dec 20 - Jan 10"): el mismo par de
- * meses existe una vez al año, asi que el año se elige por la fecha de hoy.
- * El 5 de enero esa temporada termina ESE enero, no el del año siguiente.
- * Tambien se prueba el margen de dias que deja el ritmo real antes del final.
+ * The season prints the range without a year ("Dec 20 - Jan 10"): the same pair of
+ * months exists once a year, so the year is chosen by today's date.
+ * On January 5 that season ends THAT January, not the next year's.
+ * The day margin that the real pace leaves before the end is also tested.
  *
  *   node tests/unit/season-range.test.js
  */
