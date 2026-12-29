@@ -2,19 +2,16 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.53.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.53.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.54.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.54.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.53.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.53.0)** · 2026-12-28
+**[8.54.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.54.0)** · 2026-12-29
 
-- Account read fix for the live site: `/api/v2/stats/summary` returns `racingStats` rows (`board`, `played`, `typed`, `errs`, `secs`) and `lessonStats` rows (`avgScore`, `avgAcc`, `highestScore`), not the guessed `wpm` and `highestSpeed` keys. New `summaryAccountStats` in `src/24-pace.js` reads the all-time board with the site's own WPM and accuracy formulas and takes the top from the best lesson score; `fetchAccountStats` in `src/30-profile.js` uses it when the old picker finds nothing.
-- Monthly history fix: `/api/v2/stats/data/bymonth` answers `{ logs: [...] }`, so `accountRows` now also looks at `logs` and the lifetime average is read again.
-- Live page read: the profile sidebar (`.pane-userStat`) and the speedometer (`.speedometer-text`) print the number before its label ("135 WPM Avg Speed"). `readPageStats` reads those containers by class, and `statsFromText` reads a number that sits before the label on the same line.
-- Garage account read: the top window now reads the account at boot, so the garage panel and the Health center show the account without waiting for the tab to come back.
-- No race without an account read: the garage queue waits for the read instead of pressing "Race Now", and the race frame goes back to the garage instead of entering a race it cannot type. Before, a failed read opened a race with no keys and ended in a disqualification loop.
-- Tests: `tests/unit/calibration-pace.test.js` adds the live summary rows and the value-before-label page text; `tests/unit/live-edge.test.js` adds the shipped wiring checks.
+- Team league tracker: the Leagues page also ranks teams by team XP, and the site calls `/api/v2/leagues/team/activity` for that table. The Weekly league card now shows a `team` row (`[TAG] #12 of 30 · safe`) when the account is in a team, with the team name, member count, zone and XP gap in its tooltip. `leagueSnapshotFromActivity` reads team rows (`tag`, `name`, `members`) and finds your team by tag; `leagueApplyTeamActivity` saves the team snapshot in its own `autoTyperLeagueTeam` key; `leagueRefresh` reads both tables in one pass; the garage `league` row tooltip names the team place too.
+- Friends race error cards: the live bundle also paints "Race Host Left" and "Invite-Only Race". `raceErrorKind` now names both as `join`, so the race frame and the queue leave through "Go To Your Garage" instead of waiting for the watchdog.
+- Tests: `tests/unit/league-team.test.js` (5 checks: team snapshot and text, tag match and ties, missing and junk reads, own storage key and end time, shipped wiring and version); `tests/unit/live-edge.test.js` adds the two friends race error cards.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -57,9 +54,9 @@ Press Start and leave the tab open. Simple mode shows the context banner, the pa
 - Daily time budget: TUNE Daily budget sets a `min/day` cap of measured race typing (free, 30m, 1h, 1h 30m, 2h); reaching it closes the day like the race and XP caps, and the garage budget row lists the minutes left.
 - Config export/import carries the daily caps, the daily goal and stop at goal; the diagnostic report has a `daily` block with the day's budget and goal.
 - Daily budget card shows a `goal streak` row: the consecutive days that met the daily race goal, the best run and the days met in the saved year (read from the stored day counts; today in progress never breaks it).
-- Weekly league card in LOG: shows your league, place, promotion or demotion zone, XP gap, races to the next rank and week end, with `refresh` and `open` buttons; a `league` row in the garage panel shows your place and zone at a glance.
+- Weekly league card in LOG: shows your league, place, promotion or demotion zone, XP gap, races to the next rank and week end, with `refresh` and `open` buttons; when you are in a team it also shows the team league place and zone (`[TAG] #12 of 30 · safe`), and a `league` row in the garage panel shows your place and zone at a glance.
 - Daily Challenges window: the site bootstrap can hold today's three challenges plus tomorrow's three; only the first three active challenges drive the panel and the accuracy, nitro, sticker, win and session assists, so tomorrow's goals never change today's race.
-- Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies Required" and "Unable to Join Race"; the script takes the game's own exit (garage, login page, or a stop with a notice for cookies) and never presses "Try Again" on a dead race.
+- Race error cards: the live race bundle shows "Connection Lost", "Accuracy Too Low", "Race Is Full", "Invalid Session", "You Are Not Logged In", "Cookies Required", "Unable to Join Race", "Race Host Left" and "Invite-Only Race"; the script takes the game's own exit (garage, login page, or a stop with a notice for cookies) and never presses "Try Again" on a dead race.
 - Daily-challenge nitro rest: auto nitro rests while a pending daily challenge needs races or wins without nitro, and a pending `nitros` challenge is done first; the challenges header says `· no nitro`, and `CONFIG.challenges.nitroRest` turns the rest off.
 - Daily-challenge accuracy assist: while a pending daily challenge asks for races with 96%+ or 98%+ accuracy, the race accuracy goal is raised to that floor; the challenges header says `· acc 98%+`, the card note names the challenge, and `CONFIG.challenges.accuracyAssist` turns it off.
 - Daily-challenge win assist: while a pending daily challenge asks for wins or top-3 finishes, the race target moves to the account ceiling; the challenges header says `· win boost` or `· top 3 boost`, the card note names the challenge and the target, and `CONFIG.challenges.winAssist` turns it off.

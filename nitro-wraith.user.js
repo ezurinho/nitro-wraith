@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.53.0
+// @version      8.54.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.53.0';
+  const VERSION = '8.54.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2052,6 +2052,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     visuals: 'autoTyperVisuals',
     season: 'autoTyperSeason',
     league: 'autoTyperLeague',
+    leagueTeam: 'autoTyperLeagueTeam',
     ntUser: 'persist:nt',
     footMode: 'autoTyperFootMode',
     garageFolded: 'autoTyperGarageFolded',
@@ -3293,6 +3294,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (t.includes('connection lost')) return 'connection';
     if (t.includes('accuracy too low') || t.includes('accuracy is only')) return 'accuracy';
     if (t.includes('race is full')) return 'full';
+    if (t.includes('race host left') || t.includes('invite-only race')) return 'join';
     if (t.includes('invalid session') || t.includes('you are not logged in')) return 'session';
     if (t.includes('cookies required')) return 'cookies';
     if (t.includes('unable to join race')) return 'join';
@@ -23197,6 +23199,8 @@ function dayCurveAt(at = Date.now()) {
       leagueRows: pick('[data-field="leagueRows"]'),
       leaguePlaceRow: pick('[data-field="leaguePlaceRow"]'),
       leaguePlace: pick('[data-field="leaguePlace"]'),
+      leagueTeamRow: pick('[data-field="leagueTeamRow"]'),
+      leagueTeam: pick('[data-field="leagueTeam"]'),
       leagueZoneRow: pick('[data-field="leagueZoneRow"]'),
       leagueZone: pick('[data-field="leagueZone"]'),
       leagueGapRow: pick('[data-field="leagueGapRow"]'),
@@ -25974,8 +25978,15 @@ function dayCurveAt(at = Date.now()) {
       endsAt = Math.round(Number(options.endsAt));
     }
     const list = Array.isArray(activity.standings) ? activity.standings : [];
+    const team = options.team === true;
+    const selfTagRaw = options.selfTag == null ? '' : String(options.selfTag).trim();
     if (!tierValue || !list.length) {
-      return { v: 1, at, joined: false, tier: tierValue, endsAt };
+      const empty = { v: 1, at, joined: false, tier: tierValue, endsAt };
+      if (team) {
+        empty.team = true;
+        empty.tag = selfTagRaw;
+      }
+      return empty;
     }
     const tiers = Array.isArray(options.tiers) && options.tiers.length ? options.tiers : leagueTierList();
     const rules = leagueRules(tierValue, tiers) || {
@@ -25990,6 +26001,7 @@ function dayCurveAt(at = Date.now()) {
     };
     const selfId = options.selfId == null ? '' : String(options.selfId);
     const selfName = options.username ? String(options.username).toLowerCase() : '';
+    const selfTag = selfTagRaw.toLowerCase();
     const rows = list.map((row, index) => {
       const item = row && typeof row === 'object' ? row : {};
       const xp = Math.max(0, Math.round(Number(item.experience) || 0));
@@ -26001,17 +26013,26 @@ function dayCurveAt(at = Date.now()) {
         ? speedGiven
         : (seconds > 0 ? score / seconds : 0);
       const userId = item.userID != null ? item.userID : item.userId;
+      const tag = item.tag != null ? String(item.tag).trim() : '';
+      const name = item.name != null ? String(item.name) : '';
+      const members = Math.max(0, Math.floor(Number(item.members) || 0));
       const isSelf = item.self === true || item.isSelf === true
+        || (selfTag && tag && tag.toLowerCase() === selfTag)
         || (selfId && userId != null && String(userId) === selfId)
         || (selfName && String(item.username || '').toLowerCase() === selfName);
-      return { index, self: Boolean(isSelf), xp, played, speed };
+      return { index, self: Boolean(isSelf), xp, played, speed, tag, name, members };
     }).sort((a, b) => (b.xp - a.xp) || (b.speed - a.speed) || (a.index - b.index));
     const selfIndex = rows.findIndex((row) => row.self);
     if (selfIndex < 0) {
-      return {
+      const empty = {
         v: 1, at, joined: false, tier: tierValue,
         name: rules.label, leagueName: rules.leagueName, endsAt,
       };
+      if (team) {
+        empty.team = true;
+        empty.tag = selfTagRaw;
+      }
+      return empty;
     }
     const self = rows[selfIndex];
     const place = selfIndex + 1;
@@ -26048,7 +26069,7 @@ function dayCurveAt(at = Date.now()) {
         stayPlace = rules.demotionPlace - 1;
       }
     }
-    return {
+    const snap = {
       v: 1,
       at,
       joined: true,
@@ -26073,6 +26094,13 @@ function dayCurveAt(at = Date.now()) {
       racesToStay,
       stayPlace,
     };
+    if (team) {
+      snap.team = true;
+      snap.tag = self.tag || selfTagRaw;
+      snap.teamName = self.name || '';
+      snap.members = self.members || 0;
+    }
+    return snap;
   }
 
   function leaguePlaceText(snap) {
@@ -26107,6 +26135,25 @@ function dayCurveAt(at = Date.now()) {
     if (!gap) return 'even on xp';
     const races = leagueRacesText(snap.racesToPromote);
     return `${leagueXpText(gap)} xp${races ? ` · ${races}` : ''}`;
+  }
+
+  function leagueTeamText(snap) {
+    if (!snap || snap.joined === false) return '';
+    if (!(Math.floor(Number(snap.place) || 0) > 0)) return '';
+    const place = leaguePlaceText(snap);
+    const tag = snap.tag ? `[${snap.tag}] ` : '';
+    return `${tag}${place} · ${leagueZoneText(snap)}`;
+  }
+
+  function leagueTeamTitle(snap) {
+    if (!snap || typeof snap !== 'object') return '';
+    if (snap.joined === false) return 'Team league: race once this week to join a team league.';
+    if (!(Math.floor(Number(snap.place) || 0) > 0)) return 'Team league';
+    const place = leaguePlaceText(snap);
+    const tag = snap.tag ? `[${snap.tag}] ` : '';
+    const name = snap.teamName ? `${tag}${snap.teamName}` : (tag ? tag.trim() : 'Your team');
+    const members = Number(snap.members) > 0 ? ` · ${Math.floor(Number(snap.members))} members` : '';
+    return `${name}: ${place} in ${snap.leagueName || 'the team league'}${members} · ${leagueZoneText(snap)} · ${leagueGapText(snap)}.`;
   }
 
   function leagueEndsText(endsAt, now = Date.now()) {
@@ -26186,44 +26233,62 @@ function dayCurveAt(at = Date.now()) {
     };
   }
 
-  let leagueCacheRaw = null;
-  let leagueCacheSnap = null;
+  const leagueCaches = {
+    user: { raw: null, snap: null },
+    team: { raw: null, snap: null },
+  };
 
-  function leagueRead() {
+  function leagueReadFrom(key, cache) {
     try {
-      const raw = disk.get(KEYS.league, '');
-      if (raw === leagueCacheRaw) return leagueCacheSnap;
-      leagueCacheRaw = raw;
+      const raw = disk.get(key, '');
+      if (raw === cache.raw) return cache.snap;
+      cache.raw = raw;
       if (!raw) {
-        leagueCacheSnap = null;
+        cache.snap = null;
         return null;
       }
       const snap = JSON.parse(raw);
       if (!snap || typeof snap !== 'object' || !Number.isFinite(Number(snap.at))) {
-        leagueCacheSnap = null;
+        cache.snap = null;
         return null;
       }
-      leagueCacheSnap = snap;
+      cache.snap = snap;
       return snap;
     } catch {
-      leagueCacheRaw = null;
-      leagueCacheSnap = null;
+      cache.raw = null;
+      cache.snap = null;
       return null;
     }
   }
 
-  function leagueSaveSnapshot(snap) {
+  function leagueSaveTo(key, cache, snap) {
     if (!snap || typeof snap !== 'object') return null;
-    const previous = leagueRead();
+    const previous = leagueReadFrom(key, cache);
     if (snap.joined !== false && !snap.endsAt && previous && previous.joined !== false
       && Number(previous.tier) === Number(snap.tier) && Number(previous.endsAt) > Date.now()) {
       snap.endsAt = Number(previous.endsAt);
     }
     const text = JSON.stringify(snap);
-    if (!disk.set(KEYS.league, text)) return snap;
-    leagueCacheRaw = text;
-    leagueCacheSnap = snap;
+    if (!disk.set(key, text)) return snap;
+    cache.raw = text;
+    cache.snap = snap;
     return snap;
+  }
+
+  function leagueRead() {
+    return leagueReadFrom(KEYS.league, leagueCaches.user);
+  }
+
+  function leagueReadTeam() {
+    return leagueReadFrom(KEYS.leagueTeam, leagueCaches.team);
+  }
+
+  function leagueSaveSnapshot(snap) {
+    return leagueSaveTo(KEYS.league, leagueCaches.user, snap);
+  }
+
+  function leagueSaveTeamSnapshot(snap) {
+    return leagueSaveTo(KEYS.leagueTeam, leagueCaches.team, snap);
   }
 
   function leagueSiteHost() {
@@ -26248,6 +26313,15 @@ function dayCurveAt(at = Date.now()) {
     try {
       const user = typeof siteUser === 'function' ? siteUser() : null;
       return user && user.username ? String(user.username) : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function leagueSelfTag() {
+    try {
+      const user = typeof siteUser === 'function' ? siteUser() : null;
+      return user && user.tag ? String(user.tag).trim() : '';
     } catch {
       return '';
     }
@@ -26305,9 +26379,77 @@ function dayCurveAt(at = Date.now()) {
     return snap;
   }
 
+  let leagueTeamLogSig = '';
+
+  function leagueApplyTeamActivity(activity, options = {}) {
+    const previous = leagueReadTeam();
+    const at = Number(options.at) > 0 ? Math.round(Number(options.at)) : Date.now();
+    const selfTag = options.selfTag !== undefined ? options.selfTag : leagueSelfTag();
+    const snap = leagueSnapshotFromActivity(activity, {
+      at,
+      team: true,
+      selfTag,
+      tiers: options.tiers || leagueTierList(),
+      fallbackXpPerRace: options.fallbackXpPerRace !== undefined ? options.fallbackXpPerRace : null,
+      endsAt: previous && Number(previous.endsAt) > Date.now() ? previous.endsAt : null,
+    });
+    if (!snap) return null;
+    leagueSaveTeamSnapshot(snap);
+    const sig = snap.joined
+      ? `${snap.tier}:${snap.place}:${snap.zone}:${snap.tag}`
+      : `none:${snap.tier}:${snap.tag}`;
+    if (sig !== leagueTeamLogSig) {
+      leagueTeamLogSig = sig;
+      if (typeof log === 'function') {
+        log(snap.joined
+          ? `Team league: ${snap.tag ? `[${snap.tag}] ` : ''}${snap.leagueName} · #${snap.place} of ${snap.total} · ${leagueZoneText(snap)}.`
+          : 'Team league: not in a team league this week yet.');
+      }
+    }
+    if (typeof schedulePanelRefresh === 'function') schedulePanelRefresh();
+    return snap;
+  }
+
   let leagueFetchPending = false;
   let leagueLastAttemptAt = 0;
   let leagueLastError = '';
+  let leagueTeamLastError = '';
+
+  async function leagueFetchActivity(path) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutMs = Math.max(1000, Number(CONFIG.league && CONFIG.league.timeoutMs) || 8000);
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(path, {
+        method: 'GET',
+        credentials: 'include',
+        headers: accountHeaders(),
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!response || !response.ok) {
+        return { status: response ? response.status : 0, data: null, error: '' };
+      }
+      const body = await response.json();
+      const data = (body && (body.results || body.data)) || body;
+      if (!data || typeof data !== 'object' || !Array.isArray(data.standings)) {
+        return { status: 0, data: null, error: '' };
+      }
+      return { status: response.status, data, error: '' };
+    } catch (error) {
+      return { status: 0, data: null, error: String((error && error.message) || error || 'network') };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function leagueLogReadError(prefix, result, lastError) {
+    let reason = '';
+    if (result.error) reason = result.error;
+    else if (result.status) reason = `HTTP ${result.status}`;
+    if (!reason || lastError === reason) return lastError;
+    if (typeof log === 'function') log(`${prefix} read failed: ${reason}; keeping the last snapshot.`);
+    return reason;
+  }
 
   async function leagueRefresh(force = false) {
     if (!leagueSiteHost() || leagueFetchPending) return null;
@@ -26315,48 +26457,43 @@ function dayCurveAt(at = Date.now()) {
     if (!force && now - leagueLastAttemptAt < 15000) return null;
     leagueFetchPending = true;
     leagueLastAttemptAt = now;
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timeoutMs = Math.max(1000, Number(CONFIG.league && CONFIG.league.timeoutMs) || 8000);
-    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
-      const response = await fetch('/api/v2/leagues/user/activity', {
-        method: 'GET',
-        credentials: 'include',
-        headers: accountHeaders(),
-        signal: controller ? controller.signal : undefined,
-      });
-      if (!response || !response.ok) {
-        const status = response ? response.status : 0;
-        if (leagueLastError !== `HTTP ${status}`) {
-          leagueLastError = `HTTP ${status}`;
-          if (typeof log === 'function') log(`League read failed: HTTP ${status}; keeping the last snapshot.`);
+      const teamTag = leagueSelfTag();
+      const [userResult, teamResult] = await Promise.all([
+        leagueFetchActivity('/api/v2/leagues/user/activity'),
+        teamTag ? leagueFetchActivity('/api/v2/leagues/team/activity') : Promise.resolve(null),
+      ]);
+      let snap = null;
+      if (userResult.data) {
+        leagueLastError = '';
+        snap = leagueApplyActivity(userResult.data, { at: Date.now() });
+      } else {
+        leagueLastError = leagueLogReadError('League', userResult, leagueLastError);
+      }
+      if (teamResult) {
+        if (teamResult.data) {
+          leagueTeamLastError = '';
+          leagueApplyTeamActivity(teamResult.data, { at: Date.now(), selfTag: teamTag });
+        } else {
+          leagueTeamLastError = leagueLogReadError('Team league', teamResult, leagueTeamLastError);
         }
-        return null;
       }
-      const body = await response.json();
-      const data = (body && (body.results || body.data)) || body;
-      if (!data || typeof data !== 'object' || !Array.isArray(data.standings)) return null;
-      leagueLastError = '';
-      return leagueApplyActivity(data, { at: Date.now() });
-    } catch (error) {
-      const reason = String((error && error.message) || error || 'network');
-      if (leagueLastError !== reason) {
-        leagueLastError = reason;
-        if (typeof log === 'function') log(`League read failed: ${reason}; keeping the last snapshot.`);
-      }
-      return null;
+      return snap;
     } finally {
       leagueFetchPending = false;
-      if (timer) clearTimeout(timer);
     }
   }
 
   function leagueMaybeRefresh() {
     if (!leagueSiteHost() || leagueFetchPending) return;
     const now = Date.now();
-    const snap = leagueRead();
     const refreshMs = Math.max(60000, Number(CONFIG.league && CONFIG.league.refreshMs) || 300000);
-    if (snap && now - Number(snap.at || 0) < refreshMs) return;
+    const snap = leagueRead();
+    const teamTag = leagueSelfTag();
+    const teamSnap = teamTag ? leagueReadTeam() : null;
+    const userFresh = snap && now - Number(snap.at || 0) < refreshMs;
+    const teamFresh = !teamTag || (teamSnap && now - Number(teamSnap.at || 0) < refreshMs);
+    if (userFresh && teamFresh) return;
     const retryMs = Math.max(30000, Number(CONFIG.league && CONFIG.league.retryMs) || 120000);
     if (leagueLastAttemptAt && now - leagueLastAttemptAt < retryMs) return;
     leagueRefresh(false);
@@ -26429,6 +26566,15 @@ function dayCurveAt(at = Date.now()) {
     setText(refs.leagueXp, leagueXpText(snap.xp));
     setText(refs.leagueRaces, Number(snap.played) > 0 ? String(Math.floor(Number(snap.played))) : '—');
     setText(refs.leagueEnds, leagueEndsText(snap.endsAt, now));
+    const teamSnap = leagueSelfTag() ? leagueReadTeam() : null;
+    if (refs.leagueTeamRow) {
+      const showTeam = Boolean(teamSnap);
+      refs.leagueTeamRow.style.display = showTeam ? '' : 'none';
+      if (showTeam) {
+        setText(refs.leagueTeam, teamSnap.joined === false ? 'not joined' : (leagueTeamText(teamSnap) || '—'));
+        setTitle(refs.leagueTeamRow, leagueTeamTitle(teamSnap));
+      }
+    }
     const total = Math.floor(Number(snap.total) || 0);
     const promoPlace = Math.floor(Number(snap.promoPlace) || 0);
     const demotePlace = Math.floor(Number(snap.demotePlace) || 0);
@@ -26477,6 +26623,9 @@ function dayCurveAt(at = Date.now()) {
     window.__ntaDebug.leagueSnapshot = (activity, options) => leagueSnapshotFromActivity(activity, options || {});
     window.__ntaDebug.leagueApply = (activity, options) => leagueApplyActivity(activity, options || {});
     window.__ntaDebug.leagueRead = () => leagueRead();
+    window.__ntaDebug.leagueTeamSnapshot = (activity, options) => leagueSnapshotFromActivity(activity, Object.assign({ team: true }, options || {}));
+    window.__ntaDebug.leagueTeamApply = (activity, options) => leagueApplyTeamActivity(activity, options || {});
+    window.__ntaDebug.leagueTeamRead = () => leagueReadTeam();
     window.__ntaDebug.leaguePaint = () => paintLeague();
     window.__ntaDebug.leagueParse = (root, tier) => leagueParsePage(root, tier);
     window.__ntaDebug.leagueRefresh = (force) => leagueRefresh(force);
@@ -29220,6 +29369,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="league-name" data-field="leagueName">League</div>
                   <div class="rows" data-field="leagueRows">
                     <div class="row" data-field="leaguePlaceRow" title="Place in the weekly league"><span>place</span><b data-field="leaguePlace">—</b></div>
+                    <div class="row" data-field="leagueTeamRow" title="Team league place and zone" hidden><span>team</span><b data-field="leagueTeam">—</b></div>
                     <div class="row" data-field="leagueZoneRow" title="Promotion, safe or demotion zone"><span>zone</span><b data-field="leagueZone">—</b></div>
                     <div class="row" data-field="leagueGapRow" title="XP left to the promotion line, or the lead over the first chaser"><span>gap</span><b data-field="leagueGap">—</b></div>
                     <div class="row" title="XP earned this league week"><span>xp</span><b data-field="leagueXp">—</b></div>
@@ -34514,15 +34664,20 @@ function garagePanelHtml(panelTheme) {
       }
 
       // Weekly league row: read from the same snapshot as the League card.
+      if (typeof leagueMaybeRefresh === 'function') leagueMaybeRefresh();
       const league = leagueRead();
+      const leagueTeam = leagueSelfTag() ? leagueReadTeam() : null;
       setHidden(qpanel.leagueRow, !league);
       if (league) {
         setText(qpanel.league, league.joined === false
           ? 'not joined'
           : `${leaguePlaceText(league)} · ${leagueZoneText(league)}`);
+        const teamLine = leagueTeam && leagueTeam.joined !== false
+          ? ` · team ${leagueTeamText(leagueTeam)}`
+          : '';
         setTitle(qpanel.leagueRow, league.joined === false
           ? 'Weekly league: race once this week to join a league.'
-          : `${league.leagueName} · ${leaguePlaceText(league)} · ${leagueXpText(league.xp)} XP · ${leagueGapText(league)} · ${leagueEndsText(league.endsAt, Date.now())}.`);
+          : `${league.leagueName} · ${leaguePlaceText(league)} · ${leagueXpText(league.xp)} XP · ${leagueGapText(league)} · ${leagueEndsText(league.endsAt, Date.now())}${teamLine}.`);
       }
 
       // Which door keeps you quiet and how long it has left. It is the short answer to

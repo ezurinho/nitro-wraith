@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.54.0 — 2026-12-29
+
+- Team league tracker: the Leagues page also ranks teams by team XP, and the site calls `/api/v2/leagues/team/activity` for that table. The Weekly league card now shows a `team` row (`[TAG] #12 of 30 · safe`) when the account is in a team, with the team name, member count, zone and XP gap in its tooltip. `leagueSnapshotFromActivity` reads team rows (`tag`, `name`, `members`) and finds your team by tag; `leagueApplyTeamActivity` saves the team snapshot in its own `autoTyperLeagueTeam` key; `leagueRefresh` reads both tables in one pass; the garage `league` row tooltip names the team place too.
+- Friends race error cards: the live bundle also paints "Race Host Left" and "Invite-Only Race". `raceErrorKind` now names both as `join`, so the race frame and the queue leave through "Go To Your Garage" instead of waiting for the watchdog.
+- Tests: `tests/unit/league-team.test.js` (5 checks: team snapshot and text, tag match and ties, missing and junk reads, own storage key and end time, shipped wiring and version); `tests/unit/live-edge.test.js` adds the two friends race error cards.
+
 ## 8.53.0 — 2026-12-28
 
 - Account read fix for the live site: `/api/v2/stats/summary` returns `racingStats` rows (`board`, `played`, `typed`, `errs`, `secs`) and `lessonStats` rows (`avgScore`, `avgAcc`, `highestScore`), not the guessed `wpm` and `highestSpeed` keys. New `summaryAccountStats` in `src/24-pace.js` reads the all-time board with the site's own WPM and accuracy formulas and takes the top from the best lesson score; `fetchAccountStats` in `src/30-profile.js` uses it when the old picker finds nothing.

@@ -353,6 +353,8 @@
       leagueRows: pick('[data-field="leagueRows"]'),
       leaguePlaceRow: pick('[data-field="leaguePlaceRow"]'),
       leaguePlace: pick('[data-field="leaguePlace"]'),
+      leagueTeamRow: pick('[data-field="leagueTeamRow"]'),
+      leagueTeam: pick('[data-field="leagueTeam"]'),
       leagueZoneRow: pick('[data-field="leagueZoneRow"]'),
       leagueZone: pick('[data-field="leagueZone"]'),
       leagueGapRow: pick('[data-field="leagueGapRow"]'),

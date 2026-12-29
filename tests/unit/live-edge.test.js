@@ -73,6 +73,8 @@ test('raceErrorKind names the live race error cards', () => {
   assert.equal(utils.raceErrorKind('You Are Not Logged In To race with friends you must first log in.'), 'session');
   assert.equal(utils.raceErrorKind('Cookies Required It appears that your browser has cookies disabled.'), 'cookies');
   assert.equal(utils.raceErrorKind('Unable to Join Race Friends races can only contain a single guest-racer.'), 'join');
+  assert.equal(utils.raceErrorKind('Race Host Left The host left the race track before starting the race. If you would like to try joining again, click Race Again below.'), 'join');
+  assert.equal(utils.raceErrorKind('Invite-Only Race The host has set the friends race to Invite-Only mode. You must have an invitation to join.'), 'join');
   assert.equal(utils.raceErrorKind('Problem Loading Game Files A required game file failed to load.'), '');
   assert.equal(utils.raceErrorKind(''), '');
   assert.equal(utils.raceErrorKind(null), '');

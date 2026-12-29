@@ -683,6 +683,7 @@
     if (t.includes('connection lost')) return 'connection';
     if (t.includes('accuracy too low') || t.includes('accuracy is only')) return 'accuracy';
     if (t.includes('race is full')) return 'full';
+    if (t.includes('race host left') || t.includes('invite-only race')) return 'join';
     if (t.includes('invalid session') || t.includes('you are not logged in')) return 'session';
     if (t.includes('cookies required')) return 'cookies';
     if (t.includes('unable to join race')) return 'join';

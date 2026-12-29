@@ -674,6 +674,7 @@
                   <div class="league-name" data-field="leagueName">League</div>
                   <div class="rows" data-field="leagueRows">
                     <div class="row" data-field="leaguePlaceRow" title="Place in the weekly league"><span>place</span><b data-field="leaguePlace">—</b></div>
+                    <div class="row" data-field="leagueTeamRow" title="Team league place and zone" hidden><span>team</span><b data-field="leagueTeam">—</b></div>
                     <div class="row" data-field="leagueZoneRow" title="Promotion, safe or demotion zone"><span>zone</span><b data-field="leagueZone">—</b></div>
                     <div class="row" data-field="leagueGapRow" title="XP left to the promotion line, or the lead over the first chaser"><span>gap</span><b data-field="leagueGap">—</b></div>
                     <div class="row" title="XP earned this league week"><span>xp</span><b data-field="leagueXp">—</b></div>

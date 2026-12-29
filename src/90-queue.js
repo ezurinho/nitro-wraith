@@ -3817,15 +3817,20 @@
       }
 
       // Weekly league row: read from the same snapshot as the League card.
+      if (typeof leagueMaybeRefresh === 'function') leagueMaybeRefresh();
       const league = leagueRead();
+      const leagueTeam = leagueSelfTag() ? leagueReadTeam() : null;
       setHidden(qpanel.leagueRow, !league);
       if (league) {
         setText(qpanel.league, league.joined === false
           ? 'not joined'
           : `${leaguePlaceText(league)} · ${leagueZoneText(league)}`);
+        const teamLine = leagueTeam && leagueTeam.joined !== false
+          ? ` · team ${leagueTeamText(leagueTeam)}`
+          : '';
         setTitle(qpanel.leagueRow, league.joined === false
           ? 'Weekly league: race once this week to join a league.'
-          : `${league.leagueName} · ${leaguePlaceText(league)} · ${leagueXpText(league.xp)} XP · ${leagueGapText(league)} · ${leagueEndsText(league.endsAt, Date.now())}.`);
+          : `${league.leagueName} · ${leaguePlaceText(league)} · ${leagueXpText(league.xp)} XP · ${leagueGapText(league)} · ${leagueEndsText(league.endsAt, Date.now())}${teamLine}.`);
       }
 
       // Which door keeps you quiet and how long it has left. It is the short answer to
