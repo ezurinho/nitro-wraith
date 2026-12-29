@@ -28,20 +28,19 @@
   function leagueTierList() {
     if (leagueTiersCache && Date.now() - leagueTiersCacheAt < 60000) return leagueTiersCache;
     try {
-      if (typeof window !== 'undefined' && typeof window.NTBOOTSTRAP === 'function') {
-        const data = window.NTBOOTSTRAP();
-        const list = data && Array.isArray(data.LEAGUES) ? data.LEAGUES : null;
-        if (list && list.length) {
-          leagueTiersCache = list;
-          leagueTiersCacheAt = Date.now();
-          return list;
-        }
+      // The live bootstrap is a list of [key, value] pairs folded into
+      // `NTGLOBALS`; `bootstrapValue` reads both shapes.
+      const list = bootstrapValue('LEAGUES');
+      if (Array.isArray(list) && list.length) {
+        leagueTiersCache = list;
+        leagueTiersCacheAt = Date.now();
+        return list;
       }
     } catch { /* bootstrap is not on this page */ }
     return leagueTiersCache || LEAGUE_TIERS_DEFAULT;
   }
 
-  function leagueRules(tier, tiers = LEAGUE_TIERS_DEFAULT) {
+  function leagueRules(tier, tiers = leagueTierList()) {
     const value = Math.floor(Number(tier) || 0);
     const list = Array.isArray(tiers) && tiers.length ? tiers : LEAGUE_TIERS_DEFAULT;
     const row = list.find((item) => item && Math.floor(Number(item.tier) || 0) === value);

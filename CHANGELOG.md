@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.56.0 — 2026-12-29
+
+- Live bootstrap shape fix: on the live site `NTBOOTSTRAP()` returns a list of `[key, value]` pairs and the inline script on every page folds that list into `NTGLOBALS`. New `bootstrapObject` and `bootstrapValue` in `src/20-utils.js` read the pair list and the folded object. `seasonBoot` and `leagueTierList` now use them, so the Season card gets the live season name, end date, reward count and level thresholds without opening `/season`, and the league rules come from the live `LEAGUES` table with the built-in table as fallback.
+- Season card: the empty state names the live season ("Xmaxx 2026") before the account XP arrives, and `leagueRules` now defaults to the live tier list. The Mystery Box car name reads the same helper (`bootstrapValue('CARS')`).
+- Tests: `tests/unit/bootstrap-shape.test.js` (7 checks: pair-list fold, `NTGLOBALS` and pair-list reads, season bootstrap, league tier list, shipped wiring); the live harness now mocks `NTBOOTSTRAP` with the live pair-list shape and checks the live season name on the empty card plus the live reward count and levels on the page parser.
+
 ## 8.55.0 — 2026-12-29
 
 - League page fallback: the live `/leagues` page draws a Personal table and a Team table with the same row markup. `leagueParsePage` now reads team rows (`.leagues--standings--team` with `[TAG]` and the team name, plus members, races and XP) and returns a team activity; `leagueTierFromLabel` and `leagueTierFromPage` take the tier from the page header, including the tournament round. New `leagueApplyPageActivity` sends team rows to `autoTyperLeagueTeam` and player rows to `autoTyperLeague`, so a page read never replaces the other snapshot.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.55.0
+// @version      8.56.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.55.0';
+  const VERSION = '8.56.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -3340,6 +3340,49 @@ All of this only aims at believable statistics. It is your call and your risk.
     return total > 0
       ? `${list.length} gifts ($${total.toLocaleString('en-US')})`
       : `${list.length} gifts`;
+  }
+
+  // The live page bootstrap (`NTBOOTSTRAP()`) returns a list of [key, value]
+  // pairs, and the inline script on every page folds that list into
+  // `NTGLOBALS`. `bootstrapObject` turns the pair list into a plain object; a
+  // plain object is returned as is (older page shapes and tests), and junk
+  // gives null.
+  function bootstrapObject(data) {
+    if (!data) return null;
+    if (Array.isArray(data)) {
+      const out = {};
+      for (const pair of data) {
+        if (!Array.isArray(pair) || pair.length < 2) continue;
+        const key = String(pair[0] == null ? '' : pair[0]).trim();
+        if (!key) continue;
+        out[key] = pair[1];
+      }
+      return out;
+    }
+    return typeof data === 'object' ? data : null;
+  }
+
+  // One bootstrap value for this page. `NTGLOBALS` is read first because the
+  // page already folded the pairs there; `NTBOOTSTRAP()` is the fallback when
+  // the fold is missing or the key is not in it.
+  function bootstrapValue(key, win) {
+    const name = String(key == null ? '' : key).trim();
+    if (!name) return undefined;
+    const scope = win || (typeof window !== 'undefined' ? window : null);
+    if (!scope) return undefined;
+    try {
+      const folded = scope.NTGLOBALS;
+      if (folded && typeof folded === 'object' && folded[name] !== undefined && folded[name] !== null) {
+        return folded[name];
+      }
+    } catch { /* cross-origin or blocked */ }
+    try {
+      if (typeof scope.NTBOOTSTRAP === 'function') {
+        const data = bootstrapObject(scope.NTBOOTSTRAP());
+        if (data && data[name] !== undefined && data[name] !== null) return data[name];
+      }
+    } catch { /* bootstrap is not on this page */ }
+    return undefined;
   }
 
   // Race progress as a percentage, already bounded: the React index can advance
@@ -19284,7 +19327,7 @@ function dayCurveAt(at = Date.now()) {
   };
 
   /* --------------------------------------------------------------------------
-   * Daily Challenges: progreso real
+   * Daily Challenges: real progress
    * ------------------------------------------------------------------------ */
   let chCache = [];
   let chAllCache = [];
@@ -24601,23 +24644,32 @@ function dayCurveAt(at = Date.now()) {
 
   // The level config and the active season already come in the bootstrap of
   // any Nitro Type page. The race framework also has it,
-  // so there is no need to open /season to know the thresholds.
+  // so there is no need to open /season to know the thresholds. The live
+  // bootstrap is a list of [key, value] pairs folded into `NTGLOBALS`;
+  // `bootstrapValue` reads both shapes.
   function seasonBoot() {
     try {
-      if (typeof window.NTBOOTSTRAP !== 'function') return {};
-      const data = window.NTBOOTSTRAP();
-      if (!data || typeof data !== 'object') return {};
-      const list = Array.isArray(data.ACTIVE_SEASONS) ? data.ACTIVE_SEASONS : [];
+      const list = bootstrapValue('ACTIVE_SEASONS');
+      const seasons = Array.isArray(list) ? list : [];
       const now = Date.now() / 1000;
-      const active = list.find((item) => item
-        && Number(item.startStamp) <= now && Number(item.endStamp) > now) || list[0] || null;
+      const active = seasons.find((item) => item
+        && Number(item.startStamp) <= now && Number(item.endStamp) > now) || seasons[0] || null;
+      const levels = bootstrapValue('SEASON_LEVELS');
       return {
         active,
-        levels: data.SEASON_LEVELS && typeof data.SEASON_LEVELS === 'object' ? data.SEASON_LEVELS : null,
+        levels: levels && typeof levels === 'object' ? levels : null,
       };
     } catch {
       return {};
     }
+  }
+
+  // The live season name is known before the account XP arrives, so the empty
+  // card already names the season instead of a generic "Season".
+  function seasonLiveName() {
+    const boot = seasonBoot();
+    const active = boot && boot.active;
+    return active && active.name ? String(active.name) : '';
   }
 
   // XP of the threshold of a level. With the actual config: 1=0, 2=10k, 3=20k, 4=30k,
@@ -24908,13 +24960,14 @@ function dayCurveAt(at = Date.now()) {
   function paintSeason(force = false) {
     if (!panel.refs || !panel.refs.seasonName) return;
     const snap = seasonRead();
+    const liveName = snap ? '' : seasonLiveName();
     // A cheap signature avoids calculating pace and reading history on every panel
     // tick. With equal data it is enough to refresh every 15 s (the daily rate does
     // not change from tick to tick); if new XP arrives, `snap.at` changes and the
     // card is repainted immediately.
     const baseSig = snap
       ? `${snap.at}|${snap.tier}|${snap.nextTier}|${snap.progress}|${snap.xp}|${snap.nextXp}|${snap.endsAt}`
-      : 'empty';
+      : `empty|${liveName}`;
     const now = Date.now();
     if (!force && panel.seasonBaseSig === baseSig && now - seasonPaintAt < 15000) return;
     panel.seasonBaseSig = baseSig;
@@ -24928,7 +24981,7 @@ function dayCurveAt(at = Date.now()) {
     const racesLeft = leftToNext !== null && perRace ? Math.ceil(leftToNext / perRace) : null;
     const sig = snap
       ? `${snap.at}|${snap.tier}|${snap.nextTier}|${snap.progress}|${snap.xp}|${snap.nextXp}|${snap.endsAt}|${pace ? `${pace.status}:${pace.perDay}` : '-'}|${racesLeft}`
-      : 'empty';
+      : `empty|${liveName}`;
     if (panel.seasonSig === sig) return;
     panel.seasonSig = sig;
 
@@ -24941,7 +24994,7 @@ function dayCurveAt(at = Date.now()) {
     if (panel.refs.seasonCard) panel.refs.seasonCard.classList.toggle('is-empty', empty);
     if (empty) {
       setText(panel.refs.seasonTag, 'no snapshot');
-      setText(panel.refs.seasonName, 'Season');
+      setText(panel.refs.seasonName, liveName || 'Season');
       setText(panel.refs.seasonTier, '—');
       setText(panel.refs.seasonXp, '—');
       setText(panel.refs.seasonNext, '—');
@@ -25922,20 +25975,19 @@ function dayCurveAt(at = Date.now()) {
   function leagueTierList() {
     if (leagueTiersCache && Date.now() - leagueTiersCacheAt < 60000) return leagueTiersCache;
     try {
-      if (typeof window !== 'undefined' && typeof window.NTBOOTSTRAP === 'function') {
-        const data = window.NTBOOTSTRAP();
-        const list = data && Array.isArray(data.LEAGUES) ? data.LEAGUES : null;
-        if (list && list.length) {
-          leagueTiersCache = list;
-          leagueTiersCacheAt = Date.now();
-          return list;
-        }
+      // The live bootstrap is a list of [key, value] pairs folded into
+      // `NTGLOBALS`; `bootstrapValue` reads both shapes.
+      const list = bootstrapValue('LEAGUES');
+      if (Array.isArray(list) && list.length) {
+        leagueTiersCache = list;
+        leagueTiersCacheAt = Date.now();
+        return list;
       }
     } catch { /* bootstrap is not on this page */ }
     return leagueTiersCache || LEAGUE_TIERS_DEFAULT;
   }
 
-  function leagueRules(tier, tiers = LEAGUE_TIERS_DEFAULT) {
+  function leagueRules(tier, tiers = leagueTierList()) {
     const value = Math.floor(Number(tier) || 0);
     const list = Array.isArray(tiers) && tiers.length ? tiers : LEAGUE_TIERS_DEFAULT;
     const row = list.find((item) => item && Math.floor(Number(item.tier) || 0) === value);
@@ -33323,7 +33375,7 @@ function garagePanelHtml(panelTheme) {
           const next = boxWaitFromNext(rawNext, CONFIG.mysteryBox.retryAfterMs);
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
-          const entry = boxRecord(boxRewardText(data, boxCarName(data && data.value, (window.NTGLOBALS && window.NTGLOBALS.CARS) || [])));
+          const entry = boxRecord(boxRewardText(data, boxCarName(data && data.value, bootstrapValue('CARS') || [])));
           claimTrace('api claimed', entry.text);
           boxAttempt({
             via: 'api', status, reward: true, next: rawNext,

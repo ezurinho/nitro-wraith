@@ -2589,8 +2589,21 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
 
   // Season tracker: The parser reads the active card and React props. The
   // bank puts a fake fiber on it to test the exact XP without an account.
+  // The live page bootstrap is a list of [key, value] pairs (the inline
+  // script folds it into NTGLOBALS), so the mock uses that exact shape.
   const seasonParsed = await cdp.evaluate(`(() => {
     const w = document.querySelector('iframe').contentWindow;
+    w.NTBOOTSTRAP = () => [
+      ['ACTIVE_SEASONS', [{
+        seasonID: 73, name: 'Spirit Racers', startStamp: 1,
+        endStamp: Math.floor(Date.now() / 1000) + 20 * 86400, totalRewards: 40,
+      }]],
+      ['SEASON_LEVELS', {
+        startingLevels: 3, experiencePerStartingLevel: 10000,
+        experiencePerAchievementLevel: 20000, experiencePerExtraLevels: 40000,
+        extraLevelReward: 123456,
+      }],
+    ];
     const box = w.document.createElement('div');
     box.innerHTML = '<h1>Spirit Racers</h1>'
       + '<a class="seasonTeaser">Oct 18 - Nov 29</a>'
@@ -2613,7 +2626,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
       && seasonParsed.tier === 6 && seasonParsed.nextTier === 7
       && seasonParsed.progress === 34
       && seasonParsed.xp === 76701 && seasonParsed.nextXp === 90000
-      && seasonParsed.seasonID === 73 && seasonParsed.endsText === 'Nov 29',
+      && seasonParsed.seasonID === 73 && seasonParsed.endsText === 'Nov 29'
+      && seasonParsed.totalRewards === 40
+      && seasonParsed.levels && seasonParsed.levels.extraLevelReward === 123456,
     seasonParsed);
 
   const seasonCard = await cdp.evaluate(`(() => {
@@ -2652,12 +2667,14 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;
     return {
       tag: s.querySelector('[data-field="seasonTag"]').textContent,
+      name: s.querySelector('[data-field="seasonName"]').textContent,
       note: s.querySelector('[data-field="seasonNote"]').textContent,
       fill: s.querySelector('[data-field="seasonFill"]').style.transform,
     };
   })()`);
-  check('season card waits for account XP when there is no snapshot',
+  check('season card waits for account XP and names the live season',
     seasonEmpty.tag === 'no snapshot' && /account xp/i.test(seasonEmpty.note)
+      && seasonEmpty.name === 'Spirit Racers'
       && seasonEmpty.fill === 'scaleX(0)', seasonEmpty);
 
   // Without opening /season: the XP persisted by the game and the bootstrap are enough
@@ -2668,17 +2685,6 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
     w.localStorage.setItem('persist:nt', JSON.stringify({
       user: JSON.stringify({ experience: 76701, playerExperience: 82423 }),
     }));
-    w.NTBOOTSTRAP = () => ({
-      ACTIVE_SEASONS: [{
-        seasonID: 73, name: 'Spirit Racers', startStamp: 1,
-        endStamp: Math.floor(Date.now() / 1000) + 20 * 86400, totalRewards: 35,
-      }],
-      SEASON_LEVELS: {
-        startingLevels: 3, experiencePerStartingLevel: 10000,
-        experiencePerAchievementLevel: 20000, experiencePerExtraLevels: 40000,
-        extraLevelReward: 100000,
-      },
-    });
     const snap = w.__ntaDebug.seasonRefresh(true);
     w.__ntaDebug.paintSeason();
     const s = w.document.getElementById('nt-autotyper-panel').shadowRoot;

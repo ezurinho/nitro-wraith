@@ -2310,7 +2310,7 @@
           const next = boxWaitFromNext(rawNext, CONFIG.mysteryBox.retryAfterMs);
           boxSchedule(next.wait);
           todayBump({ boxes: 1 });
-          const entry = boxRecord(boxRewardText(data, boxCarName(data && data.value, (window.NTGLOBALS && window.NTGLOBALS.CARS) || [])));
+          const entry = boxRecord(boxRewardText(data, boxCarName(data && data.value, bootstrapValue('CARS') || [])));
           claimTrace('api claimed', entry.text);
           boxAttempt({
             via: 'api', status, reward: true, next: rawNext,

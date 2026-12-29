@@ -1,5 +1,5 @@
   /* --------------------------------------------------------------------------
-   * Daily Challenges: progreso real
+   * Daily Challenges: real progress
    * ------------------------------------------------------------------------ */
   let chCache = [];
   let chAllCache = [];

@@ -731,6 +731,49 @@
       : `${list.length} gifts`;
   }
 
+  // The live page bootstrap (`NTBOOTSTRAP()`) returns a list of [key, value]
+  // pairs, and the inline script on every page folds that list into
+  // `NTGLOBALS`. `bootstrapObject` turns the pair list into a plain object; a
+  // plain object is returned as is (older page shapes and tests), and junk
+  // gives null.
+  function bootstrapObject(data) {
+    if (!data) return null;
+    if (Array.isArray(data)) {
+      const out = {};
+      for (const pair of data) {
+        if (!Array.isArray(pair) || pair.length < 2) continue;
+        const key = String(pair[0] == null ? '' : pair[0]).trim();
+        if (!key) continue;
+        out[key] = pair[1];
+      }
+      return out;
+    }
+    return typeof data === 'object' ? data : null;
+  }
+
+  // One bootstrap value for this page. `NTGLOBALS` is read first because the
+  // page already folded the pairs there; `NTBOOTSTRAP()` is the fallback when
+  // the fold is missing or the key is not in it.
+  function bootstrapValue(key, win) {
+    const name = String(key == null ? '' : key).trim();
+    if (!name) return undefined;
+    const scope = win || (typeof window !== 'undefined' ? window : null);
+    if (!scope) return undefined;
+    try {
+      const folded = scope.NTGLOBALS;
+      if (folded && typeof folded === 'object' && folded[name] !== undefined && folded[name] !== null) {
+        return folded[name];
+      }
+    } catch { /* cross-origin or blocked */ }
+    try {
+      if (typeof scope.NTBOOTSTRAP === 'function') {
+        const data = bootstrapObject(scope.NTBOOTSTRAP());
+        if (data && data[name] !== undefined && data[name] !== null) return data[name];
+      }
+    } catch { /* bootstrap is not on this page */ }
+    return undefined;
+  }
+
   // Race progress as a percentage, already bounded: the React index can advance
   // a tick at the end and would paint a 101% bar.
   function progressPct(pos, total) {
