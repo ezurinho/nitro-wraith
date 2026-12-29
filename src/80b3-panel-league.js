@@ -266,13 +266,23 @@
 
   function leagueTeamTitle(snap) {
     if (!snap || typeof snap !== 'object') return '';
-    if (snap.joined === false) return 'Team league: race once this week to join a team league.';
+    if (snap.joined === false) return 'Team league: your team is not on the board yet this week. Race once to put it there.';
     if (!(Math.floor(Number(snap.place) || 0) > 0)) return 'Team league';
     const place = leaguePlaceText(snap);
     const tag = snap.tag ? `[${snap.tag}] ` : '';
     const name = snap.teamName ? `${tag}${snap.teamName}` : (tag ? tag.trim() : 'Your team');
     const members = Number(snap.members) > 0 ? ` · ${Math.floor(Number(snap.members))} members` : '';
     return `${name}: ${place} in ${snap.leagueName || 'the team league'}${members} · ${leagueZoneText(snap)} · ${leagueGapText(snap)}.`;
+  }
+
+  // A saved team snapshot belongs to the tag that was on the account when it
+  // was read. After a team change the old row must stay hidden until the next
+  // team read answers for the new tag.
+  function leagueTeamMatches(snap, tag) {
+    if (!snap || typeof snap !== 'object') return false;
+    const wanted = String(tag == null ? '' : tag).trim().toLowerCase();
+    const saved = String(snap.tag == null ? '' : snap.tag).trim().toLowerCase();
+    return Boolean(wanted) && Boolean(saved) && saved === wanted;
   }
 
   function leagueEndsText(endsAt, now = Date.now()) {
@@ -314,39 +324,128 @@
     return alerts;
   }
 
+  // The live /leagues header prints the league name of the table on screen
+  // ("Rookie League", or "Legend League" plus a round name for the final
+  // tiers). The team table has its own tier, so the header wins over the
+  // personal tier when it names a known league.
+  function leagueTierFromLabel(name, round = '', tiers = null) {
+    const raw = String(name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const wanted = raw.replace(/\s+league$/, '');
+    if (!wanted) return 0;
+    const roundText = String(round || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const list = Array.isArray(tiers) && tiers.length ? tiers : leagueTierList();
+    if (roundText) {
+      const roundRow = list.find((row) => row && String(row.tournamentName || '').trim().toLowerCase() === roundText);
+      if (roundRow) return Math.max(0, Math.floor(Number(roundRow.tier) || 0));
+    }
+    const plain = list.find((row) => row && !row.tournamentName
+      && String(row.name || '').trim().toLowerCase() === wanted);
+    if (plain) return Math.max(0, Math.floor(Number(plain.tier) || 0));
+    const named = list.find((row) => row && String(row.name || '').trim().toLowerCase() === wanted);
+    return named ? Math.max(0, Math.floor(Number(named.tier) || 0)) : 0;
+  }
+
+  function leagueTierFromPage(root, fallback = 0) {
+    const base = Math.max(0, Math.floor(Number(fallback) || 0));
+    if (!root || typeof root.querySelector !== 'function') return base;
+    try {
+      let nameEl = root.querySelector('.leagues--overview--name');
+      let roundEl = root.querySelector('.leagues--overview--round-name');
+      if (!nameEl) {
+        nameEl = root.querySelector('.leagues--tournament--details h2');
+        roundEl = root.querySelector('.leagues--tournament--details h1');
+      }
+      const found = leagueTierFromLabel(nameEl && nameEl.textContent, roundEl && roundEl.textContent);
+      return found || base;
+    } catch {
+      return base;
+    }
+  }
+
+  function leagueCellNumber(row, selector) {
+    let cell = null;
+    try { cell = row.querySelector(selector); } catch { cell = null; }
+    if (!cell) return null;
+    const text = String(cell.textContent || '').replace(/,/g, '').trim();
+    if (!text) return null;
+    const value = Number(text);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  function leagueTeamCell(row) {
+    let cell = null;
+    try { cell = row.querySelector('.leagues--standings--team'); } catch { cell = null; }
+    if (!cell) return null;
+    const raw = String(cell.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!raw) return { tag: '', name: '' };
+    const match = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
+    if (match) return { tag: match[1].trim(), name: match[2].trim() };
+    return { tag: '', name: raw };
+  }
+
+  function leagueRowSelf(row) {
+    try {
+      return Boolean(row.classList && row.classList.contains && row.classList.contains('is-self'));
+    } catch {
+      return false;
+    }
+  }
+
   // Reads the standings table on /leagues as a fallback when the API call
-  // fails. The page splits rows into promote, keep and drop tables; the XP
-  // and speed cells are enough to rebuild the same order.
+  // fails. Both tables use the same row markup: player rows have place, racer,
+  // speed, races and XP cells; team rows have place, team, members, races and
+  // XP cells. The team cell holds two lines, "[TAG]" and the team name.
   function leagueParsePage(root, tier = 0) {
     const scope = root && typeof root.querySelectorAll === 'function' ? root : null;
     if (!scope) return null;
     let rows = [];
     try { rows = Array.from(scope.querySelectorAll('tr.table-row')); } catch { rows = []; }
-    const standings = [];
+    const teamRows = [];
+    const playerRows = [];
     for (const row of rows) {
       if (!row || typeof row.querySelector !== 'function') continue;
-      const xpCell = row.querySelector('.leagues--standings--experience');
-      if (!xpCell) continue;
-      const xp = Number(String(xpCell.textContent || '').replace(/,/g, '').trim());
-      if (!Number.isFinite(xp)) continue;
-      const playedCell = row.querySelector('.leagues--standings--played');
-      const speedCell = row.querySelector('.leagues--standings--speed');
-      const played = playedCell ? Number(String(playedCell.textContent || '').replace(/,/g, '').trim()) : 0;
-      const speed = speedCell ? Number(String(speedCell.textContent || '').replace(/,/g, '').trim()) : 0;
-      let self = false;
-      try {
-        self = Boolean(row.classList && row.classList.contains && row.classList.contains('is-self'));
-      } catch { self = false; }
+      let teamCell = null;
+      try { teamCell = row.querySelector('.leagues--standings--team'); } catch { teamCell = null; }
+      if (teamCell) teamRows.push(row);
+      else playerRows.push(row);
+    }
+    const pageTier = leagueTierFromPage(scope, tier);
+    if (teamRows.length) {
+      const standings = [];
+      for (const row of teamRows) {
+        const xp = leagueCellNumber(row, '.leagues--standings--experience');
+        if (xp === null) continue;
+        const played = leagueCellNumber(row, '.leagues--standings--played');
+        const members = leagueCellNumber(row, '.leagues--standings--members');
+        const team = leagueTeamCell(row);
+        standings.push({
+          tag: team.tag,
+          name: team.name,
+          members: members !== null ? Math.max(0, Math.floor(members)) : 0,
+          played: played !== null ? Math.max(0, Math.floor(played)) : 0,
+          experience: Math.max(0, Math.round(xp)),
+          self: leagueRowSelf(row),
+        });
+      }
+      if (!standings.length) return null;
+      return { team: true, tier: pageTier, endStamp: 0, standings };
+    }
+    const standings = [];
+    for (const row of playerRows) {
+      const xp = leagueCellNumber(row, '.leagues--standings--experience');
+      if (xp === null) continue;
+      const played = leagueCellNumber(row, '.leagues--standings--played');
+      const speed = leagueCellNumber(row, '.leagues--standings--speed');
       standings.push({
         experience: Math.max(0, Math.round(xp)),
-        played: Number.isFinite(played) ? Math.max(0, Math.floor(played)) : 0,
-        speed: Number.isFinite(speed) ? Math.max(0, speed) : 0,
-        self,
+        played: played !== null ? Math.max(0, Math.floor(played)) : 0,
+        speed: speed !== null ? Math.max(0, speed) : 0,
+        self: leagueRowSelf(row),
       });
     }
     if (!standings.length) return null;
     return {
-      tier: Math.max(0, Math.floor(Number(tier) || 0)),
+      tier: pageTier,
       endStamp: 0,
       standings,
     };
@@ -529,6 +628,16 @@
     return snap;
   }
 
+  // A page read comes from the player table or the team table. The team rows
+  // go to the team snapshot and the player rows go to the player snapshot, so
+  // one table never replaces the other.
+  function leagueApplyPageActivity(activity, options = {}) {
+    if (!activity || typeof activity !== 'object') return null;
+    if (!(Number(activity.tier) > 0)) return null;
+    if (activity.team === true) return leagueApplyTeamActivity(activity, options);
+    return leagueApplyActivity(activity, options);
+  }
+
   let leagueFetchPending = false;
   let leagueLastAttemptAt = 0;
   let leagueLastError = '';
@@ -609,7 +718,8 @@
     const refreshMs = Math.max(60000, Number(CONFIG.league && CONFIG.league.refreshMs) || 300000);
     const snap = leagueRead();
     const teamTag = leagueSelfTag();
-    const teamSnap = teamTag ? leagueReadTeam() : null;
+    const storedTeam = teamTag ? leagueReadTeam() : null;
+    const teamSnap = leagueTeamMatches(storedTeam, teamTag) ? storedTeam : null;
     const userFresh = snap && now - Number(snap.at || 0) < refreshMs;
     const teamFresh = !teamTag || (teamSnap && now - Number(teamSnap.at || 0) < refreshMs);
     if (userFresh && teamFresh) return;
@@ -618,40 +728,78 @@
     leagueRefresh(false);
   }
 
-  let leagueCaptureRunning = false;
+  function leagueOnLeaguesPage() {
+    try {
+      return /^\/leagues(\/|$)/.test(location.pathname);
+    } catch {
+      return false;
+    }
+  }
 
-  function leagueCapturePage() {
-    if (leagueCaptureRunning) return;
-    leagueCaptureRunning = true;
-    let tries = 0;
-    const take = () => {
-      const activity = leagueParsePage(document, leagueTierFromUser());
-      if (!activity || !activity.tier) return false;
-      return Boolean(leagueApplyActivity(activity, { at: Date.now() }));
-    };
-    if (take()) {
-      leagueCaptureRunning = false;
+  let leagueCaptureRunning = false;
+  let leagueCaptureTimer = null;
+  let leagueCaptureSig = '';
+
+  function leagueCaptureSignature(activity) {
+    if (!activity || !Array.isArray(activity.standings)) return '';
+    const kind = activity.team === true ? 'team' : 'user';
+    const rows = activity.standings.map((row) => {
+      if (!row) return '';
+      if (kind === 'team') {
+        return [
+          row.tag || '', row.name || '', row.members || 0,
+          row.played || 0, row.experience || 0, row.self ? 1 : 0,
+        ].join('|');
+      }
+      return [row.experience || 0, row.played || 0, row.speed || 0, row.self ? 1 : 0].join('|');
+    }).join(';');
+    return `${kind}|${Math.max(0, Math.floor(Number(activity.tier) || 0))}|${rows}`;
+  }
+
+  function leagueStopCapture() {
+    if (leagueCaptureTimer) {
+      clearInterval(leagueCaptureTimer);
+      leagueCaptureTimer = null;
+    }
+    leagueCaptureRunning = false;
+    leagueCaptureSig = '';
+  }
+
+  function leagueCaptureTick() {
+    if (!leagueOnLeaguesPage()) {
+      leagueStopCapture();
       return;
     }
-    const timer = setInterval(() => {
-      tries += 1;
-      if (take() || tries >= 20) {
-        clearInterval(timer);
-        leagueCaptureRunning = false;
-      }
-    }, 500);
-    setTimeout(() => {
-      clearInterval(timer);
-      leagueCaptureRunning = false;
-    }, 12000);
+    const activity = leagueParsePage(document, leagueTierFromUser());
+    if (!activity || !activity.tier) return;
+    const sig = leagueCaptureSignature(activity);
+    if (sig === leagueCaptureSig) return;
+    if (leagueApplyPageActivity(activity, { at: Date.now() })) leagueCaptureSig = sig;
+  }
+
+  // While the /leagues page is open the visible table is read once a second.
+  // The page has a Personal / Team switch that swaps the table in place, so
+  // the reader keeps watching after the first table and stops on leaving.
+  function leagueCapturePage() {
+    if (!leagueSiteHost() || !leagueOnLeaguesPage()) return;
+    if (leagueCaptureRunning) return;
+    leagueCaptureRunning = true;
+    leagueCaptureSig = '';
+    leagueCaptureTick();
+    if (!leagueCaptureRunning) return;
+    leagueCaptureTimer = setInterval(leagueCaptureTick, 1000);
+  }
+
+  function leagueOnRoute() {
+    if (!leagueSiteHost()) return;
+    if (leagueOnLeaguesPage()) leagueCapturePage();
+    else leagueStopCapture();
   }
 
   function leagueBoot() {
     if (!leagueSiteHost()) return;
     leagueRefresh(true);
-    try {
-      if (/^\/leagues(\/|$)/.test(location.pathname)) leagueCapturePage();
-    } catch { /* no path on this page */ }
+    leagueOnRoute();
   }
 
   function paintLeague() {
@@ -685,12 +833,14 @@
     setText(refs.leagueXp, leagueXpText(snap.xp));
     setText(refs.leagueRaces, Number(snap.played) > 0 ? String(Math.floor(Number(snap.played))) : '—');
     setText(refs.leagueEnds, leagueEndsText(snap.endsAt, now));
-    const teamSnap = leagueSelfTag() ? leagueReadTeam() : null;
+    const teamTag = leagueSelfTag();
+    const storedTeam = teamTag ? leagueReadTeam() : null;
+    const teamSnap = leagueTeamMatches(storedTeam, teamTag) ? storedTeam : null;
     if (refs.leagueTeamRow) {
       const showTeam = Boolean(teamSnap);
       refs.leagueTeamRow.style.display = showTeam ? '' : 'none';
       if (showTeam) {
-        setText(refs.leagueTeam, teamSnap.joined === false ? 'not joined' : (leagueTeamText(teamSnap) || '—'));
+        setText(refs.leagueTeam, teamSnap.joined === false ? 'unranked' : (leagueTeamText(teamSnap) || '—'));
         setTitle(refs.leagueTeamRow, leagueTeamTitle(teamSnap));
       }
     }
@@ -745,7 +895,10 @@
     window.__ntaDebug.leagueTeamSnapshot = (activity, options) => leagueSnapshotFromActivity(activity, Object.assign({ team: true }, options || {}));
     window.__ntaDebug.leagueTeamApply = (activity, options) => leagueApplyTeamActivity(activity, options || {});
     window.__ntaDebug.leagueTeamRead = () => leagueReadTeam();
+    window.__ntaDebug.leagueTeamMatches = (snap, tag) => leagueTeamMatches(snap, tag);
+    window.__ntaDebug.leagueApplyPage = (activity, options) => leagueApplyPageActivity(activity, options || {});
     window.__ntaDebug.leaguePaint = () => paintLeague();
     window.__ntaDebug.leagueParse = (root, tier) => leagueParsePage(root, tier);
+    window.__ntaDebug.leagueOnRoute = () => leagueOnRoute();
     window.__ntaDebug.leagueRefresh = (force) => leagueRefresh(force);
   } catch { /* no window in unit tests */ }

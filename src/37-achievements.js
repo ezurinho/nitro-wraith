@@ -33,13 +33,25 @@
   }
 
   // A reward is a claim when the site marks the row "Claimed"/"Collected"/"Completed"
-  // or a disabled button; an achievement still in progress ("Locked", a
-  // progress bar below 100%, no button) is never claimed.
+  // or a disabled button; an achievement still in progress ("Locked", "In progress",
+  // no button) is never claimed. Words like "still" or "progress" inside a
+  // description are not a state, so they are not read as one.
   function achievementStateFromText(text) {
     const t = String(text || '').toLowerCase();
     if (/claimed|collected|already claimed|completed\b/.test(t)) return 'claimed';
-    if (/locked|not earned|in progress|progress|still/i.test(t)) return 'locked';
+    if (/locked|not earned|in progress/i.test(t)) return 'locked';
     return 'ready';
+  }
+
+  // The live card carries its state as classes: is-claimable when a reward is
+  // ready, is-complete when it was claimed, is-claimable-noGold when Gold is
+  // needed. The class wins over the card text, which can hold any description.
+  function achievementsClassState(className) {
+    const cls = String(className || '');
+    if (/(?:^|\s)is-claimable-no-?gold(?:\s|$)/i.test(cls)) return 'locked';
+    if (/(?:^|\s)(?:is-complete|is-claimed)(?:\s|$)/i.test(cls)) return 'claimed';
+    if (/(?:^|\s)is-claimable(?:\s|$)/i.test(cls)) return 'ready';
+    return '';
   }
 
   // Nitro Gold rows never carry a real claim: the site prints "Requires Nitro
@@ -131,14 +143,15 @@
       const button = achievementsClaimButton(node);
       const label = normalize((button && button.textContent || '')).trim();
       const cls = String(node.className || '');
-      // The live page marks a Gold row with the `is-claimable-noGold` class and
-      // a claimed card with `is-complete`; neither has a data attribute.
-      const gold = achievementsGoldLocked(text) || /(?:^|\s)is-claimable-no-?gold(?:\s|$)/i.test(cls);
+      // The live page marks a Gold row with the `is-claimable-noGold` class, a
+      // claimed card with `is-complete` and a ready card with `is-claimable`;
+      // none of them has a data attribute.
+      const clsState = achievementsClassState(cls);
+      const gold = achievementsGoldLocked(text) || clsState === 'locked';
       const disabled = Boolean(cls && /locked|disabled|is-complete|is-claimed|claimed/i.test(cls));
-      let state = gold ? 'locked' : achievementStateFromText(`${text} ${label} ${cls}`);
-      if (!gold && /(?:^|\s)(?:is-complete|is-claimed)(?:\s|$)/i.test(cls)) state = 'claimed';
+      let state = gold ? 'locked' : (clsState || achievementStateFromText(`${text} ${label}`));
       if (disabled && state === 'ready') state = /claim/i.test(label) ? 'claimed' : 'locked';
-      if (!gold && !/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|progress/i.test(text)) state = 'locked';
+      if (!gold && !/claim|collect|open|reward/i.test(label) && state === 'ready' && /locked|in progress/i.test(text)) state = 'locked';
       // A row that shows an unfinished counter ("3 / 20 Total Races") and has no
       // claim control is still in progress, not ready.
       const frac = text.match(/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/);

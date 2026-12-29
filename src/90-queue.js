@@ -3819,7 +3819,9 @@
       // Weekly league row: read from the same snapshot as the League card.
       if (typeof leagueMaybeRefresh === 'function') leagueMaybeRefresh();
       const league = leagueRead();
-      const leagueTeam = leagueSelfTag() ? leagueReadTeam() : null;
+      const leagueTeamTag = leagueSelfTag();
+      const leagueTeamSnap = leagueTeamTag ? leagueReadTeam() : null;
+      const leagueTeam = leagueTeamMatches(leagueTeamSnap, leagueTeamTag) ? leagueTeamSnap : null;
       setHidden(qpanel.leagueRow, !league);
       if (league) {
         setText(qpanel.league, league.joined === false
@@ -4509,6 +4511,7 @@
       // 3 s to look at it.
       captchaScanAt = 0;
       queueLog(`Route: ${location.pathname}`);
+      if (typeof leagueOnRoute === 'function') leagueOnRoute();
       // Every garage visit enters AUTO again: if the bot came from
       // a previous screen turned off, here it must be able to start by itself.
       garageAutoDone = false;

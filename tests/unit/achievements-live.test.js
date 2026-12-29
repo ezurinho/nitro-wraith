@@ -16,6 +16,7 @@ const normalize = (text) => (text || '').replace(/\s+/g, ' ').trim().toLowerCase
 
 const helpers = loadFragment('37-achievements.js', [
   'achievementStateFromText',
+  'achievementsClassState',
   'achievementsGoldLocked',
   'achievementsClaimButton',
   'achievementIdFromNode',
@@ -143,6 +144,51 @@ test('a claimed live card counts as claimed by class or by Completed text', () =
   assert.equal(rows[1].state, 'claimed');
   assert.equal(helpers.achievementsSummary(rows).claimed, 2);
   assert.equal(helpers.achievementsSummary(rows).left, 0);
+});
+
+test('a description with "still" never marks a ready live card as locked', () => {
+  assert.equal(helpers.achievementStateFromText('Checked twice and still on top.'), 'ready');
+  assert.equal(helpers.achievementStateFromText('Locked'), 'locked');
+  assert.equal(helpers.achievementStateFromText('In progress'), 'locked');
+  assert.equal(helpers.achievementsClassState('achievement achievement--season achievement--gold is-claimable'), 'ready');
+  assert.equal(helpers.achievementsClassState('achievement achievement--season achievement--gold is-complete'), 'claimed');
+  assert.equal(helpers.achievementsClassState('achievement achievement--season achievement--gold is-claimable-noGold'), 'locked');
+  assert.equal(helpers.achievementsClassState('achievement achievement--season'), '');
+  const readyNode = liveCard(
+    'achievement achievement--season achievement--gold is-claimable',
+    'Gold Seasonal Checked twice and still on top. Nitro Gold Member + $ 30,000 ★Claim Prize Now!',
+    [liveControl('★Claim Prize Now!')],
+  );
+  const rows = helpers.achievementsFromDocument(fakeDoc([readyNode]));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].state, 'ready');
+  assert.equal(rows[0].gold, false);
+  assert.equal(rows[0].label, '★claim prize now!');
+  assert.equal(helpers.achievementsSummary(rows).left, 1);
+
+  const plainNode = liveCard(
+    'achievement achievement--season is-claimable',
+    'Season Goal Checked twice and still on top. + 250 tokens ★Claim Prize Now!',
+    [liveControl('★Claim Prize Now!')],
+  );
+  const plainRows = helpers.achievementsFromDocument(fakeDoc([plainNode]));
+  assert.equal(plainRows[0].state, 'ready');
+  assert.equal(plainRows[0].gold, false);
+
+  const classWins = liveCard(
+    'achievement achievement--season is-claimable',
+    'Season Goal Still in progress + 250 tokens ★Claim Prize Now!',
+    [liveControl('★Claim Prize Now!')],
+  );
+  assert.equal(helpers.achievementsFromDocument(fakeDoc([classWins]))[0].state, 'ready');
+
+  const classGold = liveCard(
+    'achievement achievement--season achievement--gold is-claimable-noGold',
+    'Gold Seasonal Checked twice and still on top. + $ 30,000',
+  );
+  const classGoldRows = helpers.achievementsFromDocument(fakeDoc([classGold]));
+  assert.equal(classGoldRows[0].state, 'locked');
+  assert.equal(classGoldRows[0].gold, true);
 });
 
 test('a Gold member sees Nitro Gold Member and can claim the Gold card', () => {

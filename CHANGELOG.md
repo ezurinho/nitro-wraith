@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.55.0 — 2026-12-29
+
+- League page fallback: the live `/leagues` page draws a Personal table and a Team table with the same row markup. `leagueParsePage` now reads team rows (`.leagues--standings--team` with `[TAG]` and the team name, plus members, races and XP) and returns a team activity; `leagueTierFromLabel` and `leagueTierFromPage` take the tier from the page header, including the tournament round. New `leagueApplyPageActivity` sends team rows to `autoTyperLeagueTeam` and player rows to `autoTyperLeague`, so a page read never replaces the other snapshot.
+- League page watcher: `leagueCapturePage` now watches the table while `/leagues` stays open and reads again when the Personal / Team switch swaps the table; it stops after leaving the route. New `leagueOnRoute` runs from `leagueBoot` and from the queue `onNavigate` hook.
+- Team tag match: new `leagueTeamMatches` hides a saved team snapshot that belongs to another team tag, `leagueMaybeRefresh` fetches a team read right after a team change, and the League card and garage tooltip only show the team row for the current tag. The team row now says `unranked` and the tooltip says "your team is not on the board yet this week" when the team has no place yet.
+- Achievement card state: the live card classes now decide first (`is-claimable` ready, `is-complete` claimed, `is-claimable-noGold` Gold locked), and `achievementStateFromText` no longer reads bare `still` or `progress` as locked. The Gold seasonal card with "Checked twice and still on top." is now claimed when its Claim button shows.
+- Tests: `tests/unit/league-page.test.js` (9 checks: team table parse, team cell text, player table, header tier, tag match, page routing, route watcher, card tag match, shipped wiring); `tests/unit/league-team.test.js` updates the team wording and garage tag match; `tests/unit/achievements-live.test.js` adds the description and class state checks.
+
 ## 8.54.0 — 2026-12-29
 
 - Team league tracker: the Leagues page also ranks teams by team XP, and the site calls `/api/v2/leagues/team/activity` for that table. The Weekly league card now shows a `team` row (`[TAG] #12 of 30 · safe`) when the account is in a team, with the team name, member count, zone and XP gap in its tooltip. `leagueSnapshotFromActivity` reads team rows (`tag`, `name`, `members`) and finds your team by tag; `leagueApplyTeamActivity` saves the team snapshot in its own `autoTyperLeagueTeam` key; `leagueRefresh` reads both tables in one pass; the garage `league` row tooltip names the team place too.

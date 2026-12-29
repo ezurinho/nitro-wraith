@@ -109,7 +109,10 @@ test('team reads without a match never invent a place', () => {
   assert.equal(missing.tag, 'NOPE');
   assert.equal(missing.leagueName, 'Rookie League');
   assert.equal(league.leagueTeamText(missing), '');
-  assert.equal(league.leagueTeamTitle(missing), 'Team league: race once this week to join a team league.');
+  assert.equal(
+    league.leagueTeamTitle(missing),
+    'Team league: your team is not on the board yet this week. Race once to put it there.',
+  );
 
   const soloFields = league.leagueSnapshotFromActivity(
     { tier: 3, standings: teams(4) },
@@ -193,7 +196,9 @@ test('the shipped panel, refs, fetch and garage wire the team league', () => {
   assert.ok(module.includes('function leagueTeamTitle('));
   assert.ok(module.includes('refs.leagueTeamRow.style.display'));
   assert.ok(config.includes("leagueTeam: 'autoTyperLeagueTeam'"));
-  assert.ok(queue.includes('const leagueTeam = leagueSelfTag() ? leagueReadTeam() : null;'));
+  assert.ok(queue.includes('const leagueTeamTag = leagueSelfTag();'));
+  assert.ok(queue.includes('const leagueTeamSnap = leagueTeamTag ? leagueReadTeam() : null;'));
+  assert.ok(queue.includes('const leagueTeam = leagueTeamMatches(leagueTeamSnap, leagueTeamTag) ? leagueTeamSnap : null;'));
   assert.ok(queue.includes('leagueTeamText(leagueTeam)'));
   assert.match(built, /function leagueTeamText\(/);
   assert.match(built, /function leagueApplyTeamActivity\(/);
