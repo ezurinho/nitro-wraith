@@ -78,6 +78,7 @@
       dqRow: pick('.dq-row'),
       dq: pick('[data-field="dq"]'),
       status: pick('[data-field="status"]'),
+      agentLine: pick('[data-field="agentLine"]'),
 
       formWrap: pick('[data-field="formWrap"]'),
       formChart: pick('[data-field="formChart"]'),

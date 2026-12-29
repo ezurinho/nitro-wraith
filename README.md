@@ -2,16 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.56.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.56.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.57.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.57.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.56.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.56.0)** · 2026-12-29
+**[8.57.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.57.0)** · 2026-12-29
 
-- Live bootstrap shape fix: on the live site `NTBOOTSTRAP()` returns a list of `[key, value]` pairs and the inline script on every page folds that list into `NTGLOBALS`. New `bootstrapObject` and `bootstrapValue` in `src/20-utils.js` read the pair list and the folded object. `seasonBoot` and `leagueTierList` now use them, so the Season card gets the live season name, end date, reward count and level thresholds without opening `/season`, and the league rules come from the live `LEAGUES` table with the built-in table as fallback.
-- Season card: the empty state names the live season ("Xmaxx 2026") before the account XP arrives, and `leagueRules` now defaults to the live tier list. The Mystery Box car name reads the same helper (`bootstrapValue('CARS')`).
-- Tests: `tests/unit/bootstrap-shape.test.js` (7 checks: pair-list fold, `NTGLOBALS` and pair-list reads, season bootstrap, league tier list, shipped wiring); the live harness now mocks `NTBOOTSTRAP` with the live pair-list shape and checks the live season name on the empty card plus the live reward count and levels on the page parser.
+- Repo agent: new `src/agent.js` runs one small autonomous agent with no LLM and no chat: OBSERVE, DECIDE, ACT, LEARN. The core is built into the userscript and runs the panel line; the Node CLI `tools/agent-cli.mjs` runs the same core on the repo checks and actions. Every result goes to `.agent/memory.json` with the shared schema (`stats`, `blocked`, `history`), a Laplace success rate per action kind, and a block after two failures in a row for the same action and scope.
+- Agent checks and actions: version lines (`sync_version`), build freshness (`build_bundle`), checksums (`refresh_checksums`), README release block (`sync_readme_release`), README truth (`fix_readme_truth`), agent docs (`fix_agent_docs`), memory (`repair_memory`), check report (`write_check_report`), plus read-only checks for release docs, English, panel map, archive, unit tests and CI workflows. Dry-run, status and reset-memory commands included; `--full-tests` runs the full unit suite in observe.
+- Panel line: a flat `agent-line` in the footer shows the last decision, hit rate and blocked count, follows every skin including Paper light, and keeps its memory in `localStorage["nw.agent"]`. The browser agent only checks storage, memory and the mounted panel.
+- Tests: `tests/unit/agent.test.js` covers the learning contract (prior 0.5, wins raise the rate and change the choice, two failures block, success clears, memory persists, dry-run writes nothing), the CLI checks and actions on a temp copy of the repo, and the browser adapter with a stub DOM.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -90,6 +91,44 @@ npm run check
 ```
 
 `npm run build` writes `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. `npm run check` runs the English and release checks, the unit suite and the live harness; it needs a local Chrome or Chromium. `npm run test:unit` runs only the unit suite, and `npm run test:coverage` enforces the c8 thresholds in `package.json`.
+
+## Repo agent
+
+This repo has one small autonomous agent. It has no LLM and is not a chat bot.
+It runs the same loop as the other ezurinho repos:
+
+1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README
+   release block, the changelog, the docs, the English check, the panel map,
+   the archive, the memory file and the unit tests.
+2. **Decide**: score the real actions with simple rules. The score is
+   `base * (0.25 + 0.75 * rate)`, where `rate` is the learned success rate of
+   that action kind.
+3. **Act**: run the best action that is not blocked. Actions only fix repo
+   files (sync the version lines, rebuild the bundle, refresh checksums, sync
+   the README release block, fix the README truth, fix the agent docs, repair
+   the memory, write the check report). Nothing is destructive and nothing is
+   published.
+4. **Learn**: save every result in `.agent/memory.json`. A win raises the
+   action rate and clears its failure streak. Two failures in a row for the
+   same action and scope block it until a success clears it.
+
+The same core (`src/agent.js`) runs inside the userscript and shows one line
+in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).
+The browser copy keeps its memory in `localStorage["nw.agent"]` with the same
+schema; it only repairs its own memory and never sends a request.
+
+```sh
+node tools/agent-cli.mjs run               # one cycle: observe, decide, act, learn
+node tools/agent-cli.mjs run --dry-run     # observe and decide only, no writes
+node tools/agent-cli.mjs run --json        # the full cycle report as JSON
+node tools/agent-cli.mjs run --full-tests  # include all unit test files in observe
+node tools/agent-cli.mjs status            # hit rate, per-kind stats, blocked list, last result
+node tools/agent-cli.mjs reset-memory      # archive memory and start fresh
+```
+
+Memory file: `.agent/memory.json` (schema version 1: `stats`, `blocked`,
+`history`). Report line example:
+`agent: sync the version lines · hit rate 67% (4/6) · 1 blocked`.
 
 ## What it does not do
 

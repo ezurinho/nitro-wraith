@@ -323,5 +323,6 @@
       panel.historySig = signature;
       renderHistory();
     }
+    paintAgentLine();
     paintHeroSummary();
   }

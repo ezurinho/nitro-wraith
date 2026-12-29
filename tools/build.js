@@ -39,6 +39,7 @@ const MODULES = [
   '72-results.js',
   '78-panel-afk.js',
   '74-panel-dom.js',
+  'agent.js',
   '75-panel-config.js',
   '76-panel-accuracy.js',
   '77-panel-challenges.js',
@@ -74,8 +75,8 @@ function normalize(text) {
   return text.replace(/\r\n?/g, '\n');
 }
 
-function readModule(name) {
-  return normalize(fs.readFileSync(path.join(ROOT, 'src', name), 'utf8'));
+function readModule(name, baseDir) {
+  return normalize(fs.readFileSync(path.join(baseDir || ROOT, 'src', name), 'utf8'));
 }
 
 // `next.length` is the number of UTF-16 code units, not bytes: the bundle has
@@ -84,8 +85,8 @@ function byteLength(text) {
   return Buffer.byteLength(text, 'utf8');
 }
 
-function bundle() {
-  return MODULES.map(readModule).join('');
+function bundle(baseDir) {
+  return MODULES.map((name) => readModule(name, baseDir)).join('');
 }
 
 function metaHeader(text) {
@@ -103,12 +104,16 @@ function sumsFor(userText, metaText) {
   return `${hash(userText)} *nitro-wraith.user.js\n${hash(metaText)} *nitro-wraith.meta.js\n`;
 }
 
-function write() {
-  const next = bundle();
+function write(options = {}) {
+  const base = options.root || ROOT;
+  const scriptPath = path.join(base, 'nitro-wraith.user.js');
+  const metaPath = path.join(base, 'nitro-wraith.meta.js');
+  const sumsPath = path.join(base, 'SHA256SUMS.txt');
+  const next = bundle(base);
   const meta = metaHeader(next);
-  const raw = fs.existsSync(SCRIPT) ? fs.readFileSync(SCRIPT, 'utf8') : '';
-  const rawMeta = fs.existsSync(META) ? fs.readFileSync(META, 'utf8') : '';
-  const rawSums = fs.existsSync(SUMS) ? fs.readFileSync(SUMS, 'utf8') : '';
+  const raw = fs.existsSync(scriptPath) ? fs.readFileSync(scriptPath, 'utf8') : '';
+  const rawMeta = fs.existsSync(metaPath) ? fs.readFileSync(metaPath, 'utf8') : '';
+  const rawSums = fs.existsSync(sumsPath) ? fs.readFileSync(sumsPath, 'utf8') : '';
   const old = normalize(raw);
   const oldMeta = normalize(rawMeta);
   const oldSums = normalize(rawSums);
@@ -119,18 +124,36 @@ function write() {
   // on any platform: rewriting for a CRLF/LF difference moved the
   // file under the feet of whoever was reading it, which is what made
   // the harness stable-artifact check fail.
-  if (next !== old) fs.writeFileSync(SCRIPT, next);
-  if (meta !== oldMeta) fs.writeFileSync(META, meta);
-  if (sums !== oldSums) fs.writeFileSync(SUMS, sums);
-  console.log(`built ${MODULES.length} modules -> ${path.basename(SCRIPT)} (${byteLength(next)} bytes)`);
+  const changedScript = next !== old;
+  const changedMeta = meta !== oldMeta;
+  const changedSums = sums !== oldSums;
+  if (changedScript) fs.writeFileSync(scriptPath, next);
+  if (changedMeta) fs.writeFileSync(metaPath, meta);
+  if (changedSums) fs.writeFileSync(sumsPath, sums);
+  if (!options.quiet) {
+    console.log(`built ${MODULES.length} modules -> ${path.basename(scriptPath)} (${byteLength(next)} bytes)`);
+  }
+  return {
+    changed: changedScript || changedMeta || changedSums,
+    changedFiles: [
+      changedScript ? 'nitro-wraith.user.js' : '',
+      changedMeta ? 'nitro-wraith.meta.js' : '',
+      changedSums ? 'SHA256SUMS.txt' : '',
+    ].filter(Boolean),
+    bytes: byteLength(next),
+  };
 }
 
-function check() {
-  const next = bundle();
+function check(options = {}) {
+  const base = options.root || ROOT;
+  const scriptPath = path.join(base, 'nitro-wraith.user.js');
+  const metaPath = path.join(base, 'nitro-wraith.meta.js');
+  const sumsPath = path.join(base, 'SHA256SUMS.txt');
+  const next = bundle(base);
   const meta = metaHeader(next);
-  const old = fs.existsSync(SCRIPT) ? normalize(fs.readFileSync(SCRIPT, 'utf8')) : '';
-  const oldMeta = fs.existsSync(META) ? normalize(fs.readFileSync(META, 'utf8')) : '';
-  const oldSums = fs.existsSync(SUMS) ? normalize(fs.readFileSync(SUMS, 'utf8')) : '';
+  const old = fs.existsSync(scriptPath) ? normalize(fs.readFileSync(scriptPath, 'utf8')) : '';
+  const oldMeta = fs.existsSync(metaPath) ? normalize(fs.readFileSync(metaPath, 'utf8')) : '';
+  const oldSums = fs.existsSync(sumsPath) ? normalize(fs.readFileSync(sumsPath, 'utf8')) : '';
   const sums = sumsFor(next, meta);
 
   if (next !== old) {
@@ -145,10 +168,14 @@ function check() {
   console.log(`build is in sync (${MODULES.length} modules, ${byteLength(next)} bytes)`);
 }
 
-try {
-  if (process.argv[2] === '--check') check();
-  else write();
-} catch (error) {
-  console.error(`build: ${error.message}`);
-  process.exit(1);
+if (require.main === module) {
+  try {
+    if (process.argv[2] === '--check') check();
+    else write();
+  } catch (error) {
+    console.error(`build: ${error.message}`);
+    process.exit(1);
+  }
 }
+
+module.exports = { MODULES, bundle, metaHeader, sumsFor, write, check };

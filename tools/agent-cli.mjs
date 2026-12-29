@@ -1,0 +1,943 @@
+#!/usr/bin/env node
+// Repo agent CLI for nitro-wraith. It imports the same pure core that is built
+// into the userscript (src/agent.js) and adds the Node checks and actions:
+// version lines, build freshness, checksums, README release block, README
+// truth, release docs, agent docs, English check, panel map, archive, unit
+// tests, CI workflows and memory validity.
+//
+//   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
+//   node tools/agent-cli.mjs status [--json]
+//   node tools/agent-cli.mjs reset-memory [--json]
+//   --root <dir>  run against another checkout (used by the tests)
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import core from '../src/agent.js';
+
+const require = createRequire(import.meta.url);
+const build = require('./build.js');
+const checkEnglish = require('./check-english.js');
+const readmeTool = require('./readme.js');
+const panelMapTool = require('./panel-map.js');
+const archiveTool = require('./archive.js');
+const CLI_PATH = fileURLToPath(import.meta.url);
+const REPO_ROOT = path.resolve(path.dirname(CLI_PATH), '..');
+const MEMORY_FILE = path.join('.agent', 'memory.json');
+const REPORT_FILE = path.join('.agent', 'check-report.md');
+const REPO = 'ezurinho/nitro-wraith';
+const QUICK_TESTS = [
+  'tests/unit/bootstrap-shape.test.js',
+  'tests/unit/check-english.test.js',
+  'tests/unit/panel-ux.test.js',
+  'tests/unit/attribution.test.js',
+  'tests/unit/palette.test.js',
+];
+
+const README_AGENT_SECTION = [
+  '## Repo agent',
+  '',
+  'This repo has one small autonomous agent. It has no LLM and is not a chat bot.',
+  'It runs the same loop as the other ezurinho repos:',
+  '',
+  '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README',
+  '   release block, the changelog, the docs, the English check, the panel map,',
+  '   the archive, the memory file and the unit tests.',
+  '2. **Decide**: score the real actions with simple rules. The score is',
+  '   `base * (0.25 + 0.75 * rate)`, where `rate` is the learned success rate of',
+  '   that action kind.',
+  '3. **Act**: run the best action that is not blocked. Actions only fix repo',
+  '   files (sync the version lines, rebuild the bundle, refresh checksums, sync',
+  '   the README release block, fix the README truth, fix the agent docs, repair',
+  '   the memory, write the check report). Nothing is destructive and nothing is',
+  '   published.',
+  '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
+  '   action rate and clears its failure streak. Two failures in a row for the',
+  '   same action and scope block it until a success clears it.',
+  '',
+  'The same core (`src/agent.js`) runs inside the userscript and shows one line',
+  'in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).',
+  'The browser copy keeps its memory in `localStorage["nw.agent"]` with the same',
+  'schema; it only repairs its own memory and never sends a request.',
+  '',
+  '```sh',
+  'node tools/agent-cli.mjs run               # one cycle: observe, decide, act, learn',
+  'node tools/agent-cli.mjs run --dry-run     # observe and decide only, no writes',
+  'node tools/agent-cli.mjs run --json        # the full cycle report as JSON',
+  'node tools/agent-cli.mjs run --full-tests  # include all unit test files in observe',
+  'node tools/agent-cli.mjs status            # hit rate, per-kind stats, blocked list, last result',
+  'node tools/agent-cli.mjs reset-memory      # archive memory and start fresh',
+  '```',
+  '',
+  'Memory file: `.agent/memory.json` (schema version 1: `stats`, `blocked`,',
+  '`history`). Report line example:',
+  '`agent: sync the version lines · hit rate 67% (4/6) · 1 blocked`.',
+  '',
+].join('\n');
+
+const SECURITY_AGENT_LINE = [
+  '- Repo agent: the panel line reads and writes its own memory in',
+  '  `localStorage["nw.agent"]` (same schema as `.agent/memory.json`). In the',
+  '  browser it only checks storage, memory shape and the mounted panel, and can',
+  '  reset its own memory; it sends no request. The Node CLI',
+  '  (`tools/agent-cli.mjs`) works only on repo files, never publishes a release',
+  '  and never touches secrets.',
+  '',
+].join('\n');
+
+const SRC_README_ROW = '| `agent.js` | Repo agent core: observe, decide, act, learn; browser adapter and panel line |\n';
+
+function readText(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (_) {
+    return '';
+  }
+}
+
+function readLf(file) {
+  return readText(file).split('\r\n').join('\n');
+}
+
+function exists(file) {
+  try {
+    return fs.existsSync(file);
+  } catch (_) {
+    return false;
+  }
+}
+
+function parseVersion(text) {
+  const match = /\/\/\s*@version\s+(\S+)/.exec(String(text || ''));
+  return match ? match[1] : '';
+}
+
+function parseVersionConst(text) {
+  const match = /const VERSION = '([^']+)';/.exec(String(text || ''));
+  return match ? match[1] : '';
+}
+
+function archiveStamp(date) {
+  const d = date || new Date();
+  return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+}
+
+function uniqueArchivePath(dir, stamp, prefix) {
+  const base = (prefix || 'memory.archive-') + stamp;
+  let file = path.join(dir, base + '.json');
+  let n = 1;
+  while (exists(file)) {
+    file = path.join(dir, base + '-' + n + '.json');
+    n += 1;
+  }
+  return file;
+}
+
+function listFullTests(rootDir, pkg) {
+  const chain = pkg && pkg.scripts ? String(pkg.scripts['test:unit'] || '') : '';
+  const names = [];
+  for (const match of chain.matchAll(/node\s+(tests\/unit\/[A-Za-z0-9_.-]+\.test\.js)/g)) {
+    if (!names.includes(match[1])) names.push(match[1]);
+  }
+  return names.filter((rel) => exists(path.join(rootDir, rel)));
+}
+
+function runTestFiles(rootDir, files, label) {
+  let total = 0;
+  let passed = 0;
+  let failed = 0;
+  const errors = [];
+  for (const rel of files) {
+    const run = spawnSync(process.execPath, [rel], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      timeout: 120000,
+      windowsHide: true,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    const out = String(run.stdout || '') + '\n' + String(run.stderr || '');
+    const counts = [...out.matchAll(/(\d+)\/(\d+) checks passed/g)].pop();
+    if (counts) {
+      passed += Number(counts[1]);
+      total += Number(counts[2]);
+      if (Number(counts[1]) < Number(counts[2])) failed += Number(counts[2]) - Number(counts[1]);
+    } else if (run.status === 0) {
+      total += 1;
+      passed += 1;
+    } else {
+      total += 1;
+      failed += 1;
+    }
+    if (run.status !== 0) {
+      if (run.error) errors.push(rel + ': ' + String(run.error.message || run.error).slice(0, 200));
+      const failLines = out.split('\n').filter((line) => /^FAIL /.test(line.trim()));
+      for (const line of failLines.slice(0, 3)) errors.push(rel + ': ' + line.trim().slice(0, 200));
+      if (!failLines.length && !run.error) {
+        const first = out.split('\n').map((line) => line.trim()).filter(Boolean)[0] || ('exit ' + run.status);
+        errors.push(rel + ': ' + first.slice(0, 200));
+      }
+    }
+  }
+  return {
+    tests: {
+      total,
+      passed,
+      failed,
+      skipped: 0,
+      command: label + ' (' + files.length + ' file' + (files.length === 1 ? '' : 's') + ')',
+    },
+    errors,
+  };
+}
+
+function runTests(rootDir, pkg, options) {
+  const opts = options || {};
+  if (opts.skipTests) {
+    return {
+      tests: { total: 0, passed: 0, failed: 0, skipped: 0, command: 'skipped' },
+      errors: [],
+    };
+  }
+  if (opts.fullTests) {
+    const all = listFullTests(rootDir, pkg);
+    if (!all.length) return { tests: { total: 0, passed: 0, failed: 0, skipped: 0, command: 'no unit tests found' }, errors: [] };
+    return runTestFiles(rootDir, all, 'node tests/unit/*.test.js (full suite)');
+  }
+  const quick = QUICK_TESTS.filter((rel) => exists(path.join(rootDir, rel)));
+  if (!quick.length) return { tests: { total: 0, passed: 0, failed: 0, skipped: 0, command: 'no unit tests found' }, errors: [] };
+  return runTestFiles(rootDir, quick, 'node tests/unit/*.test.js (quick set)');
+}
+
+function runCheck(fn, okDetail) {
+  try {
+    return { ok: true, detail: okDetail(fn()) };
+  } catch (err) {
+    return { ok: false, detail: String(err && err.message ? err.message : err).slice(0, 200) };
+  }
+}
+
+function readCi(rootDir, options) {
+  const opts = options || {};
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const workflows = exists(dir) ? fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n)).sort() : [];
+  let last = 'unknown';
+  if (workflows.length && !opts.offline && process.env.AGENT_OFFLINE !== '1') {
+    try {
+      const run = spawnSync('gh', ['run', 'list', '--repo', REPO, '--limit', '1', '--json', 'status,conclusion,headSha,workflowName'], {
+        encoding: 'utf8',
+        timeout: 5000,
+        windowsHide: true,
+      });
+      if (run.status === 0 && run.stdout) {
+        const rows = JSON.parse(run.stdout);
+        if (Array.isArray(rows) && rows.length) {
+          last = {
+            status: rows[0].status || 'unknown',
+            conclusion: rows[0].conclusion || 'unknown',
+            headSha: rows[0].headSha || '',
+            workflow: rows[0].workflowName || '',
+          };
+        }
+      }
+    } catch (_) {
+      last = 'unknown';
+    }
+  }
+  return { workflows, last };
+}
+
+function countDeps(rootDir, pkg) {
+  const groups = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+  let missing = 0;
+  let pinned = 0;
+  let declared = 0;
+  for (const group of groups) {
+    const deps = pkg && pkg[group] && typeof pkg[group] === 'object' ? pkg[group] : {};
+    for (const name of Object.keys(deps)) {
+      declared += 1;
+      const spec = String(deps[name] || '');
+      if (/^\d/.test(spec)) pinned += 1;
+      if (!exists(path.join(rootDir, 'node_modules', name))) missing += 1;
+    }
+  }
+  return { missing, outdated: 0, pinned, declared };
+}
+
+function readVersionMarkers(rootDir) {
+  const pkgRaw = readText(path.join(rootDir, 'package.json'));
+  let pkg = {};
+  try { pkg = JSON.parse(pkgRaw); } catch (_) { pkg = {}; }
+  const header = readLf(path.join(rootDir, 'src', '00-header.js'));
+  const config = readLf(path.join(rootDir, 'src', '10-config.js'));
+  let lock = {};
+  try { lock = JSON.parse(readText(path.join(rootDir, 'package-lock.json'))); } catch (_) { lock = {}; }
+  return {
+    pkg,
+    headerVersion: parseVersion(header),
+    configVersion: parseVersionConst(config),
+    packageVersion: pkg && typeof pkg.version === 'string' ? pkg.version : '',
+    lockVersion: String(lock.version || ''),
+    lockRootVersion: String((lock.packages && lock.packages[''] && lock.packages[''].version) || ''),
+  };
+}
+
+function scanNpmCommands(text) {
+  return new Set([...String(text || '').matchAll(/\bnpm run ([a-z0-9:-]+)/g)].map((m) => m[1]));
+}
+
+function createNodeAgent(rootDir, options) {
+  const root = path.resolve(rootDir || REPO_ROOT);
+  const opts = options || {};
+  const memoryPath = path.join(root, MEMORY_FILE);
+  const reportPath = path.join(root, REPORT_FILE);
+
+  function readMemory() {
+    if (!exists(memoryPath)) return null;
+    try {
+      return JSON.parse(readLf(memoryPath));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeMemory(mem) {
+    fs.mkdirSync(path.dirname(memoryPath), { recursive: true });
+    const tmp = memoryPath + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(mem, null, 2) + '\n');
+    fs.renameSync(tmp, memoryPath);
+    return true;
+  }
+
+  function observe(observeOptions) {
+    const o = Object.assign({}, opts, observeOptions || {});
+    const markers = readVersionMarkers(root);
+    const pkg = markers.pkg;
+    const version = markers.headerVersion || markers.packageVersion || '';
+
+    const versionBad = [];
+    if (!version) versionBad.push('src/00-header.js has no @version');
+    else {
+      if (markers.configVersion !== version) versionBad.push('config ' + (markers.configVersion || 'missing'));
+      if (markers.packageVersion !== version) versionBad.push('package ' + (markers.packageVersion || 'missing'));
+      if (markers.lockVersion !== version) versionBad.push('lock ' + (markers.lockVersion || 'missing'));
+      if (markers.lockRootVersion !== version) versionBad.push('lock root ' + (markers.lockRootVersion || 'missing'));
+    }
+    const versionOk = versionBad.length === 0;
+
+    const scriptPath = path.join(root, 'nitro-wraith.user.js');
+    const metaPath = path.join(root, 'nitro-wraith.meta.js');
+    const sumsPath = path.join(root, 'SHA256SUMS.txt');
+    const scriptText = readLf(scriptPath);
+    const metaText = readLf(metaPath);
+    const sumsText = readLf(sumsPath);
+
+    let expectedSource = '';
+    let expectedMeta = '';
+    let buildError = '';
+    try {
+      expectedSource = build.bundle(root);
+      expectedMeta = build.metaHeader(expectedSource);
+    } catch (err) {
+      buildError = err && err.message ? err.message : String(err);
+    }
+    const freshBad = [];
+    if (buildError) freshBad.push(buildError);
+    else {
+      if (scriptText !== expectedSource) freshBad.push('nitro-wraith.user.js is stale');
+      if (metaText !== expectedMeta) freshBad.push('nitro-wraith.meta.js is stale');
+    }
+    const buildOk = freshBad.length === 0;
+
+    let sumsOk = false;
+    let sumsDetail = 'SHA256SUMS.txt is missing';
+    if (exists(scriptPath) && exists(metaPath)) {
+      const expectedSums = build.sumsFor(scriptText, metaText);
+      sumsOk = sumsText === expectedSums;
+      sumsDetail = sumsOk ? 'SHA256SUMS.txt matches the script and meta' : 'SHA256SUMS.txt does not match the built files';
+    }
+
+    const readme = readLf(path.join(root, 'README.md'));
+    const changelog = readLf(path.join(root, 'CHANGELOG.md'));
+    const security = readLf(path.join(root, 'SECURITY.md'));
+    const srcReadme = readLf(path.join(root, 'src', 'README.md'));
+    const researchRel = path.join('docs', 'research', 'round-' + (version || '0.0.0') + '.md');
+    const research = readLf(path.join(root, researchRel));
+
+    const releaseBad = [];
+    let readmeBlock = null;
+    if (!readme) releaseBad.push('README.md is missing');
+    else if (!changelog) releaseBad.push('CHANGELOG.md is missing');
+    else {
+      try {
+        const entry = readmeTool.latestEntry(changelog);
+        readmeBlock = readmeTool.render(entry, '\n');
+        if (entry.version !== version) releaseBad.push('CHANGELOG.md is at ' + entry.version + ', userscript is ' + (version || 'missing'));
+        if (!readme.includes(readmeBlock)) releaseBad.push('README release block is stale');
+        if (!readme.includes('version-' + version + '-')) releaseBad.push('README version badge is not ' + version);
+        if (!readme.includes('releases/tag/v' + version)) releaseBad.push('README release link is not v' + version);
+      } catch (err) {
+        releaseBad.push(err && err.message ? err.message : String(err));
+      }
+    }
+    const releaseOk = releaseBad.length === 0;
+
+    const readmeTruthBad = [];
+    if (!readme) readmeTruthBad.push('README.md is missing');
+    else {
+      const badge = (/version-(\d+\.\d+\.\d+)-/.exec(readme) || [])[1] || '';
+      const heading = (/\*\*\[(\d+\.\d+\.\d+)\]\(/.exec(readme) || [])[1] || '';
+      if (!version) readmeTruthBad.push('userscript has no version');
+      else {
+        if (badge !== version) readmeTruthBad.push('README badge is ' + (badge || 'missing'));
+        if (heading !== version) readmeTruthBad.push('README release heading is ' + (heading || 'missing'));
+        if (markers.packageVersion !== version) readmeTruthBad.push('package is ' + (markers.packageVersion || 'missing'));
+      }
+      const scripts = new Set(Object.keys((pkg && pkg.scripts) || {}));
+      const missing = [...scanNpmCommands(readme)].filter((name) => !scripts.has(name)).sort();
+      if (missing.length) readmeTruthBad.push('README names npm scripts that do not exist: ' + missing.join(', '));
+    }
+    const readmeTruthOk = readmeTruthBad.length === 0;
+
+    const docsBad = [];
+    const topHeading = /^## (\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2}\s*$/m.exec(changelog);
+    if (!changelog.includes('## ' + version + ' — ')) docsBad.push('CHANGELOG has no ' + (version || 'current') + ' entry');
+    else if (topHeading && topHeading[1] !== version) docsBad.push('CHANGELOG top entry is ' + topHeading[1]);
+    if (!research) docsBad.push('missing ' + researchRel.split(path.sep).join('/'));
+    else if (!research.includes(version)) docsBad.push(researchRel.split(path.sep).join('/') + ' does not name ' + version);
+    const docsOk = docsBad.length === 0;
+
+    const agentDocsBad = [];
+    if (!readme.includes('## Repo agent')) agentDocsBad.push('README has no Repo agent section');
+    if (!readme.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
+    if (!readme.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
+    if (!readme.includes('agent:')) agentDocsBad.push('README has no report line example');
+    if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
+    if (!security.includes('nw.agent')) agentDocsBad.push('SECURITY has no nw.agent key');
+    if (!security.includes('tools/agent-cli.mjs')) agentDocsBad.push('SECURITY has no CLI note');
+    const agentDocsOk = agentDocsBad.length === 0;
+
+    let englishOk = false;
+    let englishDetail = 'nitro-wraith.user.js is missing';
+    if (scriptText) {
+      try {
+        const findings = checkEnglish.findingsFor(scriptText);
+        englishOk = findings.length === 0;
+        englishDetail = englishOk
+          ? 'no Spanish leftovers in the built userscript'
+          : findings.slice(0, 3).join('; ').slice(0, 300);
+      } catch (err) {
+        englishOk = false;
+        englishDetail = 'English check failed to parse: ' + (err && err.message ? err.message : String(err)).slice(0, 200);
+      }
+    }
+
+    let memoryOk = false;
+    let memoryDetail = 'memory file is missing';
+    if (exists(memoryPath)) {
+      const raw = readLf(memoryPath);
+      try {
+        const parsed = JSON.parse(raw);
+        const valid = core.validateMemory(parsed);
+        memoryOk = valid.ok;
+        memoryDetail = valid.ok ? 'memory is valid' : 'memory file is invalid: ' + valid.detail;
+      } catch (_) {
+        memoryOk = false;
+        memoryDetail = 'memory file is not valid JSON';
+      }
+    }
+
+    const panelMap = runCheck(() => panelMapTool.checkDoc(root), (res) => 'PANEL-MAP.md is current: 80-panel.js ' + res.total + ' lines, ' + res.rows + ' declarations verified.');
+    const archive = runCheck(() => archiveTool.check(root), (count) => 'archive: ' + count + ' frozen records match their hashes.');
+
+    const testRun = runTests(root, pkg, o);
+    const tests = testRun.tests;
+    const testsSkipped = tests.command === 'skipped' || tests.command === 'no unit tests found';
+    const testsOk = testsSkipped || (tests.total > 0 && tests.failed === 0);
+
+    const ci = readCi(root, o);
+    const ciOk = ci.workflows.includes('check.yml') && ci.workflows.includes('release.yml') && ci.workflows.includes('release-verify.yml');
+    const ciDetail = ciOk ? 'workflows ' + ci.workflows.join(', ') : 'missing check.yml, release.yml or release-verify.yml';
+
+    const checks = [
+      { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
+      { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
+      { name: 'checksums', ok: sumsOk, detail: sumsDetail },
+      { name: 'readme_release', ok: releaseOk, detail: releaseOk ? 'README release block matches CHANGELOG and version' : releaseBad.join('; ') },
+      { name: 'readme_truth', ok: readmeTruthOk, detail: readmeTruthOk ? 'README version and npm commands are current' : readmeTruthBad.join('; ') },
+      { name: 'release_docs', ok: docsOk, detail: docsOk ? 'CHANGELOG and research note are current' : docsBad.join('; ') },
+      { name: 'agent_docs', ok: agentDocsOk, detail: agentDocsOk ? 'README, src/README and SECURITY cover the repo agent' : agentDocsBad.join('; ') },
+      { name: 'english', ok: englishOk, detail: englishDetail },
+      { name: 'memory_valid', ok: memoryOk, detail: memoryDetail },
+      { name: 'panel_map', ok: panelMap.ok, detail: panelMap.detail },
+      { name: 'archive', ok: archive.ok, detail: archive.detail },
+      { name: 'tests', ok: testsOk, detail: testsSkipped ? tests.command : tests.total ? tests.passed + '/' + tests.total + ' checks passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') : 'no tests ran' },
+      { name: 'ci_workflows', ok: ciOk, detail: ciDetail },
+    ];
+
+    const errors = [];
+    const pushError = (msg) => {
+      const text = String(msg || '').slice(0, 200);
+      if (text && errors.length < 10 && !errors.includes(text)) errors.push(text);
+    };
+    for (const item of checks) if (!item.ok) pushError(item.name + ': ' + item.detail);
+    for (const err of testRun.errors) pushError(err);
+    const mem = core.sanitizeMemory(readMemory());
+    for (let i = mem.history.length - 1; i >= 0 && errors.length < 10; i -= 1) {
+      const row = mem.history[i];
+      if (!row.ok) pushError(row.kind + ' (' + row.context + '): ' + row.detail);
+    }
+
+    return {
+      version,
+      tests,
+      checks,
+      ci: { workflows: ci.workflows, last: ci.last },
+      errors: errors.slice(0, 10),
+      deps: countDeps(root, pkg),
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  function ruleList() {
+    const check = (obs, name) => core.checkOf(obs, name);
+    return [
+      (obs) => {
+        const item = check(obs, 'version_sync');
+        if (!item || item.ok) return null;
+        return { kind: 'sync_version', context: 'version', title: 'sync the version lines', reason: 'version lines do not match src/00-header.js', base: 0.95, expected: 'header, config, package and lock share one version' };
+      },
+      (obs) => {
+        const item = check(obs, 'build_fresh');
+        if (!item || item.ok) return null;
+        return { kind: 'build_bundle', context: 'bundle', title: 'rebuild the userscript', reason: 'the built script, meta or checksums are stale', base: 0.9, expected: 'script, meta and checksums match src/' };
+      },
+      (obs) => {
+        const item = check(obs, 'memory_valid');
+        if (!item || item.ok) return null;
+        return { kind: 'repair_memory', context: 'memory', title: 'repair agent memory', reason: 'memory file is missing or invalid', base: 0.85, expected: '.agent/memory.json is valid' };
+      },
+      (obs) => {
+        const item = check(obs, 'checksums');
+        if (!item || item.ok) return null;
+        return { kind: 'refresh_checksums', context: 'SHA256SUMS.txt', title: 'refresh checksums', reason: 'SHA256SUMS.txt does not match the built files', base: 0.8, expected: 'SHA256SUMS.txt matches the script and meta' };
+      },
+      (obs) => {
+        const item = check(obs, 'readme_release');
+        if (!item || item.ok) return null;
+        return { kind: 'sync_readme_release', context: 'README.md', title: 'sync the README release block', reason: 'the README release block is stale', base: 0.78, expected: 'README release block matches CHANGELOG and version' };
+      },
+      (obs) => {
+        const item = check(obs, 'readme_truth');
+        if (!item || item.ok) return null;
+        return { kind: 'fix_readme_truth', context: 'README.md', title: 'fix README truth', reason: 'README version or npm commands are stale', base: 0.7, expected: 'README version and npm commands are current' };
+      },
+      (obs) => {
+        const item = check(obs, 'agent_docs');
+        if (!item || item.ok) return null;
+        return { kind: 'fix_agent_docs', context: 'docs', title: 'fix the agent docs', reason: 'agent docs are missing in README, src/README or SECURITY', base: 0.65, expected: 'README, src/README and SECURITY cover the repo agent' };
+      },
+      (obs) => {
+        const item = check(obs, 'tests');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'tests', title: 'write a check report for the tests', reason: 'unit tests failed', base: 0.4, expected: '.agent/check-report.md lists the failing tests' };
+      },
+      (obs) => {
+        const item = check(obs, 'english');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'english', title: 'write a check report for the English check', reason: 'Spanish leftovers were found', base: 0.4, expected: '.agent/check-report.md lists the lines' };
+      },
+      (obs) => {
+        const item = check(obs, 'release_docs');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'release_docs', title: 'write a check report for the release docs', reason: 'release docs are missing', base: 0.4, expected: '.agent/check-report.md lists the missing docs' };
+      },
+      (obs) => {
+        const item = check(obs, 'panel_map');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'panel_map', title: 'write a check report for the panel map', reason: 'docs/PANEL-MAP.md is stale', base: 0.4, expected: '.agent/check-report.md lists the panel map failure' };
+      },
+      (obs) => {
+        const item = check(obs, 'archive');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'archive', title: 'write a check report for the archive', reason: 'a frozen record changed or is missing', base: 0.4, expected: '.agent/check-report.md lists the archive failure' };
+      },
+      (obs) => {
+        const item = check(obs, 'ci_workflows');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'ci_workflows', title: 'write a check report for the CI workflows', reason: 'a CI workflow file is missing', base: 0.4, expected: '.agent/check-report.md lists the missing workflow' };
+      },
+      () => ({ kind: 'write_check_report', context: 'repo', title: 'refresh the check report', reason: 'keep the latest observation in .agent/check-report.md', base: 0.3, expected: '.agent/check-report.md matches the current checks' }),
+    ];
+  }
+
+  function actionList() {
+    return {
+      sync_version: () => {
+        const markers = readVersionMarkers(root);
+        const version = markers.headerVersion;
+        if (!version) return { ok: false, changed: false, detail: 'src/00-header.js has no @version' };
+        const notes = [];
+        const configPath = path.join(root, 'src', '10-config.js');
+        const config = readLf(configPath);
+        if (config && markers.configVersion !== version) {
+          fs.writeFileSync(configPath, config.replace(/const VERSION = '[^']+';/, "const VERSION = '" + version + "';"));
+          notes.push('src/10-config.js');
+        }
+        const pkgPath = path.join(root, 'package.json');
+        const pkgRaw = readLf(pkgPath);
+        if (pkgRaw && markers.packageVersion !== version) {
+          const nextPkg = pkgRaw.replace(/^(\s*"version"\s*:\s*")[^"]+(")/m, '$1' + version + '$2');
+          if (nextPkg !== pkgRaw) {
+            fs.writeFileSync(pkgPath, nextPkg);
+            notes.push('package.json');
+          }
+        }
+        const lockPath = path.join(root, 'package-lock.json');
+        const lockRaw = readLf(lockPath);
+        if (lockRaw && (markers.lockVersion !== version || markers.lockRootVersion !== version)) {
+          let seen = 0;
+          const nextLock = lockRaw.replace(/^(\s{2,6}"version"\s*:\s*")[^"]+(")/gm, (match, before, after) => {
+            if (seen < 2) {
+              seen += 1;
+              return before + version + after;
+            }
+            return match;
+          });
+          if (nextLock !== lockRaw) {
+            fs.writeFileSync(lockPath, nextLock);
+            notes.push('package-lock.json');
+          }
+        }
+        return {
+          ok: true,
+          changed: notes.length > 0,
+          detail: notes.length ? 'synced ' + notes.join(', ') + ' to ' + version : 'version lines already match ' + version,
+        };
+      },
+      build_bundle: () => {
+        try {
+          const res = build.write({ root, quiet: true });
+          return {
+            ok: true,
+            changed: res.changed,
+            detail: res.changed ? 'rebuilt ' + res.changedFiles.join(', ') : 'build is already current',
+          };
+        } catch (err) {
+          return { ok: false, changed: false, detail: err && err.message ? err.message : String(err) };
+        }
+      },
+      refresh_checksums: () => {
+        const scriptPath = path.join(root, 'nitro-wraith.user.js');
+        const metaPath = path.join(root, 'nitro-wraith.meta.js');
+        const sumsPath = path.join(root, 'SHA256SUMS.txt');
+        if (!exists(scriptPath) || !exists(metaPath)) return { ok: false, changed: false, detail: 'built files are missing' };
+        const sums = build.sumsFor(readLf(scriptPath), readLf(metaPath));
+        const current = readLf(sumsPath);
+        if (current === sums) return { ok: true, changed: false, detail: 'checksums are already current' };
+        fs.writeFileSync(sumsPath, sums);
+        return { ok: true, changed: true, detail: 'checksums refreshed' };
+      },
+      sync_readme_release: () => {
+        const version = readVersionMarkers(root).headerVersion;
+        const readmePath = path.join(root, 'README.md');
+        const old = readLf(readmePath);
+        if (!old) return { ok: false, changed: false, detail: 'README.md is missing' };
+        let entry;
+        try {
+          entry = readmeTool.latestEntry(readLf(path.join(root, 'CHANGELOG.md')));
+        } catch (err) {
+          return { ok: false, changed: false, detail: err && err.message ? err.message : String(err) };
+        }
+        if (entry.version !== version) {
+          return { ok: false, changed: false, detail: 'CHANGELOG.md is at ' + entry.version + ', userscript is ' + (version || 'missing') };
+        }
+        const start = old.indexOf('<!-- release:start -->');
+        const end = old.indexOf('<!-- release:end -->', start + 1);
+        if (start === -1 || end === -1) return { ok: false, changed: false, detail: 'README.md needs release:start and release:end markers' };
+        const block = readmeTool.render(entry, '\n');
+        let next = old.slice(0, start) + block + old.slice(end + '<!-- release:end -->'.length);
+        next = next.replace(/version-\d+\.\d+\.\d+-/g, 'version-' + version + '-');
+        next = next.replace(/releases\/tag\/v\d+\.\d+\.\d+/g, 'releases/tag/v' + version);
+        if (next === old) return { ok: true, changed: false, detail: 'README release block is already current' };
+        fs.writeFileSync(readmePath, next);
+        return { ok: true, changed: true, detail: 'README release block synced to ' + version };
+      },
+      fix_readme_truth: () => {
+        const version = readVersionMarkers(root).headerVersion;
+        const readmePath = path.join(root, 'README.md');
+        const old = readLf(readmePath);
+        if (!old) return { ok: false, changed: false, detail: 'README.md is missing' };
+        if (!version) return { ok: false, changed: false, detail: 'src/00-header.js has no @version' };
+        let pkg = {};
+        try { pkg = JSON.parse(readText(path.join(root, 'package.json'))); } catch (_) { pkg = {}; }
+        const scripts = new Set(Object.keys((pkg && pkg.scripts) || {}));
+        const missing = [...scanNpmCommands(old)].filter((name) => !scripts.has(name)).sort();
+        if (missing.length) {
+          return { ok: false, changed: false, detail: 'README.md names npm scripts that do not exist: ' + missing.join(', ') };
+        }
+        let next = old;
+        const notes = [];
+        const nextBadge = next.replace(/version-\d+\.\d+\.\d+-/g, 'version-' + version + '-');
+        if (nextBadge !== next) { next = nextBadge; notes.push('version badge'); }
+        const nextLink = next.replace(/releases\/tag\/v\d+\.\d+\.\d+/g, 'releases/tag/v' + version);
+        if (nextLink !== next) { next = nextLink; notes.push('release link'); }
+        const nextHeading = next.replace(/\*\*\[\d+\.\d+\.\d+\]\(([^)]*)\)\*\*/g, '**[' + version + ']($1)**');
+        if (nextHeading !== next) { next = nextHeading; notes.push('release heading'); }
+        if (next === old) return { ok: true, changed: false, detail: 'README is already current' };
+        fs.writeFileSync(readmePath, next);
+        return { ok: true, changed: true, detail: 'README updated: ' + notes.join(', ') };
+      },
+      fix_agent_docs: () => {
+        const readmePath = path.join(root, 'README.md');
+        const srcReadmePath = path.join(root, 'src', 'README.md');
+        const securityPath = path.join(root, 'SECURITY.md');
+        if (!exists(readmePath)) return { ok: false, changed: false, detail: 'README.md is missing' };
+        if (!exists(srcReadmePath)) return { ok: false, changed: false, detail: 'src/README.md is missing' };
+        if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
+        const notes = [];
+        let readme = readLf(readmePath);
+        const readmeNeeds = ['## Repo agent', 'node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:'];
+        if (!readme.includes('## Repo agent')) {
+          fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
+          notes.push('README Repo agent section');
+        } else if (readmeNeeds.some((token) => !readme.includes(token))) {
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`.\n';
+          fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n') + extra);
+          notes.push('README Repo agent commands');
+        }
+        const srcReadme = readLf(srcReadmePath);
+        if (!srcReadme.includes('`agent.js`')) {
+          let nextSrc = '';
+          if (srcReadme.includes('| `74-panel-dom.js` |')) {
+            nextSrc = srcReadme.replace(/(\| `74-panel-dom\.js` \|[^\n]*\n)/, '$1' + SRC_README_ROW);
+          } else {
+            const lines = srcReadme.split('\n');
+            let lastRow = -1;
+            for (let i = 0; i < lines.length; i += 1) if (lines[i].startsWith('|')) lastRow = i;
+            if (lastRow >= 0) {
+              lines.splice(lastRow + 1, 0, SRC_README_ROW.trimEnd());
+              nextSrc = lines.join('\n');
+            } else {
+              nextSrc = srcReadme.replace(/\s*$/, '\n\n') + SRC_README_ROW;
+            }
+          }
+          fs.writeFileSync(srcReadmePath, nextSrc);
+          notes.push('src/README.md agent.js row');
+        }
+        const security = readLf(securityPath);
+        if (!security.includes('nw.agent') || !security.includes('tools/agent-cli.mjs')) {
+          fs.writeFileSync(securityPath, security.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
+          notes.push('SECURITY agent note');
+        }
+        if (!notes.length) return { ok: true, changed: false, detail: 'agent docs are already present' };
+        return { ok: true, changed: true, detail: 'agent docs updated: ' + notes.join(', ') };
+      },
+      repair_memory: () => {
+        const dir = path.dirname(memoryPath);
+        fs.mkdirSync(dir, { recursive: true });
+        let archived = '';
+        if (exists(memoryPath)) {
+          let parsed = null;
+          let valid = false;
+          try {
+            parsed = JSON.parse(readLf(memoryPath));
+            valid = core.validateMemory(parsed).ok;
+          } catch (_) {
+            valid = false;
+          }
+          if (valid) return { ok: true, changed: false, detail: 'memory is already valid' };
+          archived = uniqueArchivePath(dir, archiveStamp(), 'memory.archive-');
+          fs.copyFileSync(memoryPath, archived);
+        }
+        fs.writeFileSync(memoryPath, JSON.stringify(core.emptyMemory(), null, 2) + '\n');
+        return { ok: true, changed: true, detail: archived ? 'memory archived to ' + path.basename(archived) + ' and reset' : 'memory started' };
+      },
+      write_check_report: (candidate, actionOptions) => {
+        const obs = actionOptions && actionOptions.observation;
+        if (!obs) return { ok: false, changed: false, detail: 'no observation' };
+        const lines = [
+          '# Check report',
+          '',
+          'Version: ' + (obs.version || 'unknown'),
+          'Date: ' + String(obs.timestamp || new Date().toISOString()).slice(0, 10),
+          '',
+          '## Checks',
+          '',
+          '| Check | OK | Detail |',
+          '| --- | --- | --- |',
+        ];
+        const checks = Array.isArray(obs.checks) ? obs.checks : [];
+        for (const item of checks) {
+          const detail = String(item.detail || '').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+          lines.push('| `' + item.name + '` | ' + (item.ok ? 'yes' : 'no') + ' | ' + detail + ' |');
+        }
+        const tests = obs.tests || {};
+        lines.push(
+          '',
+          '## Tests',
+          '',
+          '- command: ' + (tests.command || 'unknown'),
+          '- total: ' + (Number(tests.total) || 0) + ', passed: ' + (Number(tests.passed) || 0) + ', failed: ' + (Number(tests.failed) || 0) + ', skipped: ' + (Number(tests.skipped) || 0),
+        );
+        const deps = obs.deps || {};
+        lines.push(
+          '',
+          '## Dependencies',
+          '',
+          '- declared: ' + (Number(deps.declared) || 0) + ', missing: ' + (Number(deps.missing) || 0) + ', pinned: ' + (Number(deps.pinned) || 0) + ', outdated: ' + (Number(deps.outdated) || 0),
+        );
+        const errors = Array.isArray(obs.errors) ? obs.errors : [];
+        lines.push('', '## Errors', '');
+        if (errors.length) for (const err of errors) lines.push('- ' + String(err).replace(/\s+/g, ' ').slice(0, 300));
+        else lines.push('- none');
+        lines.push('');
+        const content = lines.join('\n');
+        const current = readLf(reportPath);
+        if (current === content) return { ok: true, changed: false, detail: 'check report is already current' };
+        fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+        fs.writeFileSync(reportPath, content);
+        const failing = checks.filter((item) => !item.ok).length;
+        return { ok: true, changed: true, detail: failing ? 'check report written for ' + failing + ' failing check' + (failing === 1 ? '' : 's') : 'check report refreshed' };
+      },
+    };
+  }
+
+  const agent = core.createAgent({
+    now: () => new Date().toISOString(),
+    readMemory,
+    writeMemory,
+    observe,
+    rules: ruleList(),
+    actions: actionList(),
+  });
+
+  return Object.assign({ agent, root, memoryPath }, agent);
+}
+
+function archiveMemory(root) {
+  const dir = path.join(root, '.agent');
+  const memoryPath = path.join(dir, 'memory.json');
+  fs.mkdirSync(dir, { recursive: true });
+  let archived = '';
+  if (exists(memoryPath)) {
+    archived = uniqueArchivePath(dir, archiveStamp(), 'memory.archive-');
+    fs.copyFileSync(memoryPath, archived);
+  }
+  fs.writeFileSync(memoryPath, JSON.stringify(core.emptyMemory(), null, 2) + '\n');
+  return { archived: archived ? path.relative(root, archived).split(path.sep).join('/') : '', memory: core.emptyMemory() };
+}
+
+function printStatus(summary) {
+  const pct = summary.tries > 0 ? Math.round((summary.wins / summary.tries) * 100) : 0;
+  console.log('agent: hit rate ' + pct + '% (' + summary.wins + '/' + summary.tries + ') \u00b7 ' + summary.blocked.length + ' blocked');
+  const kinds = Object.keys(summary.per_kind || {});
+  if (!kinds.length) console.log('kinds: none yet');
+  else {
+    console.log('kinds:');
+    for (const kind of kinds) {
+      const stat = summary.per_kind[kind];
+      console.log('  ' + kind + ': ' + stat.wins + '/' + stat.tries + ' wins, rate ' + Math.round(stat.rate * 100) + '%');
+    }
+  }
+  if (summary.last) {
+    const row = summary.last;
+    console.log('last: ' + row.ts + ' ' + row.kind + ' (' + row.context + ') ' + (row.ok ? 'ok' : 'failed') + ' \u00b7 ' + row.detail);
+  } else {
+    console.log('last: none yet');
+  }
+  if (summary.blocked && summary.blocked.length) {
+    console.log('blocked:');
+    for (const item of summary.blocked) console.log('  ' + item.kind + ' (' + item.context + ') failed ' + item.failures + ' times since ' + item.since);
+  }
+}
+
+function usage() {
+  return [
+    'usage: node tools/agent-cli.mjs <command> [options]',
+    '',
+    'commands:',
+    '  run [--dry-run] [--json]   one cycle: observe, decide, act, learn',
+    '  status [--json]            memory summary: hit rate, per-kind stats, blocked, last result',
+    '  reset-memory [--json]      archive memory and start fresh',
+    '',
+    'options:',
+    '  --root <dir>               run against another checkout (tests)',
+    '  --no-tests                 skip the unit test run in observe',
+    '  --full-tests               run every unit test file in observe',
+    '  --offline                  skip the gh CI lookup',
+  ].join('\n');
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  const args = [];
+  let rootArg = '';
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--root') {
+      rootArg = argv[i + 1] || '';
+      i += 1;
+    } else if (arg.startsWith('--root=')) {
+      rootArg = arg.slice('--root='.length);
+    } else {
+      args.push(arg);
+    }
+  }
+  const command = args[0] || 'help';
+  const json = args.includes('--json');
+  const dryRun = args.includes('--dry-run');
+  const skipTests = args.includes('--no-tests');
+  const fullTests = args.includes('--full-tests');
+  const offline = args.includes('--offline');
+  const root = rootArg ? path.resolve(process.cwd(), rootArg) : REPO_ROOT;
+  if (!exists(root)) {
+    console.error('agent: root not found: ' + root);
+    process.exit(1);
+  }
+
+  if (command === 'help' || command === '--help' || command === '-h') {
+    console.log(usage());
+    return;
+  }
+  if (command === 'reset-memory') {
+    const res = archiveMemory(root);
+    if (json) console.log(JSON.stringify(res, null, 2));
+    else console.log(res.archived ? 'agent: memory archived to ' + res.archived + ' and reset' : 'agent: memory reset');
+    return;
+  }
+  if (command === 'status') {
+    const node = createNodeAgent(root, { skipTests: true, offline });
+    const summary = node.status();
+    if (json) console.log(JSON.stringify(summary, null, 2));
+    else printStatus(summary);
+    return;
+  }
+  if (command === 'run') {
+    const node = createNodeAgent(root, { skipTests, fullTests, offline });
+    const report = node.run_cycle({ dryRun, skipTests, fullTests, offline });
+    if (json) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(report.report_line);
+      if (report.dry_run) {
+        console.log('dry run: no files changed' + (report.chosen ? ' \u00b7 would run ' + report.chosen.kind + ' (' + report.chosen.context + ')' : ' \u00b7 nothing to do'));
+      } else if (report.result) {
+        console.log('result: ' + (report.result.ok ? 'ok' : 'failed') + ' \u00b7 ' + (report.result.changed ? 'changed' : 'no change') + ' \u00b7 ' + report.result.detail);
+      } else {
+        console.log('result: nothing to do');
+      }
+    }
+    return;
+  }
+  console.error('agent: unknown command ' + command);
+  console.error(usage());
+  process.exit(1);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === CLI_PATH) {
+  main();
+}
+
+export { createNodeAgent, core };

@@ -58,3 +58,6 @@ coverage/
 launcher/assets/userscript.js
 launcher/build/
 dist/
+
+# Repo agent temp files
+.agent/*.tmp

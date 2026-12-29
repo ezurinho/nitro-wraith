@@ -50,3 +50,11 @@ Include, when possible:
 - Credentials and CAPTCHAs are never typed or solved; they stay manual.
 - The only off-site requests are the public update checks, made without credentials.
 - The update check opens a download in a new tab; it never installs a build by itself.
+
+## Repo agent
+
+The panel line reads and writes its own memory in `localStorage["nw.agent"]`
+(same schema as `.agent/memory.json`). In the browser it only checks storage,
+memory shape and the mounted panel, and can reset its own memory; it sends no
+request and touches no game value. The Node CLI (`tools/agent-cli.mjs`) works
+only on repo files, never publishes a release and never touches secrets.

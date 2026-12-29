@@ -818,6 +818,7 @@
         </div>
         <div class="foot">
           <div class="status" data-field="status">waiting…</div>
+          <div class="agent-line" data-field="agentLine" data-agent="idle" data-blocked="0" data-hit="0" title="Repo agent: last decision, hit rate and blocked actions">agent: waiting</div>
           <div class="foot-bar">
             <span class="led"></span>
             <b data-field="footState">idle</b>

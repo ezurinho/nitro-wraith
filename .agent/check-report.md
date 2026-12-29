@@ -1,0 +1,35 @@
+# Check report
+
+Version: 8.57.0
+Date: 2026-12-29
+
+## Checks
+
+| Check | OK | Detail |
+| --- | --- | --- |
+| `version_sync` | yes | version 8.57.0 everywhere |
+| `build_fresh` | yes | script and meta match src/ |
+| `checksums` | yes | SHA256SUMS.txt matches the script and meta |
+| `readme_release` | yes | README release block matches CHANGELOG and version |
+| `readme_truth` | yes | README version and npm commands are current |
+| `release_docs` | yes | CHANGELOG and research note are current |
+| `agent_docs` | yes | README, src/README and SECURITY cover the repo agent |
+| `english` | yes | no Spanish leftovers in the built userscript |
+| `memory_valid` | yes | memory is valid |
+| `panel_map` | yes | PANEL-MAP.md is current: 80-panel.js 95 lines, 6 declarations verified. |
+| `archive` | yes | archive: 4 frozen records match their hashes. |
+| `tests` | yes | 30/30 checks passed |
+| `ci_workflows` | yes | workflows canary.yml, check.yml, release-verify.yml, release.yml, screenshots.yml, windows.yml |
+
+## Tests
+
+- command: node tests/unit/*.test.js (quick set) (5 files)
+- total: 30, passed: 30, failed: 0, skipped: 0
+
+## Dependencies
+
+- declared: 4, missing: 0, pinned: 0, outdated: 0
+
+## Errors
+
+- none

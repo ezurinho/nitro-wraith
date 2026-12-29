@@ -28,6 +28,7 @@ listed in `tools/build.js`:
 | `72-results.js` | Race results, rewards and optional sounds |
 | `78-panel-afk.js` | Audio keep-alive, AFK farming and notification helpers |
 | `74-panel-dom.js` | Panel state and small DOM helpers |
+| `agent.js` | Repo agent core: observe, decide, act, learn; browser adapter and panel line |
 | `75-panel-config.js` | Settings snapshot, TUNE filters, config paint |
 | `76-panel-accuracy.js` | Accuracy trend and its debug hooks |
 | `77-panel-challenges.js` | Challenge reads, log lists, diagnostics |

@@ -28,8 +28,9 @@ const REQUIRED = [
   'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md',
 ];
 
-function check() {
-  const text = fs.readFileSync(ARCHIVE, 'utf8');
+function check(root = ROOT) {
+  const archive = path.join(root, 'docs', 'ARCHIVE.md');
+  const text = fs.readFileSync(archive, 'utf8');
   const rows = [...text.matchAll(ROW)];
   if (!rows.length) throw new Error('docs/ARCHIVE.md has no hashed files.');
   const labels = new Set(rows.map(([, label]) => label));
@@ -40,7 +41,7 @@ function check() {
   }
 
   for (const [, label, link, expected] of rows) {
-    const file = path.resolve(path.dirname(ARCHIVE), link);
+    const file = path.resolve(path.dirname(archive), link);
     if (!fs.existsSync(file)) throw new Error(`Archived file is missing: ${label}`);
     const actual = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     if (actual !== expected) {
@@ -50,14 +51,20 @@ function check() {
     }
   }
 
-  console.log(`archive: ${rows.length} frozen records match their hashes.`);
+  return rows.length;
 }
 
-try {
-  const command = process.argv[2] || 'check';
-  if (command === 'check') check();
-  else throw new Error(`Unknown command: ${command}`);
-} catch (error) {
-  console.error(`archive: ${error.message}`);
-  process.exit(1);
+if (require.main === module) {
+  try {
+    const command = process.argv[2] || 'check';
+    if (command === 'check') {
+      const count = check();
+      console.log(`archive: ${count} frozen records match their hashes.`);
+    } else throw new Error(`Unknown command: ${command}`);
+  } catch (error) {
+    console.error(`archive: ${error.message}`);
+    process.exit(1);
+  }
 }
+
+module.exports = { check };

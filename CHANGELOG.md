@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.57.0 — 2026-12-29
+
+- Repo agent: new `src/agent.js` runs one small autonomous agent with no LLM and no chat: OBSERVE, DECIDE, ACT, LEARN. The core is built into the userscript and runs the panel line; the Node CLI `tools/agent-cli.mjs` runs the same core on the repo checks and actions. Every result goes to `.agent/memory.json` with the shared schema (`stats`, `blocked`, `history`), a Laplace success rate per action kind, and a block after two failures in a row for the same action and scope.
+- Agent checks and actions: version lines (`sync_version`), build freshness (`build_bundle`), checksums (`refresh_checksums`), README release block (`sync_readme_release`), README truth (`fix_readme_truth`), agent docs (`fix_agent_docs`), memory (`repair_memory`), check report (`write_check_report`), plus read-only checks for release docs, English, panel map, archive, unit tests and CI workflows. Dry-run, status and reset-memory commands included; `--full-tests` runs the full unit suite in observe.
+- Panel line: a flat `agent-line` in the footer shows the last decision, hit rate and blocked count, follows every skin including Paper light, and keeps its memory in `localStorage["nw.agent"]`. The browser agent only checks storage, memory and the mounted panel.
+- Tests: `tests/unit/agent.test.js` covers the learning contract (prior 0.5, wins raise the rate and change the choice, two failures block, success clears, memory persists, dry-run writes nothing), the CLI checks and actions on a temp copy of the repo, and the browser adapter with a stub DOM.
 ## 8.56.0 — 2026-12-29
 
 - Live bootstrap shape fix: on the live site `NTBOOTSTRAP()` returns a list of `[key, value]` pairs and the inline script on every page folds that list into `NTGLOBALS`. New `bootstrapObject` and `bootstrapValue` in `src/20-utils.js` read the pair list and the folded object. `seasonBoot` and `leagueTierList` now use them, so the Season card gets the live season name, end date, reward count and level thresholds without opening `/season`, and the league rules come from the live `LEAGUES` table with the built-in table as fallback.

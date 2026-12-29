@@ -342,6 +342,7 @@
 
     // The panel exists from here on: the state owner may repaint it.
     panelReady = true;
+    runAgentCycle();
     paintConfig();
     updatePanel();
   }

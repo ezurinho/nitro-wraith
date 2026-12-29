@@ -1,0 +1,755 @@
+'use strict';
+
+// Round 8.57.0: the repo agent. The pure core is src/agent.js (built into the
+// userscript and loaded by tools/agent-cli.mjs). These checks prove the
+// learning contract, the Node checks and actions on a temp copy of the repo,
+// the CLI commands, the browser adapter and the shipped panel line.
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { loadFragment, test, summary } = require('./harness');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const core = require('../../src/agent.js');
+const build = require('../../tools/build.js');
+const readmeTool = require('../../tools/readme.js');
+const CLI = path.join(ROOT, 'tools', 'agent-cli.mjs');
+const DOT = '\u00b7';
+const source = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n?/g, '\n');
+const pkg = JSON.parse(source('package.json'));
+const VERSION = pkg.version;
+
+/* ---------------- core tests ---------------- */
+
+function fakeAgent(options) {
+  const opts = options || {};
+  let memory = opts.memory || core.emptyMemory();
+  const writes = [];
+  const actions = opts.actions || {
+    good: () => ({ ok: true, changed: true, detail: 'fixed' }),
+    bad: () => ({ ok: false, changed: false, detail: 'nope' }),
+  };
+  const agent = core.createAgent({
+    now: () => opts.now || '2026-12-29T20:00:00.000Z',
+    readMemory: () => (opts.nullMemory ? null : memory),
+    writeMemory: (mem) => { memory = mem; writes.push(mem); },
+    observe: () => opts.observation || {
+      version: VERSION,
+      checks: [],
+      errors: [],
+      tests: { total: 1, passed: 1, failed: 0, skipped: 0, command: 'fake' },
+      timestamp: '2026-12-29T20:00:00.000Z',
+    },
+    rules: opts.rules || [],
+    actions: actions,
+  });
+  return { agent, writes, getMemory: () => memory, setMemory: (m) => { memory = m; } };
+}
+
+test('core: initial rate is 0.5 and candidate scores use it', () => {
+  const mem = core.emptyMemory();
+  assert.equal(core.rate('anything', mem), 0.5, 'a new kind starts at 0.5');
+  const rules = [
+    () => ({ kind: 'a', context: 'c', title: 'do a', reason: 'r', base: 0.8, expected: 'e' }),
+    () => ({ kind: 'b', context: 'c', title: 'do b', reason: 'r', base: 0.6, expected: 'e' }),
+  ];
+  const { agent } = fakeAgent({ rules, memory: mem });
+  const list = agent.decide({ checks: [] });
+  assert.equal(list.length, 2);
+  assert.deepEqual(Object.keys(list[0]).sort(), ['base', 'context', 'expected', 'id', 'kind', 'reason', 'score', 'title']);
+  assert.equal(list[0].kind, 'a');
+  assert.equal(list[0].score, 0.8 * (0.25 + 0.75 * 0.5), 'score uses the 0.5 prior');
+  assert.equal(list[1].score, 0.6 * (0.25 + 0.75 * 0.5));
+  assert.equal(list[0].id, 'a:c');
+  assert.equal(list[0].context, 'c');
+  assert.equal(list[0].expected, 'e');
+});
+
+test('core: wins raise the rate and the score and change the chosen action', () => {
+  let mem = core.emptyMemory();
+  const cand = { kind: 'fix', context: 'repo', score: 0.4 };
+  for (let i = 0; i < 3; i += 1) {
+    mem = core.applyOutcome(mem, cand, { ok: true, detail: 'fixed' }, '2026-12-29T20:0' + i + ':00.000Z');
+  }
+  assert.equal(mem.stats.fix.wins, 3);
+  assert.equal(mem.stats.fix.tries, 3);
+  assert.equal(core.rate('fix', mem), 4 / 5, 'three wins move the rate to 0.8');
+  assert.ok(core.score(0.6, core.rate('fix', mem)) > core.score(0.6, 0.5), 'the score rises with the rate');
+  const slowCand = { kind: 'slow', context: 'c', score: 0.4 };
+  for (let i = 0; i < 3; i += 1) {
+    mem = core.applyOutcome(mem, slowCand, { ok: true, detail: 'fixed' }, '2026-12-29T20:1' + i + ':00.000Z');
+  }
+
+  const rules = [
+    (obs) => (obs.slow ? { kind: 'slow', context: 'c', title: 'slow', reason: 'r', base: 0.6, expected: 'e' } : null),
+    (obs) => (obs.fast ? { kind: 'fast', context: 'c', title: 'fast', reason: 'r', base: 0.6, expected: 'e' } : null),
+  ];
+  const tie = core.rankCandidates({ slow: true, fast: true }, core.emptyMemory(), rules);
+  assert.equal(tie[0].kind, 'fast', 'with equal scores the kind name breaks the tie');
+  assert.equal(tie[0].score, tie[1].score, 'both start at the same score');
+  const learned = core.rankCandidates({ slow: true, fast: true }, mem, rules);
+  assert.equal(learned[0].kind, 'slow', 'the learned kind wins');
+  assert.ok(learned[0].score > tie[0].score, 'the chosen score is higher after wins');
+});
+
+test('core: two failures of the same kind and context block it and a success clears it', () => {
+  const cand = { kind: 'bad', context: 'repo', score: 0.9 };
+  let mem = core.emptyMemory();
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'one' }, '2026-12-29T20:00:00.000Z');
+  assert.equal(mem.blocked.length, 0, 'one failure does not block');
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'two' }, '2026-12-29T20:01:00.000Z');
+  assert.equal(mem.blocked.length, 1, 'two failures in a row block the action');
+  assert.equal(mem.blocked[0].kind, 'bad');
+  assert.equal(mem.blocked[0].context, 'repo');
+  assert.equal(mem.blocked[0].failures, 2);
+  assert.equal(core.isBlocked('bad', 'repo', mem), true);
+  assert.equal(core.isBlocked('bad', 'other', mem), false, 'another scope is not blocked');
+
+  const rules = [
+    () => ({ kind: 'bad', context: 'repo', title: 'bad action', reason: 'r', base: 0.95, expected: 'e' }),
+    () => ({ kind: 'good', context: 'repo', title: 'good action', reason: 'r', base: 0.5, expected: 'e' }),
+  ];
+  const fake = fakeAgent({ rules, memory: mem, nullMemory: false });
+  const report = fake.agent.run_cycle();
+  assert.equal(report.candidates[0].kind, 'bad', 'the blocked action still ranks first');
+  assert.equal(report.chosen.kind, 'good', 'run_cycle skips the blocked candidate');
+  assert.equal(report.result.ok, true);
+  assert.equal(report.memory.blocked.length, 1);
+  assert.equal(report.report_line, 'agent: good action ' + DOT + ' hit rate 33% (1/3) ' + DOT + ' 1 blocked');
+
+  const cleared = core.applyOutcome(mem, cand, { ok: true, detail: 'fixed' }, '2026-12-29T20:02:00.000Z');
+  assert.equal(cleared.blocked.length, 0, 'a success clears the block');
+  assert.equal(cleared.stats.bad.wins, 1);
+  assert.equal(cleared.stats.bad.losses, 2);
+  assert.equal(cleared.stats.bad.tries, 3);
+  assert.equal(core.rate('bad', cleared), 2 / 5);
+});
+
+test('core: failure streak resets after a success in the history', () => {
+  const cand = { kind: 'flaky', context: 'repo', score: 0.5 };
+  let mem = core.emptyMemory();
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'f1' }, '2026-12-29T20:00:00.000Z');
+  mem = core.applyOutcome(mem, cand, { ok: true, detail: 'w1' }, '2026-12-29T20:01:00.000Z');
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'f2' }, '2026-12-29T20:02:00.000Z');
+  assert.equal(mem.blocked.length, 0, 'a win between two losses breaks the streak');
+  assert.equal(core.failureStreak(mem.history, 'flaky', 'repo'), 1);
+});
+
+test('core: memory survives a reload with the same stats', () => {
+  let saved = null;
+  const rules = [() => ({ kind: 'fix', context: 'repo', title: 'fix it', reason: 'r', base: 0.8, expected: 'e' })];
+  const first = core.createAgent({
+    now: () => '2026-12-29T20:00:00.000Z',
+    readMemory: () => saved,
+    writeMemory: (mem) => { saved = JSON.parse(JSON.stringify(mem)); },
+    observe: () => ({ version: VERSION, checks: [], errors: [], tests: { total: 0, passed: 0, failed: 0, skipped: 0, command: 'fake' }, timestamp: '2026-12-29T20:00:00.000Z' }),
+    rules,
+    actions: { fix: () => ({ ok: true, changed: true, detail: 'fixed' }) },
+  });
+  first.run_cycle();
+  const before = first.status();
+  assert.equal(before.tries, 1);
+  assert.equal(before.wins, 1);
+  assert.equal(before.hit_rate, 1);
+  assert.equal(before.per_kind.fix.rate, 2 / 3);
+  const reloaded = core.createAgent({
+    now: () => '2026-12-29T20:05:00.000Z',
+    readMemory: () => JSON.parse(JSON.stringify(saved)),
+    writeMemory: (mem) => { saved = JSON.parse(JSON.stringify(mem)); },
+    observe: () => ({ version: VERSION, checks: [], errors: [], tests: { total: 0, passed: 0, failed: 0, skipped: 0, command: 'fake' }, timestamp: '2026-12-29T20:05:00.000Z' }),
+    rules,
+    actions: { fix: () => ({ ok: true, changed: true, detail: 'fixed' }) },
+  });
+  const after = reloaded.status();
+  assert.deepEqual(JSON.parse(JSON.stringify(after.per_kind)), JSON.parse(JSON.stringify(before.per_kind)));
+  assert.equal(after.tries, before.tries);
+  assert.equal(after.hit_rate, before.hit_rate);
+  reloaded.run_cycle();
+  assert.equal(reloaded.status().tries, 2, 'the reloaded agent keeps learning from the saved stats');
+});
+
+test('core: dry run does not act, write memory or change the stats', () => {
+  const rules = [() => ({ kind: 'fix', context: 'repo', title: 'fix it', reason: 'r', base: 0.8, expected: 'e' })];
+  let calls = 0;
+  const fake = fakeAgent({ rules, actions: { fix: () => { calls += 1; return { ok: true, changed: true, detail: 'fixed' }; } } });
+  const report = fake.agent.run_cycle({ dryRun: true });
+  assert.equal(report.dry_run, true);
+  assert.equal(report.chosen.kind, 'fix');
+  assert.equal(report.result, null);
+  assert.equal(calls, 0, 'dry run never calls the action');
+  assert.equal(fake.writes.length, 0, 'dry run never writes memory');
+  assert.equal(report.memory.tries, 0);
+  assert.equal(report.report_line, 'agent: fix it ' + DOT + ' hit rate 0% (0/0) ' + DOT + ' 0 blocked');
+});
+
+test('core: validateMemory rejects broken shapes and sanitizeMemory repairs them', () => {
+  assert.equal(core.validateMemory(null).ok, false);
+  assert.equal(core.validateMemory({ version: 2, stats: {}, blocked: [], history: [] }).ok, false);
+  assert.equal(core.validateMemory({ version: 1, stats: {}, blocked: [], history: [] }).ok, true);
+  assert.equal(core.validateMemory({ version: 1, stats: { a: { wins: -1, losses: 0, tries: 0, last: '' } }, blocked: [], history: [] }).ok, false);
+  assert.equal(core.validateMemory({ version: 1, stats: {}, blocked: [{ kind: 'a', context: 'b', failures: 1, since: '' }], history: [] }).ok, false);
+  const clean = core.sanitizeMemory({ stats: { a: { wins: '2', losses: 1, tries: 3, last: 'x' }, bad: 'no' }, blocked: [{ kind: 'k', context: 'c', failures: 1, since: 'x' }], history: [{ kind: 'a', context: 'c', ok: true, ts: 't', score: 0.5, detail: 'd' }, { kind: 'bad' }] });
+  assert.equal(clean.stats.a.wins, 2);
+  assert.equal(clean.stats.bad, undefined);
+  assert.equal(clean.blocked[0].failures, 2);
+  assert.equal(clean.history.length, 1);
+  const capped = core.sanitizeMemory({ version: 1, stats: {}, blocked: [], history: Array.from({ length: 250 }, (_, i) => ({ kind: 'k', context: 'c', ok: true, ts: String(i), score: 0.5, detail: '' })) });
+  assert.equal(capped.history.length, core.HISTORY_MAX);
+  assert.equal(capped.history[0].ts, '50', 'the newest entries are kept');
+});
+
+/* ---------------- CLI fixture helpers ---------------- */
+
+function makeFixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-agent-'));
+  for (const name of ['package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'SHA256SUMS.txt', 'nitro-wraith.user.js', 'nitro-wraith.meta.js', 'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md']) {
+    fs.copyFileSync(path.join(ROOT, name), path.join(dir, name));
+  }
+  for (const folder of ['src', 'tools', '.github']) {
+    fs.cpSync(path.join(ROOT, folder), path.join(dir, folder), { recursive: true });
+  }
+  fs.mkdirSync(path.join(dir, 'docs', 'research'), { recursive: true });
+  for (const name of ['ARCHIVE.md', 'PANEL-MAP.md', 'PLAN.md', 'RESEARCH.md', 'NIGHT-LOG.md']) {
+    fs.copyFileSync(path.join(ROOT, 'docs', name), path.join(dir, 'docs', name));
+  }
+  for (const name of fs.readdirSync(path.join(ROOT, 'docs', 'research'))) {
+    if (name.endsWith('.md')) fs.copyFileSync(path.join(ROOT, 'docs', 'research', name), path.join(dir, 'docs', 'research', name));
+  }
+  return dir;
+}
+
+function seedMemory(dir) {
+  fs.mkdirSync(path.join(dir, '.agent'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.agent', 'memory.json'), JSON.stringify(core.emptyMemory(), null, 2) + '\n');
+}
+
+function runCli(dir, args) {
+  return spawnSync(process.execPath, [CLI, ...args, '--root', dir], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 120000,
+    windowsHide: true,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+}
+
+function runJson(dir, args) {
+  const res = runCli(dir, [...args, '--offline', '--no-tests', '--json']);
+  assert.equal(res.status, 0, res.stderr || res.stdout);
+  return JSON.parse(res.stdout);
+}
+
+function withFixture(fn) {
+  const dir = makeFixture();
+  try {
+    fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/* ---------------- CLI tests ---------------- */
+
+test('cli: the real run cycle checks the repo files and writes .agent/memory.json', () => {
+  withFixture((dir) => {
+    const first = runJson(dir, ['run']);
+    assert.equal(first.dry_run, undefined);
+    assert.equal(first.observation.version, VERSION);
+    assert.equal(first.observation.tests.command, 'skipped');
+    const names = first.observation.checks.map((item) => item.name).join(',');
+    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,agent_docs,english,memory_valid,panel_map,archive,tests,ci_workflows');
+    const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
+    assert.equal(before.version_sync.ok, true);
+    assert.equal(before.build_fresh.ok, true);
+    assert.equal(before.checksums.ok, true);
+    assert.equal(before.readme_release.ok, true);
+    assert.equal(before.readme_truth.ok, true);
+    assert.equal(before.release_docs.ok, true);
+    assert.equal(before.agent_docs.ok, true);
+    assert.equal(before.english.ok, true);
+    assert.equal(before.panel_map.ok, true);
+    assert.equal(before.archive.ok, true);
+    assert.equal(before.tests.ok, true);
+    assert.equal(before.ci_workflows.ok, true);
+    assert.equal(before.memory_valid.ok, false, 'memory is missing before the first run');
+    assert.equal(first.chosen.kind, 'repair_memory');
+    assert.equal(first.result.ok, true);
+    assert.equal(first.result.changed, true);
+    assert.equal(first.report_line, 'agent: repair agent memory ' + DOT + ' hit rate 100% (1/1) ' + DOT + ' 0 blocked');
+    const memoryPath = path.join(dir, '.agent', 'memory.json');
+    assert.equal(fs.existsSync(memoryPath), true, 'the real cycle writes .agent/memory.json');
+    const mem = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
+    assert.equal(core.validateMemory(mem).ok, true);
+    assert.equal(mem.stats.repair_memory.wins, 1);
+    assert.equal(mem.stats.repair_memory.tries, 1);
+    assert.equal(mem.history.length, 1);
+
+    const second = runJson(dir, ['run']);
+    assert.equal(second.chosen.kind, 'write_check_report');
+    assert.equal(second.chosen.context, 'repo');
+    assert.equal(second.result.ok, true);
+    assert.equal(second.result.changed, true);
+    const report = fs.readFileSync(path.join(dir, '.agent', 'check-report.md'), 'utf8');
+    assert.ok(report.includes('# Check report'));
+    assert.ok(report.includes('| `version_sync` | yes |'));
+    assert.ok(report.includes('| `memory_valid` | yes |'));
+    const mem2 = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
+    assert.equal(mem2.history.length, 2, 'the second run reloads the memory saved by the first');
+
+    assert.equal(mem2.stats.repair_memory.wins, 1);
+    assert.equal(mem2.stats.write_check_report.wins, 1);
+    assert.equal(mem2.stats.write_check_report.tries, 1);
+    assert.equal(mem2.blocked.length, 0);
+    assert.equal(mem2.history[0].kind, 'repair_memory');
+    assert.equal(mem2.history[1].kind, 'write_check_report');
+    assert.equal(mem2.history[1].ok, true);
+  });
+});
+
+test('cli: the dry run writes no files and changes no memory', () => {
+  withFixture((dir) => {
+    const report = runJson(dir, ['run', '--dry-run']);
+    assert.equal(report.dry_run, true);
+    assert.equal(report.chosen.kind, 'repair_memory');
+    assert.equal(report.result, null);
+    assert.equal(report.chosen.score, 0.85 * (0.25 + 0.75 * 0.5));
+    assert.equal(report.report_line, 'agent: repair agent memory ' + DOT + ' hit rate 0% (0/0) ' + DOT + ' 0 blocked');
+    assert.equal(fs.existsSync(path.join(dir, '.agent', 'memory.json')), false, 'dry run does not create memory');
+    assert.equal(fs.existsSync(path.join(dir, '.agent', 'check-report.md')), false, 'dry run does not write the report');
+  });
+});
+
+test('cli: sync_version aligns config, package and lock to src/00-header.js', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const configPath = path.join(dir, 'src', '10-config.js');
+    const pkgPath = path.join(dir, 'package.json');
+    const lockPath = path.join(dir, 'package-lock.json');
+    fs.writeFileSync(configPath, fs.readFileSync(configPath, 'utf8').replace(/const VERSION = '[^']+';/, "const VERSION = '1.2.3';"));
+    fs.writeFileSync(pkgPath, fs.readFileSync(pkgPath, 'utf8').replace('"version": "' + VERSION + '"', '"version": "1.2.3"'));
+    fs.writeFileSync(lockPath, fs.readFileSync(lockPath, 'utf8').replace(/"version": "8\.57\.0"/g, '"version": "1.2.3"'));
+    const report = runJson(dir, ['run']);
+    const version = report.observation.checks.find((item) => item.name === 'version_sync');
+    assert.equal(version.ok, false);
+    assert.ok(version.detail.includes('config 1.2.3'));
+    assert.equal(report.chosen.kind, 'sync_version');
+    assert.equal(report.result.ok, true);
+    assert.equal(report.result.changed, true);
+    assert.ok(fs.readFileSync(configPath, 'utf8').includes("const VERSION = '" + VERSION + "';"));
+    assert.ok(fs.readFileSync(pkgPath, 'utf8').includes('"version": "' + VERSION + '"'));
+    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    assert.equal(lock.version, VERSION);
+    assert.equal(lock.packages[''].version, VERSION);
+  });
+});
+
+test('cli: build_bundle rebuilds a stale script, meta and checksums', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const utilPath = path.join(dir, 'src', '20-utils.js');
+    fs.appendFileSync(utilPath, '\n// agent build test marker\n');
+    const report = runJson(dir, ['run']);
+    const fresh = report.observation.checks.find((item) => item.name === 'build_fresh');
+    assert.equal(fresh.ok, false);
+    assert.equal(report.chosen.kind, 'build_bundle');
+    assert.equal(report.result.ok, true);
+    assert.equal(report.result.changed, true);
+    const built = fs.readFileSync(path.join(dir, 'nitro-wraith.user.js'), 'utf8');
+    assert.ok(built.includes('// agent build test marker'));
+    const meta = fs.readFileSync(path.join(dir, 'nitro-wraith.meta.js'), 'utf8').replace(/\r\n/g, '\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'SHA256SUMS.txt'), 'utf8').replace(/\r\n/g, '\n'), build.sumsFor(built.replace(/\r\n/g, '\n'), meta));
+    assert.doesNotThrow(() => build.check({ root: dir }), 'the fixture bundle is fresh after the action');
+    assert.equal(build.bundle(dir).includes('// agent build test marker'), true);
+  });
+});
+
+test('cli: refresh_checksums rewrites only SHA256SUMS.txt', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const sumsPath = path.join(dir, 'SHA256SUMS.txt');
+    fs.writeFileSync(sumsPath, '0'.repeat(64) + ' *nitro-wraith.user.js\n' + '0'.repeat(64) + ' *nitro-wraith.meta.js\n');
+    const report = runJson(dir, ['run']);
+    const checksums = report.observation.checks.find((item) => item.name === 'checksums');
+    assert.equal(checksums.ok, false);
+    assert.equal(report.observation.checks.find((item) => item.name === 'build_fresh').ok, true, 'the bundle itself is fresh');
+    assert.equal(report.chosen.kind, 'refresh_checksums');
+    assert.equal(report.result.ok, true);
+    assert.equal(report.result.changed, true);
+    const user = fs.readFileSync(path.join(dir, 'nitro-wraith.user.js'), 'utf8').replace(/\r\n/g, '\n');
+    const meta = fs.readFileSync(path.join(dir, 'nitro-wraith.meta.js'), 'utf8').replace(/\r\n/g, '\n');
+    assert.equal(fs.readFileSync(sumsPath, 'utf8').replace(/\r\n/g, '\n'), build.sumsFor(user, meta));
+  });
+});
+
+test('cli: sync_readme_release syncs a stale release block, badge and link', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const readmePath = path.join(dir, 'README.md');
+    let text = fs.readFileSync(readmePath, 'utf8');
+    text = text.replace('version-' + VERSION + '-', 'version-8.56.0-');
+    text = text.replace(/releases\/tag\/v8\.57\.0/g, 'releases/tag/v8.56.0');
+    text = text.replace(/^## Current release$/m, '## Current release (stale)');
+    fs.writeFileSync(readmePath, text);
+    const report = runJson(dir, ['run']);
+    const release = report.observation.checks.find((item) => item.name === 'readme_release');
+    assert.equal(release.ok, false);
+    assert.equal(report.chosen.kind, 'sync_readme_release');
+    assert.equal(report.result.ok, true);
+    assert.equal(report.result.changed, true);
+    const fixed = fs.readFileSync(readmePath, 'utf8');
+    assert.ok(fixed.includes('version-' + VERSION + '-'));
+    assert.ok(fixed.includes('releases/tag/v' + VERSION));
+    assert.ok(fixed.includes('## Current release\n'));
+    const block = readmeTool.render(readmeTool.latestEntry(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8')), '\n');
+    assert.ok(fixed.includes(block), 'the release block matches the changelog renderer');
+  });
+});
+
+test('cli: sync_readme_release fails honestly when CHANGELOG is not at the version and blocks after two failures', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const memoryPath = path.join(dir, '.agent', 'memory.json');
+    let mem = core.emptyMemory();
+    mem = core.applyOutcome(mem, { kind: 'sync_readme_release', context: 'README.md', score: 0.5 }, { ok: false, detail: 'first failure' }, '2026-12-29T20:00:00.000Z');
+    fs.writeFileSync(memoryPath, JSON.stringify(mem, null, 2) + '\n');
+    const changelogPath = path.join(dir, 'CHANGELOG.md');
+    fs.writeFileSync(changelogPath, fs.readFileSync(changelogPath, 'utf8').replace('## ' + VERSION + ' — 2026-12-29', '## 8.58.0 — 2026-12-29'));
+    const first = runJson(dir, ['run']);
+    assert.equal(first.chosen.kind, 'sync_readme_release');
+    assert.equal(first.result.ok, false);
+    assert.match(first.result.detail, /CHANGELOG\.md is at 8\.58\.0/);
+    assert.equal(first.memory.blocked.length, 1, 'the second failure blocks the action');
+    assert.equal(first.memory.blocked[0].kind, 'sync_readme_release');
+    assert.equal(first.memory.blocked[0].context, 'README.md');
+    assert.equal(first.memory.blocked[0].failures, 2);
+    const second = runJson(dir, ['run']);
+    assert.equal(second.chosen.kind, 'write_check_report');
+    assert.equal(second.chosen.context, 'release_docs');
+    assert.ok(second.report_line.includes('1 blocked'));
+    const saved = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
+    assert.equal(saved.stats.sync_readme_release.losses, 2);
+    assert.equal(saved.blocked.length, 1);
+    assert.ok(fs.readFileSync(path.join(dir, '.agent', 'check-report.md'), 'utf8').includes('release_docs'));
+  });
+});
+
+test('cli: fix_readme_truth fails honestly when README names a missing npm script', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const memoryPath = path.join(dir, '.agent', 'memory.json');
+    let mem = core.emptyMemory();
+    mem = core.applyOutcome(mem, { kind: 'fix_readme_truth', context: 'README.md', score: 0.5 }, { ok: false, detail: 'first failure' }, '2026-12-29T20:00:00.000Z');
+    fs.writeFileSync(memoryPath, JSON.stringify(mem, null, 2) + '\n');
+    const readmePath = path.join(dir, 'README.md');
+    fs.appendFileSync(readmePath, '\n\nRun `npm run nope` to do nothing.\n');
+    const first = runJson(dir, ['run']);
+    const truth = first.observation.checks.find((item) => item.name === 'readme_truth');
+    assert.equal(truth.ok, false);
+    assert.ok(truth.detail.includes('nope'));
+    assert.equal(first.chosen.kind, 'fix_readme_truth');
+    assert.equal(first.result.ok, false);
+    assert.match(first.result.detail, /npm scripts that do not exist: nope/);
+    assert.equal(first.memory.blocked.length, 1, 'the second failure blocks the action');
+    const second = runJson(dir, ['run']);
+    assert.equal(second.chosen.kind, 'write_check_report');
+    assert.equal(second.chosen.context, 'repo');
+    assert.equal(second.memory.blocked.length, 1);
+    assert.equal(second.memory.blocked[0].kind, 'fix_readme_truth');
+  });
+});
+
+test('cli: fix_agent_docs adds the README, src/README and SECURITY agent text', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const readmePath = path.join(dir, 'README.md');
+    let readme = fs.readFileSync(readmePath, 'utf8');
+    const start = readme.indexOf('## Repo agent');
+    const end = readme.indexOf('## What it does not do');
+    assert.ok(start >= 0 && end > start);
+    readme = readme.slice(0, start) + readme.slice(end);
+    fs.writeFileSync(readmePath, readme);
+    const srcReadmePath = path.join(dir, 'src', 'README.md');
+    fs.writeFileSync(srcReadmePath, fs.readFileSync(srcReadmePath, 'utf8').split('\n').filter((line) => !line.includes('| `agent.js` |')).join('\n'));
+    const securityPath = path.join(dir, 'SECURITY.md');
+    fs.writeFileSync(securityPath, '# Security policy\n\n## What the script already guarantees\n\n- No telemetry.\n');
+    const report = runJson(dir, ['run']);
+    const docs = report.observation.checks.find((item) => item.name === 'agent_docs');
+    assert.equal(docs.ok, false);
+    assert.equal(report.chosen.kind, 'fix_agent_docs');
+    assert.equal(report.result.ok, true);
+    assert.equal(report.result.changed, true);
+    const fixedReadme = fs.readFileSync(readmePath, 'utf8');
+    assert.ok(fixedReadme.includes('## Repo agent'));
+    assert.ok(fixedReadme.includes('node tools/agent-cli.mjs run'));
+    assert.ok(fixedReadme.includes('.agent/memory.json'));
+    assert.ok(fixedReadme.includes('hit rate NN% (wins/tries)'));
+    assert.ok(fixedReadme.includes('## What it does not do'), 'the rest of the README stays');
+    assert.ok(fs.readFileSync(srcReadmePath, 'utf8').includes('| `agent.js` |'));
+    const fixedSecurity = fs.readFileSync(securityPath, 'utf8');
+    assert.ok(fixedSecurity.includes('nw.agent'));
+    assert.ok(fixedSecurity.includes('tools/agent-cli.mjs'));
+  });
+});
+
+test('cli: repair_memory archives bad memory and starts fresh', () => {
+  withFixture((dir) => {
+    fs.mkdirSync(path.join(dir, '.agent'), { recursive: true });
+    const memoryPath = path.join(dir, '.agent', 'memory.json');
+    fs.writeFileSync(memoryPath, '{bad json');
+    const report = runJson(dir, ['run']);
+    assert.equal(report.chosen.kind, 'repair_memory');
+    assert.equal(report.result.ok, true);
+    assert.equal(report.result.changed, true);
+    assert.match(report.result.detail, /archived to memory\.archive-.*\.json and reset/);
+    const archives = fs.readdirSync(path.join(dir, '.agent')).filter((name) => name.startsWith('memory.archive-'));
+    assert.equal(archives.length, 1);
+    assert.equal(fs.readFileSync(path.join(dir, '.agent', archives[0]), 'utf8'), '{bad json', 'the bad memory is kept in the archive');
+    const mem = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
+    assert.equal(core.validateMemory(mem).ok, true);
+    assert.equal(mem.stats.repair_memory.wins, 1);
+    assert.equal(mem.history.length, 1);
+  });
+});
+
+test('cli: the English check catches a Spanish leftover and writes a check report', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    fs.appendFileSync(path.join(dir, 'src', '20-utils.js'), '\n// la carrera\n');
+    build.write({ root: dir, quiet: true });
+    const report = runJson(dir, ['run']);
+    const english = report.observation.checks.find((item) => item.name === 'english');
+    assert.equal(english.ok, false);
+    assert.ok(english.detail.length > 0);
+    assert.equal(report.observation.checks.find((item) => item.name === 'build_fresh').ok, true);
+    assert.equal(report.chosen.kind, 'write_check_report');
+    assert.equal(report.chosen.context, 'english');
+    assert.equal(report.result.ok, true);
+    assert.equal(report.result.changed, true);
+    const checkReport = fs.readFileSync(path.join(dir, '.agent', 'check-report.md'), 'utf8');
+    assert.ok(checkReport.includes('# Check report'));
+    assert.ok(checkReport.includes('`english`'));
+    assert.ok(checkReport.includes('| `english` | no |'));
+    const again = runJson(dir, ['run']);
+    assert.equal(again.chosen.kind, 'write_check_report');
+    assert.equal(again.chosen.context, 'english');
+    assert.equal(again.result.ok, true);
+    assert.equal(again.result.changed, false, 'the same report is not rewritten');
+  });
+});
+
+test('cli: status and reset-memory archive memory and start fresh', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const memoryPath = path.join(dir, '.agent', 'memory.json');
+    let mem = core.emptyMemory();
+    mem = core.applyOutcome(mem, { kind: 'repair_memory', context: 'memory', score: 0.5 }, { ok: true, detail: 'memory started' }, '2026-12-29T20:00:00.000Z');
+    fs.writeFileSync(memoryPath, JSON.stringify(mem, null, 2) + '\n');
+    const status = runJson(dir, ['status']);
+    assert.equal(status.tries, 1);
+    assert.equal(status.wins, 1);
+    assert.equal(status.hit_rate, 1);
+    assert.equal(status.per_kind.repair_memory.rate, 2 / 3);
+    assert.equal(status.last.kind, 'repair_memory');
+    const reset = runJson(dir, ['reset-memory']);
+    assert.match(reset.archived, /^\.agent\/memory\.archive-.*\.json$/);
+    assert.ok(fs.existsSync(path.join(dir, reset.archived)));
+    const archived = JSON.parse(fs.readFileSync(path.join(dir, reset.archived), 'utf8'));
+    assert.equal(archived.stats.repair_memory.wins, 1);
+    const fresh = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
+    assert.deepEqual(fresh, core.emptyMemory());
+    assert.deepEqual(JSON.parse(JSON.stringify(reset.memory)), core.emptyMemory());
+  });
+});
+
+test('cli: the real repo passes its own checks in a dry run', () => {
+  const res = runCli(ROOT, ['run', '--dry-run', '--no-tests', '--offline', '--json']);
+  assert.equal(res.status, 0, res.stderr || res.stdout);
+  const report = JSON.parse(res.stdout);
+  assert.equal(report.dry_run, true);
+  assert.equal(report.observation.version, VERSION);
+  for (const item of report.observation.checks) {
+    if (item.name === 'memory_valid') continue;
+    assert.equal(item.ok, true, item.name + ': ' + item.detail);
+  }
+  assert.equal(report.observation.ci.last, 'unknown', 'offline skips the gh lookup');
+  assert.ok(report.observation.ci.workflows.includes('check.yml'));
+  assert.ok(report.observation.ci.workflows.includes('release.yml'));
+  assert.ok(report.observation.deps.declared >= 4);
+});
+
+/* ---------------- browser adapter tests ---------------- */
+
+function browserAgent(store, options) {
+  const opts = options || {};
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => {
+      if (opts.blocked) throw new Error('blocked');
+      store.set(key, String(value));
+    },
+    removeItem: (key) => store.delete(key),
+  };
+  const window = {};
+  const document = {
+    getElementById: (id) => (opts.panel === false || id !== 'nt-autotyper-panel'
+      ? null
+      : { shadowRoot: { querySelector: (selector) => (selector === '.panel' ? {} : null) } }),
+  };
+  loadFragment('agent.js', ['makeNitroWraithAgentAdapter'], {
+    window,
+    localStorage,
+    document,
+    VERSION,
+    PANEL_ID: 'nt-autotyper-panel',
+  });
+  return { agent: window.NitroWraithAgent, store, window };
+}
+
+test('browser: the adapter runs a cycle, repairs missing memory and then has nothing to do', () => {
+  const store = new Map();
+  const { agent } = browserAgent(store);
+  assert.ok(agent, 'window.NitroWraithAgent is exposed');
+  for (const name of ['observe', 'decide', 'act', 'learn', 'run_cycle', 'status', 'hit_rate']) {
+    assert.equal(typeof agent[name], 'function', 'agent.' + name + ' exists');
+  }
+  const first = agent.run_cycle();
+  assert.equal(first.chosen.kind, 'repair_memory');
+  assert.equal(first.result.ok, true);
+  assert.equal(first.result.changed, true);
+  assert.equal(first.report_line, 'agent: repair agent memory ' + DOT + ' hit rate 100% (1/1) ' + DOT + ' 0 blocked');
+  const mem = JSON.parse(store.get('nw.agent'));
+  assert.equal(core.validateMemory(mem).ok, true);
+  assert.equal(mem.stats.repair_memory.wins, 1);
+  assert.equal(mem.history.length, 1);
+  const second = agent.run_cycle();
+  assert.equal(second.chosen, null);
+  assert.equal(second.report_line, 'agent: nothing to do ' + DOT + ' hit rate 100% (1/1) ' + DOT + ' 0 blocked');
+  assert.equal(JSON.parse(store.get('nw.agent')).history.length, 1, 'nothing to do leaves memory alone');
+  const obs = agent.observe();
+  assert.equal(obs.version, VERSION);
+  assert.equal(obs.tests.command, 'not run in the browser');
+  assert.equal(obs.checks.map((item) => item.name).join(','), 'storage,memory_valid,panel_mounted');
+  assert.ok(obs.checks.every((item) => item.ok));
+  assert.equal(obs.ci.last, 'unknown');
+  assert.match(obs.timestamp, /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('browser: the adapter archives bad memory and drops an invalid shape', () => {
+  const store = new Map([['nw.agent', 'not json']]);
+  const { agent } = browserAgent(store);
+  const report = agent.run_cycle();
+  assert.equal(report.chosen.kind, 'repair_memory');
+  assert.equal(report.result.ok, true);
+  assert.equal(store.get('nw.agent.archive'), 'not json', 'the bad memory is kept');
+  assert.equal(core.validateMemory(JSON.parse(store.get('nw.agent'))).ok, true);
+  assert.equal(report.report_line, 'agent: repair agent memory ' + DOT + ' hit rate 100% (1/1) ' + DOT + ' 0 blocked');
+});
+
+test('browser: the adapter blocks repair_memory after two failures when storage is blocked', () => {
+  const store = new Map();
+  const { agent } = browserAgent(store, { blocked: true });
+  const first = agent.run_cycle();
+  assert.equal(first.chosen.kind, 'repair_memory');
+  assert.equal(first.result.ok, false);
+  assert.equal(first.result.detail, 'localStorage is blocked');
+  assert.equal(first.memory.blocked.length, 0, 'one failure does not block');
+  assert.equal(first.memory.tries, 1);
+  const second = agent.run_cycle();
+  assert.equal(second.chosen.kind, 'repair_memory');
+  assert.equal(second.memory.tries, 2);
+  assert.equal(second.memory.blocked.length, 1, 'two failures block the action');
+  assert.equal(second.memory.blocked[0].kind, 'repair_memory');
+  const third = agent.run_cycle();
+  assert.equal(third.chosen, null, 'the blocked action is skipped');
+  assert.equal(third.report_line, 'agent: nothing to do ' + DOT + ' hit rate 0% (0/2) ' + DOT + ' 1 blocked');
+  assert.equal(third.memory.tries, 2, 'nothing to do does not add a try');
+});
+
+test('browser: the dry run decides without writing memory and the panel check reports a missing panel', () => {
+  const store = new Map();
+  const { agent } = browserAgent(store);
+  const report = agent.run_cycle({ dryRun: true });
+  assert.equal(report.dry_run, true);
+  assert.equal(report.chosen.kind, 'repair_memory');
+  assert.equal(report.result, null);
+  assert.equal(store.has('nw.agent'), false, 'dry run writes no memory');
+  assert.equal(report.report_line, 'agent: repair agent memory ' + DOT + ' hit rate 0% (0/0) ' + DOT + ' 0 blocked');
+  const missing = browserAgent(new Map(), { panel: false });
+  const obs = missing.agent.observe();
+  const panelCheck = obs.checks.find((item) => item.name === 'panel_mounted');
+  assert.equal(panelCheck.ok, false);
+  assert.equal(panelCheck.detail, 'panel is not mounted');
+});
+
+/* ---------------- shipped wiring and docs ---------------- */
+
+test('the userscript builds the repo agent core before boot and wires the panel line', () => {
+  assert.equal(VERSION, '8.57.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.57.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.57.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.57.0'));
+  assert.ok(build.MODULES.includes('agent.js'));
+  assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
+  assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
+  const built = source('nitro-wraith.user.js');
+  assert.ok(built.includes('const NitroWraithAgentCore = (function () {'));
+  assert.ok(built.includes('window.NitroWraithAgent = NitroWraithAgentCore.createAgent(makeNitroWraithAgentAdapter());'));
+  assert.ok(built.includes('function runAgentCycle(options) {'));
+  assert.ok(built.includes('function paintAgentLine() {'));
+  assert.ok(built.includes('window.__ntaDebug.agentRun = runAgentCycle;'));
+  assert.ok(source('src/80a1-panel-create.js').includes('runAgentCycle();'));
+  assert.ok(source('src/80c3-panel-tail.js').includes('paintAgentLine();'));
+  const html = source('src/83-panel-html.js');
+  assert.ok(html.includes('class="agent-line"'));
+  assert.ok(html.includes('data-field="agentLine"'));
+  assert.ok(html.indexOf('class="agent-line"') > html.indexOf('data-field="status"'));
+  assert.ok(html.indexOf('class="agent-line"') < html.indexOf('class="foot-bar"'));
+  const refs = source('src/80a0-panel-refs.js');
+  assert.ok(refs.includes("agentLine: pick('[data-field=\"agentLine\"]')"));
+  assert.ok(!refs.includes('agentText'), 'the line is one node');
+  const css = source('src/79-panel-css.js');
+  assert.ok(css.includes('.agent-line {'));
+  assert.ok(css.includes('.agent-line::before {'));
+  assert.ok(css.includes('border-left: 2px solid var(--acc)'));
+  assert.ok(css.includes('.agent-line[data-blocked]:not([data-blocked="0"])'));
+  assert.ok(css.includes('.panel[data-theme="paper"]'));
+  assert.ok(css.includes('color-scheme: light;'));
+  assert.ok(!/\.agent-line[^}]*gradient\(/.test(css), 'the agent line has no gradient');
+  assert.ok(!/\.agent-line[^}]*shadow/.test(css), 'the agent line has no shadow');
+});
+
+test('the docs describe the 8.57.0 repo agent and the package registers its test', () => {
+  const readme = source('README.md');
+  const srcReadme = source('src/README.md');
+  const security = source('SECURITY.md');
+  const changelog = source('CHANGELOG.md');
+  const research = source('docs/research/round-8.57.0.md');
+  assert.ok(readme.includes('## Repo agent'));
+  assert.ok(readme.includes('node tools/agent-cli.mjs run'));
+  assert.ok(readme.includes('.agent/memory.json'));
+  assert.ok(readme.includes('hit rate NN% (wins/tries)'));
+  assert.ok(readme.includes('nw.agent'));
+  assert.ok(srcReadme.includes('| `agent.js` |'));
+  assert.ok(security.includes('nw.agent'));
+  assert.ok(security.includes('tools/agent-cli.mjs'));
+  assert.ok(changelog.includes('## 8.57.0'));
+  assert.ok(changelog.includes('Repo agent'));
+  assert.ok(research.includes('8.57.0'));
+  assert.ok(research.includes('repo agent'));
+  assert.ok(pkg.scripts.agent.includes('tools/agent-cli.mjs run'));
+  for (const key of ['test', 'test:unit', 'check']) {
+    assert.ok(String(pkg.scripts[key]).includes('agent'), key);
+  }
+  assert.ok(String(pkg.scripts['test:unit']).includes('tests/unit/agent.test.js'));
+  assert.ok(String(pkg.scripts.check).includes('node --check tools/agent-cli.mjs'));
+  assert.ok(String(pkg.scripts.check).includes('node --check src/agent.js'));
+  assert.ok(String(pkg.scripts.check).includes('node --check tests/unit/agent.test.js'));
+  const memoryPath = path.join(ROOT, '.agent', 'memory.json');
+  assert.equal(fs.existsSync(memoryPath), true, '.agent/memory.json is committed');
+  assert.equal(core.validateMemory(JSON.parse(fs.readFileSync(memoryPath, 'utf8'))).ok, true);
+});
+
+summary('repo agent');

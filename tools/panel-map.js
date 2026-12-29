@@ -186,9 +186,9 @@ function nestedTable(result, markdown) {
  * It validates the total line count of 80-panel.js and each row of the
  * declaration table (line, kind, name and size). It fails if the document is
  * old: the map is a statement about the code, not a historical note. */
-function checkDoc() {
-  const doc = path.join(ROOT, 'docs', 'PANEL-MAP.md');
-  const panel = path.join(SRC, '80-panel.js');
+function checkDoc(root = ROOT) {
+  const doc = path.join(root, 'docs', 'PANEL-MAP.md');
+  const panel = path.join(root, 'src', '80-panel.js');
   if (!fs.existsSync(doc)) throw new Error('docs/PANEL-MAP.md is missing.');
   if (!fs.existsSync(panel)) throw new Error('src/80-panel.js is missing.');
 
@@ -233,13 +233,14 @@ function checkDoc() {
     if (entry.size !== size) throw new Error(`docs/PANEL-MAP.md gives \`${name}\` ${size} lines, it occupies ${entry.size}.`);
   }
 
-  console.log(`PANEL-MAP.md is current: 80-panel.js ${scanResult.total} lines, ${rows.length} declarations verified.`);
+  return { total: scanResult.total, rows: rows.length };
 }
 
 function main() {
   const args = process.argv.slice(2);
   if (args.includes('--check')) {
-    checkDoc();
+    const result = checkDoc();
+    console.log(`PANEL-MAP.md is current: 80-panel.js ${result.total} lines, ${result.rows} declarations verified.`);
     return;
   }
   const markdown = args.includes('--md');
@@ -270,9 +271,13 @@ function main() {
   }
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(`panel-map: ${error.message || error}`);
-  process.exit(1);
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    console.error(`panel-map: ${error.message || error}`);
+    process.exit(1);
+  }
 }
+
+module.exports = { checkDoc };

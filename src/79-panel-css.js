@@ -1108,6 +1108,12 @@
         /* ---------- status bar and actions ----------------------------------- */
         .foot { padding: 7px 11px 8px; border-top: 1px solid var(--line); background: transparent; }
         .status { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 26px; margin-bottom: 6px; font: 500 9.5px/1.35 var(--font-ui); color: var(--dim); }
+        /* Repo agent line: one flat rule with a left mark, monospace numbers. */
+        .agent-line { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0 0 6px; padding: 5px 8px; border: 1px solid var(--line); border-left: 2px solid var(--acc); border-radius: 6px; background: var(--card); font: 600 9.5px/1.35 var(--font-mono); color: var(--dim); letter-spacing: .01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .agent-line::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+        .agent-line[data-agent="idle"]::before { background: var(--dim-2); }
+        .agent-line[data-blocked]:not([data-blocked="0"]) { border-left-color: var(--warn); }
+        .agent-line[data-blocked]:not([data-blocked="0"])::before { background: var(--warn); }
         .foot-bar { display: flex; align-items: center; flex-wrap: nowrap; min-width: 0; gap: 5px; overflow: hidden; white-space: nowrap; font: 600 9px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: .05em; text-transform: lowercase; color: var(--dim-2); }
         .led { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dim-2);  transition: background .25s ease; }
         .panel[data-state="running"] .led { background: var(--acc);  animation: nt-pulse 1.9s ease-in-out infinite; }
@@ -2014,11 +2020,14 @@
 
         /* ---------- 8.52.0: short windows keep the actions on screen --------- */
         @media (max-height: 420px) {
-          .head { padding-top: 7px; padding-bottom: 6px; }
+          .head { padding-top: 6px; padding-bottom: 5px; }
           .chips-row { padding-bottom: 6px; }
-          .context-banner { padding-block: 6px; margin-bottom: 6px; }
-          .foot { padding-block: 5px; }
-          .actions { padding-bottom: 8px; }
+          .context-banner { padding-block: 4px; margin-bottom: 4px; }
+          .foot { padding-block: 4px; }
+          .status { margin-bottom: 3px; }
+          .agent-line { margin-bottom: 4px; padding: 3px 7px; font-size: 9px; line-height: 1.25; }
+          .made { padding-top: 4px; }
+          .actions { padding-bottom: 6px; }
           .setup-strip { padding: 5px 8px; }
           .views { padding-top: 8px; padding-bottom: 9px; }
         }
