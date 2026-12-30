@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.64.0 — 2026-12-30
+
+- Repo agent learning: the score now adds an exploration bonus for low-confidence kinds (`exploreBonus`, `EXPLORE_BONUS = 0.1`): `score = base * (0.25 + 0.75 * rate + explore)`, where `explore` is `0.1 * (1 - kind confidence)`. An untried action gets the full bonus so it gets a chance; the bonus fades as tries grow.
+- New check: `test_manifest` checks that every `tests/unit/*.test.js` file is listed in the `package.json` scripts `test` and `test:unit`. New action: `add_test_files` appends missing unit test files to both scripts in `package.json` and keeps the 2-space JSON format.
+- Real run: the check found 7 unit test files missing from the `test` script (`achievements`, `flight-ring`, `keepalive-shared`, `live-compare-csv`, `race-eta`, `season-range`, `sticker-boost`) and 39 missing from `test:unit`; the agent added them with `add_test_files`, so CI now runs those 7 tests.
+- Sharper rules: a `test_manifest` failure routes to `add_test_files` (base 0.68); `agent_docs` now also requires `test_manifest` and `add_test_files` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the exploration bonus, `test_manifest`, `add_test_files` and the new rule routing.
+
 ## 8.63.0 — 2026-12-30
 
 - Repo agent status: `status` now shows a trend per kind (`trendOf`: up, down or flat when the recent rate moves more than 0.05 from the all-time rate) and the kind score rate (`kindScoreRate`, `learned_rate`) that feeds the score. The status text lists both, so the agent shows where a kind is going and what the score really uses.

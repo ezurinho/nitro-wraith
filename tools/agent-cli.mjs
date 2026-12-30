@@ -4,8 +4,8 @@
 // version lines, package metadata, build freshness, checksums, README release
 // block, README truth, release docs, changelog format, agent docs, English
 // check, memory validity, memory health, research index, research notes,
-// panel map, archive, unit tests, CI workflows, workflow action pins, docs
-// links, script paths and the check report.
+// panel map, archive, unit tests, the unit test manifest, CI workflows,
+// workflow action pins, docs links, script paths and the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -54,13 +54,16 @@ const README_AGENT_SECTION = [
   '   (`script_paths`), the docs and the research index, the research notes',
   '   (`research_notes`), the English check, the panel map, the archive, the',
   '   workflow action pins (`workflow_pins`), the check report (`check_report`),',
-  '   the memory file and the unit tests. The observation also carries the time',
-  '   spent on each step.',
+  '   the memory file, the unit tests and the unit test manifest',
+  '   (`test_manifest`). The observation also carries the time spent on each',
+  '   step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
-  '   `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace',
-  '   rate and a recency-weighted rate that fades by age (7 day half-life),',
-  '   both shrunk toward 0.5 by the kind confidence, plus a recency-weighted',
-  '   rate for that scope weighted by the scope confidence.',
+  '   `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned',
+  '   Laplace rate and a recency-weighted rate that fades by age (7 day',
+  '   half-life), both shrunk toward 0.5 by the kind confidence, plus a',
+  '   recency-weighted rate for that scope weighted by the scope confidence.',
+  '   `explore` is a small bonus (0.1) for low-confidence kinds, so untried',
+  '   actions get a chance.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, fix the package metadata with `fix_package_meta`,',
@@ -69,8 +72,9 @@ const README_AGENT_SECTION = [
   '   `dedupe_scripts`, repair or compact the memory, fix a changelog heading',
   '   with `fix_changelog_heading`, sort the changelog with `sort_changelog`,',
   '   refresh the research index, write a missing research note with',
-  '   `create_research_note`, write the check report). Nothing is destructive',
-  '   and nothing is published.',
+  '   `create_research_note`, add missing unit test files with',
+  '   `add_test_files`, write the check report). Nothing is destructive and',
+  '   nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate, resets its failure streak and clears its block. Two failures',
   '   in a row for the same action and scope block it for a 6 hour cooldown;',
@@ -487,6 +491,39 @@ function researchNoteProblems(rootDir, changelog) {
   return { files, bad };
 }
 
+function nodePathOf(part) {
+  const match = /^node\s+([A-Za-z0-9_./-]+\.(?:js|mjs|cjs))(?:\s|$)/.exec(String(part || '').trim());
+  return match ? match[1] : '';
+}
+
+function listedNodePaths(scriptValue) {
+  const paths = new Set();
+  for (const part of String(scriptValue || '').split(' && ')) {
+    const rel = nodePathOf(part);
+    if (rel) paths.add(rel);
+  }
+  return paths;
+}
+
+function listUnitTests(rootDir) {
+  const dir = path.join(rootDir, 'tests', 'unit');
+  return exists(dir) ? fs.readdirSync(dir).filter((name) => /\.test\.js$/.test(name)).sort() : [];
+}
+
+function unitTestManifestProblems(rootDir, pkg) {
+  const files = listUnitTests(rootDir);
+  const scripts = (pkg && pkg.scripts) || {};
+  const inTest = listedNodePaths(scripts.test);
+  const inUnit = listedNodePaths(scripts['test:unit']);
+  const bad = [];
+  for (const file of files) {
+    const rel = 'tests/unit/' + file;
+    if (!inTest.has(rel)) bad.push(rel + ' is not in the test script');
+    if (!inUnit.has(rel)) bad.push(rel + ' is not in the test:unit script');
+  }
+  return { files, bad };
+}
+
 function scriptPathProblems(rootDir, pkg) {
   const scripts = (pkg && pkg.scripts) || {};
   const names = Object.keys(scripts);
@@ -499,9 +536,8 @@ function scriptPathProblems(rootDir, pkg) {
     const seen = new Set();
     let repeats = 0;
     for (const part of parts) {
-      const match = /^node\s+([A-Za-z0-9_./-]+\.(?:js|mjs|cjs))(?:\s|$)/.exec(part.trim());
-      if (!match) continue;
-      const rel = match[1];
+      const rel = nodePathOf(part);
+      if (!rel) continue;
       paths += 1;
       if (seen.has(rel)) repeats += 1;
       seen.add(rel);
@@ -777,7 +813,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -875,6 +911,11 @@ function createNodeAgent(rootDir, options) {
     const scriptPathsDetail = scriptPathsOk
       ? scriptPaths.paths + ' node path' + (scriptPaths.paths === 1 ? '' : 's') + ' in ' + scriptPaths.scripts + ' script' + (scriptPaths.scripts === 1 ? '' : 's') + ' exist with no repeats'
       : scriptPaths.bad.slice(0, 3).join('; ');
+    const manifest = unitTestManifestProblems(root, pkg);
+    const manifestOk = manifest.bad.length === 0;
+    const manifestDetail = manifestOk
+      ? manifest.files.length + ' unit test file' + (manifest.files.length === 1 ? '' : 's') + ' are listed in the test and test:unit scripts'
+      : manifest.bad.slice(0, 3).join('; ');
     const deps = countDeps(root, pkg);
 
     const checks = [
@@ -895,6 +936,7 @@ function createNodeAgent(rootDir, options) {
       { name: 'panel_map', ok: panelMap.ok, detail: panelMap.detail },
       { name: 'archive', ok: archive.ok, detail: archive.detail },
       { name: 'tests', ok: testsOk, detail: testsSkipped ? tests.command : tests.total ? tests.passed + '/' + tests.total + ' checks passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') : 'no tests ran' },
+      { name: 'test_manifest', ok: manifestOk, detail: manifestDetail },
       { name: 'ci_workflows', ok: ciOk, detail: ciDetail },
       { name: 'workflow_pins', ok: pinsOk, detail: pinsDetail },
       { name: 'docs_links', ok: linksOk, detail: linksDetail },
@@ -1031,6 +1073,11 @@ function createNodeAgent(rootDir, options) {
         const item = check(obs, 'tests');
         if (!item || item.ok) return null;
         return { kind: 'write_check_report', context: 'tests', title: 'write a check report for the tests', reason: 'unit tests failed', base: 0.4, expected: '.agent/check-report.md lists the failing tests' };
+      },
+      (obs) => {
+        const item = check(obs, 'test_manifest');
+        if (!item || item.ok) return null;
+        return { kind: 'add_test_files', context: 'package.json', title: 'add the missing unit tests', reason: 'a unit test file is not in the package test scripts', base: 0.68, expected: 'package.json test and test:unit scripts list every unit test file' };
       },
       (obs) => {
         const item = check(obs, 'english');
@@ -1235,12 +1282,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note', 'add_test_files'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `package_meta`, `research_notes`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_package_meta`, `create_research_note`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `package_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_package_meta`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }
@@ -1270,6 +1317,31 @@ function createNodeAgent(rootDir, options) {
         }
         if (!notes.length) return { ok: true, changed: false, detail: 'agent docs are already present' };
         return { ok: true, changed: true, detail: 'agent docs updated: ' + notes.join(', ') };
+      },
+      add_test_files: () => {
+        const pkgPath = path.join(root, 'package.json');
+        const raw = readLf(pkgPath);
+        if (!raw) return { ok: false, changed: false, detail: 'package.json is missing' };
+        let pkg;
+        try { pkg = JSON.parse(raw); } catch (_) { return { ok: false, changed: false, detail: 'package.json is not valid JSON' }; }
+        if (!pkg || typeof pkg !== 'object' || !pkg.scripts || typeof pkg.scripts !== 'object') {
+          return { ok: false, changed: false, detail: 'package.json has no scripts' };
+        }
+        const files = listUnitTests(root);
+        if (!files.length) return { ok: false, changed: false, detail: 'tests/unit has no test files' };
+        const notes = [];
+        for (const name of ['test', 'test:unit']) {
+          const current = String(pkg.scripts[name] || '');
+          const listed = listedNodePaths(current);
+          const missing = files.filter((file) => !listed.has('tests/unit/' + file));
+          if (!missing.length) continue;
+          const extra = missing.map((file) => 'node tests/unit/' + file).join(' && ');
+          pkg.scripts[name] = current ? current + ' && ' + extra : extra;
+          notes.push(missing.length + ' to ' + name);
+        }
+        if (!notes.length) return { ok: true, changed: false, detail: 'unit test files are already in the test scripts' };
+        fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+        return { ok: true, changed: true, detail: 'added unit test files: ' + notes.join(', ') };
       },
       dedupe_scripts: () => {
         const pkgPath = path.join(root, 'package.json');

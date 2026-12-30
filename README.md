@@ -2,17 +2,18 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.63.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.63.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.64.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.64.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.63.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.63.0)** · 2026-12-30
+**[8.64.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.64.0)** · 2026-12-30
 
-- Repo agent status: `status` now shows a trend per kind (`trendOf`: up, down or flat when the recent rate moves more than 0.05 from the all-time rate) and the kind score rate (`kindScoreRate`, `learned_rate`) that feeds the score. The status text lists both, so the agent shows where a kind is going and what the score really uses.
-- New check: `package_meta` checks `package.json` name `nitro-wraith`, `private: true`, license `MIT` matching `LICENSE`, author `ezurinho` and repository `github.com/ezurinho/nitro-wraith`. New action: `fix_package_meta` restores those fields in `package.json` and fails honestly when `LICENSE` is missing or not MIT.
-- Sharper rules: `package_meta` routes fixable fields to `fix_package_meta` and a missing or non-MIT `LICENSE` to the check report with the `package_meta` scope. `agent_docs` now also requires `package_meta` and `fix_package_meta` in the README Repo agent section.
-- Tests: `tests/unit/agent.test.js` adds checks for the status trend and learned rate, `package_meta`, `fix_package_meta` and the new rule routing.
+- Repo agent learning: the score now adds an exploration bonus for low-confidence kinds (`exploreBonus`, `EXPLORE_BONUS = 0.1`): `score = base * (0.25 + 0.75 * rate + explore)`, where `explore` is `0.1 * (1 - kind confidence)`. An untried action gets the full bonus so it gets a chance; the bonus fades as tries grow.
+- New check: `test_manifest` checks that every `tests/unit/*.test.js` file is listed in the `package.json` scripts `test` and `test:unit`. New action: `add_test_files` appends missing unit test files to both scripts in `package.json` and keeps the 2-space JSON format.
+- Real run: the check found 7 unit test files missing from the `test` script (`achievements`, `flight-ring`, `keepalive-shared`, `live-compare-csv`, `race-eta`, `season-range`, `sticker-boost`) and 39 missing from `test:unit`; the agent added them with `add_test_files`, so CI now runs those 7 tests.
+- Sharper rules: a `test_manifest` failure routes to `add_test_files` (base 0.68); `agent_docs` now also requires `test_manifest` and `add_test_files` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the exploration bonus, `test_manifest`, `add_test_files` and the new rule routing.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -103,13 +104,16 @@ It runs the same loop as the other ezurinho repos:
    (`script_paths`), the docs and the research index, the research notes
    (`research_notes`), the English check, the panel map, the archive, the
    workflow action pins (`workflow_pins`), the check report (`check_report`),
-   the memory file and the unit tests. The observation also carries the time
-   spent on each step.
+   the memory file, the unit tests and the unit test manifest
+   (`test_manifest`). The observation also carries the time spent on each
+   step.
 2. **Decide**: score the real actions with simple rules. The score is
-   `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace
-   rate and a recency-weighted rate that fades by age (7 day half-life),
-   both shrunk toward 0.5 by the kind confidence, plus a recency-weighted
-   rate for that scope weighted by the scope confidence.
+   `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned
+   Laplace rate and a recency-weighted rate that fades by age (7 day
+   half-life), both shrunk toward 0.5 by the kind confidence, plus a
+   recency-weighted rate for that scope weighted by the scope confidence.
+   `explore` is a small bonus (0.1) for low-confidence kinds, so untried
+   actions get a chance.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, fix the package metadata with `fix_package_meta`,
@@ -118,8 +122,9 @@ It runs the same loop as the other ezurinho repos:
    `dedupe_scripts`, repair or compact the memory, fix a changelog heading
    with `fix_changelog_heading`, sort the changelog with `sort_changelog`,
    refresh the research index, write a missing research note with
-   `create_research_note`, write the check report). Nothing is destructive
-   and nothing is published.
+   `create_research_note`, add missing unit test files with
+   `add_test_files`, write the check report). Nothing is destructive and
+   nothing is published.
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
    action rate, resets its failure streak and clears its block. Two failures
    in a row for the same action and scope block it for a 6 hour cooldown;

@@ -8,16 +8,22 @@
       "last": "2026-12-29T21:27:23.222Z"
     },
     "write_check_report": {
-      "wins": 14,
+      "wins": 16,
       "losses": 0,
-      "tries": 14,
-      "last": "2026-12-30T15:30:10.215Z"
+      "tries": 16,
+      "last": "2026-12-30T17:46:27.046Z"
     },
     "refresh_research_index": {
-      "wins": 6,
+      "wins": 7,
       "losses": 0,
-      "tries": 6,
-      "last": "2026-12-30T15:28:46.183Z"
+      "tries": 7,
+      "last": "2026-12-30T17:45:56.466Z"
+    },
+    "add_test_files": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "last": "2026-12-30T17:45:44.207Z"
     }
   },
   "blocked": [],
@@ -187,6 +193,38 @@
       "kind": "write_check_report",
       "context": "repo",
       "score": 0.27072394044874254,
+      "ok": true,
+      "detail": "check report is already current"
+    },
+    {
+      "ts": "2026-12-30T17:45:44.207Z",
+      "kind": "add_test_files",
+      "context": "package.json",
+      "score": 0.493,
+      "ok": true,
+      "detail": "added unit test files: 7 to test, 39 to test:unit"
+    },
+    {
+      "ts": "2026-12-30T17:45:56.466Z",
+      "kind": "refresh_research_index",
+      "context": "docs/research/INDEX.md",
+      "score": 0.4863601743916739,
+      "ok": true,
+      "detail": "research index refreshed with 12 round notes"
+    },
+    {
+      "ts": "2026-12-30T17:46:16.394Z",
+      "kind": "write_check_report",
+      "context": "repo",
+      "score": 0.3248686415400611,
+      "ok": true,
+      "detail": "check report refreshed"
+    },
+    {
+      "ts": "2026-12-30T17:46:27.046Z",
+      "kind": "write_check_report",
+      "context": "repo",
+      "score": 0.27912633549905935,
       "ok": true,
       "detail": "check report is already current"
     }

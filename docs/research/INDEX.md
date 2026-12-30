@@ -4,6 +4,7 @@ Round notes in `docs/research/`, newest first. The repo agent writes this file w
 
 | Version | Note | Title |
 | --- | --- | --- |
+| 8.64.0 | [round-8.64.0.md](round-8.64.0.md) | Round 8.64.0 - repo agent exploration bonus and unit test manifest checks |
 | 8.63.0 | [round-8.63.0.md](round-8.63.0.md) | Round 8.63.0 - repo agent status trend and package metadata checks |
 | 8.62.0 | [round-8.62.0.md](round-8.62.0.md) | Round 8.62.0 - repo agent kind confidence and research note checks |
 | 8.61.0 | [round-8.61.0.md](round-8.61.0.md) | Round 8.61.0 - repo agent time-aware recency and script path checks |

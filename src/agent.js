@@ -10,8 +10,9 @@
   // half-life), recency-weighted scope rate weighted by the scope confidence,
   // a failure streak that resets on a win, a block after two failures, and a
   // cooldown that doubles after each failed retry (6h -> 12h -> 24h). Scores
-  // blend those rates; status adds confidence, failure streak, win streak,
-  // the kind score rate and a trend from the recent rate.
+  // blend those rates plus a small exploration bonus for low-confidence kinds
+  // so untried actions still get a chance; status adds confidence, failure
+  // streak, win streak, the kind score rate and a trend from the recent rate.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -28,6 +29,7 @@
     const COOLDOWN_GROWTH = 2;
     const CONFIDENCE_PRIOR = 4;
     const TREND_STEP = 0.05;
+    const EXPLORE_BONUS = 0.1;
 
     function nowIso() {
       return new Date().toISOString();
@@ -324,8 +326,15 @@
       return 'low';
     }
 
-    function scoreCandidate(base, rateValue) {
-      return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue));
+    // Low-confidence kinds get an optimistic bonus so the agent tries them
+    // before a long history can lock the choice in. It fades as tries grow.
+    function exploreBonus(tries) {
+      return EXPLORE_BONUS * (1 - confidenceFor(count(tries)));
+    }
+
+    function scoreCandidate(base, rateValue, tries) {
+      const explore = exploreBonus(tries == null ? 0 : tries);
+      return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue) + explore);
     }
 
     function blockedEntry(kind, context, memory) {
@@ -570,7 +579,7 @@
             title: String(item.title || kind),
             reason: String(item.reason || ''),
             base: base,
-            score: scoreCandidate(base, learnedRate(kind, context, mem, clockMs)),
+            score: scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem)),
             expected: String(item.expected || ''),
           });
         }
@@ -725,6 +734,7 @@
       COOLDOWN_GROWTH: COOLDOWN_GROWTH,
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       TREND_STEP: TREND_STEP,
+      EXPLORE_BONUS: EXPLORE_BONUS,
       emptyMemory: emptyMemory,
       sanitizeMemory: sanitizeMemory,
       validateMemory: validateMemory,
@@ -739,6 +749,7 @@
       shrinkRate: shrinkRate,
       kindScoreRate: kindScoreRate,
       trendOf: trendOf,
+      exploreBonus: exploreBonus,
       learnedRate: learnedRate,
       confidenceFor: confidenceFor,
       confidenceLabel: confidenceLabel,
