@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.58.0 — 2026-12-29
+
+- Repo agent learning: the score now blends the all-time Laplace rate, a recency-weighted rate from the history and a scope-aware rate for the same action and context, so the agent reacts faster when an action starts or stops working. The failure streak resets on a win, and a blocked action waits for a 6 hour cooldown before it gets one more try; a failed retry restarts the cooldown and a success clears the block.
+- Agent decisions: when the top action is blocked, the cycle skips it and explores the next allowed action (`skipped_blocked` and `explored` in the report). The checksums rule no longer fires while the build is stale, and the README truth rule stays quiet when the release block sync fixes it.
+- New checks and actions: `changelog_format` checks every CHANGELOG heading and its newest-first order, `memory_health` checks the stats counts and blocked list, and `research_index` checks the generated `docs/research/INDEX.md` (new action `refresh_research_index`). New action `compact_memory` fixes tries counts and drops empty stats. Observation now records `timing` (total, build, English and test time).
+- Agent status: `node tools/agent-cli.mjs status` shows the rate, recent rate, confidence and failure streak for each kind, the per-context rows and the retry time for blocked actions.
+- Tests: `tests/unit/agent.test.js` adds checks for the recency-weighted rate, context-aware rates, the cooldown and retry, per-kind confidence, the exploration report, the new checks and actions, and the timing field.
+
 ## 8.57.0 — 2026-12-29
 
 - Repo agent: new `src/agent.js` runs one small autonomous agent with no LLM and no chat: OBSERVE, DECIDE, ACT, LEARN. The core is built into the userscript and runs the panel line; the Node CLI `tools/agent-cli.mjs` runs the same core on the repo checks and actions. Every result goes to `.agent/memory.json` with the shared schema (`stats`, `blocked`, `history`), a Laplace success rate per action kind, and a block after two failures in a row for the same action and scope.

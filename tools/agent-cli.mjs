@@ -2,8 +2,9 @@
 // Repo agent CLI for nitro-wraith. It imports the same pure core that is built
 // into the userscript (src/agent.js) and adds the Node checks and actions:
 // version lines, build freshness, checksums, README release block, README
-// truth, release docs, agent docs, English check, panel map, archive, unit
-// tests, CI workflows and memory validity.
+// truth, release docs, changelog format, agent docs, English check, memory
+// validity, memory health, research index, panel map, archive, unit tests and
+// CI workflows.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -27,6 +28,7 @@ const CLI_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(CLI_PATH), '..');
 const MEMORY_FILE = path.join('.agent', 'memory.json');
 const REPORT_FILE = path.join('.agent', 'check-report.md');
+const RESEARCH_INDEX = path.join('docs', 'research', 'INDEX.md');
 const REPO = 'ezurinho/nitro-wraith';
 const QUICK_TESTS = [
   'tests/unit/bootstrap-shape.test.js',
@@ -43,19 +45,23 @@ const README_AGENT_SECTION = [
   'It runs the same loop as the other ezurinho repos:',
   '',
   '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README',
-  '   release block, the changelog, the docs, the English check, the panel map,',
-  '   the archive, the memory file and the unit tests.',
+  '   release block, the changelog format, the docs and the research index, the',
+  '   English check, the panel map, the archive, the memory file and the unit',
+  '   tests. The observation also carries the time spent on each step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
-  '   `base * (0.25 + 0.75 * rate)`, where `rate` is the learned success rate of',
-  '   that action kind.',
-  '3. **Act**: run the best action that is not blocked. Actions only fix repo',
-  '   files (sync the version lines, rebuild the bundle, refresh checksums, sync',
-  '   the README release block, fix the README truth, fix the agent docs, repair',
-  '   the memory, write the check report). Nothing is destructive and nothing is',
-  '   published.',
+  '   `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace',
+  '   rate, a recency-weighted rate from the history and the rate for that scope.',
+  '3. **Act**: run the best action that is not blocked. When the top action is',
+  '   blocked, the agent picks the next allowed one. Actions only fix repo files',
+  '   (sync the version lines, rebuild the bundle, refresh checksums, sync the',
+  '   README release block, fix the README truth, fix the agent docs, repair or',
+  '   compact the memory, refresh the research index, write the check report).',
+  '   Nothing is destructive and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
-  '   action rate and clears its failure streak. Two failures in a row for the',
-  '   same action and scope block it until a success clears it.',
+  '   action rate, resets its failure streak and clears its block. Two failures',
+  '   in a row for the same action and scope block it for a 6 hour cooldown;',
+  '   after that the agent tries it once more. `status` shows the rate, recent',
+  '   rate, confidence and failure streak for each action kind.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
   'in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).',
@@ -67,7 +73,7 @@ const README_AGENT_SECTION = [
   'node tools/agent-cli.mjs run --dry-run     # observe and decide only, no writes',
   'node tools/agent-cli.mjs run --json        # the full cycle report as JSON',
   'node tools/agent-cli.mjs run --full-tests  # include all unit test files in observe',
-  'node tools/agent-cli.mjs status            # hit rate, per-kind stats, blocked list, last result',
+  'node tools/agent-cli.mjs status            # hit rate, per-kind stats, confidence, blocked list',
   'node tools/agent-cli.mjs reset-memory      # archive memory and start fresh',
   '```',
   '',
@@ -287,6 +293,105 @@ function scanNpmCommands(text) {
   return new Set([...String(text || '').matchAll(/\bnpm run ([a-z0-9:-]+)/g)].map((m) => m[1]));
 }
 
+function isObj(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function compareVersions(a, b) {
+  const left = String(a).split('.').map((part) => Number(part) || 0);
+  const right = String(b).split('.').map((part) => Number(part) || 0);
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
+    const diff = (left[i] || 0) - (right[i] || 0);
+    if (diff) return diff;
+  }
+  return 0;
+}
+
+function listResearchNotes(rootDir) {
+  const dir = path.join(rootDir, 'docs', 'research');
+  if (!exists(dir)) return [];
+  const rows = [];
+  for (const name of fs.readdirSync(dir)) {
+    const match = /^round-(\d+\.\d+\.\d+)\.md$/.exec(name);
+    if (!match) continue;
+    const text = readLf(path.join(dir, name));
+    const title = (text.match(/^#\s+(.+)$/m) || [])[1] || name;
+    rows.push({ version: match[1], file: name, title: title.trim() });
+  }
+  rows.sort((a, b) => compareVersions(b.version, a.version) || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+  return rows;
+}
+
+function researchIndexText(rows) {
+  const lines = [
+    '# Research notes',
+    '',
+    'Round notes in `docs/research/`, newest first. The repo agent writes this file with `refresh_research_index`; edit a note, not this index.',
+    '',
+    '| Version | Note | Title |',
+    '| --- | --- | --- |',
+  ];
+  for (const row of rows) {
+    const title = row.title.replace(/\|/g, '\\|');
+    lines.push('| ' + row.version + ' | [' + row.file + '](' + row.file + ') | ' + title + ' |');
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+function changelogFormatProblems(changelog) {
+  const bad = [];
+  const entries = [...String(changelog || '').matchAll(/^## (.+)$/gm)].map((match) => match[1].trim());
+  if (!entries.length) return ['CHANGELOG.md has no ## release entries'];
+  let prev = '';
+  const seen = new Set();
+  for (const heading of entries) {
+    const match = /^(\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})$/.exec(heading);
+    if (!match) {
+      bad.push('bad heading: ## ' + heading.slice(0, 60));
+      continue;
+    }
+    const version = match[1];
+    const date = match[2];
+    const parsed = new Date(date + 'T00:00:00Z');
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      bad.push(version + ' has a bad date ' + date);
+    }
+    if (seen.has(version) && prev !== version) bad.push('duplicate version ' + version);
+    seen.add(version);
+    if (prev && compareVersions(prev, version) < 0) bad.push(version + ' is listed after ' + prev);
+    prev = version;
+  }
+  return bad;
+}
+
+function memoryHealthProblems(raw) {
+  const bad = [];
+  if (!isObj(raw)) return ['memory is missing or not an object'];
+  const stats = isObj(raw.stats) ? raw.stats : {};
+  for (const kind of Object.keys(stats).sort()) {
+    const stat = stats[kind];
+    if (!isObj(stat)) continue;
+    const wins = Number(stat.wins) || 0;
+    const losses = Number(stat.losses) || 0;
+    const tries = Number(stat.tries) || 0;
+    if (!tries) bad.push(kind + ' has no tries');
+    else if (tries !== wins + losses) bad.push(kind + ' tries ' + tries + ' != wins + losses ' + (wins + losses));
+  }
+  const blocked = Array.isArray(raw.blocked) ? raw.blocked : [];
+  const keys = new Set();
+  for (const item of blocked) {
+    if (!isObj(item)) continue;
+    const key = String(item.kind) + '\u0000' + String(item.context);
+    if (keys.has(key)) bad.push('duplicate blocked ' + item.kind + ' (' + item.context + ')');
+    keys.add(key);
+    if ((Number(item.failures) || 0) < core.BLOCK_AFTER) bad.push('blocked ' + item.kind + ' (' + item.context + ') has fewer than ' + core.BLOCK_AFTER + ' failures');
+  }
+  const history = Array.isArray(raw.history) ? raw.history : [];
+  if (history.length > core.HISTORY_MAX) bad.push('history has ' + history.length + ' entries (max ' + core.HISTORY_MAX + ')');
+  return bad;
+}
+
 function createNodeAgent(rootDir, options) {
   const root = path.resolve(rootDir || REPO_ROOT);
   const opts = options || {};
@@ -312,6 +417,7 @@ function createNodeAgent(rootDir, options) {
 
   function observe(observeOptions) {
     const o = Object.assign({}, opts, observeOptions || {});
+    const started = Date.now();
     const markers = readVersionMarkers(root);
     const pkg = markers.pkg;
     const version = markers.headerVersion || markers.packageVersion || '';
@@ -336,12 +442,14 @@ function createNodeAgent(rootDir, options) {
     let expectedSource = '';
     let expectedMeta = '';
     let buildError = '';
+    const buildStarted = Date.now();
     try {
       expectedSource = build.bundle(root);
       expectedMeta = build.metaHeader(expectedSource);
     } catch (err) {
       buildError = err && err.message ? err.message : String(err);
     }
+    const buildMs = Date.now() - buildStarted;
     const freshBad = [];
     if (buildError) freshBad.push(buildError);
     else {
@@ -420,6 +528,7 @@ function createNodeAgent(rootDir, options) {
 
     let englishOk = false;
     let englishDetail = 'nitro-wraith.user.js is missing';
+    const englishStarted = Date.now();
     if (scriptText) {
       try {
         const findings = checkEnglish.findingsFor(scriptText);
@@ -432,9 +541,12 @@ function createNodeAgent(rootDir, options) {
         englishDetail = 'English check failed to parse: ' + (err && err.message ? err.message : String(err)).slice(0, 200);
       }
     }
+    const englishMs = Date.now() - englishStarted;
 
     let memoryOk = false;
     let memoryDetail = 'memory file is missing';
+    let memoryHealthOk = false;
+    let memoryHealthDetail = 'memory is missing';
     if (exists(memoryPath)) {
       const raw = readLf(memoryPath);
       try {
@@ -442,16 +554,40 @@ function createNodeAgent(rootDir, options) {
         const valid = core.validateMemory(parsed);
         memoryOk = valid.ok;
         memoryDetail = valid.ok ? 'memory is valid' : 'memory file is invalid: ' + valid.detail;
+        if (valid.ok) {
+          const health = memoryHealthProblems(parsed);
+          memoryHealthOk = health.length === 0;
+          memoryHealthDetail = memoryHealthOk ? 'memory is healthy' : health.slice(0, 3).join('; ');
+        } else {
+          memoryHealthDetail = 'memory file is invalid: ' + valid.detail;
+        }
       } catch (_) {
         memoryOk = false;
         memoryDetail = 'memory file is not valid JSON';
+        memoryHealthDetail = 'memory file is not valid JSON';
       }
     }
+
+    const changelogBad = changelogFormatProblems(changelog);
+    const changelogFormatOk = changelogBad.length === 0;
+
+    const researchNotes = listResearchNotes(root);
+    const expectedIndex = researchIndexText(researchNotes);
+    const researchIndexRel = 'docs/research/INDEX.md';
+    const researchIndexTextNow = readLf(path.join(root, RESEARCH_INDEX));
+    const researchIndexOk = researchIndexTextNow === expectedIndex;
+    const researchIndexDetail = researchIndexOk
+      ? researchIndexRel + ' lists ' + researchNotes.length + ' round notes'
+      : !researchIndexTextNow
+        ? researchIndexRel + ' is missing'
+        : researchIndexRel + ' is stale';
 
     const panelMap = runCheck(() => panelMapTool.checkDoc(root), (res) => 'PANEL-MAP.md is current: 80-panel.js ' + res.total + ' lines, ' + res.rows + ' declarations verified.');
     const archive = runCheck(() => archiveTool.check(root), (count) => 'archive: ' + count + ' frozen records match their hashes.');
 
+    const testsStarted = Date.now();
     const testRun = runTests(root, pkg, o);
+    const testsMs = Date.now() - testsStarted;
     const tests = testRun.tests;
     const testsSkipped = tests.command === 'skipped' || tests.command === 'no unit tests found';
     const testsOk = testsSkipped || (tests.total > 0 && tests.failed === 0);
@@ -467,9 +603,12 @@ function createNodeAgent(rootDir, options) {
       { name: 'readme_release', ok: releaseOk, detail: releaseOk ? 'README release block matches CHANGELOG and version' : releaseBad.join('; ') },
       { name: 'readme_truth', ok: readmeTruthOk, detail: readmeTruthOk ? 'README version and npm commands are current' : readmeTruthBad.join('; ') },
       { name: 'release_docs', ok: docsOk, detail: docsOk ? 'CHANGELOG and research note are current' : docsBad.join('; ') },
+      { name: 'changelog_format', ok: changelogFormatOk, detail: changelogFormatOk ? 'CHANGELOG headings are dated and sorted newest first' : changelogBad.slice(0, 3).join('; ') },
       { name: 'agent_docs', ok: agentDocsOk, detail: agentDocsOk ? 'README, src/README and SECURITY cover the repo agent' : agentDocsBad.join('; ') },
       { name: 'english', ok: englishOk, detail: englishDetail },
       { name: 'memory_valid', ok: memoryOk, detail: memoryDetail },
+      { name: 'memory_health', ok: memoryHealthOk, detail: memoryHealthDetail },
+      { name: 'research_index', ok: researchIndexOk, detail: researchIndexDetail },
       { name: 'panel_map', ok: panelMap.ok, detail: panelMap.detail },
       { name: 'archive', ok: archive.ok, detail: archive.detail },
       { name: 'tests', ok: testsOk, detail: testsSkipped ? tests.command : tests.total ? tests.passed + '/' + tests.total + ' checks passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') : 'no tests ran' },
@@ -489,6 +628,7 @@ function createNodeAgent(rootDir, options) {
       if (!row.ok) pushError(row.kind + ' (' + row.context + '): ' + row.detail);
     }
 
+    const totalMs = Date.now() - started;
     return {
       version,
       tests,
@@ -496,6 +636,13 @@ function createNodeAgent(rootDir, options) {
       ci: { workflows: ci.workflows, last: ci.last },
       errors: errors.slice(0, 10),
       deps: countDeps(root, pkg),
+      timing: {
+        total_ms: totalMs,
+        build_ms: buildMs,
+        english_ms: englishMs,
+        tests_ms: testsMs,
+        checks_ms: Math.max(0, totalMs - testsMs),
+      },
       timestamp: new Date().toISOString(),
     };
   }
@@ -521,6 +668,8 @@ function createNodeAgent(rootDir, options) {
       (obs) => {
         const item = check(obs, 'checksums');
         if (!item || item.ok) return null;
+        const fresh = check(obs, 'build_fresh');
+        if (fresh && !fresh.ok) return null;
         return { kind: 'refresh_checksums', context: 'SHA256SUMS.txt', title: 'refresh checksums', reason: 'SHA256SUMS.txt does not match the built files', base: 0.8, expected: 'SHA256SUMS.txt matches the script and meta' };
       },
       (obs) => {
@@ -529,14 +678,33 @@ function createNodeAgent(rootDir, options) {
         return { kind: 'sync_readme_release', context: 'README.md', title: 'sync the README release block', reason: 'the README release block is stale', base: 0.78, expected: 'README release block matches CHANGELOG and version' };
       },
       (obs) => {
+        const item = check(obs, 'memory_health');
+        if (!item || item.ok) return null;
+        const valid = check(obs, 'memory_valid');
+        if (!valid || !valid.ok) return null;
+        return { kind: 'compact_memory', context: 'memory', title: 'compact agent memory', reason: 'memory counts do not match the schema', base: 0.75, expected: '.agent/memory.json is healthy and compact' };
+      },
+      (obs) => {
         const item = check(obs, 'readme_truth');
         if (!item || item.ok) return null;
+        const release = check(obs, 'readme_release');
+        if (release && !release.ok && !/npm scripts/.test(item.detail)) return null;
         return { kind: 'fix_readme_truth', context: 'README.md', title: 'fix README truth', reason: 'README version or npm commands are stale', base: 0.7, expected: 'README version and npm commands are current' };
       },
       (obs) => {
         const item = check(obs, 'agent_docs');
         if (!item || item.ok) return null;
         return { kind: 'fix_agent_docs', context: 'docs', title: 'fix the agent docs', reason: 'agent docs are missing in README, src/README or SECURITY', base: 0.65, expected: 'README, src/README and SECURITY cover the repo agent' };
+      },
+      (obs) => {
+        const item = check(obs, 'research_index');
+        if (!item || item.ok) return null;
+        return { kind: 'refresh_research_index', context: 'docs/research/INDEX.md', title: 'refresh the research index', reason: 'docs/research/INDEX.md is missing or stale', base: 0.55, expected: 'docs/research/INDEX.md lists every round note newest first' };
+      },
+      (obs) => {
+        const item = check(obs, 'changelog_format');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'changelog_format', title: 'write a check report for the changelog format', reason: 'CHANGELOG headings or order need a fix', base: 0.4, expected: '.agent/check-report.md lists the changelog format problems' };
       },
       (obs) => {
         const item = check(obs, 'tests');
@@ -754,6 +922,41 @@ function createNodeAgent(rootDir, options) {
         fs.writeFileSync(memoryPath, JSON.stringify(core.emptyMemory(), null, 2) + '\n');
         return { ok: true, changed: true, detail: archived ? 'memory archived to ' + path.basename(archived) + ' and reset' : 'memory started' };
       },
+      compact_memory: () => {
+        const raw = readMemory();
+        const valid = core.validateMemory(raw);
+        if (!valid.ok) return { ok: false, changed: false, detail: 'memory is not valid; repair_memory handles it' };
+        const clean = core.sanitizeMemory(raw);
+        const notes = [];
+        for (const kind of Object.keys(clean.stats)) {
+          const stat = clean.stats[kind];
+          const tries = stat.wins + stat.losses;
+          if (!tries) {
+            delete clean.stats[kind];
+            notes.push('dropped empty ' + kind);
+            continue;
+          }
+          if (stat.tries !== tries) {
+            stat.tries = tries;
+            notes.push('fixed tries for ' + kind);
+          }
+        }
+        if ((raw.history || []).length > clean.history.length) notes.push('trimmed history to ' + clean.history.length);
+        if ((raw.blocked || []).length > clean.blocked.length) notes.push('removed duplicate blocked entries');
+        if (JSON.stringify(clean) === JSON.stringify(raw)) return { ok: true, changed: false, detail: 'memory is already compact' };
+        writeMemory(clean);
+        return { ok: true, changed: true, detail: notes.length ? 'memory compacted: ' + notes.join(', ') : 'memory compacted' };
+      },
+      refresh_research_index: () => {
+        const rows = listResearchNotes(root);
+        const expected = researchIndexText(rows);
+        const indexPath = path.join(root, RESEARCH_INDEX);
+        const current = readLf(indexPath);
+        if (current === expected) return { ok: true, changed: false, detail: 'research index is already current' };
+        fs.mkdirSync(path.dirname(indexPath), { recursive: true });
+        fs.writeFileSync(indexPath, expected);
+        return { ok: true, changed: true, detail: 'research index refreshed with ' + rows.length + ' round note' + (rows.length === 1 ? '' : 's') };
+      },
       write_check_report: (candidate, actionOptions) => {
         const obs = actionOptions && actionOptions.observation;
         if (!obs) return { ok: false, changed: false, detail: 'no observation' };
@@ -829,16 +1032,27 @@ function archiveMemory(root) {
   return { archived: archived ? path.relative(root, archived).split(path.sep).join('/') : '', memory: core.emptyMemory() };
 }
 
+function pct(value) {
+  return Math.round((Number(value) || 0) * 100);
+}
+
 function printStatus(summary) {
-  const pct = summary.tries > 0 ? Math.round((summary.wins / summary.tries) * 100) : 0;
-  console.log('agent: hit rate ' + pct + '% (' + summary.wins + '/' + summary.tries + ') \u00b7 ' + summary.blocked.length + ' blocked');
+  console.log('agent: hit rate ' + pct(summary.hit_rate) + '% (' + summary.wins + '/' + summary.tries + ') \u00b7 ' + summary.blocked.length + ' blocked');
+  console.log('cooldown: ' + Math.round((Number(summary.cooldown_ms) || 0) / 3600000) + 'h before a blocked action is tried again');
   const kinds = Object.keys(summary.per_kind || {});
   if (!kinds.length) console.log('kinds: none yet');
   else {
     console.log('kinds:');
     for (const kind of kinds) {
       const stat = summary.per_kind[kind];
-      console.log('  ' + kind + ': ' + stat.wins + '/' + stat.tries + ' wins, rate ' + Math.round(stat.rate * 100) + '%');
+      const streak = stat.streak ? ', streak ' + stat.streak : '';
+      console.log('  ' + kind + ': ' + stat.wins + '/' + stat.tries + ' wins, rate ' + pct(stat.rate) + '%, recent ' + pct(stat.recent_rate) + '%, confidence ' + pct(stat.confidence) + '% (' + stat.confidence_label + ')' + streak);
+      const contexts = Object.keys(stat.contexts || {});
+      for (const scope of contexts) {
+        const row = stat.contexts[scope];
+        const blocked = row.blocked ? ' \u00b7 ' + (row.cooling ? 'cooling until ' + row.retry_at : 'ready to retry') : '';
+        console.log('    ' + scope + ': ' + row.wins + '/' + row.tries + ' wins, rate ' + pct(row.rate) + '%' + blocked);
+      }
     }
   }
   if (summary.last) {
@@ -849,7 +1063,10 @@ function printStatus(summary) {
   }
   if (summary.blocked && summary.blocked.length) {
     console.log('blocked:');
-    for (const item of summary.blocked) console.log('  ' + item.kind + ' (' + item.context + ') failed ' + item.failures + ' times since ' + item.since);
+    for (const item of summary.blocked) {
+      const state = item.cooling ? ' \u00b7 cooling until ' + item.retry_at : ' \u00b7 ready to retry';
+      console.log('  ' + item.kind + ' (' + item.context + ') failed ' + item.failures + ' times since ' + item.since + state);
+    }
   }
 }
 

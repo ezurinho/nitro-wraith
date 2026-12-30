@@ -5,6 +5,10 @@
   // bot: it runs OBSERVE -> DECIDE -> ACT -> LEARN on real repo checks and
   // saves every outcome in memory. The same core runs in the userscript
   // (window.NitroWraithAgent) and in the Node CLI (tools/agent-cli.mjs).
+  // Learning: Laplace rate per kind, recency-weighted rate from history,
+  // scope-aware rate per kind and context, a failure streak that resets on a
+  // win, a block after two failures, and a cooldown before a blocked action
+  // gets one more try. Scores blend those rates; status adds confidence.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -14,6 +18,9 @@
     const MEMORY_VERSION = 1;
     const HISTORY_MAX = 200;
     const BLOCK_AFTER = 2;
+    const RECENCY_DECAY = 0.75;
+    const RETRY_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const CONFIDENCE_PRIOR = 4;
 
     function nowIso() {
       return new Date().toISOString();
@@ -147,23 +154,113 @@
       return (wins + 1) / (wins + losses + 2);
     }
 
+    // Laplace rate over the history rows for one kind (or one kind and scope).
+    // Newer rows weigh more, so the agent reacts faster when an action starts
+    // or stops working. With no history for the kind it falls back to rate().
+    // With a scope and no rows for that scope it returns null.
+    function recentRate(kind, memory, context) {
+      const mem = memory || emptyMemory();
+      const scope = context == null ? null : String(context);
+      const rows = [];
+      for (let i = 0; i < mem.history.length; i += 1) {
+        const row = mem.history[i];
+        if (row.kind !== kind) continue;
+        if (scope !== null && row.context !== scope) continue;
+        rows.push(row);
+      }
+      if (!rows.length) return scope === null ? rate(kind, mem) : null;
+      let wins = 0;
+      let losses = 0;
+      let weight = 1;
+      for (let i = rows.length - 1; i >= 0; i -= 1) {
+        if (rows[i].ok) wins += weight;
+        else losses += weight;
+        weight *= RECENCY_DECAY;
+      }
+      return (wins + 1) / (wins + losses + 2);
+    }
+
+    // Laplace rate for one kind and one scope. Null when that scope has no rows.
+    function contextRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const scope = String(context == null ? 'repo' : context);
+      let wins = 0;
+      let losses = 0;
+      for (let i = 0; i < mem.history.length; i += 1) {
+        const row = mem.history[i];
+        if (row.kind !== kind || row.context !== scope) continue;
+        if (row.ok) wins += 1;
+        else losses += 1;
+      }
+      if (!wins && !losses) return null;
+      return (wins + 1) / (wins + losses + 2);
+    }
+
+    // Score rate: 60% all-time kind rate and 40% recent kind rate, split in
+    // half with the scope rate when that scope has history of its own.
+    function learnedRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const kindPart = 0.6 * rate(kind, mem) + 0.4 * recentRate(kind, mem);
+      const scoped = contextRate(kind, context, mem);
+      return scoped == null ? kindPart : 0.5 * kindPart + 0.5 * scoped;
+    }
+
+    function confidenceFor(tries) {
+      const n = count(tries);
+      return n / (n + CONFIDENCE_PRIOR);
+    }
+
+    function confidenceLabel(value) {
+      if (value >= 0.75) return 'high';
+      if (value >= 0.5) return 'medium';
+      return 'low';
+    }
+
     function scoreCandidate(base, rateValue) {
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue));
     }
 
-    function isBlocked(kind, context, memory) {
+    function blockedEntry(kind, context, memory) {
       const mem = memory || emptyMemory();
-      return (mem.blocked || []).some(function (item) {
-        return item.kind === kind && item.context === context;
-      });
+      for (let i = 0; i < (mem.blocked || []).length; i += 1) {
+        const item = mem.blocked[i];
+        if (item.kind === kind && item.context === context) return item;
+      }
+      return null;
     }
 
-    // Consecutive failures for one kind and context, read from the history tail.
+    function cooldownOf(value) {
+      const number = Number(value);
+      return Number.isFinite(number) && number >= 0 ? number : RETRY_COOLDOWN_MS;
+    }
+
+    function retryAt(item, cooldownMs) {
+      if (!item || !item.since) return '';
+      const since = Date.parse(item.since);
+      if (!Number.isFinite(since)) return '';
+      return new Date(since + cooldownOf(cooldownMs)).toISOString();
+    }
+
+    // A blocked action waits for the cooldown, then gets one more try. Without
+    // a clock it stays blocked, which keeps the old call shape valid.
+    function isBlocked(kind, context, memory, now, cooldownMs) {
+      const item = blockedEntry(kind, context, memory);
+      if (!item) return false;
+      if (now == null) return true;
+      const since = Date.parse(item.since || '');
+      const at = Date.parse(now);
+      if (!Number.isFinite(since) || !Number.isFinite(at)) return true;
+      return at - since < cooldownOf(cooldownMs);
+    }
+
+    // Consecutive failures for one kind and scope (or any scope when context is
+    // null), read from the history tail. A success breaks the streak.
     function failureStreak(history, kind, context) {
       let total = 0;
       for (let i = history.length - 1; i >= 0; i -= 1) {
         const row = history[i];
-        if (row.kind !== kind || row.context !== context) continue;
+        if (row.kind !== kind) continue;
+        if (context != null && row.context !== context) continue;
         if (row.ok) break;
         total += 1;
       }
@@ -199,6 +296,7 @@
         const streak = failureStreak(mem.history, kind, context);
         if (atIndex >= 0) {
           mem.blocked[atIndex].failures = Math.max(mem.blocked[atIndex].failures + 1, streak);
+          mem.blocked[atIndex].since = at;
         } else if (streak >= BLOCK_AFTER) {
           mem.blocked.push({ kind: kind, context: context, failures: streak, since: at });
         }
@@ -206,8 +304,39 @@
       return mem;
     }
 
-    function summarize(memory, withLast) {
+    function contextSummary(kind, memory, now, cooldownMs) {
+      const mem = memory || emptyMemory();
+      const scopes = {};
+      for (let i = 0; i < mem.history.length; i += 1) {
+        const row = mem.history[i];
+        if (row.kind !== kind) continue;
+        if (!scopes[row.context]) scopes[row.context] = { wins: 0, losses: 0 };
+        if (row.ok) scopes[row.context].wins += 1;
+        else scopes[row.context].losses += 1;
+      }
+      const out = {};
+      Object.keys(scopes).sort().forEach(function (scope) {
+        const row = scopes[scope];
+        const tries = row.wins + row.losses;
+        const blocked = blockedEntry(kind, scope, mem);
+        out[scope] = {
+          wins: row.wins,
+          losses: row.losses,
+          tries: tries,
+          rate: (row.wins + 1) / (tries + 2),
+          blocked: !!blocked,
+          cooling: blocked ? isBlocked(kind, scope, mem, now, cooldownMs) : false,
+          retry_at: blocked ? retryAt(blocked, cooldownMs) : '',
+        };
+      });
+      return out;
+    }
+
+    function summarize(memory, withLast, options) {
       const mem = sanitizeMemory(memory);
+      const opts = isObj(options) ? options : {};
+      const now = opts.now == null ? null : String(opts.now);
+      const cooldownMs = cooldownOf(opts.cooldownMs);
       let wins = 0;
       let tries = 0;
       const perKind = {};
@@ -215,20 +344,33 @@
         const stat = mem.stats[kind];
         wins += stat.wins;
         tries += stat.tries;
+        const conf = confidenceFor(stat.tries);
         perKind[kind] = {
           wins: stat.wins,
           losses: stat.losses,
           tries: stat.tries,
           rate: rate(kind, mem),
+          recent_rate: recentRate(kind, mem),
+          confidence: conf,
+          confidence_label: confidenceLabel(conf),
+          streak: failureStreak(mem.history, kind, null),
           last: stat.last || '',
+          contexts: contextSummary(kind, mem, now, cooldownMs),
         };
+      });
+      const blocked = mem.blocked.map(function (item) {
+        return Object.assign({}, item, {
+          retry_at: retryAt(item, cooldownMs),
+          cooling: isBlocked(item.kind, item.context, mem, now, cooldownMs),
+        });
       });
       const out = {
         hit_rate: tries > 0 ? wins / tries : 0,
         wins: wins,
         tries: tries,
+        cooldown_ms: cooldownMs,
         per_kind: perKind,
-        blocked: mem.blocked.slice(),
+        blocked: blocked,
       };
       if (withLast) out.last = mem.history.length ? mem.history[mem.history.length - 1] : null;
       return out;
@@ -275,7 +417,7 @@
             title: String(item.title || kind),
             reason: String(item.reason || ''),
             base: base,
-            score: scoreCandidate(base, rate(kind, mem)),
+            score: scoreCandidate(base, learnedRate(kind, context, mem)),
             expected: String(item.expected || ''),
           });
         }
@@ -308,6 +450,7 @@
       };
       const rules = Array.isArray(env.rules) ? env.rules : [];
       const actions = isObj(env.actions) ? env.actions : {};
+      const cooldownMs = cooldownOf(env.cooldownMs);
 
       function currentMemory() {
         return sanitizeMemory(readMemory());
@@ -342,7 +485,7 @@
       }
 
       function status() {
-        return summarize(currentMemory(), true);
+        return summarize(currentMemory(), true, { now: now(), cooldownMs: cooldownMs });
       }
 
       function hit_rate() {
@@ -353,11 +496,20 @@
         const opts = options || {};
         const obs = observe(opts);
         const before = currentMemory();
+        const at = now();
         const candidates = decide(obs, before);
-        const allowed = candidates.filter(function (c) {
-          return !isBlocked(c.kind, c.context, before);
-        });
+        const skippedBlocked = [];
+        const allowed = [];
+        for (let i = 0; i < candidates.length; i += 1) {
+          const candidate = candidates[i];
+          if (isBlocked(candidate.kind, candidate.context, before, at, cooldownMs)) {
+            skippedBlocked.push(candidate.id);
+          } else {
+            allowed.push(candidate);
+          }
+        }
         const chosen = allowed.length ? allowed[0] : null;
+        const explored = !!(chosen && candidates.length && candidates[0].id !== chosen.id);
         const dry = opts.dryRun === true || opts['dry-run'] === true;
         if (dry) {
           return {
@@ -366,7 +518,9 @@
             chosen: chosen,
             result: null,
             dry_run: true,
-            memory: summarize(before, false),
+            skipped_blocked: skippedBlocked,
+            explored: explored,
+            memory: summarize(before, false, { now: at, cooldownMs: cooldownMs }),
             report_line: reportLine(chosen ? chosen.title : '', before),
           };
         }
@@ -381,7 +535,9 @@
           candidates: candidates,
           chosen: chosen,
           result: result,
-          memory: summarize(after, false),
+          skipped_blocked: skippedBlocked,
+          explored: explored,
+          memory: summarize(after, false, { now: at, cooldownMs: cooldownMs }),
           report_line: reportLine(chosen ? chosen.title : '', after),
         };
       }
@@ -395,6 +551,8 @@
         status: status,
         hit_rate: hit_rate,
         rate: function (kind) { return rate(kind, currentMemory()); },
+        recent_rate: function (kind, context) { return recentRate(kind, currentMemory(), context); },
+        context_rate: function (kind, context) { return contextRate(kind, context, currentMemory()); },
       };
     }
 
@@ -402,11 +560,21 @@
       MEMORY_VERSION: MEMORY_VERSION,
       HISTORY_MAX: HISTORY_MAX,
       BLOCK_AFTER: BLOCK_AFTER,
+      RECENCY_DECAY: RECENCY_DECAY,
+      RETRY_COOLDOWN_MS: RETRY_COOLDOWN_MS,
+      CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       emptyMemory: emptyMemory,
       sanitizeMemory: sanitizeMemory,
       validateMemory: validateMemory,
       rate: rate,
+      recentRate: recentRate,
+      contextRate: contextRate,
+      learnedRate: learnedRate,
+      confidenceFor: confidenceFor,
+      confidenceLabel: confidenceLabel,
       score: scoreCandidate,
+      blockedEntry: blockedEntry,
+      retryAt: retryAt,
       isBlocked: isBlocked,
       failureStreak: failureStreak,
       applyOutcome: applyOutcome,

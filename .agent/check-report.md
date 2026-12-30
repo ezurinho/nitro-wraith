@@ -1,21 +1,24 @@
 # Check report
 
-Version: 8.57.0
-Date: 2026-12-29
+Version: 8.58.0
+Date: 2026-12-30
 
 ## Checks
 
 | Check | OK | Detail |
 | --- | --- | --- |
-| `version_sync` | yes | version 8.57.0 everywhere |
+| `version_sync` | yes | version 8.58.0 everywhere |
 | `build_fresh` | yes | script and meta match src/ |
 | `checksums` | yes | SHA256SUMS.txt matches the script and meta |
 | `readme_release` | yes | README release block matches CHANGELOG and version |
 | `readme_truth` | yes | README version and npm commands are current |
 | `release_docs` | yes | CHANGELOG and research note are current |
+| `changelog_format` | yes | CHANGELOG headings are dated and sorted newest first |
 | `agent_docs` | yes | README, src/README and SECURITY cover the repo agent |
 | `english` | yes | no Spanish leftovers in the built userscript |
 | `memory_valid` | yes | memory is valid |
+| `memory_health` | yes | memory is healthy |
+| `research_index` | yes | docs/research/INDEX.md lists 6 round notes |
 | `panel_map` | yes | PANEL-MAP.md is current: 80-panel.js 95 lines, 6 declarations verified. |
 | `archive` | yes | archive: 4 frozen records match their hashes. |
 | `tests` | yes | 30/30 checks passed |

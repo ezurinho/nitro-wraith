@@ -1,0 +1,12 @@
+# Research notes
+
+Round notes in `docs/research/`, newest first. The repo agent writes this file with `refresh_research_index`; edit a note, not this index.
+
+| Version | Note | Title |
+| --- | --- | --- |
+| 8.58.0 | [round-8.58.0.md](round-8.58.0.md) | Round 8.58.0 - repo agent learning |
+| 8.57.0 | [round-8.57.0.md](round-8.57.0.md) | Round 8.57.0 - repo agent |
+| 8.56.0 | [round-8.56.0.md](round-8.56.0.md) | Round 8.56.0 - live bootstrap shape for season and league |
+| 8.55.0 | [round-8.55.0.md](round-8.55.0.md) | Round 8.55.0 - league page fallback and achievement card state |
+| 8.54.0 | [round-8.54.0.md](round-8.54.0.md) | Round 8.54.0 - team league tracker and friends race error cards |
+| 8.37.0 | [round-8.37.0.md](round-8.37.0.md) | Round 112 (8.37.0) - achievements full auto respects claim backoffs |

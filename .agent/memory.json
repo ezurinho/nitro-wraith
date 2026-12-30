@@ -8,10 +8,16 @@
       "last": "2026-12-29T21:27:23.222Z"
     },
     "write_check_report": {
-      "wins": 3,
+      "wins": 4,
       "losses": 0,
-      "tries": 3,
-      "last": "2026-12-29T23:22:14.401Z"
+      "tries": 4,
+      "last": "2026-12-30T01:24:48.553Z"
+    },
+    "refresh_research_index": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "last": "2026-12-30T00:07:06.880Z"
     }
   },
   "blocked": [],
@@ -47,6 +53,22 @@
       "score": 0.24375,
       "ok": true,
       "detail": "check report is already current"
+    },
+    {
+      "ts": "2026-12-30T00:07:06.880Z",
+      "kind": "refresh_research_index",
+      "context": "docs/research/INDEX.md",
+      "score": 0.34375,
+      "ok": true,
+      "detail": "research index refreshed with 6 round notes"
+    },
+    {
+      "ts": "2026-12-30T01:24:48.553Z",
+      "kind": "write_check_report",
+      "context": "repo",
+      "score": 0.2535652173913044,
+      "ok": true,
+      "detail": "check report refreshed"
     }
   ]
 }
