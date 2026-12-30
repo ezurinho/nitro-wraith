@@ -1,11 +1,11 @@
 'use strict';
 
-// Round 8.59.0: the repo agent. The pure core is src/agent.js (built into the
+// Round 8.60.0: the repo agent. The pure core is src/agent.js (built into the
 // userscript and loaded by tools/agent-cli.mjs). These checks prove the
-// learning contract (Laplace rate, recency, scope, streak, cooldown backoff,
-// confidence, win streak), the Node checks and actions on a temp copy of the
-// repo, the CLI commands, the browser adapter, the short viewport CSS and the
-// shipped panel line.
+// learning contract (Laplace rate, recency, confidence-weighted scope, streak,
+// cooldown backoff, confidence, win streak), the Node checks and actions on a
+// temp copy of the repo, the CLI commands, the browser adapter, the short
+// viewport CSS and the shipped panel line.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -197,6 +197,34 @@ test('core: the scope rate follows recent outcomes inside that scope', () => {
   assert.ok(core.recentContextRate('fix', 'b', broken) < 0.5, 'the recent scope rate follows the newest losses');
   assert.ok(core.scopedRate('fix', 'b', broken) < core.contextRate('fix', 'b', broken), 'the blended scope rate drops after the losses');
   assert.ok(core.learnedRate('fix', 'b', broken) < core.rate('fix', broken), 'the learned rate drops below the all-time rate');
+});
+
+test('core: the scope rate counts more as the scope gains tries', () => {
+  let mem = core.emptyMemory();
+  for (let i = 0; i < 6; i += 1) {
+    mem = core.applyOutcome(mem, { kind: 'fix', context: 'ok', score: 0.5 }, { ok: true, detail: 'ok' + i }, '2026-12-29T20:0' + i + ':00.000Z');
+  }
+  const kindPart = core.learnedRate('fix', 'new', mem);
+  assert.equal(core.contextTries('fix', 'new', mem), 0);
+  assert.equal(core.contextTries('fix', 'ok', mem), 6);
+  assert.equal(core.scopeWeight(0), 0);
+  assert.equal(core.scopeWeight(1), 1 / 5);
+  assert.equal(core.scopeWeight(4), 4 / 8);
+  assert.equal(core.scopeWeight(12), 12 / 16);
+  const oneLoss = core.applyOutcome(mem, { kind: 'fix', context: 'one', score: 0.5 }, { ok: false, detail: 'loss' }, '2026-12-29T20:10:00.000Z');
+  const kindPartOne = core.learnedRate('fix', 'new', oneLoss);
+  const one = core.learnedRate('fix', 'one', oneLoss);
+  const scopedOne = core.scopedRate('fix', 'one', oneLoss);
+  const fullBlend = 0.5 * kindPartOne + 0.5 * scopedOne;
+  assert.ok(one < kindPartOne, 'one loss lowers the score a little');
+  assert.ok(Math.abs(one - kindPartOne) < Math.abs(fullBlend - kindPartOne), 'one scope row counts less than a full half blend');
+  let fourLosses = oneLoss;
+  for (let i = 1; i < 4; i += 1) {
+    fourLosses = core.applyOutcome(fourLosses, { kind: 'fix', context: 'one', score: 0.5 }, { ok: false, detail: 'loss' + i }, '2026-12-29T20:1' + i + ':00.000Z');
+  }
+  assert.equal(core.contextTries('fix', 'one', fourLosses), 4);
+  const four = core.learnedRate('fix', 'one', fourLosses);
+  assert.ok(four < one, 'more losses in the same scope pull the score lower');
 });
 
 test('core: a blocked action waits for the cooldown, retries once and blocks again on failure', () => {
@@ -394,8 +422,8 @@ function makeFixture() {
     fs.cpSync(path.join(ROOT, folder), path.join(dir, folder), { recursive: true });
   }
   fs.mkdirSync(path.join(dir, 'docs', 'research'), { recursive: true });
-  for (const name of ['ARCHIVE.md', 'PANEL-MAP.md', 'PLAN.md', 'RESEARCH.md', 'NIGHT-LOG.md']) {
-    fs.copyFileSync(path.join(ROOT, 'docs', name), path.join(dir, 'docs', name));
+  for (const name of fs.readdirSync(path.join(ROOT, 'docs'))) {
+    if (name.endsWith('.md')) fs.copyFileSync(path.join(ROOT, 'docs', name), path.join(dir, 'docs', name));
   }
   for (const name of fs.readdirSync(path.join(ROOT, 'docs', 'research'))) {
     if (name.endsWith('.md')) fs.copyFileSync(path.join(ROOT, 'docs', 'research', name), path.join(dir, 'docs', 'research', name));
@@ -449,7 +477,7 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(first.observation.version, VERSION);
     assert.equal(first.observation.tests.command, 'skipped');
     const names = first.observation.checks.map((item) => item.name).join(',');
-    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,panel_map,archive,tests,ci_workflows,workflow_pins,check_report');
+    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,panel_map,archive,tests,ci_workflows,workflow_pins,docs_links,check_report');
     const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
     assert.equal(before.version_sync.ok, true);
     assert.equal(before.build_fresh.ok, true);
@@ -465,6 +493,8 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(before.tests.ok, true);
     assert.equal(before.ci_workflows.ok, true);
     assert.equal(before.workflow_pins.ok, true, 'every workflow action is pinned to a SHA with a version label');
+    assert.equal(before.docs_links.ok, true, 'every relative link in the docs resolves');
+    assert.match(before.docs_links.detail, /relative links in \d+ markdown files resolve/);
     assert.equal(before.memory_valid.ok, false, 'memory is missing before the first run');
     assert.equal(before.memory_health.ok, false, 'memory is missing before the first run');
     assert.equal(before.check_report.ok, false, 'the check report is missing before the first run');
@@ -794,7 +824,7 @@ test('cli: build_fresh failure suppresses the redundant checksum action', () => 
   });
 });
 
-test('cli: changelog_format catches a bad heading and out-of-order versions', () => {
+test('cli: changelog_format catches a bad heading and routes the fix', () => {
   withFixture((dir) => {
     seedMemory(dir);
     const changelogPath = path.join(dir, 'CHANGELOG.md');
@@ -808,13 +838,92 @@ test('cli: changelog_format catches a bad heading and out-of-order versions', ()
     assert.equal(first.chosen.context, 'CHANGELOG.md');
     assert.equal(first.result.ok, true);
     assert.ok(fs.readFileSync(changelogPath, 'utf8').includes('## 8.57.0 — 2026-12-29'));
-    fs.writeFileSync(changelogPath, old.replace('## 8.57.0 — 2026-12-29', '## 8.60.0 — 2026-12-29'));
+    fs.writeFileSync(changelogPath, old.replace('## 8.57.0 — 2026-12-29', '## Release notes'));
     const second = runJson(dir, ['run']);
-    const order = second.observation.checks.find((item) => item.name === 'changelog_format');
-    assert.equal(order.ok, false);
-    assert.match(order.detail, /8\.60\.0 is listed after 8\.58\.0/);
+    const bad = second.observation.checks.find((item) => item.name === 'changelog_format');
+    assert.equal(bad.ok, false);
+    assert.match(bad.detail, /bad heading: ## Release notes/);
     assert.equal(second.chosen.kind, 'write_check_report');
     assert.equal(second.chosen.context, 'changelog_format');
+  });
+});
+
+test('cli: sort_changelog fixes swapped entries and fails honestly on a version ahead of the userscript', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const changelogPath = path.join(dir, 'CHANGELOG.md');
+    const old = fs.readFileSync(changelogPath, 'utf8');
+    let swapped = old.replace('## 8.56.0 — 2026-12-29', '## 8.55.0 — 2026-12-29');
+    swapped = swapped.replace('## 8.55.0 — 2026-12-29\n\n- League page fallback', '## 8.56.0 — 2026-12-29\n\n- League page fallback');
+    fs.writeFileSync(changelogPath, swapped);
+    const first = runJson(dir, ['run']);
+    const format = first.observation.checks.find((item) => item.name === 'changelog_format');
+    assert.equal(format.ok, false);
+    assert.match(format.detail, /8\.56\.0 is listed after 8\.55\.0/);
+    assert.equal(first.chosen.kind, 'sort_changelog');
+    assert.equal(first.chosen.context, 'CHANGELOG.md');
+    assert.equal(first.result.ok, true);
+    assert.equal(first.result.changed, true);
+    assert.match(first.result.detail, /sorted the changelog entries newest first/);
+    const sorted = fs.readFileSync(changelogPath, 'utf8');
+    assert.ok(sorted.indexOf('## 8.56.0 — 2026-12-29') < sorted.indexOf('## 8.55.0 — 2026-12-29'));
+    assert.ok(sorted.indexOf('## ' + VERSION + ' — ') < sorted.indexOf('## 8.59.0 — 2026-12-30'));
+    const again = runJson(dir, ['run']);
+    assert.equal(again.observation.checks.find((item) => item.name === 'changelog_format').ok, true);
+    fs.writeFileSync(changelogPath, old.replace('## 8.57.0 — 2026-12-29', '## 8.99.0 — 2026-12-29'));
+    const ahead = runJson(dir, ['run']);
+    const bad = ahead.observation.checks.find((item) => item.name === 'changelog_format');
+    assert.equal(bad.ok, false);
+    assert.match(bad.detail, /8\.99\.0 is listed after/);
+    assert.equal(ahead.chosen.kind, 'sort_changelog');
+    assert.equal(ahead.result.ok, false);
+    assert.match(ahead.result.detail, /8\.99\.0 ahead of the userscript/);
+    assert.ok(fs.readFileSync(changelogPath, 'utf8').includes('## 8.99.0 — 2026-12-29'), 'the changelog is left alone');
+  });
+});
+
+test('cli: docs_links catches a broken relative link and writes a check report', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const readmePath = path.join(dir, 'README.md');
+    const old = fs.readFileSync(readmePath, 'utf8');
+    fs.appendFileSync(readmePath, '\n\nSee [the missing guide](docs/not-there.md).\n');
+    const first = runJson(dir, ['run']);
+    const links = first.observation.checks.find((item) => item.name === 'docs_links');
+    assert.equal(links.ok, false);
+    assert.match(links.detail, /README\.md -> docs\/not-there\.md is missing/);
+    assert.equal(first.chosen.kind, 'write_check_report');
+    assert.equal(first.chosen.context, 'docs_links');
+    assert.equal(first.result.ok, true);
+    assert.ok(fs.readFileSync(path.join(dir, '.agent', 'check-report.md'), 'utf8').includes('| `docs_links` | no |'));
+    fs.writeFileSync(readmePath, old);
+    const fixed = runJson(dir, ['run']);
+    const ok = fixed.observation.checks.find((item) => item.name === 'docs_links');
+    assert.equal(ok.ok, true);
+    assert.match(ok.detail, /relative links in \d+ markdown files resolve/);
+    assert.equal(fixed.chosen.kind, 'write_check_report');
+    assert.equal(fixed.chosen.context, 'repo');
+    assert.equal(fixed.result.changed, true, 'the report is refreshed after the link is fixed');
+  });
+});
+
+test('cli: agent_docs requires the new agent checks in the README', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const readmePath = path.join(dir, 'README.md');
+    const old = fs.readFileSync(readmePath, 'utf8');
+    assert.ok(old.includes('sort the changelog with `sort_changelog`'));
+    fs.writeFileSync(readmePath, old.replace('sort the changelog with `sort_changelog`', 'sort the changelog with `sort entries`'));
+    const first = runJson(dir, ['run']);
+    const docs = first.observation.checks.find((item) => item.name === 'agent_docs');
+    assert.equal(docs.ok, false);
+    assert.match(docs.detail, /README does not mention sort_changelog/);
+    assert.equal(first.chosen.kind, 'fix_agent_docs');
+    assert.equal(first.result.ok, true);
+    assert.equal(first.result.changed, true);
+    assert.ok(fs.readFileSync(readmePath, 'utf8').includes('sort_changelog'));
+    const second = runJson(dir, ['run']);
+    assert.equal(second.observation.checks.find((item) => item.name === 'agent_docs').ok, true);
   });
 });
 
@@ -1089,10 +1198,10 @@ test('browser: the dry run decides without writing memory and the panel check re
 /* ---------------- shipped wiring and docs ---------------- */
 
 test('the userscript builds the repo agent core before boot and wires the panel line', () => {
-  assert.equal(VERSION, '8.59.0');
-  assert.ok(source('src/00-header.js').includes('// @version      8.59.0'));
-  assert.ok(source('src/10-config.js').includes("const VERSION = '8.59.0';"));
-  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.59.0'));
+  assert.equal(VERSION, '8.60.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.60.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.60.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.60.0'));
   assert.ok(build.MODULES.includes('agent.js'));
   assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
   assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
@@ -1128,12 +1237,12 @@ test('the userscript builds the repo agent core before boot and wires the panel 
   assert.ok(shortBlock.includes('.status { -webkit-line-clamp: 1; min-height: 0;'));
 });
 
-test('the docs describe the 8.59.0 repo agent and the package registers its test', () => {
+test('the docs describe the 8.60.0 repo agent and the package registers its test', () => {
   const readme = source('README.md');
   const srcReadme = source('src/README.md');
   const security = source('SECURITY.md');
   const changelog = source('CHANGELOG.md');
-  const research = source('docs/research/round-8.59.0.md');
+  const research = source('docs/research/round-8.60.0.md');
   const index = source('docs/research/INDEX.md');
   assert.ok(readme.includes('## Repo agent'));
   assert.ok(readme.includes('node tools/agent-cli.mjs run'));
@@ -1144,20 +1253,25 @@ test('the docs describe the 8.59.0 repo agent and the package registers its test
   assert.ok(readme.includes('6 hour cooldown'));
   assert.ok(readme.includes('24 hours'));
   assert.ok(readme.includes('win streak'));
+  assert.ok(readme.includes('weighted by the scope confidence'));
   assert.ok(readme.includes('workflow_pins'));
+  assert.ok(readme.includes('check_report'));
+  assert.ok(readme.includes('docs_links'));
   assert.ok(readme.includes('fix_changelog_heading'));
+  assert.ok(readme.includes('sort_changelog'));
   assert.ok(readme.includes('confidence'));
   assert.ok(srcReadme.includes('| `agent.js` |'));
   assert.ok(security.includes('nw.agent'));
   assert.ok(security.includes('tools/agent-cli.mjs'));
-  assert.ok(changelog.includes('## 8.59.0'));
+  assert.ok(changelog.includes('## 8.60.0'));
   assert.ok(changelog.includes('Repo agent'));
-  assert.ok(changelog.includes('workflow_pins'));
-  assert.ok(changelog.includes('fix_changelog_heading'));
-  assert.ok(research.includes('8.59.0'));
+  assert.ok(changelog.includes('docs_links'));
+  assert.ok(changelog.includes('sort_changelog'));
+  assert.ok(changelog.includes('scope confidence'));
+  assert.ok(research.includes('8.60.0'));
   assert.ok(research.includes('repo agent'));
+  assert.ok(index.includes('| 8.60.0 | [round-8.60.0.md](round-8.60.0.md) |'));
   assert.ok(index.includes('| 8.59.0 | [round-8.59.0.md](round-8.59.0.md) |'));
-  assert.ok(index.includes('| 8.58.0 | [round-8.58.0.md](round-8.58.0.md) |'));
   assert.ok(pkg.scripts.agent.includes('tools/agent-cli.mjs run'));
   for (const key of ['test', 'test:unit', 'check']) {
     assert.ok(String(pkg.scripts[key]).includes('agent'), key);

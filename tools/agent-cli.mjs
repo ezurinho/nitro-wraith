@@ -4,7 +4,7 @@
 // version lines, build freshness, checksums, README release block, README
 // truth, release docs, changelog format, agent docs, English check, memory
 // validity, memory health, research index, panel map, archive, unit tests,
-// CI workflows, workflow action pins and the check report.
+// CI workflows, workflow action pins, docs links and the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -45,19 +45,21 @@ const README_AGENT_SECTION = [
   'It runs the same loop as the other ezurinho repos:',
   '',
   '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README',
-  '   release block, the changelog format, the docs and the research index, the',
-  '   English check, the panel map, the archive, the workflow action pins, the',
-  '   check report, the memory file and the unit tests. The observation also',
+  '   release block, the changelog format, the docs links (`docs_links`), the',
+  '   docs and the research index, the English check, the panel map, the',
+  '   archive, the workflow action pins (`workflow_pins`), the check report',
+  '   (`check_report`), the memory file and the unit tests. The observation also',
   '   carries the time spent on each step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace',
   '   rate, a recency-weighted rate from the history and a recency-weighted',
-  '   rate for that scope.',
+  '   rate for that scope, weighted by the scope confidence.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, rebuild the bundle, refresh checksums, sync the',
   '   README release block, fix the README truth, fix the agent docs, repair or',
-  '   compact the memory, fix a changelog heading, refresh the research index,',
+  '   compact the memory, fix a changelog heading with `fix_changelog_heading`,',
+  '   sort the changelog with `sort_changelog`, refresh the research index,',
   '   write the check report). Nothing is destructive and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate, resets its failure streak and clears its block. Two failures',
@@ -389,6 +391,81 @@ function workflowPinProblems(rootDir) {
   return { files, pins, bad };
 }
 
+function readmeAgentSection(text) {
+  const start = String(text || '').indexOf('## Repo agent');
+  if (start < 0) return '';
+  const rest = String(text).slice(start + '## Repo agent'.length);
+  const next = rest.search(/^## /m);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
+function addToAgentSection(text, extra) {
+  const start = text.indexOf('## Repo agent');
+  if (start < 0) return text.replace(/\s*$/, '\n\n') + extra;
+  const head = text.slice(0, start + '## Repo agent'.length);
+  const rest = text.slice(start + '## Repo agent'.length);
+  const next = rest.search(/^## /m);
+  if (next < 0) return head + rest.replace(/\s*$/, '\n') + extra;
+  return head + rest.slice(0, next).replace(/\s*$/, '\n') + extra + '\n' + rest.slice(next);
+}
+
+function docsLinkProblems(rootDir) {
+  const files = [];
+  const rootFiles = ['README.md', 'CHANGELOG.md', 'SECURITY.md', 'DESIGN.md', path.join('src', 'README.md')];
+  for (const rel of rootFiles) if (exists(path.join(rootDir, rel))) files.push(rel);
+  for (const dir of ['docs', path.join('docs', 'research')]) {
+    const full = path.join(rootDir, dir);
+    if (!exists(full)) continue;
+    for (const name of fs.readdirSync(full).sort()) {
+      if (/\.md$/.test(name)) files.push(path.join(dir, name));
+    }
+  }
+  const bad = [];
+  let links = 0;
+  for (const rel of files) {
+    const text = readLf(path.join(rootDir, rel)).replace(/^```[\s\S]*?^```\s*$/gm, '');
+    for (const match of text.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      const url = match[1];
+      if (/^(https?:|#|mailto:|data:)/i.test(url)) continue;
+      links += 1;
+      const clean = url.split('#')[0].split('?')[0];
+      if (!clean) continue;
+      let target = clean;
+      try { target = decodeURIComponent(clean); } catch (_) { target = clean; }
+      const full = path.resolve(path.dirname(path.join(rootDir, rel)), target);
+      if (!exists(full)) bad.push(rel.split(path.sep).join('/') + ' -> ' + url + ' is missing');
+    }
+  }
+  return { files, links, bad };
+}
+
+function sortChangelogEntries(text, currentVersion) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const normalized = text.split('\r\n').join('\n');
+  const header = /^# Changelog\n\n/.exec(normalized);
+  if (!header) return { ok: false, detail: 'CHANGELOG.md has no # Changelog header' };
+  const body = normalized.slice(header[0].length);
+  const starts = [];
+  for (const match of body.matchAll(/^## /gm)) starts.push(match.index);
+  if (starts.length < 2) return { ok: true, text: normalized.split('\n').join(eol) };
+  const entries = [];
+  for (let i = 0; i < starts.length; i += 1) {
+    const chunk = body.slice(starts[i], i + 1 < starts.length ? starts[i + 1] : body.length);
+    const heading = /^## (\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2}\s*$/m.exec(chunk.split('\n')[0] || '');
+    if (!heading) return { ok: false, detail: 'CHANGELOG.md has a heading that is not X.Y.Z — YYYY-MM-DD' };
+    const version = heading[1];
+    if (currentVersion && compareVersions(version, currentVersion) > 0) {
+      return { ok: false, detail: 'CHANGELOG.md has ' + version + ' ahead of the userscript ' + currentVersion };
+    }
+    entries.push({ version, chunk: chunk.replace(/\s+$/, '') });
+  }
+  const sorted = entries.slice().sort((a, b) => compareVersions(b.version, a.version));
+  const same = sorted.every((entry, index) => entry.version === entries[index].version);
+  if (same) return { ok: true, text: normalized.split('\n').join(eol) };
+  const out = header[0] + sorted.map((entry) => entry.chunk).join('\n\n') + '\n';
+  return { ok: true, text: out.split('\n').join(eol) };
+}
+
 function checkReportText(obs) {
   const lines = [
     '# Check report',
@@ -615,10 +692,14 @@ function createNodeAgent(rootDir, options) {
     const docsOk = docsBad.length === 0;
 
     const agentDocsBad = [];
+    const agentSection = readmeAgentSection(readme);
     if (!readme.includes('## Repo agent')) agentDocsBad.push('README has no Repo agent section');
-    if (!readme.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
-    if (!readme.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
-    if (!readme.includes('agent:')) agentDocsBad.push('README has no report line example');
+    if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
+    if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
+    if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'fix_changelog_heading', 'sort_changelog']) {
+      if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
+    }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
     if (!security.includes('nw.agent')) agentDocsBad.push('SECURITY has no nw.agent key');
     if (!security.includes('tools/agent-cli.mjs')) agentDocsBad.push('SECURITY has no CLI note');
@@ -699,6 +780,11 @@ function createNodeAgent(rootDir, options) {
     const pinsDetail = pinsOk
       ? pins.pins + ' action pin' + (pins.pins === 1 ? '' : 's') + ' across ' + pins.files.length + ' workflow' + (pins.files.length === 1 ? '' : 's') + ' are SHA pinned'
       : pins.bad.slice(0, 3).join('; ');
+    const links = docsLinkProblems(root);
+    const linksOk = links.bad.length === 0;
+    const linksDetail = linksOk
+      ? links.links + ' relative link' + (links.links === 1 ? '' : 's') + ' in ' + links.files.length + ' markdown file' + (links.files.length === 1 ? '' : 's') + ' resolve'
+      : links.bad.slice(0, 3).join('; ');
     const deps = countDeps(root, pkg);
 
     const checks = [
@@ -719,6 +805,7 @@ function createNodeAgent(rootDir, options) {
       { name: 'tests', ok: testsOk, detail: testsSkipped ? tests.command : tests.total ? tests.passed + '/' + tests.total + ' checks passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') : 'no tests ran' },
       { name: 'ci_workflows', ok: ciOk, detail: ciDetail },
       { name: 'workflow_pins', ok: pinsOk, detail: pinsDetail },
+      { name: 'docs_links', ok: linksOk, detail: linksDetail },
     ];
 
     const reportSnapshot = { version, timestamp: observedAt, tests, deps, checks };
@@ -821,6 +908,9 @@ function createNodeAgent(rootDir, options) {
         if (/bad heading: ## \d+\.\d+\.\d+ - \d{4}-\d{2}-\d{2}/.test(item.detail)) {
           return { kind: 'fix_changelog_heading', context: 'CHANGELOG.md', title: 'fix the changelog heading', reason: 'a CHANGELOG heading uses a hyphen instead of a dash', base: 0.5, expected: 'CHANGELOG headings use ## X.Y.Z — YYYY-MM-DD' };
         }
+        if (/is listed after/.test(item.detail)) {
+          return { kind: 'sort_changelog', context: 'CHANGELOG.md', title: 'sort the changelog entries', reason: 'CHANGELOG entries are not newest first', base: 0.5, expected: 'CHANGELOG entries are newest first' };
+        }
         return { kind: 'write_check_report', context: 'changelog_format', title: 'write a check report for the changelog format', reason: 'CHANGELOG headings or order need a fix', base: 0.4, expected: '.agent/check-report.md lists the changelog format problems' };
       },
       (obs) => {
@@ -857,6 +947,11 @@ function createNodeAgent(rootDir, options) {
         const item = check(obs, 'workflow_pins');
         if (!item || item.ok) return null;
         return { kind: 'write_check_report', context: 'workflow_pins', title: 'write a check report for the workflow pins', reason: 'a workflow action is not pinned to a SHA with a version label', base: 0.4, expected: '.agent/check-report.md lists the unpinned actions' };
+      },
+      (obs) => {
+        const item = check(obs, 'docs_links');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'docs_links', title: 'write a check report for the docs links', reason: 'a relative link in the docs points to a missing file', base: 0.4, expected: '.agent/check-report.md lists the missing link targets' };
       },
       (obs) => {
         const item = check(obs, 'check_report');
@@ -999,13 +1094,13 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['## Repo agent', 'node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'fix_changelog_heading', 'sort_changelog'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
-        } else if (readmeNeeds.some((token) => !readme.includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`.\n';
-          fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n') + extra);
+        } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`; actions: `fix_changelog_heading`, `sort_changelog`.\n';
+          fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }
         const srcReadme = readLf(srcReadmePath);
@@ -1103,6 +1198,17 @@ function createNodeAgent(rootDir, options) {
         if (next === old) return { ok: true, changed: false, detail: 'changelog headings are already fixed' };
         fs.writeFileSync(changelogPath, next);
         return { ok: true, changed: true, detail: 'fixed ' + fixed + ' changelog heading' + (fixed === 1 ? '' : 's') };
+      },
+      sort_changelog: () => {
+        const changelogPath = path.join(root, 'CHANGELOG.md');
+        const old = readLf(changelogPath);
+        if (!old) return { ok: false, changed: false, detail: 'CHANGELOG.md is missing' };
+        const version = readVersionMarkers(root).headerVersion;
+        const res = sortChangelogEntries(old, version);
+        if (!res.ok) return { ok: false, changed: false, detail: res.detail };
+        if (res.text === old) return { ok: true, changed: false, detail: 'changelog order is already newest first' };
+        fs.writeFileSync(changelogPath, res.text);
+        return { ok: true, changed: true, detail: 'sorted the changelog entries newest first' };
       },
       write_check_report: (candidate, actionOptions) => {
         const obs = actionOptions && actionOptions.observation;

@@ -2,18 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.59.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.59.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.60.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.60.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.59.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.59.0)** · 2026-12-30
+**[8.60.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.60.0)** · 2026-12-30
 
-- Repo agent learning: the scope rate now blends the all-time scope rate with a recency-weighted scope rate, so a scope that starts or stops working moves the score faster. A blocked action doubles its cooldown after each failed retry (6h -> 12h -> 24h cap) and a success clears the block and the backoff. `status` also shows a win streak per kind and per scope, plus per-scope confidence and the blocked cooldown.
-- New checks and actions: `workflow_pins` checks that every `uses:` line in `.github/workflows/*.yml` is pinned to a 40-char SHA with a version label; `check_report` checks that `.agent/check-report.md` matches the current version and the yes/no row of every check; new action `fix_changelog_heading` turns a `## X.Y.Z - YYYY-MM-DD` heading into the em dash form. The changelog rule picks `fix_changelog_heading` only for that fixable pattern and keeps the report rule for other format problems.
-- Short viewport: the panel keeps its actions inside a 300 px tall window. The agent line stays on one row with an ellipsis, the status line clamps to one row and the brand line hides while the window is short.
-- Visual baselines: the Windows visual baselines are refreshed for the footer agent line and the 8.59.0 version.
-- Tests: `tests/unit/agent.test.js` adds checks for the recency-weighted scope rate, the cooldown backoff and cap, the win streak and per-scope confidence, `workflow_pins`, `check_report`, `fix_changelog_heading` and the short viewport CSS.
+- Repo agent learning: the score now weights the scope rate by the scope confidence (tries / (tries + 4)), so one scope row moves the score a little and a long scope history moves it a lot. The scope rate itself blends the all-time scope rate with a recency-weighted scope rate.
+- New checks: `docs_links` checks that every relative Markdown link in the README, docs and research notes points to a real file; `agent_docs` now also requires the README to mention `workflow_pins`, `check_report`, `docs_links`, `fix_changelog_heading` and `sort_changelog`, and `fix_agent_docs` adds those tokens when they are missing.
+- New action: `sort_changelog` sorts the CHANGELOG entries newest first when the order check fails; it fails honestly when a heading is not `X.Y.Z — YYYY-MM-DD` or a version is ahead of the userscript. The changelog rule now picks `fix_changelog_heading` for a hyphen heading, `sort_changelog` for out-of-order entries and the check report for other problems.
+- Tests: `tests/unit/agent.test.js` adds checks for the confidence-weighted scope blend, `docs_links`, `sort_changelog`, the stricter `agent_docs` check and the new rule routing.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -99,21 +98,22 @@ This repo has one small autonomous agent. It has no LLM and is not a chat bot.
 It runs the same loop as the other ezurinho repos:
 
 1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README
-   release block, the changelog format, the docs and the research index, the
-   English check, the panel map, the archive, the workflow action pins
-   (`workflow_pins`), the check report (`check_report`), the memory file and
-   the unit tests. The observation also carries the time spent on each step.
+   release block, the changelog format, the docs links (`docs_links`), the
+   docs and the research index, the English check, the panel map, the
+   archive, the workflow action pins (`workflow_pins`), the check report
+   (`check_report`), the memory file and the unit tests. The observation also
+   carries the time spent on each step.
 2. **Decide**: score the real actions with simple rules. The score is
    `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace
    rate, a recency-weighted rate from the history and a recency-weighted
-   rate for that scope.
+   rate for that scope, weighted by the scope confidence.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, rebuild the bundle, refresh checksums, sync the
    README release block, fix the README truth, fix the agent docs, repair or
    compact the memory, fix a changelog heading with `fix_changelog_heading`,
-   refresh the research index, write the check report). Nothing is
-   destructive and nothing is published.
+   sort the changelog with `sort_changelog`, refresh the research index,
+   write the check report). Nothing is destructive and nothing is published.
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
    action rate, resets its failure streak and clears its block. Two failures
    in a row for the same action and scope block it for a 6 hour cooldown;

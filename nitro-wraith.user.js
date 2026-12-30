@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.59.0
+// @version      8.60.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.59.0';
+  const VERSION = '8.60.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -17662,10 +17662,10 @@ function dayCurveAt(at = Date.now()) {
   // saves every outcome in memory. The same core runs in the userscript
   // (window.NitroWraithAgent) and in the Node CLI (tools/agent-cli.mjs).
   // Learning: Laplace rate per kind, recency-weighted rate from history,
-  // recency-weighted scope rate, a failure streak that resets on a win, a
-  // block after two failures, and a cooldown that doubles after each failed
-  // retry (6h -> 12h -> 24h). Scores blend those rates; status adds confidence,
-  // failure streak and win streak.
+  // recency-weighted scope rate weighted by the scope confidence, a failure
+  // streak that resets on a win, a block after two failures, and a cooldown
+  // that doubles after each failed retry (6h -> 12h -> 24h). Scores blend
+  // those rates; status adds confidence, failure streak and win streak.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -17892,13 +17892,34 @@ function dayCurveAt(at = Date.now()) {
       return 0.6 * all + 0.4 * (recent == null ? all : recent);
     }
 
-    // Score rate: 60% all-time kind rate and 40% recent kind rate, split in
-    // half with the scope rate when that scope has history of its own.
+    function contextTries(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const scope = String(context == null ? 'repo' : context);
+      let tries = 0;
+      for (let i = 0; i < mem.history.length; i += 1) {
+        const row = mem.history[i];
+        if (row.kind === kind && row.context === scope) tries += 1;
+      }
+      return tries;
+    }
+
+    // How much the scope rate counts in the score blend: the same confidence
+    // curve as status (tries / (tries + 4)), so one scope row moves the score
+    // a little and a long scope history moves it a lot.
+    function scopeWeight(tries) {
+      return confidenceFor(tries);
+    }
+
+    // Score rate: 60% all-time kind rate and 40% recent kind rate, blended
+    // with the scope rate by the scope confidence. With no scope rows the
+    // kind blend is used alone.
     function learnedRate(kind, context, memory) {
       const mem = memory || emptyMemory();
       const kindPart = 0.6 * rate(kind, mem) + 0.4 * recentRate(kind, mem);
       const scoped = scopedRate(kind, context, mem);
-      return scoped == null ? kindPart : 0.5 * kindPart + 0.5 * scoped;
+      if (scoped == null) return kindPart;
+      const weight = scopeWeight(contextTries(kind, context, mem));
+      return (1 - weight) * kindPart + weight * scoped;
     }
 
     function confidenceFor(tries) {
@@ -18307,6 +18328,8 @@ function dayCurveAt(at = Date.now()) {
       contextRate: contextRate,
       recentContextRate: recentContextRate,
       scopedRate: scopedRate,
+      contextTries: contextTries,
+      scopeWeight: scopeWeight,
       learnedRate: learnedRate,
       confidenceFor: confidenceFor,
       confidenceLabel: confidenceLabel,

@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.60.0 — 2026-12-30
+
+- Repo agent learning: the score now weights the scope rate by the scope confidence (tries / (tries + 4)), so one scope row moves the score a little and a long scope history moves it a lot. The scope rate itself blends the all-time scope rate with a recency-weighted scope rate.
+- New checks: `docs_links` checks that every relative Markdown link in the README, docs and research notes points to a real file; `agent_docs` now also requires the README to mention `workflow_pins`, `check_report`, `docs_links`, `fix_changelog_heading` and `sort_changelog`, and `fix_agent_docs` adds those tokens when they are missing.
+- New action: `sort_changelog` sorts the CHANGELOG entries newest first when the order check fails; it fails honestly when a heading is not `X.Y.Z — YYYY-MM-DD` or a version is ahead of the userscript. The changelog rule now picks `fix_changelog_heading` for a hyphen heading, `sort_changelog` for out-of-order entries and the check report for other problems.
+- Tests: `tests/unit/agent.test.js` adds checks for the confidence-weighted scope blend, `docs_links`, `sort_changelog`, the stricter `agent_docs` check and the new rule routing.
+
 ## 8.59.0 — 2026-12-30
 
 - Repo agent learning: the scope rate now blends the all-time scope rate with a recency-weighted scope rate, so a scope that starts or stops working moves the score faster. A blocked action doubles its cooldown after each failed retry (6h -> 12h -> 24h cap) and a success clears the block and the backoff. `status` also shows a win streak per kind and per scope, plus per-scope confidence and the blocked cooldown.
