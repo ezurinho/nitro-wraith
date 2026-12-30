@@ -685,9 +685,9 @@ function createNodeAgent(rootDir, options) {
 
     const testsStarted = Date.now();
     const testRun = runTests(root, pkg, o);
-    const testsMs = Date.now() - testsStarted;
     const tests = testRun.tests;
     const testsSkipped = tests.command === 'skipped' || tests.command === 'no unit tests found';
+    const testsMs = testsSkipped ? 0 : Date.now() - testsStarted;
     const testsOk = testsSkipped || (tests.total > 0 && tests.failed === 0);
 
     const ci = readCi(root, o);
