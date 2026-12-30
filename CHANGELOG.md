@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.61.0 — 2026-12-30
+
+- Repo agent learning: the recency-weighted rates now fade by age with a 7 day half-life (`ageWeight`), so an outcome from weeks ago counts less than one from today and a stale action goes back toward the 0.5 prior. `recentRate`, `recentContextRate`, `scopedRate` and `learnedRate` take an optional clock; `decide`, `status` and the agent `recent_rate` pass the current time.
+- New check: `script_paths` checks that every `node <file>` path in `package.json` scripts exists and that no script repeats the same step. New action: `dedupe_scripts` removes repeated steps from `package.json` scripts. The rule picks `dedupe_scripts` for duplicate steps and the check report for missing files.
+- Repo cleanup: removed 4 duplicate steps from the `test` script (`history-error`, `history-wpm-chart`, `consistency` and `rewards-log` ran twice), so `npm test` runs each test once. The new `script_paths` check keeps scripts free of repeats.
+- Tests: `tests/unit/agent.test.js` adds checks for the time-aware recency fade, `script_paths`, `dedupe_scripts` and the new rule routing.
+
 ## 8.60.0 — 2026-12-30
 
 - Repo agent learning: the score now weights the scope rate by the scope confidence (tries / (tries + 4)), so one scope row moves the score a little and a long scope history moves it a lot. The scope rate itself blends the all-time scope rate with a recency-weighted scope rate.

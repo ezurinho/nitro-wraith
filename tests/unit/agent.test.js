@@ -1,11 +1,12 @@
 'use strict';
 
-// Round 8.60.0: the repo agent. The pure core is src/agent.js (built into the
+// Round 8.61.0: the repo agent. The pure core is src/agent.js (built into the
 // userscript and loaded by tools/agent-cli.mjs). These checks prove the
-// learning contract (Laplace rate, recency, confidence-weighted scope, streak,
-// cooldown backoff, confidence, win streak), the Node checks and actions on a
-// temp copy of the repo, the CLI commands, the browser adapter, the short
-// viewport CSS and the shipped panel line.
+// learning contract (Laplace rate, recency that fades by age, confidence-
+// weighted scope, streak, cooldown backoff, confidence, win streak), the Node
+// checks and actions on a temp copy of the repo (including script_paths and
+// dedupe_scripts), the CLI commands, the browser adapter, the short viewport
+// CSS and the shipped panel line.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -199,6 +200,31 @@ test('core: the scope rate follows recent outcomes inside that scope', () => {
   assert.ok(core.learnedRate('fix', 'b', broken) < core.rate('fix', broken), 'the learned rate drops below the all-time rate');
 });
 
+test('core: old history fades toward the prior with a 7 day half-life', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  const week = Date.parse(at) + 7 * 24 * 60 * 60 * 1000;
+  const month = Date.parse(at) + 30 * 24 * 60 * 60 * 1000;
+  let mem = core.emptyMemory();
+  for (let i = 0; i < 4; i += 1) mem = core.applyOutcome(mem, { kind: 'old', context: 'repo', score: 0.5 }, { ok: true, detail: 'w' + i }, at);
+  assert.equal(core.RECENCY_HALF_LIFE_MS, 7 * 24 * 60 * 60 * 1000);
+  assert.equal(core.ageWeight(at, Date.parse(at)), 1);
+  assert.equal(core.ageWeight(at, week), 0.5);
+  assert.equal(core.ageWeight('', Date.parse(at)), 1, 'a row without a time keeps its full weight');
+  const fresh = core.recentRate('old', mem, null, Date.parse(at));
+  const weekLater = core.recentRate('old', mem, null, week);
+  const monthLater = core.recentRate('old', mem, null, month);
+  assert.equal(core.recentRate('old', mem), fresh, 'without a clock the row order alone sets the weight');
+  assert.ok(fresh > weekLater && weekLater > monthLater, 'the recent rate drops as the rows age');
+  assert.ok(monthLater > 0.5 && monthLater < fresh, 'old rows fade toward the 0.5 prior');
+  const learnedFresh = core.learnedRate('old', 'repo', mem, Date.parse(at));
+  const learnedLater = core.learnedRate('old', 'repo', mem, month);
+  assert.ok(learnedFresh > learnedLater, 'the learned rate also fades with age');
+  const rules = [() => ({ kind: 'old', context: 'repo', title: 'old action', reason: 'r', base: 0.8, expected: 'e' })];
+  const listFresh = fakeAgent({ rules, memory: mem, now: at }).agent.decide({ checks: [] });
+  const listLater = fakeAgent({ rules, memory: mem, now: new Date(week).toISOString() }).agent.decide({ checks: [] });
+  assert.ok(listFresh[0].score > listLater[0].score, 'decide passes the clock to the score');
+});
+
 test('core: the scope rate counts more as the scope gains tries', () => {
   let mem = core.emptyMemory();
   for (let i = 0; i < 6; i += 1) {
@@ -374,7 +400,15 @@ test('core: memory survives a reload with the same stats', () => {
     actions: { fix: () => ({ ok: true, changed: true, detail: 'fixed' }) },
   });
   const after = reloaded.status();
-  assert.deepEqual(JSON.parse(JSON.stringify(after.per_kind)), JSON.parse(JSON.stringify(before.per_kind)));
+  const beforeKind = JSON.parse(JSON.stringify(before.per_kind.fix));
+  const afterKind = JSON.parse(JSON.stringify(after.per_kind.fix));
+  assert.equal(afterKind.wins, beforeKind.wins);
+  assert.equal(afterKind.losses, beforeKind.losses);
+  assert.equal(afterKind.tries, beforeKind.tries);
+  assert.equal(afterKind.rate, beforeKind.rate);
+  assert.equal(afterKind.confidence, beforeKind.confidence);
+  assert.deepEqual(afterKind.contexts, beforeKind.contexts);
+  assert.ok(Math.abs(afterKind.recent_rate - beforeKind.recent_rate) < 0.01, 'the recent rate only fades a little in five minutes');
   assert.equal(after.tries, before.tries);
   assert.equal(after.hit_rate, before.hit_rate);
   reloaded.run_cycle();
@@ -418,7 +452,7 @@ function makeFixture() {
   for (const name of ['package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'SHA256SUMS.txt', 'nitro-wraith.user.js', 'nitro-wraith.meta.js', 'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md']) {
     fs.copyFileSync(path.join(ROOT, name), path.join(dir, name));
   }
-  for (const folder of ['src', 'tools', '.github']) {
+  for (const folder of ['src', 'tools', '.github', path.join('tests', 'unit'), path.join('tests', 'live'), path.join('tests', 'browsers')]) {
     fs.cpSync(path.join(ROOT, folder), path.join(dir, folder), { recursive: true });
   }
   fs.mkdirSync(path.join(dir, 'docs', 'research'), { recursive: true });
@@ -477,7 +511,7 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(first.observation.version, VERSION);
     assert.equal(first.observation.tests.command, 'skipped');
     const names = first.observation.checks.map((item) => item.name).join(',');
-    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,panel_map,archive,tests,ci_workflows,workflow_pins,docs_links,check_report');
+    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,panel_map,archive,tests,ci_workflows,workflow_pins,docs_links,script_paths,check_report');
     const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
     assert.equal(before.version_sync.ok, true);
     assert.equal(before.build_fresh.ok, true);
@@ -495,6 +529,8 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(before.workflow_pins.ok, true, 'every workflow action is pinned to a SHA with a version label');
     assert.equal(before.docs_links.ok, true, 'every relative link in the docs resolves');
     assert.match(before.docs_links.detail, /relative links in \d+ markdown files resolve/);
+    assert.equal(before.script_paths.ok, true, 'every package script path exists with no repeats');
+    assert.match(before.script_paths.detail, /node paths in \d+ scripts exist with no repeats/);
     assert.equal(before.memory_valid.ok, false, 'memory is missing before the first run');
     assert.equal(before.memory_health.ok, false, 'memory is missing before the first run');
     assert.equal(before.check_report.ok, false, 'the check report is missing before the first run');
@@ -907,21 +943,53 @@ test('cli: docs_links catches a broken relative link and writes a check report',
   });
 });
 
+test('cli: script_paths catches duplicate and missing script steps and dedupe_scripts fixes the repeats', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const pkgPath = path.join(dir, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    pkg.scripts.demo = 'node tools/build.js --check && node tools/check-english.js && node tools/build.js --check';
+    pkg.scripts.broken = 'node tools/does-not-exist.js';
+    fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+    const first = runJson(dir, ['run']);
+    const check = first.observation.checks.find((item) => item.name === 'script_paths');
+    assert.equal(check.ok, false);
+    assert.match(check.detail, /script demo lists 1 duplicate step/);
+    assert.equal(first.chosen.kind, 'dedupe_scripts');
+    assert.equal(first.chosen.context, 'package.json');
+    assert.equal(first.result.ok, false, 'a missing file still fails honestly after the duplicate is removed');
+    assert.equal(first.result.changed, true);
+    const nextPkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    assert.equal(nextPkg.scripts.demo, 'node tools/build.js --check && node tools/check-english.js', 'the duplicate step is removed and the order is kept');
+    assert.equal(nextPkg.scripts.broken, 'node tools/does-not-exist.js');
+    const second = runJson(dir, ['run']);
+    const after = second.observation.checks.find((item) => item.name === 'script_paths');
+    assert.equal(after.ok, false);
+    assert.match(after.detail, /script broken names a missing file tools\/does-not-exist\.js/);
+    assert.equal(second.chosen.kind, 'write_check_report');
+    assert.equal(second.chosen.context, 'script_paths');
+  });
+});
+
 test('cli: agent_docs requires the new agent checks in the README', () => {
   withFixture((dir) => {
     seedMemory(dir);
     const readmePath = path.join(dir, 'README.md');
     const old = fs.readFileSync(readmePath, 'utf8');
-    assert.ok(old.includes('sort the changelog with `sort_changelog`'));
-    fs.writeFileSync(readmePath, old.replace('sort the changelog with `sort_changelog`', 'sort the changelog with `sort entries`'));
+    assert.ok(old.includes('changelog with `sort_changelog`'));
+    assert.ok(old.includes('duplicate script steps with `dedupe_scripts`'));
+    fs.writeFileSync(readmePath, old.replace('changelog with `sort_changelog`', 'changelog with `sort entries`').replace('duplicate script steps with `dedupe_scripts`', 'duplicate script steps'));
     const first = runJson(dir, ['run']);
     const docs = first.observation.checks.find((item) => item.name === 'agent_docs');
     assert.equal(docs.ok, false);
     assert.match(docs.detail, /README does not mention sort_changelog/);
+    assert.match(docs.detail, /README does not mention dedupe_scripts/);
     assert.equal(first.chosen.kind, 'fix_agent_docs');
     assert.equal(first.result.ok, true);
     assert.equal(first.result.changed, true);
-    assert.ok(fs.readFileSync(readmePath, 'utf8').includes('sort_changelog'));
+    const fixedReadme = fs.readFileSync(readmePath, 'utf8');
+    assert.ok(fixedReadme.includes('sort_changelog'));
+    assert.ok(fixedReadme.includes('dedupe_scripts'));
     const second = runJson(dir, ['run']);
     assert.equal(second.observation.checks.find((item) => item.name === 'agent_docs').ok, true);
   });
@@ -1198,10 +1266,10 @@ test('browser: the dry run decides without writing memory and the panel check re
 /* ---------------- shipped wiring and docs ---------------- */
 
 test('the userscript builds the repo agent core before boot and wires the panel line', () => {
-  assert.equal(VERSION, '8.60.0');
-  assert.ok(source('src/00-header.js').includes('// @version      8.60.0'));
-  assert.ok(source('src/10-config.js').includes("const VERSION = '8.60.0';"));
-  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.60.0'));
+  assert.equal(VERSION, '8.61.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.61.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.61.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.61.0'));
   assert.ok(build.MODULES.includes('agent.js'));
   assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
   assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
@@ -1237,12 +1305,12 @@ test('the userscript builds the repo agent core before boot and wires the panel 
   assert.ok(shortBlock.includes('.status { -webkit-line-clamp: 1; min-height: 0;'));
 });
 
-test('the docs describe the 8.60.0 repo agent and the package registers its test', () => {
+test('the docs describe the 8.61.0 repo agent and the package registers its test', () => {
   const readme = source('README.md');
   const srcReadme = source('src/README.md');
   const security = source('SECURITY.md');
   const changelog = source('CHANGELOG.md');
-  const research = source('docs/research/round-8.60.0.md');
+  const research = source('docs/research/round-8.61.0.md');
   const index = source('docs/research/INDEX.md');
   assert.ok(readme.includes('## Repo agent'));
   assert.ok(readme.includes('node tools/agent-cli.mjs run'));
@@ -1250,6 +1318,8 @@ test('the docs describe the 8.60.0 repo agent and the package registers its test
   assert.ok(readme.includes('hit rate NN% (wins/tries)'));
   assert.ok(readme.includes('nw.agent'));
   assert.ok(readme.includes('recency-weighted rate'));
+  assert.ok(readme.includes('fades by age'));
+  assert.ok(readme.includes('7 day'));
   assert.ok(readme.includes('6 hour cooldown'));
   assert.ok(readme.includes('24 hours'));
   assert.ok(readme.includes('win streak'));
@@ -1257,21 +1327,23 @@ test('the docs describe the 8.60.0 repo agent and the package registers its test
   assert.ok(readme.includes('workflow_pins'));
   assert.ok(readme.includes('check_report'));
   assert.ok(readme.includes('docs_links'));
+  assert.ok(readme.includes('script_paths'));
+  assert.ok(readme.includes('dedupe_scripts'));
   assert.ok(readme.includes('fix_changelog_heading'));
   assert.ok(readme.includes('sort_changelog'));
   assert.ok(readme.includes('confidence'));
   assert.ok(srcReadme.includes('| `agent.js` |'));
   assert.ok(security.includes('nw.agent'));
   assert.ok(security.includes('tools/agent-cli.mjs'));
-  assert.ok(changelog.includes('## 8.60.0'));
+  assert.ok(changelog.includes('## 8.61.0'));
   assert.ok(changelog.includes('Repo agent'));
-  assert.ok(changelog.includes('docs_links'));
-  assert.ok(changelog.includes('sort_changelog'));
-  assert.ok(changelog.includes('scope confidence'));
-  assert.ok(research.includes('8.60.0'));
+  assert.ok(changelog.includes('script_paths'));
+  assert.ok(changelog.includes('dedupe_scripts'));
+  assert.ok(changelog.includes('7 day half-life'));
+  assert.ok(research.includes('8.61.0'));
   assert.ok(research.includes('repo agent'));
+  assert.ok(index.includes('| 8.61.0 | [round-8.61.0.md](round-8.61.0.md) |'));
   assert.ok(index.includes('| 8.60.0 | [round-8.60.0.md](round-8.60.0.md) |'));
-  assert.ok(index.includes('| 8.59.0 | [round-8.59.0.md](round-8.59.0.md) |'));
   assert.ok(pkg.scripts.agent.includes('tools/agent-cli.mjs run'));
   for (const key of ['test', 'test:unit', 'check']) {
     assert.ok(String(pkg.scripts[key]).includes('agent'), key);

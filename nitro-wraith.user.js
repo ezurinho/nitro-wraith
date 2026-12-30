@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.60.0
+// @version      8.61.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.60.0';
+  const VERSION = '8.61.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -17661,11 +17661,12 @@ function dayCurveAt(at = Date.now()) {
   // bot: it runs OBSERVE -> DECIDE -> ACT -> LEARN on real repo checks and
   // saves every outcome in memory. The same core runs in the userscript
   // (window.NitroWraithAgent) and in the Node CLI (tools/agent-cli.mjs).
-  // Learning: Laplace rate per kind, recency-weighted rate from history,
-  // recency-weighted scope rate weighted by the scope confidence, a failure
-  // streak that resets on a win, a block after two failures, and a cooldown
-  // that doubles after each failed retry (6h -> 12h -> 24h). Scores blend
-  // those rates; status adds confidence, failure streak and win streak.
+  // Learning: Laplace rate per kind, recency-weighted rate from history that
+  // also fades by age (7 day half-life), recency-weighted scope rate weighted
+  // by the scope confidence, a failure streak that resets on a win, a block
+  // after two failures, and a cooldown that doubles after each failed retry
+  // (6h -> 12h -> 24h). Scores blend those rates; status adds confidence,
+  // failure streak and win streak.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -17676,6 +17677,7 @@ function dayCurveAt(at = Date.now()) {
     const HISTORY_MAX = 200;
     const BLOCK_AFTER = 2;
     const RECENCY_DECAY = 0.75;
+    const RECENCY_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1000;
     const RETRY_COOLDOWN_MS = 6 * 60 * 60 * 1000;
     const RETRY_COOLDOWN_MAX_MS = 24 * 60 * 60 * 1000;
     const COOLDOWN_GROWTH = 2;
@@ -17683,6 +17685,16 @@ function dayCurveAt(at = Date.now()) {
 
     function nowIso() {
       return new Date().toISOString();
+    }
+
+    // Old rows fade toward the 0.5 prior with a 7 day half-life when a clock
+    // is given. Without a clock the row order alone sets the weight.
+    function ageWeight(ts, nowMs) {
+      const at = Number(nowMs);
+      const time = Date.parse(ts || '');
+      if (!Number.isFinite(at) || !Number.isFinite(time)) return 1;
+      const age = Math.max(0, at - time);
+      return Math.pow(0.5, age / RECENCY_HALF_LIFE_MS);
     }
 
     function isObj(value) {
@@ -17819,9 +17831,10 @@ function dayCurveAt(at = Date.now()) {
 
     // Laplace rate over the history rows for one kind (or one kind and scope).
     // Newer rows weigh more, so the agent reacts faster when an action starts
-    // or stops working. With no history for the kind it falls back to rate().
-    // With a scope and no rows for that scope it returns null.
-    function recentRate(kind, memory, context) {
+    // or stops working, and older rows fade by age when a clock is given. With
+    // no history for the kind it falls back to rate(). With a scope and no
+    // rows for that scope it returns null.
+    function recentRate(kind, memory, context, nowMs) {
       const mem = memory || emptyMemory();
       const scope = context == null ? null : String(context);
       const rows = [];
@@ -17834,11 +17847,12 @@ function dayCurveAt(at = Date.now()) {
       if (!rows.length) return scope === null ? rate(kind, mem) : null;
       let wins = 0;
       let losses = 0;
-      let weight = 1;
+      let rowWeight = 1;
       for (let i = rows.length - 1; i >= 0; i -= 1) {
+        const weight = rowWeight * ageWeight(rows[i].ts, nowMs);
         if (rows[i].ok) wins += weight;
         else losses += weight;
-        weight *= RECENCY_DECAY;
+        rowWeight *= RECENCY_DECAY;
       }
       return (wins + 1) / (wins + losses + 2);
     }
@@ -17861,8 +17875,8 @@ function dayCurveAt(at = Date.now()) {
 
     // Recency-weighted Laplace rate for one kind and one scope. Null when that
     // scope has no rows. The newest row weighs 1 and each older row weighs
-    // RECENCY_DECAY times the one after it.
-    function recentContextRate(kind, context, memory) {
+    // RECENCY_DECAY times the one after it, faded by age when a clock is given.
+    function recentContextRate(kind, context, memory, nowMs) {
       const mem = memory || emptyMemory();
       const scope = String(context == null ? 'repo' : context);
       const rows = [];
@@ -17873,22 +17887,23 @@ function dayCurveAt(at = Date.now()) {
       if (!rows.length) return null;
       let wins = 0;
       let losses = 0;
-      let weight = 1;
+      let rowWeight = 1;
       for (let i = rows.length - 1; i >= 0; i -= 1) {
+        const weight = rowWeight * ageWeight(rows[i].ts, nowMs);
         if (rows[i].ok) wins += weight;
         else losses += weight;
-        weight *= RECENCY_DECAY;
+        rowWeight *= RECENCY_DECAY;
       }
       return (wins + 1) / (wins + losses + 2);
     }
 
     // Scope rate: 60% all-time scope rate and 40% recent scope rate. Null when
     // the scope has no history, so learnedRate keeps the kind blend.
-    function scopedRate(kind, context, memory) {
+    function scopedRate(kind, context, memory, nowMs) {
       const mem = memory || emptyMemory();
       const all = contextRate(kind, context, mem);
       if (all == null) return null;
-      const recent = recentContextRate(kind, context, mem);
+      const recent = recentContextRate(kind, context, mem, nowMs);
       return 0.6 * all + 0.4 * (recent == null ? all : recent);
     }
 
@@ -17912,11 +17927,11 @@ function dayCurveAt(at = Date.now()) {
 
     // Score rate: 60% all-time kind rate and 40% recent kind rate, blended
     // with the scope rate by the scope confidence. With no scope rows the
-    // kind blend is used alone.
-    function learnedRate(kind, context, memory) {
+    // kind blend is used alone. A clock lets old rows fade by age.
+    function learnedRate(kind, context, memory, nowMs) {
       const mem = memory || emptyMemory();
-      const kindPart = 0.6 * rate(kind, mem) + 0.4 * recentRate(kind, mem);
-      const scoped = scopedRate(kind, context, mem);
+      const kindPart = 0.6 * rate(kind, mem) + 0.4 * recentRate(kind, mem, null, nowMs);
+      const scoped = scopedRate(kind, context, mem, nowMs);
       if (scoped == null) return kindPart;
       const weight = scopeWeight(contextTries(kind, context, mem));
       return (1 - weight) * kindPart + weight * scoped;
@@ -18089,6 +18104,8 @@ function dayCurveAt(at = Date.now()) {
       const mem = sanitizeMemory(memory);
       const opts = isObj(options) ? options : {};
       const now = opts.now == null ? null : String(opts.now);
+      const nowMs = now == null ? null : Date.parse(now);
+      const clockMs = Number.isFinite(nowMs) ? nowMs : null;
       const cooldownMs = cooldownOf(opts.cooldownMs);
       let wins = 0;
       let tries = 0;
@@ -18103,7 +18120,7 @@ function dayCurveAt(at = Date.now()) {
           losses: stat.losses,
           tries: stat.tries,
           rate: rate(kind, mem),
-          recent_rate: recentRate(kind, mem),
+          recent_rate: recentRate(kind, mem, null, clockMs),
           confidence: conf,
           confidence_label: confidenceLabel(conf),
           streak: failureStreak(mem.history, kind, null),
@@ -18146,8 +18163,9 @@ function dayCurveAt(at = Date.now()) {
       return null;
     }
 
-    function rankCandidates(observation, memory, rules) {
+    function rankCandidates(observation, memory, rules, nowMs) {
       const mem = sanitizeMemory(memory);
+      const clockMs = Number.isFinite(Number(nowMs)) ? Number(nowMs) : null;
       const out = [];
       const list = Array.isArray(rules) ? rules : [];
       for (let i = 0; i < list.length; i += 1) {
@@ -18172,7 +18190,7 @@ function dayCurveAt(at = Date.now()) {
             title: String(item.title || kind),
             reason: String(item.reason || ''),
             base: base,
-            score: scoreCandidate(base, learnedRate(kind, context, mem)),
+            score: scoreCandidate(base, learnedRate(kind, context, mem, clockMs)),
             expected: String(item.expected || ''),
           });
         }
@@ -18217,7 +18235,8 @@ function dayCurveAt(at = Date.now()) {
 
       function decide(observation, memory) {
         const mem = memory ? sanitizeMemory(memory) : currentMemory();
-        return rankCandidates(observation, mem, rules);
+        const at = Date.parse(now());
+        return rankCandidates(observation, mem, rules, Number.isFinite(at) ? at : null);
       }
 
       function act(candidate, options) {
@@ -18306,7 +18325,10 @@ function dayCurveAt(at = Date.now()) {
         status: status,
         hit_rate: hit_rate,
         rate: function (kind) { return rate(kind, currentMemory()); },
-        recent_rate: function (kind, context) { return recentRate(kind, currentMemory(), context); },
+        recent_rate: function (kind, context) {
+          const at = Date.parse(now());
+          return recentRate(kind, currentMemory(), context, Number.isFinite(at) ? at : null);
+        },
         context_rate: function (kind, context) { return contextRate(kind, context, currentMemory()); },
       };
     }
@@ -18316,6 +18338,8 @@ function dayCurveAt(at = Date.now()) {
       HISTORY_MAX: HISTORY_MAX,
       BLOCK_AFTER: BLOCK_AFTER,
       RECENCY_DECAY: RECENCY_DECAY,
+      RECENCY_HALF_LIFE_MS: RECENCY_HALF_LIFE_MS,
+      ageWeight: ageWeight,
       RETRY_COOLDOWN_MS: RETRY_COOLDOWN_MS,
       RETRY_COOLDOWN_MAX_MS: RETRY_COOLDOWN_MAX_MS,
       COOLDOWN_GROWTH: COOLDOWN_GROWTH,
