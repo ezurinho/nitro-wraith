@@ -10,7 +10,8 @@
   // half-life), recency-weighted scope rate weighted by the scope confidence,
   // a failure streak that resets on a win, a block after two failures, and a
   // cooldown that doubles after each failed retry (6h -> 12h -> 24h). Scores
-  // blend those rates; status adds confidence, failure streak and win streak.
+  // blend those rates; status adds confidence, failure streak, win streak,
+  // the kind score rate and a trend from the recent rate.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -26,6 +27,7 @@
     const RETRY_COOLDOWN_MAX_MS = 24 * 60 * 60 * 1000;
     const COOLDOWN_GROWTH = 2;
     const CONFIDENCE_PRIOR = 4;
+    const TREND_STEP = 0.05;
 
     function nowIso() {
       return new Date().toISOString();
@@ -283,18 +285,32 @@
       return 0.5 + (clamp01(value) - 0.5) * conf;
     }
 
-    // Score rate: 60% all-time kind rate and 40% recent kind rate, each shrunk
-    // toward 0.5 by the kind confidence, blended with the scope rate by the
-    // scope confidence. With no scope rows the kind blend is used alone. A
-    // clock lets old rows fade by age.
-    function learnedRate(kind, context, memory, nowMs) {
+    // Kind side of the score: 60% all-time kind rate and 40% recent kind rate,
+    // each shrunk toward 0.5 by the kind confidence.
+    function kindScoreRate(kind, memory, nowMs) {
       const mem = memory || emptyMemory();
       const tries = kindTries(kind, mem);
-      const kindPart = 0.6 * shrinkRate(rate(kind, mem), tries) + 0.4 * shrinkRate(recentRate(kind, mem, null, nowMs), tries);
+      return 0.6 * shrinkRate(rate(kind, mem), tries) + 0.4 * shrinkRate(recentRate(kind, mem, null, nowMs), tries);
+    }
+
+    // Score rate: the kind side blended with the scope rate by the scope
+    // confidence. With no scope rows the kind blend is used alone. A clock
+    // lets old rows fade by age.
+    function learnedRate(kind, context, memory, nowMs) {
+      const mem = memory || emptyMemory();
+      const kindPart = kindScoreRate(kind, mem, nowMs);
       const scoped = scopedRate(kind, context, mem, nowMs);
       if (scoped == null) return kindPart;
       const weight = scopeWeight(contextTries(kind, context, mem));
       return (1 - weight) * kindPart + weight * scoped;
+    }
+
+    // Which way the recent rate points against the all-time rate.
+    function trendOf(rateValue, recentValue) {
+      const diff = clamp01(recentValue) - clamp01(rateValue);
+      if (diff > TREND_STEP) return 'up';
+      if (diff < -TREND_STEP) return 'down';
+      return 'flat';
     }
 
     function confidenceFor(tries) {
@@ -475,12 +491,16 @@
         wins += stat.wins;
         tries += stat.tries;
         const conf = confidenceFor(stat.tries);
+        const kindRate = rate(kind, mem);
+        const recent = recentRate(kind, mem, null, clockMs);
         perKind[kind] = {
           wins: stat.wins,
           losses: stat.losses,
           tries: stat.tries,
-          rate: rate(kind, mem),
-          recent_rate: recentRate(kind, mem, null, clockMs),
+          rate: kindRate,
+          recent_rate: recent,
+          learned_rate: kindScoreRate(kind, mem, clockMs),
+          trend: trendOf(kindRate, recent),
           confidence: conf,
           confidence_label: confidenceLabel(conf),
           streak: failureStreak(mem.history, kind, null),
@@ -704,6 +724,7 @@
       RETRY_COOLDOWN_MAX_MS: RETRY_COOLDOWN_MAX_MS,
       COOLDOWN_GROWTH: COOLDOWN_GROWTH,
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
+      TREND_STEP: TREND_STEP,
       emptyMemory: emptyMemory,
       sanitizeMemory: sanitizeMemory,
       validateMemory: validateMemory,
@@ -716,6 +737,8 @@
       scopeWeight: scopeWeight,
       kindTries: kindTries,
       shrinkRate: shrinkRate,
+      kindScoreRate: kindScoreRate,
+      trendOf: trendOf,
       learnedRate: learnedRate,
       confidenceFor: confidenceFor,
       confidenceLabel: confidenceLabel,

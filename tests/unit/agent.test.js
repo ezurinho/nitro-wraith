@@ -1,12 +1,13 @@
 'use strict';
 
-// Round 8.62.0: the repo agent. The pure core is src/agent.js (built into the
+// Round 8.63.0: the repo agent. The pure core is src/agent.js (built into the
 // userscript and loaded by tools/agent-cli.mjs). These checks prove the
 // learning contract (Laplace rate shrunk by kind confidence, recency that
 // fades by age, confidence-weighted scope, streak, cooldown backoff,
-// confidence, win streak), the Node checks and actions on a temp copy of the
-// repo (including research_notes and create_research_note), the CLI commands,
-// the browser adapter, the short viewport CSS and the shipped panel line.
+// confidence, win streak, status trend and learned rate), the Node checks and
+// actions on a temp copy of the repo (including package_meta and
+// fix_package_meta), the CLI commands, the browser adapter, the short
+// viewport CSS and the shipped panel line.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -364,6 +365,23 @@ test('core: status shows per-kind confidence, recent rate, streak and retry time
   assert.equal(agent.context_rate('bad', 'repo'), 1 / 4);
 });
 
+test('core: status shows the trend and the learned score rate', () => {
+  let mem = core.emptyMemory();
+  for (let i = 0; i < 4; i += 1) mem = core.applyOutcome(mem, { kind: 'move', context: 'repo', score: 0.5 }, { ok: true, detail: 'w' + i }, '2026-12-29T20:0' + i + ':00.000Z');
+  for (let i = 0; i < 2; i += 1) mem = core.applyOutcome(mem, { kind: 'move', context: 'repo', score: 0.5 }, { ok: false, detail: 'f' + i }, '2026-12-29T20:1' + i + ':00.000Z');
+  assert.equal(core.TREND_STEP, 0.05);
+  assert.equal(core.trendOf(0.8, 0.9), 'up');
+  assert.equal(core.trendOf(0.8, 0.7), 'down');
+  assert.equal(core.trendOf(0.8, 0.82), 'flat');
+  const now = '2026-12-29T21:00:00.000Z';
+  const sum = core.summarize(mem, false, { now: now });
+  const row = sum.per_kind.move;
+  assert.equal(row.trend, 'down', 'two recent losses point the trend down');
+  assert.equal(row.learned_rate, core.kindScoreRate('move', mem, Date.parse(now)));
+  assert.ok(row.learned_rate > 0 && row.learned_rate < 1);
+  assert.ok(row.learned_rate < row.rate, 'the score rate follows the recent losses below the all-time rate');
+});
+
 test('core: run_cycle explores the next candidate when the top one is blocked', () => {
   let mem = core.emptyMemory();
   const top = { kind: 'top', context: 'repo', score: 0.9 };
@@ -467,7 +485,7 @@ test('core: validateMemory rejects broken shapes and sanitizeMemory repairs them
 
 function makeFixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-agent-'));
-  for (const name of ['package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'SHA256SUMS.txt', 'nitro-wraith.user.js', 'nitro-wraith.meta.js', 'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md']) {
+  for (const name of ['package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'LICENSE', 'SHA256SUMS.txt', 'nitro-wraith.user.js', 'nitro-wraith.meta.js', 'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md']) {
     fs.copyFileSync(path.join(ROOT, name), path.join(dir, name));
   }
   for (const folder of ['src', 'tools', '.github', path.join('tests', 'unit'), path.join('tests', 'live'), path.join('tests', 'browsers')]) {
@@ -529,9 +547,11 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(first.observation.version, VERSION);
     assert.equal(first.observation.tests.command, 'skipped');
     const names = first.observation.checks.map((item) => item.name).join(',');
-    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,ci_workflows,workflow_pins,docs_links,script_paths,check_report');
+    assert.equal(names, 'version_sync,package_meta,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,ci_workflows,workflow_pins,docs_links,script_paths,check_report');
     const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
     assert.equal(before.version_sync.ok, true);
+    assert.equal(before.package_meta.ok, true, 'package metadata matches the repo');
+    assert.equal(before.package_meta.detail, 'package name, private flag, license, author and repository match the repo');
     assert.equal(before.build_fresh.ok, true);
     assert.equal(before.checksums.ok, true);
     assert.equal(before.readme_release.ok, true);
@@ -997,10 +1017,12 @@ test('cli: agent_docs requires the new agent checks in the README', () => {
     const readmePath = path.join(dir, 'README.md');
     const old = fs.readFileSync(readmePath, 'utf8');
     assert.ok(old.includes('changelog with `sort_changelog`'));
-    assert.ok(old.includes('duplicate script steps with `dedupe_scripts`'));
-    assert.ok(old.includes('research notes (`research_notes`)'));
-    assert.ok(old.includes('`create_research_note`'));
-    fs.writeFileSync(readmePath, old.replace('changelog with `sort_changelog`', 'changelog with `sort entries`').replace('duplicate script steps with `dedupe_scripts`', 'duplicate script steps').replace('research notes (`research_notes`)', 'research notes (`note check`)').replace('missing research note with `create_research_note`', 'missing research note with `note action`'));
+    assert.ok(old.includes('`dedupe_scripts`, repair or compact the memory'));
+    assert.ok(old.includes('(`research_notes`), the English check'));
+    assert.ok(old.includes('`create_research_note`, write the check report'));
+    assert.ok(old.includes('(`package_meta`), the build'));
+    assert.ok(old.includes('fix the package metadata with `fix_package_meta`'));
+    fs.writeFileSync(readmePath, old.replace('changelog with `sort_changelog`', 'changelog with `sort entries`').replace('`dedupe_scripts`, repair or compact the memory', '`dedupe`, repair or compact the memory').replace('(`research_notes`), the English check', '(`note check`), the English check').replace('`create_research_note`, write the check report', '`note action`, write the check report').replace('(`package_meta`), the build', '(`pkg check`), the build').replace('fix the package metadata with `fix_package_meta`', 'fix the package metadata'));
     const first = runJson(dir, ['run']);
     const docs = first.observation.checks.find((item) => item.name === 'agent_docs');
     assert.equal(docs.ok, false);
@@ -1008,6 +1030,8 @@ test('cli: agent_docs requires the new agent checks in the README', () => {
     assert.match(docs.detail, /README does not mention dedupe_scripts/);
     assert.match(docs.detail, /README does not mention research_notes/);
     assert.match(docs.detail, /README does not mention create_research_note/);
+    assert.match(docs.detail, /README does not mention package_meta/);
+    assert.match(docs.detail, /README does not mention fix_package_meta/);
     assert.equal(first.chosen.kind, 'fix_agent_docs');
     assert.equal(first.result.ok, true);
     assert.equal(first.result.changed, true);
@@ -1016,6 +1040,8 @@ test('cli: agent_docs requires the new agent checks in the README', () => {
     assert.ok(fixedReadme.includes('dedupe_scripts'));
     assert.ok(fixedReadme.includes('research_notes'));
     assert.ok(fixedReadme.includes('create_research_note'));
+    assert.ok(fixedReadme.includes('package_meta'));
+    assert.ok(fixedReadme.includes('fix_package_meta'));
     const second = runJson(dir, ['run']);
     assert.equal(second.observation.checks.find((item) => item.name === 'agent_docs').ok, true);
   });
@@ -1195,7 +1221,12 @@ test('cli: status and reset-memory archive memory and start fresh', () => {
     assert.equal(status.wins, 1);
     assert.equal(status.hit_rate, 1);
     assert.equal(status.per_kind.repair_memory.rate, 2 / 3);
+    assert.equal(status.per_kind.repair_memory.trend, 'flat');
+    assert.ok(status.per_kind.repair_memory.learned_rate > 0.5 && status.per_kind.repair_memory.learned_rate < 0.6, 'one win keeps the learned rate near the prior');
     assert.equal(status.last.kind, 'repair_memory');
+    const statusText = runCli(dir, ['status']);
+    assert.equal(statusText.status, 0, statusText.stderr || statusText.stdout);
+    assert.match(statusText.stdout, /trend flat, learned \d+%/);
     const reset = runJson(dir, ['reset-memory']);
     assert.match(reset.archived, /^\.agent\/memory\.archive-.*\.json$/);
     assert.ok(fs.existsSync(path.join(dir, reset.archived)));
@@ -1204,6 +1235,51 @@ test('cli: status and reset-memory archive memory and start fresh', () => {
     const fresh = JSON.parse(fs.readFileSync(memoryPath, 'utf8'));
     assert.deepEqual(fresh, core.emptyMemory());
     assert.deepEqual(JSON.parse(JSON.stringify(reset.memory)), core.emptyMemory());
+  });
+});
+
+test('cli: package_meta catches bad metadata and fix_package_meta restores it', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const pkgPath = path.join(dir, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    pkg.name = 'other-name';
+    pkg.private = false;
+    pkg.license = 'ISC';
+    pkg.author = 'someone';
+    pkg.repository = { type: 'git', url: 'https://example.com/other.git' };
+    fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+    const first = runJson(dir, ['run']);
+    const meta = first.observation.checks.find((item) => item.name === 'package_meta');
+    assert.equal(meta.ok, false);
+    assert.match(meta.detail, /package name is other-name/);
+    assert.match(meta.detail, /package is not private/);
+    assert.equal(first.chosen.kind, 'fix_package_meta');
+    assert.equal(first.chosen.context, 'package.json');
+    assert.equal(first.result.ok, true);
+    assert.equal(first.result.changed, true);
+    const fixed = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    assert.equal(fixed.name, 'nitro-wraith');
+    assert.equal(fixed.private, true);
+    assert.equal(fixed.license, 'MIT');
+    assert.equal(fixed.author, 'ezurinho');
+    assert.equal(fixed.repository.url, 'git+https://github.com/ezurinho/nitro-wraith.git');
+    const second = runJson(dir, ['run']);
+    assert.equal(second.observation.checks.find((item) => item.name === 'package_meta').ok, true);
+  });
+});
+
+test('cli: package_meta reports a missing license and writes a check report', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    fs.writeFileSync(path.join(dir, 'LICENSE'), 'All rights reserved.\n');
+    const first = runJson(dir, ['run']);
+    const meta = first.observation.checks.find((item) => item.name === 'package_meta');
+    assert.equal(meta.ok, false);
+    assert.match(meta.detail, /LICENSE is missing or not MIT/);
+    assert.equal(first.chosen.kind, 'write_check_report');
+    assert.equal(first.chosen.context, 'package_meta');
+    assert.equal(first.result.ok, true);
   });
 });
 
@@ -1333,10 +1409,10 @@ test('browser: the dry run decides without writing memory and the panel check re
 /* ---------------- shipped wiring and docs ---------------- */
 
 test('the userscript builds the repo agent core before boot and wires the panel line', () => {
-  assert.equal(VERSION, '8.62.0');
-  assert.ok(source('src/00-header.js').includes('// @version      8.62.0'));
-  assert.ok(source('src/10-config.js').includes("const VERSION = '8.62.0';"));
-  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.62.0'));
+  assert.equal(VERSION, '8.63.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.63.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.63.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.63.0'));
   assert.ok(build.MODULES.includes('agent.js'));
   assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
   assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
@@ -1372,12 +1448,12 @@ test('the userscript builds the repo agent core before boot and wires the panel 
   assert.ok(shortBlock.includes('.status { -webkit-line-clamp: 1; min-height: 0;'));
 });
 
-test('the docs describe the 8.62.0 repo agent and the package registers its test', () => {
+test('the docs describe the 8.63.0 repo agent and the package registers its test', () => {
   const readme = source('README.md');
   const srcReadme = source('src/README.md');
   const security = source('SECURITY.md');
   const changelog = source('CHANGELOG.md');
-  const research = source('docs/research/round-8.62.0.md');
+  const research = source('docs/research/round-8.63.0.md');
   const index = source('docs/research/INDEX.md');
   assert.ok(readme.includes('## Repo agent'));
   assert.ok(readme.includes('node tools/agent-cli.mjs run'));
@@ -1392,10 +1468,14 @@ test('the docs describe the 8.62.0 repo agent and the package registers its test
   assert.ok(readme.includes('24 hours'));
   assert.ok(readme.includes('win streak'));
   assert.ok(readme.includes('weighted by the scope confidence'));
+  assert.ok(readme.includes('trend, learned'));
+  assert.ok(readme.includes('score rate'));
   assert.ok(readme.includes('workflow_pins'));
   assert.ok(readme.includes('check_report'));
   assert.ok(readme.includes('docs_links'));
   assert.ok(readme.includes('script_paths'));
+  assert.ok(readme.includes('package_meta'));
+  assert.ok(readme.includes('fix_package_meta'));
   assert.ok(readme.includes('research_notes'));
   assert.ok(readme.includes('create_research_note'));
   assert.ok(readme.includes('dedupe_scripts'));
@@ -1405,15 +1485,15 @@ test('the docs describe the 8.62.0 repo agent and the package registers its test
   assert.ok(srcReadme.includes('| `agent.js` |'));
   assert.ok(security.includes('nw.agent'));
   assert.ok(security.includes('tools/agent-cli.mjs'));
-  assert.ok(changelog.includes('## 8.62.0'));
+  assert.ok(changelog.includes('## 8.63.0'));
   assert.ok(changelog.includes('Repo agent'));
-  assert.ok(changelog.includes('research_notes'));
-  assert.ok(changelog.includes('create_research_note'));
-  assert.ok(changelog.includes('shrinkRate'));
-  assert.ok(research.includes('8.62.0'));
+  assert.ok(changelog.includes('package_meta'));
+  assert.ok(changelog.includes('fix_package_meta'));
+  assert.ok(changelog.includes('trendOf'));
+  assert.ok(research.includes('8.63.0'));
   assert.ok(research.includes('repo agent'));
+  assert.ok(index.includes('| 8.63.0 | [round-8.63.0.md](round-8.63.0.md) |'));
   assert.ok(index.includes('| 8.62.0 | [round-8.62.0.md](round-8.62.0.md) |'));
-  assert.ok(index.includes('| 8.61.0 | [round-8.61.0.md](round-8.61.0.md) |'));
   assert.ok(pkg.scripts.agent.includes('tools/agent-cli.mjs run'));
   for (const key of ['test', 'test:unit', 'check']) {
     assert.ok(String(pkg.scripts[key]).includes('agent'), key);

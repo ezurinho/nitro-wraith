@@ -2,17 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.62.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.62.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.63.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.63.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.62.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.62.0)** · 2026-12-30
+**[8.63.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.63.0)** · 2026-12-30
 
-- Repo agent learning: the kind rate is now shrunk toward the 0.5 prior by the kind confidence (`kindTries`, `shrinkRate`), so one lucky win moves the score less than a long history. Both the all-time kind rate and the recent kind rate shrink before the scope blend, and `learnedRate` keeps its optional clock.
-- New check: `research_notes` checks every `docs/research/round-*.md` note: the name must be `round-X.Y.Z.md`, the note text must name its version, and CHANGELOG must have a dated `## X.Y.Z` heading for it. New action: `create_research_note` writes the missing round note for the current version from the top CHANGELOG entry and fails honestly when the CHANGELOG and userscript versions differ.
-- Sharper rules: `release_docs` routes a missing research note to `create_research_note` and other problems to the check report; `research_notes` failures route to the check report with the `research_notes` scope. `agent_docs` now also requires `research_notes` and `create_research_note` in the README Repo agent section.
-- Tests: `tests/unit/agent.test.js` adds checks for the kind confidence shrink, `research_notes`, `create_research_note` and the new rule routing.
+- Repo agent status: `status` now shows a trend per kind (`trendOf`: up, down or flat when the recent rate moves more than 0.05 from the all-time rate) and the kind score rate (`kindScoreRate`, `learned_rate`) that feeds the score. The status text lists both, so the agent shows where a kind is going and what the score really uses.
+- New check: `package_meta` checks `package.json` name `nitro-wraith`, `private: true`, license `MIT` matching `LICENSE`, author `ezurinho` and repository `github.com/ezurinho/nitro-wraith`. New action: `fix_package_meta` restores those fields in `package.json` and fails honestly when `LICENSE` is missing or not MIT.
+- Sharper rules: `package_meta` routes fixable fields to `fix_package_meta` and a missing or non-MIT `LICENSE` to the check report with the `package_meta` scope. `agent_docs` now also requires `package_meta` and `fix_package_meta` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the status trend and learned rate, `package_meta`, `fix_package_meta` and the new rule routing.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -97,13 +97,14 @@ npm run check
 This repo has one small autonomous agent. It has no LLM and is not a chat bot.
 It runs the same loop as the other ezurinho repos:
 
-1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README
-   release block, the changelog format, the docs links (`docs_links`), the
-   script paths (`script_paths`), the docs and the research index, the
-   research notes (`research_notes`), the English check, the panel map, the
-   archive, the workflow action pins (`workflow_pins`), the check report
-   (`check_report`), the memory file and the unit tests. The observation also
-   carries the time spent on each step.
+1. **Observe**: read the version lines, the package metadata
+   (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,
+   the changelog format, the docs links (`docs_links`), the script paths
+   (`script_paths`), the docs and the research index, the research notes
+   (`research_notes`), the English check, the panel map, the archive, the
+   workflow action pins (`workflow_pins`), the check report (`check_report`),
+   the memory file and the unit tests. The observation also carries the time
+   spent on each step.
 2. **Decide**: score the real actions with simple rules. The score is
    `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace
    rate and a recency-weighted rate that fades by age (7 day half-life),
@@ -111,20 +112,21 @@ It runs the same loop as the other ezurinho repos:
    rate for that scope weighted by the scope confidence.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
-   (sync the version lines, rebuild the bundle, refresh checksums, sync the
-   README release block, fix the README truth, fix the agent docs, remove
-   duplicate script steps with `dedupe_scripts`, repair or compact the
-   memory, fix a changelog heading with `fix_changelog_heading`, sort the
-   changelog with `sort_changelog`, refresh the research index, write a
-   missing research note with `create_research_note`, write the check
-   report). Nothing is destructive and nothing is published.
+   (sync the version lines, fix the package metadata with `fix_package_meta`,
+   rebuild the bundle, refresh checksums, sync the README release block, fix
+   the README truth, fix the agent docs, remove duplicate script steps with
+   `dedupe_scripts`, repair or compact the memory, fix a changelog heading
+   with `fix_changelog_heading`, sort the changelog with `sort_changelog`,
+   refresh the research index, write a missing research note with
+   `create_research_note`, write the check report). Nothing is destructive
+   and nothing is published.
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
    action rate, resets its failure streak and clears its block. Two failures
    in a row for the same action and scope block it for a 6 hour cooldown;
    each failed retry doubles the cooldown up to 24 hours, and a success
-   clears the block. `status` shows the rate, recent rate, confidence,
-   failure streak and win streak for each action kind and per-scope
-   confidence.
+   clears the block. `status` shows the rate, recent rate, trend, learned
+   score rate, confidence, failure streak and win streak for each action
+   kind and per-scope confidence.
 
 The same core (`src/agent.js`) runs inside the userscript and shows one line
 in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).

@@ -1,13 +1,14 @@
 # Check report
 
-Version: 8.62.0
+Version: 8.63.0
 Date: 2026-12-30
 
 ## Checks
 
 | Check | OK | Detail |
 | --- | --- | --- |
-| `version_sync` | yes | version 8.62.0 everywhere |
+| `version_sync` | yes | version 8.63.0 everywhere |
+| `package_meta` | yes | package name, private flag, license, author and repository match the repo |
 | `build_fresh` | yes | script and meta match src/ |
 | `checksums` | yes | SHA256SUMS.txt matches the script and meta |
 | `readme_release` | yes | README release block matches CHANGELOG and version |
@@ -18,14 +19,14 @@ Date: 2026-12-30
 | `english` | yes | no Spanish leftovers in the built userscript |
 | `memory_valid` | yes | memory is valid |
 | `memory_health` | yes | memory is healthy |
-| `research_index` | yes | docs/research/INDEX.md lists 10 round notes |
-| `research_notes` | yes | 10 research notes match the CHANGELOG and name their version |
+| `research_index` | yes | docs/research/INDEX.md lists 11 round notes |
+| `research_notes` | yes | 11 research notes match the CHANGELOG and name their version |
 | `panel_map` | yes | PANEL-MAP.md is current: 80-panel.js 95 lines, 6 declarations verified. |
 | `archive` | yes | archive: 4 frozen records match their hashes. |
 | `tests` | yes | 30/30 checks passed |
 | `ci_workflows` | yes | workflows canary.yml, check.yml, release-verify.yml, release.yml, screenshots.yml, windows.yml |
 | `workflow_pins` | yes | 19 action pins across 6 workflows are SHA pinned |
-| `docs_links` | yes | 27 relative links in 49 markdown files resolve |
+| `docs_links` | yes | 28 relative links in 50 markdown files resolve |
 | `script_paths` | yes | 225 node paths in 27 scripts exist with no repeats |
 
 ## Tests

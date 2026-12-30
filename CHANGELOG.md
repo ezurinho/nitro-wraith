@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.63.0 — 2026-12-30
+
+- Repo agent status: `status` now shows a trend per kind (`trendOf`: up, down or flat when the recent rate moves more than 0.05 from the all-time rate) and the kind score rate (`kindScoreRate`, `learned_rate`) that feeds the score. The status text lists both, so the agent shows where a kind is going and what the score really uses.
+- New check: `package_meta` checks `package.json` name `nitro-wraith`, `private: true`, license `MIT` matching `LICENSE`, author `ezurinho` and repository `github.com/ezurinho/nitro-wraith`. New action: `fix_package_meta` restores those fields in `package.json` and fails honestly when `LICENSE` is missing or not MIT.
+- Sharper rules: `package_meta` routes fixable fields to `fix_package_meta` and a missing or non-MIT `LICENSE` to the check report with the `package_meta` scope. `agent_docs` now also requires `package_meta` and `fix_package_meta` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the status trend and learned rate, `package_meta`, `fix_package_meta` and the new rule routing.
+
 ## 8.62.0 — 2026-12-30
 
 - Repo agent learning: the kind rate is now shrunk toward the 0.5 prior by the kind confidence (`kindTries`, `shrinkRate`), so one lucky win moves the score less than a long history. Both the all-time kind rate and the recent kind rate shrink before the scope blend, and `learnedRate` keeps its optional clock.

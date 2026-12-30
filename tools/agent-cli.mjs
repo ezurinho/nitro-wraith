@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Repo agent CLI for nitro-wraith. It imports the same pure core that is built
 // into the userscript (src/agent.js) and adds the Node checks and actions:
-// version lines, build freshness, checksums, README release block, README
-// truth, release docs, changelog format, agent docs, English check, memory
-// validity, memory health, research index, research notes, panel map, archive,
-// unit tests, CI workflows, workflow action pins, docs links, script paths and
-// the check report.
+// version lines, package metadata, build freshness, checksums, README release
+// block, README truth, release docs, changelog format, agent docs, English
+// check, memory validity, memory health, research index, research notes,
+// panel map, archive, unit tests, CI workflows, workflow action pins, docs
+// links, script paths and the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -31,6 +31,9 @@ const MEMORY_FILE = path.join('.agent', 'memory.json');
 const REPORT_FILE = path.join('.agent', 'check-report.md');
 const RESEARCH_INDEX = path.join('docs', 'research', 'INDEX.md');
 const REPO = 'ezurinho/nitro-wraith';
+const PACKAGE_NAME = 'nitro-wraith';
+const PACKAGE_AUTHOR = 'ezurinho';
+const PACKAGE_REPO_URL = 'git+https://github.com/ezurinho/nitro-wraith.git';
 const QUICK_TESTS = [
   'tests/unit/bootstrap-shape.test.js',
   'tests/unit/check-english.test.js',
@@ -45,13 +48,14 @@ const README_AGENT_SECTION = [
   'This repo has one small autonomous agent. It has no LLM and is not a chat bot.',
   'It runs the same loop as the other ezurinho repos:',
   '',
-  '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README',
-  '   release block, the changelog format, the docs links (`docs_links`), the',
-  '   script paths (`script_paths`), the docs and the research index, the',
-  '   research notes (`research_notes`), the English check, the panel map, the',
-  '   archive, the workflow action pins (`workflow_pins`), the check report',
-  '   (`check_report`), the memory file and the unit tests. The observation also',
-  '   carries the time spent on each step.',
+  '1. **Observe**: read the version lines, the package metadata',
+  '   (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,',
+  '   the changelog format, the docs links (`docs_links`), the script paths',
+  '   (`script_paths`), the docs and the research index, the research notes',
+  '   (`research_notes`), the English check, the panel map, the archive, the',
+  '   workflow action pins (`workflow_pins`), the check report (`check_report`),',
+  '   the memory file and the unit tests. The observation also carries the time',
+  '   spent on each step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace',
   '   rate and a recency-weighted rate that fades by age (7 day half-life),',
@@ -59,20 +63,21 @@ const README_AGENT_SECTION = [
   '   rate for that scope weighted by the scope confidence.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
-  '   (sync the version lines, rebuild the bundle, refresh checksums, sync the',
-  '   README release block, fix the README truth, fix the agent docs, remove',
-  '   duplicate script steps with `dedupe_scripts`, repair or compact the',
-  '   memory, fix a changelog heading with `fix_changelog_heading`, sort the',
-  '   changelog with `sort_changelog`, refresh the research index, write a',
-  '   missing research note with `create_research_note`, write the check',
-  '   report). Nothing is destructive and nothing is published.',
+  '   (sync the version lines, fix the package metadata with `fix_package_meta`,',
+  '   rebuild the bundle, refresh checksums, sync the README release block, fix',
+  '   the README truth, fix the agent docs, remove duplicate script steps with',
+  '   `dedupe_scripts`, repair or compact the memory, fix a changelog heading',
+  '   with `fix_changelog_heading`, sort the changelog with `sort_changelog`,',
+  '   refresh the research index, write a missing research note with',
+  '   `create_research_note`, write the check report). Nothing is destructive',
+  '   and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate, resets its failure streak and clears its block. Two failures',
   '   in a row for the same action and scope block it for a 6 hour cooldown;',
   '   each failed retry doubles the cooldown up to 24 hours, and a success',
-  '   clears the block. `status` shows the rate, recent rate, confidence,',
-  '   failure streak and win streak for each action kind and per-scope',
-  '   confidence.',
+  '   clears the block. `status` shows the rate, recent rate, trend, learned',
+  '   score rate, confidence, failure streak and win streak for each action',
+  '   kind and per-scope confidence.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
   'in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).',
@@ -444,6 +449,24 @@ function docsLinkProblems(rootDir) {
   return { files, links, bad };
 }
 
+function packageMetaProblems(rootDir, pkg) {
+  const bad = [];
+  const license = readLf(path.join(rootDir, 'LICENSE'));
+  const licenseOk = /^MIT License\b/.test(license);
+  if (!pkg || typeof pkg !== 'object') {
+    bad.push('package.json is missing or invalid');
+    return { bad, licenseOk };
+  }
+  if (pkg.name !== PACKAGE_NAME) bad.push('package name is ' + (pkg.name || 'missing'));
+  if (pkg.private !== true) bad.push('package is not private');
+  if (!licenseOk) bad.push('LICENSE is missing or not MIT');
+  else if (pkg.license !== 'MIT') bad.push('license is ' + (pkg.license || 'missing'));
+  if (pkg.author !== PACKAGE_AUTHOR) bad.push('author is ' + (pkg.author || 'missing'));
+  const repo = pkg.repository && typeof pkg.repository === 'object' ? pkg.repository.url : pkg.repository;
+  if (!String(repo || '').includes('github.com/ezurinho/nitro-wraith')) bad.push('repository is ' + (repo || 'missing'));
+  return { bad, licenseOk };
+}
+
 function researchNoteProblems(rootDir, changelog) {
   const dir = path.join(rootDir, 'docs', 'research');
   const files = exists(dir) ? fs.readdirSync(dir).filter((name) => /^round-.*\.md$/.test(name)).sort() : [];
@@ -658,6 +681,11 @@ function createNodeAgent(rootDir, options) {
       if (markers.lockRootVersion !== version) versionBad.push('lock root ' + (markers.lockRootVersion || 'missing'));
     }
     const versionOk = versionBad.length === 0;
+    const meta = packageMetaProblems(root, pkg);
+    const metaOk = meta.bad.length === 0;
+    const metaDetail = metaOk
+      ? 'package name, private flag, license, author and repository match the repo'
+      : meta.bad.slice(0, 3).join('; ');
 
     const scriptPath = path.join(root, 'nitro-wraith.user.js');
     const metaPath = path.join(root, 'nitro-wraith.meta.js');
@@ -749,7 +777,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'create_research_note']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -851,6 +879,7 @@ function createNodeAgent(rootDir, options) {
 
     const checks = [
       { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
+      { name: 'package_meta', ok: metaOk, detail: metaDetail },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
       { name: 'readme_release', ok: releaseOk, detail: releaseOk ? 'README release block matches CHANGELOG and version' : releaseBad.join('; ') },
@@ -919,6 +948,14 @@ function createNodeAgent(rootDir, options) {
         const item = check(obs, 'version_sync');
         if (!item || item.ok) return null;
         return { kind: 'sync_version', context: 'version', title: 'sync the version lines', reason: 'version lines do not match src/00-header.js', base: 0.95, expected: 'header, config, package and lock share one version' };
+      },
+      (obs) => {
+        const item = check(obs, 'package_meta');
+        if (!item || item.ok) return null;
+        if (/LICENSE is missing or not MIT|package\.json is missing/.test(item.detail)) {
+          return { kind: 'write_check_report', context: 'package_meta', title: 'write a check report for the package metadata', reason: 'package.json or LICENSE needs a manual fix', base: 0.4, expected: '.agent/check-report.md lists the package metadata problems' };
+        }
+        return { kind: 'fix_package_meta', context: 'package.json', title: 'fix the package metadata', reason: 'package.json name, private flag, license, author or repository is wrong', base: 0.66, expected: 'package.json matches the repo metadata' };
       },
       (obs) => {
         const item = check(obs, 'build_fresh');
@@ -1092,6 +1129,30 @@ function createNodeAgent(rootDir, options) {
           detail: notes.length ? 'synced ' + notes.join(', ') + ' to ' + version : 'version lines already match ' + version,
         };
       },
+      fix_package_meta: () => {
+        const pkgPath = path.join(root, 'package.json');
+        const raw = readLf(pkgPath);
+        if (!raw) return { ok: false, changed: false, detail: 'package.json is missing' };
+        let pkg;
+        try { pkg = JSON.parse(raw); } catch (_) { return { ok: false, changed: false, detail: 'package.json is not valid JSON' }; }
+        if (!pkg || typeof pkg !== 'object') return { ok: false, changed: false, detail: 'package.json is not an object' };
+        if (!/^MIT License\b/.test(readLf(path.join(root, 'LICENSE')))) return { ok: false, changed: false, detail: 'LICENSE is missing or not MIT' };
+        const notes = [];
+        if (pkg.name !== PACKAGE_NAME) { pkg.name = PACKAGE_NAME; notes.push('name'); }
+        if (pkg.private !== true) { pkg.private = true; notes.push('private'); }
+        if (pkg.license !== 'MIT') { pkg.license = 'MIT'; notes.push('license'); }
+        if (pkg.author !== PACKAGE_AUTHOR) { pkg.author = PACKAGE_AUTHOR; notes.push('author'); }
+        const repo = pkg.repository && typeof pkg.repository === 'object' ? pkg.repository : {};
+        if (!String(repo.url || '').includes('github.com/ezurinho/nitro-wraith')) {
+          repo.type = repo.type || 'git';
+          repo.url = PACKAGE_REPO_URL;
+          pkg.repository = repo;
+          notes.push('repository');
+        }
+        if (!notes.length) return { ok: true, changed: false, detail: 'package metadata is already current' };
+        fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+        return { ok: true, changed: true, detail: 'package metadata updated: ' + notes.join(', ') };
+      },
       build_bundle: () => {
         try {
           const res = build.write({ root, quiet: true });
@@ -1174,12 +1235,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'create_research_note'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `research_notes`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `create_research_note`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `package_meta`, `research_notes`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_package_meta`, `create_research_note`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }
@@ -1419,7 +1480,7 @@ function printStatus(summary) {
       const stat = summary.per_kind[kind];
       const streak = stat.streak ? ', streak ' + stat.streak : '';
       const wins = stat.win_streak ? ', win streak ' + stat.win_streak : '';
-      console.log('  ' + kind + ': ' + stat.wins + '/' + stat.tries + ' wins, rate ' + pct(stat.rate) + '%, recent ' + pct(stat.recent_rate) + '%, confidence ' + pct(stat.confidence) + '% (' + stat.confidence_label + ')' + streak + wins);
+      console.log('  ' + kind + ': ' + stat.wins + '/' + stat.tries + ' wins, rate ' + pct(stat.rate) + '%, recent ' + pct(stat.recent_rate) + '%, trend ' + stat.trend + ', learned ' + pct(stat.learned_rate) + '%, confidence ' + pct(stat.confidence) + '% (' + stat.confidence_label + ')' + streak + wins);
       const contexts = Object.keys(stat.contexts || {});
       for (const scope of contexts) {
         const row = stat.contexts[scope];
