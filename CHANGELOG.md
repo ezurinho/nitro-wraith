@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.59.0 — 2026-12-30
+
+- Repo agent learning: the scope rate now blends the all-time scope rate with a recency-weighted scope rate, so a scope that starts or stops working moves the score faster. A blocked action doubles its cooldown after each failed retry (6h -> 12h -> 24h cap) and a success clears the block and the backoff. `status` also shows a win streak per kind and per scope, plus per-scope confidence and the blocked cooldown.
+- New checks and actions: `workflow_pins` checks that every `uses:` line in `.github/workflows/*.yml` is pinned to a 40-char SHA with a version label; `check_report` checks that `.agent/check-report.md` matches the current version and the yes/no row of every check; new action `fix_changelog_heading` turns a `## X.Y.Z - YYYY-MM-DD` heading into the em dash form. The changelog rule picks `fix_changelog_heading` only for that fixable pattern and keeps the report rule for other format problems.
+- Short viewport: the panel keeps its actions inside a 300 px tall window. The agent line stays on one row with an ellipsis, the status line clamps to one row and the brand line hides while the window is short.
+- Visual baselines: the Windows visual baselines are refreshed for the footer agent line and the 8.59.0 version.
+- Tests: `tests/unit/agent.test.js` adds checks for the recency-weighted scope rate, the cooldown backoff and cap, the win streak and per-scope confidence, `workflow_pins`, `check_report`, `fix_changelog_heading` and the short viewport CSS.
+
 ## 8.58.0 — 2026-12-29
 
 - Repo agent learning: the score now blends the all-time Laplace rate, a recency-weighted rate from the history and a scope-aware rate for the same action and context, so the agent reacts faster when an action starts or stops working. The failure streak resets on a win, and a blocked action waits for a 6 hour cooldown before it gets one more try; a failed retry restarts the cooldown and a success clears the block.

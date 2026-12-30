@@ -3,8 +3,8 @@
 // into the userscript (src/agent.js) and adds the Node checks and actions:
 // version lines, build freshness, checksums, README release block, README
 // truth, release docs, changelog format, agent docs, English check, memory
-// validity, memory health, research index, panel map, archive, unit tests and
-// CI workflows.
+// validity, memory health, research index, panel map, archive, unit tests,
+// CI workflows, workflow action pins and the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -46,22 +46,26 @@ const README_AGENT_SECTION = [
   '',
   '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README',
   '   release block, the changelog format, the docs and the research index, the',
-  '   English check, the panel map, the archive, the memory file and the unit',
-  '   tests. The observation also carries the time spent on each step.',
+  '   English check, the panel map, the archive, the workflow action pins, the',
+  '   check report, the memory file and the unit tests. The observation also',
+  '   carries the time spent on each step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace',
-  '   rate, a recency-weighted rate from the history and the rate for that scope.',
+  '   rate, a recency-weighted rate from the history and a recency-weighted',
+  '   rate for that scope.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, rebuild the bundle, refresh checksums, sync the',
   '   README release block, fix the README truth, fix the agent docs, repair or',
-  '   compact the memory, refresh the research index, write the check report).',
-  '   Nothing is destructive and nothing is published.',
+  '   compact the memory, fix a changelog heading, refresh the research index,',
+  '   write the check report). Nothing is destructive and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate, resets its failure streak and clears its block. Two failures',
   '   in a row for the same action and scope block it for a 6 hour cooldown;',
-  '   after that the agent tries it once more. `status` shows the rate, recent',
-  '   rate, confidence and failure streak for each action kind.',
+  '   each failed retry doubles the cooldown up to 24 hours, and a success',
+  '   clears the block. `status` shows the rate, recent rate, confidence,',
+  '   failure streak and win streak for each action kind and per-scope',
+  '   confidence.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
   'in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).',
@@ -365,6 +369,93 @@ function changelogFormatProblems(changelog) {
   return bad;
 }
 
+function workflowPinProblems(rootDir) {
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const files = exists(dir) ? fs.readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)).sort() : [];
+  const bad = [];
+  let pins = 0;
+  for (const name of files) {
+    const lines = readLf(path.join(dir, name)).split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      const match = /^\s*(?:-\s*)?uses:\s*(\S+)(.*)$/.exec(lines[i]);
+      if (!match) continue;
+      pins += 1;
+      const ref = match[1];
+      const rest = match[2] || '';
+      if (!/@[0-9a-f]{40}$/.test(ref)) bad.push(name + ':' + (i + 1) + ' is not pinned to a SHA');
+      else if (!/#\s*v\S+/.test(rest)) bad.push(name + ':' + (i + 1) + ' has no version label');
+    }
+  }
+  return { files, pins, bad };
+}
+
+function checkReportText(obs) {
+  const lines = [
+    '# Check report',
+    '',
+    'Version: ' + (obs.version || 'unknown'),
+    'Date: ' + String(obs.timestamp || new Date().toISOString()).slice(0, 10),
+    '',
+    '## Checks',
+    '',
+    '| Check | OK | Detail |',
+    '| --- | --- | --- |',
+  ];
+  const checks = (Array.isArray(obs.checks) ? obs.checks : []).filter((item) => item && item.name !== 'check_report');
+  for (const item of checks) {
+    const detail = String(item.detail || '').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+    lines.push('| `' + item.name + '` | ' + (item.ok ? 'yes' : 'no') + ' | ' + detail + ' |');
+  }
+  const tests = obs.tests || {};
+  lines.push(
+    '',
+    '## Tests',
+    '',
+    '- command: ' + (tests.command || 'unknown'),
+    '- total: ' + (Number(tests.total) || 0) + ', passed: ' + (Number(tests.passed) || 0) + ', failed: ' + (Number(tests.failed) || 0) + ', skipped: ' + (Number(tests.skipped) || 0),
+  );
+  const deps = obs.deps || {};
+  lines.push(
+    '',
+    '## Dependencies',
+    '',
+    '- declared: ' + (Number(deps.declared) || 0) + ', missing: ' + (Number(deps.missing) || 0) + ', pinned: ' + (Number(deps.pinned) || 0) + ', outdated: ' + (Number(deps.outdated) || 0),
+  );
+  const errors = (Array.isArray(obs.errors) ? obs.errors : []).filter((err) => !/^check_report:/.test(String(err)));
+  lines.push('', '## Errors', '');
+  if (errors.length) for (const err of errors) lines.push('- ' + String(err).replace(/\s+/g, ' ').slice(0, 300));
+  else lines.push('- none');
+  lines.push('');
+  return lines.join('\n');
+}
+
+// The report check compares the version and the yes/no row of every check,
+// not the date or the test count: a dry run without tests or a new day must
+// not make a current report stale.
+function checkReportProblems(obs, text) {
+  if (!text) return 'check report is missing';
+  const version = ((text.match(/^Version:\s*(.+)$/m) || [])[1] || '').trim();
+  if (version !== String(obs.version || 'unknown')) return 'check report is for version ' + (version || 'unknown');
+  const rows = new Map();
+  for (const match of text.matchAll(/^\|\s*`([^`]+)`\s*\|\s*(yes|no)\s*\|/gm)) {
+    rows.set(match[1], match[2] === 'yes');
+  }
+  const checks = (Array.isArray(obs.checks) ? obs.checks : []).filter((item) => item && item.name !== 'check_report');
+  const missing = [];
+  const stale = [];
+  const expected = new Set();
+  for (const item of checks) {
+    expected.add(item.name);
+    if (!rows.has(item.name)) missing.push(item.name);
+    else if (rows.get(item.name) !== !!item.ok) stale.push(item.name);
+  }
+  const extra = [...rows.keys()].filter((name) => !expected.has(name));
+  if (missing.length) return 'check report is missing checks: ' + missing.slice(0, 4).join(', ');
+  if (stale.length) return 'check report is stale for: ' + stale.slice(0, 4).join(', ');
+  if (extra.length) return 'check report lists old checks: ' + extra.slice(0, 4).join(', ');
+  return '';
+}
+
 function memoryHealthProblems(raw) {
   const bad = [];
   if (!isObj(raw)) return ['memory is missing or not an object'];
@@ -386,6 +477,12 @@ function memoryHealthProblems(raw) {
     if (keys.has(key)) bad.push('duplicate blocked ' + item.kind + ' (' + item.context + ')');
     keys.add(key);
     if ((Number(item.failures) || 0) < core.BLOCK_AFTER) bad.push('blocked ' + item.kind + ' (' + item.context + ') has fewer than ' + core.BLOCK_AFTER + ' failures');
+    if (item.cooldown_ms !== undefined) {
+      const cd = Number(item.cooldown_ms);
+      if (!Number.isFinite(cd) || cd < core.RETRY_COOLDOWN_MS || cd > core.RETRY_COOLDOWN_MAX_MS) {
+        bad.push('blocked ' + item.kind + ' (' + item.context + ') has a bad cooldown');
+      }
+    }
   }
   const history = Array.isArray(raw.history) ? raw.history : [];
   if (history.length > core.HISTORY_MAX) bad.push('history has ' + history.length + ' entries (max ' + core.HISTORY_MAX + ')');
@@ -418,6 +515,7 @@ function createNodeAgent(rootDir, options) {
   function observe(observeOptions) {
     const o = Object.assign({}, opts, observeOptions || {});
     const started = Date.now();
+    const observedAt = new Date().toISOString();
     const markers = readVersionMarkers(root);
     const pkg = markers.pkg;
     const version = markers.headerVersion || markers.packageVersion || '';
@@ -596,6 +694,13 @@ function createNodeAgent(rootDir, options) {
     const ciOk = ci.workflows.includes('check.yml') && ci.workflows.includes('release.yml') && ci.workflows.includes('release-verify.yml');
     const ciDetail = ciOk ? 'workflows ' + ci.workflows.join(', ') : 'missing check.yml, release.yml or release-verify.yml';
 
+    const pins = workflowPinProblems(root);
+    const pinsOk = pins.bad.length === 0;
+    const pinsDetail = pinsOk
+      ? pins.pins + ' action pin' + (pins.pins === 1 ? '' : 's') + ' across ' + pins.files.length + ' workflow' + (pins.files.length === 1 ? '' : 's') + ' are SHA pinned'
+      : pins.bad.slice(0, 3).join('; ');
+    const deps = countDeps(root, pkg);
+
     const checks = [
       { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
@@ -613,7 +718,16 @@ function createNodeAgent(rootDir, options) {
       { name: 'archive', ok: archive.ok, detail: archive.detail },
       { name: 'tests', ok: testsOk, detail: testsSkipped ? tests.command : tests.total ? tests.passed + '/' + tests.total + ' checks passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') : 'no tests ran' },
       { name: 'ci_workflows', ok: ciOk, detail: ciDetail },
+      { name: 'workflow_pins', ok: pinsOk, detail: pinsDetail },
     ];
+
+    const reportSnapshot = { version, timestamp: observedAt, tests, deps, checks };
+    const reportProblems = checkReportProblems(reportSnapshot, readLf(reportPath));
+    checks.push({
+      name: 'check_report',
+      ok: !reportProblems,
+      detail: reportProblems || 'check report matches the current checks',
+    });
 
     const errors = [];
     const pushError = (msg) => {
@@ -635,7 +749,7 @@ function createNodeAgent(rootDir, options) {
       checks,
       ci: { workflows: ci.workflows, last: ci.last },
       errors: errors.slice(0, 10),
-      deps: countDeps(root, pkg),
+      deps,
       timing: {
         total_ms: totalMs,
         build_ms: buildMs,
@@ -643,7 +757,7 @@ function createNodeAgent(rootDir, options) {
         tests_ms: testsMs,
         checks_ms: Math.max(0, totalMs - testsMs),
       },
-      timestamp: new Date().toISOString(),
+      timestamp: observedAt,
     };
   }
 
@@ -704,6 +818,9 @@ function createNodeAgent(rootDir, options) {
       (obs) => {
         const item = check(obs, 'changelog_format');
         if (!item || item.ok) return null;
+        if (/bad heading: ## \d+\.\d+\.\d+ - \d{4}-\d{2}-\d{2}/.test(item.detail)) {
+          return { kind: 'fix_changelog_heading', context: 'CHANGELOG.md', title: 'fix the changelog heading', reason: 'a CHANGELOG heading uses a hyphen instead of a dash', base: 0.5, expected: 'CHANGELOG headings use ## X.Y.Z — YYYY-MM-DD' };
+        }
         return { kind: 'write_check_report', context: 'changelog_format', title: 'write a check report for the changelog format', reason: 'CHANGELOG headings or order need a fix', base: 0.4, expected: '.agent/check-report.md lists the changelog format problems' };
       },
       (obs) => {
@@ -736,7 +853,23 @@ function createNodeAgent(rootDir, options) {
         if (!item || item.ok) return null;
         return { kind: 'write_check_report', context: 'ci_workflows', title: 'write a check report for the CI workflows', reason: 'a CI workflow file is missing', base: 0.4, expected: '.agent/check-report.md lists the missing workflow' };
       },
-      () => ({ kind: 'write_check_report', context: 'repo', title: 'refresh the check report', reason: 'keep the latest observation in .agent/check-report.md', base: 0.3, expected: '.agent/check-report.md matches the current checks' }),
+      (obs) => {
+        const item = check(obs, 'workflow_pins');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'workflow_pins', title: 'write a check report for the workflow pins', reason: 'a workflow action is not pinned to a SHA with a version label', base: 0.4, expected: '.agent/check-report.md lists the unpinned actions' };
+      },
+      (obs) => {
+        const item = check(obs, 'check_report');
+        const stale = !!(item && !item.ok);
+        return {
+          kind: 'write_check_report',
+          context: 'repo',
+          title: 'refresh the check report',
+          reason: stale ? 'the check report is missing or stale' : 'keep the latest observation in .agent/check-report.md',
+          base: stale ? 0.35 : 0.3,
+          expected: '.agent/check-report.md matches the current checks',
+        };
+      },
     ];
   }
 
@@ -957,51 +1090,29 @@ function createNodeAgent(rootDir, options) {
         fs.writeFileSync(indexPath, expected);
         return { ok: true, changed: true, detail: 'research index refreshed with ' + rows.length + ' round note' + (rows.length === 1 ? '' : 's') };
       },
+      fix_changelog_heading: () => {
+        const changelogPath = path.join(root, 'CHANGELOG.md');
+        const old = readLf(changelogPath);
+        if (!old) return { ok: false, changed: false, detail: 'CHANGELOG.md is missing' };
+        let fixed = 0;
+        const next = old.replace(/^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})\s*$/gm, (match, version, date) => {
+          fixed += 1;
+          return '## ' + version + ' — ' + date;
+        });
+        if (!fixed) return { ok: false, changed: false, detail: 'no simple changelog heading to fix' };
+        if (next === old) return { ok: true, changed: false, detail: 'changelog headings are already fixed' };
+        fs.writeFileSync(changelogPath, next);
+        return { ok: true, changed: true, detail: 'fixed ' + fixed + ' changelog heading' + (fixed === 1 ? '' : 's') };
+      },
       write_check_report: (candidate, actionOptions) => {
         const obs = actionOptions && actionOptions.observation;
         if (!obs) return { ok: false, changed: false, detail: 'no observation' };
-        const lines = [
-          '# Check report',
-          '',
-          'Version: ' + (obs.version || 'unknown'),
-          'Date: ' + String(obs.timestamp || new Date().toISOString()).slice(0, 10),
-          '',
-          '## Checks',
-          '',
-          '| Check | OK | Detail |',
-          '| --- | --- | --- |',
-        ];
-        const checks = Array.isArray(obs.checks) ? obs.checks : [];
-        for (const item of checks) {
-          const detail = String(item.detail || '').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
-          lines.push('| `' + item.name + '` | ' + (item.ok ? 'yes' : 'no') + ' | ' + detail + ' |');
-        }
-        const tests = obs.tests || {};
-        lines.push(
-          '',
-          '## Tests',
-          '',
-          '- command: ' + (tests.command || 'unknown'),
-          '- total: ' + (Number(tests.total) || 0) + ', passed: ' + (Number(tests.passed) || 0) + ', failed: ' + (Number(tests.failed) || 0) + ', skipped: ' + (Number(tests.skipped) || 0),
-        );
-        const deps = obs.deps || {};
-        lines.push(
-          '',
-          '## Dependencies',
-          '',
-          '- declared: ' + (Number(deps.declared) || 0) + ', missing: ' + (Number(deps.missing) || 0) + ', pinned: ' + (Number(deps.pinned) || 0) + ', outdated: ' + (Number(deps.outdated) || 0),
-        );
-        const errors = Array.isArray(obs.errors) ? obs.errors : [];
-        lines.push('', '## Errors', '');
-        if (errors.length) for (const err of errors) lines.push('- ' + String(err).replace(/\s+/g, ' ').slice(0, 300));
-        else lines.push('- none');
-        lines.push('');
-        const content = lines.join('\n');
+        const content = checkReportText(obs);
         const current = readLf(reportPath);
         if (current === content) return { ok: true, changed: false, detail: 'check report is already current' };
         fs.mkdirSync(path.dirname(reportPath), { recursive: true });
         fs.writeFileSync(reportPath, content);
-        const failing = checks.filter((item) => !item.ok).length;
+        const failing = (Array.isArray(obs.checks) ? obs.checks : []).filter((item) => item && item.name !== 'check_report' && !item.ok).length;
         return { ok: true, changed: true, detail: failing ? 'check report written for ' + failing + ' failing check' + (failing === 1 ? '' : 's') : 'check report refreshed' };
       },
     };
@@ -1046,12 +1157,13 @@ function printStatus(summary) {
     for (const kind of kinds) {
       const stat = summary.per_kind[kind];
       const streak = stat.streak ? ', streak ' + stat.streak : '';
-      console.log('  ' + kind + ': ' + stat.wins + '/' + stat.tries + ' wins, rate ' + pct(stat.rate) + '%, recent ' + pct(stat.recent_rate) + '%, confidence ' + pct(stat.confidence) + '% (' + stat.confidence_label + ')' + streak);
+      const wins = stat.win_streak ? ', win streak ' + stat.win_streak : '';
+      console.log('  ' + kind + ': ' + stat.wins + '/' + stat.tries + ' wins, rate ' + pct(stat.rate) + '%, recent ' + pct(stat.recent_rate) + '%, confidence ' + pct(stat.confidence) + '% (' + stat.confidence_label + ')' + streak + wins);
       const contexts = Object.keys(stat.contexts || {});
       for (const scope of contexts) {
         const row = stat.contexts[scope];
         const blocked = row.blocked ? ' \u00b7 ' + (row.cooling ? 'cooling until ' + row.retry_at : 'ready to retry') : '';
-        console.log('    ' + scope + ': ' + row.wins + '/' + row.tries + ' wins, rate ' + pct(row.rate) + '%' + blocked);
+        console.log('    ' + scope + ': ' + row.wins + '/' + row.tries + ' wins, rate ' + pct(row.rate) + '%, confidence ' + pct(row.confidence) + '% (' + row.confidence_label + ')' + blocked);
       }
     }
   }
@@ -1064,8 +1176,9 @@ function printStatus(summary) {
   if (summary.blocked && summary.blocked.length) {
     console.log('blocked:');
     for (const item of summary.blocked) {
+      const hours = Math.round((Number(item.cooldown_ms) || 0) / 3600000);
       const state = item.cooling ? ' \u00b7 cooling until ' + item.retry_at : ' \u00b7 ready to retry';
-      console.log('  ' + item.kind + ' (' + item.context + ') failed ' + item.failures + ' times since ' + item.since + state);
+      console.log('  ' + item.kind + ' (' + item.context + ') failed ' + item.failures + ' times since ' + item.since + ' \u00b7 cooldown ' + hours + 'h' + state);
     }
   }
 }

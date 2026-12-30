@@ -2024,9 +2024,10 @@
           .chips-row { padding-bottom: 6px; }
           .context-banner { padding-block: 4px; margin-bottom: 4px; }
           .foot { padding-block: 4px; }
-          .status { margin-bottom: 3px; }
-          .agent-line { margin-bottom: 4px; padding: 3px 7px; font-size: 9px; line-height: 1.25; }
-          .made { padding-top: 4px; }
+          .status { -webkit-line-clamp: 1; min-height: 0; margin-bottom: 3px; }
+          .agent-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; padding: 3px 7px; font-size: 9px; line-height: 1.25; }
+          .agent-line::before { display: inline-block; vertical-align: middle; margin-right: 6px; }
+          .made { display: none; }
           .actions { padding-bottom: 6px; }
           .setup-strip { padding: 5px 8px; }
           .views { padding-top: 8px; padding-bottom: 9px; }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.58.0
+// @version      8.59.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.58.0';
+  const VERSION = '8.59.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -17662,9 +17662,10 @@ function dayCurveAt(at = Date.now()) {
   // saves every outcome in memory. The same core runs in the userscript
   // (window.NitroWraithAgent) and in the Node CLI (tools/agent-cli.mjs).
   // Learning: Laplace rate per kind, recency-weighted rate from history,
-  // scope-aware rate per kind and context, a failure streak that resets on a
-  // win, a block after two failures, and a cooldown before a blocked action
-  // gets one more try. Scores blend those rates; status adds confidence.
+  // recency-weighted scope rate, a failure streak that resets on a win, a
+  // block after two failures, and a cooldown that doubles after each failed
+  // retry (6h -> 12h -> 24h). Scores blend those rates; status adds confidence,
+  // failure streak and win streak.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -17676,6 +17677,8 @@ function dayCurveAt(at = Date.now()) {
     const BLOCK_AFTER = 2;
     const RECENCY_DECAY = 0.75;
     const RETRY_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const RETRY_COOLDOWN_MAX_MS = 24 * 60 * 60 * 1000;
+    const COOLDOWN_GROWTH = 2;
     const CONFIDENCE_PRIOR = 4;
 
     function nowIso() {
@@ -17736,6 +17739,7 @@ function dayCurveAt(at = Date.now()) {
             context: context,
             failures: Math.max(BLOCK_AFTER, count(item.failures) || BLOCK_AFTER),
             since: typeof item.since === 'string' ? item.since : '',
+            cooldown_ms: cooldownFor(item, RETRY_COOLDOWN_MS),
           });
         });
       }
@@ -17786,6 +17790,9 @@ function dayCurveAt(at = Date.now()) {
           return { ok: false, detail: 'blocked entry ' + i + ' has fewer than ' + BLOCK_AFTER + ' failures' };
         }
         if (typeof item.since !== 'string') return { ok: false, detail: 'blocked entry ' + i + ' has no since time' };
+        if (item.cooldown_ms !== undefined && (!Number.isFinite(Number(item.cooldown_ms)) || Number(item.cooldown_ms) < 0)) {
+          return { ok: false, detail: 'blocked entry ' + i + ' has a bad cooldown' };
+        }
       }
       for (let i = 0; i < raw.history.length; i += 1) {
         const row = raw.history[i];
@@ -17852,12 +17859,45 @@ function dayCurveAt(at = Date.now()) {
       return (wins + 1) / (wins + losses + 2);
     }
 
+    // Recency-weighted Laplace rate for one kind and one scope. Null when that
+    // scope has no rows. The newest row weighs 1 and each older row weighs
+    // RECENCY_DECAY times the one after it.
+    function recentContextRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const scope = String(context == null ? 'repo' : context);
+      const rows = [];
+      for (let i = 0; i < mem.history.length; i += 1) {
+        const row = mem.history[i];
+        if (row.kind === kind && row.context === scope) rows.push(row);
+      }
+      if (!rows.length) return null;
+      let wins = 0;
+      let losses = 0;
+      let weight = 1;
+      for (let i = rows.length - 1; i >= 0; i -= 1) {
+        if (rows[i].ok) wins += weight;
+        else losses += weight;
+        weight *= RECENCY_DECAY;
+      }
+      return (wins + 1) / (wins + losses + 2);
+    }
+
+    // Scope rate: 60% all-time scope rate and 40% recent scope rate. Null when
+    // the scope has no history, so learnedRate keeps the kind blend.
+    function scopedRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const all = contextRate(kind, context, mem);
+      if (all == null) return null;
+      const recent = recentContextRate(kind, context, mem);
+      return 0.6 * all + 0.4 * (recent == null ? all : recent);
+    }
+
     // Score rate: 60% all-time kind rate and 40% recent kind rate, split in
     // half with the scope rate when that scope has history of its own.
     function learnedRate(kind, context, memory) {
       const mem = memory || emptyMemory();
       const kindPart = 0.6 * rate(kind, mem) + 0.4 * recentRate(kind, mem);
-      const scoped = contextRate(kind, context, mem);
+      const scoped = scopedRate(kind, context, mem);
       return scoped == null ? kindPart : 0.5 * kindPart + 0.5 * scoped;
     }
 
@@ -17890,11 +17930,25 @@ function dayCurveAt(at = Date.now()) {
       return Number.isFinite(number) && number >= 0 ? number : RETRY_COOLDOWN_MS;
     }
 
+    // A blocked entry carries its own cooldown: the first block waits the base
+    // 6 hours, each failed retry doubles it, and the cap is 24 hours.
+    function cooldownFor(item, fallbackMs) {
+      if (item && Number.isFinite(Number(item.cooldown_ms)) && Number(item.cooldown_ms) >= 0) {
+        return Number(item.cooldown_ms);
+      }
+      return cooldownOf(fallbackMs);
+    }
+
+    function nextCooldown(currentMs) {
+      const base = cooldownOf(currentMs);
+      return Math.min(RETRY_COOLDOWN_MAX_MS, Math.max(RETRY_COOLDOWN_MS, Math.round(base * COOLDOWN_GROWTH)));
+    }
+
     function retryAt(item, cooldownMs) {
       if (!item || !item.since) return '';
       const since = Date.parse(item.since);
       if (!Number.isFinite(since)) return '';
-      return new Date(since + cooldownOf(cooldownMs)).toISOString();
+      return new Date(since + cooldownFor(item, cooldownMs)).toISOString();
     }
 
     // A blocked action waits for the cooldown, then gets one more try. Without
@@ -17906,7 +17960,7 @@ function dayCurveAt(at = Date.now()) {
       const since = Date.parse(item.since || '');
       const at = Date.parse(now);
       if (!Number.isFinite(since) || !Number.isFinite(at)) return true;
-      return at - since < cooldownOf(cooldownMs);
+      return at - since < cooldownFor(item, cooldownMs);
     }
 
     // Consecutive failures for one kind and scope (or any scope when context is
@@ -17918,6 +17972,20 @@ function dayCurveAt(at = Date.now()) {
         if (row.kind !== kind) continue;
         if (context != null && row.context !== context) continue;
         if (row.ok) break;
+        total += 1;
+      }
+      return total;
+    }
+
+    // Consecutive successes for one kind and scope (or any scope when context
+    // is null), read from the history tail. A failure breaks the streak.
+    function winStreak(history, kind, context) {
+      let total = 0;
+      for (let i = history.length - 1; i >= 0; i -= 1) {
+        const row = history[i];
+        if (row.kind !== kind) continue;
+        if (context != null && row.context !== context) continue;
+        if (!row.ok) break;
         total += 1;
       }
       return total;
@@ -17951,10 +18019,12 @@ function dayCurveAt(at = Date.now()) {
       } else {
         const streak = failureStreak(mem.history, kind, context);
         if (atIndex >= 0) {
-          mem.blocked[atIndex].failures = Math.max(mem.blocked[atIndex].failures + 1, streak);
-          mem.blocked[atIndex].since = at;
+          const entry = mem.blocked[atIndex];
+          entry.failures = Math.max(entry.failures + 1, streak);
+          entry.since = at;
+          entry.cooldown_ms = nextCooldown(cooldownFor(entry, RETRY_COOLDOWN_MS));
         } else if (streak >= BLOCK_AFTER) {
-          mem.blocked.push({ kind: kind, context: context, failures: streak, since: at });
+          mem.blocked.push({ kind: kind, context: context, failures: streak, since: at, cooldown_ms: RETRY_COOLDOWN_MS });
         }
       }
       return mem;
@@ -17974,15 +18044,21 @@ function dayCurveAt(at = Date.now()) {
       Object.keys(scopes).sort().forEach(function (scope) {
         const row = scopes[scope];
         const tries = row.wins + row.losses;
+        const conf = confidenceFor(tries);
         const blocked = blockedEntry(kind, scope, mem);
         out[scope] = {
           wins: row.wins,
           losses: row.losses,
           tries: tries,
           rate: (row.wins + 1) / (tries + 2),
+          confidence: conf,
+          confidence_label: confidenceLabel(conf),
+          streak: failureStreak(mem.history, kind, scope),
+          win_streak: winStreak(mem.history, kind, scope),
           blocked: !!blocked,
           cooling: blocked ? isBlocked(kind, scope, mem, now, cooldownMs) : false,
           retry_at: blocked ? retryAt(blocked, cooldownMs) : '',
+          cooldown_ms: blocked ? cooldownFor(blocked, cooldownMs) : 0,
         };
       });
       return out;
@@ -18010,12 +18086,14 @@ function dayCurveAt(at = Date.now()) {
           confidence: conf,
           confidence_label: confidenceLabel(conf),
           streak: failureStreak(mem.history, kind, null),
+          win_streak: winStreak(mem.history, kind, null),
           last: stat.last || '',
           contexts: contextSummary(kind, mem, now, cooldownMs),
         };
       });
       const blocked = mem.blocked.map(function (item) {
         return Object.assign({}, item, {
+          cooldown_ms: cooldownFor(item, cooldownMs),
           retry_at: retryAt(item, cooldownMs),
           cooling: isBlocked(item.kind, item.context, mem, now, cooldownMs),
         });
@@ -18218,6 +18296,8 @@ function dayCurveAt(at = Date.now()) {
       BLOCK_AFTER: BLOCK_AFTER,
       RECENCY_DECAY: RECENCY_DECAY,
       RETRY_COOLDOWN_MS: RETRY_COOLDOWN_MS,
+      RETRY_COOLDOWN_MAX_MS: RETRY_COOLDOWN_MAX_MS,
+      COOLDOWN_GROWTH: COOLDOWN_GROWTH,
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       emptyMemory: emptyMemory,
       sanitizeMemory: sanitizeMemory,
@@ -18225,14 +18305,19 @@ function dayCurveAt(at = Date.now()) {
       rate: rate,
       recentRate: recentRate,
       contextRate: contextRate,
+      recentContextRate: recentContextRate,
+      scopedRate: scopedRate,
       learnedRate: learnedRate,
       confidenceFor: confidenceFor,
       confidenceLabel: confidenceLabel,
       score: scoreCandidate,
       blockedEntry: blockedEntry,
+      cooldownFor: cooldownFor,
+      nextCooldown: nextCooldown,
       retryAt: retryAt,
       isBlocked: isBlocked,
       failureStreak: failureStreak,
+      winStreak: winStreak,
       applyOutcome: applyOutcome,
       summarize: summarize,
       reportLine: reportLine,
@@ -23496,9 +23581,10 @@ function dayCurveAt(at = Date.now()) {
           .chips-row { padding-bottom: 6px; }
           .context-banner { padding-block: 4px; margin-bottom: 4px; }
           .foot { padding-block: 4px; }
-          .status { margin-bottom: 3px; }
-          .agent-line { margin-bottom: 4px; padding: 3px 7px; font-size: 9px; line-height: 1.25; }
-          .made { padding-top: 4px; }
+          .status { -webkit-line-clamp: 1; min-height: 0; margin-bottom: 3px; }
+          .agent-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; padding: 3px 7px; font-size: 9px; line-height: 1.25; }
+          .agent-line::before { display: inline-block; vertical-align: middle; margin-right: 6px; }
+          .made { display: none; }
           .actions { padding-bottom: 6px; }
           .setup-strip { padding: 5px 8px; }
           .views { padding-top: 8px; padding-bottom: 9px; }

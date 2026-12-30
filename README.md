@@ -2,18 +2,18 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.58.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.58.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.59.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.59.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.58.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.58.0)** · 2026-12-29
+**[8.59.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.59.0)** · 2026-12-30
 
-- Repo agent learning: the score now blends the all-time Laplace rate, a recency-weighted rate from the history and a scope-aware rate for the same action and context, so the agent reacts faster when an action starts or stops working. The failure streak resets on a win, and a blocked action waits for a 6 hour cooldown before it gets one more try; a failed retry restarts the cooldown and a success clears the block.
-- Agent decisions: when the top action is blocked, the cycle skips it and explores the next allowed action (`skipped_blocked` and `explored` in the report). The checksums rule no longer fires while the build is stale, and the README truth rule stays quiet when the release block sync fixes it.
-- New checks and actions: `changelog_format` checks every CHANGELOG heading and its newest-first order, `memory_health` checks the stats counts and blocked list, and `research_index` checks the generated `docs/research/INDEX.md` (new action `refresh_research_index`). New action `compact_memory` fixes tries counts and drops empty stats. Observation now records `timing` (total, build, English and test time).
-- Agent status: `node tools/agent-cli.mjs status` shows the rate, recent rate, confidence and failure streak for each kind, the per-context rows and the retry time for blocked actions.
-- Tests: `tests/unit/agent.test.js` adds checks for the recency-weighted rate, context-aware rates, the cooldown and retry, per-kind confidence, the exploration report, the new checks and actions, and the timing field.
+- Repo agent learning: the scope rate now blends the all-time scope rate with a recency-weighted scope rate, so a scope that starts or stops working moves the score faster. A blocked action doubles its cooldown after each failed retry (6h -> 12h -> 24h cap) and a success clears the block and the backoff. `status` also shows a win streak per kind and per scope, plus per-scope confidence and the blocked cooldown.
+- New checks and actions: `workflow_pins` checks that every `uses:` line in `.github/workflows/*.yml` is pinned to a 40-char SHA with a version label; `check_report` checks that `.agent/check-report.md` matches the current version and the yes/no row of every check; new action `fix_changelog_heading` turns a `## X.Y.Z - YYYY-MM-DD` heading into the em dash form. The changelog rule picks `fix_changelog_heading` only for that fixable pattern and keeps the report rule for other format problems.
+- Short viewport: the panel keeps its actions inside a 300 px tall window. The agent line stays on one row with an ellipsis, the status line clamps to one row and the brand line hides while the window is short.
+- Visual baselines: the Windows visual baselines are refreshed for the footer agent line and the 8.59.0 version.
+- Tests: `tests/unit/agent.test.js` adds checks for the recency-weighted scope rate, the cooldown backoff and cap, the win streak and per-scope confidence, `workflow_pins`, `check_report`, `fix_changelog_heading` and the short viewport CSS.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -100,22 +100,27 @@ It runs the same loop as the other ezurinho repos:
 
 1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README
    release block, the changelog format, the docs and the research index, the
-   English check, the panel map, the archive, the memory file and the unit
-   tests. The observation also carries the time spent on each step.
+   English check, the panel map, the archive, the workflow action pins
+   (`workflow_pins`), the check report (`check_report`), the memory file and
+   the unit tests. The observation also carries the time spent on each step.
 2. **Decide**: score the real actions with simple rules. The score is
    `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace
-   rate, a recency-weighted rate from the history and the rate for that scope.
+   rate, a recency-weighted rate from the history and a recency-weighted
+   rate for that scope.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, rebuild the bundle, refresh checksums, sync the
    README release block, fix the README truth, fix the agent docs, repair or
-   compact the memory, refresh the research index, write the check report).
-   Nothing is destructive and nothing is published.
+   compact the memory, fix a changelog heading with `fix_changelog_heading`,
+   refresh the research index, write the check report). Nothing is
+   destructive and nothing is published.
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
    action rate, resets its failure streak and clears its block. Two failures
    in a row for the same action and scope block it for a 6 hour cooldown;
-   after that the agent tries it once more. `status` shows the rate, recent
-   rate, confidence and failure streak for each action kind.
+   each failed retry doubles the cooldown up to 24 hours, and a success
+   clears the block. `status` shows the rate, recent rate, confidence,
+   failure streak and win streak for each action kind and per-scope
+   confidence.
 
 The same core (`src/agent.js`) runs inside the userscript and shows one line
 in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).

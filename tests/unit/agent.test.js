@@ -1,10 +1,11 @@
 'use strict';
 
-// Round 8.58.0: the repo agent. The pure core is src/agent.js (built into the
+// Round 8.59.0: the repo agent. The pure core is src/agent.js (built into the
 // userscript and loaded by tools/agent-cli.mjs). These checks prove the
-// learning contract (Laplace rate, recency, scope, streak, cooldown,
-// confidence), the Node checks and actions on a temp copy of the repo, the
-// CLI commands, the browser adapter and the shipped panel line.
+// learning contract (Laplace rate, recency, scope, streak, cooldown backoff,
+// confidence, win streak), the Node checks and actions on a temp copy of the
+// repo, the CLI commands, the browser adapter, the short viewport CSS and the
+// shipped panel line.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -166,6 +167,8 @@ test('core: context-aware rates score the scope that has worked higher', () => {
   assert.equal(core.contextRate('fix', 'a', mem), 3 / 4, 'scope a has two wins');
   assert.equal(core.contextRate('fix', 'b', mem), 1 / 3, 'scope b has one loss');
   assert.equal(core.contextRate('fix', 'c', mem), null, 'a scope with no rows has no rate yet');
+  assert.equal(core.recentContextRate('fix', 'c', mem), null, 'a scope with no rows has no recent rate either');
+  assert.equal(core.scopedRate('fix', 'c', mem), null, 'a scope with no rows has no blended rate');
   const rules = [
     () => ({ kind: 'fix', context: 'a', title: 'fix a', reason: 'r', base: 0.8, expected: 'e' }),
     () => ({ kind: 'fix', context: 'b', title: 'fix b', reason: 'r', base: 0.8, expected: 'e' }),
@@ -178,11 +181,30 @@ test('core: context-aware rates score the scope that has worked higher', () => {
   assert.ok(list[0].score > list[1].score && list[1].score > list[2].score);
 });
 
+test('core: the scope rate follows recent outcomes inside that scope', () => {
+  const cand = (context) => ({ kind: 'fix', context: context, score: 0.5 });
+  let recovered = core.emptyMemory();
+  for (let i = 0; i < 2; i += 1) recovered = core.applyOutcome(recovered, cand('a'), { ok: false, detail: 'f' + i }, '2026-12-29T20:0' + i + ':00.000Z');
+  for (let i = 2; i < 4; i += 1) recovered = core.applyOutcome(recovered, cand('a'), { ok: true, detail: 'w' + i }, '2026-12-29T20:0' + i + ':00.000Z');
+  assert.equal(core.contextRate('fix', 'a', recovered), 3 / 6, 'the all-time scope rate stays at 0.5 after two losses and two wins');
+  assert.ok(core.recentContextRate('fix', 'a', recovered) > 0.5, 'the recent scope rate follows the newest wins');
+  assert.ok(core.scopedRate('fix', 'a', recovered) > core.contextRate('fix', 'a', recovered), 'the blended scope rate lifts after the recovery');
+  assert.ok(core.learnedRate('fix', 'a', recovered) > core.rate('fix', recovered), 'the learned rate rises above the all-time rate');
+  let broken = core.emptyMemory();
+  for (let i = 0; i < 2; i += 1) broken = core.applyOutcome(broken, cand('b'), { ok: true, detail: 'w' + i }, '2026-12-29T20:0' + i + ':00.000Z');
+  for (let i = 2; i < 4; i += 1) broken = core.applyOutcome(broken, cand('b'), { ok: false, detail: 'f' + i }, '2026-12-29T20:0' + i + ':00.000Z');
+  assert.equal(core.contextRate('fix', 'b', broken), 3 / 6);
+  assert.ok(core.recentContextRate('fix', 'b', broken) < 0.5, 'the recent scope rate follows the newest losses');
+  assert.ok(core.scopedRate('fix', 'b', broken) < core.contextRate('fix', 'b', broken), 'the blended scope rate drops after the losses');
+  assert.ok(core.learnedRate('fix', 'b', broken) < core.rate('fix', broken), 'the learned rate drops below the all-time rate');
+});
+
 test('core: a blocked action waits for the cooldown, retries once and blocks again on failure', () => {
   const cand = { kind: 'wait', context: 'repo', score: 0.8 };
   let mem = core.emptyMemory();
   mem = core.applyOutcome(mem, cand, { ok: false, detail: 'one' }, '2026-12-29T10:00:00.000Z');
   mem = core.applyOutcome(mem, cand, { ok: false, detail: 'two' }, '2026-12-29T10:01:00.000Z');
+  assert.equal(mem.blocked[0].cooldown_ms, core.RETRY_COOLDOWN_MS, 'the first block waits six hours');
   assert.equal(core.isBlocked('wait', 'repo', mem, '2026-12-29T10:05:00.000Z'), true, 'blocked inside the cooldown');
   assert.equal(core.isBlocked('wait', 'repo', mem, '2026-12-29T16:30:00.000Z'), false, 'the cooldown ends after six hours');
   assert.equal(core.retryAt(mem.blocked[0]), '2026-12-29T16:01:00.000Z');
@@ -195,11 +217,38 @@ test('core: a blocked action waits for the cooldown, retries once and blocks aga
   assert.equal(saved.blocked.length, 1);
   assert.equal(saved.blocked[0].failures, 3);
   assert.equal(saved.blocked[0].since, '2026-12-29T17:00:00.000Z', 'a failed retry restarts the cooldown');
-  assert.equal(core.isBlocked('wait', 'repo', saved, '2026-12-29T18:00:00.000Z'), true, 'blocked again right after the failed retry');
-  const okFake = fakeAgent({ rules, memory: saved, now: '2026-12-29T23:30:00.000Z', actions: { wait: () => ({ ok: true, changed: true, detail: 'fixed' }) } });
+  assert.equal(saved.blocked[0].cooldown_ms, 12 * 60 * 60 * 1000, 'a failed retry doubles the cooldown');
+  assert.equal(core.retryAt(saved.blocked[0]), '2026-12-30T05:00:00.000Z');
+  assert.equal(core.isBlocked('wait', 'repo', saved, '2026-12-29T23:30:00.000Z'), true, 'the longer cooldown still holds after six hours');
+  assert.equal(core.isBlocked('wait', 'repo', saved, '2026-12-30T05:01:00.000Z'), false, 'the doubled cooldown ends after twelve hours');
+  const okFake = fakeAgent({ rules, memory: saved, now: '2026-12-30T06:00:00.000Z', actions: { wait: () => ({ ok: true, changed: true, detail: 'fixed' }) } });
   const cleared = okFake.agent.run_cycle();
   assert.equal(cleared.chosen.kind, 'wait');
   assert.equal(cleared.memory.blocked.length, 0, 'a success after the cooldown clears the block');
+});
+
+test('core: the retry cooldown doubles up to 24 hours and resets after a success', () => {
+  const cand = { kind: 'backoff', context: 'repo', score: 0.5 };
+  let mem = core.emptyMemory();
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'one' }, '2026-12-29T10:00:00.000Z');
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'two' }, '2026-12-29T10:01:00.000Z');
+  assert.equal(mem.blocked[0].cooldown_ms, core.RETRY_COOLDOWN_MS);
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'three' }, '2026-12-29T17:00:00.000Z');
+  assert.equal(mem.blocked[0].cooldown_ms, core.RETRY_COOLDOWN_MS * 2);
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'four' }, '2026-12-30T06:00:00.000Z');
+  assert.equal(mem.blocked[0].cooldown_ms, core.RETRY_COOLDOWN_MAX_MS, 'the third failure reaches the 24 hour cap');
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'five' }, '2026-12-31T07:00:00.000Z');
+  assert.equal(mem.blocked[0].cooldown_ms, core.RETRY_COOLDOWN_MAX_MS, 'the cooldown never passes the cap');
+  assert.equal(core.retryAt(mem.blocked[0]), '2027-01-01T07:00:00.000Z');
+  assert.equal(core.isBlocked('backoff', 'repo', mem, '2027-01-01T06:59:00.000Z'), true);
+  assert.equal(core.isBlocked('backoff', 'repo', mem, '2027-01-01T07:01:00.000Z'), false);
+  mem = core.applyOutcome(mem, cand, { ok: true, detail: 'fixed' }, '2027-01-01T08:00:00.000Z');
+  assert.equal(mem.blocked.length, 0, 'a success clears the block and its backoff');
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'again one' }, '2027-01-02T10:00:00.000Z');
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'again two' }, '2027-01-02T10:01:00.000Z');
+  assert.equal(mem.blocked[0].cooldown_ms, core.RETRY_COOLDOWN_MS, 'a new block starts again at six hours');
+  assert.equal(core.nextCooldown(core.RETRY_COOLDOWN_MAX_MS * 2), core.RETRY_COOLDOWN_MAX_MS);
+  assert.equal(core.RETRY_COOLDOWN_MAX_MS, 24 * 60 * 60 * 1000);
 });
 
 test('core: status shows per-kind confidence, recent rate, streak and retry time', () => {
@@ -210,13 +259,22 @@ test('core: status shows per-kind confidence, recent rate, streak and retry time
   const sum = core.summarize(mem, true, { now: '2026-12-29T21:00:00.000Z' });
   assert.equal(sum.per_kind.steady.confidence, 5 / 9, 'confidence grows with tries');
   assert.equal(sum.per_kind.steady.confidence_label, 'medium');
+  assert.equal(sum.per_kind.steady.win_streak, 5, 'the win streak counts the consecutive wins');
+  assert.equal(sum.per_kind.steady.contexts.repo.confidence, 5 / 9, 'the scope carries its own confidence');
+  assert.equal(sum.per_kind.steady.contexts.repo.confidence_label, 'medium');
+  assert.equal(sum.per_kind.steady.contexts.repo.win_streak, 5);
   assert.equal(sum.per_kind.bad.confidence, 2 / 6);
   assert.equal(sum.per_kind.bad.confidence_label, 'low');
   assert.equal(sum.per_kind.bad.streak, 2, 'the streak counts the consecutive failures');
+  assert.equal(sum.per_kind.bad.win_streak, 0, 'a failure resets the win streak');
+  assert.equal(sum.per_kind.bad.contexts.repo.confidence, 2 / 6);
+  assert.equal(sum.per_kind.bad.contexts.repo.confidence_label, 'low');
   assert.equal(sum.per_kind.bad.contexts.repo.blocked, true);
   assert.equal(sum.per_kind.bad.contexts.repo.cooling, true);
   assert.equal(sum.per_kind.bad.contexts.repo.retry_at, '2026-12-30T02:11:00.000Z');
+  assert.equal(sum.per_kind.bad.contexts.repo.cooldown_ms, core.RETRY_COOLDOWN_MS);
   assert.equal(sum.blocked[0].cooling, true);
+  assert.equal(sum.blocked[0].cooldown_ms, core.RETRY_COOLDOWN_MS);
   assert.equal(sum.cooldown_ms, core.RETRY_COOLDOWN_MS);
   const later = core.summarize(mem, false, { now: '2026-12-30T03:00:00.000Z' });
   assert.equal(later.blocked[0].cooling, false, 'after the cooldown the entry is ready to retry');
@@ -228,6 +286,7 @@ test('core: status shows per-kind confidence, recent rate, streak and retry time
     actions: {},
   });
   assert.equal(agent.status().per_kind.steady.confidence_label, 'medium');
+  assert.equal(agent.status().per_kind.steady.win_streak, 5);
   assert.equal(agent.hit_rate(), 5 / 7);
   assert.ok(agent.recent_rate('steady') > 0.5);
   assert.equal(agent.context_rate('bad', 'repo'), 1 / 4);
@@ -390,7 +449,7 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(first.observation.version, VERSION);
     assert.equal(first.observation.tests.command, 'skipped');
     const names = first.observation.checks.map((item) => item.name).join(',');
-    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,panel_map,archive,tests,ci_workflows');
+    assert.equal(names, 'version_sync,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,panel_map,archive,tests,ci_workflows,workflow_pins,check_report');
     const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
     assert.equal(before.version_sync.ok, true);
     assert.equal(before.build_fresh.ok, true);
@@ -405,8 +464,11 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(before.archive.ok, true);
     assert.equal(before.tests.ok, true);
     assert.equal(before.ci_workflows.ok, true);
+    assert.equal(before.workflow_pins.ok, true, 'every workflow action is pinned to a SHA with a version label');
     assert.equal(before.memory_valid.ok, false, 'memory is missing before the first run');
     assert.equal(before.memory_health.ok, false, 'memory is missing before the first run');
+    assert.equal(before.check_report.ok, false, 'the check report is missing before the first run');
+    assert.equal(before.check_report.detail, 'check report is missing');
     assert.equal(before.research_index.ok, true, 'the fixture carries docs/research/INDEX.md');
     assert.equal(typeof first.observation.timing.total_ms, 'number');
     assert.ok(first.observation.timing.total_ms >= 0);
@@ -554,7 +616,7 @@ test('cli: sync_readme_release fails honestly when CHANGELOG is not at the versi
     mem = core.applyOutcome(mem, { kind: 'sync_readme_release', context: 'README.md', score: 0.5 }, { ok: false, detail: 'first failure' }, '2026-12-29T20:00:00.000Z');
     fs.writeFileSync(memoryPath, JSON.stringify(mem, null, 2) + '\n');
     const changelogPath = path.join(dir, 'CHANGELOG.md');
-    fs.writeFileSync(changelogPath, fs.readFileSync(changelogPath, 'utf8').replace('## ' + VERSION + ' — 2026-12-29', '## 8.99.0 — 2026-12-29'));
+    fs.writeFileSync(changelogPath, fs.readFileSync(changelogPath, 'utf8').replace(/^## \d+\.\d+\.\d+ — \d{4}-\d{2}-\d{2}/m, '## 8.99.0 — 2026-12-29'));
     const first = runJson(dir, ['run']);
     assert.equal(first.chosen.kind, 'sync_readme_release');
     assert.equal(first.result.ok, false);
@@ -742,14 +804,112 @@ test('cli: changelog_format catches a bad heading and out-of-order versions', ()
     const format = first.observation.checks.find((item) => item.name === 'changelog_format');
     assert.equal(format.ok, false);
     assert.match(format.detail, /bad heading/);
-    assert.equal(first.chosen.kind, 'write_check_report');
-    assert.equal(first.chosen.context, 'changelog_format');
+    assert.equal(first.chosen.kind, 'fix_changelog_heading');
+    assert.equal(first.chosen.context, 'CHANGELOG.md');
     assert.equal(first.result.ok, true);
-    fs.writeFileSync(changelogPath, old.replace('## 8.57.0 — 2026-12-29', '## 8.59.0 — 2026-12-29'));
+    assert.ok(fs.readFileSync(changelogPath, 'utf8').includes('## 8.57.0 — 2026-12-29'));
+    fs.writeFileSync(changelogPath, old.replace('## 8.57.0 — 2026-12-29', '## 8.60.0 — 2026-12-29'));
     const second = runJson(dir, ['run']);
     const order = second.observation.checks.find((item) => item.name === 'changelog_format');
     assert.equal(order.ok, false);
-    assert.match(order.detail, /8\.59\.0 is listed after 8\.58\.0/);
+    assert.match(order.detail, /8\.60\.0 is listed after 8\.58\.0/);
+    assert.equal(second.chosen.kind, 'write_check_report');
+    assert.equal(second.chosen.context, 'changelog_format');
+  });
+});
+
+test('cli: fix_changelog_heading fixes a hyphen heading and fails honestly on other problems', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const changelogPath = path.join(dir, 'CHANGELOG.md');
+    const old = fs.readFileSync(changelogPath, 'utf8');
+    fs.writeFileSync(changelogPath, old.replace('## 8.57.0 — 2026-12-29', '## 8.57.0 - 2026-12-29'));
+    const first = runJson(dir, ['run']);
+    const format = first.observation.checks.find((item) => item.name === 'changelog_format');
+    assert.match(format.detail, /bad heading: ## 8\.57\.0 - 2026-12-29/);
+    assert.equal(first.chosen.kind, 'fix_changelog_heading');
+    assert.equal(first.result.ok, true);
+    assert.equal(first.result.changed, true);
+    assert.match(first.result.detail, /fixed 1 changelog heading/);
+    const fixed = fs.readFileSync(changelogPath, 'utf8');
+    assert.ok(fixed.includes('## 8.57.0 — 2026-12-29'));
+    assert.ok(!fixed.includes('## 8.57.0 - 2026-12-29'));
+    const again = runJson(dir, ['run']);
+    assert.equal(again.observation.checks.find((item) => item.name === 'changelog_format').ok, true);
+    fs.writeFileSync(changelogPath, old.replace('## 8.57.0 — 2026-12-29', '## Release notes'));
+    const third = runJson(dir, ['run']);
+    const bad = third.observation.checks.find((item) => item.name === 'changelog_format');
+    assert.equal(bad.ok, false);
+    assert.match(bad.detail, /bad heading: ## Release notes/);
+    assert.equal(third.chosen.kind, 'write_check_report');
+    assert.equal(third.chosen.context, 'changelog_format');
+    assert.equal(third.result.ok, true);
+  });
+});
+
+test('cli: workflow_pins catches an unpinned action and writes a check report', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const workflowPath = path.join(dir, '.github', 'workflows', 'check.yml');
+    const old = fs.readFileSync(workflowPath, 'utf8');
+    const pinned = old.match(/uses: actions\/checkout@[0-9a-f]{40} # v7\.0\.1/);
+    assert.ok(pinned, 'the fixture has a pinned checkout action');
+    fs.writeFileSync(workflowPath, old.replace(pinned[0], 'uses: actions/checkout@v7.0.1'));
+    const first = runJson(dir, ['run']);
+    const pins = first.observation.checks.find((item) => item.name === 'workflow_pins');
+    assert.equal(pins.ok, false);
+    assert.match(pins.detail, /check\.yml:\d+ is not pinned to a SHA/);
+    assert.equal(first.chosen.kind, 'write_check_report');
+    assert.equal(first.chosen.context, 'workflow_pins');
+    assert.equal(first.result.ok, true);
+    assert.equal(first.result.changed, true);
+    const report = fs.readFileSync(path.join(dir, '.agent', 'check-report.md'), 'utf8');
+    assert.ok(report.includes('| `workflow_pins` | no |'));
+    fs.writeFileSync(workflowPath, old);
+    const fixed = runJson(dir, ['run']);
+    const ok = fixed.observation.checks.find((item) => item.name === 'workflow_pins');
+    assert.equal(ok.ok, true);
+    assert.match(ok.detail, /action pins across \d+ workflows are SHA pinned/);
+    assert.equal(fixed.chosen.kind, 'write_check_report');
+    assert.equal(fixed.chosen.context, 'repo');
+    assert.equal(fixed.result.changed, true, 'the report is refreshed after the pin is fixed');
+  });
+});
+
+test('cli: check_report detects a stale report and refreshes it', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const reportPath = path.join(dir, '.agent', 'check-report.md');
+    const first = runJson(dir, ['run']);
+    const missing = first.observation.checks.find((item) => item.name === 'check_report');
+    assert.equal(missing.ok, false);
+    assert.equal(missing.detail, 'check report is missing');
+    assert.equal(first.chosen.kind, 'write_check_report');
+    assert.equal(first.chosen.context, 'repo');
+    assert.equal(first.result.changed, true);
+    const report = fs.readFileSync(reportPath, 'utf8');
+    assert.ok(report.includes('Version: ' + VERSION));
+    assert.ok(report.includes('| `workflow_pins` | yes |'));
+    assert.ok(!report.includes('| `check_report` |'), 'the report does not list its own check');
+    const second = runJson(dir, ['run']);
+    const current = second.observation.checks.find((item) => item.name === 'check_report');
+    assert.equal(current.ok, true);
+    assert.equal(current.detail, 'check report matches the current checks');
+    assert.equal(second.chosen.kind, 'write_check_report');
+    assert.equal(second.chosen.context, 'repo');
+    assert.equal(second.result.changed, false, 'the report is not rewritten when it matches');
+    fs.appendFileSync(reportPath, '\nstale line\n');
+    const third = runJson(dir, ['run']);
+    assert.equal(third.observation.checks.find((item) => item.name === 'check_report').ok, true, 'extra lines outside the check rows do not make it stale');
+    fs.writeFileSync(reportPath, report.replace('| `tests` | yes |', '| `tests` | no |'));
+    const fourth = runJson(dir, ['run']);
+    const stale = fourth.observation.checks.find((item) => item.name === 'check_report');
+    assert.equal(stale.ok, false);
+    assert.equal(stale.detail, 'check report is stale for: tests');
+    assert.equal(fourth.chosen.kind, 'write_check_report');
+    assert.equal(fourth.chosen.context, 'repo');
+    assert.equal(fourth.result.changed, true);
+    assert.ok(fs.readFileSync(reportPath, 'utf8').includes('| `tests` | yes |'));
   });
 });
 
@@ -929,10 +1089,10 @@ test('browser: the dry run decides without writing memory and the panel check re
 /* ---------------- shipped wiring and docs ---------------- */
 
 test('the userscript builds the repo agent core before boot and wires the panel line', () => {
-  assert.equal(VERSION, '8.58.0');
-  assert.ok(source('src/00-header.js').includes('// @version      8.58.0'));
-  assert.ok(source('src/10-config.js').includes("const VERSION = '8.58.0';"));
-  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.58.0'));
+  assert.equal(VERSION, '8.59.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.59.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.59.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.59.0'));
   assert.ok(build.MODULES.includes('agent.js'));
   assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
   assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
@@ -961,14 +1121,19 @@ test('the userscript builds the repo agent core before boot and wires the panel 
   assert.ok(css.includes('color-scheme: light;'));
   assert.ok(!/\.agent-line[^}]*gradient\(/.test(css), 'the agent line has no gradient');
   assert.ok(!/\.agent-line[^}]*shadow/.test(css), 'the agent line has no shadow');
+  const shortBlock = (css.match(/\/\* ---------- 8\.52\.0: short windows keep the actions on screen[\s\S]*?\n        \}/) || [''])[0];
+  assert.ok(shortBlock.includes('.agent-line { display: block;'), 'the short viewport keeps the agent line on one row');
+  assert.ok(shortBlock.includes('white-space: nowrap; overflow: hidden; text-overflow: ellipsis'));
+  assert.ok(shortBlock.includes('.made { display: none; }'), 'the short viewport hides the brand line');
+  assert.ok(shortBlock.includes('.status { -webkit-line-clamp: 1; min-height: 0;'));
 });
 
-test('the docs describe the 8.58.0 repo agent and the package registers its test', () => {
+test('the docs describe the 8.59.0 repo agent and the package registers its test', () => {
   const readme = source('README.md');
   const srcReadme = source('src/README.md');
   const security = source('SECURITY.md');
   const changelog = source('CHANGELOG.md');
-  const research = source('docs/research/round-8.58.0.md');
+  const research = source('docs/research/round-8.59.0.md');
   const index = source('docs/research/INDEX.md');
   assert.ok(readme.includes('## Repo agent'));
   assert.ok(readme.includes('node tools/agent-cli.mjs run'));
@@ -977,16 +1142,22 @@ test('the docs describe the 8.58.0 repo agent and the package registers its test
   assert.ok(readme.includes('nw.agent'));
   assert.ok(readme.includes('recency-weighted rate'));
   assert.ok(readme.includes('6 hour cooldown'));
+  assert.ok(readme.includes('24 hours'));
+  assert.ok(readme.includes('win streak'));
+  assert.ok(readme.includes('workflow_pins'));
+  assert.ok(readme.includes('fix_changelog_heading'));
   assert.ok(readme.includes('confidence'));
   assert.ok(srcReadme.includes('| `agent.js` |'));
   assert.ok(security.includes('nw.agent'));
   assert.ok(security.includes('tools/agent-cli.mjs'));
-  assert.ok(changelog.includes('## 8.58.0'));
+  assert.ok(changelog.includes('## 8.59.0'));
   assert.ok(changelog.includes('Repo agent'));
-  assert.ok(research.includes('8.58.0'));
+  assert.ok(changelog.includes('workflow_pins'));
+  assert.ok(changelog.includes('fix_changelog_heading'));
+  assert.ok(research.includes('8.59.0'));
   assert.ok(research.includes('repo agent'));
+  assert.ok(index.includes('| 8.59.0 | [round-8.59.0.md](round-8.59.0.md) |'));
   assert.ok(index.includes('| 8.58.0 | [round-8.58.0.md](round-8.58.0.md) |'));
-  assert.ok(index.includes('| 8.57.0 | [round-8.57.0.md](round-8.57.0.md) |'));
   assert.ok(pkg.scripts.agent.includes('tools/agent-cli.mjs run'));
   for (const key of ['test', 'test:unit', 'check']) {
     assert.ok(String(pkg.scripts[key]).includes('agent'), key);
