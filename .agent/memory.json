@@ -8,16 +8,16 @@
       "last": "2026-12-29T21:27:23.222Z"
     },
     "write_check_report": {
-      "wins": 10,
+      "wins": 12,
       "losses": 0,
-      "tries": 10,
-      "last": "2026-12-30T11:17:16.055Z"
+      "tries": 12,
+      "last": "2026-12-30T13:15:36.615Z"
     },
     "refresh_research_index": {
-      "wins": 4,
+      "wins": 5,
       "losses": 0,
-      "tries": 4,
-      "last": "2026-12-30T11:17:08.196Z"
+      "tries": 5,
+      "last": "2026-12-30T13:15:33.598Z"
     }
   },
   "blocked": [],
@@ -139,6 +139,30 @@
       "kind": "write_check_report",
       "context": "repo",
       "score": 0.2717512073427,
+      "ok": true,
+      "detail": "check report is already current"
+    },
+    {
+      "ts": "2026-12-30T13:15:33.598Z",
+      "kind": "refresh_research_index",
+      "context": "docs/research/INDEX.md",
+      "score": 0.4409937857783789,
+      "ok": true,
+      "detail": "research index refreshed with 10 round notes"
+    },
+    {
+      "ts": "2026-12-30T13:15:35.175Z",
+      "kind": "write_check_report",
+      "context": "repo",
+      "score": 0.3102996568097605,
+      "ok": true,
+      "detail": "check report refreshed"
+    },
+    {
+      "ts": "2026-12-30T13:15:36.615Z",
+      "kind": "write_check_report",
+      "context": "repo",
+      "score": 0.2678680185160973,
       "ok": true,
       "detail": "check report is already current"
     }

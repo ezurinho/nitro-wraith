@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.62.0 — 2026-12-30
+
+- Repo agent learning: the kind rate is now shrunk toward the 0.5 prior by the kind confidence (`kindTries`, `shrinkRate`), so one lucky win moves the score less than a long history. Both the all-time kind rate and the recent kind rate shrink before the scope blend, and `learnedRate` keeps its optional clock.
+- New check: `research_notes` checks every `docs/research/round-*.md` note: the name must be `round-X.Y.Z.md`, the note text must name its version, and CHANGELOG must have a dated `## X.Y.Z` heading for it. New action: `create_research_note` writes the missing round note for the current version from the top CHANGELOG entry and fails honestly when the CHANGELOG and userscript versions differ.
+- Sharper rules: `release_docs` routes a missing research note to `create_research_note` and other problems to the check report; `research_notes` failures route to the check report with the `research_notes` scope. `agent_docs` now also requires `research_notes` and `create_research_note` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the kind confidence shrink, `research_notes`, `create_research_note` and the new rule routing.
+
 ## 8.61.0 — 2026-12-30
 
 - Repo agent learning: the recency-weighted rates now fade by age with a 7 day half-life (`ageWeight`), so an outcome from weeks ago counts less than one from today and a stale action goes back toward the 0.5 prior. `recentRate`, `recentContextRate`, `scopedRate` and `learnedRate` take an optional clock; `decide`, `status` and the agent `recent_rate` pass the current time.

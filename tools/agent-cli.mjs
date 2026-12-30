@@ -3,9 +3,9 @@
 // into the userscript (src/agent.js) and adds the Node checks and actions:
 // version lines, build freshness, checksums, README release block, README
 // truth, release docs, changelog format, agent docs, English check, memory
-// validity, memory health, research index, panel map, archive, unit tests,
-// CI workflows, workflow action pins, docs links, script paths and the check
-// report.
+// validity, memory health, research index, research notes, panel map, archive,
+// unit tests, CI workflows, workflow action pins, docs links, script paths and
+// the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -48,22 +48,24 @@ const README_AGENT_SECTION = [
   '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the README',
   '   release block, the changelog format, the docs links (`docs_links`), the',
   '   script paths (`script_paths`), the docs and the research index, the',
-  '   English check, the panel map, the archive, the workflow action pins',
-  '   (`workflow_pins`), the check report (`check_report`), the memory file and',
-  '   the unit tests. The observation also carries the time spent on each step.',
+  '   research notes (`research_notes`), the English check, the panel map, the',
+  '   archive, the workflow action pins (`workflow_pins`), the check report',
+  '   (`check_report`), the memory file and the unit tests. The observation also',
+  '   carries the time spent on each step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate)`, where `rate` blends the learned Laplace',
-  '   rate, a recency-weighted rate from the history that fades by age (7 day',
-  '   half-life), a recency-weighted rate for that scope, and the scope rate',
-  '   weighted by the scope confidence.',
+  '   rate and a recency-weighted rate that fades by age (7 day half-life),',
+  '   both shrunk toward 0.5 by the kind confidence, plus a recency-weighted',
+  '   rate for that scope weighted by the scope confidence.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, rebuild the bundle, refresh checksums, sync the',
   '   README release block, fix the README truth, fix the agent docs, remove',
   '   duplicate script steps with `dedupe_scripts`, repair or compact the',
   '   memory, fix a changelog heading with `fix_changelog_heading`, sort the',
-  '   changelog with `sort_changelog`, refresh the research index, write the',
-  '   check report). Nothing is destructive and nothing is published.',
+  '   changelog with `sort_changelog`, refresh the research index, write a',
+  '   missing research note with `create_research_note`, write the check',
+  '   report). Nothing is destructive and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate, resets its failure streak and clears its block. Two failures',
   '   in a row for the same action and scope block it for a 6 hour cooldown;',
@@ -442,6 +444,26 @@ function docsLinkProblems(rootDir) {
   return { files, links, bad };
 }
 
+function researchNoteProblems(rootDir, changelog) {
+  const dir = path.join(rootDir, 'docs', 'research');
+  const files = exists(dir) ? fs.readdirSync(dir).filter((name) => /^round-.*\.md$/.test(name)).sort() : [];
+  const bad = [];
+  for (const name of files) {
+    const rel = 'docs/research/' + name;
+    const match = /^round-(\d+\.\d+\.\d+)\.md$/.exec(name);
+    if (!match) {
+      bad.push(rel + ' has a bad name');
+      continue;
+    }
+    const version = match[1];
+    const text = readLf(path.join(dir, name));
+    if (!text.includes(version)) bad.push(rel + ' does not name ' + version);
+    const heading = new RegExp('^## ' + version.replace(/\./g, '\\.') + ' — \\d{4}-\\d{2}-\\d{2}\\s*$', 'm');
+    if (!heading.test(changelog)) bad.push(rel + ' has no CHANGELOG entry');
+  }
+  return { files, bad };
+}
+
 function scriptPathProblems(rootDir, pkg) {
   const scripts = (pkg && pkg.scripts) || {};
   const names = Object.keys(scripts);
@@ -727,7 +749,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'create_research_note']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -790,6 +812,11 @@ function createNodeAgent(rootDir, options) {
       : !researchIndexTextNow
         ? researchIndexRel + ' is missing'
         : researchIndexRel + ' is stale';
+    const noteCheck = researchNoteProblems(root, changelog);
+    const researchNotesOk = noteCheck.bad.length === 0;
+    const researchNotesDetail = researchNotesOk
+      ? noteCheck.files.length + ' research note' + (noteCheck.files.length === 1 ? '' : 's') + ' match the CHANGELOG and name their version'
+      : noteCheck.bad.slice(0, 3).join('; ');
 
     const panelMap = runCheck(() => panelMapTool.checkDoc(root), (res) => 'PANEL-MAP.md is current: 80-panel.js ' + res.total + ' lines, ' + res.rows + ' declarations verified.');
     const archive = runCheck(() => archiveTool.check(root), (count) => 'archive: ' + count + ' frozen records match their hashes.');
@@ -835,6 +862,7 @@ function createNodeAgent(rootDir, options) {
       { name: 'memory_valid', ok: memoryOk, detail: memoryDetail },
       { name: 'memory_health', ok: memoryHealthOk, detail: memoryHealthDetail },
       { name: 'research_index', ok: researchIndexOk, detail: researchIndexDetail },
+      { name: 'research_notes', ok: researchNotesOk, detail: researchNotesDetail },
       { name: 'panel_map', ok: panelMap.ok, detail: panelMap.detail },
       { name: 'archive', ok: archive.ok, detail: archive.detail },
       { name: 'tests', ok: testsOk, detail: testsSkipped ? tests.command : tests.total ? tests.passed + '/' + tests.total + ' checks passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') : 'no tests ran' },
@@ -947,6 +975,11 @@ function createNodeAgent(rootDir, options) {
         return { kind: 'refresh_research_index', context: 'docs/research/INDEX.md', title: 'refresh the research index', reason: 'docs/research/INDEX.md is missing or stale', base: 0.55, expected: 'docs/research/INDEX.md lists every round note newest first' };
       },
       (obs) => {
+        const item = check(obs, 'research_notes');
+        if (!item || item.ok) return null;
+        return { kind: 'write_check_report', context: 'research_notes', title: 'write a check report for the research notes', reason: 'a research note has a bad name, version or missing CHANGELOG entry', base: 0.4, expected: '.agent/check-report.md lists the research note problems' };
+      },
+      (obs) => {
         const item = check(obs, 'changelog_format');
         if (!item || item.ok) return null;
         if (/bad heading: ## \d+\.\d+\.\d+ - \d{4}-\d{2}-\d{2}/.test(item.detail)) {
@@ -970,6 +1003,9 @@ function createNodeAgent(rootDir, options) {
       (obs) => {
         const item = check(obs, 'release_docs');
         if (!item || item.ok) return null;
+        if (/^missing docs\/research\/round-/.test(item.detail)) {
+          return { kind: 'create_research_note', context: 'docs/research', title: 'write the research note', reason: 'the research note for this version is missing', base: 0.58, expected: 'docs/research/round-<version>.md names the version' };
+        }
         return { kind: 'write_check_report', context: 'release_docs', title: 'write a check report for the release docs', reason: 'release docs are missing', base: 0.4, expected: '.agent/check-report.md lists the missing docs' };
       },
       (obs) => {
@@ -1138,12 +1174,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'research_notes', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'create_research_note'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `research_notes`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `create_research_note`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }
@@ -1264,6 +1300,45 @@ function createNodeAgent(rootDir, options) {
         fs.mkdirSync(path.dirname(indexPath), { recursive: true });
         fs.writeFileSync(indexPath, expected);
         return { ok: true, changed: true, detail: 'research index refreshed with ' + rows.length + ' round note' + (rows.length === 1 ? '' : 's') };
+      },
+      create_research_note: () => {
+        const version = readVersionMarkers(root).headerVersion;
+        if (!version) return { ok: false, changed: false, detail: 'src/00-header.js has no @version' };
+        const notePath = path.join(root, 'docs', 'research', 'round-' + version + '.md');
+        const current = readLf(notePath);
+        if (current) {
+          if (current.includes(version)) return { ok: true, changed: false, detail: 'research note already names ' + version };
+          return { ok: false, changed: false, detail: 'research note exists but does not name ' + version };
+        }
+        let entry;
+        try {
+          entry = readmeTool.latestEntry(readLf(path.join(root, 'CHANGELOG.md')));
+        } catch (err) {
+          return { ok: false, changed: false, detail: err && err.message ? err.message : String(err) };
+        }
+        if (entry.version !== version) {
+          return { ok: false, changed: false, detail: 'CHANGELOG.md is at ' + entry.version + ', userscript is ' + version };
+        }
+        const bullets = entry.bullets.map((line) => line.replace(/\r\n/g, '\n'));
+        const lines = [
+          '# Round ' + version + ' - repo agent notes',
+          '',
+          '## Sources checked (' + entry.date + ')',
+          '',
+          '- CHANGELOG.md entry for ' + version + ', `src/agent.js`, `tools/agent-cli.mjs` and `.agent/check-report.md`.',
+          '',
+          '## What changed',
+          '',
+          ...bullets,
+          '',
+          '## Verification',
+          '',
+          '- `node tools/agent-cli.mjs run --offline` observes the repo checks and writes `.agent/check-report.md`.',
+          '',
+        ];
+        fs.mkdirSync(path.dirname(notePath), { recursive: true });
+        fs.writeFileSync(notePath, lines.join('\n'));
+        return { ok: true, changed: true, detail: 'research note written for ' + version };
       },
       fix_changelog_heading: () => {
         const changelogPath = path.join(root, 'CHANGELOG.md');

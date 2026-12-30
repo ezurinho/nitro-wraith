@@ -5,12 +5,12 @@
   // bot: it runs OBSERVE -> DECIDE -> ACT -> LEARN on real repo checks and
   // saves every outcome in memory. The same core runs in the userscript
   // (window.NitroWraithAgent) and in the Node CLI (tools/agent-cli.mjs).
-  // Learning: Laplace rate per kind, recency-weighted rate from history that
-  // also fades by age (7 day half-life), recency-weighted scope rate weighted
-  // by the scope confidence, a failure streak that resets on a win, a block
-  // after two failures, and a cooldown that doubles after each failed retry
-  // (6h -> 12h -> 24h). Scores blend those rates; status adds confidence,
-  // failure streak and win streak.
+  // Learning: Laplace rate per kind shrunk toward 0.5 by the kind confidence,
+  // recency-weighted rate from history that also fades by age (7 day
+  // half-life), recency-weighted scope rate weighted by the scope confidence,
+  // a failure streak that resets on a win, a block after two failures, and a
+  // cooldown that doubles after each failed retry (6h -> 12h -> 24h). Scores
+  // blend those rates; status adds confidence, failure streak and win streak.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -269,12 +269,28 @@
       return confidenceFor(tries);
     }
 
-    // Score rate: 60% all-time kind rate and 40% recent kind rate, blended
-    // with the scope rate by the scope confidence. With no scope rows the
-    // kind blend is used alone. A clock lets old rows fade by age.
+    function kindTries(kind, memory) {
+      const mem = memory || emptyMemory();
+      const stat = mem.stats && mem.stats[kind];
+      if (!stat) return 0;
+      return Math.max(count(stat.tries), count(stat.wins) + count(stat.losses));
+    }
+
+    // Small samples shrink toward the 0.5 prior by the kind confidence, so one
+    // lucky win moves the rate less than a long history does.
+    function shrinkRate(value, tries) {
+      const conf = confidenceFor(count(tries));
+      return 0.5 + (clamp01(value) - 0.5) * conf;
+    }
+
+    // Score rate: 60% all-time kind rate and 40% recent kind rate, each shrunk
+    // toward 0.5 by the kind confidence, blended with the scope rate by the
+    // scope confidence. With no scope rows the kind blend is used alone. A
+    // clock lets old rows fade by age.
     function learnedRate(kind, context, memory, nowMs) {
       const mem = memory || emptyMemory();
-      const kindPart = 0.6 * rate(kind, mem) + 0.4 * recentRate(kind, mem, null, nowMs);
+      const tries = kindTries(kind, mem);
+      const kindPart = 0.6 * shrinkRate(rate(kind, mem), tries) + 0.4 * shrinkRate(recentRate(kind, mem, null, nowMs), tries);
       const scoped = scopedRate(kind, context, mem, nowMs);
       if (scoped == null) return kindPart;
       const weight = scopeWeight(contextTries(kind, context, mem));
@@ -698,6 +714,8 @@
       scopedRate: scopedRate,
       contextTries: contextTries,
       scopeWeight: scopeWeight,
+      kindTries: kindTries,
+      shrinkRate: shrinkRate,
       learnedRate: learnedRate,
       confidenceFor: confidenceFor,
       confidenceLabel: confidenceLabel,
