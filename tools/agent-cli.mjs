@@ -5,7 +5,8 @@
 // block, README truth, release docs, changelog format, agent docs, English
 // check, memory validity, memory health, research index, research notes,
 // panel map, archive, unit tests, the unit test manifest, CI workflows,
-// workflow action pins, docs links, script paths and the check report.
+// workflow action pins, docs links, script paths, the gitignore guard and the
+// check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -34,6 +35,7 @@ const REPO = 'ezurinho/nitro-wraith';
 const PACKAGE_NAME = 'nitro-wraith';
 const PACKAGE_AUTHOR = 'ezurinho';
 const PACKAGE_REPO_URL = 'git+https://github.com/ezurinho/nitro-wraith.git';
+const GITIGNORE_REQUIRED = ['node_modules/', '.release-notes.md', '.agent/*.tmp', 'coverage/', '*.log', 'tests/visual/current/', 'tests/visual/diff/'];
 const QUICK_TESTS = [
   'tests/unit/bootstrap-shape.test.js',
   'tests/unit/check-english.test.js',
@@ -51,12 +53,12 @@ const README_AGENT_SECTION = [
   '1. **Observe**: read the version lines, the package metadata',
   '   (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,',
   '   the changelog format, the docs links (`docs_links`), the script paths',
-  '   (`script_paths`), the docs and the research index, the research notes',
-  '   (`research_notes`), the English check, the panel map, the archive, the',
-  '   workflow action pins (`workflow_pins`), the check report (`check_report`),',
-  '   the memory file, the unit tests and the unit test manifest',
-  '   (`test_manifest`). The observation also carries the time spent on each',
-  '   step.',
+  '   (`script_paths`), the gitignore guard (`gitignore_guard`), the docs and the',
+  '   research index, the research notes (`research_notes`), the English check,',
+  '   the panel map, the archive, the workflow action pins (`workflow_pins`),',
+  '   the check report (`check_report`), the memory file, the unit tests and the',
+  '   unit test manifest (`test_manifest`). The observation also carries the',
+  '   time spent on each step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned',
   '   Laplace rate and a recency-weighted rate that fades by age (7 day',
@@ -68,8 +70,9 @@ const README_AGENT_SECTION = [
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, fix the package metadata with `fix_package_meta`,',
   '   rebuild the bundle, refresh checksums, sync the README release block, fix',
-  '   the README truth, fix the agent docs, remove duplicate script steps with',
-  '   `dedupe_scripts`, repair or compact the memory, fix a changelog heading',
+  '   the README truth, fix the agent docs, restore missing ignore patterns with',
+  '   `fix_gitignore`, remove duplicate script steps with `dedupe_scripts`,',
+  '   repair or compact the memory, fix a changelog heading',
   '   with `fix_changelog_heading`, sort the changelog with `sort_changelog`,',
   '   refresh the research index, write a missing research note with',
   '   `create_research_note`, add missing unit test files with',
@@ -78,8 +81,9 @@ const README_AGENT_SECTION = [
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate, resets its failure streak and clears its block. Two failures',
   '   in a row for the same action and scope block it for a 6 hour cooldown;',
-  '   each failed retry doubles the cooldown up to 24 hours, and a success',
-  '   clears the block. `status` shows the rate, recent rate, trend, learned',
+  '   each failed retry doubles the cooldown up to 24 hours, a success clears',
+  '   the block, and a block also clears when its rule stops firing. `status`',
+  '   shows the rate, recent rate, trend, learned',
   '   score rate, confidence, failure streak and win streak for each action',
   '   kind and per-scope confidence.',
   '',
@@ -491,6 +495,13 @@ function researchNoteProblems(rootDir, changelog) {
   return { files, bad };
 }
 
+function gitignoreProblems(rootDir) {
+  const text = readLf(path.join(rootDir, '.gitignore'));
+  const lines = new Set(text.split('\n').map((line) => line.trim()).filter(Boolean));
+  const missing = GITIGNORE_REQUIRED.filter((pattern) => !lines.has(pattern));
+  return { required: GITIGNORE_REQUIRED, missing };
+}
+
 function nodePathOf(part) {
   const match = /^node\s+([A-Za-z0-9_./-]+\.(?:js|mjs|cjs))(?:\s|$)/.exec(String(part || '').trim());
   return match ? match[1] : '';
@@ -813,7 +824,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -916,6 +927,11 @@ function createNodeAgent(rootDir, options) {
     const manifestDetail = manifestOk
       ? manifest.files.length + ' unit test file' + (manifest.files.length === 1 ? '' : 's') + ' are listed in the test and test:unit scripts'
       : manifest.bad.slice(0, 3).join('; ');
+    const ignore = gitignoreProblems(root);
+    const ignoreOk = ignore.missing.length === 0;
+    const ignoreDetail = ignoreOk
+      ? ignore.required.length + ' required ignore patterns are present'
+      : '.gitignore is missing ' + ignore.missing.slice(0, 3).join(', ');
     const deps = countDeps(root, pkg);
 
     const checks = [
@@ -941,6 +957,7 @@ function createNodeAgent(rootDir, options) {
       { name: 'workflow_pins', ok: pinsOk, detail: pinsDetail },
       { name: 'docs_links', ok: linksOk, detail: linksDetail },
       { name: 'script_paths', ok: scriptPathsOk, detail: scriptPathsDetail },
+      { name: 'gitignore_guard', ok: ignoreOk, detail: ignoreDetail },
     ];
 
     const reportSnapshot = { version, timestamp: observedAt, tests, deps, checks };
@@ -1118,6 +1135,11 @@ function createNodeAgent(rootDir, options) {
         return { kind: 'write_check_report', context: 'docs_links', title: 'write a check report for the docs links', reason: 'a relative link in the docs points to a missing file', base: 0.4, expected: '.agent/check-report.md lists the missing link targets' };
       },
       (obs) => {
+        const item = check(obs, 'gitignore_guard');
+        if (!item || item.ok) return null;
+        return { kind: 'fix_gitignore', context: '.gitignore', title: 'restore the gitignore guard', reason: '.gitignore is missing a required ignore pattern', base: 0.7, expected: '.gitignore ignores node_modules, release notes, logs and temp files' };
+      },
+      (obs) => {
         const item = check(obs, 'check_report');
         const stale = !!(item && !item.ok);
         return {
@@ -1175,6 +1197,16 @@ function createNodeAgent(rootDir, options) {
           changed: notes.length > 0,
           detail: notes.length ? 'synced ' + notes.join(', ') + ' to ' + version : 'version lines already match ' + version,
         };
+      },
+      fix_gitignore: () => {
+        const ignorePath = path.join(root, '.gitignore');
+        const old = readLf(ignorePath);
+        const problems = gitignoreProblems(root);
+        if (!problems.missing.length) return { ok: true, changed: false, detail: 'required ignore patterns are already present' };
+        const lines = problems.missing.slice();
+        const head = old ? old.replace(/\s*$/, '\n') : '# Local files and build output\n';
+        fs.writeFileSync(ignorePath, head + '\n# Repo agent guard\n' + lines.join('\n') + '\n');
+        return { ok: true, changed: true, detail: 'added ignore patterns: ' + lines.join(', ') };
       },
       fix_package_meta: () => {
         const pkgPath = path.join(root, 'package.json');
@@ -1282,12 +1314,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_package_meta', 'create_research_note', 'add_test_files'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'fix_package_meta', 'create_research_note', 'add_test_files'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `package_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_package_meta`, `create_research_note`, `add_test_files`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `package_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `fix_package_meta`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }

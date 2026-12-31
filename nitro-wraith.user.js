@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.64.0
+// @version      8.65.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.64.0';
+  const VERSION = '8.65.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -17665,10 +17665,12 @@ function dayCurveAt(at = Date.now()) {
   // recency-weighted rate from history that also fades by age (7 day
   // half-life), recency-weighted scope rate weighted by the scope confidence,
   // a failure streak that resets on a win, a block after two failures, and a
-  // cooldown that doubles after each failed retry (6h -> 12h -> 24h). Scores
-  // blend those rates plus a small exploration bonus for low-confidence kinds
-  // so untried actions still get a chance; status adds confidence, failure
-  // streak, win streak, the kind score rate and a trend from the recent rate.
+  // cooldown that doubles after each failed retry (6h -> 12h -> 24h). A block
+  // clears on a win or when its rule stops firing, so resolved problems do not
+  // stay blocked. Scores blend those rates plus a small exploration bonus for
+  // low-confidence kinds so untried actions still get a chance; status adds
+  // confidence, failure streak, win streak, the kind score rate and a trend
+  // from the recent rate.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -18028,6 +18030,25 @@ function dayCurveAt(at = Date.now()) {
       return new Date(since + cooldownFor(item, cooldownMs)).toISOString();
     }
 
+    // Drop blocked entries whose rule no longer fires: the problem is gone or
+    // moved to another action, so the block should not count forever.
+    function pruneBlocked(memory, candidates) {
+      const mem = sanitizeMemory(memory);
+      const ids = new Set((Array.isArray(candidates) ? candidates : []).map(function (item) {
+        return String(item && item.id ? item.id : '');
+      }));
+      const removed = [];
+      const keep = [];
+      for (let i = 0; i < mem.blocked.length; i += 1) {
+        const item = mem.blocked[i];
+        const id = item.kind + ':' + item.context;
+        if (ids.has(id)) keep.push(item);
+        else removed.push(id);
+      }
+      mem.blocked = keep;
+      return { memory: mem, removed: removed };
+    }
+
     // A blocked action waits for the cooldown, then gets one more try. Without
     // a clock it stays blocked, which keeps the old call shape valid.
     function isBlocked(kind, context, memory, now, cooldownMs) {
@@ -18314,9 +18335,19 @@ function dayCurveAt(at = Date.now()) {
       function run_cycle(options) {
         const opts = options || {};
         const obs = observe(opts);
-        const before = currentMemory();
+        let before = currentMemory();
         const at = now();
         const candidates = decide(obs, before);
+        const dry = opts.dryRun === true || opts['dry-run'] === true;
+        let prunedBlocked = [];
+        if (!dry) {
+          const pruned = pruneBlocked(before, candidates);
+          if (pruned.removed.length) {
+            before = pruned.memory;
+            writeMemory(before);
+            prunedBlocked = pruned.removed;
+          }
+        }
         const skippedBlocked = [];
         const allowed = [];
         for (let i = 0; i < candidates.length; i += 1) {
@@ -18329,7 +18360,6 @@ function dayCurveAt(at = Date.now()) {
         }
         const chosen = allowed.length ? allowed[0] : null;
         const explored = !!(chosen && candidates.length && candidates[0].id !== chosen.id);
-        const dry = opts.dryRun === true || opts['dry-run'] === true;
         if (dry) {
           return {
             observation: obs,
@@ -18339,6 +18369,7 @@ function dayCurveAt(at = Date.now()) {
             dry_run: true,
             skipped_blocked: skippedBlocked,
             explored: explored,
+            pruned_blocked: [],
             memory: summarize(before, false, { now: at, cooldownMs: cooldownMs }),
             report_line: reportLine(chosen ? chosen.title : '', before),
           };
@@ -18356,6 +18387,7 @@ function dayCurveAt(at = Date.now()) {
           result: result,
           skipped_blocked: skippedBlocked,
           explored: explored,
+          pruned_blocked: prunedBlocked,
           memory: summarize(after, false, { now: at, cooldownMs: cooldownMs }),
           report_line: reportLine(chosen ? chosen.title : '', after),
         };
@@ -18413,6 +18445,7 @@ function dayCurveAt(at = Date.now()) {
       blockedEntry: blockedEntry,
       cooldownFor: cooldownFor,
       nextCooldown: nextCooldown,
+      pruneBlocked: pruneBlocked,
       retryAt: retryAt,
       isBlocked: isBlocked,
       failureStreak: failureStreak,

@@ -2,18 +2,17 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.64.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.64.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.65.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.65.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.64.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.64.0)** · 2026-12-30
+**[8.65.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.65.0)** · 2026-12-30
 
-- Repo agent learning: the score now adds an exploration bonus for low-confidence kinds (`exploreBonus`, `EXPLORE_BONUS = 0.1`): `score = base * (0.25 + 0.75 * rate + explore)`, where `explore` is `0.1 * (1 - kind confidence)`. An untried action gets the full bonus so it gets a chance; the bonus fades as tries grow.
-- New check: `test_manifest` checks that every `tests/unit/*.test.js` file is listed in the `package.json` scripts `test` and `test:unit`. New action: `add_test_files` appends missing unit test files to both scripts in `package.json` and keeps the 2-space JSON format.
-- Real run: the check found 7 unit test files missing from the `test` script (`achievements`, `flight-ring`, `keepalive-shared`, `live-compare-csv`, `race-eta`, `season-range`, `sticker-boost`) and 39 missing from `test:unit`; the agent added them with `add_test_files`, so CI now runs those 7 tests.
-- Sharper rules: a `test_manifest` failure routes to `add_test_files` (base 0.68); `agent_docs` now also requires `test_manifest` and `add_test_files` in the README Repo agent section.
-- Tests: `tests/unit/agent.test.js` adds checks for the exploration bonus, `test_manifest`, `add_test_files` and the new rule routing.
+- Repo agent learning: a blocked action now clears its block when its rule stops firing (`pruneBlocked` in `run_cycle`, reported as `pruned_blocked`). A problem fixed another way no longer counts as blocked in the report line and status; a rule that still fires keeps its block.
+- New check: `gitignore_guard` checks that `.gitignore` keeps the 7 required ignore patterns (`node_modules/`, `.release-notes.md`, `.agent/*.tmp`, `coverage/`, `*.log`, `tests/visual/current/`, `tests/visual/diff/`), so build output, logs, temp files and release notes are never committed. New action: `fix_gitignore` appends the missing patterns under a Repo agent guard comment.
+- Sharper rules: a `gitignore_guard` failure routes to `fix_gitignore` (base 0.7); `agent_docs` now also requires `gitignore_guard` and `fix_gitignore` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the stale block pruning, `gitignore_guard`, `fix_gitignore` and the new rule routing.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -101,12 +100,12 @@ It runs the same loop as the other ezurinho repos:
 1. **Observe**: read the version lines, the package metadata
    (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,
    the changelog format, the docs links (`docs_links`), the script paths
-   (`script_paths`), the docs and the research index, the research notes
-   (`research_notes`), the English check, the panel map, the archive, the
-   workflow action pins (`workflow_pins`), the check report (`check_report`),
-   the memory file, the unit tests and the unit test manifest
-   (`test_manifest`). The observation also carries the time spent on each
-   step.
+   (`script_paths`), the gitignore guard (`gitignore_guard`), the docs and the
+   research index, the research notes (`research_notes`), the English check,
+   the panel map, the archive, the workflow action pins (`workflow_pins`),
+   the check report (`check_report`), the memory file, the unit tests and the
+   unit test manifest (`test_manifest`). The observation also carries the
+   time spent on each step.
 2. **Decide**: score the real actions with simple rules. The score is
    `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned
    Laplace rate and a recency-weighted rate that fades by age (7 day
@@ -118,8 +117,9 @@ It runs the same loop as the other ezurinho repos:
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, fix the package metadata with `fix_package_meta`,
    rebuild the bundle, refresh checksums, sync the README release block, fix
-   the README truth, fix the agent docs, remove duplicate script steps with
-   `dedupe_scripts`, repair or compact the memory, fix a changelog heading
+   the README truth, fix the agent docs, restore missing ignore patterns with
+   `fix_gitignore`, remove duplicate script steps with `dedupe_scripts`,
+   repair or compact the memory, fix a changelog heading
    with `fix_changelog_heading`, sort the changelog with `sort_changelog`,
    refresh the research index, write a missing research note with
    `create_research_note`, add missing unit test files with
@@ -128,8 +128,9 @@ It runs the same loop as the other ezurinho repos:
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
    action rate, resets its failure streak and clears its block. Two failures
    in a row for the same action and scope block it for a 6 hour cooldown;
-   each failed retry doubles the cooldown up to 24 hours, and a success
-   clears the block. `status` shows the rate, recent rate, trend, learned
+   each failed retry doubles the cooldown up to 24 hours, a success clears
+   the block, and a block also clears when its rule stops firing. `status`
+   shows the rate, recent rate, trend, learned
    score rate, confidence, failure streak and win streak for each action
    kind and per-scope confidence.
 

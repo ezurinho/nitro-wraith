@@ -1,13 +1,13 @@
 'use strict';
 
-// Round 8.64.0: the repo agent. The pure core is src/agent.js (built into the
+// Round 8.65.0: the repo agent. The pure core is src/agent.js (built into the
 // userscript and loaded by tools/agent-cli.mjs). These checks prove the
 // learning contract (Laplace rate shrunk by kind confidence, recency that
-// fades by age, confidence-weighted scope, streak, cooldown backoff,
-// confidence, win streak, status trend and learned rate, exploration bonus),
-// the Node checks and actions on a temp copy of the repo (including
-// test_manifest and add_test_files), the CLI commands, the browser adapter,
-// the short viewport CSS and the shipped panel line.
+// fades by age, confidence-weighted scope, streak, cooldown backoff, stale
+// block pruning, confidence, win streak, status trend and learned rate,
+// exploration bonus), the Node checks and actions on a temp copy of the repo
+// (including gitignore_guard and fix_gitignore), the CLI commands, the
+// browser adapter, the short viewport CSS and the shipped panel line.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -399,6 +399,35 @@ test('core: the exploration bonus gives low-confidence kinds a chance', () => {
   assert.ok(core.score(0.6, 0.5) > core.score(0.6, 0.5, 4), 'a low-confidence kind scores higher than a well-tried one with the same rate');
 });
 
+test('core: a stale block clears when its rule no longer fires', () => {
+  let mem = core.emptyMemory();
+  const cand = { kind: 'stuck', context: 'repo', score: 0.5 };
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'one' }, '2026-12-29T20:00:00.000Z');
+  mem = core.applyOutcome(mem, cand, { ok: false, detail: 'two' }, '2026-12-29T20:01:00.000Z');
+  assert.equal(mem.blocked.length, 1);
+  const fake = fakeAgent({
+    memory: mem,
+    now: '2026-12-29T20:10:00.000Z',
+    rules: [() => ({ kind: 'other', context: 'repo', title: 'other action', reason: 'r', base: 0.5, expected: 'e' })],
+    actions: { other: () => ({ ok: true, changed: true, detail: 'done' }) },
+  });
+  const report = fake.agent.run_cycle();
+  assert.deepEqual(Array.from(report.pruned_blocked), ['stuck:repo']);
+  assert.equal(report.memory.blocked.length, 0, 'the stale block is gone from the summary');
+  assert.equal(fake.getMemory().blocked.length, 0, 'the stale block is gone from memory');
+  assert.equal(report.report_line, 'agent: other action ' + DOT + ' hit rate 33% (1/3) ' + DOT + ' 0 blocked');
+  const kept = fakeAgent({
+    memory: mem,
+    now: '2026-12-29T20:10:00.000Z',
+    rules: [() => ({ kind: 'stuck', context: 'repo', title: 'stuck action', reason: 'r', base: 0.5, expected: 'e' })],
+    actions: { stuck: () => ({ ok: true, changed: true, detail: 'fixed' }) },
+  });
+  const keptReport = kept.agent.run_cycle();
+  assert.equal(keptReport.pruned_blocked.length, 0, 'a rule that still fires keeps its block');
+  assert.equal(keptReport.memory.blocked.length, 1);
+  assert.equal(keptReport.result, null, 'the cooling block still stops the action');
+});
+
 test('core: run_cycle explores the next candidate when the top one is blocked', () => {
   let mem = core.emptyMemory();
   const top = { kind: 'top', context: 'repo', score: 0.9 };
@@ -502,7 +531,7 @@ test('core: validateMemory rejects broken shapes and sanitizeMemory repairs them
 
 function makeFixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-agent-'));
-  for (const name of ['package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'LICENSE', 'SHA256SUMS.txt', 'nitro-wraith.user.js', 'nitro-wraith.meta.js', 'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md']) {
+  for (const name of ['package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'LICENSE', '.gitignore', 'SHA256SUMS.txt', 'nitro-wraith.user.js', 'nitro-wraith.meta.js', 'DEEP_RESEARCH_NITRO_WRAITH_2026-11-24.md']) {
     fs.copyFileSync(path.join(ROOT, name), path.join(dir, name));
   }
   for (const folder of ['src', 'tools', '.github', path.join('tests', 'unit'), path.join('tests', 'live'), path.join('tests', 'browsers')]) {
@@ -564,7 +593,7 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(first.observation.version, VERSION);
     assert.equal(first.observation.tests.command, 'skipped');
     const names = first.observation.checks.map((item) => item.name).join(',');
-    assert.equal(names, 'version_sync,package_meta,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,test_manifest,ci_workflows,workflow_pins,docs_links,script_paths,check_report');
+    assert.equal(names, 'version_sync,package_meta,build_fresh,checksums,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,test_manifest,ci_workflows,workflow_pins,docs_links,script_paths,gitignore_guard,check_report');
     const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
     assert.equal(before.version_sync.ok, true);
     assert.equal(before.package_meta.ok, true, 'package metadata matches the repo');
@@ -590,6 +619,8 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.match(before.script_paths.detail, /node paths in \d+ scripts exist with no repeats/);
     assert.equal(before.research_notes.ok, true, 'every research note names its version and has a CHANGELOG entry');
     assert.match(before.research_notes.detail, /research notes match the CHANGELOG and name their version/);
+    assert.equal(before.gitignore_guard.ok, true, '.gitignore keeps the required ignore patterns');
+    assert.match(before.gitignore_guard.detail, /required ignore patterns are present/);
     assert.equal(before.memory_valid.ok, false, 'memory is missing before the first run');
     assert.equal(before.memory_health.ok, false, 'memory is missing before the first run');
     assert.equal(before.check_report.ok, false, 'the check report is missing before the first run');
@@ -1036,19 +1067,22 @@ test('cli: agent_docs requires the new agent checks in the README', () => {
     const readmePath = path.join(dir, 'README.md');
     const old = fs.readFileSync(readmePath, 'utf8');
     assert.ok(old.includes('changelog with `sort_changelog`'));
-    assert.ok(old.includes('`dedupe_scripts`, repair or compact the memory'));
+    assert.ok(old.includes('`fix_gitignore`, remove duplicate script steps with `dedupe_scripts`,'));
+    assert.ok(old.includes('(`gitignore_guard`), the docs and the'));
     assert.ok(old.includes('(`research_notes`), the English check'));
     assert.ok(old.includes('(`test_manifest`). The observation'));
     assert.ok(old.includes('`create_research_note`, add missing unit test files with'));
     assert.ok(old.includes('`add_test_files`, write the check report'));
     assert.ok(old.includes('(`package_meta`), the build'));
     assert.ok(old.includes('fix the package metadata with `fix_package_meta`'));
-    fs.writeFileSync(readmePath, old.replace('changelog with `sort_changelog`', 'changelog with `sort entries`').replace('`dedupe_scripts`, repair or compact the memory', '`dedupe`, repair or compact the memory').replace('(`research_notes`), the English check', '(`note check`), the English check').replace('(`test_manifest`). The observation', '(`manifest check`). The observation').replace('`create_research_note`, add missing unit test files with', '`note action`, add missing unit test files with').replace('`add_test_files`, write the check report', '`test adder`, write the check report').replace('(`package_meta`), the build', '(`pkg check`), the build').replace('fix the package metadata with `fix_package_meta`', 'fix the package metadata'));
+    fs.writeFileSync(readmePath, old.replace('changelog with `sort_changelog`', 'changelog with `sort entries`').replace('`fix_gitignore`, remove duplicate script steps with `dedupe_scripts`,', '`ignore fixer`, remove duplicate script steps with `dedupe`,').replace('(`gitignore_guard`), the docs and the', '(`ignore guard`), the docs and the').replace('(`research_notes`), the English check', '(`note check`), the English check').replace('(`test_manifest`). The observation', '(`manifest check`). The observation').replace('`create_research_note`, add missing unit test files with', '`note action`, add missing unit test files with').replace('`add_test_files`, write the check report', '`test adder`, write the check report').replace('(`package_meta`), the build', '(`pkg check`), the build').replace('fix the package metadata with `fix_package_meta`', 'fix the package metadata'));
     const first = runJson(dir, ['run']);
     const docs = first.observation.checks.find((item) => item.name === 'agent_docs');
     assert.equal(docs.ok, false);
     assert.match(docs.detail, /README does not mention sort_changelog/);
     assert.match(docs.detail, /README does not mention dedupe_scripts/);
+    assert.match(docs.detail, /README does not mention gitignore_guard/);
+    assert.match(docs.detail, /README does not mention fix_gitignore/);
     assert.match(docs.detail, /README does not mention research_notes/);
     assert.match(docs.detail, /README does not mention create_research_note/);
     assert.match(docs.detail, /README does not mention test_manifest/);
@@ -1061,6 +1095,8 @@ test('cli: agent_docs requires the new agent checks in the README', () => {
     const fixedReadme = fs.readFileSync(readmePath, 'utf8');
     assert.ok(fixedReadme.includes('sort_changelog'));
     assert.ok(fixedReadme.includes('dedupe_scripts'));
+    assert.ok(fixedReadme.includes('gitignore_guard'));
+    assert.ok(fixedReadme.includes('fix_gitignore'));
     assert.ok(fixedReadme.includes('research_notes'));
     assert.ok(fixedReadme.includes('create_research_note'));
     assert.ok(fixedReadme.includes('test_manifest'));
@@ -1308,6 +1344,30 @@ test('cli: package_meta reports a missing license and writes a check report', ()
   });
 });
 
+test('cli: gitignore_guard catches a missing ignore pattern and fix_gitignore restores it', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const ignorePath = path.join(dir, '.gitignore');
+    const old = fs.readFileSync(ignorePath, 'utf8');
+    fs.writeFileSync(ignorePath, old.split('\n').filter((line) => line.trim() !== 'node_modules/' && line.trim() !== '.agent/*.tmp').join('\n'));
+    const first = runJson(dir, ['run']);
+    const guard = first.observation.checks.find((item) => item.name === 'gitignore_guard');
+    assert.equal(guard.ok, false);
+    assert.match(guard.detail, /\.gitignore is missing node_modules\/, \.agent\/\*\.tmp/);
+    assert.equal(first.chosen.kind, 'fix_gitignore');
+    assert.equal(first.chosen.context, '.gitignore');
+    assert.equal(first.result.ok, true);
+    assert.equal(first.result.changed, true);
+    assert.match(first.result.detail, /added ignore patterns: node_modules\/, \.agent\/\*\.tmp/);
+    const fixed = fs.readFileSync(ignorePath, 'utf8');
+    assert.ok(fixed.includes('# Repo agent guard'));
+    assert.ok(fixed.split('\n').includes('node_modules/'));
+    assert.ok(fixed.split('\n').includes('.agent/*.tmp'));
+    const second = runJson(dir, ['run']);
+    assert.equal(second.observation.checks.find((item) => item.name === 'gitignore_guard').ok, true);
+  });
+});
+
 test('cli: test_manifest catches missing unit tests and add_test_files adds them', () => {
   withFixture((dir) => {
     seedMemory(dir);
@@ -1463,10 +1523,10 @@ test('browser: the dry run decides without writing memory and the panel check re
 /* ---------------- shipped wiring and docs ---------------- */
 
 test('the userscript builds the repo agent core before boot and wires the panel line', () => {
-  assert.equal(VERSION, '8.64.0');
-  assert.ok(source('src/00-header.js').includes('// @version      8.64.0'));
-  assert.ok(source('src/10-config.js').includes("const VERSION = '8.64.0';"));
-  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.64.0'));
+  assert.equal(VERSION, '8.65.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.65.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.65.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.65.0'));
   assert.ok(build.MODULES.includes('agent.js'));
   assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
   assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
@@ -1502,12 +1562,12 @@ test('the userscript builds the repo agent core before boot and wires the panel 
   assert.ok(shortBlock.includes('.status { -webkit-line-clamp: 1; min-height: 0;'));
 });
 
-test('the docs describe the 8.64.0 repo agent and the package registers its test', () => {
+test('the docs describe the 8.65.0 repo agent and the package registers its test', () => {
   const readme = source('README.md');
   const srcReadme = source('src/README.md');
   const security = source('SECURITY.md');
   const changelog = source('CHANGELOG.md');
-  const research = source('docs/research/round-8.64.0.md');
+  const research = source('docs/research/round-8.65.0.md');
   const index = source('docs/research/INDEX.md');
   assert.ok(readme.includes('## Repo agent'));
   assert.ok(readme.includes('node tools/agent-cli.mjs run'));
@@ -1537,21 +1597,24 @@ test('the docs describe the 8.64.0 repo agent and the package registers its test
   assert.ok(readme.includes('test_manifest'));
   assert.ok(readme.includes('add_test_files'));
   assert.ok(readme.includes('dedupe_scripts'));
+  assert.ok(readme.includes('gitignore_guard'));
+  assert.ok(readme.includes('fix_gitignore'));
+  assert.ok(readme.includes('stops firing'));
   assert.ok(readme.includes('fix_changelog_heading'));
   assert.ok(readme.includes('sort_changelog'));
   assert.ok(readme.includes('confidence'));
   assert.ok(srcReadme.includes('| `agent.js` |'));
   assert.ok(security.includes('nw.agent'));
   assert.ok(security.includes('tools/agent-cli.mjs'));
-  assert.ok(changelog.includes('## 8.64.0'));
+  assert.ok(changelog.includes('## 8.65.0'));
   assert.ok(changelog.includes('Repo agent'));
-  assert.ok(changelog.includes('test_manifest'));
-  assert.ok(changelog.includes('add_test_files'));
-  assert.ok(changelog.includes('exploreBonus'));
-  assert.ok(research.includes('8.64.0'));
+  assert.ok(changelog.includes('gitignore_guard'));
+  assert.ok(changelog.includes('fix_gitignore'));
+  assert.ok(changelog.includes('pruneBlocked'));
+  assert.ok(research.includes('8.65.0'));
   assert.ok(research.includes('repo agent'));
+  assert.ok(index.includes('| 8.65.0 | [round-8.65.0.md](round-8.65.0.md) |'));
   assert.ok(index.includes('| 8.64.0 | [round-8.64.0.md](round-8.64.0.md) |'));
-  assert.ok(index.includes('| 8.63.0 | [round-8.63.0.md](round-8.63.0.md) |'));
   assert.ok(pkg.scripts.agent.includes('tools/agent-cli.mjs run'));
   for (const key of ['test', 'test:unit', 'check']) {
     assert.ok(String(pkg.scripts[key]).includes('agent'), key);

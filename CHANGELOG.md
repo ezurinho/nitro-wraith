@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.65.0 — 2026-12-30
+
+- Repo agent learning: a blocked action now clears its block when its rule stops firing (`pruneBlocked` in `run_cycle`, reported as `pruned_blocked`). A problem fixed another way no longer counts as blocked in the report line and status; a rule that still fires keeps its block.
+- New check: `gitignore_guard` checks that `.gitignore` keeps the 7 required ignore patterns (`node_modules/`, `.release-notes.md`, `.agent/*.tmp`, `coverage/`, `*.log`, `tests/visual/current/`, `tests/visual/diff/`), so build output, logs, temp files and release notes are never committed. New action: `fix_gitignore` appends the missing patterns under a Repo agent guard comment.
+- Sharper rules: a `gitignore_guard` failure routes to `fix_gitignore` (base 0.7); `agent_docs` now also requires `gitignore_guard` and `fix_gitignore` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the stale block pruning, `gitignore_guard`, `fix_gitignore` and the new rule routing.
+
 ## 8.64.0 — 2026-12-30
 
 - Repo agent learning: the score now adds an exploration bonus for low-confidence kinds (`exploreBonus`, `EXPLORE_BONUS = 0.1`): `score = base * (0.25 + 0.75 * rate + explore)`, where `explore` is `0.1 * (1 - kind confidence)`. An untried action gets the full bonus so it gets a chance; the bonus fades as tries grow.
