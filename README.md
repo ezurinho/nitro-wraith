@@ -2,18 +2,18 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.67.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.67.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.68.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.68.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.67.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.67.0)** · 2026-12-30
+**[8.68.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.68.0)** · 2026-12-30
 
-- Repo agent learning: a win streak in the same scope now adds 5% per win to the action score (`winFactor`, `WIN_STREAK_BONUS = 0.05`, capped at 3 wins), so a proven action wins close calls; a loss clears the boost and the failure-streak cut still applies.
-- New check: `test_checks` checks that every JS file under `tests/unit`, `tests/live` and `tests/browsers` is syntax-checked by `node --check` in the `package.json` `check` script. New action: `add_test_checks` appends the missing `node --check <file>` steps to the `check` script.
-- Real run: the check found 59 test files missing from the `check` script; the agent added them with `add_test_checks`, so `npm run check` now syntax-checks every test file (137 files).
-- Sharper rules: a `test_checks` failure routes to `add_test_checks` (base 0.63); `agent_docs` now also requires `test_checks` and `add_test_checks` in the README Repo agent section.
-- Tests: `tests/unit/agent.test.js` adds checks for the win-streak boost, `test_checks`, `add_test_checks` and the new rule routing.
+- Repo agent learning: streak effects now fade with the age of the last result in the same scope (`streakAge`, 7 day half-life). The failure-streak score cut (`streakFactor`) and the win-streak boost (`winFactor`) keep their full strength right after a result and fade toward no effect as the streak gets old, so a stale failure stops cutting the score and a stale win streak stops lifting it.
+- New check: `lock_meta` checks that `package-lock.json` top-level name, root name, license, engines and devDependencies match `package.json`. New action: `sync_lock_meta` copies those fields from `package.json` into the lock root and keeps the 2-space JSON format.
+- Real run: the check found the lock root missing `license` (`MIT`) from `package.json`; the agent added it with `sync_lock_meta`, refreshed the research index to 16 notes and refreshed the check report (quick tests 30/30), ending at hit rate 100% (44/44) with 0 blocked.
+- Sharper rules: a `lock_meta` failure routes to `sync_lock_meta` (base 0.65); `agent_docs` now also requires `lock_meta` and `sync_lock_meta` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the time-aware streak fade, `lock_meta`, `sync_lock_meta` and the new rule routing.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -99,7 +99,8 @@ This repo has one small autonomous agent. It has no LLM and is not a chat bot.
 It runs the same loop as the other ezurinho repos:
 
 1. **Observe**: read the version lines, the package metadata
-   (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,
+   (`package_meta`), the lock metadata (`lock_meta`), the build,
+   `SHA256SUMS.txt`, the README release block,
    the changelog format, the docs links (`docs_links`), the script paths
    (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax
    checks (`tool_checks`), the test syntax checks (`test_checks`), the docs
@@ -118,7 +119,8 @@ It runs the same loop as the other ezurinho repos:
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, fix the package metadata with `fix_package_meta`,
-   rebuild the bundle, refresh checksums, sync the README release block, fix
+   sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh
+   checksums, sync the README release block, fix
    the README truth, fix the agent docs, restore missing ignore patterns with
    `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,
    add missing test syntax checks with `add_test_checks`,
@@ -135,7 +137,9 @@ It runs the same loop as the other ezurinho repos:
    another action gets a turn before the block, and a win clears the cut.
    A win streak in the same scope adds 5% per win (`winFactor`, capped at
    three wins) so a proven action wins close calls, and a loss clears the
-   boost. Two failures in a row for the same action and scope block it for a
+   boost. Both the cut and the boost fade with the age of the last result in
+   that scope (7 day half-life, `streakAge`), so an old streak stops moving
+   the score. Two failures in a row for the same action and scope block it for a
    6 hour cooldown; each failed retry doubles the cooldown up to 24 hours, a
    success clears the block, and a block also clears when its rule
    stops firing. `status` shows the rate, recent rate, trend, learned

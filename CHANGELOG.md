@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.68.0 — 2026-12-30
+
+- Repo agent learning: streak effects now fade with the age of the last result in the same scope (`streakAge`, 7 day half-life). The failure-streak score cut (`streakFactor`) and the win-streak boost (`winFactor`) keep their full strength right after a result and fade toward no effect as the streak gets old, so a stale failure stops cutting the score and a stale win streak stops lifting it.
+- New check: `lock_meta` checks that `package-lock.json` top-level name, root name, license, engines and devDependencies match `package.json`. New action: `sync_lock_meta` copies those fields from `package.json` into the lock root and keeps the 2-space JSON format.
+- Real run: the check found the lock root missing `license` (`MIT`) from `package.json`; the agent added it with `sync_lock_meta`, refreshed the research index to 16 notes and refreshed the check report (quick tests 30/30), ending at hit rate 100% (44/44) with 0 blocked.
+- Sharper rules: a `lock_meta` failure routes to `sync_lock_meta` (base 0.65); `agent_docs` now also requires `lock_meta` and `sync_lock_meta` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the time-aware streak fade, `lock_meta`, `sync_lock_meta` and the new rule routing.
+
 ## 8.67.0 — 2026-12-30
 
 - Repo agent learning: a win streak in the same scope now adds 5% per win to the action score (`winFactor`, `WIN_STREAK_BONUS = 0.05`, capped at 3 wins), so a proven action wins close calls; a loss clears the boost and the failure-streak cut still applies.

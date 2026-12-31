@@ -16,8 +16,11 @@
   // failure in the same scope cuts the score by 10% per failure (capped at
   // two) so another action gets a turn before the block; a win streak in the
   // same scope adds 5% per win (capped at three wins) so a proven action wins
-  // close calls, and a loss clears the boost. Status adds confidence, failure
-  // streak, win streak, the kind score rate and a trend from the recent rate.
+  // close calls, and a loss clears the boost. Both streak effects fade with
+  // the age of the last result in that scope (7 day half-life, streakAge), so
+  // an old failure stops cutting and an old win streak stops lifting. Status
+  // adds confidence, failure streak, win streak, the kind score rate and a
+  // trend from the recent rate.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -345,24 +348,45 @@
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue) + explore);
     }
 
+    // How fresh the last result for one kind and scope is: 1 right now, 0.5
+    // after a week, toward 0 for old rows. Without a clock it is 1 so streak
+    // factors do not fade in the old call shape.
+    function streakAge(history, kind, context, nowMs) {
+      if (!Number.isFinite(Number(nowMs))) return 1;
+      const list = Array.isArray(history) ? history : [];
+      const scope = String(context == null ? 'repo' : context);
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const row = list[i];
+        if (row.kind !== kind || row.context !== scope) continue;
+        return ageWeight(row.ts, nowMs);
+      }
+      return 1;
+    }
+
     // A recent failure in the same scope cuts the score right away so another
     // action gets a turn before the block kicks in. The cut grows with the
-    // failure streak up to the block point; a blocked action keeps its raw
-    // score because the block already skips it.
-    function streakFactor(streak, blocked) {
+    // failure streak up to the block point and fades by age (0..1) so an old
+    // failure stops cutting; a blocked action keeps its raw score because the
+    // block already skips it.
+    function streakFactor(streak, blocked, age) {
       if (blocked) return 1;
       const failures = count(streak);
       if (!failures) return 1;
-      return Math.pow(1 - STREAK_PENALTY, Math.min(failures, BLOCK_AFTER));
+      const fade = age == null ? 1 : clamp01(age);
+      const cut = Math.pow(1 - STREAK_PENALTY, Math.min(failures, BLOCK_AFTER));
+      return 1 - (1 - cut) * fade;
     }
 
     // A win streak in the same scope lifts the score a little so a proven
-    // action wins close calls. The boost caps after a few wins and a loss
-    // clears it because winStreak drops back to zero.
-    function winFactor(streak) {
+    // action wins close calls. The boost caps after a few wins, fades by age
+    // (0..1) so an old streak stops lifting, and a loss clears it because
+    // winStreak drops back to zero.
+    function winFactor(streak, age) {
       const wins = count(streak);
       if (!wins) return 1;
-      return 1 + WIN_STREAK_BONUS * Math.min(wins, WIN_STREAK_CAP);
+      const fade = age == null ? 1 : clamp01(age);
+      const boost = WIN_STREAK_BONUS * Math.min(wins, WIN_STREAK_CAP);
+      return 1 + boost * fade;
     }
 
     function blockedEntry(kind, context, memory) {
@@ -622,7 +646,8 @@
           const streak = failureStreak(mem.history, kind, context);
           const blocked = !!blockedEntry(kind, context, mem);
           const wins = winStreak(mem.history, kind, context);
-          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem)) * streakFactor(streak, blocked) * winFactor(wins);
+          const age = streakAge(mem.history, kind, context, clockMs);
+          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem)) * streakFactor(streak, blocked, age) * winFactor(wins, age);
           out.push({
             id: kind + ':' + context,
             kind: kind,
@@ -815,6 +840,7 @@
       kindScoreRate: kindScoreRate,
       trendOf: trendOf,
       exploreBonus: exploreBonus,
+      streakAge: streakAge,
       streakFactor: streakFactor,
       winFactor: winFactor,
       learnedRate: learnedRate,

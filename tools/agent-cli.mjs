@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Repo agent CLI for nitro-wraith. It imports the same pure core that is built
 // into the userscript (src/agent.js) and adds the Node checks and actions:
-// version lines, package metadata, build freshness, checksums, README release
-// block, README truth, release docs, changelog format, agent docs, English
-// check, memory validity, memory health, research index, research notes,
-// panel map, archive, unit tests, the unit test manifest, CI workflows,
-// workflow action pins, docs links, script paths, the gitignore guard, the
-// tool and test syntax checks and the check report.
+// version lines, package metadata, lock metadata, build freshness, checksums,
+// README release block, README truth, release docs, changelog format, agent
+// docs, English check, memory validity, memory health, research index,
+// research notes, panel map, archive, unit tests, the unit test manifest, CI
+// workflows, workflow action pins, docs links, script paths, the gitignore
+// guard, the tool and test syntax checks and the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -51,7 +51,8 @@ const README_AGENT_SECTION = [
   'It runs the same loop as the other ezurinho repos:',
   '',
   '1. **Observe**: read the version lines, the package metadata',
-  '   (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,',
+  '   (`package_meta`), the lock metadata (`lock_meta`), the build,',
+  '   `SHA256SUMS.txt`, the README release block,',
   '   the changelog format, the docs links (`docs_links`), the script paths',
   '   (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax',
   '   checks (`tool_checks`), the test syntax checks (`test_checks`), the docs',
@@ -71,7 +72,8 @@ const README_AGENT_SECTION = [
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, fix the package metadata with `fix_package_meta`,',
-  '   rebuild the bundle, refresh checksums, sync the README release block, fix',
+  '   sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh',
+  '   checksums, sync the README release block, fix',
   '   the README truth, fix the agent docs, restore missing ignore patterns with',
   '   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,',
   '   add missing test syntax checks with `add_test_checks`,',
@@ -88,7 +90,9 @@ const README_AGENT_SECTION = [
   '   another action gets a turn before the block, and a win clears the cut.',
   '   A win streak in the same scope adds 5% per win (`winFactor`, capped at',
   '   three wins) so a proven action wins close calls, and a loss clears the',
-  '   boost.',
+  '   boost. Both the cut and the boost fade with the age of the last result in',
+  '   that scope (7 day half-life, `streakAge`), so an old streak stops moving',
+  '   the score.',
   '   Two failures in a row for the same action and scope block it for a',
   '   6 hour cooldown; each failed retry doubles the cooldown up to 24 hours,',
   '   a success clears the block, and a block also clears when its rule',
@@ -492,6 +496,34 @@ function packageMetaProblems(rootDir, pkg) {
   return { bad, licenseOk };
 }
 
+function lockFieldEqual(a, b) {
+  if (!isObj(a) || !isObj(b)) return false;
+  const keysA = Object.keys(a).sort();
+  const keysB = Object.keys(b).sort();
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((key, i) => key === keysB[i] && JSON.stringify(a[key]) === JSON.stringify(b[key]));
+}
+
+function lockMetaProblems(rootDir, pkg) {
+  const raw = readLf(path.join(rootDir, 'package-lock.json'));
+  if (!raw) return { bad: ['package-lock.json is missing'] };
+  let lock;
+  try { lock = JSON.parse(raw); } catch (_) { return { bad: ['package-lock.json is not valid JSON'] }; }
+  if (!isObj(lock)) return { bad: ['package-lock.json is not an object'] };
+  const rootPkg = isObj(lock.packages) && isObj(lock.packages['']) ? lock.packages[''] : null;
+  if (!rootPkg) return { bad: ['package-lock.json has no packages root entry'] };
+  const bad = [];
+  const name = String((pkg && pkg.name) || '');
+  if (name) {
+    if (lock.name !== name) bad.push('lock name is ' + (lock.name || 'missing'));
+    if (rootPkg.name !== name) bad.push('lock root name is ' + (rootPkg.name || 'missing'));
+  }
+  if (pkg && pkg.license !== undefined && rootPkg.license !== pkg.license) bad.push('lock license is ' + (rootPkg.license || 'missing'));
+  if (pkg && pkg.engines !== undefined && !lockFieldEqual(rootPkg.engines, pkg.engines)) bad.push('lock engines do not match package.json');
+  if (pkg && pkg.devDependencies !== undefined && !lockFieldEqual(rootPkg.devDependencies, pkg.devDependencies)) bad.push('lock devDependencies do not match package.json');
+  return { bad };
+}
+
 function researchNoteProblems(rootDir, changelog) {
   const dir = path.join(rootDir, 'docs', 'research');
   const files = exists(dir) ? fs.readdirSync(dir).filter((name) => /^round-.*\.md$/.test(name)).sort() : [];
@@ -795,6 +827,11 @@ function createNodeAgent(rootDir, options) {
     const metaDetail = metaOk
       ? 'package name, private flag, license, author and repository match the repo'
       : meta.bad.slice(0, 3).join('; ');
+    const lockMeta = lockMetaProblems(root, pkg);
+    const lockMetaOk = lockMeta.bad.length === 0;
+    const lockMetaDetail = lockMetaOk
+      ? 'lock name, license, engines and devDependencies match package.json'
+      : lockMeta.bad.slice(0, 3).join('; ');
 
     const scriptPath = path.join(root, 'nitro-wraith.user.js');
     const metaPath = path.join(root, 'nitro-wraith.meta.js');
@@ -886,7 +923,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -1009,6 +1046,7 @@ function createNodeAgent(rootDir, options) {
     const checks = [
       { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
       { name: 'package_meta', ok: metaOk, detail: metaDetail },
+      { name: 'lock_meta', ok: lockMetaOk, detail: lockMetaDetail },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
       { name: 'readme_release', ok: releaseOk, detail: releaseOk ? 'README release block matches CHANGELOG and version' : releaseBad.join('; ') },
@@ -1089,6 +1127,11 @@ function createNodeAgent(rootDir, options) {
           return { kind: 'write_check_report', context: 'package_meta', title: 'write a check report for the package metadata', reason: 'package.json or LICENSE needs a manual fix', base: 0.4, expected: '.agent/check-report.md lists the package metadata problems' };
         }
         return { kind: 'fix_package_meta', context: 'package.json', title: 'fix the package metadata', reason: 'package.json name, private flag, license, author or repository is wrong', base: 0.66, expected: 'package.json matches the repo metadata' };
+      },
+      (obs) => {
+        const item = check(obs, 'lock_meta');
+        if (!item || item.ok) return null;
+        return { kind: 'sync_lock_meta', context: 'package-lock.json', title: 'sync the lock metadata', reason: 'package-lock.json metadata does not match package.json', base: 0.65, expected: 'package-lock.json name, license, engines and devDependencies match package.json' };
       },
       (obs) => {
         const item = check(obs, 'build_fresh');
@@ -1282,6 +1325,42 @@ function createNodeAgent(rootDir, options) {
           detail: notes.length ? 'synced ' + notes.join(', ') + ' to ' + version : 'version lines already match ' + version,
         };
       },
+      sync_lock_meta: () => {
+        const pkgPath = path.join(root, 'package.json');
+        const lockPath = path.join(root, 'package-lock.json');
+        const pkgRaw = readLf(pkgPath);
+        const lockRaw = readLf(lockPath);
+        if (!pkgRaw) return { ok: false, changed: false, detail: 'package.json is missing' };
+        if (!lockRaw) return { ok: false, changed: false, detail: 'package-lock.json is missing' };
+        let pkg;
+        let lock;
+        try { pkg = JSON.parse(pkgRaw); } catch (_) { return { ok: false, changed: false, detail: 'package.json is not valid JSON' }; }
+        try { lock = JSON.parse(lockRaw); } catch (_) { return { ok: false, changed: false, detail: 'package-lock.json is not valid JSON' }; }
+        if (!isObj(pkg) || !isObj(lock)) return { ok: false, changed: false, detail: 'package files are not objects' };
+        const rootPkg = isObj(lock.packages) && isObj(lock.packages['']) ? lock.packages[''] : null;
+        if (!rootPkg) return { ok: false, changed: false, detail: 'package-lock.json has no packages root entry' };
+        const notes = [];
+        if (pkg.name !== undefined && (lock.name !== pkg.name || rootPkg.name !== pkg.name)) {
+          lock.name = pkg.name;
+          rootPkg.name = pkg.name;
+          notes.push('name');
+        }
+        if (pkg.license !== undefined && rootPkg.license !== pkg.license) {
+          rootPkg.license = pkg.license;
+          notes.push('license');
+        }
+        if (pkg.engines !== undefined && !lockFieldEqual(rootPkg.engines, pkg.engines)) {
+          rootPkg.engines = JSON.parse(JSON.stringify(pkg.engines));
+          notes.push('engines');
+        }
+        if (pkg.devDependencies !== undefined && !lockFieldEqual(rootPkg.devDependencies, pkg.devDependencies)) {
+          rootPkg.devDependencies = JSON.parse(JSON.stringify(pkg.devDependencies));
+          notes.push('devDependencies');
+        }
+        if (!notes.length) return { ok: true, changed: false, detail: 'lock metadata is already current' };
+        fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
+        return { ok: true, changed: true, detail: 'lock metadata updated: ' + notes.join(', ') };
+      },
       fix_gitignore: () => {
         const ignorePath = path.join(root, '.gitignore');
         const old = readLf(ignorePath);
@@ -1398,12 +1477,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `create_research_note`, `add_test_files`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }
