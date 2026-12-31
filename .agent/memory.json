@@ -8,16 +8,16 @@
       "last": "2026-12-29T21:27:23.222Z"
     },
     "write_check_report": {
-      "wins": 22,
+      "wins": 24,
       "losses": 0,
-      "tries": 22,
-      "last": "2026-12-31T01:00:50.802Z"
+      "tries": 24,
+      "last": "2026-12-31T02:00:36.146Z"
     },
     "refresh_research_index": {
-      "wins": 9,
+      "wins": 10,
       "losses": 0,
-      "tries": 9,
-      "last": "2026-12-31T00:52:20.649Z"
+      "tries": 10,
+      "last": "2026-12-31T01:59:46.565Z"
     },
     "add_test_files": {
       "wins": 1,
@@ -30,6 +30,12 @@
       "losses": 0,
       "tries": 1,
       "last": "2026-12-31T00:53:25.123Z"
+    },
+    "add_test_checks": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "last": "2026-12-31T01:59:58.129Z"
     }
   },
   "blocked": [],
@@ -303,6 +309,38 @@
       "kind": "write_check_report",
       "context": "repo",
       "score": 0.28110283621498183,
+      "ok": true,
+      "detail": "check report is already current"
+    },
+    {
+      "ts": "2026-12-31T01:59:46.565Z",
+      "kind": "refresh_research_index",
+      "context": "docs/research/INDEX.md",
+      "score": 0.5753382794089358,
+      "ok": true,
+      "detail": "research index refreshed with 15 round notes"
+    },
+    {
+      "ts": "2026-12-31T01:59:58.129Z",
+      "kind": "add_test_checks",
+      "context": "package.json",
+      "score": 0.45675,
+      "ok": true,
+      "detail": "added test syntax checks: 59 files"
+    },
+    {
+      "ts": "2026-12-31T02:00:09.805Z",
+      "kind": "write_check_report",
+      "context": "repo",
+      "score": 0.37749404469339637,
+      "ok": true,
+      "detail": "check report refreshed"
+    },
+    {
+      "ts": "2026-12-31T02:00:36.146Z",
+      "kind": "write_check_report",
+      "context": "repo",
+      "score": 0.32387861107881466,
       "ok": true,
       "detail": "check report is already current"
     }

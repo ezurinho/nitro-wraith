@@ -6,7 +6,7 @@
 // check, memory validity, memory health, research index, research notes,
 // panel map, archive, unit tests, the unit test manifest, CI workflows,
 // workflow action pins, docs links, script paths, the gitignore guard, the
-// tool syntax checks and the check report.
+// tool and test syntax checks and the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -54,8 +54,9 @@ const README_AGENT_SECTION = [
   '   (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,',
   '   the changelog format, the docs links (`docs_links`), the script paths',
   '   (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax',
-  '   checks (`tool_checks`), the docs and the research index, the research',
-  '   notes (`research_notes`), the English check,',
+  '   checks (`tool_checks`), the test syntax checks (`test_checks`), the docs',
+  '   and the research index, the research notes (`research_notes`), the',
+  '   English check,',
   '   the panel map, the archive, the workflow action pins (`workflow_pins`),',
   '   the check report (`check_report`), the memory file, the unit tests and the',
   '   unit test manifest (`test_manifest`). The observation also carries the',
@@ -73,6 +74,7 @@ const README_AGENT_SECTION = [
   '   rebuild the bundle, refresh checksums, sync the README release block, fix',
   '   the README truth, fix the agent docs, restore missing ignore patterns with',
   '   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,',
+  '   add missing test syntax checks with `add_test_checks`,',
   '   remove duplicate script steps with `dedupe_scripts`,',
   '   repair or compact the memory, fix a changelog heading',
   '   with `fix_changelog_heading`, sort the changelog with `sort_changelog`,',
@@ -84,6 +86,9 @@ const README_AGENT_SECTION = [
   '   action rate, resets its failure streak and clears its block. One recent',
   '   failure in the same scope cuts the score by 10% (`streakFactor`) so',
   '   another action gets a turn before the block, and a win clears the cut.',
+  '   A win streak in the same scope adds 5% per win (`winFactor`, capped at',
+  '   three wins) so a proven action wins close calls, and a loss clears the',
+  '   boost.',
   '   Two failures in a row for the same action and scope block it for a',
   '   6 hour cooldown; each failed retry doubles the cooldown up to 24 hours,',
   '   a success clears the block, and a block also clears when its rule',
@@ -565,6 +570,33 @@ function toolCheckProblems(rootDir, pkg) {
   return { files, missing };
 }
 
+function listTestFiles(rootDir) {
+  const out = [];
+  const walk = (dir) => {
+    const full = path.join(rootDir, dir);
+    if (!exists(full)) return;
+    for (const name of fs.readdirSync(full).sort()) {
+      const rel = dir + '/' + name;
+      if (fs.statSync(path.join(rootDir, rel)).isDirectory()) walk(rel);
+      else if (/\.(js|mjs|cjs)$/.test(name)) out.push(rel);
+    }
+  };
+  for (const dir of ['tests/unit', 'tests/live', 'tests/browsers']) walk(dir);
+  return out;
+}
+
+function testCheckProblems(rootDir, pkg) {
+  const files = listTestFiles(rootDir);
+  const check = String((pkg && pkg.scripts && pkg.scripts.check) || '');
+  const checked = new Set();
+  for (const part of check.split(' && ')) {
+    const match = /^node\s+--check\s+(\S+)$/.exec(part.trim());
+    if (match) checked.add(match[1]);
+  }
+  const missing = files.filter((rel) => !checked.has(rel));
+  return { files, missing };
+}
+
 function scriptPathProblems(rootDir, pkg) {
   const scripts = (pkg && pkg.scripts) || {};
   const names = Object.keys(scripts);
@@ -854,7 +886,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -967,6 +999,11 @@ function createNodeAgent(rootDir, options) {
     const toolChecksDetail = toolChecksOk
       ? toolChecks.files.length + ' tool files are syntax-checked by the check script'
       : 'check script does not syntax-check ' + toolChecks.missing.slice(0, 3).join(', ');
+    const testChecks = testCheckProblems(root, pkg);
+    const testChecksOk = testChecks.missing.length === 0;
+    const testChecksDetail = testChecksOk
+      ? testChecks.files.length + ' test files are syntax-checked by the check script'
+      : 'check script does not syntax-check ' + testChecks.missing.slice(0, 3).join(', ');
     const deps = countDeps(root, pkg);
 
     const checks = [
@@ -994,6 +1031,7 @@ function createNodeAgent(rootDir, options) {
       { name: 'script_paths', ok: scriptPathsOk, detail: scriptPathsDetail },
       { name: 'gitignore_guard', ok: ignoreOk, detail: ignoreDetail },
       { name: 'tool_checks', ok: toolChecksOk, detail: toolChecksDetail },
+      { name: 'test_checks', ok: testChecksOk, detail: testChecksDetail },
     ];
 
     const reportSnapshot = { version, timestamp: observedAt, tests, deps, checks };
@@ -1181,6 +1219,11 @@ function createNodeAgent(rootDir, options) {
         return { kind: 'add_tool_checks', context: 'package.json', title: 'add the missing tool syntax checks', reason: 'a tool file is not syntax-checked by the check script', base: 0.64, expected: 'package.json check script runs node --check on every tool file' };
       },
       (obs) => {
+        const item = check(obs, 'test_checks');
+        if (!item || item.ok) return null;
+        return { kind: 'add_test_checks', context: 'package.json', title: 'add the missing test syntax checks', reason: 'a test file is not syntax-checked by the check script', base: 0.63, expected: 'package.json check script runs node --check on every test file' };
+      },
+      (obs) => {
         const item = check(obs, 'check_report');
         const stale = !!(item && !item.ok);
         return {
@@ -1355,12 +1398,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `package_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `fix_package_meta`, `create_research_note`, `add_test_files`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }
@@ -1433,6 +1476,24 @@ function createNodeAgent(rootDir, options) {
         pkg.scripts.check = current + ' && ' + extra;
         fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
         return { ok: true, changed: true, detail: 'added tool syntax checks: ' + problems.missing.join(', ') };
+      },
+      add_test_checks: () => {
+        const pkgPath = path.join(root, 'package.json');
+        const raw = readLf(pkgPath);
+        if (!raw) return { ok: false, changed: false, detail: 'package.json is missing' };
+        let pkg;
+        try { pkg = JSON.parse(raw); } catch (_) { return { ok: false, changed: false, detail: 'package.json is not valid JSON' }; }
+        if (!pkg || typeof pkg !== 'object' || !pkg.scripts || typeof pkg.scripts !== 'object') {
+          return { ok: false, changed: false, detail: 'package.json has no scripts' };
+        }
+        const current = String(pkg.scripts.check || '');
+        if (!current) return { ok: false, changed: false, detail: 'package.json has no check script' };
+        const problems = testCheckProblems(root, pkg);
+        if (!problems.missing.length) return { ok: true, changed: false, detail: 'every test file is syntax-checked by the check script' };
+        const extra = problems.missing.map((rel) => 'node --check ' + rel).join(' && ');
+        pkg.scripts.check = current + ' && ' + extra;
+        fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+        return { ok: true, changed: true, detail: 'added test syntax checks: ' + problems.missing.length + ' file' + (problems.missing.length === 1 ? '' : 's') };
       },
       dedupe_scripts: () => {
         const pkgPath = path.join(root, 'package.json');
