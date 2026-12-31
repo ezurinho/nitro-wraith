@@ -2,18 +2,18 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.68.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.68.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.69.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.69.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.68.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.68.0)** · 2026-12-30
+**[8.69.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.69.0)** · 2026-12-31
 
-- Repo agent learning: streak effects now fade with the age of the last result in the same scope (`streakAge`, 7 day half-life). The failure-streak score cut (`streakFactor`) and the win-streak boost (`winFactor`) keep their full strength right after a result and fade toward no effect as the streak gets old, so a stale failure stops cutting the score and a stale win streak stops lifting it.
-- New check: `lock_meta` checks that `package-lock.json` top-level name, root name, license, engines and devDependencies match `package.json`. New action: `sync_lock_meta` copies those fields from `package.json` into the lock root and keeps the 2-space JSON format.
-- Real run: the check found the lock root missing `license` (`MIT`) from `package.json`; the agent added it with `sync_lock_meta`, refreshed the research index to 16 notes and refreshed the check report (quick tests 30/30), ending at hit rate 100% (44/44) with 0 blocked.
-- Sharper rules: a `lock_meta` failure routes to `sync_lock_meta` (base 0.65); `agent_docs` now also requires `lock_meta` and `sync_lock_meta` in the README Repo agent section.
-- Tests: `tests/unit/agent.test.js` adds checks for the time-aware streak fade, `lock_meta`, `sync_lock_meta` and the new rule routing.
+- Repo agent learning: the exploration bonus for low-confidence kinds now comes back as the kind's last result gets old (`exploreBonus(tries, age)`, 7 day half-life). A kind that was tried many times long ago gets its full exploration bonus again, so old history no longer locks the agent away from retrying it; `scoreCandidate` and `rankCandidates` pass the age of the kind's last result, and `streakAge` with a null context reads any scope.
+- New check: `suites_doc` checks that every npm command in `docs/*.md` exists in `package.json` scripts and that the `docs/SUITES.md` `npm test` row matches the current unit test count and live-test mention. New action: `fix_suites_doc` rewrites the `docs/SUITES.md` `npm test` row with the real unit test count and keeps the live-test mention only when `npm test` runs it.
+- Real run: `docs/SUITES.md` said `npm test` ran 17 unit test files, while `package.json` runs 119; the agent fixed the count with `fix_suites_doc` (119 unit test files, live test mention kept), refreshed the research index to 17 notes and refreshed the check report (quick tests 30/30), ending at hit rate 100% (48/48) with 0 blocked.
+- Sharper rules: a `suites_doc` failure for a stale table routes to `fix_suites_doc` (base 0.62); a doc that names a missing npm script routes to `write_check_report` in the `docs_commands` scope; `agent_docs` now also requires `suites_doc` and `fix_suites_doc` in the README Repo agent section.
+- Tests: `tests/unit/agent.test.js` adds checks for the age-aware exploration bonus, `suites_doc`, `fix_suites_doc` and the new rule routing.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -99,8 +99,8 @@ This repo has one small autonomous agent. It has no LLM and is not a chat bot.
 It runs the same loop as the other ezurinho repos:
 
 1. **Observe**: read the version lines, the package metadata
-   (`package_meta`), the lock metadata (`lock_meta`), the build,
-   `SHA256SUMS.txt`, the README release block,
+   (`package_meta`), the lock metadata (`lock_meta`), the docs suites check (`suites_doc`),
+   the build, `SHA256SUMS.txt`, the README release block,
    the changelog format, the docs links (`docs_links`), the script paths
    (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax
    checks (`tool_checks`), the test syntax checks (`test_checks`), the docs
@@ -115,12 +115,14 @@ It runs the same loop as the other ezurinho repos:
    half-life), both shrunk toward 0.5 by the kind confidence, plus a
    recency-weighted rate for that scope weighted by the scope confidence.
    `explore` is a small bonus (0.1) for low-confidence kinds, so untried
-   actions get a chance.
+   actions get a chance; the bonus also comes back as the kind's last result
+   gets old (7 day half-life), so a stale kind is explored again.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, fix the package metadata with `fix_package_meta`,
    sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh
-   checksums, sync the README release block, fix
+   checksums, sync the README release block, sync the docs suites table with `fix_suites_doc`,
+   fix
    the README truth, fix the agent docs, restore missing ignore patterns with
    `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,
    add missing test syntax checks with `add_test_checks`,

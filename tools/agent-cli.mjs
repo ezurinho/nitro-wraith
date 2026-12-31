@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Repo agent CLI for nitro-wraith. It imports the same pure core that is built
 // into the userscript (src/agent.js) and adds the Node checks and actions:
-// version lines, package metadata, lock metadata, build freshness, checksums,
-// README release block, README truth, release docs, changelog format, agent
-// docs, English check, memory validity, memory health, research index,
-// research notes, panel map, archive, unit tests, the unit test manifest, CI
-// workflows, workflow action pins, docs links, script paths, the gitignore
-// guard, the tool and test syntax checks and the check report.
+// version lines, package metadata, lock metadata, docs suites, build
+// freshness, checksums, README release block, README truth, release docs,
+// changelog format, agent docs, English check, memory validity, memory
+// health, research index, research notes, panel map, archive, unit tests, the
+// unit test manifest, CI workflows, workflow action pins, docs links, script
+// paths, the gitignore guard, the tool and test syntax checks and the check
+// report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -51,8 +52,8 @@ const README_AGENT_SECTION = [
   'It runs the same loop as the other ezurinho repos:',
   '',
   '1. **Observe**: read the version lines, the package metadata',
-  '   (`package_meta`), the lock metadata (`lock_meta`), the build,',
-  '   `SHA256SUMS.txt`, the README release block,',
+  '   (`package_meta`), the lock metadata (`lock_meta`), the docs suites check',
+  '   (`suites_doc`), the build, `SHA256SUMS.txt`, the README release block,',
   '   the changelog format, the docs links (`docs_links`), the script paths',
   '   (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax',
   '   checks (`tool_checks`), the test syntax checks (`test_checks`), the docs',
@@ -68,12 +69,14 @@ const README_AGENT_SECTION = [
   '   half-life), both shrunk toward 0.5 by the kind confidence, plus a',
   '   recency-weighted rate for that scope weighted by the scope confidence.',
   '   `explore` is a small bonus (0.1) for low-confidence kinds, so untried',
-  '   actions get a chance.',
+  '   actions get a chance; the bonus also comes back as the kind\'s last result',
+  '   gets old (7 day half-life), so a stale kind is explored again.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, fix the package metadata with `fix_package_meta`,',
   '   sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh',
-  '   checksums, sync the README release block, fix',
+  '   checksums, sync the README release block, sync the docs suites table with',
+  '   `fix_suites_doc`, fix',
   '   the README truth, fix the agent docs, restore missing ignore patterns with',
   '   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,',
   '   add missing test syntax checks with `add_test_checks`,',
@@ -524,6 +527,55 @@ function lockMetaProblems(rootDir, pkg) {
   return { bad };
 }
 
+function docsNpmCommands(rootDir) {
+  const dir = path.join(rootDir, 'docs');
+  if (!exists(dir)) return { files: [], commands: [] };
+  const files = fs.readdirSync(dir).filter((name) => /\.md$/.test(name)).sort().map((name) => 'docs/' + name);
+  const commands = [];
+  for (const rel of files) {
+    const text = readLf(path.join(rootDir, rel));
+    for (const match of text.matchAll(/\bnpm (?:run\s+)?([a-z0-9][a-z0-9:-]*)/g)) {
+      const name = match[1];
+      if (name === 'ci' || name === 'install' || name === 'run') continue;
+      commands.push({ file: rel, name: name });
+    }
+  }
+  return { files, commands };
+}
+
+function unitTestStepCount(pkg) {
+  return String((pkg && pkg.scripts && pkg.scripts.test) || '').split(' && ')
+    .filter((part) => /^node\s+tests\/unit\/\S+\.test\.js$/.test(part.trim())).length;
+}
+
+function suitesDocProblems(rootDir, pkg) {
+  const suitesRel = 'docs/SUITES.md';
+  const text = readLf(path.join(rootDir, 'docs', 'SUITES.md'));
+  if (!text) return { bad: [suitesRel + ' is missing'], files: 0, commands: 0, unitTests: 0 };
+  const bad = [];
+  const scripts = (pkg && pkg.scripts) || {};
+  const docs = docsNpmCommands(rootDir);
+  const missing = new Set();
+  for (const item of docs.commands) {
+    if (!Object.prototype.hasOwnProperty.call(scripts, item.name)) missing.add(item.name + ' (' + item.file + ')');
+  }
+  for (const item of [...missing].sort()) bad.push('docs name a missing npm script: ' + item);
+  const unitTests = unitTestStepCount(pkg);
+  const countMatch = /(\d+) unit test files/.exec(text);
+  if (unitTests > 0) {
+    if (!countMatch) bad.push(suitesRel + ' does not state the unit test count (' + unitTests + ')');
+    else if (Number(countMatch[1]) !== unitTests) bad.push(suitesRel + ' says ' + countMatch[1] + ' unit test files, package.json test has ' + unitTests);
+  }
+  const testRow = (text.match(/^\|\s*`npm test`\s*\|[^\n]*$/m) || [''])[0];
+  if (testRow) {
+    const hasLive = /tests\/live\//.test(String(scripts.test || ''));
+    const rowLive = /tests\/live\//.test(testRow);
+    if (rowLive && !hasLive) bad.push(suitesRel + ' npm test row names a live test that npm test does not run');
+    if (!rowLive && hasLive) bad.push(suitesRel + ' npm test row does not name the live test that npm test runs');
+  }
+  return { bad, files: docs.files.length, commands: docs.commands.length, unitTests, testRow };
+}
+
 function researchNoteProblems(rootDir, changelog) {
   const dir = path.join(rootDir, 'docs', 'research');
   const files = exists(dir) ? fs.readdirSync(dir).filter((name) => /^round-.*\.md$/.test(name)).sort() : [];
@@ -832,6 +884,11 @@ function createNodeAgent(rootDir, options) {
     const lockMetaDetail = lockMetaOk
       ? 'lock name, license, engines and devDependencies match package.json'
       : lockMeta.bad.slice(0, 3).join('; ');
+    const suites = suitesDocProblems(root, pkg);
+    const suitesOk = suites.bad.length === 0;
+    const suitesDetail = suitesOk
+      ? 'docs/SUITES.md matches package.json test (' + suites.unitTests + ' unit test files) and ' + suites.commands + ' docs npm commands exist'
+      : suites.bad.slice(0, 3).join('; ');
 
     const scriptPath = path.join(root, 'nitro-wraith.user.js');
     const metaPath = path.join(root, 'nitro-wraith.meta.js');
@@ -923,7 +980,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -1047,6 +1104,7 @@ function createNodeAgent(rootDir, options) {
       { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
       { name: 'package_meta', ok: metaOk, detail: metaDetail },
       { name: 'lock_meta', ok: lockMetaOk, detail: lockMetaDetail },
+      { name: 'suites_doc', ok: suitesOk, detail: suitesDetail },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
       { name: 'readme_release', ok: releaseOk, detail: releaseOk ? 'README release block matches CHANGELOG and version' : releaseBad.join('; ') },
@@ -1132,6 +1190,14 @@ function createNodeAgent(rootDir, options) {
         const item = check(obs, 'lock_meta');
         if (!item || item.ok) return null;
         return { kind: 'sync_lock_meta', context: 'package-lock.json', title: 'sync the lock metadata', reason: 'package-lock.json metadata does not match package.json', base: 0.65, expected: 'package-lock.json name, license, engines and devDependencies match package.json' };
+      },
+      (obs) => {
+        const item = check(obs, 'suites_doc');
+        if (!item || item.ok) return null;
+        if (/missing npm script/.test(item.detail)) {
+          return { kind: 'write_check_report', context: 'docs_commands', title: 'write a check report for the docs commands', reason: 'a doc names an npm script that does not exist', base: 0.4, expected: '.agent/check-report.md lists the missing docs commands' };
+        }
+        return { kind: 'fix_suites_doc', context: 'docs/SUITES.md', title: 'sync the docs suites table', reason: 'docs/SUITES.md does not match the package test script', base: 0.62, expected: 'docs/SUITES.md states the current unit test count and test contents' };
       },
       (obs) => {
         const item = check(obs, 'build_fresh');
@@ -1361,6 +1427,25 @@ function createNodeAgent(rootDir, options) {
         fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
         return { ok: true, changed: true, detail: 'lock metadata updated: ' + notes.join(', ') };
       },
+      fix_suites_doc: () => {
+        const suitesPath = path.join(root, 'docs', 'SUITES.md');
+        const old = readLf(suitesPath);
+        if (!old) return { ok: false, changed: false, detail: 'docs/SUITES.md is missing' };
+        let pkg;
+        try { pkg = JSON.parse(readLf(path.join(root, 'package.json'))); } catch (_) { return { ok: false, changed: false, detail: 'package.json is not valid JSON' }; }
+        const unitTests = unitTestStepCount(pkg);
+        if (!unitTests) return { ok: false, changed: false, detail: 'package.json test script has no unit test files' };
+        const row = (old.match(/^\|\s*`npm test`\s*\|[^\n]*$/m) || [''])[0];
+        if (!row) return { ok: false, changed: false, detail: 'docs/SUITES.md has no npm test row' };
+        const cells = row.split('|');
+        if (cells.length < 5) return { ok: false, changed: false, detail: 'docs/SUITES.md npm test row has a bad shape' };
+        const hasLive = /tests\/live\//.test(String((pkg && pkg.scripts && pkg.scripts.test) || ''));
+        cells[2] = ' build check, lint, panel-map and archive checks, ' + unitTests + ' unit test files' + (hasLive ? ', then `tests/live/live.test.js`' : '') + ' ';
+        const next = old.replace(row, cells.join('|'));
+        if (next === old) return { ok: true, changed: false, detail: 'docs/SUITES.md is already current' };
+        fs.writeFileSync(suitesPath, next);
+        return { ok: true, changed: true, detail: 'docs/SUITES.md updated: npm test row (' + unitTests + ' unit test files)' };
+      },
       fix_gitignore: () => {
         const ignorePath = path.join(root, '.gitignore');
         const old = readLf(ignorePath);
@@ -1477,12 +1562,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `create_research_note`, `add_test_files`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `suites_doc`, `fix_suites_doc`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `fix_suites_doc`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }

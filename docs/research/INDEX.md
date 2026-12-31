@@ -4,6 +4,7 @@ Round notes in `docs/research/`, newest first. The repo agent writes this file w
 
 | Version | Note | Title |
 | --- | --- | --- |
+| 8.69.0 | [round-8.69.0.md](round-8.69.0.md) | Round 8.69.0 - repo agent stale-kind exploration and docs suites check |
 | 8.68.0 | [round-8.68.0.md](round-8.68.0.md) | Round 8.68.0 - repo agent time-aware streaks and lock metadata sync |
 | 8.67.0 | [round-8.67.0.md](round-8.67.0.md) | Round 8.67.0 - repo agent win-streak boost and test syntax checks |
 | 8.66.0 | [round-8.66.0.md](round-8.66.0.md) | Round 8.66.0 - repo agent failure-streak score cut and tool syntax checks |

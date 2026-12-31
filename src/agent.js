@@ -12,7 +12,8 @@
   // cooldown that doubles after each failed retry (6h -> 12h -> 24h). A block
   // clears on a win or when its rule stops firing, so resolved problems do not
   // stay blocked. Scores blend those rates plus a small exploration bonus for
-  // low-confidence kinds so untried actions still get a chance. A recent
+  // low-confidence kinds so untried actions still get a chance; the bonus
+  // comes back as the kind's last result gets old (7 day half-life). A recent
   // failure in the same scope cuts the score by 10% per failure (capped at
   // two) so another action gets a turn before the block; a win streak in the
   // same scope adds 5% per win (capped at three wins) so a proven action wins
@@ -338,26 +339,31 @@
     }
 
     // Low-confidence kinds get an optimistic bonus so the agent tries them
-    // before a long history can lock the choice in. It fades as tries grow.
-    function exploreBonus(tries) {
-      return EXPLORE_BONUS * (1 - confidenceFor(count(tries)));
+    // before a long history can lock the choice in. It fades as tries grow and
+    // comes back as the last result gets old (age 0..1), so a stale kind is
+    // explored again.
+    function exploreBonus(tries, age) {
+      const fade = age == null ? 1 : clamp01(age);
+      return EXPLORE_BONUS * (1 - confidenceFor(count(tries)) * fade);
     }
 
-    function scoreCandidate(base, rateValue, tries) {
-      const explore = exploreBonus(tries == null ? 0 : tries);
+    function scoreCandidate(base, rateValue, tries, age) {
+      const explore = exploreBonus(tries == null ? 0 : tries, age);
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue) + explore);
     }
 
-    // How fresh the last result for one kind and scope is: 1 right now, 0.5
-    // after a week, toward 0 for old rows. Without a clock it is 1 so streak
-    // factors do not fade in the old call shape.
+    // How fresh the last result for one kind is: 1 right now, 0.5 after a
+    // week, toward 0 for old rows. With a context it reads that scope only;
+    // without one it reads any scope. Without a clock it is 1 so streak and
+    // exploration factors do not fade in the old call shape.
     function streakAge(history, kind, context, nowMs) {
       if (!Number.isFinite(Number(nowMs))) return 1;
       const list = Array.isArray(history) ? history : [];
-      const scope = String(context == null ? 'repo' : context);
+      const scope = context == null ? null : String(context);
       for (let i = list.length - 1; i >= 0; i -= 1) {
         const row = list[i];
-        if (row.kind !== kind || row.context !== scope) continue;
+        if (row.kind !== kind) continue;
+        if (scope !== null && row.context !== scope) continue;
         return ageWeight(row.ts, nowMs);
       }
       return 1;
@@ -647,7 +653,8 @@
           const blocked = !!blockedEntry(kind, context, mem);
           const wins = winStreak(mem.history, kind, context);
           const age = streakAge(mem.history, kind, context, clockMs);
-          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem)) * streakFactor(streak, blocked, age) * winFactor(wins, age);
+          const kindAge = streakAge(mem.history, kind, null, clockMs);
+          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem), kindAge) * streakFactor(streak, blocked, age) * winFactor(wins, age);
           out.push({
             id: kind + ':' + context,
             kind: kind,
