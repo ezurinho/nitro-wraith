@@ -2,17 +2,19 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.65.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.65.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.66.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.66.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.65.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.65.0)** · 2026-12-30
+**[8.66.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.66.0)** · 2026-12-30
 
-- Repo agent learning: a blocked action now clears its block when its rule stops firing (`pruneBlocked` in `run_cycle`, reported as `pruned_blocked`). A problem fixed another way no longer counts as blocked in the report line and status; a rule that still fires keeps its block.
-- New check: `gitignore_guard` checks that `.gitignore` keeps the 7 required ignore patterns (`node_modules/`, `.release-notes.md`, `.agent/*.tmp`, `coverage/`, `*.log`, `tests/visual/current/`, `tests/visual/diff/`), so build output, logs, temp files and release notes are never committed. New action: `fix_gitignore` appends the missing patterns under a Repo agent guard comment.
-- Sharper rules: a `gitignore_guard` failure routes to `fix_gitignore` (base 0.7); `agent_docs` now also requires `gitignore_guard` and `fix_gitignore` in the README Repo agent section.
-- Tests: `tests/unit/agent.test.js` adds checks for the stale block pruning, `gitignore_guard`, `fix_gitignore` and the new rule routing.
+- Repo agent learning: one recent failure in the same scope now cuts the action score by 10% (`streakFactor`, `STREAK_PENALTY = 0.1`, capped at 2 failures), so another action gets a turn before the 2-failure block; a win clears the streak and the cut, and a blocked action keeps its raw score because the block already skips it.
+- New check: `tool_checks` checks that every `tools/*.js`, `tools/*.mjs` and `tools/*.cjs` file is syntax-checked by `node --check` in the `package.json` `check` script. New action: `add_tool_checks` appends the missing `node --check tools/<file>` steps to the `check` script.
+- Real run: the check found 5 tool files missing from the `check` script (`panel-shot.js`, `readme-truth.js`, `renders.js`, `rgb-proof.js`, `verify-release.js`); the agent added them with `add_tool_checks`, so `npm run check` now syntax-checks every tool file.
+- Sharper rules: a `tool_checks` failure routes to `add_tool_checks` (base 0.64); `agent_docs` now also requires `tool_checks` and `add_tool_checks` in the README Repo agent section.
+- Observation fix: the unit test run retries up to 3 times when Windows returns the busy spawn error `3221225794` (0xC0000142), so a busy PC does not look like a failing test. The real run hit this error once on `check-english.test.js`; the retry keeps the observation honest.
+- Tests: `tests/unit/agent.test.js` adds checks for the failure-streak score cut, `tool_checks`, `add_tool_checks` and the new rule routing.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -100,12 +102,13 @@ It runs the same loop as the other ezurinho repos:
 1. **Observe**: read the version lines, the package metadata
    (`package_meta`), the build, `SHA256SUMS.txt`, the README release block,
    the changelog format, the docs links (`docs_links`), the script paths
-   (`script_paths`), the gitignore guard (`gitignore_guard`), the docs and the
-   research index, the research notes (`research_notes`), the English check,
-   the panel map, the archive, the workflow action pins (`workflow_pins`),
-   the check report (`check_report`), the memory file, the unit tests and the
-   unit test manifest (`test_manifest`). The observation also carries the
-   time spent on each step.
+   (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax
+   checks (`tool_checks`), the docs and the research index, the research notes
+   (`research_notes`), the English check, the panel map, the archive, the
+   workflow action pins (`workflow_pins`), the check report (`check_report`),
+   the memory file, the unit tests and the unit test manifest
+   (`test_manifest`). The observation also carries the time spent on each
+   step.
 2. **Decide**: score the real actions with simple rules. The score is
    `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned
    Laplace rate and a recency-weighted rate that fades by age (7 day
@@ -118,7 +121,8 @@ It runs the same loop as the other ezurinho repos:
    (sync the version lines, fix the package metadata with `fix_package_meta`,
    rebuild the bundle, refresh checksums, sync the README release block, fix
    the README truth, fix the agent docs, restore missing ignore patterns with
-   `fix_gitignore`, remove duplicate script steps with `dedupe_scripts`,
+   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,
+   remove duplicate script steps with `dedupe_scripts`,
    repair or compact the memory, fix a changelog heading
    with `fix_changelog_heading`, sort the changelog with `sort_changelog`,
    refresh the research index, write a missing research note with
@@ -126,11 +130,13 @@ It runs the same loop as the other ezurinho repos:
    `add_test_files`, write the check report). Nothing is destructive and
    nothing is published.
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
-   action rate, resets its failure streak and clears its block. Two failures
-   in a row for the same action and scope block it for a 6 hour cooldown;
-   each failed retry doubles the cooldown up to 24 hours, a success clears
-   the block, and a block also clears when its rule stops firing. `status`
-   shows the rate, recent rate, trend, learned
+   action rate, resets its failure streak and clears its block. One recent
+   failure in the same scope cuts the score by 10% (`streakFactor`) so
+   another action gets a turn before the block, and a win clears the cut.
+   Two failures in a row for the same action and scope block it for a
+   6 hour cooldown; each failed retry doubles the cooldown up to 24 hours, a
+   success clears the block, and a block also clears when its rule
+   stops firing. `status` shows the rate, recent rate, trend, learned
    score rate, confidence, failure streak and win streak for each action
    kind and per-scope confidence.
 

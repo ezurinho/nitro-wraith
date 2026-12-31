@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.65.0
+// @version      8.66.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.65.0';
+  const VERSION = '8.66.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -17668,9 +17668,11 @@ function dayCurveAt(at = Date.now()) {
   // cooldown that doubles after each failed retry (6h -> 12h -> 24h). A block
   // clears on a win or when its rule stops firing, so resolved problems do not
   // stay blocked. Scores blend those rates plus a small exploration bonus for
-  // low-confidence kinds so untried actions still get a chance; status adds
-  // confidence, failure streak, win streak, the kind score rate and a trend
-  // from the recent rate.
+  // low-confidence kinds so untried actions still get a chance, and a recent
+  // failure in the same scope cuts the score by 10% per failure (capped at
+  // two) so another action gets a turn before the block; a win clears the cut.
+  // Status adds confidence, failure streak, win streak, the kind score rate
+  // and a trend from the recent rate.
   // Memory schema version 1:
   // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
   /* global module */
@@ -17688,6 +17690,7 @@ function dayCurveAt(at = Date.now()) {
     const CONFIDENCE_PRIOR = 4;
     const TREND_STEP = 0.05;
     const EXPLORE_BONUS = 0.1;
+    const STREAK_PENALTY = 0.1;
 
     function nowIso() {
       return new Date().toISOString();
@@ -17995,6 +17998,17 @@ function dayCurveAt(at = Date.now()) {
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue) + explore);
     }
 
+    // A recent failure in the same scope cuts the score right away so another
+    // action gets a turn before the block kicks in. The cut grows with the
+    // failure streak up to the block point; a blocked action keeps its raw
+    // score because the block already skips it.
+    function streakFactor(streak, blocked) {
+      if (blocked) return 1;
+      const failures = count(streak);
+      if (!failures) return 1;
+      return Math.pow(1 - STREAK_PENALTY, Math.min(failures, BLOCK_AFTER));
+    }
+
     function blockedEntry(kind, context, memory) {
       const mem = memory || emptyMemory();
       for (let i = 0; i < (mem.blocked || []).length; i += 1) {
@@ -18249,6 +18263,9 @@ function dayCurveAt(at = Date.now()) {
           const kind = String(item.kind);
           const context = String(item.context == null ? 'repo' : item.context);
           const base = clamp01(item.base);
+          const streak = failureStreak(mem.history, kind, context);
+          const blocked = !!blockedEntry(kind, context, mem);
+          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem)) * streakFactor(streak, blocked);
           out.push({
             id: kind + ':' + context,
             kind: kind,
@@ -18256,7 +18273,7 @@ function dayCurveAt(at = Date.now()) {
             title: String(item.title || kind),
             reason: String(item.reason || ''),
             base: base,
-            score: scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem)),
+            score: score,
             expected: String(item.expected || ''),
           });
         }
@@ -18423,6 +18440,7 @@ function dayCurveAt(at = Date.now()) {
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       TREND_STEP: TREND_STEP,
       EXPLORE_BONUS: EXPLORE_BONUS,
+      STREAK_PENALTY: STREAK_PENALTY,
       emptyMemory: emptyMemory,
       sanitizeMemory: sanitizeMemory,
       validateMemory: validateMemory,
@@ -18438,6 +18456,7 @@ function dayCurveAt(at = Date.now()) {
       kindScoreRate: kindScoreRate,
       trendOf: trendOf,
       exploreBonus: exploreBonus,
+      streakFactor: streakFactor,
       learnedRate: learnedRate,
       confidenceFor: confidenceFor,
       confidenceLabel: confidenceLabel,

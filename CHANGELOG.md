@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.66.0 — 2026-12-30
+
+- Repo agent learning: one recent failure in the same scope now cuts the action score by 10% (`streakFactor`, `STREAK_PENALTY = 0.1`, capped at 2 failures), so another action gets a turn before the 2-failure block; a win clears the streak and the cut, and a blocked action keeps its raw score because the block already skips it.
+- New check: `tool_checks` checks that every `tools/*.js`, `tools/*.mjs` and `tools/*.cjs` file is syntax-checked by `node --check` in the `package.json` `check` script. New action: `add_tool_checks` appends the missing `node --check tools/<file>` steps to the `check` script.
+- Real run: the check found 5 tool files missing from the `check` script (`panel-shot.js`, `readme-truth.js`, `renders.js`, `rgb-proof.js`, `verify-release.js`); the agent added them with `add_tool_checks`, so `npm run check` now syntax-checks every tool file.
+- Sharper rules: a `tool_checks` failure routes to `add_tool_checks` (base 0.64); `agent_docs` now also requires `tool_checks` and `add_tool_checks` in the README Repo agent section.
+- Observation fix: the unit test run retries up to 3 times when Windows returns the busy spawn error `3221225794` (0xC0000142), so a busy PC does not look like a failing test. The real run hit this error once on `check-english.test.js`; the retry keeps the observation honest.
+- Tests: `tests/unit/agent.test.js` adds checks for the failure-streak score cut, `tool_checks`, `add_tool_checks` and the new rule routing.
+
 ## 8.65.0 — 2026-12-30
 
 - Repo agent learning: a blocked action now clears its block when its rule stops firing (`pruneBlocked` in `run_cycle`, reported as `pruned_blocked`). A problem fixed another way no longer counts as blocked in the report line and status; a rule that still fires keeps its block.
