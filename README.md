@@ -2,18 +2,22 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.69.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.69.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.70.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.70.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.69.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.69.0)** · 2026-12-31
+**[8.70.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.70.0)** · 2027-01-01
 
-- Repo agent learning: the exploration bonus for low-confidence kinds now comes back as the kind's last result gets old (`exploreBonus(tries, age)`, 7 day half-life). A kind that was tried many times long ago gets its full exploration bonus again, so old history no longer locks the agent away from retrying it; `scoreCandidate` and `rankCandidates` pass the age of the kind's last result, and `streakAge` with a null context reads any scope.
-- New check: `suites_doc` checks that every npm command in `docs/*.md` exists in `package.json` scripts and that the `docs/SUITES.md` `npm test` row matches the current unit test count and live-test mention. New action: `fix_suites_doc` rewrites the `docs/SUITES.md` `npm test` row with the real unit test count and keeps the live-test mention only when `npm test` runs it.
-- Real run: `docs/SUITES.md` said `npm test` ran 17 unit test files, while `package.json` runs 119; the agent fixed the count with `fix_suites_doc` (119 unit test files, live test mention kept), refreshed the research index to 17 notes and refreshed the check report (quick tests 30/30), ending at hit rate 100% (48/48) with 0 blocked.
-- Sharper rules: a `suites_doc` failure for a stale table routes to `fix_suites_doc` (base 0.62); a doc that names a missing npm script routes to `write_check_report` in the `docs_commands` scope; `agent_docs` now also requires `suites_doc` and `fix_suites_doc` in the README Repo agent section.
-- Tests: `tests/unit/agent.test.js` adds checks for the age-aware exploration bonus, `suites_doc`, `fix_suites_doc` and the new rule routing.
+- Pit Wall UI redesign: new visual identity for the race panel and the garage — deep ink navy (`#07121b`), warm chalk ink (`#f4efe2`), signal orange (`#ff6b35`), slanted orange number plate, uppercase Bahnschrift wordmark, Cascadia Mono data, horizontal tab bar with visible labels, timing-board hero with an SVG accuracy ring, chamfered one-click presets, flat 2 px cards and a neutral `NITRO WRAITH · MIT` footer. Paper becomes a warm sand pit board with burnt orange. `DESIGN.md` and `README.md` describe the new system; `tests/unit/pit-wall.test.js` pins it.
+- One-click presets: `src/29-presets.js` builds `Warm-up`, `Daily`, `Ranked`, `Marathon` and `Low-end` from a feature manifest that maps to the real setters, limit steps and switches. The active preset is saved in `autoTyperPreset`, exported in the config snapshot, shown in the header row, at the top of Tune and in the garage, and changing any value shows Custom. `tests/unit/presets.test.js` fails when a preset names a missing feature or a value the real control cannot hold.
+- Repo for everyone: removed the personal footer and startup line, added a four-step first-run card, waiting-banner setup copy, neutral README setup steps and `tests/unit/repo-for-everyone.test.js` so no personal name, handle or account value can return to the shipped UI or setup docs. Public repository URLs and package metadata stay as distribution identity.
+- Repo agent learning: a known action kind that has never run in a scope gets a small scope novelty bonus (`scopeExploreBonus`, `CONTEXT_EXPLORE_BONUS = 0.06`), so it gets one real try in a new scope before the kind history locks the choice; untried kinds keep the single `exploreBonus`.
+- New check: `theme_tokens` compares the race panel and garage theme token blocks (five themed palettes and the Carbon base, allowing the garage's lifted `--dim` and panel-only tokens). New action: `sync_theme_tokens` copies drifted panel tokens into the garage sheet.
+- Sharper rules: a `theme_tokens` failure routes to `sync_theme_tokens` (base 0.64); `agent_docs` and `fix_agent_docs` now also require `theme_tokens`, `sync_theme_tokens` and `scopeExploreBonus` in the README Repo agent section.
+- Renders and docs: fresh Pit Wall captures in `docs/renders` (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390), refreshed `docs/screenshots`, rebuilt `assets/hero.png`, `assets/panel-preview.png` and `assets/themes.png`, a README Screenshots section and refreshed `tests/visual/baselines`.
+- Real run: the agent refreshed the check report for 8.70.0; all 29 observation checks pass (quick tests skipped), `theme_tokens` reports panel and garage tokens match for 5 themes and the carbon base, and the line ends at hit rate 100% (50/50) with 0 blocked.
+- Tests: new `tests/unit/presets.test.js` (6/6), `tests/unit/pit-wall.test.js` (7/7) and `tests/unit/repo-for-everyone.test.js` (4/4); `tests/unit/agent.test.js` adds checks for the scope novelty bonus, `theme_tokens`, `sync_theme_tokens` and the new rule routing (66/66); all 122 unit test files pass.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -22,9 +26,35 @@ A Tampermonkey userscript that opens Nitro Type races and types at a pace taken 
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [nitro-wraith.user.js](https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js) and confirm the install.
-3. Open Nitro Type and sign in. The panel is a 356 px card on the right. It starts in Simple mode; click Simple in the header to open Advanced.
+3. Open Nitro Type and sign in with your own account. The panel is a 356 px card on the right. It starts in Simple mode; click Simple in the header to open Advanced.
+4. Pick a preset in the preset row (`Warm-up`, `Daily`, `Ranked`, `Marathon` or `Low-end`) or leave the safe defaults. Calibration reads your own account average and top speed.
 
 The release carries `nitro-wraith.user.js`, `nitro-wraith.meta.js` and `SHA256SUMS.txt`. There is no `.exe`. Check the files against `SHA256SUMS.txt` before you install them.
+
+## First run
+
+Nothing in this repo is tied to one person or one account. The script starts with neutral defaults and reads your own Nitro Type profile after you sign in.
+
+1. Install the userscript in Tampermonkey and open Nitro Type.
+2. Sign in to your account. The first read sets the account average, top speed and target.
+3. Pick a preset. One click sets pace, session limits, daily goal, nitro, breaks, alerts and motion, and saves every value.
+4. Press Start and leave the tab open. Pause and Stop are always in the footer. Nothing personal is stored in the script: settings live in your browser localStorage only.
+
+## Screenshots
+
+Fresh pictures from the test page (`npm run renders`, 2027-01-01):
+
+![Pit Wall page at 1920x1080](docs/screenshots/site-1920x1080.png)
+
+![Pit Wall panel at 1440x900](docs/screenshots/panel-target-run-1440x900.png)
+
+![Pit Wall narrow page at 360x800](docs/screenshots/site-360x800.png)
+
+![Pit Wall garage at 1920x1080](docs/screenshots/garage-real-1920x1080.png)
+
+![Six Pit Wall themes](assets/themes.png)
+
+More files are in `docs/screenshots/`. `npm run renders` writes the full set (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390) into `docs/renders/`.
 
 ## Auto-update
 
@@ -34,10 +64,14 @@ The header also has `@updateURL` and `@downloadURL`, so Tampermonkey can update 
 
 ## Use
 
-Press Start and leave the tab open. Simple mode shows the context banner, the pace chip, the setup strip only when something needs attention, live WPM and accuracy, today and streak, best race, target, race number, the progress bar and Pause / Stop. Click Simple in the header for Advanced: the rail, every card, the Copy tool and the full settings. With auto-install on, a newer build shows a 12 second countdown that only runs when no race is typing; the file is checked against its SHA-256 first. The Mystery Box and daily challenges are claimed for you. The footer says `made by ezur`, and the panel fits at 360 px.
+Press Start and leave the tab open. Simple mode shows the context banner, the pace chip, the setup strip only when something needs attention, live WPM and accuracy, today and streak, best race, target, race number, the progress bar and Pause / Stop. Click Simple in the header for Advanced: the horizontal tab bar (`Live`, `Tune`, `Log`, `Info`), every card, the Copy tool and the full settings. With auto-install on, a newer build shows a 12 second countdown that only runs when no race is typing; the file is checked against its SHA-256 first. The Mystery Box and daily challenges are claimed for you. The footer says `NITRO WRAITH · MIT`, and the panel fits at 360 px.
+
+The UI is **Pit Wall**, a race-control board: deep ink navy, warm chalk ink, signal orange, a slanted number plate, uppercase wordmark, a timing-board hero with an accuracy ring and flat chamfered controls. The presets row (`Warm-up`, `Daily`, `Ranked`, `Marathon`, `Low-end`) is one click and saved in `autoTyperPreset`; `Warm-up` keeps a soft pace and calm motion, `Low-end` also turns nitro and breaks off for light CPU use.
 
 ## Features
 
+- Pit Wall visual identity: deep ink navy and signal orange, slanted number plate, uppercase Bahnschrift wordmark, Cascadia Mono data, horizontal tab bar with visible labels, timing-board hero with an SVG accuracy ring, chamfered preset plates and a neutral `NITRO WRAITH · MIT` footer. Flat design only: no gradient, no shadow. See [DESIGN.md](DESIGN.md).
+- One-click presets: `Warm-up`, `Daily`, `Ranked`, `Marathon` and `Low-end` are generated from the same feature list as TUNE (`src/29-presets.js`), validated against the real setters and limit steps, and saved in `autoTyperPreset`. Each preset sets pace, session races/time/XP, daily goal, stop at goal, daily races/minutes, auto nitro, nitro strategy, challenges, alerts, breaks and motion in one click. The active preset is solid orange; changing any value shows Custom. Presets are in the panel header row, at the top of Tune and in the garage, and cross-window prefs sync keeps both panels in step.
 - Simple and Advanced modes: Simple shows the context banner with its state pill, the pace chip, the setup strip only when a check fails, WPM, accuracy, today, streak, best, target, race, the progress bar and Pause / Stop. Advanced opens the rail, every card and the Copy tool. The garage panel has the same toggle and shares the saved choice, and the social view stays read-only.
 - Verified auto-update: the latest GitHub release is checked every 5 minutes; the tag-pinned userscript must match its SHA-256 and version before the installer opens, and a bad file is refused.
 - Pace taken from the account average and top, with a hard cap.
@@ -78,7 +112,7 @@ Press Start and leave the tab open. Simple mode shows the context banner, the pa
 - In-game DQ card: the "Disqualified! You are already in a game." card is recognized as a DQ modal and leaves through the garage instead of waiting for the watchdog.
 - Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.
 - Desktop alerts cover a session closed by a limit or the daily budget, a completed daily challenge, DQ, site blocks, the AFK guard, a CAPTCHA, a sign-in that needs you, a banned account, a stalled queue and a stuck page.
-- Carbon skin by default: dark, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
+- Pit Wall Carbon skin by default: deep ink navy, signal orange, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
 - Panel layout: the header keeps the status mark, the today stats stack label over value, the Live card shows a progress line, a live dot and a state color while racing, TUNE section heads stay on top, LOG groups its cards under short headings, and every copy button says `copied` for a moment. Narrow screens stack the race counts in two columns and keep the big numbers whole.
 
 ## Run from source
@@ -96,7 +130,7 @@ npm run check
 ## Repo agent
 
 This repo has one small autonomous agent. It has no LLM and is not a chat bot.
-It runs the same loop as the other ezurinho repos:
+It runs the same loop as the other repos in this project:
 
 1. **Observe**: read the version lines, the package metadata
    (`package_meta`), the lock metadata (`lock_meta`), the docs suites check (`suites_doc`),
@@ -108,7 +142,8 @@ It runs the same loop as the other ezurinho repos:
    check, the panel map, the archive, the workflow action pins
    (`workflow_pins`), the check report (`check_report`), the memory file, the
    unit tests and the unit test manifest (`test_manifest`). The observation
-   also carries the time spent on each step.
+   also carries the time spent on each step. It also checks the panel and
+   garage theme tokens (`theme_tokens`).
 2. **Decide**: score the real actions with simple rules. The score is
    `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned
    Laplace rate and a recency-weighted rate that fades by age (7 day
@@ -116,7 +151,10 @@ It runs the same loop as the other ezurinho repos:
    recency-weighted rate for that scope weighted by the scope confidence.
    `explore` is a small bonus (0.1) for low-confidence kinds, so untried
    actions get a chance; the bonus also comes back as the kind's last result
-   gets old (7 day half-life), so a stale kind is explored again.
+   gets old (7 day half-life), so a stale kind is explored again. A known
+   kind that has never run in a scope gets a small novelty bonus
+   (`scopeExploreBonus`), so it gets one real try there before the kind
+   history locks the choice.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, fix the package metadata with `fix_package_meta`,
@@ -132,7 +170,8 @@ It runs the same loop as the other ezurinho repos:
    refresh the research index, write a missing research note with
    `create_research_note`, add missing unit test files with
    `add_test_files`, write the check report). Nothing is destructive and
-   nothing is published.
+   nothing is published. It also syncs the panel and garage theme tokens with
+   `sync_theme_tokens`.
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
    action rate, resets its failure streak and clears its block. One recent
    failure in the same scope cuts the score by 10% (`streakFactor`) so

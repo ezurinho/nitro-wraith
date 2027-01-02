@@ -25,6 +25,7 @@ const MODULES = [
   '10-config.js',
   '20-utils.js',
   '24-pace.js',
+  '29-presets.js',
   '30-profile.js',
   '32-history.js',
   '33-history-csv.js',

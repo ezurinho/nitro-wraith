@@ -15,7 +15,7 @@
       <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon" data-setup="warn" data-ui="simple">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 8.5 10.4 24 16 13.5 21.6 24 27 8.5" stroke-width="3.4"/></svg>
             <i class="dot"></i>
           </span>
           <span class="brand">
@@ -34,6 +34,7 @@
           <span class="mode" role="status" aria-live="polite" title="Always AUTO: the bot starts by itself. Stop stops it; it comes back on the next garage visit.">AUTO</span>
           <span class="cap" data-field="cap" title="Hard ceiling: no race is ever allowed above this WPM">≤ 120 wpm</span>
         </div>
+        <div class="presets" data-field="presets" role="group" aria-label="One-click presets">${presetButtonsHtml()}</div>
         <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel, box and history. The score and the first failed fact show here.">
           <i class="setup-dot" aria-hidden="true"></i>
           <span class="setup-word">setup</span>
@@ -46,7 +47,7 @@
           </span>
           <span class="context-copy">
             <b data-field="contextTitle">Ready when you are</b>
-            <span data-field="contextDetail">The queue is waiting for the next race.</span>
+            <span data-field="contextDetail">Sign in to Nitro Type, pick a preset, press Start.</span>
           </span>
           <i class="context-pill" data-field="contextPill">AUTO</i>
         </div>
@@ -88,7 +89,10 @@
                   <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
                   <div class="hg hg-target"><b data-field="heroTarget">—</b><span>target</span></div>
                   <div class="hg hg-band"><b data-field="heroBand">—</b><span>band</span></div>
-                  <div class="hg hg-acc"><b data-field="heroAcc">—</b><span>accuracy</span></div>
+                  <div class="hg hg-acc">
+                    <svg class="acc-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="acc-ring-track" cx="22" cy="22" r="18"></circle><circle class="acc-ring-fill" data-field="accRing" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 22 22)"></circle></svg>
+                    <b data-field="heroAcc">—</b><span>accuracy</span>
+                  </div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
@@ -319,6 +323,11 @@
                 <span class="tune-count" data-field="tuneCount" aria-live="polite">settings</span>
               </div>
               <div class="tune-empty" data-field="tuneEmpty" role="status" hidden></div>
+              <div class="card preset-card" data-field="presetCard">
+                <div class="card-h"><span class="card-t">Presets</span><span class="card-s">one click · saved</span></div>
+                <div class="presets presets-tune" role="group" aria-label="One-click presets">${presetButtonsHtml()}</div>
+                <div class="cfg-note">One click sets pace, limits, daily goal, nitro, breaks, alerts and motion. Tune any value below; the preset shows Custom when a value differs.</div>
+              </div>
               <div class="tune-sec" role="group" aria-labelledby="tune-health-label" data-open="true" data-default-open="true">
                 <button type="button" class="tune-sec-h" data-tune-disclosure aria-expanded="true" aria-controls="tune-health-body">
                   <span id="tune-health-label">Health</span><b>account · AFK · update</b><i aria-hidden="true">⌄</i>
@@ -781,6 +790,15 @@
                 </div>
                 <div class="cfg-note">The latest GitHub release is checked every 5 minutes, when you return to the tab and when the connection comes back. A newer build must match its SHA-256 checksum before the installer opens; a bad or missing checksum stops the update and keeps this copy. With auto-update on, it installs after a 12 s countdown that only runs while no race is typing; Tampermonkey still asks before replacing the script.</div>
               </div>
+              <div class="card setup-card">
+                <div class="card-h"><span class="card-t">First run</span><span class="card-s">4 short steps</span></div>
+                <ol class="setup-steps">
+                  <li><b>Install</b><span>Add the userscript in Tampermonkey, then open Nitro Type.</span></li>
+                  <li><b>Sign in</b><span>Log in to your own account. Calibration reads your average and top speed.</span></li>
+                  <li><b>Pick a preset</b><span>Warm-up, Daily, Ranked, Marathon or Low-end. One click sets the safe defaults.</span></li>
+                  <li><b>Press Start</b><span>Leave the tab open. Pause and Stop are always there. Nothing personal is stored in the script.</span></li>
+                </ol>
+              </div>
               <div class="card">
                 <div class="card-h"><span class="card-t">About</span><span class="card-s" data-field="aboutVer">v${VERSION}</span></div>
                 <p class="about">Human-paced racer for one account: calibrated typing inside the account's own envelope, human breaks, a queue that recovers the garage, reloads, CAPTCHAs and re-logins, and a guard that stops everything on an impossible reading. <b>There is no fast mode.</b></p>
@@ -834,7 +852,7 @@
             <span data-field="footCap">cap 120</span>
             <span class="hint" data-field="footHint">Alt+S stop</span>
           </div>
-          <div class="made">made by ezur</div>
+          <div class="made"><span class="checker" aria-hidden="true"><svg viewBox="0 0 32 8" width="32" height="8"><path d="M0 0h4v4H0zM8 0h4v4H8zM16 0h4v4h-4zM24 0h4v4h-4zM4 4h4v4H4zM12 4h4v4h-4zM20 4h4v4h-4zM28 4h4v4h-4z" fill="currentColor"/></svg></span>NITRO WRAITH · MIT</div>
         </div>
         <div class="actions">
           <button class="toggle" type="button">Pause</button>

@@ -10,6 +10,7 @@
       version: 2,
       prefsSchema: PREFS_SCHEMA,
       paceProfile,
+      preset: presetCurrentId(),
       visuals: { ...visualPrefs },
       raceLimit: session.raceLimit,
       xpLimit: session.xpLimit,
@@ -549,6 +550,7 @@
 
     paintPace();
     paintTheme();
+    paintPresets();
     paintUpdateHealth();
     paintNitroPreview();
   }

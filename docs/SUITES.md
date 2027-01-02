@@ -5,7 +5,7 @@ because they need a browser, a baseline or a real account.
 
 | Command | What it runs | Where |
 | --- | --- | --- |
-| `npm test` | build check, lint, panel-map and archive checks, 119 unit test files, then `tests/live/live.test.js` | `check.yml`, every push |
+| `npm test` | build check, lint, panel-map and archive checks, 122 unit test files, then `tests/live/live.test.js` | `check.yml`, every push |
 | `npm run test:coverage` | the same suite under the 60/57/43 coverage floor | `check.yml`, after the static checks |
 | `npm run test:live` | the CDP harness against a real Chrome and the live site | `check.yml`, after the coverage floor |
 | `npm run test:browsers` | the same bundle in Firefox and WebKit, in the Playwright image | `check.yml` `browsers` job |

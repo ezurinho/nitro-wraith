@@ -775,6 +775,10 @@
       goalStopWrite(data.goalStop);
       done.push(`stop at goal ${data.goalStop ? 'on' : 'off'}`);
     }
+    if (typeof data.preset === 'string' && PRESETS[data.preset] && data.preset === presetCurrentId()) {
+      disk.set(KEYS.preset, data.preset);
+      done.push(`preset ${PRESETS[data.preset].name}`);
+    }
 
     if (data.activeHours && typeof data.activeHours === 'object') {
       const hours = data.activeHours;

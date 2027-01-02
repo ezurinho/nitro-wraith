@@ -737,6 +737,10 @@
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
     setText(panel.refs.heroBand, band);
     setText(panel.refs.heroAcc, acc);
+    if (panel.refs.accRing) {
+      const pct = Math.max(0, Math.min(100, parseFloat(acc) || 0));
+      panel.refs.accRing.style.strokeDasharray = `${pct} 100`;
+    }
     const daily = dailyRacesNow();
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));

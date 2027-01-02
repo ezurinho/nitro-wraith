@@ -172,7 +172,12 @@
       const hasFarm = typeof saved.backgroundFarm === 'boolean';
       const hasKeepAlive = typeof saved.keepAlive === 'boolean';
       const hasPauses = typeof saved.humanPauses === 'boolean';
-      if (!hasFarm && !hasKeepAlive && !hasPauses) return;
+      const hasPresetFields = typeof saved.useNitro === 'boolean'
+        || typeof saved.nitroStrategy === 'string'
+        || typeof saved.breaks === 'boolean'
+        || typeof saved.challenges === 'boolean'
+        || typeof saved.notifications === 'boolean';
+      if (!hasFarm && !hasKeepAlive && !hasPauses && !hasPresetFields) return;
 
       let changed = false;
       if (hasFarm) {
@@ -206,9 +211,33 @@
             : 'Natural pauses: off, flat cadence (other panel).');
         }
       }
+      if (typeof saved.useNitro === 'boolean' && (CONFIG.useNitro !== false) !== saved.useNitro) {
+        CONFIG.useNitro = saved.useNitro;
+        changed = true;
+      }
+      if (typeof saved.nitroStrategy === 'string'
+        && normalizeNitroStrategy(CONFIG.nitroStrategy) !== normalizeNitroStrategy(saved.nitroStrategy)) {
+        CONFIG.nitroStrategy = normalizeNitroStrategy(saved.nitroStrategy);
+        changed = true;
+      }
+      if (typeof saved.breaks === 'boolean' && (CONFIG.breaks.enabled !== false) !== saved.breaks) {
+        CONFIG.breaks.enabled = saved.breaks;
+        changed = true;
+      }
+      if (typeof saved.challenges === 'boolean' && (CONFIG.challenges.enabled !== false) !== saved.challenges) {
+        CONFIG.challenges.enabled = saved.challenges;
+        changed = true;
+      }
+      if (typeof saved.notifications === 'boolean'
+        && (CONFIG.notifications.enabled === true) !== saved.notifications) {
+        CONFIG.notifications.enabled = saved.notifications;
+        changed = true;
+      }
       if (!changed) return;
+      if (!hasFarm && !hasKeepAlive && !hasPauses) log('Preset settings updated (other panel).');
       syncKeepAlive();
       if (typeof paintConfig === 'function') paintConfig();
+      if (typeof paintPresets === 'function') paintPresets();
       if (panel.refs) updatePanel();
     });
   } catch { /* blocked storage */ }

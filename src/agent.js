@@ -17,7 +17,9 @@
   // failure in the same scope cuts the score by 10% per failure (capped at
   // two) so another action gets a turn before the block; a win streak in the
   // same scope adds 5% per win (capped at three wins) so a proven action wins
-  // close calls, and a loss clears the boost. Both streak effects fade with
+  // close calls, and a loss clears the boost. A known kind that has never run
+  // in a scope gets a small scope novelty bonus (scopeExploreBonus), so it gets
+  // one real try there before the kind history locks the choice. Both streak effects fade with
   // the age of the last result in that scope (7 day half-life, streakAge), so
   // an old failure stops cutting and an old win streak stops lifting. Status
   // adds confidence, failure streak, win streak, the kind score rate and a
@@ -39,6 +41,7 @@
     const CONFIDENCE_PRIOR = 4;
     const TREND_STEP = 0.05;
     const EXPLORE_BONUS = 0.1;
+    const CONTEXT_EXPLORE_BONUS = 0.06;
     const STREAK_PENALTY = 0.1;
     const WIN_STREAK_BONUS = 0.05;
     const WIN_STREAK_CAP = 3;
@@ -347,8 +350,18 @@
       return EXPLORE_BONUS * (1 - confidenceFor(count(tries)) * fade);
     }
 
-    function scoreCandidate(base, rateValue, tries, age) {
-      const explore = exploreBonus(tries == null ? 0 : tries, age);
+    // A known kind that has never run in this scope gets a small novelty bonus
+    // so it gets one real try there before the kind history locks the choice.
+    // Untried kinds already get exploreBonus, so they do not get two bonuses.
+    function scopeExploreBonus(kindTriesValue, contextTriesValue) {
+      const kt = count(kindTriesValue);
+      const ct = count(contextTriesValue);
+      if (!kt || ct > 0) return 0;
+      return CONTEXT_EXPLORE_BONUS * confidenceFor(kt);
+    }
+
+    function scoreCandidate(base, rateValue, tries, age, scopeExplore) {
+      const explore = exploreBonus(tries == null ? 0 : tries, age) + Math.max(0, Number(scopeExplore) || 0);
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue) + explore);
     }
 
@@ -654,7 +667,9 @@
           const wins = winStreak(mem.history, kind, context);
           const age = streakAge(mem.history, kind, context, clockMs);
           const kindAge = streakAge(mem.history, kind, null, clockMs);
-          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem), kindAge) * streakFactor(streak, blocked, age) * winFactor(wins, age);
+          const kindTryCount = kindTries(kind, mem);
+          const scopeExplore = scopeExploreBonus(kindTryCount, contextTries(kind, context, mem));
+          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTryCount, kindAge, scopeExplore) * streakFactor(streak, blocked, age) * winFactor(wins, age);
           out.push({
             id: kind + ':' + context,
             kind: kind,
@@ -829,6 +844,7 @@
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       TREND_STEP: TREND_STEP,
       EXPLORE_BONUS: EXPLORE_BONUS,
+      CONTEXT_EXPLORE_BONUS: CONTEXT_EXPLORE_BONUS,
       STREAK_PENALTY: STREAK_PENALTY,
       WIN_STREAK_BONUS: WIN_STREAK_BONUS,
       WIN_STREAK_CAP: WIN_STREAK_CAP,
@@ -847,6 +863,7 @@
       kindScoreRate: kindScoreRate,
       trendOf: trendOf,
       exploreBonus: exploreBonus,
+      scopeExploreBonus: scopeExploreBonus,
       streakAge: streakAge,
       streakFactor: streakFactor,
       winFactor: winFactor,

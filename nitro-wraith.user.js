@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.69.0
+// @version      8.70.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.69.0';
+  const VERSION = '8.70.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -2096,6 +2096,7 @@ All of this only aims at believable statistics. It is your call and your risk.
     trim: 'autoTyperTrim',
     sfx: 'autoTyperSfx',
     paceProfile: 'autoTyperPaceProfile',
+    preset: 'autoTyperPreset',
     prefs: 'autoTyperPrefs',
   };
 
@@ -4224,6 +4225,335 @@ All of this only aims at believable statistics. It is your call and your risk.
     const current = String(account || '').trim().toLowerCase();
     if (!current) return !saved;
     return Boolean(saved) && saved === current;
+  }
+  /* ==========================================================================
+   * 2c. ONE-CLICK PRESETS
+   * ========================================================================== */
+  // Presets are built from the same feature list the TUNE view edits. Each
+  // feature names how to read its live value, how to apply a new one and which
+  // values are valid. A preset that names a missing feature, or a value the
+  // real control cannot reach, fails presetProblems() before it touches state.
+  const PRESET_ORDER = ['warmup', 'daily', 'ranked', 'marathon', 'lowend'];
+  const PRESET_GOAL_STEPS = [0, 5, 10, 15, 20, 25];
+  const PRESET_FEATURES = {
+    pace: {
+      label: 'Pace',
+      values: () => PACE_ORDER,
+      read: () => paceProfile,
+      apply: (value) => { setPaceProfile(value); },
+    },
+    raceLimit: {
+      label: 'Session races',
+      values: () => LIMIT_STEPS,
+      read: () => session.raceLimit,
+      apply: (value) => { setRaceLimit(value); },
+    },
+    timeLimit: {
+      label: 'Session time',
+      values: () => TIME_LIMIT_STEPS,
+      read: () => session.timeLimit,
+      apply: (value) => { setTimeLimit(value); },
+    },
+    xpLimit: {
+      label: 'Session XP',
+      values: () => XP_LIMIT_STEPS,
+      read: () => session.xpLimit,
+      apply: (value) => { setXpLimit(value); },
+    },
+    dailyGoal: {
+      label: 'Daily goal',
+      values: () => PRESET_GOAL_STEPS,
+      read: () => goalValue(),
+      apply: (value) => { goalWrite(value); },
+    },
+    goalStop: {
+      label: 'Stop at goal',
+      values: () => [false, true],
+      read: () => goalStopValue(),
+      apply: (value) => { goalStopWrite(value); },
+    },
+    dailyRaceLimit: {
+      label: 'Daily races',
+      values: () => DAILY_RACE_STEPS,
+      read: () => session.dailyRaceLimit,
+      apply: (value) => { setDailyRaceLimit(value); },
+    },
+    dailyMinuteLimit: {
+      label: 'Daily minutes',
+      values: () => DAILY_MINUTE_STEPS,
+      read: () => session.dailyMinuteLimit,
+      apply: (value) => { setDailyTimeLimit(value); },
+    },
+    useNitro: {
+      label: 'Auto nitro',
+      values: () => [false, true],
+      read: () => CONFIG.useNitro !== false,
+      apply: (value) => { if ((CONFIG.useNitro !== false) !== value) setUseNitro(value); },
+    },
+    nitroStrategy: {
+      label: 'Nitro strategy',
+      values: () => NITRO_STRATEGIES,
+      read: () => normalizeNitroStrategy(CONFIG.nitroStrategy),
+      apply: (value) => { if (normalizeNitroStrategy(CONFIG.nitroStrategy) !== value) setNitroStrategy(value); },
+    },
+    challenges: {
+      label: 'Daily challenges',
+      values: () => [false, true],
+      read: () => CONFIG.challenges.enabled !== false,
+      apply: (value) => { CONFIG.challenges.enabled = value; },
+    },
+    notifications: {
+      label: 'Desktop alerts',
+      values: () => [false, true],
+      read: () => CONFIG.notifications.enabled === true,
+      apply: (value) => { CONFIG.notifications.enabled = value; },
+    },
+    breaks: {
+      label: 'Breaks',
+      values: () => [false, true],
+      read: () => CONFIG.breaks.enabled !== false,
+      apply: (value) => { CONFIG.breaks.enabled = value; },
+    },
+    motion: {
+      label: 'Motion',
+      values: () => PANEL_MOTIONS,
+      read: () => visualPrefs.motion,
+      apply: (value) => { if (visualPrefs.motion !== value) setVisualPref('motion', value); },
+    },
+  };
+
+  const PRESETS = {
+    warmup: {
+      name: 'Warm-up',
+      hint: 'Soft pace, one short block, no nitro, calm motion',
+      values: {
+        pace: 'soft',
+        raceLimit: 25,
+        timeLimit: 15,
+        xpLimit: 0,
+        dailyGoal: 0,
+        goalStop: false,
+        dailyRaceLimit: 0,
+        dailyMinuteLimit: 30,
+        useNitro: false,
+        nitroStrategy: 'longest',
+        challenges: true,
+        notifications: false,
+        breaks: true,
+        motion: 'calm',
+      },
+    },
+    daily: {
+      name: 'Daily',
+      hint: 'Balanced pace, 25 races or 30 min, goal 10, nitro and full motion',
+      values: {
+        pace: 'balanced',
+        raceLimit: 25,
+        timeLimit: 30,
+        xpLimit: 0,
+        dailyGoal: 10,
+        goalStop: false,
+        dailyRaceLimit: 100,
+        dailyMinuteLimit: 60,
+        useNitro: true,
+        nitroStrategy: 'longest',
+        challenges: true,
+        notifications: false,
+        breaks: true,
+        motion: 'full',
+      },
+    },
+    ranked: {
+      name: 'Ranked',
+      hint: 'Fast pace, 50 races or 60 min, goal 20, alerts on',
+      values: {
+        pace: 'fast',
+        raceLimit: 50,
+        timeLimit: 60,
+        xpLimit: 0,
+        dailyGoal: 20,
+        goalStop: false,
+        dailyRaceLimit: 100,
+        dailyMinuteLimit: 90,
+        useNitro: true,
+        nitroStrategy: 'longest',
+        challenges: true,
+        notifications: true,
+        breaks: true,
+        motion: 'full',
+      },
+    },
+    marathon: {
+      name: 'Marathon',
+      hint: 'Long block, goal 25, 200 races or 2 h a day, standard motion',
+      values: {
+        pace: 'balanced',
+        raceLimit: 100,
+        timeLimit: 120,
+        xpLimit: 0,
+        dailyGoal: 25,
+        goalStop: false,
+        dailyRaceLimit: 200,
+        dailyMinuteLimit: 120,
+        useNitro: true,
+        nitroStrategy: 'longest',
+        challenges: true,
+        notifications: true,
+        breaks: true,
+        motion: 'standard',
+      },
+    },
+    lowend: {
+      name: 'Low-end',
+      hint: 'Soft pace, light CPU: calm motion, no nitro, no alerts',
+      values: {
+        pace: 'soft',
+        raceLimit: 25,
+        timeLimit: 30,
+        xpLimit: 0,
+        dailyGoal: 0,
+        goalStop: false,
+        dailyRaceLimit: 0,
+        dailyMinuteLimit: 30,
+        useNitro: false,
+        nitroStrategy: 'longest',
+        challenges: true,
+        notifications: false,
+        breaks: false,
+        motion: 'calm',
+      },
+    },
+  };
+
+  function presetFeatureValues(key) {
+    const feature = PRESET_FEATURES[key];
+    if (!feature) return [];
+    return typeof feature.values === 'function' ? feature.values() : feature.values;
+  }
+
+  // Returns a list of problems; an empty list means every preset maps to a
+  // real setting and every value is one the real control can hold.
+  function presetProblems() {
+    const problems = [];
+    for (const id of PRESET_ORDER) {
+      const preset = PRESETS[id];
+      if (!preset) {
+        problems.push(`${id}: missing preset`);
+        continue;
+      }
+      if (!preset.name) problems.push(`${id}: missing name`);
+      for (const [key, value] of Object.entries(preset.values || {})) {
+        if (!PRESET_FEATURES[key]) {
+          problems.push(`${id}: unknown feature ${key}`);
+          continue;
+        }
+        const allowed = presetFeatureValues(key);
+        if (!allowed.includes(value)) {
+          problems.push(`${id}: ${key}=${String(value)} is not a valid value`);
+        }
+      }
+    }
+    for (const id of Object.keys(PRESETS)) {
+      if (!PRESET_ORDER.includes(id)) problems.push(`${id}: not in PRESET_ORDER`);
+    }
+    return problems;
+  }
+
+  function presetValueMatches(key, expected) {
+    const feature = PRESET_FEATURES[key];
+    if (!feature) return false;
+    try {
+      return feature.read() === expected;
+    } catch {
+      return false;
+    }
+  }
+
+  // Which preset the current settings match, or 'custom' when they match none.
+  function presetCurrentId() {
+    for (const id of PRESET_ORDER) {
+      const preset = PRESETS[id];
+      if (!preset) continue;
+      const keys = Object.keys(preset.values);
+      if (keys.length && keys.every((key) => presetValueMatches(key, preset.values[key]))) return id;
+    }
+    return 'custom';
+  }
+
+  function applyPreset(id) {
+    const preset = PRESETS[id];
+    if (!preset) return false;
+    const problems = presetProblems();
+    if (problems.length) {
+      log(`Preset ${id} skipped: ${problems[0]}.`);
+      return false;
+    }
+    for (const [key, value] of Object.entries(preset.values)) {
+      try {
+        PRESET_FEATURES[key].apply(value);
+      } catch { /* one control refused; the rest still apply */ }
+    }
+    savePrefs();
+    if (typeof disk !== 'undefined' && disk && KEYS.preset) disk.set(KEYS.preset, id);
+    if (typeof paintConfig === 'function') paintConfig();
+    if (typeof paintPresets === 'function') paintPresets();
+    if (typeof updatePanel === 'function') updatePanel();
+    if (typeof requestGaragePaint === 'function') requestGaragePaint();
+    log(`Preset: ${preset.name} applied (${Object.keys(preset.values).length} settings).`);
+    return true;
+  }
+
+  function cyclePreset() {
+    const current = presetCurrentId();
+    const index = PRESET_ORDER.indexOf(current);
+    const next = PRESET_ORDER[(index + 1) % PRESET_ORDER.length];
+    applyPreset(next);
+    return next;
+  }
+
+  function presetLabel(id) {
+    const preset = PRESETS[id];
+    return preset ? preset.name : 'Custom';
+  }
+
+  function presetButtonsHtml() {
+    return PRESET_ORDER.map((id) => {
+      const preset = PRESETS[id];
+      const pressed = false;
+      return `<button class="preset" type="button" data-preset="${id}" aria-pressed="${pressed ? 'true' : 'false'}" title="${preset.name}: ${preset.hint}. One click sets every value and saves it.">${preset.name}</button>`;
+    }).join('');
+  }
+
+  function paintPresets() {
+    const current = presetCurrentId();
+    const containers = [];
+    if (typeof panel !== 'undefined' && panel && panel.refs) {
+      if (panel.refs.presets) containers.push(panel.refs.presets);
+      if (panel.refs.presetCard) containers.push(panel.refs.presetCard);
+    }
+    for (const box of containers) {
+      for (const button of box.querySelectorAll('[data-preset]')) {
+        const id = button.dataset.preset;
+        const active = id === current;
+        const pressed = active ? 'true' : 'false';
+        if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+        const preset = PRESETS[id];
+        if (preset) setTitle(button, `${preset.name}: ${preset.hint}.${active ? ' Active preset.' : ' One click sets every value and saves it.'}`);
+      }
+    }
+    try {
+      const host = document.getElementById('nt-queue-panel');
+      const root = host && host.shadowRoot;
+      if (root) {
+        for (const button of root.querySelectorAll('[data-preset]')) {
+          const id = button.dataset.preset;
+          const pressed = id === current ? 'true' : 'false';
+          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+        }
+        const row = root.querySelector('[data-f="preset"]');
+        if (row) setText(row, presetLabel(current));
+      }
+    } catch { /* the garage panel does not exist yet */ }
   }
 
   /* ==========================================================================
@@ -13544,7 +13874,7 @@ function dayCurveAt(at = Date.now()) {
    * 9. LOGS
    * ========================================================================== */
   function logStart() {
-    log('NITRO WRAITH · made by ezur');
+    log('NITRO WRAITH ready.');
     log(`WPM sample ${profile.wpmSession}/${profile.wpm.length}: ${sessionTargetWpm()} WPM`);
     log(`Accuracy sample ${profile.accSession}/${profile.accuracy.length}: ${accInt(sessionTargetAccuracy())}% (band ${CONFIG.accuracy.min}-${CONFIG.accuracy.max}%)`);
     log(`LEGIT pace · ${Math.round(baseDelay())} ms/char base · trim x${Math.round(session.trim * 100)}% · mode AUTO`);
@@ -17673,7 +18003,9 @@ function dayCurveAt(at = Date.now()) {
   // failure in the same scope cuts the score by 10% per failure (capped at
   // two) so another action gets a turn before the block; a win streak in the
   // same scope adds 5% per win (capped at three wins) so a proven action wins
-  // close calls, and a loss clears the boost. Both streak effects fade with
+  // close calls, and a loss clears the boost. A known kind that has never run
+  // in a scope gets a small scope novelty bonus (scopeExploreBonus), so it gets
+  // one real try there before the kind history locks the choice. Both streak effects fade with
   // the age of the last result in that scope (7 day half-life, streakAge), so
   // an old failure stops cutting and an old win streak stops lifting. Status
   // adds confidence, failure streak, win streak, the kind score rate and a
@@ -17695,6 +18027,7 @@ function dayCurveAt(at = Date.now()) {
     const CONFIDENCE_PRIOR = 4;
     const TREND_STEP = 0.05;
     const EXPLORE_BONUS = 0.1;
+    const CONTEXT_EXPLORE_BONUS = 0.06;
     const STREAK_PENALTY = 0.1;
     const WIN_STREAK_BONUS = 0.05;
     const WIN_STREAK_CAP = 3;
@@ -18003,8 +18336,18 @@ function dayCurveAt(at = Date.now()) {
       return EXPLORE_BONUS * (1 - confidenceFor(count(tries)) * fade);
     }
 
-    function scoreCandidate(base, rateValue, tries, age) {
-      const explore = exploreBonus(tries == null ? 0 : tries, age);
+    // A known kind that has never run in this scope gets a small novelty bonus
+    // so it gets one real try there before the kind history locks the choice.
+    // Untried kinds already get exploreBonus, so they do not get two bonuses.
+    function scopeExploreBonus(kindTriesValue, contextTriesValue) {
+      const kt = count(kindTriesValue);
+      const ct = count(contextTriesValue);
+      if (!kt || ct > 0) return 0;
+      return CONTEXT_EXPLORE_BONUS * confidenceFor(kt);
+    }
+
+    function scoreCandidate(base, rateValue, tries, age, scopeExplore) {
+      const explore = exploreBonus(tries == null ? 0 : tries, age) + Math.max(0, Number(scopeExplore) || 0);
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue) + explore);
     }
 
@@ -18310,7 +18653,9 @@ function dayCurveAt(at = Date.now()) {
           const wins = winStreak(mem.history, kind, context);
           const age = streakAge(mem.history, kind, context, clockMs);
           const kindAge = streakAge(mem.history, kind, null, clockMs);
-          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTries(kind, mem), kindAge) * streakFactor(streak, blocked, age) * winFactor(wins, age);
+          const kindTryCount = kindTries(kind, mem);
+          const scopeExplore = scopeExploreBonus(kindTryCount, contextTries(kind, context, mem));
+          const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTryCount, kindAge, scopeExplore) * streakFactor(streak, blocked, age) * winFactor(wins, age);
           out.push({
             id: kind + ':' + context,
             kind: kind,
@@ -18485,6 +18830,7 @@ function dayCurveAt(at = Date.now()) {
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       TREND_STEP: TREND_STEP,
       EXPLORE_BONUS: EXPLORE_BONUS,
+      CONTEXT_EXPLORE_BONUS: CONTEXT_EXPLORE_BONUS,
       STREAK_PENALTY: STREAK_PENALTY,
       WIN_STREAK_BONUS: WIN_STREAK_BONUS,
       WIN_STREAK_CAP: WIN_STREAK_CAP,
@@ -18503,6 +18849,7 @@ function dayCurveAt(at = Date.now()) {
       kindScoreRate: kindScoreRate,
       trendOf: trendOf,
       exploreBonus: exploreBonus,
+      scopeExploreBonus: scopeExploreBonus,
       streakAge: streakAge,
       streakFactor: streakFactor,
       winFactor: winFactor,
@@ -18703,6 +19050,7 @@ function dayCurveAt(at = Date.now()) {
       version: 2,
       prefsSchema: PREFS_SCHEMA,
       paceProfile,
+      preset: presetCurrentId(),
       visuals: { ...visualPrefs },
       raceLimit: session.raceLimit,
       xpLimit: session.xpLimit,
@@ -19242,6 +19590,7 @@ function dayCurveAt(at = Date.now()) {
 
     paintPace();
     paintTheme();
+    paintPresets();
     paintUpdateHealth();
     paintNitroPreview();
   }
@@ -21140,6 +21489,10 @@ function dayCurveAt(at = Date.now()) {
       goalStopWrite(data.goalStop);
       done.push(`stop at goal ${data.goalStop ? 'on' : 'off'}`);
     }
+    if (typeof data.preset === 'string' && PRESETS[data.preset] && data.preset === presetCurrentId()) {
+      disk.set(KEYS.preset, data.preset);
+      done.push(`preset ${PRESETS[data.preset].name}`);
+    }
 
     if (data.activeHours && typeof data.activeHours === 'object') {
       const hours = data.activeHours;
@@ -21798,42 +22151,42 @@ function dayCurveAt(at = Date.now()) {
          * so structure does not compete with text. A new theme only declares its accent,
          * second colour and background.
          */
-          --acc: #35ea86;
-          --acc-2: #9bf7c5;
-          --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
-          --line: rgba(255, 255, 255, .08);
-          --line-strong: rgba(255, 255, 255, .16);
-          --card-rule: rgba(255, 255, 255, .04);
-          --ink: #e9f7ef;
-          --ink-2: #cfe9db;
-          --dim: #7d9188;
-          --dim-2: #7f9389;
-          --warn: #ffb340;
-          --bad: #ff6f6f;
-          --info: #63c8ff;
+          --acc: #ff6b35;
+          --acc-2: #ffc266;
+          --acc-dim: color-mix(in srgb, var(--acc) 16%, transparent);
+          --line: rgba(255, 255, 255, .09);
+          --line-strong: rgba(255, 255, 255, .19);
+          --card-rule: rgba(255, 255, 255, .05);
+          --ink: #f4efe2;
+          --ink-2: #d7d2c4;
+          --dim: #9aa7b1;
+          --dim-2: #8c99a3;
+          --warn: #ffd166;
+          --bad: #ff5470;
+          --info: #56d9e8;
         /* State inks: mixes over --ink so each theme tints them. No rule writes a state colour by hand. */
           --ink-warn: color-mix(in srgb, var(--warn) 30%, var(--ink));
           --ink-warn-hi: color-mix(in srgb, var(--warn) 58%, var(--ink));
           --ink-bad: color-mix(in srgb, var(--bad) 25%, var(--ink));
-          --ink-on-acc: #06110b;
+          --ink-on-acc: #12100c;
           --medal-1: #ffd166;
           --medal-2: #d7dee8;
           --medal-3: #e0a273;
           --card: rgba(255, 255, 255, .045);
-          --bg-hi: rgba(12, 17, 14, .985);
-          --bg-lo: rgba(5, 8, 6, .995);
+          --bg-hi: rgba(8, 20, 30, .985);
+          --bg-lo: rgba(4, 11, 17, .995);
         /*
          * The panel's only typography declaration: no rule writes a loose font stack, so
          * a font change is one line.
          */
-          --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
-          --font-mono: var(--font-ui);
+          --font-ui: 'Bahnschrift', 'DIN Alternate', 'Aptos Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+          --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
           position: relative;
           isolation: isolate;
           opacity: 1 !important;
           filter: none !important;
           mix-blend-mode: normal !important;
-          background: #070b09;
+          background: #07121b;
           display: flex;
           flex-direction: column;
           width: 356px;
@@ -21841,8 +22194,8 @@ function dayCurveAt(at = Date.now()) {
           max-height: calc(100vh - 32px);
           color: var(--ink);
           border: 1px solid var(--line-strong);
-          border-radius: 13px;
-          font: 12.5px/1.4 var(--font-mono);
+          border-radius: 4px;
+          font: 12.5px/1.4 var(--font-ui);
           -webkit-font-smoothing: antialiased;
           user-select: none;
           animation: nt-boot .42s cubic-bezier(.2, .9, .25, 1) both;
@@ -21905,37 +22258,37 @@ function dayCurveAt(at = Date.now()) {
          */
         .panel, .panel[data-theme="carbon"] { color-scheme: dark; }
         .panel[data-theme="aurora"] {
-          --acc: #3fe0c5;
+          --acc: #2dd4bf;
           --acc-2: #a78bfa;
           --ink: #e8fbf7;
           --ink-2: #c3ece5;
           --dim: #7c9a98;
           --dim-2: #789693;
-          --bg-hi: rgba(7, 19, 20, .985);
-          --bg-lo: rgba(4, 10, 13, .995);
+          --bg-hi: rgba(6, 22, 22, .985);
+          --bg-lo: rgba(3, 12, 13, .995);
         }
         .panel[data-theme="sunset"] {
-          --acc: #ff9a5c;
-          --acc-2: #ff77b0;
+          --acc: #ff8a4c;
+          --acc-2: #ff6fae;
           --ink: #fff3ea;
           --ink-2: #f6d8c7;
           --dim: #a08a80;
           --dim-2: #9c877d;
-          --bg-hi: rgba(24, 12, 11, .985);
-          --bg-lo: rgba(12, 6, 8, .995);
+          --bg-hi: rgba(26, 13, 10, .985);
+          --bg-lo: rgba(13, 7, 6, .995);
         }
         .panel[data-theme="ice"] {
-          --acc: #66e3ff;
+          --acc: #5ad8ff;
           --acc-2: #d7f7ff;
           --ink: #eefaff;
           --ink-2: #c9e9f6;
           --dim: #7e97a4;
           --dim-2: #7a93a0;
-          --bg-hi: rgba(8, 16, 24, .985);
-          --bg-lo: rgba(4, 8, 14, .995);
+          --bg-hi: rgba(7, 18, 28, .985);
+          --bg-lo: rgba(3, 9, 15, .995);
         }
         .panel[data-theme="violet"] {
-          --acc: #c08bff;
+          --acc: #c084fc;
           --acc-2: #f0a9ff;
           --ink: #f7f0ff;
           --ink-2: #ddcbf2;
@@ -21960,8 +22313,8 @@ function dayCurveAt(at = Date.now()) {
           --ink-2: #d9dcf0;
           --dim: #8d90a6;
           --dim-2: #8a8da3;
-          --bg-hi: rgba(11, 11, 19, .985);
-          --bg-lo: rgba(5, 5, 10, .995);
+          --bg-hi: rgba(10, 12, 22, .985);
+          --bg-lo: rgba(5, 6, 12, .995);
           animation:
             nt-boot .42s cubic-bezier(.2, .9, .25, 1) both,
             nt-rgb-hue var(--nt-rgb-hue-duration, 16s) linear infinite;
@@ -23028,18 +23381,18 @@ function dayCurveAt(at = Date.now()) {
         .theme:active { transform: translateY(0) scale(.97); }
         .theme:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
         .theme i { position: relative; display: block; height: 18px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .08); overflow: hidden; }
-        .theme i::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--sw, #35ea86); }
+        .theme i::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; border-radius: 0; background: var(--sw, #ff6b35); }
         .theme span { text-align: center; font: 700 9px/1 var(--font-ui); letter-spacing: .12em; text-transform: lowercase; color: var(--dim-2); }
         .theme[aria-pressed="true"] { border-color: var(--line-strong); background: var(--acc-dim);  }
         .theme[aria-pressed="true"] span { color: var(--acc); }
         .theme[aria-pressed="true"] i {  }
         /* Samples do not inherit the active theme: each tile shows its own. */
-        .theme i.sw-paper { background: #f7f5ef; --sw: #2f6b4f; }
-        .theme i.sw-carbon { background: #0c110e; --sw: #35ea86; }
-        .theme i.sw-aurora { background: #071314; --sw: #3fe0c5; }
-        .theme i.sw-sunset { background: #180c0b; --sw: #ff9a5c; }
-        .theme i.sw-ice { background: #080f18; --sw: #66e3ff; }
-        .theme i.sw-violet { background: #120b1b; --sw: #c08bff; }
+        .theme i.sw-paper { background: #f7f5ef; --sw: #b4400f; }
+        .theme i.sw-carbon { background: #07121b; --sw: #ff6b35; }
+        .theme i.sw-aurora { background: #061616; --sw: #2dd4bf; }
+        .theme i.sw-sunset { background: #1a0d0a; --sw: #ff8a4c; }
+        .theme i.sw-ice { background: #07121c; --sw: #5ad8ff; }
+        .theme i.sw-violet { background: #120b1b; --sw: #c084fc; }
         .theme i.sw-rgb { background: #ff5f6d; --sw: #b06bff; }
 
         .rgb-lab { display: grid; gap: 7px; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0, 0, 0, .2); }
@@ -23316,9 +23669,9 @@ function dayCurveAt(at = Date.now()) {
          */
         .panel[data-theme="paper"] {
           color-scheme: light;
-          --acc: #2f6b4f;
-          --acc-2: #23553e;
-          --acc-dim: #e6efe9;
+          --acc: #b4400f;
+          --acc-2: #8f330c;
+          --acc-dim: #f3e5d8;
           --line: #e7e4db;
           --line-strong: #d9d5c9;
           --card-rule: #efede6;
@@ -23336,7 +23689,7 @@ function dayCurveAt(at = Date.now()) {
           --card: #ffffff;
           --bg-hi: #fbfaf6;
           --bg-lo: #f2f0e8;
-          background: #f7f5ef;
+          background: #f4efe5;
           border-color: #d9d5c9;
         }
         /*
@@ -23384,8 +23737,8 @@ function dayCurveAt(at = Date.now()) {
           min-width: 0;
           padding: 10px 12px 11px;
           border: 1px solid rgba(255, 255, 255, .2);
-          border-radius: 10px;
-          background: #0b120e;
+          border-radius: 2px;
+          background: #0a1722;
         }
         .hg b {
           display: block;
@@ -23406,7 +23759,7 @@ function dayCurveAt(at = Date.now()) {
           color: var(--dim);
         }
         .hg-live { grid-column: 1 / -1; }
-        .hg-live b { font-size: 44px; line-height: 1; font-weight: 800; color: #f4fff8; }
+        .hg-live b { font-size: 44px; line-height: 1; font-weight: 800; color: var(--ink); }
         /* Four counts, one row: the numbers share a baseline and the labels
          * sit under them. A 300 px panel still gives each cell about 68 px. */
         .races-line {
@@ -23848,6 +24201,204 @@ function dayCurveAt(at = Date.now()) {
           .toggle { padding: 9px 0; font-size: 9.5px; }
           .actions .stop { padding: 9px 10px; font-size: 9.5px; }
         }
+
+        /* ---------- 8.70.0: Pit Wall — race control identity ---------------- */
+        /* Flat, angular and loud where it counts: a slanted orange number
+           plate, a horizontal tab bar, a timing-board hero with an accuracy
+           ring, and chamfered one-click presets. No gradients, no shadows. */
+        .panel { border-radius: 4px; }
+        .panel::after { border-radius: 4px; }
+        .panel[data-theme="rgb"]::after { border-radius: 4px; }
+        .panel .head { gap: 8px; padding: 12px 11px 10px; }
+        .panel .head::after { left: 0; right: 0; height: 2px; background: var(--line-strong); }
+        .panel .mark {
+          width: 30px; height: 27px; border-radius: 0; border: 0;
+          background: var(--acc); color: var(--ink-on-acc);
+          clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%);
+        }
+        .panel .mark svg { width: 21px; height: 21px; color: var(--ink-on-acc); }
+        .panel .mark .dot {
+          right: -3px; top: -3px; width: 7px; height: 7px;
+          border: 1px solid var(--bg-hi); background: var(--dim-2);
+        }
+        .panel[data-state="running"] .mark .dot { background: var(--acc); }
+        .panel[data-state="paused"] .mark .dot { background: var(--warn); }
+        .panel[data-state="break"] .mark .dot { background: var(--info); }
+        .panel[data-collapsed="true"] .mark { width: 26px; height: 24px; border-radius: 0; }
+        .panel .title {
+          font: 800 14px/1.05 var(--font-ui); letter-spacing: .05em;
+          text-transform: uppercase; color: var(--ink);
+        }
+        .panel .sub {
+          margin-top: 3px; font: 600 8.5px/1 var(--font-mono);
+          letter-spacing: .02em; text-transform: uppercase;
+        }
+        .panel .sub b { color: var(--acc); }
+        .panel .race-badge {
+          border-radius: 2px; border-left: 3px solid var(--acc);
+          font-family: var(--font-mono); letter-spacing: .02em;
+          padding: 4px 6px;
+        }
+        .panel .uimode, .panel .ghlink { border-radius: 2px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+        .panel .uimode { padding: 4px 7px; }
+        .panel .iconbtn { border-radius: 2px; }
+        .panel .chips-row { padding: 0 13px 8px; }
+        .panel .pace, .panel .mode, .panel .cap {
+          border-radius: 2px; font-family: var(--font-mono); text-transform: uppercase;
+          letter-spacing: .08em; font-size: 9.5px;
+        }
+        .panel .pace { border-left: 3px solid var(--acc); }
+        .panel .presets {
+          display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 4px; padding: 0 13px 9px;
+        }
+        .panel .preset {
+          all: unset; min-width: 0; padding: 7px 2px; text-align: center; cursor: pointer;
+          font: 800 8.5px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase;
+          color: var(--ink-2); background: rgba(255, 255, 255, .04);
+          border: 1px solid var(--line); border-radius: 2px;
+          clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          transition: color .16s ease, background .16s ease, border-color .16s ease, transform .12s ease;
+        }
+        .panel .preset:hover { color: var(--acc-2); border-color: var(--acc); background: var(--acc-dim); }
+        .panel .preset:active { transform: translateY(1px); }
+        .panel .preset[aria-pressed="true"] { color: var(--ink-on-acc); background: var(--acc); border-color: var(--acc); }
+        .panel .preset:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+        .panel .presets-tune { padding: 0 0 2px; }
+        .panel .preset-card { border-left: 3px solid var(--acc); }
+        .panel .context-banner {
+          border-radius: 2px; border-left: 3px solid var(--ctx);
+          background: var(--bg-hi);
+        }
+        .panel .context-icon { border-radius: 2px; }
+        .panel .context-pill { border-radius: 2px; font-family: var(--font-mono); letter-spacing: .08em; }
+        .panel .setup-strip { border-radius: 2px; }
+        .panel .main { flex-direction: column; border-top: 1px solid var(--line); }
+        .panel .rail {
+          flex-direction: row; align-items: stretch; gap: 0; width: 100%;
+          padding: 0 13px; border-right: 0; border-bottom: 1px solid var(--line);
+          background: transparent;
+        }
+        .panel .rail-btn {
+          display: flex; align-items: center; justify-content: center; gap: 6px;
+          flex: 1 1 0; width: auto; height: 36px; border-radius: 0; color: var(--dim);
+        }
+        .panel .rail-btn::after {
+          content: attr(data-label); position: static; opacity: 1; transform: none;
+          padding: 0; border: 0; background: none; pointer-events: none;
+          font: 800 10px/1 var(--font-ui); letter-spacing: .12em;
+          text-transform: uppercase; color: inherit;
+        }
+        .panel .rail-btn:hover::after, .panel .rail-btn:focus-visible::after { opacity: 1; transform: none; }
+        .panel .rail-btn svg { width: 15px; height: 15px; }
+        .panel .rail-glide {
+          left: 13px; top: auto; bottom: 0; width: calc((100% - 26px) / 4);
+          height: 2px; border-radius: 0; background: var(--acc); border: 0;
+          transition: transform .2s ease;
+        }
+        .panel .rail[data-index="1"] .rail-glide { transform: translateX(100%); }
+        .panel .rail[data-index="2"] .rail-glide { transform: translateX(200%); }
+        .panel .rail[data-index="3"] .rail-glide { transform: translateX(300%); }
+        .panel .rail[data-index="0"] .rail-btn[data-tab-btn="stats"],
+        .panel .rail[data-index="1"] .rail-btn[data-tab-btn="tune"],
+        .panel .rail[data-index="2"] .rail-btn[data-tab-btn="log"],
+        .panel .rail[data-index="3"] .rail-btn[data-tab-btn="info"] { color: var(--acc); }
+        .panel .view-head { border-bottom: 2px solid var(--line-strong); }
+        .panel .view-head span { font-family: var(--font-ui); letter-spacing: .2em; text-transform: uppercase; }
+        .panel .view-head span::before { width: 14px; height: 2px; border-radius: 0; }
+        .panel .card { border-radius: 2px; border-color: var(--line); }
+        .panel .card.live-card { border-color: var(--line-strong); border-top: 3px solid var(--acc); }
+        .panel .card-h .card-t { text-transform: uppercase; letter-spacing: .18em; font-weight: 800; }
+        .panel .hero-grid { gap: 6px; }
+        .panel .hg { border-radius: 2px; border-color: var(--line); background: #0a1722; padding: 12px 13px; }
+        .panel .hg-live { border-left: 4px solid var(--acc); }
+        .panel .hg b { font-family: var(--font-mono); }
+        .panel .v-stats .hg-live b { font-size: 46px; line-height: 1; font-weight: 800; color: var(--ink); }
+        .panel .hg-acc {
+          display: grid; grid-template-columns: 38px minmax(0, 1fr);
+          column-gap: 7px; align-items: center;
+        }
+        .panel .hg-acc .acc-ring { grid-row: 1 / span 2; width: 38px; height: 38px; display: block; }
+        .panel .v-stats .hg-acc b { font-size: 30px; }
+        .panel[data-ui="simple"] .v-stats .live-card .hg-acc b { font-size: 30px; }
+        .panel .acc-ring-track { fill: none; stroke: color-mix(in srgb, var(--acc) 20%, transparent); stroke-width: 3; }
+        .panel .acc-ring-fill { fill: none; stroke: var(--acc); stroke-width: 3; stroke-linecap: butt; transition: stroke-dasharray .35s ease; }
+        .panel .hg-acc b { align-self: end; }
+        .panel .hg-acc span { margin-top: 2px; align-self: start; }
+        .panel .races-line { border-radius: 2px; }
+        .panel .row { border-bottom-color: var(--line); }
+        .panel .row .num, .panel .cmp-select, .panel .tune-search, .panel .log-search,
+        .panel .seg, .panel .nitro-strategy, .panel .hist-select, .panel .rgb-lab,
+        .panel .cfg-text, .panel .hist-detail, .panel .whatif-out, .panel .log-item { border-radius: 2px; }
+        .panel .seg-glide { border-radius: 1px; }
+        .panel .act, .panel .theme, .panel .day-btn, .panel .rgb-speed button, .panel .sw { border-radius: 2px; }
+        .panel .sw::after { border-radius: 1px; }
+        .panel .act { text-transform: uppercase; letter-spacing: .08em; font-family: var(--font-ui); }
+        .panel .themes { gap: 4px; }
+        .panel .theme { background: rgba(255, 255, 255, .03); }
+        .panel .theme i { border-radius: 1px; height: 16px; }
+        .panel .theme span { text-transform: uppercase; letter-spacing: .1em; font-family: var(--font-mono); }
+        .panel .tune-sec-h span, .panel .log-sec-h { text-transform: uppercase; letter-spacing: .16em; }
+        .panel .tune-sec-h span::before, .panel .log-sec-h::before { height: 2px; border-radius: 0; }
+        .panel .actions { gap: 7px; padding: 0 13px 12px; }
+        .panel .toggle {
+          border-radius: 2px; background: var(--acc); color: var(--ink-on-acc);
+          border-color: var(--acc); text-transform: uppercase; letter-spacing: .16em;
+          clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+        }
+        .panel .toggle:hover { filter: brightness(1.08); }
+        .panel[data-state="paused"] .toggle { color: var(--ink-on-acc); background: var(--acc); border-color: var(--acc); }
+        .panel .stop {
+          border-radius: 2px; text-transform: uppercase; letter-spacing: .14em;
+          font-family: var(--font-ui);
+        }
+        .panel .gear { border-radius: 2px; }
+        .panel .foot { padding: 8px 13px 9px; border-top: 1px solid var(--line-strong); }
+        .panel .agent-line { border-radius: 2px; border-left: 3px solid var(--acc); font-family: var(--font-mono); }
+        .panel .made {
+          display: flex; align-items: center; justify-content: flex-end; gap: 7px;
+          padding: 8px 0 0; font: 600 9px/1.2 var(--font-mono);
+          letter-spacing: .12em; text-transform: uppercase; color: var(--dim-2);
+        }
+        .panel .made .checker { display: inline-flex; color: var(--acc); opacity: .85; }
+        .panel .made .checker svg { display: block; width: 28px; height: 7px; }
+        .panel .setup-steps {
+          margin: 2px 0 0; padding: 0 0 0 18px; display: grid; gap: 6px;
+          font: 500 10.5px/1.4 var(--font-ui); color: var(--dim);
+        }
+        .panel .setup-steps li::marker { color: var(--acc); font-family: var(--font-mono); font-weight: 700; }
+        .panel .setup-steps b {
+          display: block; color: var(--ink-2); font: 700 10px/1.2 var(--font-ui);
+          letter-spacing: .06em; text-transform: uppercase;
+        }
+        .panel .setup-card { border-left: 3px solid var(--acc); }
+        .panel[data-theme="paper"] .hg { background: #ffffff; border-color: var(--line-strong); }
+        .panel[data-theme="paper"] .hg-live { border-left-color: var(--acc); }
+        .panel[data-theme="paper"] .preset { background: #f5f3ec; }
+        .panel[data-theme="paper"] .preset[aria-pressed="true"] { color: #ffffff; background: var(--acc); }
+        .panel[data-theme="paper"] .toggle { color: #ffffff; }
+        @media (max-width: 330px) {
+          .panel .head { gap: 6px; padding: 10px 10px 8px; }
+          .panel .title { font-size: 12px; letter-spacing: .03em; }
+          .panel .sub { font-size: 7.5px; letter-spacing: .01em; }
+          .panel .presets { padding-inline: 10px; gap: 3px; }
+          .panel .preset { font-size: 8px; letter-spacing: .03em; padding: 6px 1px; }
+          .panel .v-stats .hg-live b { font-size: 34px; }
+          .panel .v-stats .hg-acc b { font-size: 22px; }
+          .panel[data-ui="simple"] .v-stats .live-card .hg-acc b { font-size: 22px; }
+          .panel .hg-acc { grid-template-columns: 24px minmax(0, 1fr); column-gap: 4px; }
+          .panel .hg-acc .acc-ring { width: 24px; height: 24px; }
+          .panel .hg-acc span { font-size: 9px; letter-spacing: .02em; }
+        }
+        @media (max-height: 420px) {
+          .panel .made { display: none; }
+          .panel .presets { padding-bottom: 5px; }
+        }
+        @media (max-width: 200px) {
+          .panel .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 8px; }
+          .panel .rail { padding: 0 4px; }
+        }
       `;
     perfCounters.panelCssBuilds += 1;
     return panelCssCache;
@@ -24113,6 +24664,9 @@ function dayCurveAt(at = Date.now()) {
       footHint: pick('[data-field="footHint"]'),
       seg: pick('.seg'),
       themes: pick('[data-field="themes"]'),
+      presets: pick('[data-field="presets"]'),
+      presetCard: pick('[data-field="presetCard"]'),
+      accRing: pick('[data-field="accRing"]'),
       themeName: pick('[data-field="themeName"]'),
       rgbLab: pick('[data-field="rgbLab"]'),
       rgbColorA: pick('[data-field="rgbColorA"]'),
@@ -24540,6 +25094,17 @@ function dayCurveAt(at = Date.now()) {
         event.stopPropagation();
         setTheme(chip.dataset.themeBtn);
         chip.focus();
+      });
+    }
+
+    for (const box of [panel.refs.presets, panel.refs.presetCard]) {
+      if (!box) continue;
+      box.addEventListener('click', (event) => {
+        const button = event.target && event.target.closest ? event.target.closest('[data-preset]') : null;
+        if (!button) return;
+        event.stopPropagation();
+        applyPreset(button.dataset.preset);
+        button.focus();
       });
     }
 
@@ -26896,6 +27461,10 @@ function dayCurveAt(at = Date.now()) {
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
     setText(panel.refs.heroBand, band);
     setText(panel.refs.heroAcc, acc);
+    if (panel.refs.accRing) {
+      const pct = Math.max(0, Math.min(100, parseFloat(acc) || 0));
+      panel.refs.accRing.style.strokeDasharray = `${pct} 100`;
+    }
     const daily = dailyRacesNow();
     setText(panel.refs.racesToday, String(daily.today));
     setText(panel.refs.racesWeek, String(daily.week));
@@ -28105,6 +28674,7 @@ function dayCurveAt(at = Date.now()) {
     // inventing a third way.
     setText(panel.refs.mode, 'AUTO');
     paintPace();
+    paintPresets();
     seasonRefreshFromUser();
     paintSeason();
     paintLeague();
@@ -29632,7 +30202,12 @@ function dayCurveAt(at = Date.now()) {
       const hasFarm = typeof saved.backgroundFarm === 'boolean';
       const hasKeepAlive = typeof saved.keepAlive === 'boolean';
       const hasPauses = typeof saved.humanPauses === 'boolean';
-      if (!hasFarm && !hasKeepAlive && !hasPauses) return;
+      const hasPresetFields = typeof saved.useNitro === 'boolean'
+        || typeof saved.nitroStrategy === 'string'
+        || typeof saved.breaks === 'boolean'
+        || typeof saved.challenges === 'boolean'
+        || typeof saved.notifications === 'boolean';
+      if (!hasFarm && !hasKeepAlive && !hasPauses && !hasPresetFields) return;
 
       let changed = false;
       if (hasFarm) {
@@ -29666,9 +30241,33 @@ function dayCurveAt(at = Date.now()) {
             : 'Natural pauses: off, flat cadence (other panel).');
         }
       }
+      if (typeof saved.useNitro === 'boolean' && (CONFIG.useNitro !== false) !== saved.useNitro) {
+        CONFIG.useNitro = saved.useNitro;
+        changed = true;
+      }
+      if (typeof saved.nitroStrategy === 'string'
+        && normalizeNitroStrategy(CONFIG.nitroStrategy) !== normalizeNitroStrategy(saved.nitroStrategy)) {
+        CONFIG.nitroStrategy = normalizeNitroStrategy(saved.nitroStrategy);
+        changed = true;
+      }
+      if (typeof saved.breaks === 'boolean' && (CONFIG.breaks.enabled !== false) !== saved.breaks) {
+        CONFIG.breaks.enabled = saved.breaks;
+        changed = true;
+      }
+      if (typeof saved.challenges === 'boolean' && (CONFIG.challenges.enabled !== false) !== saved.challenges) {
+        CONFIG.challenges.enabled = saved.challenges;
+        changed = true;
+      }
+      if (typeof saved.notifications === 'boolean'
+        && (CONFIG.notifications.enabled === true) !== saved.notifications) {
+        CONFIG.notifications.enabled = saved.notifications;
+        changed = true;
+      }
       if (!changed) return;
+      if (!hasFarm && !hasKeepAlive && !hasPauses) log('Preset settings updated (other panel).');
       syncKeepAlive();
       if (typeof paintConfig === 'function') paintConfig();
+      if (typeof paintPresets === 'function') paintPresets();
       if (panel.refs) updatePanel();
     });
   } catch { /* blocked storage */ }
@@ -29978,7 +30577,7 @@ function dayCurveAt(at = Date.now()) {
       <div class="panel" role="region" aria-label="Nitro Wraith control panel" data-race="0" data-state="waiting" data-context="waiting" data-mode="auto" data-pace="legit" data-cfg="0" data-collapsed="false" data-tab="stats" data-fresh="1" data-theme="carbon" data-setup="warn" data-ui="simple">
         <div class="head" tabindex="0" aria-label="Panel header. Drag with the mouse or move with arrow keys; Shift moves 24 pixels and Home returns to the corner." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home">
           <span class="mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 8.5 10.4 24 16 13.5 21.6 24 27 8.5" stroke-width="3.4"/></svg>
             <i class="dot"></i>
           </span>
           <span class="brand">
@@ -29997,6 +30596,7 @@ function dayCurveAt(at = Date.now()) {
           <span class="mode" role="status" aria-live="polite" title="Always AUTO: the bot starts by itself. Stop stops it; it comes back on the next garage visit.">AUTO</span>
           <span class="cap" data-field="cap" title="Hard ceiling: no race is ever allowed above this WPM">≤ 120 wpm</span>
         </div>
+        <div class="presets" data-field="presets" role="group" aria-label="One-click presets">${presetButtonsHtml()}</div>
         <button class="setup-strip" type="button" data-act="setup-check" data-state="warn" aria-label="Check my setup: the setup score is pending" title="Check this setup now: account, update, AFK, storage, panel, box and history. The score and the first failed fact show here.">
           <i class="setup-dot" aria-hidden="true"></i>
           <span class="setup-word">setup</span>
@@ -30009,7 +30609,7 @@ function dayCurveAt(at = Date.now()) {
           </span>
           <span class="context-copy">
             <b data-field="contextTitle">Ready when you are</b>
-            <span data-field="contextDetail">The queue is waiting for the next race.</span>
+            <span data-field="contextDetail">Sign in to Nitro Type, pick a preset, press Start.</span>
           </span>
           <i class="context-pill" data-field="contextPill">AUTO</i>
         </div>
@@ -30051,7 +30651,10 @@ function dayCurveAt(at = Date.now()) {
                   <div class="hg hg-avg"><b data-field="heroAvg">—</b><span>average</span></div>
                   <div class="hg hg-target"><b data-field="heroTarget">—</b><span>target</span></div>
                   <div class="hg hg-band"><b data-field="heroBand">—</b><span>band</span></div>
-                  <div class="hg hg-acc"><b data-field="heroAcc">—</b><span>accuracy</span></div>
+                  <div class="hg hg-acc">
+                    <svg class="acc-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="acc-ring-track" cx="22" cy="22" r="18"></circle><circle class="acc-ring-fill" data-field="accRing" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 22 22)"></circle></svg>
+                    <b data-field="heroAcc">—</b><span>accuracy</span>
+                  </div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
@@ -30282,6 +30885,11 @@ function dayCurveAt(at = Date.now()) {
                 <span class="tune-count" data-field="tuneCount" aria-live="polite">settings</span>
               </div>
               <div class="tune-empty" data-field="tuneEmpty" role="status" hidden></div>
+              <div class="card preset-card" data-field="presetCard">
+                <div class="card-h"><span class="card-t">Presets</span><span class="card-s">one click · saved</span></div>
+                <div class="presets presets-tune" role="group" aria-label="One-click presets">${presetButtonsHtml()}</div>
+                <div class="cfg-note">One click sets pace, limits, daily goal, nitro, breaks, alerts and motion. Tune any value below; the preset shows Custom when a value differs.</div>
+              </div>
               <div class="tune-sec" role="group" aria-labelledby="tune-health-label" data-open="true" data-default-open="true">
                 <button type="button" class="tune-sec-h" data-tune-disclosure aria-expanded="true" aria-controls="tune-health-body">
                   <span id="tune-health-label">Health</span><b>account · AFK · update</b><i aria-hidden="true">⌄</i>
@@ -30744,6 +31352,15 @@ function dayCurveAt(at = Date.now()) {
                 </div>
                 <div class="cfg-note">The latest GitHub release is checked every 5 minutes, when you return to the tab and when the connection comes back. A newer build must match its SHA-256 checksum before the installer opens; a bad or missing checksum stops the update and keeps this copy. With auto-update on, it installs after a 12 s countdown that only runs while no race is typing; Tampermonkey still asks before replacing the script.</div>
               </div>
+              <div class="card setup-card">
+                <div class="card-h"><span class="card-t">First run</span><span class="card-s">4 short steps</span></div>
+                <ol class="setup-steps">
+                  <li><b>Install</b><span>Add the userscript in Tampermonkey, then open Nitro Type.</span></li>
+                  <li><b>Sign in</b><span>Log in to your own account. Calibration reads your average and top speed.</span></li>
+                  <li><b>Pick a preset</b><span>Warm-up, Daily, Ranked, Marathon or Low-end. One click sets the safe defaults.</span></li>
+                  <li><b>Press Start</b><span>Leave the tab open. Pause and Stop are always there. Nothing personal is stored in the script.</span></li>
+                </ol>
+              </div>
               <div class="card">
                 <div class="card-h"><span class="card-t">About</span><span class="card-s" data-field="aboutVer">v${VERSION}</span></div>
                 <p class="about">Human-paced racer for one account: calibrated typing inside the account's own envelope, human breaks, a queue that recovers the garage, reloads, CAPTCHAs and re-logins, and a guard that stops everything on an impossible reading. <b>There is no fast mode.</b></p>
@@ -30797,7 +31414,7 @@ function dayCurveAt(at = Date.now()) {
             <span data-field="footCap">cap 120</span>
             <span class="hint" data-field="footHint">Alt+S stop</span>
           </div>
-          <div class="made">made by ezur</div>
+          <div class="made"><span class="checker" aria-hidden="true"><svg viewBox="0 0 32 8" width="32" height="8"><path d="M0 0h4v4H0zM8 0h4v4H8zM16 0h4v4h-4zM24 0h4v4h-4zM4 4h4v4H4zM12 4h4v4h-4zM20 4h4v4h-4zM28 4h4v4h-4z" fill="currentColor"/></svg></span>NITRO WRAITH · MIT</div>
         </div>
         <div class="actions">
           <button class="toggle" type="button">Pause</button>
@@ -31623,24 +32240,24 @@ function garagePanelHtml(panelTheme) {
              lines, mono numbers and a light edge on top. Both panels read as the
              same tool. */
           .p {
-            --acc: #35ea86;
-            --acc-2: #9bf7c5;
-            --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
-            --line: rgba(255, 255, 255, .08);
-            --line-strong: rgba(255, 255, 255, .16);
-            --ink: #e9f7ef;
-            --ink-2: #cfe9db;
-            --dim: #8ea49a;
-            --dim-2: #7f9389;
-            --warn: #ffb340;
-            --bad: #ff6f6f;
-            --info: #63c8ff;
+            --acc: #ff6b35;
+            --acc-2: #ffc266;
+            --acc-dim: color-mix(in srgb, var(--acc) 16%, transparent);
+            --line: rgba(255, 255, 255, .09);
+            --line-strong: rgba(255, 255, 255, .19);
+            --ink: #f4efe2;
+            --ink-2: #d7d2c4;
+            --dim: #a3b0ba;
+            --dim-2: #8c99a3;
+            --warn: #ffd166;
+            --bad: #ff5470;
+            --info: #56d9e8;
             --ink-warn: color-mix(in srgb, var(--warn) 30%, var(--ink));
             --ink-bad: color-mix(in srgb, var(--bad) 25%, var(--ink));
-            --bg-hi: rgba(12, 17, 14, .985);
-            --bg-lo: rgba(5, 8, 6, .995);
-            --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
-            --font-mono: var(--font-ui);
+            --bg-hi: rgba(8, 20, 30, .985);
+            --bg-lo: rgba(4, 11, 17, .995);
+            --font-ui: 'Bahnschrift', 'DIN Alternate', 'Aptos Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+            --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
             position: relative;
             width: 356px;
             max-width: calc(100vw - 32px);
@@ -31649,7 +32266,7 @@ function garagePanelHtml(panelTheme) {
             max-height: calc(100vh - 24px);
             overflow-x: hidden;
             overflow-y: auto;
-            border-radius: 14px;
+            border-radius: 4px;
             background: var(--bg-hi);
             color: var(--ink);
             border: 1px solid var(--line-strong);
@@ -31897,7 +32514,7 @@ function garagePanelHtml(panelTheme) {
 
           /* The same seven skins again: each shadow root has its own CSS and does
              not inherit the large panel's palette. */
-          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8;
+          .p[data-theme="paper"] { --acc: #b4400f; --acc-2: #8f330c; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8;
             color-scheme: light; border-color: #d9d5c9; }
           /* The header and the small controls used white-on-dark fills. On the
              light skin they become solid warm fills, so the panel is readable
@@ -31908,10 +32525,10 @@ function garagePanelHtml(panelTheme) {
           .p[data-theme="paper"] .act.ghost { background: #efece3; }
           .p[data-theme="paper"] .r { border-bottom-color: #e7e4db; }
           .p[data-theme="paper"] .grip[data-size]::after { background: #fbfaf6; }
-          .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
-          .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
-          .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }
-          .p[data-theme="violet"] { --acc: #c08bff; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
+          .p[data-theme="aurora"] { --acc: #2dd4bf; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(6, 22, 22, .985); --bg-lo: rgba(3, 12, 13, .995); }
+          .p[data-theme="sunset"] { --acc: #ff8a4c; --acc-2: #ff6fae; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(26, 13, 10, .985); --bg-lo: rgba(13, 7, 6, .995); }
+          .p[data-theme="ice"] { --acc: #5ad8ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(7, 18, 28, .985); --bg-lo: rgba(3, 9, 15, .995); }
+          .p[data-theme="violet"] { --acc: #c084fc; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
           .p[data-theme="rgb"] {
             --nt-hue: 0;
             --nt-angle: 0deg;
@@ -31921,8 +32538,8 @@ function garagePanelHtml(panelTheme) {
             --ink-2: #d9dcf0;
             --dim: #8d90a6;
             --dim-2: #8a8da3;
-            --bg-hi: rgba(11, 11, 19, .985);
-            --bg-lo: rgba(5, 5, 10, .995);
+            --bg-hi: rgba(10, 12, 22, .985);
+            --bg-lo: rgba(5, 6, 12, .995);
             animation:
               nt-qp-boot .4s cubic-bezier(.2, .9, .25, 1) both,
               nt-rgb-hue var(--nt-rgb-hue-duration, 16s) linear infinite;
@@ -32037,11 +32654,75 @@ function garagePanelHtml(panelTheme) {
             .qhero b { font-size: 32px; }
             .qhero span { font-size: 11px; letter-spacing: .06em; }
           }
+
+          /* ---------- 8.70.0: Pit Wall — race control identity -------------- */
+          .p .h { padding: 12px 14px 10px; border-bottom: 2px solid var(--line-strong); }
+          .p .mark {
+            width: 30px; height: 27px; border-radius: 0; border: 0;
+            background: var(--acc); color: #0a1014;
+            clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%);
+          }
+          .p .mark svg { width: 21px; height: 21px; color: inherit; }
+          .p .mark .dot { right: -3px; top: -3px; width: 7px; height: 7px; border: 1px solid var(--bg-hi); background: var(--dim-2); }
+          .p[data-armed="1"] .mark .dot { background: var(--acc); }
+          .p[data-armed="0"] .mark .dot { background: var(--warn); }
+          .p .t {
+            font: 800 17px/1.05 var(--font-ui); letter-spacing: .15em;
+            text-transform: uppercase; color: var(--ink);
+          }
+          .p .s { margin-top: 3px; font-family: var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+          .p .uimode, .p .fold, .p .hupd { border-radius: 2px; font-family: var(--font-mono); }
+          .p .garage-context { border-radius: 2px; border-left: 3px solid var(--ctx); background: var(--bg-hi); }
+          .p .gc-icon { border-radius: 2px; }
+          .p .garage-context > i { border-radius: 2px; font-family: var(--font-mono); letter-spacing: .08em; }
+          .p .qhero { border-radius: 2px; border-color: var(--line-strong); }
+          .p .qhero .qh { background: #0a1722; }
+          .p .qhero .qh-live { border-left: 4px solid var(--acc); }
+          .p .qhero b { font-family: var(--font-mono); }
+          .p .garage-presets {
+            display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 4px; margin: 8px 14px 4px;
+          }
+          .p .preset {
+            all: unset; min-width: 0; padding: 7px 2px; text-align: center; cursor: pointer;
+            font: 800 8.5px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase;
+            color: var(--ink-2); background: rgba(255, 255, 255, .04);
+            border: 1px solid var(--line); border-radius: 2px;
+            clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            transition: color .16s ease, background .16s ease, border-color .16s ease, transform .12s ease;
+          }
+          .p .preset:hover { color: var(--acc-2); border-color: var(--acc); background: var(--acc-dim); }
+          .p .preset:active { transform: translateY(1px); }
+          .p .preset[aria-pressed="true"] { color: #0a1014; background: var(--acc); border-color: var(--acc); }
+          .p .preset:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+          .p .r { border-bottom-color: var(--line); }
+          .p .r[data-f="presetRow"] { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong); }
+          .p .r .theme { font-family: var(--font-mono); }
+          .p .why { border-top: 1px solid var(--line-strong); }
+          .p .act { border-radius: 2px; font-family: var(--font-ui); }
+          .p .made {
+            display: flex; align-items: center; justify-content: flex-end; gap: 7px;
+            padding: 6px 14px 11px; font: 600 9px/1.2 var(--font-mono);
+            letter-spacing: .12em; text-transform: uppercase; color: var(--dim-2);
+          }
+          .p .made .checker { display: inline-flex; color: var(--acc); opacity: .85; }
+          .p .made .checker svg { display: block; width: 28px; height: 7px; }
+          .p[data-theme="paper"] .mark { color: #ffffff; }
+          .p[data-theme="paper"] .qhero .qh { background: #ffffff; }
+          .p[data-theme="paper"] .preset { background: #f5f3ec; }
+          .p[data-theme="paper"] .preset[aria-pressed="true"] { color: #ffffff; background: var(--acc); }
+          @media (max-width: 360px) {
+            .p .t { font-size: 13px; letter-spacing: .08em; }
+            .p .s { font-size: 10px; letter-spacing: .08em; }
+            .p .garage-presets { margin-inline: 12px; gap: 3px; }
+            .p .preset { font-size: 8px; letter-spacing: .03em; padding: 6px 1px; }
+          }
         </style>
         <div class="p" data-mode="auto" data-theme="${panelTheme}" data-ui="simple">
           <div class="h" tabindex="0" role="group" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home" aria-label="Garage panel header. Drag or use the arrow keys to move it; Home puts it back in the corner." title="Drag to move · arrow keys move · Home resets · double-click to put it back in the corner">
             <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 8.5 10.4 24 16 13.5 21.6 24 27 8.5" stroke-width="3.4"/></svg>
               <i class="dot"></i>
             </span>
             <span><b class="t">NITRO WRAITH</b><span class="s" data-f="sub">garage · queue</span></span>
@@ -32066,6 +32747,7 @@ function garagePanelHtml(panelTheme) {
             <div class="qh qh-live"><b data-f="heroWpm">—</b><span>wpm</span><small data-f="heroWpmNote">waiting for a race</small></div>
             <div class="qh qh-races"><b data-f="heroRaces">0</b><span>races today</span><small data-f="heroRacesNote">no goal</small></div>
           </div>
+          <div class="presets garage-presets" data-f="presets" role="group" aria-label="One-click presets">${presetButtonsHtml()}</div>
           <div class="rows">
             <div class="r social" data-f="socialFriendsRow" hidden><span>friends</span><b data-f="socialFriends" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r social" data-f="socialOnlineRow" hidden><span>online</span><b data-f="socialOnline" aria-live="polite" aria-atomic="true">—</b></div>
@@ -32094,6 +32776,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="goalRow" hidden><span>today</span><button class="theme" type="button" data-f="goal" aria-live="polite" aria-label="Daily race goal. Activate to cycle: off, 5, 10, 15, 20, 25.">—</button></div>
             <div class="r" data-f="budgetRow" hidden><span>day left</span><b data-f="dayBudget">—</b></div>
             <div class="r" data-f="alertsRow" hidden><span>alerts</span><b data-f="dayAlerts">—</b></div>
+            <div class="r" data-f="presetRow"><span>preset</span><button class="theme" type="button" data-f="preset" aria-live="polite" aria-label="One-click preset: ${presetLabel(presetCurrentId())}. Activate to cycle." title="Preset: one click sets pace, limits, goal, nitro, breaks, alerts and motion. Click to cycle Warm-up, Daily, Ranked, Marathon, Low-end.">${presetLabel(presetCurrentId())}</button></div>
             <div class="r" data-f="themeRow"><span>theme</span><button class="theme" type="button" data-f="theme" aria-live="polite" aria-label="Panel theme: ${THEME_LABELS[panelTheme] || panelTheme}. Activate to cycle." title="Click to cycle the panel theme: carbon, aurora, sunset, ice, violet, rgb. The race panel follows it.">${THEME_LABELS[panelTheme] || panelTheme}</button></div>
           </div>
           <div class="season" data-f="seasonRow" hidden><b data-f="seasonAlert">—</b></div>
@@ -32110,7 +32793,7 @@ function garagePanelHtml(panelTheme) {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
           </div>
-          <div class="made">made by ezur</div>
+          <div class="made"><span class="checker" aria-hidden="true"><svg viewBox="0 0 32 8" width="32" height="8"><path d="M0 0h4v4H0zM8 0h4v4H8zM16 0h4v4h-4zM24 0h4v4h-4zM4 4h4v4H4zM12 4h4v4h-4zM20 4h4v4h-4zM28 4h4v4h-4z" fill="currentColor"/></svg></span>NITRO WRAITH · MIT</div>
           <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize garage panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
         </div>`;
 }
@@ -34991,6 +35674,8 @@ function garagePanelHtml(panelTheme) {
         nextRow: root.querySelector('[data-f="nextRow"]'),
         next: root.querySelector('[data-f="next"]'),
         theme: root.querySelector('[data-f="theme"]'),
+        preset: root.querySelector('[data-f="preset"]'),
+        presets: root.querySelector('[data-f="presets"]'),
         fold: root.querySelector('[data-f="fold"]'),
         renewedRow: root.querySelector('[data-f="renewedRow"]'),
         renewed: root.querySelector('[data-f="renewed"]'),
@@ -35037,6 +35722,23 @@ function garagePanelHtml(panelTheme) {
         event.stopPropagation();
         cycleTheme();
       });
+
+      if (refs.preset) {
+        refs.preset.addEventListener('click', (event) => {
+          event.stopPropagation();
+          cyclePreset();
+          paintGaragePanel();
+        });
+      }
+      if (refs.presets) {
+        refs.presets.addEventListener('click', (event) => {
+          const button = event.target && event.target.closest ? event.target.closest('[data-preset]') : null;
+          if (!button) return;
+          event.stopPropagation();
+          applyPreset(button.dataset.preset);
+          paintGaragePanel();
+        });
+      }
 
       if (refs.uiMode) {
         refs.uiMode.addEventListener('click', (event) => {
@@ -35562,6 +36264,7 @@ function garagePanelHtml(panelTheme) {
       if (qpanel.panel.dataset.ui !== storedUi) applyGarageUiMode(storedUi, { persist: false });
       if (qpanel.panel.dataset.theme !== panelTheme) qpanel.panel.dataset.theme = panelTheme;
       applyVisualTheme(qpanel.panel);
+      if (typeof paintPresets === 'function') paintPresets();
       const rgbTyper = typerState();
       const raceState = rgbTyper && !rgbTyper.stopped && rgbTyper.typing ? 'running' : 'waiting';
       if (qpanel.panel.dataset.state !== raceState) qpanel.panel.dataset.state = raceState;
@@ -36130,14 +36833,39 @@ function garagePanelHtml(panelTheme) {
         // the slowed setInterval.
         let saved = null;
         try { saved = JSON.parse(event.newValue); } catch { return; }
-        if (saved && typeof saved.humanPauses === 'boolean') {
+        if (!saved) return;
+        let prefsChanged = false;
+        if (typeof saved.humanPauses === 'boolean') {
           const next = saved.humanPauses !== false;
           if (next !== (CONFIG.humanize.pauses !== false)) {
             CONFIG.humanize.pauses = next;
             if (typeof refreshPauseModel === 'function') refreshPauseModel();
+            prefsChanged = true;
           }
         }
-        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean' || typeof saved.humanPauses === 'boolean')) {
+        if (typeof saved.useNitro === 'boolean' && (CONFIG.useNitro !== false) !== saved.useNitro) {
+          CONFIG.useNitro = saved.useNitro;
+          prefsChanged = true;
+        }
+        if (typeof saved.nitroStrategy === 'string'
+          && normalizeNitroStrategy(CONFIG.nitroStrategy) !== normalizeNitroStrategy(saved.nitroStrategy)) {
+          CONFIG.nitroStrategy = normalizeNitroStrategy(saved.nitroStrategy);
+          prefsChanged = true;
+        }
+        if (typeof saved.breaks === 'boolean' && (CONFIG.breaks.enabled !== false) !== saved.breaks) {
+          CONFIG.breaks.enabled = saved.breaks;
+          prefsChanged = true;
+        }
+        if (typeof saved.challenges === 'boolean' && (CONFIG.challenges.enabled !== false) !== saved.challenges) {
+          CONFIG.challenges.enabled = saved.challenges;
+          prefsChanged = true;
+        }
+        if (typeof saved.notifications === 'boolean'
+          && (CONFIG.notifications.enabled === true) !== saved.notifications) {
+          CONFIG.notifications.enabled = saved.notifications;
+          prefsChanged = true;
+        }
+        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean' || prefsChanged)) {
           paintGaragePanel();
           syncKeepAlive();
           // The top window survives race iframe reloads:

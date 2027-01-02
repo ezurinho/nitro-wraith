@@ -2875,6 +2875,8 @@
         nextRow: root.querySelector('[data-f="nextRow"]'),
         next: root.querySelector('[data-f="next"]'),
         theme: root.querySelector('[data-f="theme"]'),
+        preset: root.querySelector('[data-f="preset"]'),
+        presets: root.querySelector('[data-f="presets"]'),
         fold: root.querySelector('[data-f="fold"]'),
         renewedRow: root.querySelector('[data-f="renewedRow"]'),
         renewed: root.querySelector('[data-f="renewed"]'),
@@ -2921,6 +2923,23 @@
         event.stopPropagation();
         cycleTheme();
       });
+
+      if (refs.preset) {
+        refs.preset.addEventListener('click', (event) => {
+          event.stopPropagation();
+          cyclePreset();
+          paintGaragePanel();
+        });
+      }
+      if (refs.presets) {
+        refs.presets.addEventListener('click', (event) => {
+          const button = event.target && event.target.closest ? event.target.closest('[data-preset]') : null;
+          if (!button) return;
+          event.stopPropagation();
+          applyPreset(button.dataset.preset);
+          paintGaragePanel();
+        });
+      }
 
       if (refs.uiMode) {
         refs.uiMode.addEventListener('click', (event) => {
@@ -3446,6 +3465,7 @@
       if (qpanel.panel.dataset.ui !== storedUi) applyGarageUiMode(storedUi, { persist: false });
       if (qpanel.panel.dataset.theme !== panelTheme) qpanel.panel.dataset.theme = panelTheme;
       applyVisualTheme(qpanel.panel);
+      if (typeof paintPresets === 'function') paintPresets();
       const rgbTyper = typerState();
       const raceState = rgbTyper && !rgbTyper.stopped && rgbTyper.typing ? 'running' : 'waiting';
       if (qpanel.panel.dataset.state !== raceState) qpanel.panel.dataset.state = raceState;
@@ -4014,14 +4034,39 @@
         // the slowed setInterval.
         let saved = null;
         try { saved = JSON.parse(event.newValue); } catch { return; }
-        if (saved && typeof saved.humanPauses === 'boolean') {
+        if (!saved) return;
+        let prefsChanged = false;
+        if (typeof saved.humanPauses === 'boolean') {
           const next = saved.humanPauses !== false;
           if (next !== (CONFIG.humanize.pauses !== false)) {
             CONFIG.humanize.pauses = next;
             if (typeof refreshPauseModel === 'function') refreshPauseModel();
+            prefsChanged = true;
           }
         }
-        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean' || typeof saved.humanPauses === 'boolean')) {
+        if (typeof saved.useNitro === 'boolean' && (CONFIG.useNitro !== false) !== saved.useNitro) {
+          CONFIG.useNitro = saved.useNitro;
+          prefsChanged = true;
+        }
+        if (typeof saved.nitroStrategy === 'string'
+          && normalizeNitroStrategy(CONFIG.nitroStrategy) !== normalizeNitroStrategy(saved.nitroStrategy)) {
+          CONFIG.nitroStrategy = normalizeNitroStrategy(saved.nitroStrategy);
+          prefsChanged = true;
+        }
+        if (typeof saved.breaks === 'boolean' && (CONFIG.breaks.enabled !== false) !== saved.breaks) {
+          CONFIG.breaks.enabled = saved.breaks;
+          prefsChanged = true;
+        }
+        if (typeof saved.challenges === 'boolean' && (CONFIG.challenges.enabled !== false) !== saved.challenges) {
+          CONFIG.challenges.enabled = saved.challenges;
+          prefsChanged = true;
+        }
+        if (typeof saved.notifications === 'boolean'
+          && (CONFIG.notifications.enabled === true) !== saved.notifications) {
+          CONFIG.notifications.enabled = saved.notifications;
+          prefsChanged = true;
+        }
+        if (saved && (typeof saved.backgroundFarm === 'boolean' || typeof saved.keepAlive === 'boolean' || prefsChanged)) {
           paintGaragePanel();
           syncKeepAlive();
           // The top window survives race iframe reloads:

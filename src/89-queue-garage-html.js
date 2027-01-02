@@ -10,24 +10,24 @@ function garagePanelHtml(panelTheme) {
              lines, mono numbers and a light edge on top. Both panels read as the
              same tool. */
           .p {
-            --acc: #35ea86;
-            --acc-2: #9bf7c5;
-            --acc-dim: color-mix(in srgb, var(--acc) 14%, transparent);
-            --line: rgba(255, 255, 255, .08);
-            --line-strong: rgba(255, 255, 255, .16);
-            --ink: #e9f7ef;
-            --ink-2: #cfe9db;
-            --dim: #8ea49a;
-            --dim-2: #7f9389;
-            --warn: #ffb340;
-            --bad: #ff6f6f;
-            --info: #63c8ff;
+            --acc: #ff6b35;
+            --acc-2: #ffc266;
+            --acc-dim: color-mix(in srgb, var(--acc) 16%, transparent);
+            --line: rgba(255, 255, 255, .09);
+            --line-strong: rgba(255, 255, 255, .19);
+            --ink: #f4efe2;
+            --ink-2: #d7d2c4;
+            --dim: #a3b0ba;
+            --dim-2: #8c99a3;
+            --warn: #ffd166;
+            --bad: #ff5470;
+            --info: #56d9e8;
             --ink-warn: color-mix(in srgb, var(--warn) 30%, var(--ink));
             --ink-bad: color-mix(in srgb, var(--bad) 25%, var(--ink));
-            --bg-hi: rgba(12, 17, 14, .985);
-            --bg-lo: rgba(5, 8, 6, .995);
-            --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
-            --font-mono: var(--font-ui);
+            --bg-hi: rgba(8, 20, 30, .985);
+            --bg-lo: rgba(4, 11, 17, .995);
+            --font-ui: 'Bahnschrift', 'DIN Alternate', 'Aptos Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+            --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
             position: relative;
             width: 356px;
             max-width: calc(100vw - 32px);
@@ -36,7 +36,7 @@ function garagePanelHtml(panelTheme) {
             max-height: calc(100vh - 24px);
             overflow-x: hidden;
             overflow-y: auto;
-            border-radius: 14px;
+            border-radius: 4px;
             background: var(--bg-hi);
             color: var(--ink);
             border: 1px solid var(--line-strong);
@@ -284,7 +284,7 @@ function garagePanelHtml(panelTheme) {
 
           /* The same seven skins again: each shadow root has its own CSS and does
              not inherit the large panel's palette. */
-          .p[data-theme="paper"] { --acc: #2f6b4f; --acc-2: #23553e; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8;
+          .p[data-theme="paper"] { --acc: #b4400f; --acc-2: #8f330c; --ink: #1d1f1c; --ink-2: #333730; --dim: #5e655b; --dim-2: #666d62; --bg-hi: #fbfaf6; --bg-lo: #f2f0e8;
             color-scheme: light; border-color: #d9d5c9; }
           /* The header and the small controls used white-on-dark fills. On the
              light skin they become solid warm fills, so the panel is readable
@@ -295,10 +295,10 @@ function garagePanelHtml(panelTheme) {
           .p[data-theme="paper"] .act.ghost { background: #efece3; }
           .p[data-theme="paper"] .r { border-bottom-color: #e7e4db; }
           .p[data-theme="paper"] .grip[data-size]::after { background: #fbfaf6; }
-          .p[data-theme="aurora"] { --acc: #3fe0c5; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(7, 19, 20, .985); --bg-lo: rgba(4, 10, 13, .995); }
-          .p[data-theme="sunset"] { --acc: #ff9a5c; --acc-2: #ff77b0; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(24, 12, 11, .985); --bg-lo: rgba(12, 6, 8, .995); }
-          .p[data-theme="ice"] { --acc: #66e3ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(8, 16, 24, .985); --bg-lo: rgba(4, 8, 14, .995); }
-          .p[data-theme="violet"] { --acc: #c08bff; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
+          .p[data-theme="aurora"] { --acc: #2dd4bf; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(6, 22, 22, .985); --bg-lo: rgba(3, 12, 13, .995); }
+          .p[data-theme="sunset"] { --acc: #ff8a4c; --acc-2: #ff6fae; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(26, 13, 10, .985); --bg-lo: rgba(13, 7, 6, .995); }
+          .p[data-theme="ice"] { --acc: #5ad8ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(7, 18, 28, .985); --bg-lo: rgba(3, 9, 15, .995); }
+          .p[data-theme="violet"] { --acc: #c084fc; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
           .p[data-theme="rgb"] {
             --nt-hue: 0;
             --nt-angle: 0deg;
@@ -308,8 +308,8 @@ function garagePanelHtml(panelTheme) {
             --ink-2: #d9dcf0;
             --dim: #8d90a6;
             --dim-2: #8a8da3;
-            --bg-hi: rgba(11, 11, 19, .985);
-            --bg-lo: rgba(5, 5, 10, .995);
+            --bg-hi: rgba(10, 12, 22, .985);
+            --bg-lo: rgba(5, 6, 12, .995);
             animation:
               nt-qp-boot .4s cubic-bezier(.2, .9, .25, 1) both,
               nt-rgb-hue var(--nt-rgb-hue-duration, 16s) linear infinite;
@@ -424,11 +424,75 @@ function garagePanelHtml(panelTheme) {
             .qhero b { font-size: 32px; }
             .qhero span { font-size: 11px; letter-spacing: .06em; }
           }
+
+          /* ---------- 8.70.0: Pit Wall — race control identity -------------- */
+          .p .h { padding: 12px 14px 10px; border-bottom: 2px solid var(--line-strong); }
+          .p .mark {
+            width: 30px; height: 27px; border-radius: 0; border: 0;
+            background: var(--acc); color: #0a1014;
+            clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%);
+          }
+          .p .mark svg { width: 21px; height: 21px; color: inherit; }
+          .p .mark .dot { right: -3px; top: -3px; width: 7px; height: 7px; border: 1px solid var(--bg-hi); background: var(--dim-2); }
+          .p[data-armed="1"] .mark .dot { background: var(--acc); }
+          .p[data-armed="0"] .mark .dot { background: var(--warn); }
+          .p .t {
+            font: 800 17px/1.05 var(--font-ui); letter-spacing: .15em;
+            text-transform: uppercase; color: var(--ink);
+          }
+          .p .s { margin-top: 3px; font-family: var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+          .p .uimode, .p .fold, .p .hupd { border-radius: 2px; font-family: var(--font-mono); }
+          .p .garage-context { border-radius: 2px; border-left: 3px solid var(--ctx); background: var(--bg-hi); }
+          .p .gc-icon { border-radius: 2px; }
+          .p .garage-context > i { border-radius: 2px; font-family: var(--font-mono); letter-spacing: .08em; }
+          .p .qhero { border-radius: 2px; border-color: var(--line-strong); }
+          .p .qhero .qh { background: #0a1722; }
+          .p .qhero .qh-live { border-left: 4px solid var(--acc); }
+          .p .qhero b { font-family: var(--font-mono); }
+          .p .garage-presets {
+            display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 4px; margin: 8px 14px 4px;
+          }
+          .p .preset {
+            all: unset; min-width: 0; padding: 7px 2px; text-align: center; cursor: pointer;
+            font: 800 8.5px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase;
+            color: var(--ink-2); background: rgba(255, 255, 255, .04);
+            border: 1px solid var(--line); border-radius: 2px;
+            clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            transition: color .16s ease, background .16s ease, border-color .16s ease, transform .12s ease;
+          }
+          .p .preset:hover { color: var(--acc-2); border-color: var(--acc); background: var(--acc-dim); }
+          .p .preset:active { transform: translateY(1px); }
+          .p .preset[aria-pressed="true"] { color: #0a1014; background: var(--acc); border-color: var(--acc); }
+          .p .preset:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+          .p .r { border-bottom-color: var(--line); }
+          .p .r[data-f="presetRow"] { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong); }
+          .p .r .theme { font-family: var(--font-mono); }
+          .p .why { border-top: 1px solid var(--line-strong); }
+          .p .act { border-radius: 2px; font-family: var(--font-ui); }
+          .p .made {
+            display: flex; align-items: center; justify-content: flex-end; gap: 7px;
+            padding: 6px 14px 11px; font: 600 9px/1.2 var(--font-mono);
+            letter-spacing: .12em; text-transform: uppercase; color: var(--dim-2);
+          }
+          .p .made .checker { display: inline-flex; color: var(--acc); opacity: .85; }
+          .p .made .checker svg { display: block; width: 28px; height: 7px; }
+          .p[data-theme="paper"] .mark { color: #ffffff; }
+          .p[data-theme="paper"] .qhero .qh { background: #ffffff; }
+          .p[data-theme="paper"] .preset { background: #f5f3ec; }
+          .p[data-theme="paper"] .preset[aria-pressed="true"] { color: #ffffff; background: var(--acc); }
+          @media (max-width: 360px) {
+            .p .t { font-size: 13px; letter-spacing: .08em; }
+            .p .s { font-size: 10px; letter-spacing: .08em; }
+            .p .garage-presets { margin-inline: 12px; gap: 3px; }
+            .p .preset { font-size: 8px; letter-spacing: .03em; padding: 6px 1px; }
+          }
         </style>
         <div class="p" data-mode="auto" data-theme="${panelTheme}" data-ui="simple">
           <div class="h" tabindex="0" role="group" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home" aria-label="Garage panel header. Drag or use the arrow keys to move it; Home puts it back in the corner." title="Drag to move · arrow keys move · Home resets · double-click to put it back in the corner">
             <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14" stroke-opacity=".2" stroke-width="1.5" stroke-dasharray="1.1 3.4"/><path d="M7 9.5 11.2 22.5 16 13.6 20.8 22.5 25 9.5" stroke-width="2.4"/></svg>
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter"><path d="M5 8.5 10.4 24 16 13.5 21.6 24 27 8.5" stroke-width="3.4"/></svg>
               <i class="dot"></i>
             </span>
             <span><b class="t">NITRO WRAITH</b><span class="s" data-f="sub">garage · queue</span></span>
@@ -453,6 +517,7 @@ function garagePanelHtml(panelTheme) {
             <div class="qh qh-live"><b data-f="heroWpm">—</b><span>wpm</span><small data-f="heroWpmNote">waiting for a race</small></div>
             <div class="qh qh-races"><b data-f="heroRaces">0</b><span>races today</span><small data-f="heroRacesNote">no goal</small></div>
           </div>
+          <div class="presets garage-presets" data-f="presets" role="group" aria-label="One-click presets">${presetButtonsHtml()}</div>
           <div class="rows">
             <div class="r social" data-f="socialFriendsRow" hidden><span>friends</span><b data-f="socialFriends" aria-live="polite" aria-atomic="true">—</b></div>
             <div class="r social" data-f="socialOnlineRow" hidden><span>online</span><b data-f="socialOnline" aria-live="polite" aria-atomic="true">—</b></div>
@@ -481,6 +546,7 @@ function garagePanelHtml(panelTheme) {
             <div class="r" data-f="goalRow" hidden><span>today</span><button class="theme" type="button" data-f="goal" aria-live="polite" aria-label="Daily race goal. Activate to cycle: off, 5, 10, 15, 20, 25.">—</button></div>
             <div class="r" data-f="budgetRow" hidden><span>day left</span><b data-f="dayBudget">—</b></div>
             <div class="r" data-f="alertsRow" hidden><span>alerts</span><b data-f="dayAlerts">—</b></div>
+            <div class="r" data-f="presetRow"><span>preset</span><button class="theme" type="button" data-f="preset" aria-live="polite" aria-label="One-click preset: ${presetLabel(presetCurrentId())}. Activate to cycle." title="Preset: one click sets pace, limits, goal, nitro, breaks, alerts and motion. Click to cycle Warm-up, Daily, Ranked, Marathon, Low-end.">${presetLabel(presetCurrentId())}</button></div>
             <div class="r" data-f="themeRow"><span>theme</span><button class="theme" type="button" data-f="theme" aria-live="polite" aria-label="Panel theme: ${THEME_LABELS[panelTheme] || panelTheme}. Activate to cycle." title="Click to cycle the panel theme: carbon, aurora, sunset, ice, violet, rgb. The race panel follows it.">${THEME_LABELS[panelTheme] || panelTheme}</button></div>
           </div>
           <div class="season" data-f="seasonRow" hidden><b data-f="seasonAlert">—</b></div>
@@ -497,7 +563,7 @@ function garagePanelHtml(panelTheme) {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>Update</span>
             </button>
           </div>
-          <div class="made">made by ezur</div>
+          <div class="made"><span class="checker" aria-hidden="true"><svg viewBox="0 0 32 8" width="32" height="8"><path d="M0 0h4v4H0zM8 0h4v4H8zM16 0h4v4h-4zM24 0h4v4h-4zM4 4h4v4H4zM12 4h4v4h-4zM20 4h4v4h-4zM28 4h4v4h-4z" fill="currentColor"/></svg></span>NITRO WRAITH · MIT</div>
           <div class="grip" data-f="grip" role="separator" tabindex="0" aria-label="Resize garage panel" title="Drag to resize; arrow keys resize; double-click resets the size"></div>
         </div>`;
 }

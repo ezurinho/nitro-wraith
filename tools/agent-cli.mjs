@@ -49,7 +49,7 @@ const README_AGENT_SECTION = [
   '## Repo agent',
   '',
   'This repo has one small autonomous agent. It has no LLM and is not a chat bot.',
-  'It runs the same loop as the other ezurinho repos:',
+  'It runs the same loop as the other repos in this project:',
   '',
   '1. **Observe**: read the version lines, the package metadata',
   '   (`package_meta`), the lock metadata (`lock_meta`), the docs suites check',
@@ -61,7 +61,8 @@ const README_AGENT_SECTION = [
   '   English check,',
   '   the panel map, the archive, the workflow action pins (`workflow_pins`),',
   '   the check report (`check_report`), the memory file, the unit tests and the',
-  '   unit test manifest (`test_manifest`). The observation also carries the',
+  '   unit test manifest (`test_manifest`), and the panel and garage theme',
+  '   tokens (`theme_tokens`). The observation also carries the',
   '   time spent on each step.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned',
@@ -70,7 +71,10 @@ const README_AGENT_SECTION = [
   '   recency-weighted rate for that scope weighted by the scope confidence.',
   '   `explore` is a small bonus (0.1) for low-confidence kinds, so untried',
   '   actions get a chance; the bonus also comes back as the kind\'s last result',
-  '   gets old (7 day half-life), so a stale kind is explored again.',
+  '   gets old (7 day half-life), so a stale kind is explored again. A known',
+  '   kind that has never run in a scope gets a small novelty bonus',
+  '   (`scopeExploreBonus`), so it gets one real try there before the kind',
+  '   history locks the choice.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, fix the package metadata with `fix_package_meta`,',
@@ -78,7 +82,8 @@ const README_AGENT_SECTION = [
   '   checksums, sync the README release block, sync the docs suites table with',
   '   `fix_suites_doc`, fix',
   '   the README truth, fix the agent docs, restore missing ignore patterns with',
-  '   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,',
+  '   `fix_gitignore`, sync the panel and garage theme tokens with',
+  '   `sync_theme_tokens`, add missing tool syntax checks with `add_tool_checks`,',
   '   add missing test syntax checks with `add_test_checks`,',
   '   remove duplicate script steps with `dedupe_scripts`,',
   '   repair or compact the memory, fix a changelog heading',
@@ -857,7 +862,136 @@ function createNodeAgent(rootDir, options) {
     return true;
   }
 
-  function observe(observeOptions) {
+  
+// Palette parity between the race panel sheet and the garage sheet. Each
+// shadow root carries its own copy of the theme tokens; this check catches a
+// token that was edited on one side only. Carbon lives in the base block and
+// the garage keeps its own lifted --dim and skips panel-only tokens.
+const THEME_TOKEN_THEMES = ['aurora', 'sunset', 'ice', 'violet', 'rgb'];
+const THEME_PANEL_ONLY = ['--card', '--card-rule', '--ink-on-acc', '--ink-warn-hi', '--medal-1', '--medal-2', '--medal-3'];
+
+function cssTokenMap(body) {
+  const clean = String(body || '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const map = new Map();
+  for (const match of clean.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) map.set(match[1], match[2].trim());
+  return map;
+}
+
+function cssThemeBlocks(text, selector) {
+  const blocks = new Map();
+  const re = new RegExp(selector + '\\[data-theme="([a-z]+)"\\]\\s*\\{([^}]*)\\}', 'g');
+  for (const match of String(text || '').matchAll(re)) blocks.set(match[1], match[2]);
+  return blocks;
+}
+
+function cssBaseBody(text, selector) {
+  const match = new RegExp('\\n[ \\t]*' + selector + ' \\{').exec(String(text || ''));
+  if (!match) return '';
+  const open = text.indexOf('{', match.index);
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i);
+  }
+  return '';
+}
+
+function themeTokenProblems(rootDir) {
+  const panel = readLf(path.join(rootDir, 'src', '79-panel-css.js'));
+  const garage = readLf(path.join(rootDir, 'src', '89-queue-garage-html.js'));
+  const bad = [];
+  if (!panel) bad.push('src/79-panel-css.js is missing');
+  if (!garage) bad.push('src/89-queue-garage-html.js is missing');
+  if (bad.length) return { bad, themes: 0 };
+  const panelThemes = cssThemeBlocks(panel, '\\.panel');
+  const garageThemes = cssThemeBlocks(garage, '\\.p');
+  for (const theme of THEME_TOKEN_THEMES) {
+    const fromPanel = cssTokenMap(panelThemes.get(theme) || '');
+    const fromGarage = cssTokenMap(garageThemes.get(theme) || '');
+    if (!fromPanel.size) bad.push(theme + ': panel theme is missing');
+    if (!fromGarage.size) bad.push(theme + ': garage theme is missing');
+    if (!fromPanel.size || !fromGarage.size) continue;
+    for (const [name, value] of fromPanel) {
+      if (fromGarage.get(name) !== value) bad.push(theme + ' ' + name + ': panel ' + value + ' vs garage ' + (fromGarage.get(name) || 'missing'));
+    }
+    for (const name of fromGarage.keys()) {
+      if (!fromPanel.has(name)) bad.push(theme + ' ' + name + ': only in the garage');
+    }
+  }
+  const panelBase = cssTokenMap(cssBaseBody(panel, '\\.panel'));
+  const garageBase = cssTokenMap(cssBaseBody(garage, '\\.p'));
+  if (!panelBase.size) bad.push('panel base theme is missing');
+  if (!garageBase.size) bad.push('garage base theme is missing');
+  for (const [name, value] of panelBase) {
+    if (name === '--dim') continue;
+    if (!garageBase.has(name)) {
+      if (!THEME_PANEL_ONLY.includes(name)) bad.push('carbon ' + name + ': missing from the garage');
+      continue;
+    }
+    if (garageBase.get(name) !== value) bad.push('carbon ' + name + ': panel ' + value + ' vs garage ' + garageBase.get(name));
+  }
+  for (const name of garageBase.keys()) {
+    if (!panelBase.has(name)) bad.push('carbon ' + name + ': only in the garage');
+  }
+  return { bad, themes: THEME_TOKEN_THEMES.length };
+}
+
+function replaceThemeBlockBody(text, selector, theme, body) {
+  const re = new RegExp('(' + selector + '\\[data-theme="' + theme + '"\\]\\s*\\{)([^}]*)(\\})');
+  if (re.test(text)) return text.replace(re, (match, open, oldBody, close) => open + body + close);
+  return text;
+}
+
+function syncThemeTokens(rootDir) {
+  const panelPath = path.join(rootDir, 'src', '79-panel-css.js');
+  const garagePath = path.join(rootDir, 'src', '89-queue-garage-html.js');
+  const panel = readLf(panelPath);
+  let garage = readLf(garagePath);
+  if (!panel || !garage) return { ok: false, changed: false, detail: 'theme sheets are missing' };
+  const before = garage;
+  const panelThemes = cssThemeBlocks(panel, '\\.panel');
+  const garageThemes = cssThemeBlocks(garage, '\\.p');
+  for (const theme of THEME_TOKEN_THEMES) {
+    const panelBody = panelThemes.get(theme);
+    if (!panelBody) continue;
+    const garageBody = garageThemes.get(theme) || '';
+    const panelMap = cssTokenMap(panelBody);
+    let nextBody = garageBody;
+    for (const [name, value] of panelMap) {
+      const tokenRe = new RegExp('(' + name.replace(/[-]/g, '\\-') + '\\s*:\\s*)([^;]+)(;)');
+      if (tokenRe.test(nextBody)) nextBody = nextBody.replace(tokenRe, (m, a, old, c) => a + value + c);
+      else nextBody += ' ' + name + ': ' + value + ';';
+    }
+    if (nextBody !== garageBody) {
+      if (garageThemes.has(theme)) garage = replaceThemeBlockBody(garage, '\\.p', theme, nextBody);
+      else {
+        const styleEnd = garage.indexOf('</style>');
+        if (styleEnd >= 0) garage = garage.slice(0, styleEnd) + '.p[data-theme="' + theme + '"] {' + nextBody + '}\n' + garage.slice(styleEnd);
+      }
+    }
+  }
+  const panelBase = cssTokenMap(cssBaseBody(panel, '\\.panel'));
+  const garageBaseBody = cssBaseBody(garage, '\\.p');
+  if (garageBaseBody && panelBase.size) {
+    const garageBase = cssTokenMap(garageBaseBody);
+    let nextBase = garageBaseBody;
+    for (const [name, value] of panelBase) {
+      if (name === '--dim' || THEME_PANEL_ONLY.includes(name)) continue;
+      const tokenRe = new RegExp('(' + name.replace(/[-]/g, '\\-') + '\\s*:\\s*)([^;]+)(;)');
+      if (tokenRe.test(nextBase)) nextBase = nextBase.replace(tokenRe, (m, a, old, c) => a + value + c);
+      else if (garageBase.has(name)) nextBase += ' ' + name + ': ' + value + ';';
+    }
+    if (nextBase !== garageBaseBody) {
+      const start = garage.indexOf(garageBaseBody);
+      if (start >= 0) garage = garage.slice(0, start) + nextBase + garage.slice(start + garageBaseBody.length);
+    }
+  }
+  if (garage === before) return { ok: true, changed: false, detail: 'panel and garage theme tokens already match' };
+  fs.writeFileSync(garagePath, garage);
+  return { ok: true, changed: true, detail: 'synced the garage theme tokens from the panel sheet' };
+}
+
+function observe(observeOptions) {
     const o = Object.assign({}, opts, observeOptions || {});
     const started = Date.now();
     const observedAt = new Date().toISOString();
@@ -915,6 +1049,12 @@ function createNodeAgent(rootDir, options) {
       if (metaText !== expectedMeta) freshBad.push('nitro-wraith.meta.js is stale');
     }
     const buildOk = freshBad.length === 0;
+
+    const themeCheck = themeTokenProblems(root);
+    const themeOk = themeCheck.bad.length === 0;
+    const themeDetail = themeOk
+      ? 'panel and garage theme tokens match for ' + themeCheck.themes + ' themes and the carbon base'
+      : themeCheck.bad.slice(0, 3).join('; ');
 
     let sumsOk = false;
     let sumsDetail = 'SHA256SUMS.txt is missing';
@@ -980,7 +1120,7 @@ function createNodeAgent(rootDir, options) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -1107,6 +1247,7 @@ function createNodeAgent(rootDir, options) {
       { name: 'suites_doc', ok: suitesOk, detail: suitesDetail },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
+      { name: 'theme_tokens', ok: themeOk, detail: themeDetail },
       { name: 'readme_release', ok: releaseOk, detail: releaseOk ? 'README release block matches CHANGELOG and version' : releaseBad.join('; ') },
       { name: 'readme_truth', ok: readmeTruthOk, detail: readmeTruthOk ? 'README version and npm commands are current' : readmeTruthBad.join('; ') },
       { name: 'release_docs', ok: docsOk, detail: docsOk ? 'CHANGELOG and research note are current' : docsBad.join('; ') },
@@ -1215,6 +1356,11 @@ function createNodeAgent(rootDir, options) {
         const fresh = check(obs, 'build_fresh');
         if (fresh && !fresh.ok) return null;
         return { kind: 'refresh_checksums', context: 'SHA256SUMS.txt', title: 'refresh checksums', reason: 'SHA256SUMS.txt does not match the built files', base: 0.8, expected: 'SHA256SUMS.txt matches the script and meta' };
+      },
+      (obs) => {
+        const item = check(obs, 'theme_tokens');
+        if (!item || item.ok) return null;
+        return { kind: 'sync_theme_tokens', context: 'theme_tokens', title: 'sync the panel and garage theme tokens', reason: 'the garage palette drifted from the panel sheet', base: 0.64, expected: 'panel and garage theme tokens match for 5 themes and the carbon base' };
       },
       (obs) => {
         const item = check(obs, 'readme_release');
@@ -1492,6 +1638,7 @@ function createNodeAgent(rootDir, options) {
           return { ok: false, changed: false, detail: err && err.message ? err.message : String(err) };
         }
       },
+      sync_theme_tokens: () => syncThemeTokens(root),
       refresh_checksums: () => {
         const scriptPath = path.join(root, 'nitro-wraith.user.js');
         const metaPath = path.join(root, 'nitro-wraith.meta.js');
@@ -1562,12 +1709,12 @@ function createNodeAgent(rootDir, options) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `suites_doc`, `fix_suites_doc`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `fix_suites_doc`, `create_research_note`, `add_test_files`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `suites_doc`, `fix_suites_doc`, `theme_tokens`, `sync_theme_tokens`, `scopeExploreBonus`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `fix_suites_doc`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }

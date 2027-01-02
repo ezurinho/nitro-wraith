@@ -222,6 +222,17 @@
       });
     }
 
+    for (const box of [panel.refs.presets, panel.refs.presetCard]) {
+      if (!box) continue;
+      box.addEventListener('click', (event) => {
+        const button = event.target && event.target.closest ? event.target.closest('[data-preset]') : null;
+        if (!button) return;
+        event.stopPropagation();
+        applyPreset(button.dataset.preset);
+        button.focus();
+      });
+    }
+
     if (panel.refs.rgbLab) {
       panel.refs.rgbLab.addEventListener('click', (event) => {
         const button = event.target && event.target.closest ? event.target.closest('[data-rgb-speed]') : null;

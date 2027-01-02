@@ -59,10 +59,10 @@ test('the live card marks a running race with a border and a live dot', () => {
 });
 
 test('every theme swatch shows its own accent bar', () => {
-  assert.match(css, /\.theme i::after \{[^}]*background: var\(--sw, #35ea86\);/);
+  assert.match(css, /\.theme i::after \{[^}]*background: var\(--sw, #ff6b35\);/);
   for (const [name, color] of [
-    ['paper', '#2f6b4f'], ['carbon', '#35ea86'], ['aurora', '#3fe0c5'],
-    ['sunset', '#ff9a5c'], ['ice', '#66e3ff'], ['violet', '#c08bff'], ['rgb', '#b06bff'],
+    ['paper', '#b4400f'], ['carbon', '#ff6b35'], ['aurora', '#2dd4bf'],
+    ['sunset', '#ff8a4c'], ['ice', '#5ad8ff'], ['violet', '#c084fc'], ['rgb', '#b06bff'],
   ]) {
     assert.match(css, new RegExp(`\\.theme i\\.sw-${name} \\{[^}]*--sw: ${color};`), `${name} swatch`);
   }

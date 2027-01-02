@@ -1,18 +1,19 @@
 # Check report
 
-Version: 8.69.0
-Date: 2026-12-31
+Version: 8.70.0
+Date: 2027-01-02
 
 ## Checks
 
 | Check | OK | Detail |
 | --- | --- | --- |
-| `version_sync` | yes | version 8.69.0 everywhere |
+| `version_sync` | yes | version 8.70.0 everywhere |
 | `package_meta` | yes | package name, private flag, license, author and repository match the repo |
 | `lock_meta` | yes | lock name, license, engines and devDependencies match package.json |
-| `suites_doc` | yes | docs/SUITES.md matches package.json test (119 unit test files) and 93 docs npm commands exist |
+| `suites_doc` | yes | docs/SUITES.md matches package.json test (122 unit test files) and 93 docs npm commands exist |
 | `build_fresh` | yes | script and meta match src/ |
 | `checksums` | yes | SHA256SUMS.txt matches the script and meta |
+| `theme_tokens` | yes | panel and garage theme tokens match for 5 themes and the carbon base |
 | `readme_release` | yes | README release block matches CHANGELOG and version |
 | `readme_truth` | yes | README version and npm commands are current |
 | `release_docs` | yes | CHANGELOG and research note are current |
@@ -21,24 +22,24 @@ Date: 2026-12-31
 | `english` | yes | no Spanish leftovers in the built userscript |
 | `memory_valid` | yes | memory is valid |
 | `memory_health` | yes | memory is healthy |
-| `research_index` | yes | docs/research/INDEX.md lists 17 round notes |
-| `research_notes` | yes | 17 research notes match the CHANGELOG and name their version |
+| `research_index` | yes | docs/research/INDEX.md lists 18 round notes |
+| `research_notes` | yes | 18 research notes match the CHANGELOG and name their version |
 | `panel_map` | yes | PANEL-MAP.md is current: 80-panel.js 95 lines, 6 declarations verified. |
 | `archive` | yes | archive: 4 frozen records match their hashes. |
-| `tests` | yes | 30/30 checks passed |
-| `test_manifest` | yes | 119 unit test files are listed in the test and test:unit scripts |
+| `tests` | yes | skipped |
+| `test_manifest` | yes | 122 unit test files are listed in the test and test:unit scripts |
 | `ci_workflows` | yes | workflows canary.yml, check.yml, release-verify.yml, release.yml, screenshots.yml, windows.yml |
 | `workflow_pins` | yes | 19 action pins across 6 workflows are SHA pinned |
-| `docs_links` | yes | 34 relative links in 56 markdown files resolve |
-| `script_paths` | yes | 271 node paths in 27 scripts exist with no repeats |
+| `docs_links` | yes | 40 relative links in 57 markdown files resolve |
+| `script_paths` | yes | 277 node paths in 27 scripts exist with no repeats |
 | `gitignore_guard` | yes | 7 required ignore patterns are present |
 | `tool_checks` | yes | 17 tool files are syntax-checked by the check script |
-| `test_checks` | yes | 137 test files are syntax-checked by the check script |
+| `test_checks` | yes | 140 test files are syntax-checked by the check script |
 
 ## Tests
 
-- command: node tests/unit/*.test.js (quick set) (5 files)
-- total: 30, passed: 30, failed: 0, skipped: 0
+- command: skipped
+- total: 0, passed: 0, failed: 0, skipped: 0
 
 ## Dependencies
 

@@ -92,6 +92,7 @@
     // inventing a third way.
     setText(panel.refs.mode, 'AUTO');
     paintPace();
+    paintPresets();
     seasonRefreshFromUser();
     paintSeason();
     paintLeague();
