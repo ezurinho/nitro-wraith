@@ -153,6 +153,8 @@
     blockRaces: 0,       // races since the last break
     blockTarget: 0,      // how many until the next one (randomized)
     breakUntil: 0,       // end of the current break (0 = none)
+    microBreak: false,   // the current break is a 1 min active micro break
+    microBreaksTaken: 0, // micro breaks taken in this run (0, 1 or 2)
     lastStartAt: 0,      // start of the last measured race (for cycle measurement)
     lastEndAt: 0,        // end of the last race (for the gap to the next one)
     gapSamples: [],      // normal run gaps in ms (last 20)
@@ -653,6 +655,7 @@
         sumCycleMs: session.sumCycleMs,
         cycleCount: session.cycleCount,
         breaksTaken: session.breaksTaken,
+        microBreaksTaken: session.microBreaksTaken,
         tandaStartedAt: session.tandaStartedAt,
         xp: session.xp,
         nitroRaces: session.nitroRaces,
@@ -771,6 +774,8 @@
     session.sumCycleMs = Math.max(0, Number(resumedCounters.sumCycleMs) || 0);
     session.cycleCount = Math.max(0, resumedCounters.cycleCount | 0);
     session.breaksTaken = Math.max(0, resumedCounters.breaksTaken | 0);
+    session.microBreaksTaken = Math.max(0, resumedCounters.microBreaksTaken | 0);
+    session.microBreak = false;
     session.tandaStartedAt = Math.max(0, Number(resumedCounters.tandaStartedAt) || 0);
     session.xp = Math.max(0, Number(resumedCounters.xp) || 0);
     session.nitroRaces = Math.max(0, resumedCounters.nitroRaces | 0);

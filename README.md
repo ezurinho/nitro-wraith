@@ -2,23 +2,23 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.71.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.71.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.72.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.72.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.71.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.71.0)** · 2027-01-02
+**[8.72.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.72.0)** · 2027-01-02
 
-- Pit Wall polish: the Live card shows a warm-up ramp line (`warm-up 1/5 · 186 → 196 wpm`) while the session climbs to its target, the race progress bar has five flat sector ticks, mobile heights use `100dvh` with a `100vh` fallback, preset buttons have a visible focus ring, and applying a preset announces it in the polite live region.
-- Preset hotkeys: `Alt+Shift+1..5` applies `Warm-up`, `Daily`, `Ranked`, `Marathon` or `Low-end` from the race frame or the page around it, saved like a click; `Alt+Shift+digit` no longer steals an `Alt+digit` skin key, the Info key list and preset button titles name the keys, and preset buttons carry `aria-keyshortcuts`.
-- Presets stay synced with the real feature list: `humanPauses` (Natural pauses, `CONFIG.humanize.pauses`) joins `PRESET_FEATURES` and every preset sets it, so changing it shows Custom; `tests/unit/presets.test.js` still fails when a preset names a missing feature or a value the real control cannot hold.
-- Repo agent learning: `scopeExploreBonus(kindTries, contextTries, contextAge)` fades the scope novelty bonus back in as the last result in that scope gets old (7 day half-life), so a stale scope gets a new try while a fresh scope try keeps the bonus at zero.
-- New check: `module_docs` verifies that `src/README.md` lists every module in `tools/build.js` order. New action: `fix_module_docs` rewrites the module table in build order, keeps existing descriptions and adds missing rows.
-- Sharper rules: a `module_docs` failure routes to `fix_module_docs` (base 0.66); `agent_docs` and `fix_agent_docs` require `module_docs` and `fix_module_docs`; observation now runs 30 checks.
-- Research: `docs/research/round-8.71.0.md` records Nitro Type updates (Xmaxx 2026 on 2026-12-06, Facebook login retired 2026-12-10, accuracy bug fix 2026-10-22), TypeTest.io warm-up protocol (2026-03-20), MDN ARIA live regions and the Pitwall timing screen.
-- Renders and docs: fresh Pit Wall captures in `docs/renders` (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390), refreshed `docs/screenshots`, rebuilt `assets/hero.png`, `assets/panel-preview.png` and `assets/themes.png`, and refreshed `tests/visual/baselines` (30 baselines) with a passing RGB motion proof.
-- Real run: the agent refreshed the check report for 8.71.0; all 30 observation checks pass (quick tests skipped) and the line is `agent: refresh the check report · hit rate 100% (51/51) · 0 blocked`.
-- Tests: `tests/unit/presets.test.js` (7/7) adds the shortcut map, announcement and `humanPauses` mapping; `tests/unit/pit-wall.test.js` (8/8) pins the warm-up line, sector ticks, focus ring and `100dvh`; `tests/unit/agent.test.js` adds the stale-scope bonus and `module_docs` / `fix_module_docs` checks (67/67); all 122 unit test files pass and `tests/live/live.test.js` passes 91/91.
+- Micro breaks: when Breaks is on, the race loop takes two 1 min active breaks at 20 and 41 minutes of the run, from the 2026 IJERPH randomized crossover trial (two 1 min active breaks every 20 min). The context banner names `Micro break` and asks the user to stand up; the log records the start and end, the run stores `microBreaksTaken` so a reload does not repeat a break, and the second break is the last one.
+- Touch controls: panel and garage buttons use `touch-action: manipulation` and a transparent tap highlight, so mobile taps do not wait for double-tap zoom while pinch zoom still works (MDN `touch-action`).
+- Presets cover more of the real feature list: `mysteryBox`, `achievements` and `stickers` join `PRESET_FEATURES` and the five presets. `Warm-up`, `Daily`, `Ranked` and `Marathon` turn them on; `Low-end` turns all three off to stay light. `tests/unit/presets.test.js` still fails on a missing feature or a value the real control cannot hold.
+- Repo agent learning: `scopeWeight(tries, age)` fades the scope rate weight with the age of the last scope row (7 day half-life), so an old scope stops pulling the score away from the kind history while a fresh scope counts as before.
+- New check: `workflow_permissions` verifies that every workflow file under `.github/workflows` has a top-level `permissions:` block. New action: `fix_workflow_permissions` inserts `permissions:\n  contents: read` before `jobs:` when the block is missing.
+- Sharper rules: a `workflow_permissions` failure routes to `fix_workflow_permissions` (base 0.61); `agent_docs` and `fix_agent_docs` require `workflow_permissions`, `fix_workflow_permissions` and `scopeWeight`; observation now runs 31 checks.
+- Research: `docs/research/round-8.72.0.md` records Nitro Type updates (2026-12-16 gray nametag and Liberty Demon XRT, 2026-12-10 Facebook login retired, 2026-12-07 four Mystery Box cars, 2026-12-06 Xmaxx 2026 season, 2026-11-17 Nitro Radio fixes), the Xmaxx 2026 news (season ends 2027-01-10), the Nitro Radio news (2025-12-06), the IJERPH active-break trial (2026-09-24) and MDN `touch-action`.
+- Renders and docs: fresh Pit Wall captures in `docs/renders` (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390), refreshed `docs/screenshots`, rebuilt `assets/hero.png`, `assets/panel-preview.png` and `assets/themes.png`, and refreshed `tests/visual/baselines` (30 baselines).
+- Real run: the agent refreshed the check report for 8.72.0; all 31 observation checks pass (quick tests skipped) and the line is `agent: refresh the check report · hit rate 100% (53/53) · 0 blocked`.
+- Tests: `tests/unit/queue.test.js` adds the 20/41 min micro break schedule (30/30); `tests/unit/pit-wall.test.js` adds touch controls and the micro break state copy (9/9); `tests/unit/presets.test.js` adds the three new real features (7/7); `tests/unit/agent.test.js` adds the stale scope weight and `workflow_permissions` / `fix_workflow_permissions` checks (69/69); all 122 unit test files pass and `tests/live/live.test.js` passes 91/91.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -72,11 +72,13 @@ The UI is **Pit Wall**, a race-control board: deep ink navy, warm chalk ink, sig
 ## Features
 
 - Pit Wall visual identity: deep ink navy and signal orange, slanted number plate, uppercase Bahnschrift wordmark, one family with tabular figures, horizontal tab bar with visible labels, timing-board hero with an SVG accuracy ring, chamfered preset plates and a neutral `NITRO WRAITH · MIT` footer. Flat design only: no gradient, no shadow. See [DESIGN.md](DESIGN.md).
-- One-click presets: `Warm-up`, `Daily`, `Ranked`, `Marathon` and `Low-end` are generated from the same feature list as TUNE (`src/29-presets.js`), validated against the real setters and limit steps, and saved in `autoTyperPreset`. Each preset sets pace, session races/time/XP, daily goal, stop at goal, daily races/minutes, auto nitro, nitro strategy, challenges, alerts, breaks, motion and natural pauses in one click. The active preset is solid orange; changing any value shows Custom. Presets are in the panel header row, at the top of Tune and in the garage, and cross-window prefs sync keeps both panels in step. `Alt+Shift+1..5` picks a preset from the race frame or the page around it; the Info key list names the keys and preset buttons carry `aria-keyshortcuts`.
+- One-click presets: `Warm-up`, `Daily`, `Ranked`, `Marathon` and `Low-end` are generated from the same feature list as TUNE (`src/29-presets.js`), validated against the real setters and limit steps, and saved in `autoTyperPreset`. Each preset sets pace, session races/time/XP, daily goal, stop at goal, daily races/minutes, auto nitro, nitro strategy, challenges, alerts, breaks, motion, natural pauses, Mystery Box, achievements and stickers in one click; Low-end turns Mystery Box, achievements and stickers off to stay light. The active preset is solid orange; changing any value shows Custom. Presets are in the panel header row, at the top of Tune and in the garage, and cross-window prefs sync keeps both panels in step. `Alt+Shift+1..5` picks a preset from the race frame or the page around it; the Info key list names the keys and preset buttons carry `aria-keyshortcuts`.
 - Simple and Advanced modes: Simple shows the context banner with its state pill, the pace chip, the setup strip only when a check fails, WPM, accuracy, today, streak, best, target, race, the progress bar and Pause / Stop. Advanced opens the rail, every card and the Copy tool. The garage panel has the same toggle and shares the saved choice, and the social view stays read-only.
 - Verified auto-update: the latest GitHub release is checked every 5 minutes; the tag-pinned userscript must match its SHA-256 and version before the installer opens, and a bad file is refused.
 - Pace taken from the account average and top, with a hard cap.
 - Human accuracy band, pauses and a typing rhythm with spread; a TUNE switch turns the natural pauses off for a flat cadence at the same target.
+- Micro breaks: when Breaks is on, the race loop takes two 1 min active breaks at 20 and 41 minutes of the run (from the 2026 IJERPH crossover trial). The context banner says `Micro break` and asks the user to stand up; the run keeps `microBreaksTaken` so a reload does not repeat a break.
+- Touch controls: panel and garage buttons use `touch-action: manipulation` and a transparent tap highlight, so taps do not wait for double-tap zoom and pinch zoom still works.
 - Active days beside the active hours window: a seven-day picker limits racing to the chosen weekdays; the hours gate names the next opening.
 - Day off in the Active hours card: one click skips today's window without editing the weekly days, saved in `autoTyperDayOff`, cleared by itself at midnight; the hours gate names the next opening.
 - Alt+P pauses or resumes from the keyboard, the same as the footer button (inside a race the pause lifts by itself before the inactivity DQ).
@@ -142,7 +144,8 @@ It runs the same loop as the other repos in this project:
    checks (`tool_checks`), the test syntax checks (`test_checks`), the docs
    and the research index, the research notes (`research_notes`), the English
    check, the panel map, the archive, the workflow action pins
-   (`workflow_pins`), the check report (`check_report`), the memory file, the
+   (`workflow_pins`), the workflow permissions (`workflow_permissions`), the
+   check report (`check_report`), the memory file, the
    unit tests and the unit test manifest (`test_manifest`). The observation
    also carries the time spent on each step. It also checks the panel and
    garage theme tokens (`theme_tokens`).
@@ -150,7 +153,9 @@ It runs the same loop as the other repos in this project:
    `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned
    Laplace rate and a recency-weighted rate that fades by age (7 day
    half-life), both shrunk toward 0.5 by the kind confidence, plus a
-   recency-weighted rate for that scope weighted by the scope confidence.
+   recency-weighted rate for that scope weighted by the scope confidence
+   and faded by age (`scopeWeight`, 7 day half-life), so an old scope stops
+   pulling the score away from the kind history.
    `explore` is a small bonus (0.1) for low-confidence kinds, so untried
    actions get a chance; the bonus also comes back as the kind's last result
    gets old (7 day half-life), so a stale kind is explored again. A known
@@ -165,7 +170,8 @@ It runs the same loop as the other repos in this project:
    checksums, sync the README release block, sync the docs suites table with `fix_suites_doc`,
    sync the source module docs with `fix_module_docs`, fix
    the README truth, fix the agent docs, restore missing ignore patterns with
-   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,
+   `fix_gitignore`, set top-level workflow permissions with
+   `fix_workflow_permissions`, add missing tool syntax checks with `add_tool_checks`,
    add missing test syntax checks with `add_test_checks`,
    remove duplicate script steps with `dedupe_scripts`,
    repair or compact the memory, fix a changelog heading
@@ -186,7 +192,9 @@ It runs the same loop as the other repos in this project:
    the score. Two failures in a row for the same action and scope block it for a
    6 hour cooldown; each failed retry doubles the cooldown up to 24 hours, a
    success clears the block, and a block also clears when its rule
-   stops firing. `status` shows the rate, recent rate, trend, learned
+   stops firing. The scope weight fades with the age of the last scope row
+   (`scopeWeight`), so an old scope stops dominating the kind history.
+   `status` shows the rate, recent rate, trend, learned
    score rate, confidence, failure streak and win streak for each action
    kind and per-scope confidence.
 

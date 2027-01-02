@@ -220,6 +220,20 @@
       || Boolean(daily && (daily.raceHit || daily.xpHit));
   }
 
+  // Active micro break index from the session clock: returns 0 for the 20 min
+  // break, 1 for the 41 min break, or -1 when none is due. The schedule lives
+  // in CONFIG.breaks.microAtMin and follows the run start (tandaStartedAt).
+  function microBreakIndex(session, breaks, now) {
+    if (!breaks || breaks.enabled === false) return -1;
+    const schedule = Array.isArray(breaks.microAtMin) ? breaks.microAtMin : [];
+    const started = Number(session && session.tandaStartedAt) || 0;
+    if (!started || !schedule.length) return -1;
+    const taken = Math.max(0, Number(session && session.microBreaksTaken) || 0);
+    if (taken >= schedule.length) return -1;
+    const at = Number(now) || 0;
+    return at >= started + Number(schedule[taken]) * 60000 ? taken : -1;
+  }
+
   function timeLimitLeftFor(state, at = Date.now()) {
     const s = state || {};
     const timeLimit = Number(s.timeLimit) || 0;

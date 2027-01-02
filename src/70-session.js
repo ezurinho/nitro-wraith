@@ -151,6 +151,8 @@
     session.blockRaces = 0;
     session.blockTarget = 0;
     session.breakUntil = 0;
+    session.microBreak = false;
+    session.microBreaksTaken = 0;
     session.carefulRaces = 0;
     session.lastStartAt = 0;
     session.lastEndAt = 0;
@@ -631,6 +633,7 @@
     // for the remaining minutes.
     if (session.breakUntil) {
       session.breakUntil = 0;
+      session.microBreak = false;
       saveCounters();
     }
     try {
@@ -1624,6 +1627,32 @@
 
     const { breaks } = CONFIG;
     if (!breaks.enabled) return false;
+
+    const microIndex = microBreakIndex(session, breaks, Date.now());
+    if (microIndex >= 0) {
+      const total = Math.max(1000, Number(breaks.microMs) || 60000);
+      const atMin = Number(breaks.microAtMin[microIndex]) || 0;
+      session.microBreaksTaken = microIndex + 1;
+      session.microBreak = true;
+      session.breakUntil = Date.now() + total;
+      session.breaksTaken++;
+      saveCounters();
+      log(`Micro break of ${Math.round(total / 1000)} s after ${atMin} min of racing.`);
+      updatePanel();
+      while (!session.stopped && Date.now() < session.breakUntil) {
+        await waitWhilePaused();
+        await preciseSleep(250);
+      }
+      session.breakUntil = 0;
+      session.microBreak = false;
+      saveCounters();
+      if (!session.stopped) {
+        log('Micro break over; next race.');
+        beep('resume');
+      }
+      updatePanel();
+      return true;
+    }
 
     if (!session.blockTarget) {
       session.blockTarget = randInt(breaks.afterRaces[0], breaks.afterRaces[1]);

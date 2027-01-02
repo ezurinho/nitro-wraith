@@ -18,6 +18,9 @@
     }
     if (Number(input.breakUntil) > now) {
       const left = Math.max(1, Math.ceil((Number(input.breakUntil) - now) / 60000));
+      if (input.microBreak) {
+        return { key: 'break', title: 'Micro break', detail: `Stand up for 1 min; next race in about ${left} min.`, pill: 'BREAK' };
+      }
       return { key: 'break', title: 'Taking a human break', detail: `Next race in about ${left} min.`, pill: 'BREAK' };
     }
     if (input.paused) {
@@ -45,6 +48,7 @@
       stopped: session.stopped,
       stopAfterRace: session.stopAfterRace,
       breakUntil: session.breakUntil,
+      microBreak: session.microBreak === true,
       paused: session.paused,
       typing: session.typing,
       activeGate: activeGate(now),

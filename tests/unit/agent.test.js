@@ -204,6 +204,19 @@ test('core: the scope rate follows recent outcomes inside that scope', () => {
   assert.ok(core.learnedRate('fix', 'b', broken) < core.rate('fix', broken), 'the learned rate drops below the all-time rate');
 });
 
+test('core: an old scope weight fades toward the kind rate', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  const month = Date.parse(at) + 30 * 24 * 60 * 60 * 1000;
+  let mem = core.emptyMemory();
+  for (let i = 0; i < 6; i += 1) mem = core.applyOutcome(mem, { kind: 'fix', context: 'old', score: 0.5 }, { ok: true, detail: 'w' + i }, at);
+  const fresh = core.learnedRate('fix', 'old', mem, Date.parse(at));
+  const later = core.learnedRate('fix', 'old', mem, month);
+  const kindPart = core.learnedRate('fix', 'other', mem, month);
+  assert.ok(fresh > later, 'the scope rate fades with age');
+  assert.ok(later > kindPart, 'the fresh scope still carries some weight');
+  assert.ok(Math.abs(later - kindPart) < Math.abs(fresh - kindPart), 'a month later the kind rate leads again');
+});
+
 test('core: old history fades toward the prior with a 7 day half-life', () => {
   const at = '2026-12-01T00:00:00.000Z';
   const week = Date.parse(at) + 7 * 24 * 60 * 60 * 1000;
@@ -259,6 +272,8 @@ test('core: the scope rate counts more as the scope gains tries', () => {
   assert.equal(core.scopeWeight(1), 1 / 5);
   assert.equal(core.scopeWeight(4), 4 / 8);
   assert.equal(core.scopeWeight(12), 12 / 16);
+  assert.equal(core.scopeWeight(4, 0), 0, 'a fully stale scope stops counting');
+  assert.equal(core.scopeWeight(4, 0.5), 0.25, 'an old scope counts half');
   const oneLoss = core.applyOutcome(mem, { kind: 'fix', context: 'one', score: 0.5 }, { ok: false, detail: 'loss' }, '2026-12-29T20:10:00.000Z');
   const kindPartOne = core.learnedRate('fix', 'new', oneLoss);
   const one = core.learnedRate('fix', 'one', oneLoss);
@@ -765,7 +780,7 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(first.observation.version, VERSION);
     assert.equal(first.observation.tests.command, 'skipped');
     const names = first.observation.checks.map((item) => item.name).join(',');
-    assert.equal(names, 'version_sync,package_meta,lock_meta,suites_doc,module_docs,build_fresh,checksums,theme_tokens,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,test_manifest,ci_workflows,workflow_pins,docs_links,script_paths,gitignore_guard,tool_checks,test_checks,check_report');
+    assert.equal(names, 'version_sync,package_meta,lock_meta,suites_doc,module_docs,build_fresh,checksums,theme_tokens,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,test_manifest,ci_workflows,workflow_pins,workflow_permissions,docs_links,script_paths,gitignore_guard,tool_checks,test_checks,check_report');
     const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
     assert.equal(before.version_sync.ok, true);
     assert.equal(before.package_meta.ok, true, 'package metadata matches the repo');
@@ -791,6 +806,8 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.match(before.test_manifest.detail, /unit test files are listed in the test and test:unit scripts/);
     assert.equal(before.ci_workflows.ok, true);
     assert.equal(before.workflow_pins.ok, true, 'every workflow action is pinned to a SHA with a version label');
+    assert.equal(before.workflow_permissions.ok, true, 'every workflow sets top-level permissions');
+    assert.match(before.workflow_permissions.detail, /workflows set top-level permissions/);
     assert.equal(before.docs_links.ok, true, 'every relative link in the docs resolves');
     assert.match(before.docs_links.detail, /relative links in \d+ markdown files resolve/);
     assert.equal(before.script_paths.ok, true, 'every package script path exists with no repeats');
@@ -1249,7 +1266,8 @@ test('cli: agent_docs requires the new agent checks in the README', () => {
     const readmePath = path.join(dir, 'README.md');
     const old = fs.readFileSync(readmePath, 'utf8');
     assert.ok(old.includes('changelog with `sort_changelog`'));
-    assert.ok(old.includes('`fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,'));
+    assert.ok(old.includes('set top-level workflow permissions with'));
+    assert.ok(old.includes('`fix_workflow_permissions`, add missing tool syntax checks with `add_tool_checks`,'));
     assert.ok(old.includes('add missing test syntax checks with `add_test_checks`,'));
     assert.ok(old.includes('remove duplicate script steps with `dedupe_scripts`,'));
     assert.ok(old.includes('the gitignore guard (`gitignore_guard`), the tool syntax'));
@@ -1262,7 +1280,7 @@ test('cli: agent_docs requires the new agent checks in the README', () => {
     assert.ok(old.includes('sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh'));
     assert.ok(old.includes('sync the docs suites table with `fix_suites_doc`,'));
     assert.ok(old.includes('fix the package metadata with `fix_package_meta`'));
-    fs.writeFileSync(readmePath, old.replace('changelog with `sort_changelog`', 'changelog with `sort entries`').replace('`fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,', '`ignore fixer`, add missing tool syntax checks with `tool fixer`,').replace('add missing test syntax checks with `add_test_checks`,', 'add missing test syntax checks with `test fixer`,').replace('remove duplicate script steps with `dedupe_scripts`,', 'remove duplicate script steps with `dedupe`,').replace('the gitignore guard (`gitignore_guard`), the tool syntax', 'the ignore guard, the tool syntax').replace('(`tool_checks`), the test syntax checks (`test_checks`), the docs', '(`tool check`), the test syntax checks (`test check`), the docs').replace('(`research_notes`), the English', '(`note check`), the English').replace('(`test_manifest`). The observation', '(`manifest check`). The observation').replace('`create_research_note`, add missing unit test files with', '`note action`, add missing unit test files with').replace('`add_test_files`, write the check report', '`test adder`, write the check report').replace('(`package_meta`), the lock metadata (`lock_meta`), the docs suites check (`suites_doc`),', '(`pkg check`),').replace('sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh', 'sync lock meta, rebuild the bundle, refresh').replace('sync the docs suites table with `fix_suites_doc`,', 'sync docs table,').replace('fix the package metadata with `fix_package_meta`', 'fix the package metadata'));
+    fs.writeFileSync(readmePath, old.replace('changelog with `sort_changelog`', 'changelog with `sort entries`').replace('`fix_gitignore`, set top-level workflow permissions with', '`ignore fixer`, set top-level workflow permissions with').replace('`fix_workflow_permissions`, add missing tool syntax checks with `add_tool_checks`,', '`workflow fixer`, add missing tool syntax checks with `tool fixer`,').replace('add missing test syntax checks with `add_test_checks`,', 'add missing test syntax checks with `test fixer`,').replace('remove duplicate script steps with `dedupe_scripts`,', 'remove duplicate script steps with `dedupe`,').replace('the gitignore guard (`gitignore_guard`), the tool syntax', 'the ignore guard, the tool syntax').replace('(`tool_checks`), the test syntax checks (`test_checks`), the docs', '(`tool check`), the test syntax checks (`test check`), the docs').replace('(`research_notes`), the English', '(`note check`), the English').replace('(`test_manifest`). The observation', '(`manifest check`). The observation').replace('`create_research_note`, add missing unit test files with', '`note action`, add missing unit test files with').replace('`add_test_files`, write the check report', '`test adder`, write the check report').replace('(`package_meta`), the lock metadata (`lock_meta`), the docs suites check (`suites_doc`),', '(`pkg check`),').replace('sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh', 'sync lock meta, rebuild the bundle, refresh').replace('sync the docs suites table with `fix_suites_doc`,', 'sync docs table,').replace('fix the package metadata with `fix_package_meta`', 'fix the package metadata'));
     const first = runJson(dir, ['run']);
     const docs = first.observation.checks.find((item) => item.name === 'agent_docs');
     assert.equal(docs.ok, false);
@@ -1785,6 +1803,34 @@ test('cli: module_docs catches a missing module row and fix_module_docs restores
   });
 });
 
+test('cli: workflow_permissions catches a workflow without permissions and fix_workflow_permissions adds it', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const workflowPath = path.join(dir, '.github', 'workflows', 'check.yml');
+    const before = fs.readFileSync(workflowPath, 'utf8');
+    const stripped = before.replace(/^permissions:\n  contents: read\n\n/m, '');
+    assert.notEqual(stripped, before, 'the fixture workflow had a permissions block');
+    assert.equal(/^permissions:/m.test(stripped), false);
+    fs.writeFileSync(workflowPath, stripped);
+    const dry = runJson(dir, ['run', '--dry-run']);
+    const check = dry.observation.checks.find((item) => item.name === 'workflow_permissions');
+    assert.equal(check.ok, false);
+    assert.match(check.detail, /check\.yml has no top-level permissions/);
+    assert.equal(dry.chosen.kind, 'fix_workflow_permissions');
+    assert.equal(dry.chosen.context, '.github/workflows');
+    assert.equal(dry.chosen.base, 0.61);
+    const run = runJson(dir, ['run']);
+    assert.equal(run.result.ok, true);
+    assert.equal(run.result.changed, true);
+    assert.match(run.result.detail, /added top-level permissions to check\.yml/);
+    const fixed = fs.readFileSync(workflowPath, 'utf8');
+    assert.match(fixed, /^permissions:\n  contents: read\n\n/m);
+    assert.match(fixed, /^jobs:\n/m);
+    const after = runJson(dir, ['run', '--dry-run']);
+    assert.equal(after.observation.checks.find((item) => item.name === 'workflow_permissions').ok, true);
+  });
+});
+
 test('cli: the real repo passes its own checks in a dry run', () => {
   const res = runCli(ROOT, ['run', '--dry-run', '--no-tests', '--offline', '--json']);
   assert.equal(res.status, 0, res.stderr || res.stdout);
@@ -1911,10 +1957,10 @@ test('browser: the dry run decides without writing memory and the panel check re
 /* ---------------- shipped wiring and docs ---------------- */
 
 test('the userscript builds the repo agent core before boot and wires the panel line', () => {
-  assert.equal(VERSION, '8.71.0');
-  assert.ok(source('src/00-header.js').includes('// @version      8.71.0'));
-  assert.ok(source('src/10-config.js').includes("const VERSION = '8.71.0';"));
-  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.71.0'));
+  assert.equal(VERSION, '8.72.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.72.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.72.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.72.0'));
   assert.ok(build.MODULES.includes('agent.js'));
   assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
   assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
@@ -1950,12 +1996,12 @@ test('the userscript builds the repo agent core before boot and wires the panel 
   assert.ok(shortBlock.includes('.status { -webkit-line-clamp: 1; min-height: 0;'));
 });
 
-test('the docs describe the 8.71.0 repo agent and the package registers its test', () => {
+test('the docs describe the 8.72.0 repo agent and the package registers its test', () => {
   const readme = source('README.md');
   const srcReadme = source('src/README.md');
   const security = source('SECURITY.md');
   const changelog = source('CHANGELOG.md');
-  const research = source('docs/research/round-8.71.0.md');
+  const research = source('docs/research/round-8.72.0.md');
   const index = source('docs/research/INDEX.md');
   assert.ok(readme.includes('## Repo agent'));
   assert.ok(readme.includes('node tools/agent-cli.mjs run'));
@@ -1976,6 +2022,9 @@ test('the docs describe the 8.71.0 repo agent and the package registers its test
   assert.ok(readme.includes('0.75 * rate + explore'));
   assert.ok(readme.includes('stale kind is explored again'));
   assert.ok(readme.includes('workflow_pins'));
+  assert.ok(readme.includes('workflow_permissions'));
+  assert.ok(readme.includes('fix_workflow_permissions'));
+  assert.ok(readme.includes('scopeWeight'));
   assert.ok(readme.includes('check_report'));
   assert.ok(readme.includes('docs_links'));
   assert.ok(readme.includes('script_paths'));
@@ -2011,7 +2060,11 @@ test('the docs describe the 8.71.0 repo agent and the package registers its test
   assert.ok(srcReadme.includes('| `agent.js` |'));
   assert.ok(security.includes('nw.agent'));
   assert.ok(security.includes('tools/agent-cli.mjs'));
-  assert.ok(changelog.includes('## 8.71.0'));
+  assert.ok(changelog.includes('## 8.72.0'));
+  assert.ok(changelog.includes('workflow_permissions'));
+  assert.ok(changelog.includes('fix_workflow_permissions'));
+  assert.ok(changelog.includes('scopeWeight'));
+  assert.ok(changelog.includes('micro break'));
   assert.ok(changelog.includes('module_docs'));
   assert.ok(changelog.includes('fix_module_docs'));
   assert.ok(changelog.includes('## 8.70.0'));
@@ -2030,9 +2083,12 @@ test('the docs describe the 8.71.0 repo agent and the package registers its test
   assert.ok(changelog.includes('test_checks'));
   assert.ok(changelog.includes('add_test_checks'));
   assert.ok(changelog.includes('winFactor'));
-  assert.ok(research.includes('8.71.0'));
+  assert.ok(research.includes('8.72.0'));
+  assert.ok(research.includes('micro break'));
+  assert.ok(research.includes('touch-action'));
   assert.ok(research.includes('repo agent'));
   assert.ok(research.includes('Pit Wall'));
+  assert.ok(index.includes('| 8.72.0 | [round-8.72.0.md](round-8.72.0.md) |'));
   assert.ok(index.includes('| 8.71.0 | [round-8.71.0.md](round-8.71.0.md) |'));
   assert.ok(index.includes('| 8.70.0 | [round-8.70.0.md](round-8.70.0.md) |'));
   assert.ok(index.includes('| 8.69.0 | [round-8.69.0.md](round-8.69.0.md) |'));

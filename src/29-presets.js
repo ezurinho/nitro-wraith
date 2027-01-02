@@ -98,6 +98,24 @@
       read: () => CONFIG.humanize.pauses !== false,
       apply: (value) => { if ((CONFIG.humanize.pauses !== false) !== value) setHumanPauses(value); },
     },
+    mysteryBox: {
+      label: 'Mystery Box',
+      values: () => [false, true],
+      read: () => CONFIG.mysteryBox.enabled !== false,
+      apply: (value) => { CONFIG.mysteryBox.enabled = value; },
+    },
+    achievements: {
+      label: 'Achievements',
+      values: () => [false, true],
+      read: () => CONFIG.achievements.enabled !== false,
+      apply: (value) => { CONFIG.achievements.enabled = value; },
+    },
+    stickers: {
+      label: 'Stickers',
+      values: () => [false, true],
+      read: () => CONFIG.stickers.enabled !== false,
+      apply: (value) => { CONFIG.stickers.enabled = value; },
+    },
   };
 
   const PRESETS = {
@@ -120,6 +138,9 @@
         breaks: true,
         motion: 'calm',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     daily: {
@@ -141,6 +162,9 @@
         breaks: true,
         motion: 'full',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     ranked: {
@@ -162,6 +186,9 @@
         breaks: true,
         motion: 'full',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     marathon: {
@@ -183,11 +210,14 @@
         breaks: true,
         motion: 'standard',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     lowend: {
       name: 'Low-end',
-      hint: 'Soft pace, light CPU: calm motion, no nitro, no alerts',
+      hint: 'Soft pace, light CPU: calm motion, no nitro, no alerts, no extras',
       values: {
         pace: 'soft',
         raceLimit: 25,
@@ -204,6 +234,9 @@
         breaks: false,
         motion: 'calm',
         humanPauses: true,
+        mysteryBox: false,
+        achievements: false,
+        stickers: false,
       },
     },
   };

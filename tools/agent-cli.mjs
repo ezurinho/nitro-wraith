@@ -5,9 +5,9 @@
 // freshness, checksums, README release block, README truth, release docs,
 // changelog format, agent docs, English check, memory validity, memory
 // health, research index, research notes, panel map, archive, unit tests, the
-// unit test manifest, CI workflows, workflow action pins, docs links, script
-// paths, the gitignore guard, the tool and test syntax checks and the check
-// report.
+// unit test manifest, CI workflows, workflow action pins, workflow permissions,
+// docs links, script paths, the gitignore guard, the tool and test syntax checks
+// and the check report.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json] [--full-tests] [--no-tests] [--offline]
 //   node tools/agent-cli.mjs status [--json]
@@ -59,7 +59,8 @@ const README_AGENT_SECTION = [
   '   checks (`tool_checks`), the test syntax checks (`test_checks`), the docs',
   '   and the research index, the research notes (`research_notes`), the English',
   '   check, the panel map, the archive, the workflow action pins',
-  '   (`workflow_pins`), the check report (`check_report`), the memory file, the',
+  '   (`workflow_pins`), the workflow permissions (`workflow_permissions`), the',
+  '   check report (`check_report`), the memory file, the',
   '   unit tests and the unit test manifest (`test_manifest`). The observation',
   '   also carries the time spent on each step. It also checks the panel and',
   '   garage theme tokens (`theme_tokens`).',
@@ -67,7 +68,9 @@ const README_AGENT_SECTION = [
   '   `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned',
   '   Laplace rate and a recency-weighted rate that fades by age (7 day',
   '   half-life), both shrunk toward 0.5 by the kind confidence, plus a',
-  '   recency-weighted rate for that scope weighted by the scope confidence.',
+  '   recency-weighted rate for that scope weighted by the scope confidence',
+  '   and faded by age (`scopeWeight`, 7 day half-life), so an old scope stops',
+  '   pulling the score away from the kind history.',
   '   `explore` is a small bonus (0.1) for low-confidence kinds, so untried',
   '   actions get a chance; the bonus also comes back as the kind\'s last result',
   '   gets old (7 day half-life), so a stale kind is explored again. A known',
@@ -82,7 +85,8 @@ const README_AGENT_SECTION = [
   '   checksums, sync the README release block, sync the docs suites table with `fix_suites_doc`,',
   '   sync the source module docs with `fix_module_docs`, fix',
   '   the README truth, fix the agent docs, restore missing ignore patterns with',
-  '   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,',
+  '   `fix_gitignore`, set top-level workflow permissions with',
+  '   `fix_workflow_permissions`, add missing tool syntax checks with `add_tool_checks`,',
   '   add missing test syntax checks with `add_test_checks`,',
   '   remove duplicate script steps with `dedupe_scripts`,',
   '   repair or compact the memory, fix a changelog heading',
@@ -103,7 +107,9 @@ const README_AGENT_SECTION = [
   '   the score. Two failures in a row for the same action and scope block it for a',
   '   6 hour cooldown; each failed retry doubles the cooldown up to 24 hours, a',
   '   success clears the block, and a block also clears when its rule',
-  '   stops firing. `status` shows the rate, recent rate, trend, learned',
+  '   stops firing. The scope weight fades with the age of the last scope row',
+  '   (`scopeWeight`), so an old scope stops dominating the kind history.',
+  '   `status` shows the rate, recent rate, trend, learned',
   '   score rate, confidence, failure streak and win streak for each action',
   '   kind and per-scope confidence.',
   '',
@@ -433,6 +439,17 @@ function workflowPinProblems(rootDir) {
     }
   }
   return { files, pins, bad };
+}
+
+function workflowPermissionProblems(rootDir) {
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const files = exists(dir) ? fs.readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)).sort() : [];
+  const bad = [];
+  for (const name of files) {
+    const lines = readLf(path.join(dir, name)).split('\n');
+    if (!lines.some((line) => /^permissions:\s*/.test(line))) bad.push(name + ' has no top-level permissions');
+  }
+  return { files, bad };
 }
 
 function readmeAgentSection(text) {
@@ -1146,7 +1163,7 @@ function observe(observeOptions) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'module_docs', 'fix_module_docs', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
+    for (const token of ['workflow_pins', 'workflow_permissions', 'fix_workflow_permissions', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'module_docs', 'fix_module_docs', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'scopeWeight', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -1234,6 +1251,11 @@ function observe(observeOptions) {
     const pinsDetail = pinsOk
       ? pins.pins + ' action pin' + (pins.pins === 1 ? '' : 's') + ' across ' + pins.files.length + ' workflow' + (pins.files.length === 1 ? '' : 's') + ' are SHA pinned'
       : pins.bad.slice(0, 3).join('; ');
+    const perms = workflowPermissionProblems(root);
+    const permsOk = perms.bad.length === 0;
+    const permsDetail = permsOk
+      ? perms.files.length + ' workflow' + (perms.files.length === 1 ? '' : 's') + ' set top-level permissions'
+      : perms.bad.slice(0, 3).join('; ');
     const links = docsLinkProblems(root);
     const linksOk = links.bad.length === 0;
     const linksDetail = linksOk
@@ -1291,6 +1313,7 @@ function observe(observeOptions) {
       { name: 'test_manifest', ok: manifestOk, detail: manifestDetail },
       { name: 'ci_workflows', ok: ciOk, detail: ciDetail },
       { name: 'workflow_pins', ok: pinsOk, detail: pinsDetail },
+      { name: 'workflow_permissions', ok: permsOk, detail: permsDetail },
       { name: 'docs_links', ok: linksOk, detail: linksDetail },
       { name: 'script_paths', ok: scriptPathsOk, detail: scriptPathsDetail },
       { name: 'gitignore_guard', ok: ignoreOk, detail: ignoreDetail },
@@ -1491,6 +1514,11 @@ function observe(observeOptions) {
         return { kind: 'write_check_report', context: 'workflow_pins', title: 'write a check report for the workflow pins', reason: 'a workflow action is not pinned to a SHA with a version label', base: 0.4, expected: '.agent/check-report.md lists the unpinned actions' };
       },
       (obs) => {
+        const item = check(obs, 'workflow_permissions');
+        if (!item || item.ok) return null;
+        return { kind: 'fix_workflow_permissions', context: '.github/workflows', title: 'set workflow permissions', reason: 'a workflow has no top-level permissions block', base: 0.61, expected: 'every workflow sets top-level permissions' };
+      },
+      (obs) => {
         const item = check(obs, 'docs_links');
         if (!item || item.ok) return null;
         return { kind: 'write_check_report', context: 'docs_links', title: 'write a check report for the docs links', reason: 'a relative link in the docs points to a missing file', base: 0.4, expected: '.agent/check-report.md lists the missing link targets' };
@@ -1647,6 +1675,31 @@ function observe(observeOptions) {
         fs.writeFileSync(readmePath, next);
         return { ok: true, changed: true, detail: 'src/README.md module table updated (' + expected.length + ' modules)' };
       },
+      fix_workflow_permissions: () => {
+        const dir = path.join(root, '.github', 'workflows');
+        if (!exists(dir)) return { ok: false, changed: false, detail: '.github/workflows is missing' };
+        const problems = workflowPermissionProblems(root);
+        if (!problems.bad.length) return { ok: true, changed: false, detail: 'workflows already set top-level permissions' };
+        const changed = [];
+        for (const name of problems.files) {
+          const file = path.join(dir, name);
+          const old = readLf(file);
+          const lines = old.split('\n');
+          if (lines.some((line) => /^permissions:\s*/.test(line))) continue;
+          let at = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+          if (at < 0) at = lines.length;
+          const block = ['permissions:', '  contents: read', ''];
+          if (at > 0 && lines[at - 1].trim() !== '') block.unshift('');
+          lines.splice(at, 0, ...block);
+          fs.writeFileSync(file, lines.join('\n'));
+          changed.push(name);
+        }
+        return {
+          ok: true,
+          changed: changed.length > 0,
+          detail: changed.length ? 'added top-level permissions to ' + changed.join(', ') : 'workflows already set top-level permissions',
+        };
+      },
       fix_gitignore: () => {
         const ignorePath = path.join(root, '.gitignore');
         const old = readLf(ignorePath);
@@ -1769,7 +1822,7 @@ function observe(observeOptions) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `suites_doc`, `fix_suites_doc`, `module_docs`, `fix_module_docs`, `theme_tokens`, `sync_theme_tokens`, `scopeExploreBonus`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `fix_suites_doc`, `fix_module_docs`, `create_research_note`, `add_test_files`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `workflow_permissions`, `fix_workflow_permissions`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `suites_doc`, `fix_suites_doc`, `module_docs`, `fix_module_docs`, `theme_tokens`, `sync_theme_tokens`, `scopeExploreBonus`, `scopeWeight`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `fix_suites_doc`, `fix_module_docs`, `fix_workflow_permissions`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }

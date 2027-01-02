@@ -31,6 +31,9 @@ const state = {
   breaks: true,
   motion: 'full',
   humanPauses: true,
+  mysteryBox: true,
+  achievements: true,
+  stickers: true,
   announce: '',
   disk: {},
   logs: [],
@@ -69,6 +72,18 @@ const sandbox = {
     humanize: {
       get pauses() { return state.humanPauses; },
       set pauses(value) { state.humanPauses = value !== false; },
+    },
+    mysteryBox: {
+      get enabled() { return state.mysteryBox; },
+      set enabled(value) { state.mysteryBox = value !== false; },
+    },
+    achievements: {
+      get enabled() { return state.achievements; },
+      set enabled(value) { state.achievements = value !== false; },
+    },
+    stickers: {
+      get enabled() { return state.stickers; },
+      set enabled(value) { state.stickers = value !== false; },
     },
   },
   visualPrefs: state,
@@ -161,6 +176,9 @@ test('each preset feature maps to a real setting in the app source', () => {
     breaks: ['breaks:'],
     motion: ['const PANEL_MOTIONS', 'function setVisualPref'],
     humanPauses: ['humanPauses:', 'function setHumanPauses'],
+    mysteryBox: ['mysteryBox:'],
+    achievements: ['achievements:'],
+    stickers: ['stickers:'],
   };
   for (const key of Object.keys(api.PRESET_FEATURES)) {
     assert.ok(real[key], `the test knows the real setting for ${key}`);
@@ -186,6 +204,9 @@ test('applyPreset sets every value, saves prefs and persists the preset id', () 
     assert.equal(state.breaks, preset.values.breaks, `${id} breaks`);
     assert.equal(state.motion, preset.values.motion, `${id} motion`);
     assert.equal(state.humanPauses, preset.values.humanPauses, `${id} humanPauses`);
+    assert.equal(state.mysteryBox, preset.values.mysteryBox, `${id} mysteryBox`);
+    assert.equal(state.achievements, preset.values.achievements, `${id} achievements`);
+    assert.equal(state.stickers, preset.values.stickers, `${id} stickers`);
     assert.equal(state.disk.autoTyperPreset, id, `${id} persisted`);
     assert.equal(state.announce, `Preset ${preset.name} applied.`, `${id} announces`);
     assert.equal(api.presetCurrentId(), id, `${id} is detected as current`);
@@ -267,6 +288,8 @@ test('panel, garage, config and storage bridges all wire the presets', () => {
   assert.ok(css.includes('.panel .presets') && css.includes('.panel .preset'), 'panel preset styles');
   assert.ok(css.includes('.preset[aria-pressed="true"]'), 'active preset style');
   assert.ok(garage.includes('.p .preset') && garage.includes('.p .garage-presets'), 'garage preset styles');
+  const readme = read('README.md');
+  for (const label of ['Mystery Box', 'achievements', 'stickers']) assert.ok(readme.includes(label), `README names ${label} in the presets`);
 });
 
 summary('presets');

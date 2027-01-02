@@ -112,4 +112,16 @@ test('the live card shows the warm-up ramp, sector ticks and focus ring', () => 
   assert.ok(html.includes('data-field="focusAnnounce"'), 'live region stays for preset announcements');
 });
 
+
+test('mobile controls use touch manipulation and micro breaks have their own state copy', () => {
+  assert.match(css, /\.panel button, \.panel \[role="button"\][^{]*\{[^}]*touch-action:\s*manipulation;/);
+  assert.match(css, /-webkit-tap-highlight-color:\s*transparent;/);
+  assert.match(garage, /\.p button, \.p \[role="button"\][^{]*\{[^}]*touch-action:\s*manipulation;/);
+  assert.match(live, /if \(input\.microBreak\)/);
+  assert.match(live, /title: 'Micro break'/);
+  assert.match(live, /Stand up for 1 min/);
+  assert.match(live, /microBreak: session\.microBreak === true/);
+  assert.match(html, /1 min micro breaks at 20 and 41 min/);
+});
+
 summary('pit wall');

@@ -465,6 +465,10 @@ function garagePanelHtml(panelTheme) {
           .p .preset:hover { color: var(--acc-2); border-color: var(--acc); background: var(--acc-dim); }
           .p .preset:active { transform: translateY(1px); }
           .p .preset[aria-pressed="true"] { color: #0a1014; background: var(--acc); border-color: var(--acc); }
+          .p button, .p [role="button"], .p .preset, .p .act {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+          }
           .p .preset:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
           .p .r { border-bottom-color: var(--line); }
           .p .r[data-f="presetRow"] { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong); }

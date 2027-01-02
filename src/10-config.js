@@ -184,6 +184,10 @@
       shortMs: [8000, 24000],    // normal break: 8-24 s
       longMs: [45000, 120000],   // long break: 45-120 s
       longChance: 0.05,
+      // Active micro breaks from the 2026 IJERPH crossover trial: two 1 min
+      // breaks at 20 and 41 min of the run. They only need breaks.enabled.
+      microAtMin: [20, 41],
+      microMs: 60000,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
@@ -468,7 +472,7 @@
 
   };
 
-  const VERSION = '8.71.0';
+  const VERSION = '8.72.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is

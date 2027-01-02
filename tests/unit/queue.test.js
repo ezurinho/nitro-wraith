@@ -18,7 +18,7 @@ const { loadFragment, test, summary } = require('./harness');
 const policy = loadFragment('36-queue-policy.js', [
   'activeWindowAt', 'padHour', 'dailyCapsFor', 'sessionLimitReached',
   'timeLimitLeftFor', 'deriveGarageContext', 'garagePrimaryFor',
-  'challengeHeaderText',
+  'challengeHeaderText', 'microBreakIndex',
 ]);
 
 const utils = loadFragment('20-utils.js', ['absentValue', 'numberOr', 'sessionLimitsFrom', 'limitMinutesText', 'limitXpText']);
@@ -383,6 +383,23 @@ test('breaks stay short and rare between long race runs', () => {
   assert.deepEqual([...breaks.longMs], [45000, 120000]);
   assert.equal(breaks.longChance, 0.05);
   assert.deepEqual([...queue.continueDelayMs], [2400, 5200]);
+});
+
+
+test('micro breaks follow the 20 and 41 minute schedule', () => {
+  const at = Date.parse('2027-01-02T00:00:00.000Z');
+  const breaks = { enabled: true, microAtMin: [20, 41], microMs: 60000 };
+  const session = { tandaStartedAt: at, microBreaksTaken: 0 };
+  assert.equal(policy.microBreakIndex({ ...session, tandaStartedAt: 0 }, breaks, at), -1, 'no run start, no micro break');
+  assert.equal(policy.microBreakIndex(session, { ...breaks, enabled: false }, at + 30 * 60000), -1, 'breaks off, no micro break');
+  assert.equal(policy.microBreakIndex(session, breaks, at + 19 * 60000), -1, 'before 20 min');
+  assert.equal(policy.microBreakIndex(session, breaks, at + 20 * 60000), 0, '20 min starts the first micro break');
+  assert.equal(policy.microBreakIndex({ ...session, microBreaksTaken: 1 }, breaks, at + 40 * 60000), -1, 'before 41 min');
+  assert.equal(policy.microBreakIndex({ ...session, microBreaksTaken: 1 }, breaks, at + 41 * 60000), 1, '41 min starts the second micro break');
+  assert.equal(policy.microBreakIndex({ ...session, microBreaksTaken: 2 }, breaks, at + 90 * 60000), -1, 'two micro breaks per run');
+  const sessionSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'src', '70-session.js'), 'utf8');
+  assert.ok(sessionSource.includes('microBreakIndex(session, breaks, Date.now())'), 'the race loop checks the micro break schedule');
+  assert.ok(sessionSource.includes('session.microBreak = true') && sessionSource.includes("log('Micro break over; next race.')"), 'the micro break waits and logs');
 });
 
 summary('queue policy');

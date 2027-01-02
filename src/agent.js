@@ -283,9 +283,12 @@
 
     // How much the scope rate counts in the score blend: the same confidence
     // curve as status (tries / (tries + 4)), so one scope row moves the score
-    // a little and a long scope history moves it a lot.
-    function scopeWeight(tries) {
-      return confidenceFor(tries);
+    // a little and a long scope history moves it a lot. The weight fades with
+    // the age of the last scope row (0..1, 7 day half-life), so an old scope
+    // stops dominating the kind history.
+    function scopeWeight(tries, age) {
+      const fade = age == null ? 1 : clamp01(age);
+      return confidenceFor(tries) * fade;
     }
 
     function kindTries(kind, memory) {
@@ -312,13 +315,15 @@
 
     // Score rate: the kind side blended with the scope rate by the scope
     // confidence. With no scope rows the kind blend is used alone. A clock
-    // lets old rows fade by age.
+    // lets old rows fade by age: a stale scope weight fades toward zero, so
+    // the kind history carries the score again.
     function learnedRate(kind, context, memory, nowMs) {
       const mem = memory || emptyMemory();
       const kindPart = kindScoreRate(kind, mem, nowMs);
       const scoped = scopedRate(kind, context, mem, nowMs);
       if (scoped == null) return kindPart;
-      const weight = scopeWeight(contextTries(kind, context, mem));
+      const age = streakAge(mem.history, kind, context, nowMs);
+      const weight = scopeWeight(contextTries(kind, context, mem), age);
       return (1 - weight) * kindPart + weight * scoped;
     }
 

@@ -1,13 +1,13 @@
 # Check report
 
-Version: 8.71.0
+Version: 8.72.0
 Date: 2027-01-02
 
 ## Checks
 
 | Check | OK | Detail |
 | --- | --- | --- |
-| `version_sync` | yes | version 8.71.0 everywhere |
+| `version_sync` | yes | version 8.72.0 everywhere |
 | `package_meta` | yes | package name, private flag, license, author and repository match the repo |
 | `lock_meta` | yes | lock name, license, engines and devDependencies match package.json |
 | `suites_doc` | yes | docs/SUITES.md matches package.json test (122 unit test files) and 93 docs npm commands exist |
@@ -23,15 +23,16 @@ Date: 2027-01-02
 | `english` | yes | no Spanish leftovers in the built userscript |
 | `memory_valid` | yes | memory is valid |
 | `memory_health` | yes | memory is healthy |
-| `research_index` | yes | docs/research/INDEX.md lists 19 round notes |
-| `research_notes` | yes | 19 research notes match the CHANGELOG and name their version |
+| `research_index` | yes | docs/research/INDEX.md lists 20 round notes |
+| `research_notes` | yes | 20 research notes match the CHANGELOG and name their version |
 | `panel_map` | yes | PANEL-MAP.md is current: 80-panel.js 95 lines, 6 declarations verified. |
 | `archive` | yes | archive: 4 frozen records match their hashes. |
 | `tests` | yes | skipped |
 | `test_manifest` | yes | 122 unit test files are listed in the test and test:unit scripts |
 | `ci_workflows` | yes | workflows canary.yml, check.yml, release-verify.yml, release.yml, screenshots.yml, windows.yml |
 | `workflow_pins` | yes | 19 action pins across 6 workflows are SHA pinned |
-| `docs_links` | yes | 42 relative links in 58 markdown files resolve |
+| `workflow_permissions` | yes | 6 workflows set top-level permissions |
+| `docs_links` | yes | 43 relative links in 59 markdown files resolve |
 | `script_paths` | yes | 277 node paths in 27 scripts exist with no repeats |
 | `gitignore_guard` | yes | 7 required ignore patterns are present |
 | `tool_checks` | yes | 17 tool files are syntax-checked by the check script |

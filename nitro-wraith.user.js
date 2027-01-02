@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.71.0
+// @version      8.72.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -757,6 +757,10 @@ All of this only aims at believable statistics. It is your call and your risk.
       shortMs: [8000, 24000],    // normal break: 8-24 s
       longMs: [45000, 120000],   // long break: 45-120 s
       longChance: 0.05,
+      // Active micro breaks from the 2026 IJERPH crossover trial: two 1 min
+      // breaks at 20 and 41 min of the run. They only need breaks.enabled.
+      microAtMin: [20, 41],
+      microMs: 60000,
     },
 
     // Queue and navigation. This lives in the TOP window, not in the race frame.
@@ -1041,7 +1045,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.71.0';
+  const VERSION = '8.72.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -4326,6 +4330,24 @@ All of this only aims at believable statistics. It is your call and your risk.
       read: () => CONFIG.humanize.pauses !== false,
       apply: (value) => { if ((CONFIG.humanize.pauses !== false) !== value) setHumanPauses(value); },
     },
+    mysteryBox: {
+      label: 'Mystery Box',
+      values: () => [false, true],
+      read: () => CONFIG.mysteryBox.enabled !== false,
+      apply: (value) => { CONFIG.mysteryBox.enabled = value; },
+    },
+    achievements: {
+      label: 'Achievements',
+      values: () => [false, true],
+      read: () => CONFIG.achievements.enabled !== false,
+      apply: (value) => { CONFIG.achievements.enabled = value; },
+    },
+    stickers: {
+      label: 'Stickers',
+      values: () => [false, true],
+      read: () => CONFIG.stickers.enabled !== false,
+      apply: (value) => { CONFIG.stickers.enabled = value; },
+    },
   };
 
   const PRESETS = {
@@ -4348,6 +4370,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         breaks: true,
         motion: 'calm',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     daily: {
@@ -4369,6 +4394,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         breaks: true,
         motion: 'full',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     ranked: {
@@ -4390,6 +4418,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         breaks: true,
         motion: 'full',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     marathon: {
@@ -4411,11 +4442,14 @@ All of this only aims at believable statistics. It is your call and your risk.
         breaks: true,
         motion: 'standard',
         humanPauses: true,
+        mysteryBox: true,
+        achievements: true,
+        stickers: true,
       },
     },
     lowend: {
       name: 'Low-end',
-      hint: 'Soft pace, light CPU: calm motion, no nitro, no alerts',
+      hint: 'Soft pace, light CPU: calm motion, no nitro, no alerts, no extras',
       values: {
         pace: 'soft',
         raceLimit: 25,
@@ -4432,6 +4466,9 @@ All of this only aims at believable statistics. It is your call and your risk.
         breaks: false,
         motion: 'calm',
         humanPauses: true,
+        mysteryBox: false,
+        achievements: false,
+        stickers: false,
       },
     },
   };
@@ -10789,6 +10826,20 @@ function dayCurveAt(at = Date.now()) {
       || Boolean(daily && (daily.raceHit || daily.xpHit));
   }
 
+  // Active micro break index from the session clock: returns 0 for the 20 min
+  // break, 1 for the 41 min break, or -1 when none is due. The schedule lives
+  // in CONFIG.breaks.microAtMin and follows the run start (tandaStartedAt).
+  function microBreakIndex(session, breaks, now) {
+    if (!breaks || breaks.enabled === false) return -1;
+    const schedule = Array.isArray(breaks.microAtMin) ? breaks.microAtMin : [];
+    const started = Number(session && session.tandaStartedAt) || 0;
+    if (!started || !schedule.length) return -1;
+    const taken = Math.max(0, Number(session && session.microBreaksTaken) || 0);
+    if (taken >= schedule.length) return -1;
+    const at = Number(now) || 0;
+    return at >= started + Number(schedule[taken]) * 60000 ? taken : -1;
+  }
+
   function timeLimitLeftFor(state, at = Date.now()) {
     const s = state || {};
     const timeLimit = Number(s.timeLimit) || 0;
@@ -12440,6 +12491,8 @@ function dayCurveAt(at = Date.now()) {
     blockRaces: 0,       // races since the last break
     blockTarget: 0,      // how many until the next one (randomized)
     breakUntil: 0,       // end of the current break (0 = none)
+    microBreak: false,   // the current break is a 1 min active micro break
+    microBreaksTaken: 0, // micro breaks taken in this run (0, 1 or 2)
     lastStartAt: 0,      // start of the last measured race (for cycle measurement)
     lastEndAt: 0,        // end of the last race (for the gap to the next one)
     gapSamples: [],      // normal run gaps in ms (last 20)
@@ -12940,6 +12993,7 @@ function dayCurveAt(at = Date.now()) {
         sumCycleMs: session.sumCycleMs,
         cycleCount: session.cycleCount,
         breaksTaken: session.breaksTaken,
+        microBreaksTaken: session.microBreaksTaken,
         tandaStartedAt: session.tandaStartedAt,
         xp: session.xp,
         nitroRaces: session.nitroRaces,
@@ -13058,6 +13112,8 @@ function dayCurveAt(at = Date.now()) {
     session.sumCycleMs = Math.max(0, Number(resumedCounters.sumCycleMs) || 0);
     session.cycleCount = Math.max(0, resumedCounters.cycleCount | 0);
     session.breaksTaken = Math.max(0, resumedCounters.breaksTaken | 0);
+    session.microBreaksTaken = Math.max(0, resumedCounters.microBreaksTaken | 0);
+    session.microBreak = false;
     session.tandaStartedAt = Math.max(0, Number(resumedCounters.tandaStartedAt) || 0);
     session.xp = Math.max(0, Number(resumedCounters.xp) || 0);
     session.nitroRaces = Math.max(0, resumedCounters.nitroRaces | 0);
@@ -14066,6 +14122,8 @@ function dayCurveAt(at = Date.now()) {
     session.blockRaces = 0;
     session.blockTarget = 0;
     session.breakUntil = 0;
+    session.microBreak = false;
+    session.microBreaksTaken = 0;
     session.carefulRaces = 0;
     session.lastStartAt = 0;
     session.lastEndAt = 0;
@@ -14546,6 +14604,7 @@ function dayCurveAt(at = Date.now()) {
     // for the remaining minutes.
     if (session.breakUntil) {
       session.breakUntil = 0;
+      session.microBreak = false;
       saveCounters();
     }
     try {
@@ -15539,6 +15598,32 @@ function dayCurveAt(at = Date.now()) {
 
     const { breaks } = CONFIG;
     if (!breaks.enabled) return false;
+
+    const microIndex = microBreakIndex(session, breaks, Date.now());
+    if (microIndex >= 0) {
+      const total = Math.max(1000, Number(breaks.microMs) || 60000);
+      const atMin = Number(breaks.microAtMin[microIndex]) || 0;
+      session.microBreaksTaken = microIndex + 1;
+      session.microBreak = true;
+      session.breakUntil = Date.now() + total;
+      session.breaksTaken++;
+      saveCounters();
+      log(`Micro break of ${Math.round(total / 1000)} s after ${atMin} min of racing.`);
+      updatePanel();
+      while (!session.stopped && Date.now() < session.breakUntil) {
+        await waitWhilePaused();
+        await preciseSleep(250);
+      }
+      session.breakUntil = 0;
+      session.microBreak = false;
+      saveCounters();
+      if (!session.stopped) {
+        log('Micro break over; next race.');
+        beep('resume');
+      }
+      updatePanel();
+      return true;
+    }
 
     if (!session.blockTarget) {
       session.blockTarget = randInt(breaks.afterRaces[0], breaks.afterRaces[1]);
@@ -18301,9 +18386,12 @@ function dayCurveAt(at = Date.now()) {
 
     // How much the scope rate counts in the score blend: the same confidence
     // curve as status (tries / (tries + 4)), so one scope row moves the score
-    // a little and a long scope history moves it a lot.
-    function scopeWeight(tries) {
-      return confidenceFor(tries);
+    // a little and a long scope history moves it a lot. The weight fades with
+    // the age of the last scope row (0..1, 7 day half-life), so an old scope
+    // stops dominating the kind history.
+    function scopeWeight(tries, age) {
+      const fade = age == null ? 1 : clamp01(age);
+      return confidenceFor(tries) * fade;
     }
 
     function kindTries(kind, memory) {
@@ -18330,13 +18418,15 @@ function dayCurveAt(at = Date.now()) {
 
     // Score rate: the kind side blended with the scope rate by the scope
     // confidence. With no scope rows the kind blend is used alone. A clock
-    // lets old rows fade by age.
+    // lets old rows fade by age: a stale scope weight fades toward zero, so
+    // the kind history carries the score again.
     function learnedRate(kind, context, memory, nowMs) {
       const mem = memory || emptyMemory();
       const kindPart = kindScoreRate(kind, mem, nowMs);
       const scoped = scopedRate(kind, context, mem, nowMs);
       if (scoped == null) return kindPart;
-      const weight = scopeWeight(contextTries(kind, context, mem));
+      const age = streakAge(mem.history, kind, context, nowMs);
+      const weight = scopeWeight(contextTries(kind, context, mem), age);
       return (1 - weight) * kindPart + weight * scoped;
     }
 
@@ -24305,6 +24395,11 @@ function dayCurveAt(at = Date.now()) {
           pointer-events: none;
         }
         .panel .prog-ticks b { width: 1px; height: 100%; background: var(--bg-hi); }
+        .panel button, .panel [role="button"], .panel .preset, .panel .act,
+        .panel .rail-btn, .panel .gear, .panel .grip {
+          touch-action: manipulation;
+          -webkit-tap-highlight-color: transparent;
+        }
         .panel .ramp-line {
           display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
           margin: 7px 2px 0; padding: 5px 8px; border-left: 2px solid var(--acc-2);
@@ -26800,6 +26895,9 @@ function dayCurveAt(at = Date.now()) {
     }
     if (Number(input.breakUntil) > now) {
       const left = Math.max(1, Math.ceil((Number(input.breakUntil) - now) / 60000));
+      if (input.microBreak) {
+        return { key: 'break', title: 'Micro break', detail: `Stand up for 1 min; next race in about ${left} min.`, pill: 'BREAK' };
+      }
       return { key: 'break', title: 'Taking a human break', detail: `Next race in about ${left} min.`, pill: 'BREAK' };
     }
     if (input.paused) {
@@ -26827,6 +26925,7 @@ function dayCurveAt(at = Date.now()) {
       stopped: session.stopped,
       stopAfterRace: session.stopAfterRace,
       breakUntil: session.breakUntil,
+      microBreak: session.microBreak === true,
       paused: session.paused,
       typing: session.typing,
       activeGate: activeGate(now),
@@ -31112,7 +31211,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="card-h"><span class="card-t">Switches</span><span class="card-s">saved on this browser</span></div>
                   <div class="set-row">
                     <span class="set-lbl">Breaks<i>human pauses between races</i></span>
-                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Breaks between races" data-toggle="breaks" data-on="1" title="Human pauses between races (18-30 races apart, 8-24 s, 5% of them 45-120 s)"></button></span>
+                    <span class="set-val"><b data-sw-txt="breaks" data-on="1">on</b><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Breaks between races" data-toggle="breaks" data-on="1" title="Human pauses between races (18-30 races apart, 8-24 s, 5% of them 45-120 s) plus 1 min micro breaks at 20 and 41 min"></button></span>
                   </div>
                   <div class="set-row">
                     <span class="set-lbl">Mystery Box<i>free garage reward, every ~21 h</i></span>
@@ -32767,6 +32866,10 @@ function garagePanelHtml(panelTheme) {
           .p .preset:hover { color: var(--acc-2); border-color: var(--acc); background: var(--acc-dim); }
           .p .preset:active { transform: translateY(1px); }
           .p .preset[aria-pressed="true"] { color: #0a1014; background: var(--acc); border-color: var(--acc); }
+          .p button, .p [role="button"], .p .preset, .p .act {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+          }
           .p .preset:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
           .p .r { border-bottom-color: var(--line); }
           .p .r[data-f="presetRow"] { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-strong); }

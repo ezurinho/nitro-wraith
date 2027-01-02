@@ -1,5 +1,18 @@
 # Changelog
 
+## 8.72.0 — 2027-01-02
+
+- Micro breaks: when Breaks is on, the race loop takes two 1 min active breaks at 20 and 41 minutes of the run, from the 2026 IJERPH randomized crossover trial (two 1 min active breaks every 20 min). The context banner names `Micro break` and asks the user to stand up; the log records the start and end, the run stores `microBreaksTaken` so a reload does not repeat a break, and the second break is the last one.
+- Touch controls: panel and garage buttons use `touch-action: manipulation` and a transparent tap highlight, so mobile taps do not wait for double-tap zoom while pinch zoom still works (MDN `touch-action`).
+- Presets cover more of the real feature list: `mysteryBox`, `achievements` and `stickers` join `PRESET_FEATURES` and the five presets. `Warm-up`, `Daily`, `Ranked` and `Marathon` turn them on; `Low-end` turns all three off to stay light. `tests/unit/presets.test.js` still fails on a missing feature or a value the real control cannot hold.
+- Repo agent learning: `scopeWeight(tries, age)` fades the scope rate weight with the age of the last scope row (7 day half-life), so an old scope stops pulling the score away from the kind history while a fresh scope counts as before.
+- New check: `workflow_permissions` verifies that every workflow file under `.github/workflows` has a top-level `permissions:` block. New action: `fix_workflow_permissions` inserts `permissions:\n  contents: read` before `jobs:` when the block is missing.
+- Sharper rules: a `workflow_permissions` failure routes to `fix_workflow_permissions` (base 0.61); `agent_docs` and `fix_agent_docs` require `workflow_permissions`, `fix_workflow_permissions` and `scopeWeight`; observation now runs 31 checks.
+- Research: `docs/research/round-8.72.0.md` records Nitro Type updates (2026-12-16 gray nametag and Liberty Demon XRT, 2026-12-10 Facebook login retired, 2026-12-07 four Mystery Box cars, 2026-12-06 Xmaxx 2026 season, 2026-11-17 Nitro Radio fixes), the Xmaxx 2026 news (season ends 2027-01-10), the Nitro Radio news (2025-12-06), the IJERPH active-break trial (2026-09-24) and MDN `touch-action`.
+- Renders and docs: fresh Pit Wall captures in `docs/renders` (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390), refreshed `docs/screenshots`, rebuilt `assets/hero.png`, `assets/panel-preview.png` and `assets/themes.png`, and refreshed `tests/visual/baselines` (30 baselines).
+- Real run: the agent refreshed the check report for 8.72.0; all 31 observation checks pass (quick tests skipped) and the line is `agent: refresh the check report · hit rate 100% (53/53) · 0 blocked`.
+- Tests: `tests/unit/queue.test.js` adds the 20/41 min micro break schedule (30/30); `tests/unit/pit-wall.test.js` adds touch controls and the micro break state copy (9/9); `tests/unit/presets.test.js` adds the three new real features (7/7); `tests/unit/agent.test.js` adds the stale scope weight and `workflow_permissions` / `fix_workflow_permissions` checks (69/69); all 122 unit test files pass and `tests/live/live.test.js` passes 91/91.
+
 ## 8.71.0 — 2027-01-02
 
 - Pit Wall polish: the Live card shows a warm-up ramp line (`warm-up 1/5 · 186 → 196 wpm`) while the session climbs to its target, the race progress bar has five flat sector ticks, mobile heights use `100dvh` with a `100vh` fallback, preset buttons have a visible focus ring, and applying a preset announces it in the polite live region.

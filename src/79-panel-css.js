@@ -2157,6 +2157,11 @@
           pointer-events: none;
         }
         .panel .prog-ticks b { width: 1px; height: 100%; background: var(--bg-hi); }
+        .panel button, .panel [role="button"], .panel .preset, .panel .act,
+        .panel .rail-btn, .panel .gear, .panel .grip {
+          touch-action: manipulation;
+          -webkit-tap-highlight-color: transparent;
+        }
         .panel .ramp-line {
           display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
           margin: 7px 2px 0; padding: 5px 8px; border-left: 2px solid var(--acc-2);

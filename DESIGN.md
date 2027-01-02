@@ -150,6 +150,9 @@ so digits never reflow while updating.
 - Reduced motion, keyboard shortcuts and the diagnostic report stay available.
 - Controls keep at least a 34 px touch height in the tab bar and the preset
   buttons keep readable labels down to 300 px.
+- Touch controls use `touch-action: manipulation` and a transparent tap
+  highlight: pan and pinch zoom stay, double-tap zoom and its click delay go.
+  The micro break state names itself in the context banner.
 
 ## Design checks
 
