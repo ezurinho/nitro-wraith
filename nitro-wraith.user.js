@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         NITRO WRAITH
 // @namespace    nitro.wraith
-// @version      8.70.0
+// @version      8.71.0
 // @updateURL    https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.meta.js
 // @downloadURL  https://github.com/ezurinho/nitro-wraith/releases/latest/download/nitro-wraith.user.js
 // @description  Human-paced Nitro Type racer for one account: auto-calibrated to the account's own WPM average and top speed under an account-derived ceiling (120 WPM fallback, up to 300), automatic race loop with breaks and session limits, Mystery Box, stickers, CAPTCHA/session recovery, a live four-view panel and a safety guard. Always AUTO; no fast mode.
@@ -1041,7 +1041,7 @@ All of this only aims at believable statistics. It is your call and your risk.
 
   };
 
-  const VERSION = '8.70.0';
+  const VERSION = '8.71.0';
 
   // Release channel: the stable build installs and updates from the
   // repository's latest release (assets attached by the workflow); the Gist is
@@ -4320,6 +4320,12 @@ All of this only aims at believable statistics. It is your call and your risk.
       read: () => visualPrefs.motion,
       apply: (value) => { if (visualPrefs.motion !== value) setVisualPref('motion', value); },
     },
+    humanPauses: {
+      label: 'Natural pauses',
+      values: () => [false, true],
+      read: () => CONFIG.humanize.pauses !== false,
+      apply: (value) => { if ((CONFIG.humanize.pauses !== false) !== value) setHumanPauses(value); },
+    },
   };
 
   const PRESETS = {
@@ -4341,6 +4347,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         notifications: false,
         breaks: true,
         motion: 'calm',
+        humanPauses: true,
       },
     },
     daily: {
@@ -4361,6 +4368,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         notifications: false,
         breaks: true,
         motion: 'full',
+        humanPauses: true,
       },
     },
     ranked: {
@@ -4381,6 +4389,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         notifications: true,
         breaks: true,
         motion: 'full',
+        humanPauses: true,
       },
     },
     marathon: {
@@ -4401,6 +4410,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         notifications: true,
         breaks: true,
         motion: 'standard',
+        humanPauses: true,
       },
     },
     lowend: {
@@ -4421,6 +4431,7 @@ All of this only aims at believable statistics. It is your call and your risk.
         notifications: false,
         breaks: false,
         motion: 'calm',
+        humanPauses: true,
       },
     },
   };
@@ -4499,6 +4510,11 @@ All of this only aims at believable statistics. It is your call and your risk.
     if (typeof paintPresets === 'function') paintPresets();
     if (typeof updatePanel === 'function') updatePanel();
     if (typeof requestGaragePaint === 'function') requestGaragePaint();
+    try {
+      if (typeof panel !== 'undefined' && panel && panel.refs && panel.refs.focusAnnounce) {
+        setText(panel.refs.focusAnnounce, `Preset ${preset.name} applied.`);
+      }
+    } catch { /* live region is optional */ }
     log(`Preset: ${preset.name} applied (${Object.keys(preset.values).length} settings).`);
     return true;
   }
@@ -4516,11 +4532,18 @@ All of this only aims at believable statistics. It is your call and your risk.
     return preset ? preset.name : 'Custom';
   }
 
+  function presetForShortcut(code) {
+    const match = /^Digit([1-5])$/.exec(String(code || ''));
+    if (!match) return '';
+    return PRESET_ORDER[Number(match[1]) - 1] || '';
+  }
+
   function presetButtonsHtml() {
-    return PRESET_ORDER.map((id) => {
+    return PRESET_ORDER.map((id, index) => {
       const preset = PRESETS[id];
       const pressed = false;
-      return `<button class="preset" type="button" data-preset="${id}" aria-pressed="${pressed ? 'true' : 'false'}" title="${preset.name}: ${preset.hint}. One click sets every value and saves it.">${preset.name}</button>`;
+      const key = `Alt+Shift+${index + 1}`;
+      return `<button class="preset" type="button" data-preset="${id}" aria-pressed="${pressed ? 'true' : 'false'}" aria-keyshortcuts="${key}" title="${preset.name}: ${preset.hint}. One click sets every value and saves it. Shortcut ${key}.">${preset.name}</button>`;
     }).join('');
   }
 
@@ -14596,6 +14619,15 @@ function dayCurveAt(at = Date.now()) {
       return true;
     }
 
+    // Alt+Shift+1..5: apply a saved preset (Warm-up, Daily, Ranked, Marathon, Low-end).
+    if (alt && info.shiftKey) {
+      const presetId = typeof presetForShortcut === 'function' ? presetForShortcut(info.code) : '';
+      if (presetId) {
+        applyPreset(presetId);
+        return true;
+      }
+    }
+
     // Alt H: closed blocks, in a console table.
     if (alt && info.code === 'KeyH') {
       showTandaLog();
@@ -14684,7 +14716,7 @@ function dayCurveAt(at = Date.now()) {
     if (event.source !== window.top && event.source !== window.parent) return;
     const data = event.data;
     if (!data || data.__ntaHotkey !== true) return;
-    handleHotkey({ key: data.key, code: data.code, altKey: data.altKey, ctrlKey: data.ctrlKey, metaKey: data.metaKey });
+    handleHotkey({ key: data.key, code: data.code, altKey: data.altKey, ctrlKey: data.ctrlKey, metaKey: data.metaKey, shiftKey: data.shiftKey === true });
   });
 
   /* ==========================================================================
@@ -18339,11 +18371,17 @@ function dayCurveAt(at = Date.now()) {
     // A known kind that has never run in this scope gets a small novelty bonus
     // so it gets one real try there before the kind history locks the choice.
     // Untried kinds already get exploreBonus, so they do not get two bonuses.
-    function scopeExploreBonus(kindTriesValue, contextTriesValue) {
+    // When the scope has rows but its last try is old (age 0..1, 7 day
+    // half-life), the novelty fades back in so a stale scope can be tried
+    // again; a fresh scope try keeps the bonus at zero.
+    function scopeExploreBonus(kindTriesValue, contextTriesValue, contextAge) {
       const kt = count(kindTriesValue);
       const ct = count(contextTriesValue);
-      if (!kt || ct > 0) return 0;
-      return CONTEXT_EXPLORE_BONUS * confidenceFor(kt);
+      if (!kt) return 0;
+      const base = CONTEXT_EXPLORE_BONUS * confidenceFor(kt);
+      if (ct === 0) return base;
+      const age = contextAge == null ? 1 : clamp01(contextAge);
+      return base * (1 - age);
     }
 
     function scoreCandidate(base, rateValue, tries, age, scopeExplore) {
@@ -18654,7 +18692,7 @@ function dayCurveAt(at = Date.now()) {
           const age = streakAge(mem.history, kind, context, clockMs);
           const kindAge = streakAge(mem.history, kind, null, clockMs);
           const kindTryCount = kindTries(kind, mem);
-          const scopeExplore = scopeExploreBonus(kindTryCount, contextTries(kind, context, mem));
+          const scopeExplore = scopeExploreBonus(kindTryCount, contextTries(kind, context, mem), age);
           const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTryCount, kindAge, scopeExplore) * streakFactor(streak, blocked, age) * winFactor(wins, age);
           out.push({
             id: kind + ':' + context,
@@ -24206,7 +24244,7 @@ function dayCurveAt(at = Date.now()) {
         /* Flat, angular and loud where it counts: a slanted orange number
            plate, a horizontal tab bar, a timing-board hero with an accuracy
            ring, and chamfered one-click presets. No gradients, no shadows. */
-        .panel { border-radius: 4px; }
+        .panel { border-radius: 4px; max-height: calc(100dvh - 32px); }
         .panel::after { border-radius: 4px; }
         .panel[data-theme="rgb"]::after { border-radius: 4px; }
         .panel .head { gap: 8px; padding: 12px 11px 10px; }
@@ -24261,6 +24299,21 @@ function dayCurveAt(at = Date.now()) {
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
           transition: color .16s ease, background .16s ease, border-color .16s ease, transform .12s ease;
         }
+        .panel .preset:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+        .panel .prog-ticks {
+          position: absolute; inset: 0; display: flex; justify-content: space-evenly;
+          pointer-events: none;
+        }
+        .panel .prog-ticks b { width: 1px; height: 100%; background: var(--bg-hi); }
+        .panel .ramp-line {
+          display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+          margin: 7px 2px 0; padding: 5px 8px; border-left: 2px solid var(--acc-2);
+          background: rgba(255, 255, 255, .025);
+          font: 600 9.5px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase;
+          color: var(--dim);
+        }
+        .panel .ramp-line b { color: var(--acc-2); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+        .panel .ramp-line[hidden] { display: none; }
         .panel .preset:hover { color: var(--acc-2); border-color: var(--acc); background: var(--acc-dim); }
         .panel .preset:active { transform: translateY(1px); }
         .panel .preset[aria-pressed="true"] { color: var(--ink-on-acc); background: var(--acc); border-color: var(--acc); }
@@ -24392,9 +24445,11 @@ function dayCurveAt(at = Date.now()) {
           .panel .hg-acc span { font-size: 9px; letter-spacing: .02em; }
         }
         @media (max-height: 420px) {
+          .panel { max-height: calc(100dvh - 16px); }
           .panel .foot { display: none; }
           .panel .made { display: none; }
           .panel .presets { padding-bottom: 5px; }
+          .panel .ramp-line { display: none; }
         }
         @media (max-width: 200px) {
           .panel .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 8px; }
@@ -24572,6 +24627,8 @@ function dayCurveAt(at = Date.now()) {
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
       paceSource: pick('[data-field="paceSource"]'),
+      rampLine: pick('[data-field="rampLine"]'),
+      rampStep: pick('[data-field="rampStep"]'),
       session: pick('[data-field="session"]'),
       sessionRow: pick('.session-row'),
       sessionLeft: pick('[data-field="sessionLeft"]'),
@@ -27458,6 +27515,18 @@ function dayCurveAt(at = Date.now()) {
         : `${calibratedRange.min}-${calibratedRange.max}`)
       : '—';
     setText(panel.refs.heroLive, shownLive);
+    if (panel.refs.rampLine) {
+      const rampRaces = Math.max(1, Math.round(Number(CONFIG.calibration.rampRaces) || 1));
+      const rampTarget = sessionTargetWpm();
+      const rampActive = rampTarget > 0 && rampRaces > 1 && session.races < rampRaces;
+      setHidden(panel.refs.rampLine, !rampActive);
+      if (rampActive) {
+        const step = Math.min(session.races + 1, rampRaces);
+        const nowWpm = sessionRampWpm(session.races);
+        setText(panel.refs.rampStep, `${step}/${rampRaces} · ${nowWpm} → ${rampTarget} wpm`);
+        setTitle(panel.refs.rampLine, `Warm-up ramp: race ${step} of ${rampRaces} aims at ${nowWpm} WPM and climbs to ${rampTarget} WPM.`);
+      }
+    }
     setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
     setText(panel.refs.heroBand, band);
@@ -30658,6 +30727,7 @@ function dayCurveAt(at = Date.now()) {
                   </div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
+                <div class="ramp-line" data-field="rampLine" hidden><span>warm-up</span><b data-field="rampStep">?</b></div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
@@ -30717,7 +30787,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="fact"><b data-field="factState">idle</b><span>state</span></div>
                 </div>
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
-                <div class="prog"><i data-field="progfill"></i></div>
+                <div class="prog"><i data-field="progfill"></i><span class="prog-ticks" aria-hidden="true"><b></b><b></b><b></b><b></b></span></div>
                 <div class="rhythm" data-field="rhythmWrap" data-ready="0">
                   <svg class="rhythm-chart" data-field="rhythmChart" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Rhythm chart: waiting for enough samples.">
                     <rect class="rhythm-band" data-field="rhythmBand" x="0" y="0" width="100" height="0"></rect>
@@ -31378,6 +31448,7 @@ function dayCurveAt(at = Date.now()) {
                   <div class="key-row"><kbd>Alt+H</kbd><span>closed sessions, table in the console</span></div>
                   <div class="key-row"><kbd>Alt+T</kbd><span>cycle the panel theme (saved)</span></div>
                   <div class="key-row"><kbd>Alt+Shift+T</kbd><span>cycle the RGB hue speed, 0.5x to 2x (saved)</span></div>
+                  <div class="key-row"><kbd>Alt+Shift+1..5</kbd><span>pick a preset: Warm-up, Daily, Ranked, Marathon, Low-end</span></div>
                   <div class="key-row"><kbd>Alt+G</kbd><span>fold / unfold the garage panel</span></div>
                   <div class="key-row"><kbd>Alt+M</kbd><span>footer HUD: full / compact / hidden</span></div>
                   <div class="key-row"><kbd>Alt+P</kbd><span>pause or resume (inside a race the pause lifts by itself)</span></div>
@@ -38512,6 +38583,7 @@ function garagePanelHtml(panelTheme) {
         altKey: true,
         ctrlKey: false,
         metaKey: false,
+        shiftKey: Boolean(event && event.shiftKey),
       };
 
       let sent = false;
@@ -38545,8 +38617,17 @@ function garagePanelHtml(panelTheme) {
         event.preventDefault();
         return;
       }
+      // Alt+Shift+1..5 picks a saved preset by its place in the preset row.
+      if (event.shiftKey) {
+        const presetId = typeof presetForShortcut === 'function' ? presetForShortcut(event.code) : '';
+        if (presetId) {
+          applyPreset(presetId);
+          event.preventDefault();
+          return;
+        }
+      }
       // Alt+1..7 picks a skin by its TUNE grid place (no cycling).
-      const digitTheme = themeForShortcut(event.code);
+      const digitTheme = !event.shiftKey ? themeForShortcut(event.code) : '';
       if (digitTheme) {
         setTheme(digitTheme);
         event.preventDefault();
@@ -39831,7 +39912,7 @@ function garagePanelHtml(panelTheme) {
     if (resumedCounters) log(`Session resumed: ${session.races} races so far.`);
     calibrationRaceMark = session.races;
     if (resumedPause) log('It was paused before the reload; press Resume to continue.');
-    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+Shift+T cycles the RGB speed, Alt+1..7 picks a skin directly, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+P pauses or resumes, Alt+W cycles the pace profile, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
+    log('Keys: Alt+A resume, Alt+N stop. Alt+R clears the history, Alt+Shift+C clears the accuracy trend, Alt+H prints closed sessions, Alt+T cycles the theme, Alt+Shift+T cycles the RGB speed, Alt+1..7 picks a skin directly, Alt+Shift+1..5 picks a preset, Alt+G folds the garage panel, Alt+M cycles the footer HUD, Alt+P pauses or resumes, Alt+W cycles the pace profile, Alt+S or Esc stop (inside a race, at the end). There is no other mode: the bot is always AUTO and the garage queue arms itself.');
 
     flushQueueNotice();
     document.addEventListener('keydown', onKeyDown, true);

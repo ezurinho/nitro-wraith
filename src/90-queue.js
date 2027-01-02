@@ -5712,6 +5712,7 @@
         altKey: true,
         ctrlKey: false,
         metaKey: false,
+        shiftKey: Boolean(event && event.shiftKey),
       };
 
       let sent = false;
@@ -5745,8 +5746,17 @@
         event.preventDefault();
         return;
       }
+      // Alt+Shift+1..5 picks a saved preset by its place in the preset row.
+      if (event.shiftKey) {
+        const presetId = typeof presetForShortcut === 'function' ? presetForShortcut(event.code) : '';
+        if (presetId) {
+          applyPreset(presetId);
+          event.preventDefault();
+          return;
+        }
+      }
       // Alt+1..7 picks a skin by its TUNE grid place (no cycling).
-      const digitTheme = themeForShortcut(event.code);
+      const digitTheme = !event.shiftKey ? themeForShortcut(event.code) : '';
       if (digitTheme) {
         setTheme(digitTheme);
         event.preventDefault();

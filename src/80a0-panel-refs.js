@@ -71,6 +71,8 @@
       factRaces: pick('[data-field="factRaces"]'),
       factState: pick('[data-field="factState"]'),
       paceSource: pick('[data-field="paceSource"]'),
+      rampLine: pick('[data-field="rampLine"]'),
+      rampStep: pick('[data-field="rampStep"]'),
       session: pick('[data-field="session"]'),
       sessionRow: pick('.session-row'),
       sessionLeft: pick('[data-field="sessionLeft"]'),

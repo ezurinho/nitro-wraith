@@ -52,18 +52,17 @@ const README_AGENT_SECTION = [
   'It runs the same loop as the other repos in this project:',
   '',
   '1. **Observe**: read the version lines, the package metadata',
-  '   (`package_meta`), the lock metadata (`lock_meta`), the docs suites check',
-  '   (`suites_doc`), the build, `SHA256SUMS.txt`, the README release block,',
+  '   (`package_meta`), the lock metadata (`lock_meta`), the docs suites check (`suites_doc`),',
+  '   the source module docs (`module_docs`), the build, `SHA256SUMS.txt`, the README release block,',
   '   the changelog format, the docs links (`docs_links`), the script paths',
   '   (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax',
   '   checks (`tool_checks`), the test syntax checks (`test_checks`), the docs',
-  '   and the research index, the research notes (`research_notes`), the',
-  '   English check,',
-  '   the panel map, the archive, the workflow action pins (`workflow_pins`),',
-  '   the check report (`check_report`), the memory file, the unit tests and the',
-  '   unit test manifest (`test_manifest`), and the panel and garage theme',
-  '   tokens (`theme_tokens`). The observation also carries the',
-  '   time spent on each step.',
+  '   and the research index, the research notes (`research_notes`), the English',
+  '   check, the panel map, the archive, the workflow action pins',
+  '   (`workflow_pins`), the check report (`check_report`), the memory file, the',
+  '   unit tests and the unit test manifest (`test_manifest`). The observation',
+  '   also carries the time spent on each step. It also checks the panel and',
+  '   garage theme tokens (`theme_tokens`).',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate + explore)`, where `rate` blends the learned',
   '   Laplace rate and a recency-weighted rate that fades by age (7 day',
@@ -74,16 +73,16 @@ const README_AGENT_SECTION = [
   '   gets old (7 day half-life), so a stale kind is explored again. A known',
   '   kind that has never run in a scope gets a small novelty bonus',
   '   (`scopeExploreBonus`), so it gets one real try there before the kind',
-  '   history locks the choice.',
+  '   history locks the choice. The bonus fades back in as the last scope',
+  '   result gets old (7 day half-life), so a stale scope gets a new try.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent picks the next allowed one. Actions only fix repo files',
   '   (sync the version lines, fix the package metadata with `fix_package_meta`,',
   '   sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh',
-  '   checksums, sync the README release block, sync the docs suites table with',
-  '   `fix_suites_doc`, fix',
+  '   checksums, sync the README release block, sync the docs suites table with `fix_suites_doc`,',
+  '   sync the source module docs with `fix_module_docs`, fix',
   '   the README truth, fix the agent docs, restore missing ignore patterns with',
-  '   `fix_gitignore`, sync the panel and garage theme tokens with',
-  '   `sync_theme_tokens`, add missing tool syntax checks with `add_tool_checks`,',
+  '   `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,',
   '   add missing test syntax checks with `add_test_checks`,',
   '   remove duplicate script steps with `dedupe_scripts`,',
   '   repair or compact the memory, fix a changelog heading',
@@ -91,7 +90,8 @@ const README_AGENT_SECTION = [
   '   refresh the research index, write a missing research note with',
   '   `create_research_note`, add missing unit test files with',
   '   `add_test_files`, write the check report). Nothing is destructive and',
-  '   nothing is published.',
+  '   nothing is published. It also syncs the panel and garage theme tokens with',
+  '   `sync_theme_tokens`.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate, resets its failure streak and clears its block. One recent',
   '   failure in the same scope cuts the score by 10% (`streakFactor`) so',
@@ -100,12 +100,10 @@ const README_AGENT_SECTION = [
   '   three wins) so a proven action wins close calls, and a loss clears the',
   '   boost. Both the cut and the boost fade with the age of the last result in',
   '   that scope (7 day half-life, `streakAge`), so an old streak stops moving',
-  '   the score.',
-  '   Two failures in a row for the same action and scope block it for a',
-  '   6 hour cooldown; each failed retry doubles the cooldown up to 24 hours,',
-  '   a success clears the block, and a block also clears when its rule',
-  '   stops firing. `status`',
-  '   shows the rate, recent rate, trend, learned',
+  '   the score. Two failures in a row for the same action and scope block it for a',
+  '   6 hour cooldown; each failed retry doubles the cooldown up to 24 hours, a',
+  '   success clears the block, and a block also clears when its rule',
+  '   stops firing. `status` shows the rate, recent rate, trend, learned',
   '   score rate, confidence, failure streak and win streak for each action',
   '   kind and per-scope confidence.',
   '',
@@ -126,7 +124,6 @@ const README_AGENT_SECTION = [
   'Memory file: `.agent/memory.json` (schema version 1: `stats`, `blocked`,',
   '`history`). Report line example:',
   '`agent: sync the version lines · hit rate 67% (4/6) · 1 blocked`.',
-  '',
 ].join('\n');
 
 const SECURITY_AGENT_LINE = [
@@ -581,6 +578,29 @@ function suitesDocProblems(rootDir, pkg) {
   return { bad, files: docs.files.length, commands: docs.commands.length, unitTests, testRow };
 }
 
+function moduleDocsProblems(rootDir) {
+  const rel = 'src/README.md';
+  const text = readLf(path.join(rootDir, 'src', 'README.md'));
+  const expected = Array.isArray(build.MODULES) ? build.MODULES : [];
+  if (!text) return { bad: [rel + ' is missing'], modules: expected, rows: [] };
+  const rows = [];
+  for (const line of text.split('\n')) {
+    const match = /^\|\s*`([^`]+\.js)`\s*\|\s*(.*?)\s*\|\s*$/.exec(line);
+    if (match) rows.push({ file: match[1], area: match[2] });
+  }
+  const bad = [];
+  if (!rows.length) bad.push(rel + ' has no module table');
+  const listed = rows.map((row) => row.file);
+  for (let i = 0; i < expected.length; i += 1) {
+    if (listed[i] !== expected[i]) {
+      bad.push(rel + ' module #' + (i + 1) + ' is ' + (listed[i] || 'missing') + ', build order has ' + expected[i]);
+      break;
+    }
+  }
+  if (listed.length !== expected.length) bad.push(rel + ' lists ' + listed.length + ' modules, build has ' + expected.length);
+  return { bad, modules: expected, rows };
+}
+
 function researchNoteProblems(rootDir, changelog) {
   const dir = path.join(rootDir, 'docs', 'research');
   const files = exists(dir) ? fs.readdirSync(dir).filter((name) => /^round-.*\.md$/.test(name)).sort() : [];
@@ -1024,6 +1044,12 @@ function observe(observeOptions) {
       ? 'docs/SUITES.md matches package.json test (' + suites.unitTests + ' unit test files) and ' + suites.commands + ' docs npm commands exist'
       : suites.bad.slice(0, 3).join('; ');
 
+    const moduleDocs = moduleDocsProblems(root);
+    const moduleDocsOk = moduleDocs.bad.length === 0;
+    const moduleDocsDetail = moduleDocsOk
+      ? 'src/README.md lists ' + moduleDocs.modules.length + ' modules in build order'
+      : moduleDocs.bad.slice(0, 3).join('; ');
+
     const scriptPath = path.join(root, 'nitro-wraith.user.js');
     const metaPath = path.join(root, 'nitro-wraith.meta.js');
     const sumsPath = path.join(root, 'SHA256SUMS.txt');
@@ -1120,7 +1146,7 @@ function observe(observeOptions) {
     if (!agentSection.includes('node tools/agent-cli.mjs run')) agentDocsBad.push('README has no CLI command');
     if (!agentSection.includes('.agent/memory.json')) agentDocsBad.push('README has no memory path');
     if (!agentSection.includes('agent:')) agentDocsBad.push('README has no report line example');
-    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
+    for (const token of ['workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'module_docs', 'fix_module_docs', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files']) {
       if (!agentSection.includes(token)) agentDocsBad.push('README does not mention ' + token);
     }
     if (!srcReadme.includes('`agent.js`')) agentDocsBad.push('src/README.md has no agent.js row');
@@ -1245,6 +1271,7 @@ function observe(observeOptions) {
       { name: 'package_meta', ok: metaOk, detail: metaDetail },
       { name: 'lock_meta', ok: lockMetaOk, detail: lockMetaDetail },
       { name: 'suites_doc', ok: suitesOk, detail: suitesDetail },
+      { name: 'module_docs', ok: moduleDocsOk, detail: moduleDocsDetail },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
       { name: 'theme_tokens', ok: themeOk, detail: themeDetail },
@@ -1339,6 +1366,11 @@ function observe(observeOptions) {
           return { kind: 'write_check_report', context: 'docs_commands', title: 'write a check report for the docs commands', reason: 'a doc names an npm script that does not exist', base: 0.4, expected: '.agent/check-report.md lists the missing docs commands' };
         }
         return { kind: 'fix_suites_doc', context: 'docs/SUITES.md', title: 'sync the docs suites table', reason: 'docs/SUITES.md does not match the package test script', base: 0.62, expected: 'docs/SUITES.md states the current unit test count and test contents' };
+      },
+      (obs) => {
+        const item = check(obs, 'module_docs');
+        if (!item || item.ok) return null;
+        return { kind: 'fix_module_docs', context: 'src/README.md', title: 'sync the source module docs', reason: 'src/README.md module table does not match the build order', base: 0.63, expected: 'src/README.md lists the build modules in order' };
       },
       (obs) => {
         const item = check(obs, 'build_fresh');
@@ -1592,6 +1624,29 @@ function observe(observeOptions) {
         fs.writeFileSync(suitesPath, next);
         return { ok: true, changed: true, detail: 'docs/SUITES.md updated: npm test row (' + unitTests + ' unit test files)' };
       },
+      fix_module_docs: () => {
+        const readmePath = path.join(root, 'src', 'README.md');
+        const old = readLf(readmePath);
+        if (!old) return { ok: false, changed: false, detail: 'src/README.md is missing' };
+        const expected = Array.isArray(build.MODULES) ? build.MODULES : [];
+        if (!expected.length) return { ok: false, changed: false, detail: 'tools/build.js has no modules' };
+        const lines = old.split('\n');
+        const areas = new Map();
+        for (const line of lines) {
+          const match = /^\|\s*`([^`]+\.js)`\s*\|\s*(.*?)\s*\|\s*$/.exec(line);
+          if (match && !areas.has(match[1])) areas.set(match[1], match[2]);
+        }
+        const head = lines.findIndex((line) => /^\|\s*File\s*\|\s*Area\s*\|\s*$/.test(line));
+        if (head < 0) return { ok: false, changed: false, detail: 'src/README.md has no module table' };
+        let end = head + 1;
+        while (end < lines.length && /^\|/.test(lines[end])) end += 1;
+        const rows = expected.map((file) => '| `' + file + '` | ' + (areas.get(file) || 'Module in the build order') + ' |');
+        const nextLines = lines.slice(0, head).concat(['| File | Area |', '| --- | --- |'], rows, lines.slice(end));
+        const next = nextLines.join('\n');
+        if (next === old) return { ok: true, changed: false, detail: 'src/README.md module table is already current' };
+        fs.writeFileSync(readmePath, next);
+        return { ok: true, changed: true, detail: 'src/README.md module table updated (' + expected.length + ' modules)' };
+      },
       fix_gitignore: () => {
         const ignorePath = path.join(root, '.gitignore');
         const old = readLf(ignorePath);
@@ -1709,12 +1764,12 @@ function observe(observeOptions) {
         if (!exists(securityPath)) return { ok: false, changed: false, detail: 'SECURITY.md is missing' };
         const notes = [];
         let readme = readLf(readmePath);
-        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
+        const readmeNeeds = ['node tools/agent-cli.mjs run', '.agent/memory.json', 'agent:', 'workflow_pins', 'check_report', 'docs_links', 'script_paths', 'gitignore_guard', 'tool_checks', 'test_checks', 'package_meta', 'lock_meta', 'sync_lock_meta', 'suites_doc', 'fix_suites_doc', 'module_docs', 'fix_module_docs', 'theme_tokens', 'sync_theme_tokens', 'scopeExploreBonus', 'research_notes', 'test_manifest', 'fix_changelog_heading', 'sort_changelog', 'dedupe_scripts', 'fix_gitignore', 'add_tool_checks', 'add_test_checks', 'fix_package_meta', 'create_research_note', 'add_test_files'];
         if (!readme.includes('## Repo agent')) {
           fs.writeFileSync(readmePath, readme.replace(/\s*$/, '\n\n') + README_AGENT_SECTION);
           notes.push('README Repo agent section');
         } else if (readmeNeeds.some((token) => !readmeAgentSection(readme).includes(token))) {
-          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `suites_doc`, `fix_suites_doc`, `theme_tokens`, `sync_theme_tokens`, `scopeExploreBonus`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `fix_suites_doc`, `create_research_note`, `add_test_files`.\n';
+          const extra = '\n\nRepo agent commands: `node tools/agent-cli.mjs run`; memory file: `.agent/memory.json`; report line: `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; checks: `workflow_pins`, `check_report`, `docs_links`, `script_paths`, `gitignore_guard`, `tool_checks`, `test_checks`, `package_meta`, `lock_meta`, `sync_lock_meta`, `suites_doc`, `fix_suites_doc`, `module_docs`, `fix_module_docs`, `theme_tokens`, `sync_theme_tokens`, `scopeExploreBonus`, `research_notes`, `test_manifest`; actions: `fix_changelog_heading`, `sort_changelog`, `dedupe_scripts`, `fix_gitignore`, `add_tool_checks`, `add_test_checks`, `fix_package_meta`, `sync_lock_meta`, `fix_suites_doc`, `fix_module_docs`, `create_research_note`, `add_test_files`.\n';
           fs.writeFileSync(readmePath, addToAgentSection(readme, extra));
           notes.push('README Repo agent commands');
         }

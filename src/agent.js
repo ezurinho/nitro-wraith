@@ -353,11 +353,17 @@
     // A known kind that has never run in this scope gets a small novelty bonus
     // so it gets one real try there before the kind history locks the choice.
     // Untried kinds already get exploreBonus, so they do not get two bonuses.
-    function scopeExploreBonus(kindTriesValue, contextTriesValue) {
+    // When the scope has rows but its last try is old (age 0..1, 7 day
+    // half-life), the novelty fades back in so a stale scope can be tried
+    // again; a fresh scope try keeps the bonus at zero.
+    function scopeExploreBonus(kindTriesValue, contextTriesValue, contextAge) {
       const kt = count(kindTriesValue);
       const ct = count(contextTriesValue);
-      if (!kt || ct > 0) return 0;
-      return CONTEXT_EXPLORE_BONUS * confidenceFor(kt);
+      if (!kt) return 0;
+      const base = CONTEXT_EXPLORE_BONUS * confidenceFor(kt);
+      if (ct === 0) return base;
+      const age = contextAge == null ? 1 : clamp01(contextAge);
+      return base * (1 - age);
     }
 
     function scoreCandidate(base, rateValue, tries, age, scopeExplore) {
@@ -668,7 +674,7 @@
           const age = streakAge(mem.history, kind, context, clockMs);
           const kindAge = streakAge(mem.history, kind, null, clockMs);
           const kindTryCount = kindTries(kind, mem);
-          const scopeExplore = scopeExploreBonus(kindTryCount, contextTries(kind, context, mem));
+          const scopeExplore = scopeExploreBonus(kindTryCount, contextTries(kind, context, mem), age);
           const score = scoreCandidate(base, learnedRate(kind, context, mem, clockMs), kindTryCount, kindAge, scopeExplore) * streakFactor(streak, blocked, age) * winFactor(wins, age);
           out.push({
             id: kind + ':' + context,

@@ -704,6 +704,15 @@
       return true;
     }
 
+    // Alt+Shift+1..5: apply a saved preset (Warm-up, Daily, Ranked, Marathon, Low-end).
+    if (alt && info.shiftKey) {
+      const presetId = typeof presetForShortcut === 'function' ? presetForShortcut(info.code) : '';
+      if (presetId) {
+        applyPreset(presetId);
+        return true;
+      }
+    }
+
     // Alt H: closed blocks, in a console table.
     if (alt && info.code === 'KeyH') {
       showTandaLog();
@@ -792,7 +801,7 @@
     if (event.source !== window.top && event.source !== window.parent) return;
     const data = event.data;
     if (!data || data.__ntaHotkey !== true) return;
-    handleHotkey({ key: data.key, code: data.code, altKey: data.altKey, ctrlKey: data.ctrlKey, metaKey: data.metaKey });
+    handleHotkey({ key: data.key, code: data.code, altKey: data.altKey, ctrlKey: data.ctrlKey, metaKey: data.metaKey, shiftKey: data.shiftKey === true });
   });
 
   /* ==========================================================================

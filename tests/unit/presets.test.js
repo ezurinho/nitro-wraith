@@ -30,6 +30,8 @@ const state = {
   notifications: false,
   breaks: true,
   motion: 'full',
+  humanPauses: true,
+  announce: '',
   disk: {},
   logs: [],
   saved: 0,
@@ -64,6 +66,10 @@ const sandbox = {
       get enabled() { return state.breaks; },
       set enabled(value) { state.breaks = value; },
     },
+    humanize: {
+      get pauses() { return state.humanPauses; },
+      set pauses(value) { state.humanPauses = value !== false; },
+    },
   },
   visualPrefs: state,
   normalizeNitroStrategy: (value) => (['longest', 'first', 'last'].includes(value) ? value : 'longest'),
@@ -80,6 +86,9 @@ const sandbox = {
   setUseNitro: (value) => { state.nitro = value !== false; },
   setNitroStrategy: (value) => { state.strategy = sandbox.normalizeNitroStrategy(value); },
   setVisualPref: (key, value) => { state[key] = value; },
+  setHumanPauses: (value) => { state.humanPauses = value !== false; },
+  panel: { refs: { focusAnnounce: {} } },
+  setText: (node, text) => { state.announce = text; },
   disk: { set: (key, value) => { state.disk[key] = value; } },
   KEYS: { preset: 'autoTyperPreset' },
   log: (message) => state.logs.push(message),
@@ -94,7 +103,7 @@ const sandbox = {
 
 const context = vm.createContext(sandbox);
 const api = vm.runInContext(
-  src('29-presets.js') + '\n;({PRESET_ORDER, PRESET_FEATURES, PRESETS, presetProblems, presetFeatureValues, presetCurrentId, applyPreset, cyclePreset, presetLabel, presetButtonsHtml, paintPresets});',
+  src('29-presets.js') + '\n;({PRESET_ORDER, PRESET_FEATURES, PRESETS, presetProblems, presetFeatureValues, presetCurrentId, applyPreset, cyclePreset, presetLabel, presetButtonsHtml, paintPresets, presetForShortcut});',
   context,
   { filename: '29-presets.js' },
 );
@@ -151,6 +160,7 @@ test('each preset feature maps to a real setting in the app source', () => {
     notifications: ['notifications:'],
     breaks: ['breaks:'],
     motion: ['const PANEL_MOTIONS', 'function setVisualPref'],
+    humanPauses: ['humanPauses:', 'function setHumanPauses'],
   };
   for (const key of Object.keys(api.PRESET_FEATURES)) {
     assert.ok(real[key], `the test knows the real setting for ${key}`);
@@ -175,7 +185,9 @@ test('applyPreset sets every value, saves prefs and persists the preset id', () 
     assert.equal(state.notifications, preset.values.notifications, `${id} notifications`);
     assert.equal(state.breaks, preset.values.breaks, `${id} breaks`);
     assert.equal(state.motion, preset.values.motion, `${id} motion`);
+    assert.equal(state.humanPauses, preset.values.humanPauses, `${id} humanPauses`);
     assert.equal(state.disk.autoTyperPreset, id, `${id} persisted`);
+    assert.equal(state.announce, `Preset ${preset.name} applied.`, `${id} announces`);
     assert.equal(api.presetCurrentId(), id, `${id} is detected as current`);
     assert.ok(state.logs.some((line) => line.startsWith(`Preset: ${preset.name}`)), `${id} logs once`);
   }
@@ -185,6 +197,29 @@ test('applyPreset sets every value, saves prefs and persists the preset id', () 
   assert.equal(api.cyclePreset(), 'warmup', 'cycling from Custom starts at Warm-up');
   assert.equal(api.presetLabel('warmup'), 'Warm-up');
   assert.equal(api.presetLabel('custom'), 'Custom');
+});
+
+test('Alt+Shift+1..5 maps to the five presets and the buttons name the key', () => {
+  assert.equal(api.presetForShortcut('Digit1'), 'warmup');
+  assert.equal(api.presetForShortcut('Digit2'), 'daily');
+  assert.equal(api.presetForShortcut('Digit3'), 'ranked');
+  assert.equal(api.presetForShortcut('Digit4'), 'marathon');
+  assert.equal(api.presetForShortcut('Digit5'), 'lowend');
+  assert.equal(api.presetForShortcut('Digit6'), '');
+  assert.equal(api.presetForShortcut('KeyT'), '');
+  const html = api.presetButtonsHtml();
+  for (let i = 0; i < api.PRESET_ORDER.length; i += 1) {
+    assert.ok(html.includes(`aria-keyshortcuts="Alt+Shift+${i + 1}"`), `shortcut ${i + 1}`);
+    assert.ok(html.includes(`Shortcut Alt+Shift+${i + 1}.`), `title ${i + 1}`);
+  }
+  const session = src('70-session.js');
+  const queue = src('90-queue.js');
+  const panel = src('83-panel-html.js');
+  assert.ok(session.includes('presetForShortcut(info.code)') && session.includes('applyPreset(presetId)'), 'race frame handles the preset key');
+  assert.ok(session.includes('shiftKey: data.shiftKey === true'), 'forwarded key carries shift');
+  assert.ok(queue.includes('presetForShortcut(event.code)') && queue.includes('applyPreset(presetId)'), 'top window handles the preset key');
+  assert.ok(queue.includes('!event.shiftKey ? themeForShortcut(event.code)'), 'Shift+digit does not steal a theme key');
+  assert.ok(panel.includes('Alt+Shift+1..5'), 'Info lists the preset keys');
 });
 
 test('preset buttons carry every id, a hint and the pressed state', () => {

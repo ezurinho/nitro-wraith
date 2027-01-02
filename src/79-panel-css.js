@@ -2096,7 +2096,7 @@
         /* Flat, angular and loud where it counts: a slanted orange number
            plate, a horizontal tab bar, a timing-board hero with an accuracy
            ring, and chamfered one-click presets. No gradients, no shadows. */
-        .panel { border-radius: 4px; }
+        .panel { border-radius: 4px; max-height: calc(100dvh - 32px); }
         .panel::after { border-radius: 4px; }
         .panel[data-theme="rgb"]::after { border-radius: 4px; }
         .panel .head { gap: 8px; padding: 12px 11px 10px; }
@@ -2151,6 +2151,21 @@
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
           transition: color .16s ease, background .16s ease, border-color .16s ease, transform .12s ease;
         }
+        .panel .preset:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+        .panel .prog-ticks {
+          position: absolute; inset: 0; display: flex; justify-content: space-evenly;
+          pointer-events: none;
+        }
+        .panel .prog-ticks b { width: 1px; height: 100%; background: var(--bg-hi); }
+        .panel .ramp-line {
+          display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+          margin: 7px 2px 0; padding: 5px 8px; border-left: 2px solid var(--acc-2);
+          background: rgba(255, 255, 255, .025);
+          font: 600 9.5px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase;
+          color: var(--dim);
+        }
+        .panel .ramp-line b { color: var(--acc-2); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+        .panel .ramp-line[hidden] { display: none; }
         .panel .preset:hover { color: var(--acc-2); border-color: var(--acc); background: var(--acc-dim); }
         .panel .preset:active { transform: translateY(1px); }
         .panel .preset[aria-pressed="true"] { color: var(--ink-on-acc); background: var(--acc); border-color: var(--acc); }
@@ -2282,9 +2297,11 @@
           .panel .hg-acc span { font-size: 9px; letter-spacing: .02em; }
         }
         @media (max-height: 420px) {
+          .panel { max-height: calc(100dvh - 16px); }
           .panel .foot { display: none; }
           .panel .made { display: none; }
           .panel .presets { padding-bottom: 5px; }
+          .panel .ramp-line { display: none; }
         }
         @media (max-width: 200px) {
           .panel .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 8px; }

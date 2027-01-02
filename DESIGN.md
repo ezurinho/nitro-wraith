@@ -100,6 +100,11 @@ so digits never reflow while updating.
   cell with an orange left rule. Average, target, band and accuracy sit in a
   2×2 grid; the accuracy cell carries an SVG ring (`pathLength="100"`) painted
   from the live accuracy value.
+- **Warm-up and sectors**: while the session ramp is active, a flat
+  `warm-up` line shows the step and the real ramp target; the progress bar
+  has four 1 px ticks that split it into five sectors. Short viewports hide
+  the ramp line so the actions stay on screen, and mobile heights use
+  `100dvh` with the `100vh` fallback.
 - **Presets**: five one-click buttons (`Warm-up`, `Daily`, `Ranked`,
   `Marathon`, `Low-end`) live under the chips, at the top of Tune and in the
   garage. The active preset is solid orange with dark ink; every button is a

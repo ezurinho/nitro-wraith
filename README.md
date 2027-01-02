@@ -2,22 +2,23 @@
 
 A Tampermonkey userscript that opens Nitro Type races and types at a pace taken from the signed-in account. It races and claims for you, and leaves passwords and CAPTCHAs to you.
 
-[![version](https://img.shields.io/badge/version-8.70.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.70.0) · [Changelog](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-8.71.0-5CF2A0?style=flat-square)](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.71.0) · [Changelog](CHANGELOG.md)
 
 <!-- release:start -->
 ## Current release
 
-**[8.70.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.70.0)** · 2027-01-01
+**[8.71.0](https://github.com/ezurinho/nitro-wraith/releases/tag/v8.71.0)** · 2027-01-02
 
-- Pit Wall UI redesign: new visual identity for the race panel and the garage — deep ink navy (`#07121b`), warm chalk ink (`#f4efe2`), signal orange (`#ff6b35`), slanted orange number plate, uppercase Bahnschrift wordmark, one family with tabular figures, horizontal tab bar with visible labels, timing-board hero with an SVG accuracy ring, chamfered one-click presets, flat 2 px cards and a neutral `NITRO WRAITH · MIT` footer. Paper becomes a warm sand pit board with burnt orange. `DESIGN.md` and `README.md` describe the new system; `tests/unit/pit-wall.test.js` pins it.
-- One-click presets: `src/29-presets.js` builds `Warm-up`, `Daily`, `Ranked`, `Marathon` and `Low-end` from a feature manifest that maps to the real setters, limit steps and switches. The active preset is saved in `autoTyperPreset`, exported in the config snapshot, shown in the header row, at the top of Tune and in the garage, and changing any value shows Custom. `tests/unit/presets.test.js` fails when a preset names a missing feature or a value the real control cannot hold.
-- Repo for everyone: removed the personal footer and startup line, added a four-step first-run card, waiting-banner setup copy, neutral README setup steps and `tests/unit/repo-for-everyone.test.js` so no personal name, handle or account value can return to the shipped UI or setup docs. Public repository URLs and package metadata stay as distribution identity.
-- Repo agent learning: a known action kind that has never run in a scope gets a small scope novelty bonus (`scopeExploreBonus`, `CONTEXT_EXPLORE_BONUS = 0.06`), so it gets one real try in a new scope before the kind history locks the choice; untried kinds keep the single `exploreBonus`.
-- New check: `theme_tokens` compares the race panel and garage theme token blocks (five themed palettes and the Carbon base, allowing the garage's lifted `--dim` and panel-only tokens). New action: `sync_theme_tokens` copies drifted panel tokens into the garage sheet.
-- Sharper rules: a `theme_tokens` failure routes to `sync_theme_tokens` (base 0.64); `agent_docs` and `fix_agent_docs` now also require `theme_tokens`, `sync_theme_tokens` and `scopeExploreBonus` in the README Repo agent section.
-- Renders and docs: fresh Pit Wall captures in `docs/renders` (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390), refreshed `docs/screenshots`, rebuilt `assets/hero.png`, `assets/panel-preview.png` and `assets/themes.png`, a README Screenshots section and refreshed `tests/visual/baselines`.
-- Real run: the agent refreshed the check report for 8.70.0; all 29 observation checks pass (quick tests skipped), `theme_tokens` reports panel and garage tokens match for 5 themes and the carbon base, and the line ends at hit rate 100% (50/50) with 0 blocked.
-- Tests: new `tests/unit/presets.test.js` (6/6), `tests/unit/pit-wall.test.js` (7/7) and `tests/unit/repo-for-everyone.test.js` (4/4); `tests/unit/agent.test.js` adds checks for the scope novelty bonus, `theme_tokens`, `sync_theme_tokens` and the new rule routing (66/66); all 122 unit test files pass and `tests/live/live.test.js` passes 91/91, including the one-family design floor and the 9 px type floor.
+- Pit Wall polish: the Live card shows a warm-up ramp line (`warm-up 1/5 · 186 → 196 wpm`) while the session climbs to its target, the race progress bar has five flat sector ticks, mobile heights use `100dvh` with a `100vh` fallback, preset buttons have a visible focus ring, and applying a preset announces it in the polite live region.
+- Preset hotkeys: `Alt+Shift+1..5` applies `Warm-up`, `Daily`, `Ranked`, `Marathon` or `Low-end` from the race frame or the page around it, saved like a click; `Alt+Shift+digit` no longer steals an `Alt+digit` skin key, the Info key list and preset button titles name the keys, and preset buttons carry `aria-keyshortcuts`.
+- Presets stay synced with the real feature list: `humanPauses` (Natural pauses, `CONFIG.humanize.pauses`) joins `PRESET_FEATURES` and every preset sets it, so changing it shows Custom; `tests/unit/presets.test.js` still fails when a preset names a missing feature or a value the real control cannot hold.
+- Repo agent learning: `scopeExploreBonus(kindTries, contextTries, contextAge)` fades the scope novelty bonus back in as the last result in that scope gets old (7 day half-life), so a stale scope gets a new try while a fresh scope try keeps the bonus at zero.
+- New check: `module_docs` verifies that `src/README.md` lists every module in `tools/build.js` order. New action: `fix_module_docs` rewrites the module table in build order, keeps existing descriptions and adds missing rows.
+- Sharper rules: a `module_docs` failure routes to `fix_module_docs` (base 0.66); `agent_docs` and `fix_agent_docs` require `module_docs` and `fix_module_docs`; observation now runs 30 checks.
+- Research: `docs/research/round-8.71.0.md` records Nitro Type updates (Xmaxx 2026 on 2026-12-06, Facebook login retired 2026-12-10, accuracy bug fix 2026-10-22), TypeTest.io warm-up protocol (2026-03-20), MDN ARIA live regions and the Pitwall timing screen.
+- Renders and docs: fresh Pit Wall captures in `docs/renders` (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390), refreshed `docs/screenshots`, rebuilt `assets/hero.png`, `assets/panel-preview.png` and `assets/themes.png`, and refreshed `tests/visual/baselines` (30 baselines) with a passing RGB motion proof.
+- Real run: the agent refreshed the check report for 8.71.0; all 30 observation checks pass (quick tests skipped) and the line is `agent: refresh the check report · hit rate 100% (51/51) · 0 blocked`.
+- Tests: `tests/unit/presets.test.js` (7/7) adds the shortcut map, announcement and `humanPauses` mapping; `tests/unit/pit-wall.test.js` (8/8) pins the warm-up line, sector ticks, focus ring and `100dvh`; `tests/unit/agent.test.js` adds the stale-scope bonus and `module_docs` / `fix_module_docs` checks (67/67); all 122 unit test files pass and `tests/live/live.test.js` passes 91/91.
 
 [Full changelog](CHANGELOG.md)
 <!-- release:end -->
@@ -42,7 +43,7 @@ Nothing in this repo is tied to one person or one account. The script starts wit
 
 ## Screenshots
 
-Fresh pictures from the test page (`npm run renders`, 2027-01-01):
+Fresh pictures from the test page (`npm run renders`, 2027-01-02):
 
 ![Pit Wall page at 1920x1080](docs/screenshots/site-1920x1080.png)
 
@@ -66,12 +67,12 @@ The header also has `@updateURL` and `@downloadURL`, so Tampermonkey can update 
 
 Press Start and leave the tab open. Simple mode shows the context banner, the pace chip, the setup strip only when something needs attention, live WPM and accuracy, today and streak, best race, target, race number, the progress bar and Pause / Stop. Click Simple in the header for Advanced: the horizontal tab bar (`Live`, `Tune`, `Log`, `Info`), every card, the Copy tool and the full settings. With auto-install on, a newer build shows a 12 second countdown that only runs when no race is typing; the file is checked against its SHA-256 first. The Mystery Box and daily challenges are claimed for you. The footer says `NITRO WRAITH · MIT`, and the panel fits at 360 px.
 
-The UI is **Pit Wall**, a race-control board: deep ink navy, warm chalk ink, signal orange, a slanted number plate, uppercase wordmark, a timing-board hero with an accuracy ring and flat chamfered controls. The presets row (`Warm-up`, `Daily`, `Ranked`, `Marathon`, `Low-end`) is one click and saved in `autoTyperPreset`; `Warm-up` keeps a soft pace and calm motion, `Low-end` also turns nitro and breaks off for light CPU use.
+The UI is **Pit Wall**, a race-control board: deep ink navy, warm chalk ink, signal orange, a slanted number plate, uppercase wordmark, a timing-board hero with an accuracy ring and flat chamfered controls. The presets row (`Warm-up`, `Daily`, `Ranked`, `Marathon`, `Low-end`) is one click, `Alt+Shift+1..5` from the keyboard, and saved in `autoTyperPreset`; `Warm-up` keeps a soft pace and calm motion, `Low-end` also turns nitro and breaks off for light CPU use. While the session climbs to its target, the Live card shows a warm-up line (`warm-up 1/5 · 186 → 196 wpm`); the race progress bar is split into five flat sectors.
 
 ## Features
 
 - Pit Wall visual identity: deep ink navy and signal orange, slanted number plate, uppercase Bahnschrift wordmark, one family with tabular figures, horizontal tab bar with visible labels, timing-board hero with an SVG accuracy ring, chamfered preset plates and a neutral `NITRO WRAITH · MIT` footer. Flat design only: no gradient, no shadow. See [DESIGN.md](DESIGN.md).
-- One-click presets: `Warm-up`, `Daily`, `Ranked`, `Marathon` and `Low-end` are generated from the same feature list as TUNE (`src/29-presets.js`), validated against the real setters and limit steps, and saved in `autoTyperPreset`. Each preset sets pace, session races/time/XP, daily goal, stop at goal, daily races/minutes, auto nitro, nitro strategy, challenges, alerts, breaks and motion in one click. The active preset is solid orange; changing any value shows Custom. Presets are in the panel header row, at the top of Tune and in the garage, and cross-window prefs sync keeps both panels in step.
+- One-click presets: `Warm-up`, `Daily`, `Ranked`, `Marathon` and `Low-end` are generated from the same feature list as TUNE (`src/29-presets.js`), validated against the real setters and limit steps, and saved in `autoTyperPreset`. Each preset sets pace, session races/time/XP, daily goal, stop at goal, daily races/minutes, auto nitro, nitro strategy, challenges, alerts, breaks, motion and natural pauses in one click. The active preset is solid orange; changing any value shows Custom. Presets are in the panel header row, at the top of Tune and in the garage, and cross-window prefs sync keeps both panels in step. `Alt+Shift+1..5` picks a preset from the race frame or the page around it; the Info key list names the keys and preset buttons carry `aria-keyshortcuts`.
 - Simple and Advanced modes: Simple shows the context banner with its state pill, the pace chip, the setup strip only when a check fails, WPM, accuracy, today, streak, best, target, race, the progress bar and Pause / Stop. Advanced opens the rail, every card and the Copy tool. The garage panel has the same toggle and shares the saved choice, and the social view stays read-only.
 - Verified auto-update: the latest GitHub release is checked every 5 minutes; the tag-pinned userscript must match its SHA-256 and version before the installer opens, and a bad file is refused.
 - Pace taken from the account average and top, with a hard cap.
@@ -113,6 +114,7 @@ The UI is **Pit Wall**, a race-control board: deep ink navy, warm chalk ink, sig
 - Daily Challenges card: each row shows the full title, the progress and the XP reward from the site bootstrap; the tooltip names the XP still available, and a session challenge that needs more races than the session limit raises the limit while it is pending.
 - Desktop alerts cover a session closed by a limit or the daily budget, a completed daily challenge, DQ, site blocks, the AFK guard, a CAPTCHA, a sign-in that needs you, a banned account, a stalled queue and a stuck page.
 - Pit Wall Carbon skin by default: deep ink navy, signal orange, one-pixel rules, no gradient and no shadow. Six more skins live in TUNE, RGB included; Alt+T cycles them and Alt+1..7 picks one directly.
+- Pit Wall warm-up and timing polish: the Live card shows the real warm-up ramp step and target while the session climbs; the progress bar has five flat sector ticks; mobile heights use `100dvh` with a `100vh` fallback; preset buttons have a focus ring; applying a preset announces it in the polite live region.
 - Panel layout: the header keeps the status mark, the today stats stack label over value, the Live card shows a progress line, a live dot and a state color while racing, TUNE section heads stay on top, LOG groups its cards under short headings, and every copy button says `copied` for a moment. Narrow screens stack the race counts in two columns and keep the big numbers whole.
 
 ## Run from source
@@ -134,7 +136,7 @@ It runs the same loop as the other repos in this project:
 
 1. **Observe**: read the version lines, the package metadata
    (`package_meta`), the lock metadata (`lock_meta`), the docs suites check (`suites_doc`),
-   the build, `SHA256SUMS.txt`, the README release block,
+   the source module docs (`module_docs`), the build, `SHA256SUMS.txt`, the README release block,
    the changelog format, the docs links (`docs_links`), the script paths
    (`script_paths`), the gitignore guard (`gitignore_guard`), the tool syntax
    checks (`tool_checks`), the test syntax checks (`test_checks`), the docs
@@ -154,13 +156,14 @@ It runs the same loop as the other repos in this project:
    gets old (7 day half-life), so a stale kind is explored again. A known
    kind that has never run in a scope gets a small novelty bonus
    (`scopeExploreBonus`), so it gets one real try there before the kind
-   history locks the choice.
+   history locks the choice. The bonus fades back in as the last scope
+   result gets old (7 day half-life), so a stale scope gets a new try.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent picks the next allowed one. Actions only fix repo files
    (sync the version lines, fix the package metadata with `fix_package_meta`,
    sync the lock metadata with `sync_lock_meta`, rebuild the bundle, refresh
    checksums, sync the README release block, sync the docs suites table with `fix_suites_doc`,
-   fix
+   sync the source module docs with `fix_module_docs`, fix
    the README truth, fix the agent docs, restore missing ignore patterns with
    `fix_gitignore`, add missing tool syntax checks with `add_tool_checks`,
    add missing test syntax checks with `add_test_checks`,

@@ -733,6 +733,18 @@
         : `${calibratedRange.min}-${calibratedRange.max}`)
       : '—';
     setText(panel.refs.heroLive, shownLive);
+    if (panel.refs.rampLine) {
+      const rampRaces = Math.max(1, Math.round(Number(CONFIG.calibration.rampRaces) || 1));
+      const rampTarget = sessionTargetWpm();
+      const rampActive = rampTarget > 0 && rampRaces > 1 && session.races < rampRaces;
+      setHidden(panel.refs.rampLine, !rampActive);
+      if (rampActive) {
+        const step = Math.min(session.races + 1, rampRaces);
+        const nowWpm = sessionRampWpm(session.races);
+        setText(panel.refs.rampStep, `${step}/${rampRaces} · ${nowWpm} → ${rampTarget} wpm`);
+        setTitle(panel.refs.rampLine, `Warm-up ramp: race ${step} of ${rampRaces} aims at ${nowWpm} WPM and climbs to ${rampTarget} WPM.`);
+      }
+    }
     setText(panel.refs.heroAvg, avg > 0 ? String(Math.round(avg)) : '—');
     setText(panel.refs.heroTarget, target > 0 ? String(Math.round(target)) : '—');
     setText(panel.refs.heroBand, band);

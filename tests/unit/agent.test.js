@@ -497,7 +497,7 @@ test('core: streak cuts and boosts fade with age', () => {
   const oldLoss = core.rankCandidates({ checks: [] }, mem, rules, laterMs);
   assert.equal(oldLoss[0].kind, 'first', 'a month later the old failure no longer cuts the score');
   const first = oldLoss.find((item) => item.kind === 'first');
-  const rawFirst = core.score(0.76, core.learnedRate('first', 'repo', mem, laterMs), core.kindTries('first', mem), age);
+  const rawFirst = core.score(0.76, core.learnedRate('first', 'repo', mem, laterMs), core.kindTries('first', mem), age, core.scopeExploreBonus(core.kindTries('first', mem), core.contextTries('first', 'repo', mem), age));
   assert.ok(Math.abs(first.score - rawFirst * core.streakFactor(1, false, age)) < 1e-12);
   assert.ok(first.score > oldLoss.find((item) => item.kind === 'second').score);
 
@@ -514,7 +514,7 @@ test('core: streak cuts and boosts fade with age', () => {
   const oldWin = core.rankCandidates({ checks: [] }, wins, winRules, laterMs);
   assert.equal(oldWin[0].kind, 'fresh', 'a month later the old win streak no longer lifts the proven action');
   const proven = oldWin.find((item) => item.kind === 'proven');
-  const rawProven = core.score(0.68, core.learnedRate('proven', 'repo', wins, laterMs), core.kindTries('proven', wins), age);
+  const rawProven = core.score(0.68, core.learnedRate('proven', 'repo', wins, laterMs), core.kindTries('proven', wins), age, core.scopeExploreBonus(core.kindTries('proven', wins), core.contextTries('proven', 'repo', wins), age));
   assert.ok(Math.abs(proven.score - rawProven * core.winFactor(3, age)) < 1e-12);
 });
 
@@ -536,7 +536,7 @@ test('core: the exploration bonus returns for a stale kind', () => {
   const rules = [() => ({ kind: 'old', context: 'repo', title: 'old action', reason: 'r', base: 0.8, expected: 'e' })];
   const later = core.rankCandidates({ checks: [] }, mem, rules, laterMs);
   const rate = core.learnedRate('old', 'repo', mem, laterMs);
-  const expected = core.score(0.8, rate, core.kindTries('old', mem), age);
+  const expected = core.score(0.8, rate, core.kindTries('old', mem), age, core.scopeExploreBonus(core.kindTries('old', mem), core.contextTries('old', 'repo', mem), age));
   assert.ok(Math.abs(later[0].score - expected) < 1e-12, 'rankCandidates passes the kind age to the score');
   assert.ok(later[0].score > core.score(0.8, rate, core.kindTries('old', mem), 1), 'the stale kind scores higher than with fresh confidence');
 });
@@ -547,6 +547,10 @@ test('core: scopeExploreBonus gives a known kind one try in a new scope', () => 
   const bonus = core.scopeExploreBonus(8, 0);
   assert.ok(bonus > 0 && bonus < core.EXPLORE_BONUS, 'a known kind gets a small new-scope bonus');
   assert.ok(core.scopeExploreBonus(40, 0) > bonus, 'the bonus grows with kind confidence');
+  assert.equal(core.scopeExploreBonus(8, 2, 1), 0, 'a fresh scope try keeps the bonus at zero');
+  const stale = core.scopeExploreBonus(8, 2, 0.25);
+  assert.ok(stale > 0 && stale < bonus, 'an old scope try fades part of the bonus back');
+  assert.equal(core.scopeExploreBonus(8, 2, 0), bonus, 'a fully stale scope gets the full bonus back');
   const plain = core.score(0.8, 0.5, 8, 1);
   const lifted = core.score(0.8, 0.5, 8, 1, bonus);
   assert.ok(lifted > plain, 'the scope bonus lifts the score');
@@ -761,7 +765,7 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.equal(first.observation.version, VERSION);
     assert.equal(first.observation.tests.command, 'skipped');
     const names = first.observation.checks.map((item) => item.name).join(',');
-    assert.equal(names, 'version_sync,package_meta,lock_meta,suites_doc,build_fresh,checksums,theme_tokens,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,test_manifest,ci_workflows,workflow_pins,docs_links,script_paths,gitignore_guard,tool_checks,test_checks,check_report');
+    assert.equal(names, 'version_sync,package_meta,lock_meta,suites_doc,module_docs,build_fresh,checksums,theme_tokens,readme_release,readme_truth,release_docs,changelog_format,agent_docs,english,memory_valid,memory_health,research_index,research_notes,panel_map,archive,tests,test_manifest,ci_workflows,workflow_pins,docs_links,script_paths,gitignore_guard,tool_checks,test_checks,check_report');
     const before = Object.fromEntries(first.observation.checks.map((item) => [item.name, item]));
     assert.equal(before.version_sync.ok, true);
     assert.equal(before.package_meta.ok, true, 'package metadata matches the repo');
@@ -770,6 +774,8 @@ test('cli: the real run cycle checks the repo files and writes .agent/memory.jso
     assert.match(before.lock_meta.detail, /lock name, license, engines and devDependencies match package.json/);
     assert.equal(before.suites_doc.ok, true, 'docs npm commands and the SUITES table match the repo');
     assert.match(before.suites_doc.detail, /docs\/SUITES\.md matches package\.json test \(\d+ unit test files\)/);
+    assert.equal(before.module_docs.ok, true, 'src/README.md lists the build modules in order');
+    assert.match(before.module_docs.detail, /src\/README\.md lists \d+ modules in build order/);
     assert.equal(before.build_fresh.ok, true);
     assert.equal(before.checksums.ok, true);
     assert.equal(before.readme_release.ok, true);
@@ -1752,6 +1758,33 @@ test('cli: theme_tokens catches garage drift and sync_theme_tokens fixes it', ()
   });
 });
 
+test('cli: module_docs catches a missing module row and fix_module_docs restores the order', () => {
+  withFixture((dir) => {
+    seedMemory(dir);
+    const readmePath = path.join(dir, 'src', 'README.md');
+    const old = fs.readFileSync(readmePath, 'utf8');
+    const row = (old.match(/^\| `29-presets\.js` \|[^\n]*\n/m) || [''])[0];
+    assert.ok(row, 'the fixture has the 29-presets.js row');
+    fs.writeFileSync(readmePath, old.replace(row, ''));
+    const dry = runJson(dir, ['run', '--dry-run']);
+    const check = dry.observation.checks.find((item) => item.name === 'module_docs');
+    assert.equal(check.ok, false);
+    assert.match(check.detail, /src\/README\.md module #5 is 30-profile\.js, build order has 29-presets\.js/);
+    assert.equal(dry.chosen.kind, 'fix_module_docs');
+    assert.equal(dry.chosen.context, 'src/README.md');
+    assert.equal(dry.chosen.base, 0.63);
+    const run = runJson(dir, ['run']);
+    assert.equal(run.result.ok, true);
+    assert.equal(run.result.changed, true);
+    assert.match(run.result.detail, /src\/README\.md module table updated \(\d+ modules\)/);
+    const fixed = fs.readFileSync(readmePath, 'utf8');
+    assert.ok(fixed.includes('| `29-presets.js` | Module in the build order |'), 'the removed row is back with a safe description');
+    assert.ok(fixed.indexOf('| `29-presets.js` |') < fixed.indexOf('| `30-profile.js` |'), 'the module order matches the build');
+    const after = runJson(dir, ['run', '--dry-run']);
+    assert.equal(after.observation.checks.find((item) => item.name === 'module_docs').ok, true);
+  });
+});
+
 test('cli: the real repo passes its own checks in a dry run', () => {
   const res = runCli(ROOT, ['run', '--dry-run', '--no-tests', '--offline', '--json']);
   assert.equal(res.status, 0, res.stderr || res.stdout);
@@ -1878,10 +1911,10 @@ test('browser: the dry run decides without writing memory and the panel check re
 /* ---------------- shipped wiring and docs ---------------- */
 
 test('the userscript builds the repo agent core before boot and wires the panel line', () => {
-  assert.equal(VERSION, '8.70.0');
-  assert.ok(source('src/00-header.js').includes('// @version      8.70.0'));
-  assert.ok(source('src/10-config.js').includes("const VERSION = '8.70.0';"));
-  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.70.0'));
+  assert.equal(VERSION, '8.71.0');
+  assert.ok(source('src/00-header.js').includes('// @version      8.71.0'));
+  assert.ok(source('src/10-config.js').includes("const VERSION = '8.71.0';"));
+  assert.ok(source('nitro-wraith.meta.js').includes('// @version      8.71.0'));
   assert.ok(build.MODULES.includes('agent.js'));
   assert.ok(build.MODULES.indexOf('agent.js') > build.MODULES.indexOf('74-panel-dom.js'));
   assert.ok(build.MODULES.indexOf('agent.js') < build.MODULES.indexOf('97-boot.js'));
@@ -1917,12 +1950,12 @@ test('the userscript builds the repo agent core before boot and wires the panel 
   assert.ok(shortBlock.includes('.status { -webkit-line-clamp: 1; min-height: 0;'));
 });
 
-test('the docs describe the 8.70.0 repo agent and the package registers its test', () => {
+test('the docs describe the 8.71.0 repo agent and the package registers its test', () => {
   const readme = source('README.md');
   const srcReadme = source('src/README.md');
   const security = source('SECURITY.md');
   const changelog = source('CHANGELOG.md');
-  const research = source('docs/research/round-8.70.0.md');
+  const research = source('docs/research/round-8.71.0.md');
   const index = source('docs/research/INDEX.md');
   assert.ok(readme.includes('## Repo agent'));
   assert.ok(readme.includes('node tools/agent-cli.mjs run'));
@@ -1951,6 +1984,8 @@ test('the docs describe the 8.70.0 repo agent and the package registers its test
   assert.ok(readme.includes('sync_lock_meta'));
   assert.ok(readme.includes('suites_doc'));
   assert.ok(readme.includes('fix_suites_doc'));
+  assert.ok(readme.includes('module_docs'));
+  assert.ok(readme.includes('fix_module_docs'));
   assert.ok(readme.includes('fix_package_meta'));
   assert.ok(readme.includes('research_notes'));
   assert.ok(readme.includes('create_research_note'));
@@ -1976,6 +2011,9 @@ test('the docs describe the 8.70.0 repo agent and the package registers its test
   assert.ok(srcReadme.includes('| `agent.js` |'));
   assert.ok(security.includes('nw.agent'));
   assert.ok(security.includes('tools/agent-cli.mjs'));
+  assert.ok(changelog.includes('## 8.71.0'));
+  assert.ok(changelog.includes('module_docs'));
+  assert.ok(changelog.includes('fix_module_docs'));
   assert.ok(changelog.includes('## 8.70.0'));
   assert.ok(changelog.includes('theme_tokens'));
   assert.ok(changelog.includes('sync_theme_tokens'));
@@ -1992,9 +2030,10 @@ test('the docs describe the 8.70.0 repo agent and the package registers its test
   assert.ok(changelog.includes('test_checks'));
   assert.ok(changelog.includes('add_test_checks'));
   assert.ok(changelog.includes('winFactor'));
-  assert.ok(research.includes('8.70.0'));
+  assert.ok(research.includes('8.71.0'));
   assert.ok(research.includes('repo agent'));
   assert.ok(research.includes('Pit Wall'));
+  assert.ok(index.includes('| 8.71.0 | [round-8.71.0.md](round-8.71.0.md) |'));
   assert.ok(index.includes('| 8.70.0 | [round-8.70.0.md](round-8.70.0.md) |'));
   assert.ok(index.includes('| 8.69.0 | [round-8.69.0.md](round-8.69.0.md) |'));
   assert.ok(index.includes('| 8.68.0 | [round-8.68.0.md](round-8.68.0.md) |'));

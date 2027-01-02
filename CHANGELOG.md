@@ -1,5 +1,18 @@
 # Changelog
 
+## 8.71.0 — 2027-01-02
+
+- Pit Wall polish: the Live card shows a warm-up ramp line (`warm-up 1/5 · 186 → 196 wpm`) while the session climbs to its target, the race progress bar has five flat sector ticks, mobile heights use `100dvh` with a `100vh` fallback, preset buttons have a visible focus ring, and applying a preset announces it in the polite live region.
+- Preset hotkeys: `Alt+Shift+1..5` applies `Warm-up`, `Daily`, `Ranked`, `Marathon` or `Low-end` from the race frame or the page around it, saved like a click; `Alt+Shift+digit` no longer steals an `Alt+digit` skin key, the Info key list and preset button titles name the keys, and preset buttons carry `aria-keyshortcuts`.
+- Presets stay synced with the real feature list: `humanPauses` (Natural pauses, `CONFIG.humanize.pauses`) joins `PRESET_FEATURES` and every preset sets it, so changing it shows Custom; `tests/unit/presets.test.js` still fails when a preset names a missing feature or a value the real control cannot hold.
+- Repo agent learning: `scopeExploreBonus(kindTries, contextTries, contextAge)` fades the scope novelty bonus back in as the last result in that scope gets old (7 day half-life), so a stale scope gets a new try while a fresh scope try keeps the bonus at zero.
+- New check: `module_docs` verifies that `src/README.md` lists every module in `tools/build.js` order. New action: `fix_module_docs` rewrites the module table in build order, keeps existing descriptions and adds missing rows.
+- Sharper rules: a `module_docs` failure routes to `fix_module_docs` (base 0.66); `agent_docs` and `fix_agent_docs` require `module_docs` and `fix_module_docs`; observation now runs 30 checks.
+- Research: `docs/research/round-8.71.0.md` records Nitro Type updates (Xmaxx 2026 on 2026-12-06, Facebook login retired 2026-12-10, accuracy bug fix 2026-10-22), TypeTest.io warm-up protocol (2026-03-20), MDN ARIA live regions and the Pitwall timing screen.
+- Renders and docs: fresh Pit Wall captures in `docs/renders` (page, advanced, log, clock, days, milestone, pace, goal and chart at 1920, 1440, 1366 and 390), refreshed `docs/screenshots`, rebuilt `assets/hero.png`, `assets/panel-preview.png` and `assets/themes.png`, and refreshed `tests/visual/baselines` (30 baselines) with a passing RGB motion proof.
+- Real run: the agent refreshed the check report for 8.71.0; all 30 observation checks pass (quick tests skipped) and the line is `agent: refresh the check report · hit rate 100% (51/51) · 0 blocked`.
+- Tests: `tests/unit/presets.test.js` (7/7) adds the shortcut map, announcement and `humanPauses` mapping; `tests/unit/pit-wall.test.js` (8/8) pins the warm-up line, sector ticks, focus ring and `100dvh`; `tests/unit/agent.test.js` adds the stale-scope bonus and `module_docs` / `fix_module_docs` checks (67/67); all 122 unit test files pass and `tests/live/live.test.js` passes 91/91.
+
 ## 8.70.0 — 2027-01-01
 
 - Pit Wall UI redesign: new visual identity for the race panel and the garage — deep ink navy (`#07121b`), warm chalk ink (`#f4efe2`), signal orange (`#ff6b35`), slanted orange number plate, uppercase Bahnschrift wordmark, one family with tabular figures, horizontal tab bar with visible labels, timing-board hero with an SVG accuracy ring, chamfered one-click presets, flat 2 px cards and a neutral `NITRO WRAITH · MIT` footer. Paper becomes a warm sand pit board with burnt orange. `DESIGN.md` and `README.md` describe the new system; `tests/unit/pit-wall.test.js` pins it.

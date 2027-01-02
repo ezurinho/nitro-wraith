@@ -4,6 +4,7 @@ Round notes in `docs/research/`, newest first. The repo agent writes this file w
 
 | Version | Note | Title |
 | --- | --- | --- |
+| 8.71.0 | [round-8.71.0.md](round-8.71.0.md) | Round 8.71.0 - Pit Wall polish, preset shortcuts, warm-up line and module docs agent |
 | 8.70.0 | [round-8.70.0.md](round-8.70.0.md) | Round 8.70.0 - Pit Wall redesign, one-click presets, repo for everyone and theme token agent |
 | 8.69.0 | [round-8.69.0.md](round-8.69.0.md) | Round 8.69.0 - repo agent stale-kind exploration and docs suites check |
 | 8.68.0 | [round-8.68.0.md](round-8.68.0.md) | Round 8.68.0 - repo agent time-aware streaks and lock metadata sync |

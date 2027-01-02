@@ -98,4 +98,18 @@ test('docs describe the new identity, presets and setup', () => {
   assert.ok(readme.includes('NITRO WRAITH · MIT'));
 });
 
+test('the live card shows the warm-up ramp, sector ticks and focus ring', () => {
+  assert.ok(html.includes('data-field="rampLine"') && html.includes('data-field="rampStep"'), 'ramp markup');
+  assert.ok(html.includes('class="prog-ticks"'), 'sector ticks markup');
+  const refs = src('80a0-panel-refs.js');
+  assert.ok(refs.includes('rampLine: pick') && refs.includes('rampStep: pick'), 'ramp refs');
+  assert.ok(live.includes('sessionRampWpm(session.races)'), 'ramp paint uses the real ramp target');
+  assert.ok(live.includes('session.races < rampRaces'), 'ramp hides after the ramp races');
+  assert.ok(css.includes('.panel .ramp-line') && css.includes('.panel .ramp-line[hidden]'), 'ramp style');
+  assert.ok(css.includes('.panel .prog-ticks') && css.includes('.panel .prog-ticks b'), 'sector tick style');
+  assert.ok(css.includes('.panel .preset:focus-visible'), 'preset focus ring');
+  assert.ok(css.includes('100dvh'), 'dynamic mobile viewport height');
+  assert.ok(html.includes('data-field="focusAnnounce"'), 'live region stays for preset announcements');
+});
+
 summary('pit wall');

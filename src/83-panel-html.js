@@ -95,6 +95,7 @@
                   </div>
                 </div>
                 <div class="race-note" data-field="raceRealisedNote" data-state="idle">waiting for keys</div>
+                <div class="ramp-line" data-field="rampLine" hidden><span>warm-up</span><b data-field="rampStep">?</b></div>
                 <div class="hist-target-summary hist-swing" data-field="historySwing" role="status"></div>
                 <div class="hero">
                   <div class="stat"><b data-field="live">—</b><span data-field="liveWpmLabel">site wpm</span></div>
@@ -154,7 +155,7 @@
                   <div class="fact"><b data-field="factState">idle</b><span>state</span></div>
                 </div>
                 <div class="auto-pace" data-field="paceSource">auto · reading account</div>
-                <div class="prog"><i data-field="progfill"></i></div>
+                <div class="prog"><i data-field="progfill"></i><span class="prog-ticks" aria-hidden="true"><b></b><b></b><b></b><b></b></span></div>
                 <div class="rhythm" data-field="rhythmWrap" data-ready="0">
                   <svg class="rhythm-chart" data-field="rhythmChart" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Rhythm chart: waiting for enough samples.">
                     <rect class="rhythm-band" data-field="rhythmBand" x="0" y="0" width="100" height="0"></rect>
@@ -815,6 +816,7 @@
                   <div class="key-row"><kbd>Alt+H</kbd><span>closed sessions, table in the console</span></div>
                   <div class="key-row"><kbd>Alt+T</kbd><span>cycle the panel theme (saved)</span></div>
                   <div class="key-row"><kbd>Alt+Shift+T</kbd><span>cycle the RGB hue speed, 0.5x to 2x (saved)</span></div>
+                  <div class="key-row"><kbd>Alt+Shift+1..5</kbd><span>pick a preset: Warm-up, Daily, Ranked, Marathon, Low-end</span></div>
                   <div class="key-row"><kbd>Alt+G</kbd><span>fold / unfold the garage panel</span></div>
                   <div class="key-row"><kbd>Alt+M</kbd><span>footer HUD: full / compact / hidden</span></div>
                   <div class="key-row"><kbd>Alt+P</kbd><span>pause or resume (inside a race the pause lifts by itself)</span></div>

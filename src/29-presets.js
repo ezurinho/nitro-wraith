@@ -92,6 +92,12 @@
       read: () => visualPrefs.motion,
       apply: (value) => { if (visualPrefs.motion !== value) setVisualPref('motion', value); },
     },
+    humanPauses: {
+      label: 'Natural pauses',
+      values: () => [false, true],
+      read: () => CONFIG.humanize.pauses !== false,
+      apply: (value) => { if ((CONFIG.humanize.pauses !== false) !== value) setHumanPauses(value); },
+    },
   };
 
   const PRESETS = {
@@ -113,6 +119,7 @@
         notifications: false,
         breaks: true,
         motion: 'calm',
+        humanPauses: true,
       },
     },
     daily: {
@@ -133,6 +140,7 @@
         notifications: false,
         breaks: true,
         motion: 'full',
+        humanPauses: true,
       },
     },
     ranked: {
@@ -153,6 +161,7 @@
         notifications: true,
         breaks: true,
         motion: 'full',
+        humanPauses: true,
       },
     },
     marathon: {
@@ -173,6 +182,7 @@
         notifications: true,
         breaks: true,
         motion: 'standard',
+        humanPauses: true,
       },
     },
     lowend: {
@@ -193,6 +203,7 @@
         notifications: false,
         breaks: false,
         motion: 'calm',
+        humanPauses: true,
       },
     },
   };
@@ -271,6 +282,11 @@
     if (typeof paintPresets === 'function') paintPresets();
     if (typeof updatePanel === 'function') updatePanel();
     if (typeof requestGaragePaint === 'function') requestGaragePaint();
+    try {
+      if (typeof panel !== 'undefined' && panel && panel.refs && panel.refs.focusAnnounce) {
+        setText(panel.refs.focusAnnounce, `Preset ${preset.name} applied.`);
+      }
+    } catch { /* live region is optional */ }
     log(`Preset: ${preset.name} applied (${Object.keys(preset.values).length} settings).`);
     return true;
   }
@@ -288,11 +304,18 @@
     return preset ? preset.name : 'Custom';
   }
 
+  function presetForShortcut(code) {
+    const match = /^Digit([1-5])$/.exec(String(code || ''));
+    if (!match) return '';
+    return PRESET_ORDER[Number(match[1]) - 1] || '';
+  }
+
   function presetButtonsHtml() {
-    return PRESET_ORDER.map((id) => {
+    return PRESET_ORDER.map((id, index) => {
       const preset = PRESETS[id];
       const pressed = false;
-      return `<button class="preset" type="button" data-preset="${id}" aria-pressed="${pressed ? 'true' : 'false'}" title="${preset.name}: ${preset.hint}. One click sets every value and saves it.">${preset.name}</button>`;
+      const key = `Alt+Shift+${index + 1}`;
+      return `<button class="preset" type="button" data-preset="${id}" aria-pressed="${pressed ? 'true' : 'false'}" aria-keyshortcuts="${key}" title="${preset.name}: ${preset.hint}. One click sets every value and saves it. Shortcut ${key}.">${preset.name}</button>`;
     }).join('');
   }
 
