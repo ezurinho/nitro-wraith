@@ -32,7 +32,7 @@
   (minimal distraction). Used for the Pit Wall direction: dark ink navy,
   signal orange, arc gauge for accuracy, timing-board numbers, horizontal
   tab bar, chamfered plates. The implementation uses system fonts
-  (Bahnschrift, Cascadia Mono) and stays flat because of the repo's
+  (Bahnschrift, one family) and stays flat because of the repo's
   no-gradient/no-shadow floor.
 - Design skills read before the redesign: frontend-design, better-ui,
   better-colors, better-typography, better-layout, impeccable,
@@ -49,8 +49,8 @@ The repo agent gets a new check, a new action and a learning improvement; the UI
 
 - New palette and type in both shadow sheets (`src/79-panel-css.js` and
   `src/89-queue-garage-html.js`): deep ink navy, warm chalk ink, signal
-  orange, pool cyan info, warm amber warning, red-pink danger. Bahnschrift
-  display/UI stack and Cascadia Mono data stack. Carbon stays the first
+  orange, pool cyan info, warm amber warning, red-pink danger. Bahnschrift display/UI stack; `--font-mono` aliases `--font-ui` so the
+  sheet keeps the one-family design floor. Carbon stays the first
   theme and default; the other five skins keep their ids and storage keys so
   no saved choice breaks. Paper becomes a warm sand pit board with burnt
   orange.
@@ -128,7 +128,10 @@ The repo agent gets a new check, a new action and a learning improvement; the UI
 - `node tests/unit/agent.test.js`: 66/66 checks passed.
 - Full unit suite: all 122 test files passed, including `flat-panel`,
   `palette`, `panel-contrast`, `panel-ux` and `race-skin`.
-- Static: `node tools/build.js --check` (47 modules, 1907750 bytes),
+- `node tests/live/live.test.js`: 91/91 live checks passed, including the
+  one-family design floor, the 9 px type floor and the `src/README.md`
+  module order.
+- Static: `node tools/build.js --check` (47 modules, 1907605 bytes),
   `node tools/check-english.js`, `npm run lint`, `node tools/readme.js check`,
   `node tools/release.js check`, `node tools/readme-truth.js`,
   `node tools/panel-map.js --check` and `node tools/archive.js check`.

@@ -81,14 +81,12 @@ No setter, remote loader or external code execution is part of this contract.
 
 ## Type
 
-Two system stacks, no webfonts:
-
-- Display and UI: `Bahnschrift, DIN Alternate, Aptos Display, Segoe UI
-  Variable Display, Segoe UI, system-ui, sans-serif`. Labels are uppercase
-  condensed caps with 0.06–0.19 em tracking; body copy stays in sentence case.
-- Data and mono: `Cascadia Mono, SFMono-Regular, Consolas, Liberation Mono,
-  monospace`. Every changing figure uses `font-variant-numeric: tabular-nums`
-  so digits never reflow while updating.
+Type uses one family, no webfonts: `Bahnschrift, DIN Alternate, Aptos Display, Segoe UI
+Variable Display, Segoe UI, system-ui, sans-serif`. Labels are uppercase
+condensed caps with 0.04–0.19 em tracking; body copy stays in sentence case.
+`--font-mono` points at `var(--font-ui)` so the sheet keeps the one-family
+design floor. Every changing figure uses `font-variant-numeric: tabular-nums`
+so digits never reflow while updating.
 
 ## Layout and components
 

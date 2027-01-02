@@ -22180,7 +22180,7 @@ function dayCurveAt(at = Date.now()) {
          * a font change is one line.
          */
           --font-ui: 'Bahnschrift', 'DIN Alternate', 'Aptos Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
-          --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+          --font-mono: var(--font-ui);
           position: relative;
           isolation: isolate;
           opacity: 1 !important;
@@ -24230,7 +24230,7 @@ function dayCurveAt(at = Date.now()) {
           text-transform: uppercase; color: var(--ink);
         }
         .panel .sub {
-          margin-top: 3px; font: 600 8.5px/1 var(--font-mono);
+          margin-top: 3px; font: 600 9px/1 var(--font-mono);
           letter-spacing: .02em; text-transform: uppercase;
         }
         .panel .sub b { color: var(--acc); }
@@ -24254,7 +24254,7 @@ function dayCurveAt(at = Date.now()) {
         }
         .panel .preset {
           all: unset; min-width: 0; padding: 7px 2px; text-align: center; cursor: pointer;
-          font: 800 8.5px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase;
+          font: 800 9px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase;
           color: var(--ink-2); background: rgba(255, 255, 255, .04);
           border: 1px solid var(--line); border-radius: 2px;
           clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
@@ -24379,11 +24379,11 @@ function dayCurveAt(at = Date.now()) {
         .panel[data-theme="paper"] .preset[aria-pressed="true"] { color: #ffffff; background: var(--acc); }
         .panel[data-theme="paper"] .toggle { color: #ffffff; }
         @media (max-width: 330px) {
-          .panel .head { gap: 6px; padding: 10px 10px 8px; }
+          .panel .head { gap: 4px; padding: 10px 8px 8px; }
           .panel .title { font-size: 12px; letter-spacing: .03em; }
-          .panel .sub { font-size: 7.5px; letter-spacing: .01em; }
-          .panel .presets { padding-inline: 10px; gap: 3px; }
-          .panel .preset { font-size: 8px; letter-spacing: .03em; padding: 6px 1px; }
+          .panel .sub { font-size: 9px; letter-spacing: 0; }
+          .panel .presets { padding-inline: 4px; gap: 2px; }
+          .panel .preset { font-size: 9px; letter-spacing: 0; padding: 6px 0; }
           .panel .v-stats .hg-live b { font-size: 34px; }
           .panel .v-stats .hg-acc b { font-size: 22px; }
           .panel[data-ui="simple"] .v-stats .live-card .hg-acc b { font-size: 22px; }
@@ -32257,7 +32257,7 @@ function garagePanelHtml(panelTheme) {
             --bg-hi: rgba(8, 20, 30, .985);
             --bg-lo: rgba(4, 11, 17, .995);
             --font-ui: 'Bahnschrift', 'DIN Alternate', 'Aptos Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
-            --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+            --font-mono: var(--font-ui);
             position: relative;
             width: 356px;
             max-width: calc(100vw - 32px);
@@ -32685,7 +32685,7 @@ function garagePanelHtml(panelTheme) {
           }
           .p .preset {
             all: unset; min-width: 0; padding: 7px 2px; text-align: center; cursor: pointer;
-            font: 800 8.5px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase;
+            font: 800 9px/1 var(--font-ui); letter-spacing: .04em; text-transform: uppercase;
             color: var(--ink-2); background: rgba(255, 255, 255, .04);
             border: 1px solid var(--line); border-radius: 2px;
             clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
@@ -32715,8 +32715,8 @@ function garagePanelHtml(panelTheme) {
           @media (max-width: 360px) {
             .p .t { font-size: 13px; letter-spacing: .08em; }
             .p .s { font-size: 10px; letter-spacing: .08em; }
-            .p .garage-presets { margin-inline: 12px; gap: 3px; }
-            .p .preset { font-size: 8px; letter-spacing: .03em; padding: 6px 1px; }
+            .p .garage-presets { margin-inline: 4px; gap: 2px; }
+            .p .preset { font-size: 9px; letter-spacing: 0; padding: 6px 0; }
           }
         </style>
         <div class="p" data-mode="auto" data-theme="${panelTheme}" data-ui="simple">

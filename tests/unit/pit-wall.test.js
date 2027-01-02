@@ -29,10 +29,10 @@ test('the palette is a new dark navy and signal orange identity', () => {
   assert.match(css, /\.panel\s*\{[^}]*background:\s*#07121b;/);
   assert.match(css, /\.hg\s*\{[^}]*background:\s*#0a1722;/);
   assert.match(css, /--font-ui:\s*'Bahnschrift'/);
-  assert.match(css, /--font-mono:\s*'Cascadia Mono'/);
+  assert.match(css, /--font-mono:\s*var\(--font-ui\);/);
   assert.match(garage, /--acc:\s*#ff6b35;/);
   assert.match(garage, /--font-ui:\s*'Bahnschrift'/);
-  assert.match(garage, /--font-mono:\s*'Cascadia Mono'/);
+  assert.match(garage, /--font-mono:\s*var\(--font-ui\);/);
 });
 
 test('the header uses a slanted number plate and uppercase wordmark', () => {
@@ -86,7 +86,8 @@ test('the footer is neutral and the first run explains itself', () => {
 test('docs describe the new identity, presets and setup', () => {
   assert.ok(design.includes('Pit Wall'));
   assert.ok(design.includes('Bahnschrift'));
-  assert.ok(design.includes('Cascadia Mono'));
+  assert.ok(design.includes('one family'));
+  assert.ok(design.includes('--font-mono'));
   assert.ok(design.includes('#ff6b35'));
   assert.ok(design.includes('horizontal tab bar') || design.includes('horizontal tabs'));
   assert.ok(design.includes('accuracy ring'));
