@@ -616,8 +616,9 @@ async function runChecks(cdp, devtoolsPort, appUrl) {
   check('panel startup mounts only the live view',
     // Round 65 adds the live race strip and the recap card to the static Live
     // template (ceiling 430); round 68 adds the history filter/sort selects,
-    // their note and the race detail sheet, so the ceiling moves to 470 (round 69 adds the accuracy trend and clock lines).
-    startup.nodes > 0 && startup.nodes < 470 && startup.views === 1
+    // their note and the race detail sheet, so the ceiling moves to 470 (round 69 adds the accuracy trend and clock lines);
+    // round 8.70 adds the Pit Wall mark, accuracy ring and five preset buttons, so the ceiling moves to 490.
+    startup.nodes > 0 && startup.nodes < 490 && startup.views === 1
       // Different keys, not called: The total number of reads depends on whether the
       // 500 ms caches expire during boot (80 on a slow runner, 54
       // in a quick one). The real budget is how many keys the starter touches;

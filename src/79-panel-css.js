@@ -178,7 +178,7 @@
           --bg-lo: rgba(3, 9, 15, .995);
         }
         .panel[data-theme="violet"] {
-          --acc: #c084fc;
+          --acc: #c08bff;
           --acc-2: #f0a9ff;
           --ink: #f7f0ff;
           --ink-2: #ddcbf2;
@@ -1282,7 +1282,7 @@
         .theme i.sw-aurora { background: #061616; --sw: #2dd4bf; }
         .theme i.sw-sunset { background: #1a0d0a; --sw: #ff8a4c; }
         .theme i.sw-ice { background: #07121c; --sw: #5ad8ff; }
-        .theme i.sw-violet { background: #120b1b; --sw: #c084fc; }
+        .theme i.sw-violet { background: #120b1b; --sw: #c08bff; }
         .theme i.sw-rgb { background: #ff5f6d; --sw: #b06bff; }
 
         .rgb-lab { display: grid; gap: 7px; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0, 0, 0, .2); }
@@ -2282,6 +2282,7 @@
           .panel .hg-acc span { font-size: 9px; letter-spacing: .02em; }
         }
         @media (max-height: 420px) {
+          .panel .foot { display: none; }
           .panel .made { display: none; }
           .panel .presets { padding-bottom: 5px; }
         }

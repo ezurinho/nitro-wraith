@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "capturedAt": "2027-01-02T04:53:32.557Z",
+  "capturedAt": "2027-01-02T05:08:13.524Z",
   "engine": {
     "product": "Chrome/159.0.8154.113",
     "browser": "Chrome",
@@ -69,7 +69,7 @@
       }
     },
     "theme-violet.png": {
-      "sha256": "e28bffd14b72da79481156e1133e2ac276d0818bce7de0d4fcb75da3f33b1761",
+      "sha256": "da1d1e4d9252626a4dbd2fa75d5a1d8b31d25749ab9327da7fa3d6b2dd096f62",
       "width": 784,
       "height": 1282,
       "state": {
@@ -114,7 +114,7 @@
       }
     },
     "view-tune-idle.png": {
-      "sha256": "736eb11b548b6d08230c5f54596a925f9e6ac62b277e4b6b74da128d2d0bbb92",
+      "sha256": "530e140142f0e8d8ce96056f11d5aa2e767f4af719cebf5acc929d558c2015e0",
       "width": 784,
       "height": 8694,
       "state": {
@@ -123,7 +123,7 @@
       }
     },
     "view-tune-racing.png": {
-      "sha256": "3d373b31c4922dd40bb52c6d03d1c95b938b130209e67d80fca40654ab1d6ed0",
+      "sha256": "b0ee37deccf62f19db650cda8dc5ff89c6a8baccd6cf362c6f3d6b8d0a458d31",
       "width": 784,
       "height": 8694,
       "state": {
@@ -132,7 +132,7 @@
       }
     },
     "view-tune-stopped.png": {
-      "sha256": "d689eabb04366f7fa6183b4756e917b4c0ff225fa92efc46fa6b7227c932d09a",
+      "sha256": "fb93be01b37fd9b4f356779d6ab44c639584d49be1670a0b4cc0eade4543c527",
       "width": 784,
       "height": 8694,
       "state": {
@@ -222,7 +222,7 @@
       }
     },
     "narrow-view-tune-idle.png": {
-      "sha256": "395abb7ff4f1e45243262c952b5cbdff41cf46cf6a789e27ab3c706c6644738a",
+      "sha256": "c8c0e84297fa63b8c202438e6e6beaa1a47bd102bdf8fcae1bc26eaaa71a04c8",
       "width": 624,
       "height": 8698,
       "state": {
@@ -231,7 +231,7 @@
       }
     },
     "narrow-view-tune-racing.png": {
-      "sha256": "4b4ec096136688dad2214958d69f8a2bcc609b904b6dc35f7d44d735a8b20a9b",
+      "sha256": "61f3bf18356f2ce12a80e2a8b9f400e9240cc9df3d9399dede86948508a67de7",
       "width": 624,
       "height": 8698,
       "state": {
@@ -240,7 +240,7 @@
       }
     },
     "narrow-view-tune-stopped.png": {
-      "sha256": "e7f7c60038baa684cb94d351a37afd79c18e107b62918c16546e427b891aea6f",
+      "sha256": "e2b07468fa255cefe84b05dbe81545ea07d8858ff5ddf1e51c73a0172e853883",
       "width": 624,
       "height": 8672,
       "state": {

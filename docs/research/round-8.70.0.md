@@ -131,7 +131,7 @@ The repo agent gets a new check, a new action and a learning improvement; the UI
 - `node tests/live/live.test.js`: 91/91 live checks passed, including the
   one-family design floor, the 9 px type floor and the `src/README.md`
   module order.
-- Static: `node tools/build.js --check` (47 modules, 1907605 bytes),
+- Static: `node tools/build.js --check` (47 modules, 1907647 bytes),
   `node tools/check-english.js`, `npm run lint`, `node tools/readme.js check`,
   `node tools/release.js check`, `node tools/readme-truth.js`,
   `node tools/panel-map.js --check` and `node tools/archive.js check`.

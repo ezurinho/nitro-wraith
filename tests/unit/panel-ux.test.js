@@ -62,7 +62,7 @@ test('every theme swatch shows its own accent bar', () => {
   assert.match(css, /\.theme i::after \{[^}]*background: var\(--sw, #ff6b35\);/);
   for (const [name, color] of [
     ['paper', '#b4400f'], ['carbon', '#ff6b35'], ['aurora', '#2dd4bf'],
-    ['sunset', '#ff8a4c'], ['ice', '#5ad8ff'], ['violet', '#c084fc'], ['rgb', '#b06bff'],
+    ['sunset', '#ff8a4c'], ['ice', '#5ad8ff'], ['violet', '#c08bff'], ['rgb', '#b06bff'],
   ]) {
     assert.match(css, new RegExp(`\\.theme i\\.sw-${name} \\{[^}]*--sw: ${color};`), `${name} swatch`);
   }

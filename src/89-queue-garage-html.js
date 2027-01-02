@@ -298,7 +298,7 @@ function garagePanelHtml(panelTheme) {
           .p[data-theme="aurora"] { --acc: #2dd4bf; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(6, 22, 22, .985); --bg-lo: rgba(3, 12, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff8a4c; --acc-2: #ff6fae; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(26, 13, 10, .985); --bg-lo: rgba(13, 7, 6, .995); }
           .p[data-theme="ice"] { --acc: #5ad8ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(7, 18, 28, .985); --bg-lo: rgba(3, 9, 15, .995); }
-          .p[data-theme="violet"] { --acc: #c084fc; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
+          .p[data-theme="violet"] { --acc: #c08bff; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
           .p[data-theme="rgb"] {
             --nt-hue: 0;
             --nt-angle: 0deg;

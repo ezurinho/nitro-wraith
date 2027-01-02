@@ -22288,7 +22288,7 @@ function dayCurveAt(at = Date.now()) {
           --bg-lo: rgba(3, 9, 15, .995);
         }
         .panel[data-theme="violet"] {
-          --acc: #c084fc;
+          --acc: #c08bff;
           --acc-2: #f0a9ff;
           --ink: #f7f0ff;
           --ink-2: #ddcbf2;
@@ -23392,7 +23392,7 @@ function dayCurveAt(at = Date.now()) {
         .theme i.sw-aurora { background: #061616; --sw: #2dd4bf; }
         .theme i.sw-sunset { background: #1a0d0a; --sw: #ff8a4c; }
         .theme i.sw-ice { background: #07121c; --sw: #5ad8ff; }
-        .theme i.sw-violet { background: #120b1b; --sw: #c084fc; }
+        .theme i.sw-violet { background: #120b1b; --sw: #c08bff; }
         .theme i.sw-rgb { background: #ff5f6d; --sw: #b06bff; }
 
         .rgb-lab { display: grid; gap: 7px; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0, 0, 0, .2); }
@@ -24392,6 +24392,7 @@ function dayCurveAt(at = Date.now()) {
           .panel .hg-acc span { font-size: 9px; letter-spacing: .02em; }
         }
         @media (max-height: 420px) {
+          .panel .foot { display: none; }
           .panel .made { display: none; }
           .panel .presets { padding-bottom: 5px; }
         }
@@ -32528,7 +32529,7 @@ function garagePanelHtml(panelTheme) {
           .p[data-theme="aurora"] { --acc: #2dd4bf; --acc-2: #a78bfa; --ink: #e8fbf7; --ink-2: #c3ece5; --dim: #7c9a98; --dim-2: #789693; --bg-hi: rgba(6, 22, 22, .985); --bg-lo: rgba(3, 12, 13, .995); }
           .p[data-theme="sunset"] { --acc: #ff8a4c; --acc-2: #ff6fae; --ink: #fff3ea; --ink-2: #f6d8c7; --dim: #a08a80; --dim-2: #9c877d; --bg-hi: rgba(26, 13, 10, .985); --bg-lo: rgba(13, 7, 6, .995); }
           .p[data-theme="ice"] { --acc: #5ad8ff; --acc-2: #d7f7ff; --ink: #eefaff; --ink-2: #c9e9f6; --dim: #7e97a4; --dim-2: #7a93a0; --bg-hi: rgba(7, 18, 28, .985); --bg-lo: rgba(3, 9, 15, .995); }
-          .p[data-theme="violet"] { --acc: #c084fc; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
+          .p[data-theme="violet"] { --acc: #c08bff; --acc-2: #f0a9ff; --ink: #f7f0ff; --ink-2: #ddcbf2; --dim: #93849f; --dim-2: #8f809b; --bg-hi: rgba(18, 11, 27, .985); --bg-lo: rgba(8, 5, 14, .995); }
           .p[data-theme="rgb"] {
             --nt-hue: 0;
             --nt-angle: 0deg;
